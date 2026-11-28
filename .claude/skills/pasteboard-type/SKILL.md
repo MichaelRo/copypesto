@@ -13,7 +13,7 @@ Touch exactly these files, in this order. Anything more and you've over-engineer
 
 3. **`Sources/Core/Pasteboard/ContentClassifier.swift`** — add the detection logic that maps raw pasteboard data (text) to the new type.
 
-4. **`Sources/Core/Storage/Models/StorageService.swift`** — add the type mapping to the local `clipboardType()` function; it was missed for GIF and caused a silent fallback to `.string`.
+4. **`Sources/Core/Storage/Models/StorageService.swift`** — add the type identifier to the file-level `clipboardType(for:payloadString:)` function; one missing from its switch falls through to the text classifier without an error.
 
 5. **`Sources/Features/Grid/ClipboardCard.swift`** — add a body variant (`case .newType:`) in `cardContent`, and say in `hasFullWidthBody` whether it fills the card.
 

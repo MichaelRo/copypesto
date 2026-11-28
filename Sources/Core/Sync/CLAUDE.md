@@ -1,7 +1,7 @@
 # Core/Sync — notes
 
 The sync file format and keys (ADR 0018), pure CryptoKit and value types: stamps, records, segments, vault, head, manifest, pairing,
-key stores. No SwiftData, no Storage types, no networking (`SyncNetworkScanTests`; `Sync` may import only `Crypto`, ADR 0005). Everything that
+key stores. No SwiftData, no Storage types, no networking (`SyncNetworkScanTests`; `Sync` may import only `Crypto` and `Runtime`, ADR 0007, `CoreDirectoryCycleTests`). Everything that
 touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `SyncFolderService`, `SyncController`). The user-facing side is
 `Features/Settings/Sync*.swift`. Design and decisions: `decisions/0018-multi-device-sync.md`, `docs/sync-design.md`.
 

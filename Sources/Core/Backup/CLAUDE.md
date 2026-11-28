@@ -1,6 +1,6 @@
 # Core/Backup — notes
 
-Backup file format, key store, automatic-backup policy. Restore runs in `Core/Storage/Models/StorageService+Backup.swift`. See `AGENTS.md`, `decisions/0010-backup.md` and `decisions/0010-backup.md`.
+Backup file format, key store, automatic-backup policy. Restore runs in `Core/Storage/Models/StorageService+Backup.swift`. See `AGENTS.md` and `decisions/0010-backup.md`.
 
 ## Key Invariants
 

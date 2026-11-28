@@ -147,6 +147,7 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: Sources/Mobile
+        excludes: ["**/CLAUDE.md"]
       - path: Sources/MobileShared
       - path: Sources/Shared
       - path: Sources/Resources/Localizable.xcstrings

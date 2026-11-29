@@ -30,9 +30,14 @@ struct MobileLinkPreviewTests {
         let preview = ClipPreviewView.Loaded(key: original, content: content)
         #expect(preview.matching(original)?.content != nil)
 
-        item.contentHash = "updated-url-test-revision"
-        let edited = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: false)
+        let id = item.id
+        let updatedURL = "https://example.com/edited"
+        #expect(await fixture.library.state.editText(of: item, to: updatedURL))
+        try await fixture.library.refreshed()
+        let updated = try #require(fixture.library.store.item(for: id))
+        let edited = ClipPreviewView.LoadKey(item: updated, allowed: true, linkPreviews: false)
         #expect(preview.matching(edited) == nil)
+        #expect(ClipContent.of(updated)?.plainText == updatedURL)
     }
 
     private func fixture(enabled: Bool) async throws -> Fixture {

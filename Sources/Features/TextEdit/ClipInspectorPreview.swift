@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import os
 import PestoCore
 import QuickLookThumbnailing
 import SwiftData
@@ -17,10 +18,12 @@ struct ClipInspectorPreview: View {
     /// Read when the view is made, not on every draw: a file clip's paths are its sealed text.
     @State private var fileURLs: [URL]
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppState.self) private var appState
 
     /// Twice the pane's width on a Retina display; the full-resolution bitmap is never decoded.
     static let pictureMaxPixel = 1024
     private static let fileThumbnailSide: CGFloat = 320
+    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "ClipInspectorPreview")
 
     init(item: ClipboardItem, picture: NSImage? = nil, pictureIsAnimated: Bool = false, fileThumbnail: NSImage? = nil) {
         self.item = item
@@ -40,10 +43,34 @@ struct ClipInspectorPreview: View {
             fileBody
                 .task(id: item.id) { await loadFiles() }
         default:
+            let id = item.id
             ScrollView {
-                CardDetailPopover(item: item).frame(maxWidth: .infinity)
+                HoverCardDetail(
+                    id: id,
+                    load: { await loadDetail(id: id) },
+                    allowsDisplay: { collectionID in
+                        !appState.isHistoryLockedNow() &&
+                            appState.collectionLock.admits(
+                                collectionID: collectionID,
+                                in: appState.selectedCollectionID
+                            )
+                    }
+                )
+                .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func loadDetail(id: UUID) async -> HoverClip? {
+        guard !appState.isHistoryLockedNow(), let service = appState.storageService else { return nil }
+        do {
+            return try await service.hoverClip(
+                id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
+            )
+        } catch {
+            Self.logger.error("Reading clip details failed: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 

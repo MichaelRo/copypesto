@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import AppKit
 import PestoCore
+import SwiftData
 import SwiftUI
 
 /// The window that holds the shelf's hover card. It is a child of the shelf (or the floating window) so it follows it
@@ -90,6 +91,8 @@ final class HoverCardHost {
     private var onEscape: (() -> Void)?
     private var settleTask: Task<Void, Never>?
     private var presenting: PerfInterval?
+    private var saveObserver: (any NSObjectProtocol)?
+    private(set) var presentationID: UUID?
 
     private init() {
         panel.onPointerInside = { [weak self] inside in self?.pointerInside?(inside) }
@@ -97,8 +100,16 @@ final class HoverCardHost {
 
     private var pointerInside: ((Bool) -> Void)?
 
+    struct Target {
+        let id: UUID
+        let modelID: PersistentIdentifier
+        let container: ModelContainer
+    }
+
     struct Request {
         let owner: UUID
+        let modelID: PersistentIdentifier
+        let container: ModelContainer
         let anchor: NSView
         /// A card with nothing to scroll or press lets every click and the pointer through.
         let takesPointer: Bool
@@ -113,10 +124,11 @@ final class HoverCardHost {
             let replaced = onReplaced
             Task { @MainActor in replaced?() }
         }
-        let isNew = owner != request.owner
+        let isNew = owner != request.owner || anchor !== request.anchor
         if isNew {
             presenting?.end()
             presenting = PerfSignposts.shelf.begin("hoverCardPresent")
+            observeClip(request.modelID, in: request.container)
         }
         owner = request.owner
         anchor = request.anchor
@@ -125,15 +137,17 @@ final class HoverCardHost {
         pointerInside = request.onPointerInside
         panel.ignoresMouseEvents = !request.takesPointer
         if isNew { contentSize = .zero }
+        let presentation = presentationID
         panel.hosting.setPestoRoot(
             HoverCardEntrance(
                 content: request.content(), opensAbove: request.anchor.window.map(Self.opensAbove(over:)) ?? true
             )
             .fixedSize()
             .onGeometryChange(for: CGSize.self, of: \.size) { [weak self] size in
-                self?.sizeChanged(size)
+                guard let self, presentationID == presentation else { return }
+                sizeChanged(size)
             }
-            .id(request.owner)
+            .id(presentation)
         )
         guard let parent = request.anchor.window else { return }
         if panel.parent != parent {
@@ -141,6 +155,24 @@ final class HoverCardHost {
             parent.addChildWindow(panel, ordered: .above)
         }
         if contentSize != .zero { reposition() }
+    }
+
+    private func observeClip(_ modelID: PersistentIdentifier, in container: ModelContainer) {
+        if let saveObserver { NotificationCenter.default.removeObserver(saveObserver) }
+        let presentation = UUID()
+        presentationID = presentation
+        saveObserver = ModelSaveObserver.observeChanges(in: container) { [weak self] change in
+            guard let self, presentationID == presentation,
+                  change?.deleted.contains(modelID) == true
+                  || change?.updated.contains(modelID) == true else { return }
+            let invalidated = onEscape
+            dismissAll()
+            invalidated?()
+        }
+    }
+
+    func isPresenting(_ id: UUID) -> Bool {
+        owner == id
     }
 
     /// The first Esc closes the card and only the card; the next one closes the shelf. False when none is open.
@@ -163,6 +195,9 @@ final class HoverCardHost {
     func dismiss(owner dismissed: UUID) {
         guard owner == dismissed else { return }
         owner = nil
+        presentationID = nil
+        if let saveObserver { NotificationCenter.default.removeObserver(saveObserver) }
+        saveObserver = nil
         anchor = nil
         onReplaced = nil
         onEscape = nil
@@ -234,6 +269,8 @@ private struct HoverCardEntrance: View {
 
 private struct HoverCardAnchor: NSViewRepresentable {
     let owner: UUID
+    let modelID: PersistentIdentifier
+    let container: ModelContainer
     @Binding var isPresented: Bool
     let takesPointer: Bool
     let onPointerInside: (Bool) -> Void
@@ -259,7 +296,8 @@ private struct HoverCardAnchor: NSViewRepresentable {
     func updateNSView(_ anchor: NSView, context _: Context) {
         if isPresented, anchor.window != nil {
             HoverCardHost.shared.present(.init(
-                owner: owner, anchor: anchor, takesPointer: takesPointer, content: content,
+                owner: owner, modelID: modelID, container: container, anchor: anchor, takesPointer: takesPointer,
+                content: content,
                 onPointerInside: onPointerInside,
                 onReplaced: { [binding = $isPresented] in binding.wrappedValue = false },
                 onEscape: onEscape
@@ -286,12 +324,14 @@ extension View {
     /// card
     /// takes the pointer (it has something to scroll, or a button to press).
     func hoverCard(
-        owner: UUID, isPresented: Binding<Bool>, takesPointer: Bool, callbacks: HoverCardCallbacks,
+        target: HoverCardHost.Target,
+        isPresented: Binding<Bool>, takesPointer: Bool, callbacks: HoverCardCallbacks,
         content: @escaping () -> some View
     )
     -> some View {
         background(HoverCardAnchor(
-            owner: owner, isPresented: isPresented, takesPointer: takesPointer,
+            owner: target.id, modelID: target.modelID, container: target.container,
+            isPresented: isPresented, takesPointer: takesPointer,
             onPointerInside: callbacks.onPointerInside,
             onEscape: callbacks.onEscape, content: { AnyView(content()) }
         ))

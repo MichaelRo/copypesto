@@ -146,6 +146,15 @@ extension AppDelegate {
         }
     }
 
+    private func deleteFocusedClipForUITest() {
+        guard let id = appState.focusedClipID, let storageService else { return }
+        Task {
+            do { try await storageService.deleteItems(ids: [id], reason: .merged) } catch {
+                Self.logger.error("UI-test deletion failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     private func performPresentationCommand(_ command: UITestCommand) -> Bool {
         switch command {
         case .showOverlay: showOverlay()
@@ -158,6 +167,8 @@ extension AppDelegate {
             openSettingsWindow()
         case .showOnboarding: showOnboarding()
         case .openAbout: openAboutWindow()
+        case .lockHistory: statusLockHistory()
+        case .deleteFocusedClip: deleteFocusedClipForUITest()
         default: return false
         }
         return true

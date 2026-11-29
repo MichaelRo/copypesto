@@ -163,6 +163,54 @@ struct SyncDedupDeleteTests {
         #expect(try world.clips(on: mac).isEmpty)
     }
 
+    @Test(
+        "a tombstone for a folded picture ID removes its keeper and prevents older replay",
+        arguments: [false, true]
+    )
+    func whenDeletedPictureIsAnAlias_thenItsKeeperCannotReturn(upgradesToGIF: Bool) async throws {
+        let world = try SyncWorld(["mac", "iphone"])
+        let mac = world.macs[0]
+        let iphone = world.macs[1]
+        let png = try makeImageData(format: .png)
+        let jpeg = try makeImageData(format: .jpeg)
+
+        world.tick()
+        try await mac.service.ingest(capture(png, type: "public.png", isRemote: true, at: world.time.now))
+        await mac.service.waitForBackgroundWork()
+        let macCopy = try await world.publish(from: mac)
+
+        world.tick()
+        try await iphone.service.ingest(capture(jpeg, type: "public.jpeg", at: world.time.now))
+        await iphone.service.waitForBackgroundWork()
+        let iphoneCopy = try await world.publish(from: iphone)
+        try await world.apply(iphoneCopy, on: mac)
+        let keeper = try #require(world.clips(on: mac).first)
+        let original = try #require(world.clips(on: iphone).first)
+        #expect(keeper.id != original.id)
+        #expect(keeper.metadata.foldedSyncIDs?.contains(original.id) == true)
+        if upgradesToGIF {
+            await mac.service.upgrade(keeper.id, toGIF: makeGIFData())
+        }
+
+        world.tick()
+        try await iphone.service.deleteItems(ids: [original.id], reason: .user)
+        let deletion = try await world.publish(from: iphone)
+        try await world.apply(deletion, on: mac)
+        #expect(try world.clips(on: mac).isEmpty)
+
+        let restarted = StorageService(modelContainer: mac.container, environment: .testing())
+        _ = try await restarted.applySync(macCopy + iphoneCopy)
+        #expect(try world.clips(on: mac).isEmpty)
+
+        world.tick()
+        let iphoneAfterRestart = StorageService(modelContainer: iphone.container, environment: .testing())
+        try await iphoneAfterRestart.ingest(capture(jpeg, type: "public.jpeg", at: world.time.now))
+        await iphoneAfterRestart.waitForBackgroundWork()
+        let deliberateCopy = try await world.publish(from: iphone)
+        try await world.apply(deliberateCopy, on: mac)
+        #expect(try world.clips(on: mac).count == 1)
+    }
+
     @Test("a still already sent to a peer is updated when the browser GIF arrives")
     func whenPublishedStillUpgrades_thenThePeerReceivesTheGIF() async throws {
         let world = try SyncWorld(["mac", "iphone"])

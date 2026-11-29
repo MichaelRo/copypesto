@@ -35,7 +35,10 @@ final class CardDetailPopoverTests: XCTestCase {
         _ item: ClipboardItem, collection: String? = nil, scheme: ColorScheme = .light,
         file: StaticString = #filePath, testName: String = #function, line: UInt = #line
     ) {
-        let root = CardDetailPopover(item: item, collectionName: collection)
+        let clip = HoverClip(item: item)
+        let highlighted = clip.type == .code
+            ? CodeHighlighter.highlight(clip.text, language: clip.detectedLanguage).attributedString : nil
+        let root = CardDetailPopover(clip: clip, collectionName: collection, highlighted: highlighted)
             .padding(20)
             .background(scheme == .light ? Color(red: 0.92, green: 0.85, blue: 0.71) : Color(white: 0.13))
             .environment(\.colorScheme, scheme)

@@ -295,10 +295,10 @@ struct ClipboardCard: View {
                 }
     }
 
-    /// Split out of `body` (SwiftUI type-checker perf, same reason as `decoratedCard`): hover and
-    /// keyboard-focus both drive the detail popover.
+    /// Hover and keyboard focus both drive the detail popover.
     private var hoverableCard: some View {
-        decoratedCard
+        let itemID = item.id
+        return decoratedCard
             .contentShape(Rectangle())
             .onHover { hovering in
                 isHovered = hovering
@@ -342,9 +342,10 @@ struct ClipboardCard: View {
             .onChange(of: concealment.isConcealed) { _, _ in restartDetailPopoverTimer() }
             .onChange(of: isScrolling) { _, _ in restartDetailPopoverTimer() }
             .hoverCard(
-                owner: item.id, isPresented: $showDetailPopover, takesPointer: detailScrolls || detailCopiesText,
+                target: .init(id: itemID, modelID: item.persistentModelID, container: modelContext.container),
+                isPresented: $showDetailPopover, takesPointer: detailScrolls || detailCopiesText,
                 callbacks: .init(onPointerInside: { pointerInsideDetail($0) }, onEscape: { closeDetailForGood() }),
-                content: { detailCard }
+                content: { detailCard(id: itemID) }
             )
     }
 

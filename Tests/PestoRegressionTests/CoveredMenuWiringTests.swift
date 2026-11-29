@@ -96,7 +96,7 @@ struct CoveredMenuWiringTests {
         let allowed: Set = [
             "CardActions.swift", "GridView+Card.swift", "GridView+Actions.swift", "ClipboardCard+ContextMenu.swift",
             "ClipboardCard.swift", "ClipboardCard+HoverCard.swift", "CardMoreActions.swift", "CardDetailPopover.swift",
-            "HoverCardCopyButton.swift"
+            "HoverCardCopyButton.swift", "HoverCardDetail.swift"
         ]
         for file in files where !allowed.contains(file.lastPathComponent) {
             let text = try String(contentsOf: file, encoding: .utf8)
@@ -112,16 +112,22 @@ struct CoveredMenuWiringTests {
     )
     func hoverButtonIsGated() throws {
         let hover = try String(
-            contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard+HoverCard.swift"),
+            contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/HoverCardDetail.swift"),
             encoding: .utf8
         )
-        #expect(hover.contains("actions.recognizedTextOffered?(item) == true"))
-        #expect(hover.contains("onCopyRecognizedText: detailCopiesText ?"))
+        #expect(hover.contains("onCopyRecognizedText: clip.canCopyRecognizedText ? copy : nil"))
+        #expect(hover.contains("allowsDisplay(loaded.collectionID)"))
+        let storage = try String(
+            contentsOf: SourceTree.sources.appendingPathComponent("Core/Paste/HoverClip.swift"), encoding: .utf8
+        )
+        #expect(storage.contains("guard concealment.allowsHoverDetail"))
+        #expect(storage.contains("canCopyRecognizedText: RecognizedText.isOffered(for: item"))
         let grid = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/GridView+Card.swift"),
             encoding: .utf8
         )
-        #expect(grid.contains("!appState.isHistoryLockedNow() && RecognizedText.isOffered(for: $0)"))
+        #expect(grid.contains("!appState.isHistoryLockedNow(), hoverAllowedUnderCover(id: id)"))
+        #expect(grid.contains("HoverCardHost.shared.isPresenting(id)"))
         let actions = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/GridView+Actions.swift"),
             encoding: .utf8

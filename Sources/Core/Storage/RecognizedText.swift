@@ -31,7 +31,6 @@ public enum RecognizedText {
 
     /// Asked when the menu opens, never while a card draws. A file is one `fileExists`; an old picture without one is
     /// offered only when its preview is short enough to be the whole text.
-    @MainActor
     public static func isOffered(for item: ClipboardItem, store: RecognizedTextStore = RecognizedTextStore()) -> Bool {
         guard isEligible(item) else { return false }
         return store.exists(for: item.id) || wholePreview(of: item) != nil

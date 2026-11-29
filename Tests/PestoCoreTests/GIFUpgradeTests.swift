@@ -165,6 +165,20 @@ struct GIFUpgradeTests {
         #expect(upgradedThumb?.isAnimated == true)
     }
 
+    @Test("an upgraded GIF replaces a still previously loaded at preview resolution")
+    func whenStillWasPreviewed_thenGIFReplacesTheLargeThumbnail() async throws {
+        try await service.ingest(capture(source: nil))
+        let id = try onlyItem().id
+        let thumbnails = ThumbnailService(modelContainer: container)
+        let before = await thumbnails.thumbnail(for: id, maxPixel: 2048)
+        #expect(before?.isAnimated == false)
+
+        await service.upgrade(id, toGIF: animatedGIF())
+
+        let after = await thumbnails.thumbnail(for: id, maxPixel: 2048)
+        #expect(after?.isAnimated == true)
+    }
+
     @Test("nothing is fetched without an address, and a copy that is already a GIF is left alone")
     func whenNoAddressOrAlreadyAGIF_thenNothingIsFetched() async throws {
         let log = FetchLog()

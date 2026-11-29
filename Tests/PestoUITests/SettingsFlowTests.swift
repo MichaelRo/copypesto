@@ -37,12 +37,23 @@ final class SettingsFlowTests: PestoUITestCase {
             settingsWindow.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -300)
         }
         XCTAssertTrue(reference.isHittable, "the placeholder reference is still below the fold")
+        let finalToken = reference.staticTexts["{{cursor}}"]
+        for _ in 0..<4 where !finalToken.isHittable || finalToken.frame.maxY > settingsWindow.frame.maxY - 32 {
+            settingsWindow.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -150)
+        }
+        XCTAssertTrue(finalToken.isHittable, "the capture includes the last placeholder")
         let standardDate = reference.staticTexts["{{date}}"]
         XCTAssertTrue(standardDate.exists)
-        for token in ["{{date:dmy}}", "{{date:mdy}}"] {
+        XCTAssertGreaterThan(standardDate.frame.height, 0)
+        let tokens = [
+            "{{date:dmy}}", "{{date:mdy}}", "{{time}}", "{{datetime}}", "{{isodate}}", "{{weekday}}",
+            "{{date+1d}}", "{{clipboard}}", "{{selection}}", "{{uuid}}", "{{app}}", "{{cursor}}"
+        ]
+        for token in tokens {
             let keycap = reference.staticTexts[token]
-            XCTAssertTrue(keycap.exists)
-            XCTAssertLessThanOrEqual(keycap.frame.height, standardDate.frame.height + 2)
+            XCTAssertTrue(keycap.exists, "missing \(token)")
+            XCTAssertGreaterThan(keycap.frame.height, 0, "\(token) is not rendered")
+            XCTAssertLessThanOrEqual(keycap.frame.height, standardDate.frame.height + 2, "\(token) wrapped")
         }
         capture("settings-snippet-placeholders", of: settingsWindow)
     }

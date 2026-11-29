@@ -190,7 +190,8 @@ struct SnippetsView: View {
                 ForEach(SnippetDraft.placeholders, id: \.token) { placeholder in
                     HStack(spacing: 6) {
                         Keycap(symbol: placeholder.token)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .lineLimit(1)
+                            .fixedSize()
                         Text(placeholder.meaning).pestoCaption()
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier(AccessibilityID.snippetPlaceholderMeaning(placeholder.token))

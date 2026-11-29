@@ -21,50 +21,48 @@ struct LockScreenWidgetContentTests {
         )
     }
 
-    @Test("off by default: showsClipsOnLockScreen false hides every clip and even Locked state")
-    func whenOptInIsOff_thenOptInRequiredAlwaysWins() {
+    @Test("Privacy redaction clears previews, collection metadata, and every clip tap action")
+    func whenPrivacyRedacted_thenNoClipOrCollectionDetailsEscape() throws {
         let full = sampleSnapshot
-        for snapshot in [
-            full,
-            .locked(theme: .brand, at: now),
-            .empty(theme: .brand, at: now),
-            nil
-        ] as [WidgetSnapshot?] {
-            let content = LockScreenWidgetContent(snapshot: snapshot, showsClipsOnLockScreen: false, source: .recent)
-            #expect(content.state == .optInRequired)
+        let collection = try #require(full.collections.first)
+        for action in LockScreenWidgetContent.Action.allCases {
+            let content = LockScreenWidgetContent(
+                snapshot: full, isRedacted: true, source: .collection(collection.id), action: action
+            )
+            #expect(content.state == .hidden)
             #expect(content.collection == nil)
             #expect(content.tapURL == nil)
         }
     }
 
-    @Test("opted in: locked, empty, missing collection and unavailable follow WidgetContent")
-    func whenOptInIsOn_thenStatesFollowSnapshot() {
+    @Test("when unredacted, locked, empty, missing collection and unavailable follow WidgetContent")
+    func whenUnredacted_thenStatesFollowSnapshot() {
         let full = sampleSnapshot
         let clip = full.clips[0]
 
-        let ready = LockScreenWidgetContent(snapshot: full, showsClipsOnLockScreen: true, source: .recent)
+        let ready = LockScreenWidgetContent(snapshot: full, source: .recent)
         #expect(ready.state == .clip(clip))
         #expect(ready.action == .copy)
         #expect(ready.tapURL == WidgetLink.url(for: clip.id))
 
         let locked = LockScreenWidgetContent(
-            snapshot: .locked(theme: .brand, at: now), showsClipsOnLockScreen: true, source: .recent
+            snapshot: .locked(theme: .brand, at: now), source: .recent
         )
         #expect(locked.state == .locked)
         #expect(locked.tapURL == AppLink.url(for: .unlock))
 
-        let unavailable = LockScreenWidgetContent(snapshot: nil, showsClipsOnLockScreen: true, source: .recent)
+        let unavailable = LockScreenWidgetContent(snapshot: nil, source: .recent)
         #expect(unavailable.state == .unavailable)
         #expect(unavailable.tapURL == nil)
 
         let empty = LockScreenWidgetContent(
-            snapshot: .empty(theme: .brand, at: now), showsClipsOnLockScreen: true, source: .recent
+            snapshot: .empty(theme: .brand, at: now), source: .recent
         )
         #expect(empty.state == .empty)
         #expect(empty.tapURL == nil)
 
         let noCollection = LockScreenWidgetContent(
-            snapshot: full, showsClipsOnLockScreen: true, source: .collection(UUID())
+            snapshot: full, source: .collection(UUID())
         )
         #expect(noCollection.state == .noCollection)
         #expect(noCollection.tapURL == nil)
@@ -76,28 +74,28 @@ struct LockScreenWidgetContentTests {
         let workID = full.collections[0].id
         let pinned = full.pinned[0]
 
-        let fromPinned = LockScreenWidgetContent(snapshot: full, showsClipsOnLockScreen: true, source: .pinned)
+        let fromPinned = LockScreenWidgetContent(snapshot: full, source: .pinned)
         #expect(fromPinned.state == .clip(pinned))
 
         let fromCollection = LockScreenWidgetContent(
-            snapshot: full, showsClipsOnLockScreen: true, source: .collection(workID)
+            snapshot: full, source: .collection(workID)
         )
         #expect(fromCollection.state == .clip(pinned))
         #expect(fromCollection.collection?.id == workID)
 
         let hidden = LockScreenWidgetContent(
-            snapshot: .hidden(theme: .brand, at: now), showsClipsOnLockScreen: true, source: .recent
+            snapshot: .hidden(theme: .brand, at: now), source: .recent
         )
         #expect(hidden.state == .hidden)
         #expect(hidden.tapURL == nil)
 
         let unchosenCollection = LockScreenWidgetContent(
-            snapshot: full, showsClipsOnLockScreen: true, source: .collection(nil)
+            snapshot: full, source: .collection(nil)
         )
         #expect(unchosenCollection.state == .noCollection)
 
         let noPins = WidgetSnapshot(createdAt: now, theme: .brand, clips: full.clips, pinned: [])
-        #expect(LockScreenWidgetContent(snapshot: noPins, showsClipsOnLockScreen: true, source: .pinned)
+        #expect(LockScreenWidgetContent(snapshot: noPins, source: .pinned)
             .state == .empty)
     }
 
@@ -108,13 +106,13 @@ struct LockScreenWidgetContentTests {
         let expiring = base.withExpiresAt(expiresAt)
 
         let before = LockScreenWidgetContent(
-            snapshot: expiring, showsClipsOnLockScreen: true, source: .recent, now: now + 299
+            snapshot: expiring, source: .recent, now: now + 299
         )
         #expect(before.state == .clip(base.clips[0]))
         #expect(WidgetContent(snapshot: expiring, size: .small, now: now + 299).state == .clips)
 
         let atExpiry = LockScreenWidgetContent(
-            snapshot: expiring, showsClipsOnLockScreen: true, source: .recent, now: expiresAt
+            snapshot: expiring, source: .recent, now: expiresAt
         )
         #expect(atExpiry.state == .locked)
         #expect(atExpiry.tapURL == AppLink.url(for: .unlock))
@@ -127,24 +125,23 @@ struct LockScreenWidgetContentTests {
         let clip = base.clips[0]
 
         let copyContent = LockScreenWidgetContent(
-            snapshot: base, showsClipsOnLockScreen: true, source: .recent, action: .copy, now: now
+            snapshot: base, source: .recent, action: .copy, now: now
         )
         #expect(copyContent.tapURL == WidgetLink.url(for: clip.id))
 
         let openPestoContent = LockScreenWidgetContent(
-            snapshot: base, showsClipsOnLockScreen: true, source: .recent, action: .openPesto, now: now
+            snapshot: base, source: .recent, action: .openPesto, now: now
         )
         #expect(openPestoContent.tapURL == nil)
 
         let openClipContent = LockScreenWidgetContent(
-            snapshot: base, showsClipsOnLockScreen: true, source: .recent, action: .openClip, now: now
+            snapshot: base, source: .recent, action: .openClip, now: now
         )
         #expect(openClipContent.tapURL == WidgetLink.url(for: clip.id, action: .show))
 
         for action in LockScreenWidgetContent.Action.allCases {
             let locked = LockScreenWidgetContent(
                 snapshot: .locked(theme: .brand, at: now),
-                showsClipsOnLockScreen: true,
                 source: .recent,
                 action: action,
                 now: now

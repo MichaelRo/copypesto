@@ -3,12 +3,11 @@ import AppIntents
 import PestoCore
 import WidgetKit
 
-/// Per-widget settings for Lock Screen accessory widgets (ADR 0065). Opt-in defaults to `false` so no clip text
-/// appears on a locked phone until the person explicitly allows it on that widget.
+/// Per-widget source and action. The old disclosure parameter stays in the intent schema for installed widgets.
 struct LockScreenClipsConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Lock Screen Clips"
     static let description = IntentDescription(
-        "Choose whether clips can appear on the Lock Screen and which source to show. Secrets never appear."
+        "Choose which clips to show and what happens when you tap the widget."
     )
 
     @Parameter(
@@ -26,14 +25,12 @@ struct LockScreenClipsConfiguration: WidgetConfigurationIntent {
     static var parameterSummary: some ParameterSummary {
         When(\.$source, .equalTo, WidgetSourceChoice.collection) {
             Summary {
-                \.$showsClipsOnLockScreen
                 \.$tapAction
                 \.$source
                 \.$collection
             }
         } otherwise: {
             Summary {
-                \.$showsClipsOnLockScreen
                 \.$tapAction
                 \.$source
             }

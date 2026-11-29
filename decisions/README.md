@@ -91,6 +91,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0080](0080-a-picture-is-placed-by-its-shape-and-its-kind.md) | A picture fills or fits by its shape relative to the card, its kind (screen capture, very tall, small) and keeps the foot without a fixed band; the Mac's focused picture says its dimensions; supersedes 0041's placement |
 | [0081](0081-a-collection-can-be-locked-on-this-device.md) | A plain collection can be locked on this device: its clips only on its own chip after authentication, never in All, search, widgets, the keyboard, AutoFill, Shortcuts or AppleScript; clips outside while the History Lock is on are off by default again |
 | [0082](0082-strict-media-admission.md) | Strict media admission requires a positive on-device verdict before storage |
+| [0084](0084-lock-screen-widget-privacy.md) | Lock Screen accessories use iOS privacy redaction for clip previews and taps |
 
 
 ## Template

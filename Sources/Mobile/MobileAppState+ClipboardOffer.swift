@@ -8,7 +8,8 @@ import UIKit
 /// Pesto itself wrote (`MobileClipboard.write` records its count) is never offered.
 extension MobileAppState {
     func clipboardDidBecomeActive(
-        pasteboard: UIPasteboard = AppPasteboard.general, defaults: UserDefaults = AppDefaults.store
+        pasteboard: UIPasteboard = AppPasteboard.general, defaults: UserDefaults = AppDefaults.store,
+        permitsAutomaticCapture: Bool = true
     ) async {
         guard historyContainer != nil, !isHistoryLockedNow() else {
             hasSupportedPasteboardContent = false
@@ -25,7 +26,7 @@ extension MobileAppState {
             changeCount: count,
             lastSeen: defaults.value(for: Setting.lastSeenPasteboardChange),
             hasContent: hasContent,
-            addsAutomatically: defaults.value(for: Setting.addsCopiesOnOpen)
+            addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen)
         )
         switch decision {
         case .nothing:

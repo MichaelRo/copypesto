@@ -65,6 +65,23 @@ extension MobilePasteboardGlobals {
             #expect(library.state.clipboardOfferCount == nil)
         }
 
+        @Test("a foreground change is offered even with automatic capture on open enabled")
+        func whenTheClipboardChangesWhileActive_thenAutomaticCaptureDoesNotReadIt() async throws {
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+            board.string = "copied while open"
+
+            await library.state.clipboardDidBecomeActive(
+                pasteboard: board, defaults: defaults, permitsAutomaticCapture: false
+            )
+            try await library.refreshed()
+
+            #expect(library.state.clipboardOfferCount == board.changeCount)
+            #expect(!library.store.items.contains { $0.displayPreviewText == "copied while open" })
+        }
+
         @Test("with adding on, the change is read and added through the capture path, marked as pasted")
         func whenAddingIsOn_thenItIsAdded() async throws {
             let library = try await MobileTestLibrary()

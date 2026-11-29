@@ -52,7 +52,7 @@ struct PestoMobileApp: App {
     }
 
     private func refreshClipboard() {
-        guard scenePhase == .active else { return }
-        Task { await appState.clipboardDidBecomeActive() }
+        guard scenePhase == .active, appState.isActivated else { return }
+        Task { await appState.clipboardDidBecomeActive(permitsAutomaticCapture: false) }
     }
 }

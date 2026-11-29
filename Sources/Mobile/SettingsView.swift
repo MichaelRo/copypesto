@@ -513,7 +513,7 @@ extension SettingsView {
         } header: {
             SettingsSectionHeader(title: "Appearance", symbol: "paintpalette")
         } footer: {
-            Text("Your Home Screen icon follows the theme when you leave Settings. iOS asks to confirm.")
+            Text("When Match App Icon is on, iOS asks you to confirm each Home Screen icon change.")
         }
     }
 
@@ -529,7 +529,7 @@ extension SettingsView {
                         : String(localized: "Set Up")
                 )
             }
-            Toggle("Recent Clips Widgets", isOn: $widgetsEnabled)
+            Toggle("Clips in widgets", isOn: $widgetsEnabled)
                 .accessibilityIdentifier(MobileAccessibilityID.widgetsToggle)
                 .onChange(of: widgetsEnabled) { _, on in
                     Task {
@@ -540,6 +540,11 @@ extension SettingsView {
                         }
                     }
                 }
+            if widgetsEnabled {
+                Text("To show clips on the Lock Screen, edit each Pesto widget and turn on Show Clips on Lock Screen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             NavigationLink {
                 SyncSettingsView()
             } label: {

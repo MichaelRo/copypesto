@@ -144,10 +144,14 @@ struct LibraryFilter: Equatable {
             otherDevicesOnly.toggle()
         case .asked:
             clearAsk()
-        case .when, .from, .ask:
+        case .when:
+            chooseDate(.all)
+        case .from:
+            chooseSource(nil)
+        case .ask:
             break
         default:
-            if let chosen = chip.scope { scope = chosen }
+            if let chosen = chip.scope { scope = scope == chosen ? .all : chosen }
         }
     }
 

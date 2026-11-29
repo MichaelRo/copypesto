@@ -68,7 +68,8 @@ extension MobileAppState {
         _ capture: PasteboardCapture?,
         into collectionID: UUID? = nil,
         assignCollectionOnlyIfUnfiled: Bool = false,
-        reportEmpty: Bool = true
+        reportEmpty: Bool = true,
+        keepsSameText: Bool = false
     ) async
     -> Bool {
         guard let service = storageService else { return false }
@@ -80,7 +81,8 @@ extension MobileAppState {
         }
         do {
             try await service.ingest(
-                capture, collectionID: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
+                capture, keepsSameText: keepsSameText, collectionID: collectionID,
+                assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
             )
             return true
         } catch let refusal as MediaAdmissionError {

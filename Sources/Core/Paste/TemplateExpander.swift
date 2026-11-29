@@ -8,6 +8,7 @@ import Foundation
 ///
 /// Supported placeholders:
 ///   {{date}}      — current date, locale-aware short format (e.g. "5/15/2026")
+///   {{date:dmy}} / {{date:mdy}} — today's date as day/month/year or month/day/year
 ///   {{time}}      — current time, locale-aware short format (e.g. "2:30 PM")
 ///   {{datetime}}  — date + time separated by a space
 ///   {{isodate}}   — ISO-8601 date ("yyyy-MM-dd")
@@ -52,7 +53,8 @@ public enum TemplateExpander {
     /// a new ID or the caret.
     public static func isFill(_ token: String) -> Bool {
         [
-            "date", "time", "datetime", "isodate", "weekday", "clipboard", "selection", "uuid", "cursor", "app"
+            "date", "date:dmy", "date:mdy", "time", "datetime", "isodate", "weekday", "clipboard", "selection", "uuid",
+            "cursor", "app"
         ].contains(token)
             || relativeDayOffset(from: token) != nil
     }
@@ -368,27 +370,34 @@ public enum TemplateExpander {
             return fillValue(for: field, in: options.fills)
         }
         switch token {
-        case "app":
-            return options.targetApp
+        case "app": return options.targetApp
+        case "clipboard": return clipboard()
+        case "selection": return selection()
+        default: return automaticReplacement(for: token, at: options.date)
+        }
+    }
+
+    private static func automaticReplacement(for token: String, at date: Date) -> String? {
+        switch token {
         case "date":
-            return dateString(from: options.date)
+            return dateString(from: date)
+        case "date:dmy":
+            return dayFirstFormatter.string(from: date)
+        case "date:mdy":
+            return monthFirstFormatter.string(from: date)
         case "time":
-            return timeString(from: options.date)
+            return timeString(from: date)
         case "datetime":
-            return dateTimeString(from: options.date)
+            return dateTimeString(from: date)
         case "isodate":
-            return isoDateString(from: options.date)
+            return isoDateString(from: date)
         case "weekday":
-            return weekdayString(from: options.date)
-        case "clipboard":
-            return clipboard()
-        case "selection":
-            return selection()
+            return weekdayString(from: date)
         case "uuid":
             return UUID().uuidString.lowercased()
         default:
             if let offsetDays = relativeDayOffset(from: token),
-               let shifted = Calendar.current.date(byAdding: .day, value: offsetDays, to: options.date)
+               let shifted = Calendar.current.date(byAdding: .day, value: offsetDays, to: date)
             {
                 return dateString(from: shifted)
             }
@@ -411,6 +420,16 @@ public enum TemplateExpander {
         f.timeStyle = .none
         return f
     }()
+
+    private static let dayFirstFormatter = fixedDateFormatter("dd/MM/yyyy")
+    private static let monthFirstFormatter = fixedDateFormatter("MM/dd/yyyy")
+
+    private static func fixedDateFormatter(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter
+    }
 
     private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()

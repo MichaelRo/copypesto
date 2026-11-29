@@ -16,7 +16,7 @@ lists them, a smart `Snippets` collection (`CollectionSuggester.snippetsRuleSet`
 snippets exist (reorderable, deletable without re-spawning, and re-offered in Settings → Collections), and searching
 `snippet` or `@snippet` on the shelf finds them.
 
-- Placeholders (`TemplateExpander`): `{{date}}`, `{{time}}`, `{{datetime}}` in the person's locale, short style,
+- Placeholders (`TemplateExpander`): `{{date}}`, `{{date:dmy}}`, `{{date:mdy}}`, `{{time}}`, `{{datetime}}` in the person's locale, short style,
   `{{isodate}}`, `{{weekday}}`, `{{date+Nd}}`/`{{date-Nd}}`, `{{clipboard}}`, `{{selection}}`, `{{uuid}}`, `{{app}}` (the paste target's name)
   and `{{cursor}}`. Unknown tokens such as `{{name}}` are left as typed.
 - **Fill-ins** (ADR 0017, `FillInParser`, `SnippetField`): `{{input:Label}}` (attributes `default="…"` and `multiline`),

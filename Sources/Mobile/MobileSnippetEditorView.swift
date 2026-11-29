@@ -157,7 +157,7 @@ struct MobileSnippetEditorView: View {
             } footer: {
                 Text(
                     "Highlighted names are asked for when you copy. A dimmed part is optional. " +
-                        "The {{cursor}} marker is removed when copied."
+                        "Copy removes {{cursor}}. The Pesto keyboard can place the caret there when it inserts."
                 )
             }
             if let notice = appState.notice, notice.isProblem {

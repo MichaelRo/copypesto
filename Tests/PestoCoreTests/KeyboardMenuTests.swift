@@ -30,6 +30,39 @@ struct KeyboardMenuTests {
         )
     }
 
+    @Test("the keyboard offers fill-ins but excludes snippets that need system context")
+    func whenSnippetsHaveFields_thenKeyboardOffersOnlyLocalInputs() {
+        let fill = entry("Hello {{input:Name}}", .snippets)
+        let menu = KeyboardMenu(hasFullAccess: true) {
+            QuickInsertSet(createdAt: .now, entries: [fill, entry("{{clipboard}}", .snippets)])
+        }
+        #expect(menu.entries(for: .snippets) == [fill])
+    }
+
+    @Test("keyboard expansion fills the input and returns a grapheme offset after the caret")
+    func whenTheSnippetPlacesACaret_thenTheOffsetCountsGraphemes() {
+        let snippet = entry("{{input:Name}}{{cursor}}👩🏽‍💻e\u{301}", .snippets)
+        let expansion = snippet.insertionWithCaret(fills: SnippetFills(values: ["Name": "Basil"]))
+        #expect(expansion.text == "Basil👩🏽‍💻e\u{301}")
+        #expect(expansion.charactersAfterCursor == 2)
+    }
+
+    @Test("an explicit date order expands in the keyboard as it does in the app")
+    func whenTheDateHasAnExplicitOrder_thenItIgnoresTheLocaleOrder() throws {
+        let snippet = entry("{{date:dmy}} | {{date:mdy}}", .snippets)
+        let date = Date(timeIntervalSince1970: 1_774_982_400)
+        let expanded = snippet.insertionWithCaret(at: date).text
+        #expect(TemplateExpander.fillsWithoutAsking(snippet.text))
+        let parts = expanded.components(separatedBy: " | ")
+        let dayFirst = try #require(parts.first?.components(separatedBy: "/"))
+        let monthFirst = try #require(parts.last?.components(separatedBy: "/"))
+        try #require(dayFirst.count == 3 && monthFirst.count == 3)
+        #expect(dayFirst[0] == monthFirst[1])
+        #expect(dayFirst[1] == monthFirst[0])
+        #expect(dayFirst[2] == monthFirst[2])
+        #expect(dayFirst[0] != dayFirst[1])
+    }
+
     @Test("without Full Access the menu is restricted and never asks for the set")
     func whenNoFullAccess_thenRestrictedWithoutReading() {
         var reads = 0

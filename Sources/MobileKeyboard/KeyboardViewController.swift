@@ -46,7 +46,8 @@ final class KeyboardViewController: UIInputViewController {
                 guard let self else { return }
                 HostURLOpener.open(url, from: self)
             } : nil,
-            selectedText: { [weak self] in self?.textDocumentProxy.selectedText }
+            selectedText: { [weak self] in self?.textDocumentProxy.selectedText },
+            adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) }
         )
         followHostAppearance()
         refresh()
@@ -118,7 +119,7 @@ final class KeyboardViewController: UIInputViewController {
             size: model.keyboardSize,
             isRegular: traitCollection.horizontalSizeClass == .regular,
             isLandscape: traitCollection.verticalSizeClass == .compact,
-            isSearching: model.isSearching
+            isSearching: model.isSearching || model.isFillingSnippet
         )
     }
 

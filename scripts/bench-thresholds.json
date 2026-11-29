@@ -132,13 +132,14 @@
       "unit": "MB",
       "local_max": 40.0,
       "ci_max": 80.0,
-      "optional_in_ci": true
+      "optional_in_ci": false
     },
     "memory_steady_open_mb": {
       "label": "Steady-state footprint (5,000 clips, shelf open)",
       "unit": "MB",
       "local_max": 150.0,
       "ci_max": 150.0,
+      "exclusive_max": true,
       "optional_in_ci": true
     },
     "idle_cpu_sync_pct": {
@@ -146,6 +147,7 @@
       "unit": "%",
       "local_max": 0.5,
       "ci_max": 1.5,
+      "exclusive_max": true,
       "optional_in_ci": true
     }
   }

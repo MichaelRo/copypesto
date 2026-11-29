@@ -106,6 +106,12 @@ public final class SyncController {
         env.folder
     }
 
+    #if os(macOS)
+    public var isWatchingFolder: Bool {
+        service?.isWatchingFolder == true
+    }
+    #endif
+
     public var includesSecrets: Bool {
         env.defaults.value(for: Setting.syncIncludesSecrets)
     }

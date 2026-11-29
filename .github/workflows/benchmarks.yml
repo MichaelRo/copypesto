@@ -20,6 +20,11 @@ on:
       - "scripts/clear-stale-module-cache.sh"
       - ".github/workflows/benchmarks.yml"
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Measure shelf-open footprint and app idle CPU in a macOS desktop session
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -30,19 +35,29 @@ concurrency:
 
 jobs:
   benchmarks:
-    runs-on: xcode-27
+    runs-on: ${{ (github.event_name != 'workflow_dispatch' || inputs.profile) && vars.PESTO_BENCH_PROFILE_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     env:
       PESTO_CI: "1"
       PESTO_BENCH_MODE: "ci"
-      # Shared macOS CI runners lack an unlocked WindowServer session for Pesto.app -UITestMode.
-      PESTO_BENCH_SKIP_PROFILE: "1"
+      PESTO_BENCH_SKIP_PROFILE: ${{ github.event_name == 'workflow_dispatch' && !inputs.profile && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check for a desktop session
+        if: env.PESTO_BENCH_SKIP_PROFILE == '0'
+        run: |
+          console_user="$(stat -f '%Su' /dev/console)"
+          if [[ "$console_user" != "$(id -un)" ]]; then
+            echo "::error::Profile benchmarks need a runner running as the logged-in desktop user. Set PESTO_BENCH_PROFILE_RUNNER to its runner label."
+            exit 1
+          fi
       - name: Select the newest Xcode
-        run: scripts/select-xcode.sh
+        run: |
+          developer_dir="$(scripts/select-xcode.sh --print-developer-dir)"
+          echo "DEVELOPER_DIR=$developer_dir" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$developer_dir" xcodebuild -version
       - name: Install pinned tools (XcodeGen, SwiftFormat, SwiftLint)
         run: |
           tools="$(scripts/install-tools.sh)"

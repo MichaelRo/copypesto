@@ -94,6 +94,12 @@ public final class SyncFolderService {
 
     // MARK: Running
 
+    #if os(macOS)
+    var isWatchingFolder: Bool {
+        watcher?.isWatching == true
+    }
+    #endif
+
     public func start() {
         guard loop == nil else { return }
         stopped = false

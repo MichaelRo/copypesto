@@ -104,7 +104,7 @@ def parse_logs(texts: list[str]) -> dict[str, float]:
 
 
 def evaluate(
-    measured: dict[str, float], thresholds: dict[str, Any], mode: str
+    measured: dict[str, float], thresholds: dict[str, Any], mode: str, *, require_profile: bool = False
 ) -> tuple[list[dict[str, Any]], bool]:
     """Compare measured values against mode ('local' or 'ci') thresholds."""
     budget_field = "ci_max" if mode == "ci" else "local_max"
@@ -114,9 +114,10 @@ def evaluate(
 
     for key, spec in thresholds.get("metrics", {}).items():
         budget = float(spec[budget_field])
+        exclusive = spec.get("exclusive_max", False)
         unit = spec["unit"]
         label = spec["label"]
-        optional = mode == "ci" and bool(spec.get("optional_in_ci", False))
+        optional = mode == "ci" and not require_profile and bool(spec.get("optional_in_ci", False))
         value = measured.get(key)
 
         if value is None:
@@ -125,7 +126,7 @@ def evaluate(
                 passed = False
         else:
             any_measured = True
-            if value <= budget:
+            if value < budget or (value == budget and not exclusive):
                 status = "PASS"
             else:
                 status = "FAIL"
@@ -137,6 +138,7 @@ def evaluate(
                 "label": label,
                 "value": value,
                 "budget": budget,
+                "exclusive_max": exclusive,
                 "unit": unit,
                 "status": status,
             }
@@ -158,7 +160,8 @@ def render_markdown(rows: list[dict[str, Any]], mode: str, passed: bool) -> str:
     ]
     for row in rows:
         measured_str = "—" if row["value"] is None else f"{row['value']:.2f} {row['unit']}"
-        budget_str = f"<= {row['budget']:.2f} {row['unit']}"
+        operator = "<" if row["exclusive_max"] else "<="
+        budget_str = f"{operator} {row['budget']:.2f} {row['unit']}"
         lines.append(f"| {row['label']} | {measured_str} | {budget_str} | {row['status']} |")
     lines.append("")
     return "\n".join(lines)
@@ -172,12 +175,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--json-out", help="Write structured JSON report to this path.")
     parser.add_argument("--summary-out", help="Append Markdown summary to this path (e.g. $GITHUB_STEP_SUMMARY).")
     parser.add_argument("--suite-failed", action="store_true", help="A benchmark suite exited unsuccessfully.")
+    parser.add_argument("--require-profile", action="store_true", help="Require the desktop Profile metrics.")
     args = parser.parse_args(argv)
 
     thresholds = json.loads(pathlib.Path(args.thresholds).read_text(encoding="utf-8"))
     texts = [pathlib.Path(p).read_text(encoding="utf-8", errors="replace") for p in args.logs]
     measured = parse_logs(texts)
-    rows, passed = evaluate(measured, thresholds, args.mode)
+    rows, passed = evaluate(measured, thresholds, args.mode, require_profile=args.require_profile)
     passed = passed and not args.suite_failed
     markdown = render_markdown(rows, args.mode, passed)
     if args.suite_failed:

@@ -19,7 +19,6 @@ struct BenchmarkWorkflowTests {
         #expect(text.contains("contents: read"))
         #expect(!text.contains("contents: write"))
         #expect(text.contains("persist-credentials: false"))
-        #expect(text.contains("PESTO_BENCH_SKIP_PROFILE: \"1\""))
         #expect(text.contains("scripts/bench-ci.sh"))
 
         for line in text.split(separator: "\n") {
@@ -28,6 +27,19 @@ struct BenchmarkWorkflowTests {
             let match = raw.firstMatch(of: /uses:\s*[^@\s]+@([0-9a-f]{40})\b/)
             #expect(match != nil, "action is not pinned to a 40-char commit SHA: \(raw)")
         }
+    }
+
+    @Test("desktop benchmarks run by default and can be skipped only on a manual dispatch")
+    func whenReadingWorkflow_thenProfileRunsByDefault() throws {
+        let text = try String(
+            contentsOf: root.appendingPathComponent(".github/workflows/benchmarks.yml"),
+            encoding: .utf8
+        )
+        #expect(text.contains("type: boolean\n        default: true"))
+        let skipsProfile = "PESTO_BENCH_SKIP_PROFILE: "
+            + "${{ github.event_name == 'workflow_dispatch' && !inputs.profile && '1' || '0' }}"
+        #expect(text.contains(skipsProfile))
+        #expect(text.contains("if: env.PESTO_BENCH_SKIP_PROFILE == '0'"))
     }
 
     @Test("bench-thresholds.json is valid JSON with local and CI limits for every metric")

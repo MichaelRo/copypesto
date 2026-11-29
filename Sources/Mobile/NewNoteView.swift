@@ -94,7 +94,7 @@ struct NewNoteView: View {
         let savesToAll = library.noteSavesToAll
         let destination = savesToAll ? nil : library.targetCollectionID(in: collections)
         Task {
-            guard await appState.add(capture, into: destination) else { return }
+            guard await appState.add(capture, into: destination, keepsSameText: savesToAll) else { return }
             if savesToAll { library.filter.scope = .all }
             dismiss()
         }

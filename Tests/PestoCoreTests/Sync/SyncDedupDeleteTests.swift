@@ -163,6 +163,32 @@ struct SyncDedupDeleteTests {
         #expect(try world.clips(on: mac).isEmpty)
     }
 
+    @Test("a still already sent to a peer is updated when the browser GIF arrives")
+    func whenPublishedStillUpgrades_thenThePeerReceivesTheGIF() async throws {
+        let world = try SyncWorld(["mac", "iphone"])
+        let mac = world.macs[0]
+        let iphone = world.macs[1]
+        let still = try makeImageData(format: .png)
+        let gif = makeGIFData()
+
+        world.tick()
+        try await mac.service.ingest(capture(still, type: "public.png", at: world.time.now))
+        await mac.service.waitForBackgroundWork()
+        let item = try #require(world.clips(on: mac).first)
+        let initial = try await world.publish(from: mac)
+        try await world.apply(initial, on: iphone)
+        #expect(try world.clips(on: iphone).first?.blob?.decryptedData() == still)
+
+        world.tick()
+        await mac.service.upgrade(item.id, toGIF: gif)
+        let updated = try await world.publish(from: mac)
+        try await world.apply(updated, on: iphone)
+        try await world.apply(initial, on: iphone)
+
+        #expect(try world.clips(on: iphone).first?.id == item.id)
+        #expect(try world.clips(on: iphone).first?.blob?.decryptedData() == gif)
+    }
+
     @Test("NSFW flag syncs immediately to peer device and older SyncCuration JSON decodes cleanly")
     func whenNSFWSynced_thenPeerReceivesFlagImmediatelyAndOldJSONDecodes() async throws {
         let oldJSON = Data(#"{"customTitle":"T","tags":[],"isPinned":false}"#.utf8)

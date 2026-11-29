@@ -5,7 +5,8 @@ import Synchronization
 
 /// Stamps what changed, at the one place every save goes through (`ModelContext.saveOrRollback`). A clip or collection
 /// whose synced fields changed gets a new `changeClock` and is marked dirty; a write to anything else (an embedding, a
-/// signature, a picture upgraded to GIF) stamps nothing, because it does not change the fingerprint. Off, and for a
+/// signature) stamps nothing, because it does not change the fingerprint. Explicit payload upgrades stamp separately.
+/// Off, and for a
 /// store that is not enabled, it does nothing at all. A change applied from another Mac is not stamped again.
 public enum SyncJournal {
     /// A container is found by its identity, and the entry holds it weakly: once it is freed, a new container at the
@@ -37,6 +38,13 @@ public enum SyncJournal {
             }
             return entry.clock
         }
+    }
+
+    static func stampPayloadChange(_ item: ClipboardItem, in context: ModelContext) {
+        guard !isApplyingRemote, let clock = clock(for: context.container) else { return }
+        item.syncFingerprint = item.syncFingerprintValue()
+        item.changeClock = clock.next().encoded
+        item.syncDirty = true
     }
 
     static func stamp(in context: ModelContext) {

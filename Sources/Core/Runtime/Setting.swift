@@ -41,6 +41,7 @@ public enum Setting {
 
     // MARK: Privacy
 
+    public static let skipSensitiveMedia = SettingKey("skipSensitiveMedia", default: false)
     public static let nsfwMode = SettingKey("nsfwMode", default: "blur")
     public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: false)
     /// Sync (ADR 0018): off until the person turns it on, per Mac, and never carried by the settings backup or export.
@@ -192,7 +193,8 @@ public enum Setting {
         retentionDays.name, retentionMaxItems.name, clearOnScreenLock.name, clearOnQuit.name,
         ruleStripTracking.name, ruleTrimWhitespace.name, ruleNormalizeLineEndings.name,
         ruleRemoveDuplicateSpaces.name, doubleCopyAppend.name, additionalExcludedBundleIDs.name,
-        nsfwMode.name, keepsRemoteCopies.name, syncEnabled.name, syncIncludesSecrets.name, syncFolderPath.name,
+        skipSensitiveMedia.name, nsfwMode.name, keepsRemoteCopies.name, syncEnabled.name, syncIncludesSecrets.name,
+        syncFolderPath.name,
         syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, lastSeenPasteboardChange.name,
         quickInsertEnabled.name, keyboardEnabled.name, autoFillEnabled.name, widgetsEnabled.name,
         showsClipsOutsideWhileLocked.name, keyboardCollections.name, defaultPasteCollectionID.name,

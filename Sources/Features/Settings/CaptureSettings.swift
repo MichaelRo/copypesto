@@ -24,6 +24,7 @@ struct CaptureSettings: View {
     @AppStorage(Setting.biometricLockEnabled) private var biometricLockEnabled: Bool
 
     /// Content filtering
+    @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
 
     /// Refreshed each time the view appears so the badge reflects live state.
@@ -223,6 +224,11 @@ struct CaptureSettings: View {
             .settingsRow("Sensitive content filter")
             .onChange(of: nsfwModeRaw) {
                 if NSFWMode(rawValue: nsfwModeRaw)?.detectsContent == true { rescanNSFW() }
+            }
+            Toggle("Skip Sensitive Media", isOn: $skipSensitiveMedia)
+                .settingsRow("Skip Sensitive Media")
+            if skipSensitiveMedia, !OnDeviceImageScreener.isAvailable {
+                Text("On-device screening is unavailable. Pesto skips new pictures and GIFs.").pestoCaption()
             }
             if let result = nsfwRescanResult {
                 Text(result).pestoCaption()

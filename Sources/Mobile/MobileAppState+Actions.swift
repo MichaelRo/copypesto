@@ -83,6 +83,9 @@ extension MobileAppState {
                 capture, collectionID: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
             )
             return true
+        } catch let refusal as MediaAdmissionError {
+            if reportEmpty { tell(refusal.localizedDescription, isProblem: true) }
+            return false
         } catch let refusal as ClipSizePolicy.TooLarge {
             tell(refusal.message, isProblem: true)
         } catch {

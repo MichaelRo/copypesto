@@ -138,6 +138,27 @@ extension StorageService {
             return
         }
         let stampR = record.stamp
+        let verifiedPayload: Data?
+        if skipSensitiveMedia(), clipboardType(for: meta.mimeType, payloadString: nil).0 == .image {
+            let data = meta.blobName.flatMap(blob) ?? record.payload
+            guard !data.isEmpty else {
+                summary.failed += 1
+                return
+            }
+            guard meta.curation.isNSFW != true else {
+                summary.ignored += 1
+                return
+            }
+            do {
+                try await verifyPicture(data)
+                verifiedPayload = data
+            } catch is MediaAdmissionError {
+                summary.ignored += 1
+                return
+            }
+        } else {
+            verifiedPayload = nil
+        }
         let dead = try tombstones(id: meta.id, plainHash: meta.plainHash)
         if dead.contains(where: { tombstoneStamp($0) >= stampR }) {
             summary.ignored += 1
@@ -159,7 +180,7 @@ extension StorageService {
             try foldExactDuplicate(same, meta: meta, stampR: stampR, summary: &summary)
             return
         }
-        let payload = meta.blobName.flatMap(blob) ?? record.payload
+        let payload = verifiedPayload ?? meta.blobName.flatMap(blob) ?? record.payload
         guard !payload.isEmpty else {
             summary.failed += 1
             return

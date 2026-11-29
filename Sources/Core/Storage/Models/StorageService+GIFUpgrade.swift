@@ -32,13 +32,22 @@ extension StorageService {
     /// Stores the GIF as the clip's data, so the card plays it and a paste carries it. Anything that is not a GIF, or
     /// is
     /// too large, or arrives for a clip that has gone, changes nothing.
-    func upgrade(_ itemID: UUID, toGIF fetched: Data, flagging flagged: Bool = false) {
+    func upgrade(_ itemID: UUID, toGIF fetched: Data, flagging flagged: Bool = false) async {
         guard fetched.count <= Self.largestUpgradedGIFBytes,
               let data = fetched.isGIF ? fetched : ImageDownsampler.animatedGIF(
                   from: fetched,
                   maxPixel: 600,
                   maxFrames: 60
               ) else { return }
+        if skipSensitiveMedia() {
+            guard !flagged else { return }
+            do {
+                try await verifyPicture(data)
+            } catch {
+                Self.analysisLogger.debug("GIF upgrade skipped by strict screening")
+                return
+            }
+        }
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first, item.type == .image,

@@ -297,6 +297,7 @@ public enum SettingsIndex {
             "another mac",
             "icloud"
         ),
+        entry("Skip Sensitive Media", "Privacy", "sensitive", "explicit", "picture", "GIF"),
         entry(
             "Sensitive content filter",
             "Privacy",

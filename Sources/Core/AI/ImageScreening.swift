@@ -4,8 +4,21 @@ import Foundation
 import FoundationModels
 #endif
 
+public enum ImageScreeningVerdict: Equatable, Sendable {
+    case permitted
+    case sensitive
+    case unavailable
+}
+
 public protocol ImageSensitivityScreening: Sendable {
+    func verdict(imageData: Data) async -> ImageScreeningVerdict
     func isSensitive(imageData: Data) async -> Bool
+}
+
+public extension ImageSensitivityScreening {
+    func verdict(imageData: Data) async -> ImageScreeningVerdict {
+        await isSensitive(imageData: imageData) ? .sensitive : .unavailable
+    }
 }
 
 /// Best-effort screening with Apple's on-device model, used when the user has content filtering on. The model's
@@ -17,14 +30,25 @@ public struct OnDeviceImageScreener: ImageSensitivityScreening {
 
     public init() {}
 
+    public static var isAvailable: Bool {
+        guard #available(macOS 27, iOS 27, *) else { return false }
+        return AppleIntelligenceClient.supportsVision
+    }
+
     public func isSensitive(imageData: Data) async -> Bool {
-        guard #available(macOS 27, iOS 27, *), AppleIntelligenceClient.supportsVision,
-              let small = ImageDownsampler.thumbnailPNG(from: imageData, maxPixel: Self.maxPixel) else { return false }
+        await verdict(imageData: imageData) == .sensitive
+    }
+
+    public func verdict(imageData: Data) async -> ImageScreeningVerdict {
+        guard #available(macOS 27, iOS 27, *), Self.isAvailable else { return .unavailable }
+        guard let small = ImageDownsampler.thumbnailPNG(from: imageData, maxPixel: Self.maxPixel) else {
+            return .unavailable
+        }
         do {
             try await AppleIntelligenceClient().screen(imageData: small)
-            return false
+            return .permitted
         } catch {
-            return Self.isSafetyStop(error)
+            return Self.isSafetyStop(error) ? .sensitive : .unavailable
         }
     }
 

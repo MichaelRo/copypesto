@@ -13,11 +13,12 @@ struct KeyboardRootView: View {
     let keys: KeyboardKeys
     weak var controller: UIInputViewController?
 
+    @State var pendingSnippet: KeyboardPendingSnippet?
     @State private var showsPad = false
     @State private var showsSettings = false
     @State private var chip: KeyboardMenu.Chip?
     @State private var feedback: (id: UUID, kind: KeyboardClipKey.Feedback)?
-    @State private var isScreenCaptured = false
+    @State var isScreenCaptured = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
@@ -40,7 +41,12 @@ struct KeyboardRootView: View {
         let matches = word.map(model.menu.entries(matching:)) ?? []
         ZStack {
             Group {
-                if model.isSearching {
+                if let pendingSnippet {
+                    KeyboardSnippetFillPage(
+                        entry: pendingSnippet.entry, plan: pendingSnippet.plan, cancel: closeSnippetFill,
+                        insert: { fills in finishSnippetFill(pendingSnippet, fills: fills, matches: matches) }
+                    )
+                } else if model.isSearching {
                     KeyboardSearchPage(
                         model: model, globe: model.showsGlobeKey ? GlobeKey(controller: controller) : nil,
                         pick: { entry, longPress in
@@ -104,10 +110,15 @@ struct KeyboardRootView: View {
         .environment(\.pestoSurface, resolvedSurface)
         .tint(resolvedAccent)
         .sensoryFeedback(.impact(weight: .light), trigger: feedback?.id)
+        .onDisappear { closeSnippetFill() }
+        .onChange(of: model.menu) { _, current in
+            if let pendingSnippet, !current.entries(for: .all).contains(pendingSnippet.entry) { closeSnippetFill() }
+        }
+        .onChange(of: isScreenCaptured) { _, captured in if captured { closeSnippetFill() } }
     }
 
     /// The word the person typed before switching, unless they took it off with its chip.
-    private var word: String? {
+    var word: String? {
         guard let word = model.word, word != model.dismissedWord else { return nil }
         return word
     }
@@ -303,35 +314,12 @@ struct KeyboardRootView: View {
         word.map { "word:\($0)" } ?? "\(String(describing: selectedChip))"
     }
 
-    /// A tap does what the person chose in Settings (return to their keyboard, or stay); a long press does the other.
-    /// A clip picked from a search replaces the word it was found by.
-    private func insert(_ entry: QuickInsertEntry, longPress: Bool, matches: [QuickInsertEntry]) {
-        if let word, matches.contains(entry) {
-            if !model.wordIsSelection {
-                // The field is read again now: if the caret moved, or the word was already replaced, nothing is
-                // deleted. A selected range is replaced by `insert(_:)` natively without extra deletes.
-                let count = KeyboardWord.deletions(
-                    replacing: word,
-                    before: keys.contextBefore(),
-                    after: keys.contextAfter()
-                )
-                for _ in 0..<(count ?? 0) {
-                    keys.deleteBackward()
-                }
-            }
-            model.dismissedWord = word
-        }
-        let text = entry.insertionText()
-        keys.insert(text)
-        finishInsert(entry: entry, longPress: longPress, inserted: text)
-    }
-
     private func insertRecognizedText(_ text: String, for entry: QuickInsertEntry) {
         keys.insert(text)
         finishInsert(entry: entry, longPress: false, inserted: text)
     }
 
-    private func finishInsert(entry: QuickInsertEntry, longPress: Bool, inserted: String) {
+    func finishInsert(entry: QuickInsertEntry, longPress: Bool, inserted: String) {
         if model.menu.returnsAfterInsert != longPress {
             keys.switchKeyboard()
             return

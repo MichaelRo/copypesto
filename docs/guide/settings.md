@@ -116,6 +116,8 @@ A snippet holds at least one placeholder, which is filled in or removed when you
 | Placeholder | What it pastes | Example |
 |---|---|---|
 | `{{date}}` | Today's date, in your Mac's short format | 5/15/2026 |
+| `{{date:dmy}}` | Today in day/month/year order | 15/05/2026 |
+| `{{date:mdy}}` | Today in month/day/year order | 05/15/2026 |
 | `{{time}}` | The current time, in your Mac's short format | 2:30 PM |
 | `{{datetime}}` | The date and the time, with a space between | 5/15/2026 2:30 PM |
 | `{{isodate}}` | Today's date as year-month-day, whatever your region | 2026-05-15 |

@@ -9,6 +9,15 @@ public extension QuickInsertEntry {
         return TemplateExpander.expansion(of: text, isSnippet: true, at: date, clipboardProvider: { "" }) ?? text
     }
 
+    func insertionWithCaret(fills: SnippetFills = SnippetFills(), at date: Date = .now)
+    -> (text: String, charactersAfterCursor: Int?) {
+        guard expandsOnInsert else { return (text, nil) }
+        return TemplateExpander.expansionWithCaret(
+            of: FillInParser.convertingAllVariables(in: text), isSnippet: true, at: date,
+            fills: fills, clipboardProvider: { "" }
+        ) ?? (text, nil)
+    }
+
     /// The line a picker shows: a snippet's title filled in as it would insert now, so `Thanks, {{date}}` reads as the
     /// date it gives; a title the person wrote has no placeholders and stands as it is.
     func label(at date: Date = .now) -> String {

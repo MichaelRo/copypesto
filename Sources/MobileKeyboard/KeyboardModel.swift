@@ -9,6 +9,7 @@ import PestoCore
 @Observable
 final class KeyboardModel {
     var menu = KeyboardMenu(hasFullAccess: false) { nil }
+    var isFillingSnippet = false
     var keyboardSize: KeyboardSize = .medium
     var showsGlobeKey = true
     var word: String?
@@ -63,8 +64,8 @@ final class KeyboardModel {
         pendingInsert = nil
     }
 
-    func openSearch() {
-        searchQuery = KeyboardQuery()
+    func openSearch(starting text: String? = nil, limit: Int = KeyboardQuery.maxLength) {
+        searchQuery = KeyboardQuery(starting: text, limit: limit)
     }
 
     func closeSearch() {

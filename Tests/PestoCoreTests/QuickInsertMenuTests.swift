@@ -137,8 +137,8 @@ struct QuickInsertMenuTests {
         ])
     }
 
-    @Test("Interactive fill-in snippets are kept for AutoFill but filtered out of KeyboardMenu")
-    func whenFillInSnippetPresent_thenAutoFillKeepsItAndKeyboardSkipsIt() {
+    @Test("interactive fill-in snippets are available in AutoFill and the keyboard")
+    func whenFillInSnippetPresent_thenBothPickersOfferIt() {
         #expect(TemplateExpander.fillsWithoutSystemContext("Hi {{name}}, {{date}}"))
         #expect(!TemplateExpander.fillsWithoutSystemContext("Paste: {{clipboard}}"))
         #expect(!TemplateExpander.fillsWithoutSystemContext("App: {{app}}"))
@@ -155,7 +155,7 @@ struct QuickInsertMenuTests {
         let autoFill = QuickInsertMenu(set: combined)
         let keyboard = KeyboardMenu(hasFullAccess: true) { combined }
         #expect(autoFill.groups(matching: "").first?.entries.map(\.id) == [fillIn.id, plain.id])
-        #expect(keyboard.entries(for: .snippets).map(\.id) == [plain.id])
+        #expect(keyboard.entries(for: .snippets).map(\.id) == [fillIn.id, plain.id])
     }
 
     @Test("QuickInsertEntry carries optional fieldMemory backward-compatibly")

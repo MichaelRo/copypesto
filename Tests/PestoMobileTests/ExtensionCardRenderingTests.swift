@@ -61,6 +61,15 @@ struct ExtensionCardRenderingTests {
         )
     }
 
+    private func warmth(_ image: UIImage, y: CGFloat) throws -> Double {
+        let columns: [CGFloat] = [45, 65, 85, 105, 125, 145]
+        let samples = try columns.map { x in
+            let sample = try pixel(image, x: x, y: y)
+            return sample.red - sample.blue
+        }
+        return samples.reduce(0, +) / Double(samples.count)
+    }
+
     @Test("a card from a colorful app glows warmer at its foot than at its top; a card without a color stays even")
     func whenTheAppHasAColor_thenTheFootGlows() throws {
         let size = CGSize(width: 180, height: 110)
@@ -69,10 +78,15 @@ struct ExtensionCardRenderingTests {
                 QuickInsertCardFace(entry: Self.entry(color: "#F5C400"), size: size, theme: .brand),
                 size: size, dark: dark, name: "card-glow"
             )
-            let foot = try pixel(warm, x: 170, y: 104)
-            let top = try pixel(warm, x: 170, y: 6)
-            // Yellow lifts red and green above blue at the foot; the top is the card's plain fill.
-            #expect(foot.red - foot.blue > top.red - top.blue + 0.01, "dark: \(dark)")
+            let neutral = try render(
+                QuickInsertCardFace(entry: Self.entry(color: nil), size: size, theme: .brand),
+                size: size, dark: dark, name: "card-neutral"
+            )
+            let foot = try warmth(warm, y: 105)
+            let top = try warmth(warm, y: 5)
+            let neutralFoot = try warmth(neutral, y: 105)
+            let neutralTop = try warmth(neutral, y: 5)
+            #expect(foot - top > neutralFoot - neutralTop + 0.01, "dark: \(dark)")
         }
     }
 

@@ -171,13 +171,17 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--mode", choices=("local", "ci"), default="local", help="Budget profile.")
     parser.add_argument("--json-out", help="Write structured JSON report to this path.")
     parser.add_argument("--summary-out", help="Append Markdown summary to this path (e.g. $GITHUB_STEP_SUMMARY).")
+    parser.add_argument("--suite-failed", action="store_true", help="A benchmark suite exited unsuccessfully.")
     args = parser.parse_args(argv)
 
     thresholds = json.loads(pathlib.Path(args.thresholds).read_text(encoding="utf-8"))
     texts = [pathlib.Path(p).read_text(encoding="utf-8", errors="replace") for p in args.logs]
     measured = parse_logs(texts)
     rows, passed = evaluate(measured, thresholds, args.mode)
+    passed = passed and not args.suite_failed
     markdown = render_markdown(rows, args.mode, passed)
+    if args.suite_failed:
+        markdown += "\nAt least one benchmark suite failed. See the accompanying logs.\n"
 
     print(markdown)
 

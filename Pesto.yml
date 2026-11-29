@@ -472,6 +472,18 @@ schemes:
     archive:
       config: Release
 
+  PestoBenchmarksCI:
+    build:
+      targets:
+        Pesto: [test]
+    test:
+      config: Debug
+      targets:
+        - PestoTests
+      environmentVariables:
+        - variable: PESTO_CI
+          value: "1"
+
   PestoSnapshotTests:
     build:
       targets:

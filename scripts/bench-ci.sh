@@ -30,18 +30,16 @@ fi
 echo "==> Generating Xcode project and running hosted performance tests..."
 make generate >/dev/null
 TEST_RUNNER_ARGS=()
-if [[ "$MODE" == "ci" || -n "${CI:-}" || -n "${PESTO_CI:-}" ]]; then
-  TEST_RUNNER_ARGS+=(
-    "TEST_RUNNER_PESTO_CI=${PESTO_CI:-1}"
-    "TEST_RUNNER_CI=${CI:-1}"
-  )
+SCHEME=Pesto
+if [[ "$MODE" == "ci" ]]; then
+  SCHEME=PestoBenchmarksCI
 fi
 if [[ -n "${PESTO_DISABLE_TEXT_RECOGNITION:-}" ]]; then
   TEST_RUNNER_ARGS+=("TEST_RUNNER_PESTO_DISABLE_TEXT_RECOGNITION=$PESTO_DISABLE_TEXT_RECOGNITION")
 fi
 if ! xcodebuild \
   -project Pesto.xcodeproj \
-  -scheme Pesto \
+  -scheme "$SCHEME" \
   -configuration Debug \
   -destination 'platform=macOS' \
   -derivedDataPath .build/xcode \
@@ -78,6 +76,10 @@ REPORT_ARGS=(
 )
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   REPORT_ARGS+=(--summary-out "$GITHUB_STEP_SUMMARY")
+fi
+
+if [[ "$suite_status" -ne 0 ]]; then
+  REPORT_ARGS+=(--suite-failed)
 fi
 
 report_status=0

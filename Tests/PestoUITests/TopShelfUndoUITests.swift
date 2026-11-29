@@ -45,5 +45,4 @@ final class TopShelfUndoUITests: PestoUITestCase {
             overlay.frame.contains(banner.frame), "undo banner must fit inside the top shelf", file: file, line: line
         )
     }
-
 }

@@ -53,7 +53,7 @@ struct SyncRoundTripTests {
         try sourceCtx.save()
 
         let exporter = HistoryExporter(modelContainer: source)
-        let payload = try await exporter.export()
+        let payload = try await exporter.export(lockedCollections: [])
 
         let destination = try ModelContainerSetup.makeInMemory()
         let destImporter = HistoryExporter(modelContainer: destination)
@@ -74,7 +74,7 @@ struct SyncRoundTripTests {
         sourceCtx.insert(Self.makeItem(deviceID: "A", seq: 1, timestamp: .now))
         try sourceCtx.save()
 
-        let payload = try await HistoryExporter(modelContainer: source).export()
+        let payload = try await HistoryExporter(modelContainer: source).export(lockedCollections: [])
         let dest = try ModelContainerSetup.makeInMemory()
         let destImporter = HistoryExporter(modelContainer: dest)
 
@@ -140,7 +140,7 @@ struct SyncRoundTripTests {
 
         let dest = try ModelContainerSetup.makeInMemory()
         let destImporter = HistoryExporter(modelContainer: dest)
-        let payload = try await HistoryExporter(modelContainer: source).export()
+        let payload = try await HistoryExporter(modelContainer: source).export(lockedCollections: [])
         _ = try await destImporter.importRecords(from: payload)
 
         // Deleting must go through StorageService: only it records the tombstone that blocks re-import.

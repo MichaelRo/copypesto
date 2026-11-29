@@ -17,8 +17,13 @@ enum ShareFile {
     ) throws
     -> URL {
         let file = try reserve(fileName: fileName, fileExtension: fileExtension, in: root, now: now)
-        try data.write(to: file, options: .completeFileProtection)
-        return file
+        do {
+            try data.write(to: file, options: [.atomic, .completeFileProtection])
+            return file
+        } catch {
+            remove(file)
+            throw error
+        }
     }
 
     /// Where a file of that name may be written, in a folder of its own that the same sweeps remove; nothing is

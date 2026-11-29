@@ -15,7 +15,7 @@ final class TopShelfUndoUITests: PestoUITestCase {
 
         let deletedCard = cards.matching(NSPredicate(format: "label == %@", firstLabel)).firstMatch
         waitForNonExistence(deletedCard, timeout: 5, "clip should be removed after confirm")
-        XCTAssertTrue(element(AccessibilityID.undoBanner).waitUntilExists(timeout: 5), "undo banner missing")
+        assertUndoBannerIsVisible()
 
         overlay.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(deletedCard.waitUntilExists(timeout: 5), "⌘Z should restore deleted clip")
@@ -31,9 +31,19 @@ final class TopShelfUndoUITests: PestoUITestCase {
         chip.rightClick()
         overlay.menuItems["Delete"].click()
         waitForNonExistence(chip, timeout: 5, "collection should be deleted")
-        XCTAssertTrue(element(AccessibilityID.undoBanner).waitUntilExists(timeout: 5), "undo banner missing")
+        assertUndoBannerIsVisible()
 
         overlay.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(chip.waitUntilExists(timeout: 5), "⌘Z should restore deleted collection")
     }
+
+    private func assertUndoBannerIsVisible(file: StaticString = #filePath, line: UInt = #line) {
+        let banner = element(AccessibilityID.undoBanner)
+        XCTAssertTrue(banner.waitUntilExists(timeout: 5), "undo banner missing", file: file, line: line)
+        XCTAssertTrue(banner.isHittable, "undo banner must be reachable", file: file, line: line)
+        XCTAssertTrue(
+            overlay.frame.contains(banner.frame), "undo banner must fit inside the top shelf", file: file, line: line
+        )
+    }
+
 }

@@ -152,6 +152,23 @@ struct ClipTextEditTests {
         }
     }
 
+    @Test("editing concealed credentials keeps their mask even when the replacement is ordinary text")
+    func whenAConcealedCredentialIsEdited_thenItRemainsProtected() async throws {
+        let original = "synthetic credential"
+        try await service.ingest(PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text", payload: Data(original.utf8), payloadString: original,
+            contentHash: sha(original), isConcealed: true
+        ))
+        let stored = try #require(clips().first)
+        #expect(stored.sensitivity == .credential)
+        let id = stored.id
+
+        try await service.updateText(id: id, text: "ordinary words")
+        let edited = try clip(id)
+        #expect(edited.sensitivity == .credential)
+        #expect(!edited.displayPreviewText.contains("ordinary words"))
+    }
+
     @Test("adding a card number masks the clip and its preview; removing it unmasks the clip")
     func whenSecretAddedOrRemoved_thenMaskFollows() async throws {
         let id = try await ingest("harmless words")

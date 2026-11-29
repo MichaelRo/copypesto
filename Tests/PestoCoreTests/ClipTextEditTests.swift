@@ -135,6 +135,40 @@ struct ClipTextEditTests {
         #expect(history.undoLabel == nil)
     }
 
+    @Test("editing an API key keeps a recognizable replacement masked and removes the mask for plain text")
+    func whenAnAPIKeyIsEdited_thenTheSensitiveFilterFollowsTheNewText() async throws {
+        let id = try await ingest("draft")
+        let first = "ghp_" + "8fK2mQ9xLr4TzW7nB1vC6yH3sJ5dE0aGpU2i"
+        let second = "ghp_" + "1mK2xQ9fLr4TzW7nB8vC6yH3sJ5dE0aGpU2i"
+        for text in [first, second, "ordinary words", first] {
+            try await service.updateText(id: id, text: text)
+            let saved = try clip(id)
+            if text == "ordinary words" {
+                #expect(saved.sensitivity == nil)
+            } else {
+                #expect(saved.sensitivity == .oauthToken)
+                #expect(!saved.displayPreviewText.contains(text))
+            }
+        }
+    }
+
+    @Test("editing concealed credentials keeps their mask even when the replacement is ordinary text")
+    func whenAConcealedCredentialIsEdited_thenItRemainsProtected() async throws {
+        let original = "synthetic credential"
+        try await service.ingest(PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text", payload: Data(original.utf8), payloadString: original,
+            contentHash: sha(original), isConcealed: true
+        ))
+        let stored = try #require(clips().first)
+        #expect(stored.sensitivity == .credential)
+        let id = stored.id
+
+        try await service.updateText(id: id, text: "ordinary words")
+        let edited = try clip(id)
+        #expect(edited.sensitivity == .credential)
+        #expect(!edited.displayPreviewText.contains("ordinary words"))
+    }
+
     @Test("adding a card number masks the clip and its preview; removing it unmasks the clip")
     func whenSecretAddedOrRemoved_thenMaskFollows() async throws {
         let id = try await ingest("harmless words")

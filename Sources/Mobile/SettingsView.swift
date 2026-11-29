@@ -25,6 +25,7 @@ struct SettingsView: View {
     @AppStorage(Setting.showsClipsOutsideWhileLocked) private var showsClipsOutsideWhileLocked: Bool
     @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
     @AppStorage(Setting.widgetsEnabled) private var widgetsEnabled: Bool
+    @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
     @AppStorage(Setting.biometricLockEnabled) private var lockEnabled: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
@@ -137,6 +138,12 @@ struct SettingsView: View {
                 }
                 Toggle("Load link previews", isOn: $linkPreviews)
                     .accessibilityIdentifier(MobileAccessibilityID.linkPreviewsToggle)
+                Toggle("Skip Sensitive Media", isOn: $skipSensitiveMedia)
+                if skipSensitiveMedia, !OnDeviceImageScreener.isAvailable {
+                    Text("On-device screening is unavailable. Pesto skips new pictures and GIFs.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Picker("Explicit pictures and links", selection: $nsfwModeRaw) {
                     Text("Blur").tag(NSFWMode.blur.rawValue)
                     Text("Hide").tag(NSFWMode.hide.rawValue)

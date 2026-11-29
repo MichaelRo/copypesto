@@ -35,6 +35,7 @@ public actor StorageService: ModelActor {
         pixelDigest = environment.pixelDigest
         undoHistory = environment.undoHistory
         wipeSuggestionLedger = environment.wipeSuggestionLedger
+        skipSensitiveMedia = environment.skipSensitiveMedia
         nsfwModeProvider = environment.nsfwMode ?? { NSFWMode.current() }
     }
 
@@ -50,6 +51,7 @@ public actor StorageService: ModelActor {
     /// Read by the app for the Edit menu and the banner; written only through this service and `ClipEditor`.
     public nonisolated let undoHistory: UndoHistory
     let wipeSuggestionLedger: (@Sendable () -> Void)?
+    let skipSensitiveMedia: @Sendable () -> Bool
     let nsfwModeProvider: @Sendable () -> NSFWMode
     let encryption = BlobEncryption()
     let keyRotator: @Sendable () throws -> Void
@@ -118,7 +120,7 @@ public actor StorageService: ModelActor {
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     public func ingest(
-        _ capture: PasteboardCapture,
+        _ incoming: PasteboardCapture,
         preferredItemID: UUID? = nil,
         rewritesText: Bool = true,
         popsLookalikePicture: Bool = true,
@@ -128,11 +130,12 @@ public actor StorageService: ModelActor {
         assignCollectionOnlyIfUnfiled: Bool = false,
         knownNSFW: Bool? = nil
     ) async throws {
-        if ClipSizePolicy.isTooLarge(byteCount: capture.payload.count, typeIdentifier: capture.typeIdentifier) {
+        if ClipSizePolicy.isTooLarge(byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier) {
             throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
-                byteCount: capture.payload.count, typeIdentifier: capture.typeIdentifier
+                byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier
             ))
         }
+        let capture = try await verifiedLocalCapture(incoming)
         let now = clock()
         let wholeIngest = PerfSignposts.copy.begin("ingest")
         let stages = PerfStages(PerfSignposts.copy, first: "dedup")

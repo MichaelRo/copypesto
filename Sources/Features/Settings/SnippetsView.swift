@@ -183,15 +183,16 @@ struct SnippetsView: View {
     private var placeholderReference: some View {
         VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
+                columns: [GridItem(.adaptive(minimum: 215), spacing: 12)],
                 alignment: .leading,
                 spacing: 6
             ) {
                 ForEach(SnippetDraft.placeholders, id: \.token) { placeholder in
                     HStack(spacing: 6) {
                         Keycap(symbol: placeholder.token)
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(placeholder.meaning).pestoCaption()
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier(AccessibilityID.snippetPlaceholderMeaning(placeholder.token))
                     }
                 }

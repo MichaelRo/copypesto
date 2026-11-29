@@ -37,6 +37,13 @@ final class SettingsFlowTests: PestoUITestCase {
             settingsWindow.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -300)
         }
         XCTAssertTrue(reference.isHittable, "the placeholder reference is still below the fold")
+        let standardDate = reference.staticTexts["{{date}}"]
+        XCTAssertTrue(standardDate.exists)
+        for token in ["{{date:dmy}}", "{{date:mdy}}"] {
+            let keycap = reference.staticTexts[token]
+            XCTAssertTrue(keycap.exists)
+            XCTAssertLessThanOrEqual(keycap.frame.height, standardDate.frame.height + 2)
+        }
         capture("settings-snippet-placeholders", of: settingsWindow)
     }
 

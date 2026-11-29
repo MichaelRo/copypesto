@@ -34,7 +34,7 @@ enum MobileSeed {
               let service = state.storageService else { return }
         if !isSeeded(state) { await seed(state, service: service) }
         if let copied = ProcessInfo.processInfo.environment["PESTO_UITEST_CLIPBOARD"] {
-            MobileClipboard.write(.text(copied), protected: false)
+            MobileClipboard.simulateExternalCopy(copied)
             AppDefaults.store.set(-1, for: Setting.lastSeenPasteboardChange)
             await state.clipboardDidBecomeActive()
         }

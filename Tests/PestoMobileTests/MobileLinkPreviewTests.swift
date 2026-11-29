@@ -20,6 +20,26 @@ struct MobileLinkPreviewTests {
         let folder: URL
     }
 
+    @Test("a saved preview is unavailable after the same clip's URL is edited")
+    func whenTheURLRevisionChanges_thenPreviewDropsTheOldActions() async throws {
+        let fixture = try await fixture(enabled: false)
+        defer { try? FileManager.default.removeItem(at: fixture.folder) }
+        let item = try await fixture.library.add("https://example.com/original")
+        let original = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: false)
+        let content = try #require(ClipContent.of(item))
+        let preview = ClipPreviewView.Loaded(key: original, content: content)
+        #expect(preview.matching(original)?.content != nil)
+
+        let id = item.id
+        let updatedURL = "https://example.com/edited"
+        #expect(await fixture.library.state.editText(of: item, to: updatedURL))
+        try await fixture.library.refreshed()
+        let updated = try #require(fixture.library.store.item(for: id))
+        let edited = ClipPreviewView.LoadKey(item: updated, allowed: true, linkPreviews: false)
+        #expect(preview.matching(edited) == nil)
+        #expect(ClipContent.of(updated)?.plainText == updatedURL)
+    }
+
     private func fixture(enabled: Bool) async throws -> Fixture {
         let library = try await MobileTestLibrary()
         let calls = Calls()

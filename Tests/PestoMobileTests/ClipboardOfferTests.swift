@@ -49,6 +49,24 @@ extension MobilePasteboardGlobals {
             #expect(library.state.clipboardOfferCount == nil, "Pesto's own copy is not offered")
         }
 
+        @Test("a deferred change count never turns Pesto's write into an offer or hides the next copy")
+        func whenTheOwnWriteCountArrivesLate_thenOnlyTheNextExternalCopyIsOffered() async throws {
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(false, for: Setting.addsCopiesOnOpen)
+            MobileClipboard.write(.text("copied from Pesto"), protected: false, to: board, defaults: defaults)
+            defaults.set(board.changeCount - 1, for: Setting.lastSeenPasteboardChange)
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.clipboardOfferCount == nil)
+            #expect(library.state.hasSupportedPasteboardContent)
+
+            board.string = "next external copy"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.clipboardOfferCount == board.changeCount)
+        }
+
         @Test("an empty or unsupported clipboard removes the offer and hides the toolbar paste action")
         func whenClipboardNoLongerHasSupportedContent_thenPasteIsHidden() async throws {
             let library = try await MobileTestLibrary()

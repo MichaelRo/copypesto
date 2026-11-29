@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// leaves the clipboard after `secretLifetime`, as a password manager's copy does.
 enum MobileClipboard {
     static let secretLifetime: TimeInterval = 120
+    @MainActor private static var lastWrite: (board: UIPasteboard.Name, type: String)?
 
     static func options(protected: Bool, now: Date = .now) -> [UIPasteboard.OptionsKey: Any] {
         guard protected else { return [:] }
@@ -30,7 +31,24 @@ enum MobileClipboard {
         _ content: ClipContent, protected: Bool, to pasteboard: UIPasteboard = AppPasteboard.general, now: Date = .now,
         defaults: UserDefaults = AppDefaults.store
     ) {
-        pasteboard.setItems(items(for: content), options: options(protected: protected, now: now))
+        // UIKit can publish the new change count at the end of the event loop.
+        let type = "\(AppIdentity.bundleID).clipboard-write.\(UUID().uuidString.lowercased())"
+        lastWrite = (pasteboard.name, type)
+        let tagged = items(for: content).map { $0.merging([type: Data([0])]) { original, _ in original } }
+        pasteboard.setItems(tagged, options: options(protected: protected, now: now))
         defaults.set(pasteboard.changeCount, for: Setting.lastSeenPasteboardChange)
     }
+
+    @MainActor
+    static func isOwnWrite(on pasteboard: UIPasteboard) -> Bool {
+        guard let lastWrite, lastWrite.board == pasteboard.name else { return false }
+        return pasteboard.contains(pasteboardTypes: [lastWrite.type])
+    }
+
+    #if DEBUG
+    @MainActor
+    static func simulateExternalCopy(_ text: String) {
+        AppPasteboard.general.setItems(items(for: .text(text)), options: [:])
+    }
+    #endif
 }

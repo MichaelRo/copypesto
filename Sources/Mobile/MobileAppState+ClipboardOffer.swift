@@ -5,7 +5,7 @@ import UIKit
 
 /// The clipboard when Pesto comes to the front: something new is offered (the Paste button, no prompt) or, with "Add
 /// copies when Pesto opens" on, added at once (iOS asks for permission). One change count is handled once, and what
-/// Pesto itself wrote (`MobileClipboard.write` records its count) is never offered.
+/// Pesto itself wrote is never offered.
 extension MobileAppState {
     func clipboardDidBecomeActive(
         pasteboard: UIPasteboard = AppPasteboard.general, defaults: UserDefaults = AppDefaults.store,
@@ -18,13 +18,19 @@ extension MobileAppState {
         }
         let count = pasteboard.changeCount
         let hasContent = pasteboard.hasStrings || pasteboard.hasURLs || pasteboard.hasImages
+        let lastSeen = defaults.value(for: Setting.lastSeenPasteboardChange)
         hasSupportedPasteboardContent = hasContent
+        if hasContent, MobileClipboard.isOwnWrite(on: pasteboard) {
+            if count != lastSeen { defaults.set(count, for: Setting.lastSeenPasteboardChange) }
+            clipboardOfferCount = nil
+            return
+        }
         if !hasContent || clipboardOfferCount != count {
             clipboardOfferCount = nil
         }
         let decision = ClipboardOffer.decide(
             changeCount: count,
-            lastSeen: defaults.value(for: Setting.lastSeenPasteboardChange),
+            lastSeen: lastSeen,
             hasContent: hasContent,
             addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen)
         )

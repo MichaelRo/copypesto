@@ -6,7 +6,12 @@ extension KeyboardRootView {
     /// A clip picked from a search replaces the word it was found by.
     func insert(_ entry: QuickInsertEntry, longPress: Bool, matches: [QuickInsertEntry]) {
         if let plan = SnippetCopyPlan.plan(for: entry.text, isSnippet: entry.expandsOnInsert), plan.needsSheet {
-            pendingSnippet = KeyboardPendingSnippet(entry: entry, plan: plan, longPress: longPress)
+            let replacement = matches.contains(entry)
+                ? word.map { KeyboardWord.Query(text: $0, isSelection: model.wordIsSelection) } : nil
+            pendingSnippet = KeyboardPendingSnippet(
+                entry: entry, plan: plan, longPress: longPress, wordToReplace: replacement,
+                documentID: keys.documentID?()
+            )
             model.isFillingSnippet = true
             keys.relayout()
             return
@@ -20,8 +25,11 @@ extension KeyboardRootView {
         matches: [QuickInsertEntry]
     ) {
         closeSnippetFill()
-        guard !isScreenCaptured, model.menu.entries(for: .all).contains(pending.entry) else { return }
-        insert(pending.entry, longPress: pending.longPress, matches: matches, fills: fills)
+        guard !isScreenCaptured, pending.documentID == keys.documentID?(),
+              model.menu.entries(for: .all).contains(pending.entry) else { return }
+        let current = word.map { KeyboardWord.Query(text: $0, isSelection: model.wordIsSelection) }
+        let replacing = pending.wordToReplace != nil && pending.wordToReplace == current
+        insert(pending.entry, longPress: pending.longPress, matches: replacing ? matches : [], fills: fills)
     }
 
     func closeSnippetFill() {

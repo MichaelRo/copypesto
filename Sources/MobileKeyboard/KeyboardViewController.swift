@@ -47,7 +47,8 @@ final class KeyboardViewController: UIInputViewController {
                 HostURLOpener.open(url, from: self)
             } : nil,
             selectedText: { [weak self] in self?.textDocumentProxy.selectedText },
-            adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) }
+            adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) },
+            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() }
         )
         followHostAppearance()
         refresh()

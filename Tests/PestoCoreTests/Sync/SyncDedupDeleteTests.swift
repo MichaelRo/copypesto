@@ -237,6 +237,79 @@ struct SyncDedupDeleteTests {
         #expect(try world.clips(on: iphone).first?.blob?.decryptedData() == gif)
     }
 
+    @Test("an animated payload upgrades a still held on a peer under a folded ID", arguments: [false, true])
+    func whenFoldedStillUpgrades_thenThePeerKeepsItsIDAndReceivesTheGIF(olderKeeper: Bool) async throws {
+        let world = try SyncWorld(["mac", "iphone"])
+        let mac = world.macs[0]
+        let iphone = world.macs[1]
+        let (still, gif) = try stillAndAnimation()
+
+        world.tick()
+        try await iphone.service.ingest(capture(still, type: UTType.png.identifier, at: world.time.now))
+        await iphone.service.waitForBackgroundWork()
+        let keeperID = try #require(world.clips(on: iphone).first?.id)
+
+        world.tick()
+        try await mac.service.ingest(capture(still, type: UTType.png.identifier, at: world.time.now))
+        await mac.service.waitForBackgroundWork()
+        let remoteID = try #require(world.clips(on: mac).first?.id)
+        let initial = try await world.publish(from: mac)
+        try await world.apply(initial, on: iphone)
+        #expect(try world.clips(on: iphone).first?.metadata.foldedSyncIDs == [remoteID])
+        if olderKeeper {
+            // Keep the known alias outside the 50-picture lookalike window.
+            let context = ModelContext(iphone.container)
+            for i in 0..<50 {
+                context.insert(ClipboardItem(
+                    timestamp: world.time.now.addingTimeInterval(Double(i + 1)), type: .image,
+                    previewText: "", contentHash: "other-picture-\(i)", byteSize: 1,
+                    deviceID: "fixture", sequenceNumber: Int64(i)
+                ))
+            }
+            try context.save()
+        }
+
+        world.tick()
+        await mac.service.upgrade(remoteID, toGIF: gif)
+        let update = try await world.publish(from: mac)
+        try await world.apply(update, on: iphone)
+        try await world.apply(initial, on: iphone)
+
+        let clips = try world.clips(on: iphone).filter { !$0.contentHash.hasPrefix("other-picture-") }
+        #expect(clips.map(\.id) == [keeperID])
+        #expect(clips.first?.metadata.foldedSyncIDs == [remoteID])
+        #expect(clips.first?.blob?.decryptedData() == gif)
+    }
+
+    private func stillAndAnimation() throws -> (Data, Data) {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let bitmap = try #require(CGContext(
+            data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 256,
+            space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        let whole = CGRect(x: 0, y: 0, width: 64, height: 64)
+        bitmap.setFillColor(gray: 0, alpha: 1)
+        bitmap.fill(whole)
+        bitmap.setFillColor(gray: 1, alpha: 1)
+        bitmap.fill(CGRect(x: 0, y: 0, width: 32, height: 64))
+        let first = try #require(bitmap.makeImage())
+        bitmap.fill(whole)
+        let second = try #require(bitmap.makeImage())
+
+        func encode(_ type: UTType, frames: [CGImage]) throws -> Data {
+            let bytes = NSMutableData()
+            let output = try #require(
+                CGImageDestinationCreateWithData(bytes, type.identifier as CFString, frames.count, nil)
+            )
+            for frame in frames {
+                CGImageDestinationAddImage(output, frame, nil)
+            }
+            try #require(CGImageDestinationFinalize(output))
+            return bytes as Data
+        }
+        return try (encode(.png, frames: [first]), encode(.gif, frames: [first, second]))
+    }
+
     @Test("NSFW flag syncs immediately to peer device and older SyncCuration JSON decodes cleanly")
     func whenNSFWSynced_thenPeerReceivesFlagImmediatelyAndOldJSONDecodes() async throws {
         let oldJSON = Data(#"{"customTitle":"T","tags":[],"isPinned":false}"#.utf8)

@@ -50,28 +50,34 @@ extension StorageService {
         }
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first, item.type == .image,
-              let blob = item.blob, blob.mimeType != "com.compuserve.gif" else { return }
+        guard let item = try? modelContext.fetch(descriptor).first else { return }
         do {
-            let envelope = try encryption.encrypt(
-                data, associatedData: BlobEncryption.associatedData(itemID: itemID, field: .blob)
-            )
-            blob.encryptedData = envelope.ciphertext
-            blob.nonceData = envelope.nonce
-            blob.mimeType = "com.compuserve.gif"
-            blob.aadBound = true
-            item.byteSize = data.count
+            guard try replaceStillWithGIF(item, data: data) else { return }
             if flagged { item.isNSFW = true }
-            item.updateMetadata { $0.pictureFingerprint = nil }
-            if let dimensions = ImageDownsampler.pixelDimensions(of: data) {
-                item.pixelWidth = dimensions.width
-                item.pixelHeight = dimensions.height
-            }
             SyncJournal.stampPayloadChange(item, in: modelContext)
             try saveOrRollback()
             ThumbnailService.invalidate(id: itemID)
         } catch {
             Self.analysisLogger.error("GIF not stored: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    func replaceStillWithGIF(_ item: ClipboardItem, data: Data) throws -> Bool {
+        guard item.type == .image, let blob = item.blob, blob.mimeType != "com.compuserve.gif",
+              data.isGIF, data.count <= Self.largestUpgradedGIFBytes else { return false }
+        let envelope = try encryption.encrypt(
+            data, associatedData: BlobEncryption.associatedData(itemID: item.id, field: .blob)
+        )
+        blob.encryptedData = envelope.ciphertext
+        blob.nonceData = envelope.nonce
+        blob.mimeType = "com.compuserve.gif"
+        blob.aadBound = true
+        item.byteSize = data.count
+        item.updateMetadata { $0.pictureFingerprint = nil }
+        if let dimensions = ImageDownsampler.pixelDimensions(of: data) {
+            item.pixelWidth = dimensions.width
+            item.pixelHeight = dimensions.height
+        }
+        return true
     }
 }

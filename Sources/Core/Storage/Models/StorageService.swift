@@ -97,6 +97,7 @@ public actor StorageService: ModelActor {
 
     var similarity = SimilarityIndex()
     var similarityEpoch: UInt64 = 0
+    var historyWipeGeneration: UInt64 = 0
     var pendingEmbeddings: [UUID: Task<Void, Never>] = [:]
     var pendingAnalyses: [UUID: Task<Void, Never>] = [:]
     var pendingItemTasks: [UUID: Set<UUID>] = [:]
@@ -114,10 +115,6 @@ public actor StorageService: ModelActor {
         self.rules = rules
     }
 
-    public func updateClock(_ newClock: @escaping @Sendable () -> Date) {
-        clock = newClock
-    }
-
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     public func ingest(
         _ incoming: PasteboardCapture,
@@ -130,12 +127,14 @@ public actor StorageService: ModelActor {
         assignCollectionOnlyIfUnfiled: Bool = false,
         knownNSFW: Bool? = nil
     ) async throws {
+        let generation = historyWipeGeneration
         if ClipSizePolicy.isTooLarge(byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier) {
             throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
                 byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier
             ))
         }
         let capture = try await verifiedLocalCapture(incoming)
+        try checkHistoryWipe(generation)
         let now = clock()
         let wholeIngest = PerfSignposts.copy.begin("ingest")
         let stages = PerfStages(PerfSignposts.copy, first: "dedup")
@@ -276,6 +275,7 @@ public actor StorageService: ModelActor {
         if cachedDeviceID == nil { cachedDeviceID = try loadDeviceID() }
         guard let deviceID = cachedDeviceID else { throw BlobEncryption.Error.keychainAccessFailed(-1) }
         let seqNum = await sequenceCounter.next()
+        try checkHistoryWipe(generation)
         stages.next("recheckDuplicate")
         let sensitivity = detectedSensitivity ?? (capture.isConcealed
             ? SensitiveContentDetector.Result(
@@ -526,6 +526,12 @@ public actor StorageService: ModelActor {
         let gif87a: [UInt8] = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]
         let gif89a: [UInt8] = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
         return prefix == gif87a || prefix == gif89a
+    }
+}
+
+public extension StorageService {
+    func updateClock(_ newClock: @escaping @Sendable () -> Date) {
+        clock = newClock
     }
 }
 

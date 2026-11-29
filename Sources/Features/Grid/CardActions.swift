@@ -12,7 +12,7 @@ struct CardActions: Equatable {
     }
 
     var loadHoverClip: (@MainActor (UUID, Bool, Bool, Bool) async -> HoverClip?)?
-    var allowsHoverClip: (@MainActor (UUID?) -> Bool)?
+    var allowsHoverClip: (@MainActor (UUID, UUID?) -> Bool)?
     var copyHoverText: (@MainActor (UUID) async -> Bool)?
     var detailDismissed: (@MainActor () -> Void)?
     var pointerEntered: (@MainActor () -> Void)?

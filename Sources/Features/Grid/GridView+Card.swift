@@ -24,13 +24,20 @@ extension GridView {
         }
     }
 
+    private func hoverAllowedUnderCover(id: UUID) -> Bool {
+        !appState.isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy))
+            || revealedIDs.contains(id)
+    }
+
     private func copyHoverRecognizedText(id: UUID) async -> Bool {
         guard !appState.isHistoryLockedNow(), let storage = appState.storageService else { return false }
         do {
             let text = try await storage.hoverRecognizedText(
                 id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
             )
-            guard !Task.isCancelled, HoverCardHost.shared.isPresenting(id), !appState.isHistoryLockedNow() else {
+            guard !Task.isCancelled, HoverCardHost.shared.isPresenting(id),
+                  !appState.isHistoryLockedNow(), hoverAllowedUnderCover(id: id) else
+            {
                 return false
             }
             guard let text else {

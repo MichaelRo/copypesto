@@ -88,7 +88,7 @@ extension ClipboardCard {
             picture: picture, pictureIsAnimated: thumbnailIsAnimated,
             link: link, linkIsAnimated: urlOGImageIsAnimated,
             load: { await actions.loadHoverClip?(id, revealed != nil, showsNSFW, picture == nil && link == nil) },
-            allowsDisplay: { actions.allowsHoverClip?($0) == true },
+            allowsDisplay: { actions.allowsHoverClip?(id, $0) == true },
             copy: {
                 guard HoverCardHost.shared.presentationID == presentation else { return false }
                 return await actions.copyHoverText?(id) == true

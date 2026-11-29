@@ -87,16 +87,13 @@ struct ClipDetailView: View {
             .onChange(of: appState.isHistoryLocked) { _, locked in
                 if locked { clearSensitiveDetailState() }
             }
-            .onChange(of: itemID) { _, id in
-                if !library.isEditingText(of: id) { library.endTextEdit() }
-                clearSensitiveDetailState()
-            }
+            .onChange(of: itemID) { clearLoadedDetail() }
     }
 
     private func detailScroll(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if isEditingText(item), content?.plainText != nil {
+                if !concealment.isConcealed, isEditingText(item), content?.plainText != nil {
                     ClipTextEditor(item: item, onClose: { library.endTextEdit() }, draft: draftBinding)
                 } else {
                     detailBodySection(item, concealment: concealment)
@@ -130,7 +127,7 @@ struct ClipDetailView: View {
                 .accessibilityIdentifier(MobileAccessibilityID.editSnippetButton)
             } else if appState.canEditText(item) {
                 Button("Edit Text", systemImage: "pencil") {
-                    library.beginTextEdit(of: item.id, text: text)
+                    library.beginTextEdit(of: item.id, text: text, revision: item.contentHash)
                 }
                 .accessibilityIdentifier(MobileAccessibilityID.editTextButton)
             }
@@ -141,6 +138,10 @@ struct ClipDetailView: View {
 
     private func clearSensitiveDetailState() {
         library.endTextEdit()
+        clearLoadedDetail()
+    }
+
+    private func clearLoadedDetail() {
         similarIDs = []
         familyProposal = nil
         content = nil
@@ -148,21 +149,26 @@ struct ClipDetailView: View {
     }
 
     private func reloadDetail(for item: ClipboardItem, concealment: CardConcealment) async {
-        clearSensitiveDetailState()
+        guard !Task.isCancelled, library.openClipID == itemID else { return }
+        clearLoadedDetail()
         let id = item.id
+        let revision = item.contentHash
         guard !concealment.isConcealed, !appState.isHistoryLockedNow(),
               let container = appState.historyContainer else
         {
             clearSensitiveDetailState()
             return
         }
-        content = item.type == .image ? nil : await ClipContent.load(itemID: id, container: container)
+        library.discardTextEditIfStale(for: id, revision: revision)
+        let loaded = item.type == .image ? nil : await ClipContent.load(itemID: id, container: container)
+        guard !Task.isCancelled else { return }
+        content = loaded
         revealedText = await revealed(id, isShown: appState.secretReveal.isShown(id), container: container)
         await loadSimilarClips(for: item)
     }
 
     private func isEditingText(_ item: ClipboardItem) -> Bool {
-        library.isEditingText(of: item.id)
+        library.isEditingText(of: item.id) && library.textEdit?.revision == item.contentHash
     }
 
     private var draftBinding: Binding<String> {

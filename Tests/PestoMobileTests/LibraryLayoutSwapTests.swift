@@ -12,16 +12,30 @@ struct LibraryLayoutSwapTests {
         let library = LibraryModel()
         let clip = UUID()
         library.open(clip)
-        library.beginTextEdit(of: clip, text: "typed so far")
+        library.beginTextEdit(of: clip, text: "typed so far", revision: "original")
         library.textEdit?.draft += " and more"
 
         #expect(library.isEditingText(of: clip))
         #expect(library.textEdit?.draft == "typed so far and more")
 
         library.open(clip)
+        library.discardTextEditIfStale(for: clip, revision: "original")
         #expect(library.isEditingText(of: clip), "opening the same clip again keeps the draft")
 
         library.open(UUID())
+        #expect(library.textEdit == nil)
+    }
+
+    @Test("dismissing the detail forgets its draft")
+    func whenTheDetailCloses_thenTheDraftGoes() {
+        let library = LibraryModel()
+        let clip = UUID()
+        library.open(clip)
+        library.beginTextEdit(of: clip, text: "draft", revision: "original")
+
+        library.openClipID = nil
+        library.open(clip)
+
         #expect(library.textEdit == nil)
     }
 
@@ -30,7 +44,7 @@ struct LibraryLayoutSwapTests {
         let library = LibraryModel()
         let clip = UUID()
         library.open(clip)
-        library.beginTextEdit(of: clip, text: "secret words")
+        library.beginTextEdit(of: clip, text: "secret words", revision: "original")
         library.query = "words"
 
         library.closeEverything()
@@ -39,6 +53,20 @@ struct LibraryLayoutSwapTests {
         #expect(library.openClipID == nil)
         #expect(library.query.isEmpty)
         #expect(library.scrollAnchor == nil)
+    }
+
+    @Test("a new revision of the edited clip discards the old draft")
+    func whenReloadingAnEditedClip_thenOnlyTheSameRevisionKeepsTheDraft() {
+        let library = LibraryModel()
+        let clip = UUID()
+        library.open(clip)
+        library.beginTextEdit(of: clip, text: "draft", revision: "original")
+        library.discardTextEditIfStale(for: UUID(), revision: "changed")
+        library.discardTextEditIfStale(for: clip, revision: "original")
+        #expect(library.textEdit?.draft == "draft")
+
+        library.discardTextEditIfStale(for: clip, revision: "changed")
+        #expect(library.textEdit == nil)
     }
 
     @Test("the scope, the search and the first visible card are model state, not a layout's")

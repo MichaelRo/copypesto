@@ -7,12 +7,13 @@ public enum KeyboardSize: String, Codable, CaseIterable, Sendable {
     case small
     case medium
     case large
+    case system
 
     public var next: KeyboardSize {
         switch self {
         case .small: .medium
         case .medium: .large
-        case .large: .small
+        case .large, .system: .small
         }
     }
 
@@ -21,6 +22,7 @@ public enum KeyboardSize: String, Codable, CaseIterable, Sendable {
         case .small: "S"
         case .medium: "M"
         case .large: "L"
+        case .system: "Auto"
         }
     }
 
@@ -29,6 +31,7 @@ public enum KeyboardSize: String, Codable, CaseIterable, Sendable {
         case .small: String(localized: "Small")
         case .medium: String(localized: "Medium")
         case .large: String(localized: "Large")
+        case .system: String(localized: "System")
         }
     }
 }

@@ -22,9 +22,9 @@ and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
   Fold-specific checks (the hinge, a half-open posture) wait for a device.
 - **A change of layout** (an iPad window resized across the compact boundary, a fold or an unfold) tears down one
   layout and builds the other, so what the person is doing lives in `LibraryModel` above both: the scope, the search,
-  the open clip, the unsaved Edit Text draft (memory only, never `@SceneStorage`, which `no_scene_storage` in
-  `.swiftlint.yml` rejects: it would write plaintext to disk) and the first visible card, which the grid scrolls back
-  to (`scrollPosition`). `LayoutSwapUITests` flips a forced size class on the iPad simulator, because XCUITest cannot
+  the open clip, the unsaved Edit Text draft (in memory for the same clip and content revision), and the first
+  visible card, which the grid scrolls back to (`scrollPosition`). `LayoutSwapUITests` flips a forced size class on the
+  iPad simulator, because XCUITest cannot
   resize a window.
 - **Chips** (`LibraryChip.row`): All, Pinned, each collection, then "+". While a search is open the row adds the six
   kinds (Text, Links, Pictures, Colors, Code, Files) after a divider and drops "+"; kinds appear nowhere else. A kind

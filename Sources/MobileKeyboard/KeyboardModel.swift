@@ -9,8 +9,17 @@ import PestoCore
 @Observable
 final class KeyboardModel {
     var menu = KeyboardMenu(hasFullAccess: false) { nil }
+    var isLoadingClips = false
     var isFillingSnippet = false
     var keyboardSize: KeyboardSize = .medium
+    var showsExpandedPage: Bool {
+        isSearching || isFillingSnippet
+    }
+
+    var usesCustomHeight: Bool {
+        keyboardSize != .system || showsExpandedPage
+    }
+
     var showsGlobeKey = true
     var word: String?
     var wordIsSelection = false

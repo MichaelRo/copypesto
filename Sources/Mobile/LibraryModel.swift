@@ -12,7 +12,13 @@ final class LibraryModel {
     var filter = LibraryFilter()
     var query = ""
     var isSearching = false
-    var openClipID: UUID?
+
+    var openClipID: UUID? {
+        didSet {
+            if textEdit?.clipID != openClipID { endTextEdit() }
+        }
+    }
+
     var previewClipID: UUID?
     /// The text editor open in the detail, kept here so a change of layout (the phone's sheet, the pad's inspector)
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
@@ -85,11 +91,11 @@ final class LibraryModel {
 
     struct TextEditSession: Equatable {
         let clipID: UUID
+        let revision: String
         var draft: String
     }
 
     func open(_ id: UUID) {
-        if textEdit?.clipID != id { textEdit = nil }
         previewClipID = nil
         openClipID = id
     }
@@ -98,8 +104,13 @@ final class LibraryModel {
         previewClipID = id
     }
 
-    func beginTextEdit(of id: UUID, text: String) {
-        textEdit = TextEditSession(clipID: id, draft: text)
+    func beginTextEdit(of id: UUID, text: String, revision: String) {
+        textEdit = TextEditSession(clipID: id, revision: revision, draft: text)
+    }
+
+    func discardTextEditIfStale(for id: UUID, revision: String) {
+        guard let edit = textEdit, edit.clipID == id, edit.revision != revision else { return }
+        endTextEdit()
     }
 
     func endTextEdit() {

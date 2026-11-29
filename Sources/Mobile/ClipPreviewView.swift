@@ -12,8 +12,7 @@ struct ClipPreviewView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoSurface) private var ground
-    @State private var content: ClipContent?
-    @State private var linkPicture: UIImage?
+    @State private var loaded: Loaded?
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
 
     var body: some View {
@@ -34,6 +33,8 @@ struct ClipPreviewView: View {
     private func preview(for item: ClipboardItem) -> some View {
         let concealment = appState.secretReveal.concealment(for: item)
         let allowed = item.sensitivityRaw == nil && !concealment.isConcealed
+        let key = LoadKey(item: item, allowed: allowed, linkPreviews: linkPreviews)
+        let current = loaded?.matching(key)
         return Group {
             if !allowed {
                 ContentUnavailableView("Clip Hidden", systemImage: "eye.slash")
@@ -50,7 +51,7 @@ struct ClipPreviewView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        if item.type == .url, linkPreviews, let linkPicture {
+                        if item.type == .url, linkPreviews, let linkPicture = current?.picture {
                             Image(uiImage: linkPicture)
                                 .resizable()
                                 .scaledToFit()
@@ -59,7 +60,7 @@ struct ClipPreviewView: View {
                                 .accessibilityHidden(true)
                         }
                         ClipBodyView(
-                            item: item, content: content, concealment: concealment,
+                            item: item, content: current?.content, concealment: concealment,
                             revealedText: nil, showsOpenLink: true
                         )
                     }
@@ -70,30 +71,63 @@ struct ClipPreviewView: View {
         }
         .background(ground.ignoresSafeArea())
         .navigationTitle(item.type.presentation.label)
-        .toolbar { toolbar(item, concealment: concealment) }
-        .task(id: "\(item.id.uuidString):\(allowed):\(linkPreviews):\(item.linkPreviewFetched)") {
-            linkPicture = nil
+        .toolbar { toolbar(item, concealment: concealment, content: current?.content) }
+        .task(id: key) {
+            loaded = nil
             guard allowed, item.type != .image, !appState.isHistoryLockedNow(),
-                  let container = appState.historyContainer else
-            {
-                content = nil
-                return
-            }
-            let id = item.id
+                  let container = appState.historyContainer else { return }
             let isLink = item.type == .url
-            let loaded = await ClipContent.load(itemID: id, container: container)
-            guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }
-            content = loaded
-            if isLink, linkPreviews {
-                let picture = await CardMedia.linkPicture(for: id)
-                guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }
-                linkPicture = picture
+            let content = await ClipContent.load(itemID: key.id, container: container)
+            guard canPublish(key) else { return }
+            loaded = Loaded(key: key, content: content)
+            if isLink, key.linkPreviews {
+                let picture = await CardMedia.linkPicture(for: key.id)
+                guard canPublish(key) else { return }
+                loaded?.picture = picture
             }
         }
     }
 
+    private func canPublish(_ key: LoadKey) -> Bool {
+        guard !Task.isCancelled, !appState.isHistoryLockedNow(),
+              let item = store.item(for: key.id) else { return false }
+        let allowed = item.sensitivityRaw == nil && !appState.secretReveal.concealment(for: item).isConcealed
+        return key == LoadKey(item: item, allowed: allowed, linkPreviews: linkPreviews)
+    }
+
+    struct LoadKey: Hashable {
+        let id: UUID
+        let revision: String
+        let allowed: Bool
+        let linkPreviews: Bool
+        let fetched: Bool
+
+        init(item: ClipboardItem, allowed: Bool, linkPreviews: Bool) {
+            id = item.id
+            revision = item.contentHash
+            self.allowed = allowed
+            self.linkPreviews = linkPreviews
+            fetched = item.linkPreviewFetched
+        }
+    }
+
+    struct Loaded {
+        let key: LoadKey
+        let content: ClipContent?
+        var picture: UIImage?
+
+        func matching(_ key: LoadKey) -> Self? {
+            self.key == key ? self : nil
+        }
+    }
+
     @ToolbarContentBuilder
-    private func toolbar(_ item: ClipboardItem, concealment: CardConcealment) -> some ToolbarContent {
+    private func toolbar(
+        _ item: ClipboardItem,
+        concealment: CardConcealment,
+        content: ClipContent?
+    )
+    -> some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Done") { library.previewClipID = nil }
         }

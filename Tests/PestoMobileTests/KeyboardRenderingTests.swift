@@ -11,6 +11,13 @@ import UIKit
 @Suite("The keyboard draws each state")
 @MainActor
 struct KeyboardRenderingTests {
+    @Test("the keyboard input view opts into UIKit self-sizing")
+    func whenTheControllerLoads_thenItsInputViewAllowsCustomHeight() {
+        let controller = KeyboardViewController()
+        controller.loadViewIfNeeded()
+        #expect(controller.inputView?.allowsSelfSizing == true)
+    }
+
     private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent(".build/keyboard-renders", isDirectory: true)
 

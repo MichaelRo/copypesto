@@ -127,6 +127,8 @@ struct KeyboardRootView: View {
     @ViewBuilder
     private func content(matches: [QuickInsertEntry]) -> some View {
         switch model.menu.state {
+        case _ where model.isLoadingClips && !showsPad:
+            ProgressView("Loading Clips")
         case .restricted:
             VStack(spacing: 8) {
                 note("To show your clips, allow Full Access in Settings > General > Keyboard > Keyboards > Pesto.")

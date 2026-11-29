@@ -10,9 +10,9 @@ enum KeyboardSearchMetrics {
     }
 
     static func resultCard(size: KeyboardSize, isRegular: Bool) -> CGSize {
-        if isRegular { return CGSize(width: 160, height: size == .small ? 80 : 92) }
+        if isRegular { return CGSize(width: 160, height: (size == .small || size == .system) ? 80 : 92) }
         return switch size {
-        case .small: CGSize(width: 140, height: 64)
+        case .small, .system: CGSize(width: 140, height: 64)
         case .medium: CGSize(width: 150, height: 88)
         case .large: CGSize(width: 140, height: 78)
         }

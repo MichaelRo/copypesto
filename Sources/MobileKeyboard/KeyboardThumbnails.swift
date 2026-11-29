@@ -24,6 +24,7 @@ final class KeyboardThumbnails {
     /// its own blur, with no Core Image (and no GPU work) in the keyboard.
     nonisolated static let backdropPixels: CGFloat = 10
 
+    private var generation = 0
     private let cache: NSCache<NSUUID, Picture> = {
         let cache = NSCache<NSUUID, Picture>()
         cache.totalCostLimit = costLimit
@@ -43,16 +44,18 @@ final class KeyboardThumbnails {
 
     func loadPicture(for id: UUID, data: Data) async -> Picture? {
         if let cached = cachedPicture(for: id) { return cached }
+        let generation = self.generation
         let decoded = await Task.detached(priority: .userInitiated) {
             Self.decodePicture(data: data)
         }.value
-        guard let decoded else { return nil }
+        guard let decoded, !Task.isCancelled, generation == self.generation else { return nil }
         if let existing = cachedPicture(for: id) { return existing }
         cache.setObject(decoded, forKey: id as NSUUID, cost: Self.cost(of: decoded.image))
         return decoded
     }
 
     func removeAll() {
+        generation += 1
         cache.removeAllObjects()
     }
 

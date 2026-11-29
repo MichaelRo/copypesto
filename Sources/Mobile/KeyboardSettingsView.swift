@@ -102,6 +102,7 @@ struct KeyboardSettingsView: View {
                     Text("Small").tag(KeyboardSize.small.rawValue)
                     Text("Medium").tag(KeyboardSize.medium.rawValue)
                     Text("Large").tag(KeyboardSize.large.rawValue)
+                    Text("System").tag(KeyboardSize.system.rawValue)
                 }
                 .onChange(of: keyboardSize) { _, newValue in
                     guard let size = KeyboardSize(rawValue: newValue) else { return }

@@ -13,6 +13,10 @@ final class KeyboardViewController: UIInputViewController {
 
     private let model = KeyboardModel()
     private var heightConstraint: NSLayoutConstraint?
+    private var hostedView: UIView?
+    private var isAppearing = false
+    private var loadingStamp: Date??
+    private var loadTask: Task<Void, Never>?
     /// The file's modification date when the set was last opened: the outer optional says whether it was opened at
     /// all since the keyboard appeared.
     private var openedStamp: Date??
@@ -48,10 +52,9 @@ final class KeyboardViewController: UIInputViewController {
             } : nil,
             selectedText: { [weak self] in self?.textDocumentProxy.selectedText }
         )
-        followHostAppearance()
-        refresh()
         let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: keys, controller: self))
         host.view.backgroundColor = .clear
+        hostedView = host.view
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(host.view)
@@ -62,22 +65,28 @@ final class KeyboardViewController: UIInputViewController {
             host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         host.didMove(toParent: self)
+        inputView?.allowsSelfSizing = true
 
         // Without an explicit height the hosted view reports none and the keyboard collapses to nothing.
         let height = view.heightAnchor.constraint(equalToConstant: currentHeight)
         height.priority = .required - 1
         height.isActive = true
         heightConstraint = height
+        updateHeightIfNeeded()
         registerForTraitChanges([
             UITraitHorizontalSizeClass.self,
-            UITraitVerticalSizeClass.self
+            UITraitVerticalSizeClass.self,
+            UITraitUserInterfaceStyle.self
         ]) { (controller: Self, _) in
             controller.updateHeightIfNeeded()
+            controller.followHostAppearance()
         }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        isAppearing = true
+        model.isLoadingClips = hasFullAccess && openedStamp == nil
         followHostAppearance()
         refresh()
         updateHeightIfNeeded()
@@ -86,6 +95,13 @@ final class KeyboardViewController: UIInputViewController {
     private func followHostAppearance() {
         let style = KeyboardAppearanceStyle.style(for: textDocumentProxy.keyboardAppearance)
         if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
+        if hostedView?.overrideUserInterfaceStyle != style { hostedView?.overrideUserInterfaceStyle = style }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        isAppearing = false
+        cancelLoad()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -123,15 +139,24 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateHeightIfNeeded() {
+        let usesCustomHeight = model.keyboardSize != .system || model.isSearching
+        if inputView?.allowsSelfSizing != usesCustomHeight {
+            inputView?.allowsSelfSizing = usesCustomHeight
+        }
         let target = currentHeight
-        if heightConstraint?.constant != target {
-            heightConstraint?.constant = target
+        if let heightConstraint,
+           heightConstraint.constant != target || heightConstraint.isActive != usesCustomHeight
+        {
+            heightConstraint.constant = target
+            heightConstraint.isActive = usesCustomHeight
+            view.setNeedsLayout()
         }
     }
 
     /// Opens the set again only when the app has rewritten it since, so moving between text fields does not decrypt
     /// it each time; the person may switch to Pesto, pin a clip and come back without this process ending.
     private func refresh() {
+        guard isAppearing else { return }
         let needsSwitch = needsInputModeSwitchKey
         if model.showsGlobeKey != needsSwitch { model.showsGlobeKey = needsSwitch }
         defer {
@@ -142,6 +167,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         guard hasFullAccess else {
+            cancelLoad()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
             model.keyboardSize = .medium
             model.adopt(query: nil, contextBefore: nil)
@@ -152,12 +178,42 @@ final class KeyboardViewController: UIInputViewController {
         }
         let file = QuickInsertFile.current
         let stamp = file?.modificationDate
-        if openedStamp != .some(stamp) {
-            // A clip deleted in Pesto must not stay drawable from the old set's pictures.
-            KeyboardThumbnails.shared.removeAll()
-            model.menu = KeyboardMenu(hasFullAccess: true) { file.flatMap(Self.open) }
-            openedStamp = .some(stamp)
+        if openedStamp != .some(stamp), loadingStamp != .some(stamp) {
+            loadClips(file, stamp: stamp)
         }
+        applyMenu()
+    }
+
+    private func loadClips(_ file: QuickInsertFile?, stamp: Date?) {
+        cancelLoad()
+        model.isLoadingClips = true
+        model.menu = KeyboardMenu(hasFullAccess: true) { nil }
+        KeyboardThumbnails.shared.removeAll()
+        loadingStamp = .some(stamp)
+        loadTask = Task { [weak self] in
+            let set = await Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }.value
+            guard !Task.isCancelled, let self else { return }
+            loadingStamp = nil
+            loadTask = nil
+            guard isAppearing, hasFullAccess else {
+                model.isLoadingClips = false
+                return
+            }
+            openedStamp = .some(stamp)
+            model.menu = KeyboardMenu(hasFullAccess: true) { set }
+            model.isLoadingClips = false
+            applyMenu()
+        }
+    }
+
+    private func cancelLoad() {
+        loadTask?.cancel()
+        loadTask = nil
+        loadingStamp = nil
+        model.isLoadingClips = false
+    }
+
+    private func applyMenu() {
         let resolvedSize: KeyboardSize = if let record = KeyboardSizeStore.current?.load(),
                                             model.menu.setCreatedAt.map({ record.updatedAt >= $0 }) ?? true
         {
@@ -181,7 +237,7 @@ final class KeyboardViewController: UIInputViewController {
         model.adopt(query: query, contextBefore: before)
     }
 
-    private static func open(_ file: QuickInsertFile) -> QuickInsertSet? {
+    private nonisolated static func open(_ file: QuickInsertFile) -> QuickInsertSet? {
         do {
             return try file.openSet(keys: .shared())
         } catch {

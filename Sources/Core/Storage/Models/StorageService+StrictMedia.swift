@@ -5,21 +5,36 @@ import UniformTypeIdentifiers
 
 public enum MediaAdmissionError: LocalizedError, Equatable, Sendable {
     case sensitive
+    case explicitLink
     case unavailable
 
     public var errorDescription: String? {
         switch self {
         case .sensitive: String(localized: "Pesto skipped a picture flagged by on-device screening.")
+        case .explicitLink: String(localized: "Pesto skipped a link flagged as explicit.")
         case .unavailable: String(localized: "Pesto skipped a picture it could not verify on this device.")
         }
     }
 }
 
 extension StorageService {
-    func verifiedLocalCapture(_ capture: PasteboardCapture) async throws -> PasteboardCapture {
-        guard skipSensitiveMedia(), !SyncJournal.isApplyingRemote else { return capture }
-        let clipType = clipboardType(for: capture.typeIdentifier, payloadString: capture.payloadString).0
-        guard clipType == .image else { return capture }
+    func verifyLink(_ text: String) throws {
+        if NSFWURLDetector.isExplicit(urlString: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            throw MediaAdmissionError.explicitLink
+        }
+    }
+
+    func verifiedLocalCapture(
+        _ capture: PasteboardCapture, screensExplicitLinks: Bool
+    ) async throws
+    -> PasteboardCapture {
+        guard !SyncJournal.isApplyingRemote else { return capture }
+        let screensMedia = skipSensitiveMedia()
+        let screensLinks = screensExplicitLinks && skipExplicitLinks()
+        guard screensMedia || screensLinks else { return capture }
+        let clipType = clipboardType(for: capture.typeIdentifier, payloadString: capture.payloadString).type
+        if screensLinks, clipType == .url, let text = capture.payloadString { try verifyLink(text) }
+        guard screensMedia, clipType == .image else { return capture }
         guard let address = capture.sourceImageURL, !capture.payload.isGIF else {
             try await verifyPicture(capture.payload, source: capture.sourceImageURL)
             return capture

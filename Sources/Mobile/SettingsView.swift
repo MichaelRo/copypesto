@@ -138,28 +138,33 @@ struct SettingsView: View {
                 }
                 Toggle("Load link previews", isOn: $linkPreviews)
                     .accessibilityIdentifier(MobileAccessibilityID.linkPreviewsToggle)
-                Toggle("Skip Sensitive Media", isOn: $skipSensitiveMedia)
-                if skipSensitiveMedia, !OnDeviceImageScreener.isAvailable {
-                    Text("On-device screening is unavailable. Pesto skips new pictures and GIFs.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Picker("Explicit pictures and links", selection: $nsfwModeRaw) {
+                Picker("Explicit pictures and links", selection: explicitContentChoice) {
                     Text("Blur").tag(NSFWMode.blur.rawValue)
                     Text("Hide").tag(NSFWMode.hide.rawValue)
                     Text("Show").tag(NSFWMode.show.rawValue)
+                    Text("Strict").tag(Self.strictContentChoice)
                 }
                 .tint(accent)
                 .id(resolvedAccentHex)
-                .onChange(of: nsfwModeRaw) { _, newValue in
+                .onChange(of: explicitContentChoice.wrappedValue) { _, choice in
                     Task {
-                        if NSFWMode(rawValue: newValue)?.detectsContent == true,
-                           let service = appState.storageService
-                        {
+                        if choice != NSFWMode.show.rawValue, let service = appState.storageService {
                             _ = try? await service.rescanNSFWImages()
                         }
                         appState.writeQuickInsert()
                         await appState.writeWidget()
+                    }
+                }
+                if skipSensitiveMedia {
+                    Text(
+                        "Strict skips flagged links and unverifiable pictures. Link checks stay on this device."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    if !OnDeviceImageScreener.isAvailable {
+                        Text("On-device screening is unavailable. Pesto skips new pictures and GIFs.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 Toggle("Hide clips while the screen is recorded or shared", isOn: $coversWhileCaptured)
@@ -324,6 +329,18 @@ struct SettingsView: View {
     }
 
     /// Turning the lock on needs a device that can authenticate; turning it off asks again, always (ADR 0003).
+    private static let strictContentChoice = "strict"
+
+    private var explicitContentChoice: Binding<String> {
+        Binding(
+            get: { skipSensitiveMedia ? Self.strictContentChoice : nsfwModeRaw },
+            set: { choice in
+                if let mode = NSFWMode(rawValue: choice) { nsfwModeRaw = mode.rawValue }
+                skipSensitiveMedia = choice == Self.strictContentChoice
+            }
+        )
+    }
+
     private var lockBinding: Binding<Bool> {
         Binding(get: { lockEnabled }, set: { wantsOn in
             if wantsOn {

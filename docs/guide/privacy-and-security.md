@@ -11,6 +11,8 @@ With **Skip Sensitive Media** on, Pesto saves a new picture or GIF after it pass
 When screening is unavailable, Pesto skips it. This choice applies to this device, including what arrives through
 sync. Pictures already in history stay available under their existing visibility rules.
 
+On iPhone and iPad, **Strict** also skips links flagged by a local check of the address. Pesto checks the address without opening the destination and hides previously flagged clips.
+
 ## Where it stays
 Your history lives in `~/Library/Application Support/net.copypesto.pesto/` on this Mac. **Pesto uploads nothing itself.** There is no
 account, no analytics and no crash reporter. The only third-party code bundled is Sparkle, which installs updates; the

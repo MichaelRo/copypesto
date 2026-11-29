@@ -36,22 +36,15 @@ public actor StorageService: ModelActor {
         undoHistory = environment.undoHistory
         wipeSuggestionLedger = environment.wipeSuggestionLedger
         skipSensitiveMedia = environment.skipSensitiveMedia
+        skipExplicitLinks = environment.skipExplicitLinks
         nsfwModeProvider = environment.nsfwMode ?? { NSFWMode.current() }
-    }
-
-    /// The longest a copy kept from an allowed password manager stays in the history, whatever its allowance.
-    static let concealedClipLifetime: TimeInterval = 86_400
-
-    /// A kept copy goes when the allowance that let it in ends, and never later than a day after it was copied.
-    static func concealedExpiry(timestamp: Date, allowanceEnd: Date?) -> Date {
-        let cap = timestamp.addingTimeInterval(concealedClipLifetime)
-        return allowanceEnd.map { min($0, cap) } ?? cap
     }
 
     /// Read by the app for the Edit menu and the banner; written only through this service and `ClipEditor`.
     public nonisolated let undoHistory: UndoHistory
     let wipeSuggestionLedger: (@Sendable () -> Void)?
     let skipSensitiveMedia: @Sendable () -> Bool
+    let skipExplicitLinks: @Sendable () -> Bool
     let nsfwModeProvider: @Sendable () -> NSFWMode
     let encryption = BlobEncryption()
     let keyRotator: @Sendable () throws -> Void
@@ -125,7 +118,8 @@ public actor StorageService: ModelActor {
         keepsSameText: Bool = false,
         collectionID: UUID? = nil,
         assignCollectionOnlyIfUnfiled: Bool = false,
-        knownNSFW: Bool? = nil
+        knownNSFW: Bool? = nil,
+        screensExplicitLinks: Bool = true
     ) async throws {
         let generation = historyWipeGeneration
         if ClipSizePolicy.isTooLarge(byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier) {
@@ -133,7 +127,7 @@ public actor StorageService: ModelActor {
                 byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier
             ))
         }
-        let capture = try await verifiedLocalCapture(incoming)
+        let capture = try await verifiedLocalCapture(incoming, screensExplicitLinks: screensExplicitLinks)
         try checkHistoryWipe(generation)
         let now = clock()
         let wholeIngest = PerfSignposts.copy.begin("ingest")

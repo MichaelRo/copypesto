@@ -90,7 +90,8 @@ The full list of what is stored and sent, including what encryption does *not* p
 - **Sensitive content, your way.** Blur or hide links to adult sites, and pictures your Mac's on-device model flags
   (macOS 27, best effort, so it can miss things). Mark any clip as sensitive, and find them all again with one filter.
   Return and a double click paste a hidden clip without showing it; showing it is always your choice.
-- **Skip Sensitive Media** in Privacy settings can require on-device screening before a new picture or GIF is saved.
+- **Skip Sensitive Media** on Mac and **Strict** on iPhone and iPad can require on-device screening before a new
+  picture or GIF is saved. Strict also skips links flagged by a local URL check.
 - **Only this Mac, unless you say otherwise.** Copies from your iPhone or another Mac reach Pesto through Universal
   Clipboard. Setup keeps them on for a new install (you can switch them off in Privacy); find them with the Other Devices filter.
 - **On-device AI** (needs Apple Intelligence on macOS 26 or later; Describe Image needs macOS 27): summarize,

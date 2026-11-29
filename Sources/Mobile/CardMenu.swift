@@ -50,9 +50,13 @@ struct CardMenu: View {
         if card.appState.canEditText(item), !card.appState.canEditSnippet(item) {
             Button("Edit Text\u{2026}", systemImage: "pencil") {
                 Task {
-                    guard let text = await loadPlainText(item) else { return }
-                    card.library.beginTextEdit(of: item.id, text: text)
-                    card.library.open(item.id)
+                    let id = item.id
+                    let revision = item.contentHash
+                    guard let text = await loadPlainText(item), !card.appState.isHistoryLockedNow(),
+                          let current = card.appState.historyStore?.item(for: id),
+                          current.contentHash == revision, card.appState.canEditText(current) else { return }
+                    card.library.open(id)
+                    card.library.beginTextEdit(of: id, text: text, revision: revision)
                 }
             }
         }

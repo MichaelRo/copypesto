@@ -336,34 +336,57 @@ extension StorageService {
                 summary.removed += 1
             }
         case .item:
-            if let local = try item(id: meta.id), stamp(local.changeClock) <= stampT {
-                try deleteItems(ids: [meta.id], reason: .merged)
-                summary.removed += 1
-            }
-            if let hash = meta.plainHash {
-                for twin in try twins(plainHash: hash, except: meta.id) where stamp(twin.changeClock) <= stampT {
-                    try deleteItems(ids: [twin.id], reason: .merged)
-                    summary.removed += 1
-                }
+            try applyItemDeletion(meta, stamp: stampT, summary: &summary)
+        }
+        try rememberDeletion(id: meta.id, kind: meta.kind, hash: meta.plainHash, stamp: stampT)
+        try saveOrRollback()
+    }
+
+    private func applyItemDeletion(
+        _ meta: SyncTombstoneRecord, stamp stampT: SyncStamp, summary: inout SyncApplySummary
+    ) throws {
+        var candidates: [ClipboardItem] = []
+        if let local = try item(id: meta.id) { candidates.append(local) }
+        if let hash = meta.plainHash {
+            candidates += try twins(plainHash: hash, except: meta.id)
+            let imageType = ClipboardType.image.rawValue
+            let pictures = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+                predicate: #Predicate { $0.typeRaw == imageType && $0.id != meta.id }
+            ))
+            candidates += pictures.filter { $0.metadata.foldedSyncIDs?.contains(meta.id) == true }
+        }
+        let removed = candidates.filter { stamp($0.changeClock) <= stampT }
+        let ids = Set(removed.map(\.id))
+        let aliases = Set(removed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
+        guard !ids.isEmpty else { return }
+        // Id-only withdrawals must not propagate to independently captured clips.
+        if meta.plainHash != nil {
+            for id in ids.union(aliases).subtracting([meta.id]) {
+                try rememberDeletion(id: id, kind: .item, hash: nil, stamp: stampT)
             }
         }
-        let known = try tombstones(id: meta.id, plainHash: nil).first
+        summary.removed += try deleteItems(ids: Array(ids), reason: .merged)
+    }
+
+    private func rememberDeletion(
+        id: UUID, kind: SyncTombstoneRecord.Kind, hash: String?, stamp stampT: SyncStamp
+    ) throws {
+        let known = try tombstones(id: id, plainHash: nil).first
         if let known {
             guard stampT > tombstoneStamp(known) else { return }
             known.changeClock = stampT.encoded
-            known.plainHash = meta.plainHash ?? known.plainHash
-            known.kindRaw = meta.kind.rawValue
+            known.plainHash = hash ?? known.plainHash
+            known.kindRaw = kind.rawValue
             known.syncDirty = false
         } else {
             applyMayHaveTombstones = true
-            let row = DeletedItemTombstone(id: meta.id)
+            let row = DeletedItemTombstone(id: id)
             row.changeClock = stampT.encoded
-            row.plainHash = meta.plainHash
-            row.kindRaw = meta.kind.rawValue
+            row.plainHash = hash
+            row.kindRaw = kind.rawValue
             row.syncDirty = false
             modelContext.insert(row)
         }
-        try saveOrRollback()
     }
 
     private func applyCollection(_ record: SyncRecord, summary: inout SyncApplySummary) throws {

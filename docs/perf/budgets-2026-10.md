@@ -30,14 +30,14 @@ are about twice as slow, so there the tests only measure.
 
 ## Benchmark workflow
 
-The GitHub Benchmarks workflow measures the 5,000-item history fetch on shared macOS runners and applies the
-80 MB CI budget in its report. Hosted tests still assert that all 5,000 items were fetched.
+The GitHub Benchmarks workflow measures the 5,000-item history fetch and applies the 80 MB CI budget in its
+report. Hosted tests still assert that all 5,000 items were fetched.
 
 The shelf-open footprint and 30-second app idle CPU measurements use a Profile build in a logged-in macOS
-desktop session. Run `make bench-ci` on an unlocked developer Mac. To run both measurements in GitHub
-Actions, set the repository variable `PESTO_BENCH_PROFILE_RUNNER` to the label of a trusted runner launched
-by its logged-in desktop user. Dispatch Benchmarks with `profile=true`. That run requires both metrics in
-`report.json` and fails if the desktop check or either measurement fails.
+desktop session. Run `make bench-ci` on an unlocked developer Mac. GitHub Actions uses the `xcode-27` runner
+and requires both measurements by default. Set `PESTO_BENCH_PROFILE_RUNNER` to use a different trusted runner
+launched by its logged-in desktop user. A manual run with `profile=false` omits the two desktop measurements.
+Desktop runs fail if the session check or either measurement fails.
 
 ## What the memory measurement found
 

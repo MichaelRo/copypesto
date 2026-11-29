@@ -55,7 +55,10 @@ jobs:
             exit 1
           fi
       - name: Select the newest Xcode
-        run: scripts/select-xcode.sh
+        run: |
+          developer_dir="$(scripts/select-xcode.sh --print-developer-dir)"
+          echo "DEVELOPER_DIR=$developer_dir" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$developer_dir" xcodebuild -version
       - name: Install pinned tools (XcodeGen, SwiftFormat, SwiftLint)
         run: |
           tools="$(scripts/install-tools.sh)"

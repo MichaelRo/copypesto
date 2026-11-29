@@ -5,6 +5,7 @@ import Foundation
 /// never registered under test. Shared by the app and the UI-test runner.
 public enum UITestCommand: String, CaseIterable, Sendable {
     case showOverlay
+    case checkShelfVisibility
     case hideOverlay
     case showQuickMenu
     case togglePinnedWindow

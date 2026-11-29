@@ -34,23 +34,13 @@ final class HistoryMemoryTests: XCTestCase {
 
     @MainActor
     private func fetchAll(count: Int, budgetMB: Double) throws {
-        let container = try ModelContainerSetup.makeInMemory()
-        let context = ModelContext(container)
-        for index in 0..<count {
-            let item = ClipboardItem(
-                type: index % 4 == 0 ? .url : .text,
-                previewText: "item \(index)",
-                contentHash: "h-\(index)",
-                byteSize: 10,
-                deviceID: "mem",
-                sequenceNumber: Int64(index)
-            )
-            item.sourceBundleID = "com.apple.finder"
-            item.embeddingData = Data(repeating: 1, count: 2048)
-            context.insert(item)
-        }
-        try context.save()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-history-memory-\(UUID())")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let storeURL = dir.appendingPathComponent("clips.store")
+        try autoreleasepool { try seedHistory(count: count, at: storeURL) }
 
+        let container = try ModelContainerSetup.openClips(storeURL: storeURL)
         let fetchContext = ModelContext(container)
         let before = try residentBytes()
         let fetched = try fetchContext.fetch(FetchDescriptor<ClipboardItem>())
@@ -66,5 +56,25 @@ final class HistoryMemoryTests: XCTestCase {
                 "loading \(fetched.count) items cost \(deltaMB) MB; the steady-state budget is 150 MB"
             )
         }
+    }
+
+    @MainActor
+    private func seedHistory(count: Int, at storeURL: URL) throws {
+        let container = try ModelContainerSetup.openClips(storeURL: storeURL)
+        let context = ModelContext(container)
+        for index in 0..<count {
+            let item = ClipboardItem(
+                type: index % 4 == 0 ? .url : .text,
+                previewText: "item \(index)",
+                contentHash: "h-\(index)",
+                byteSize: 10,
+                deviceID: "mem",
+                sequenceNumber: Int64(index)
+            )
+            item.sourceBundleID = "com.apple.finder"
+            item.embeddingData = Data(repeating: 1, count: 2048)
+            context.insert(item)
+        }
+        try context.save()
     }
 }

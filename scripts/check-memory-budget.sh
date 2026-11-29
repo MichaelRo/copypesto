@@ -6,6 +6,7 @@
 #
 #   scripts/check-memory-budget.sh [budget-in-MB] [closed|open|pictures]
 #   scripts/check-memory-budget.sh --idle-cpu [max-cpu-percent]
+#   scripts/check-memory-budget.sh --build-only
 #
 # closed: the shelf never shown. open: shown over the 5,000 text clips. pictures: shown over 300 large pictures and
 # walked to its last clip, so every 480-pixel thumbnail is drawn once (P-06).
@@ -15,6 +16,11 @@ cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 IDLE_CPU_MODE=0
 IDLE_CPU_BUDGET="0.5"
+BUILD_ONLY=0
+if [[ "${1:-}" == "--build-only" ]]; then
+  BUILD_ONLY=1
+  shift
+fi
 if [[ "${1:-}" == "--idle-cpu" ]]; then
   IDLE_CPU_MODE=1
   IDLE_CPU_BUDGET="${2:-0.5}"
@@ -30,9 +36,10 @@ DERIVED=.build/xcode-profile
 APP="$DERIVED/Build/Products/Profile/Pesto.app"
 OUT="$(mktemp -d)"
 WORK="$OUT/pesto-memory-work"
-mkdir -p "$WORK/commands"
+mkdir -p "$WORK/commands" "$OUT/temp"
+trap 'rm -rf "$OUT"' EXIT
 
-if [[ "${PESTO_SKIP_PROFILE_BUILD:-0}" != "1" ]]; then
+if [[ "$BUILD_ONLY" == "1" || "${PESTO_SKIP_PROFILE_BUILD:-0}" != "1" ]]; then
   make generate >/dev/null
   xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Profile -destination 'platform=macOS' \
     -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build >"$OUT/build.log" 2>&1 \
@@ -40,6 +47,7 @@ if [[ "${PESTO_SKIP_PROFILE_BUILD:-0}" != "1" ]]; then
   rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
   codesign --force --deep --sign - "$APP" >/dev/null 2>&1
 fi
+[ "$BUILD_ONLY" != 1 ] || exit 0
 
 # Info.plist's LSEnvironment (MallocLargeCache=0) is applied by LaunchServices only; apply it here and check it took (P-02).
 BUNDLE_ENV="$(/usr/libexec/PlistBuddy -c 'Print :LSEnvironment' "$APP/Contents/Info.plist" | sed -n 's/^ *\(.*\) = \(.*\)$/\1=\2/p' | tr '\n' ' ')"
@@ -47,10 +55,15 @@ BUNDLE_ENV="$(/usr/libexec/PlistBuddy -c 'Print :LSEnvironment' "$APP/Contents/I
 PESTO_UITEST_SESSION="memory" PESTO_UITEST_DIR="$WORK" PESTO_UITEST_SEED="$SEED" PESTO_UITEST_ACCESSIBILITY=trusted \
   PESTO_UITEST_DEFAULT_hasOnboarded=true PESTO_UITEST_DEFAULT_linkPreviewsEnabled=false \
   PESTO_UITEST_DEFAULT_nsfwMode=show PESTO_UITEST_MEASURE_SYNC_IDLE="$IDLE_CPU_MODE" \
-  env $BUNDLE_ENV "$APP/Contents/MacOS/Pesto" -UITestMode >"$OUT/app.log" 2>&1 &
+  env TMPDIR="$OUT/temp/" $BUNDLE_ENV "$APP/Contents/MacOS/Pesto" -UITestMode >"$OUT/app.log" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true; rm -rf "$OUT"' EXIT
-command_file() { printf '%s' "$1" >"$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"; }
+command_file() {
+  local file
+  file="$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+  printf '%s' "$1" >"$file.tmp"
+  mv "$file.tmp" "$file"
+}
 for _ in $(seq 1 900); do
   [ -f "$WORK/ready.json" ] && break
   kill -0 "$PID" 2>/dev/null || { tail -20 "$OUT/app.log" >&2; exit 1; }
@@ -93,14 +106,6 @@ if [ "$IDLE_CPU_MODE" = "1" ]; then
 fi
 if [ "$SHELF" != closed ]; then
   command_file showOverlay
-  for _ in $(seq 1 20); do
-    grep -Fxq "shelf opened" "$WORK/commands.log" 2>/dev/null && break
-    sleep 1
-  done
-  grep -Fxq "shelf opened" "$WORK/commands.log" || {
-    echo "check-memory-budget: the shelf did not open" >&2
-    exit 1
-  }
 fi
 if [ "$SHELF" = pictures ]; then
   sleep 5
@@ -121,6 +126,17 @@ for _ in $(seq 1 20); do
 done
 
 [ -n "$MB" ] || { echo "check-memory-budget: footprint printed nothing for pid $PID" >&2; exit 1; }
+if [ "$SHELF" != closed ]; then
+  command_file checkShelfVisibility
+  for _ in $(seq 1 20); do
+    grep -Fxq "shelf is on screen" "$WORK/commands.log" 2>/dev/null && break
+    sleep 1
+  done
+  grep -Fxq "shelf is on screen" "$WORK/commands.log" || {
+    echo "check-memory-budget: the shelf was not visible when footprint was measured" >&2
+    exit 1
+  }
+fi
 echo "memory: ${MB} MB footprint on the ${SEED} history, shelf ${SHELF} (budget ${BUDGET_MB} MB)"
 awk -v mb="$MB" -v budget="$BUDGET_MB" 'BEGIN { exit (mb + 0 < budget + 0) ? 0 : 1 }' \
   || { echo "check-memory-budget: over the budget" >&2; exit 1; }

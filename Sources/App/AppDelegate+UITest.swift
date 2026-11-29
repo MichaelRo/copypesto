@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import CoreGraphics
 import os
 import PestoCore
 
@@ -43,22 +44,20 @@ extension AppDelegate {
         // a test that is about motion passes -UITestMotion.
         if !CommandLine.arguments.contains("-UITestMotion") { Motion.reduceMotionOverride = true }
         let configuration = RuntimeConfiguration.current
+        let measuresSyncIdle = ProcessInfo.processInfo.environment["PESTO_UITEST_MEASURE_SYNC_IDLE"] == "1"
         showMarketingBackdropIfRequested()
-        startUITestCommandPolling()
+        if !measuresSyncIdle { startUITestCommandPolling() }
         let directory = AppPaths.supportDirectory
         // Seed only a fresh working directory: a relaunch within one test must see the persisted state.
         let previous = UITestSupport.readyMarker(in: directory)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(UITestSupport.readyFileName))
         Task { @MainActor in
             let seeded = if let previous { previous.seededCount } else { await seedForUITest(configuration.seed) }
-            if ProcessInfo.processInfo.environment["PESTO_UITEST_MEASURE_SYNC_IDLE"] == "1",
-               let sync = appState.syncController
-            {
+            if measuresSyncIdle, let sync = appState.syncController {
                 await sync.turnOn()
-                switch sync.status {
-                case .upToDate, .nothingNew:
+                if case .upToDate = sync.status, sync.isWatchingFolder {
                     UITestSupport.appendCommandLog("idle benchmark sync ready", in: directory)
-                default:
+                } else {
                     Self.logger.error("Idle benchmark could not start sync")
                 }
             }
@@ -138,6 +137,10 @@ extension AppDelegate {
         if performPresentationCommand(command) { return }
         switch command {
         case .toggleHideContents: statusToggleContentHidden()
+        case .checkShelfVisibility:
+            if isShelfWindowOnScreen() {
+                UITestSupport.appendCommandLog("shelf is on screen", in: AppPaths.supportDirectory)
+            }
         case .walkShelfToEnd: appState.uiTestWalkRequest += 1
         case .showToast: toastController.show(.manualPaste(.pressCommandV), holds: true)
         case .setAppearanceDark:
@@ -159,11 +162,7 @@ extension AppDelegate {
 
     private func performPresentationCommand(_ command: UITestCommand) -> Bool {
         switch command {
-        case .showOverlay:
-            showOverlay()
-            if appState.isOverlayVisible {
-                UITestSupport.appendCommandLog("shelf opened", in: AppPaths.supportDirectory)
-            }
+        case .showOverlay: showOverlay()
         case .hideOverlay: hideOverlay()
         case .showQuickMenu: presentQuickMenu(near: NSRect(x: 600, y: 500, width: 2, height: 18))
         case .togglePinnedWindow: togglePinnedWindow()
@@ -176,6 +175,12 @@ extension AppDelegate {
         default: return false
         }
         return true
+    }
+
+    private func isShelfWindowOnScreen() -> Bool {
+        guard let shelf = overlayWindowController?.overlayWindow, shelf.isVisible, shelf.alphaValue > 0,
+              let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else { return false }
+        return windows.contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == shelf.windowNumber }
     }
 
     /// XCUITest hook: `--show-overlay` delays 1.5 s then opens the overlay so the

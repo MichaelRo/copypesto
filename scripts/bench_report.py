@@ -114,6 +114,7 @@ def evaluate(
 
     for key, spec in thresholds.get("metrics", {}).items():
         budget = float(spec[budget_field])
+        exclusive = spec.get("exclusive_max", False)
         unit = spec["unit"]
         label = spec["label"]
         optional = mode == "ci" and not require_profile and bool(spec.get("optional_in_ci", False))
@@ -125,7 +126,7 @@ def evaluate(
                 passed = False
         else:
             any_measured = True
-            if value <= budget:
+            if value < budget or (value == budget and not exclusive):
                 status = "PASS"
             else:
                 status = "FAIL"
@@ -137,6 +138,7 @@ def evaluate(
                 "label": label,
                 "value": value,
                 "budget": budget,
+                "exclusive_max": exclusive,
                 "unit": unit,
                 "status": status,
             }
@@ -158,7 +160,8 @@ def render_markdown(rows: list[dict[str, Any]], mode: str, passed: bool) -> str:
     ]
     for row in rows:
         measured_str = "—" if row["value"] is None else f"{row['value']:.2f} {row['unit']}"
-        budget_str = f"<= {row['budget']:.2f} {row['unit']}"
+        operator = "<" if row["exclusive_max"] else "<="
+        budget_str = f"{operator} {row['budget']:.2f} {row['unit']}"
         lines.append(f"| {row['label']} | {measured_str} | {budget_str} | {row['status']} |")
     lines.append("")
     return "\n".join(lines)

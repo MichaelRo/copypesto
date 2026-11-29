@@ -68,7 +68,8 @@ elif ! command -v footprint >/dev/null 2>&1; then
 else
   echo "==> Running Profile steady-state memory and idle CPU checks..."
   idle_cpu_budget="$(python3 -c 'import json, sys; print(json.load(open("scripts/bench-thresholds.json"))["metrics"]["idle_cpu_sync_pct"][sys.argv[1] + "_max"])' "$MODE")"
-  if scripts/check-memory-budget.sh >> "$PROFILE_LOG" 2>&1; then
+  if scripts/check-memory-budget.sh --build-only >> "$PROFILE_LOG" 2>&1; then
+    PESTO_SKIP_PROFILE_BUILD=1 scripts/check-memory-budget.sh >> "$PROFILE_LOG" 2>&1 || suite_status=1
     PESTO_SKIP_PROFILE_BUILD=1 scripts/check-memory-budget.sh --idle-cpu "$idle_cpu_budget" >> "$PROFILE_LOG" 2>&1 \
       || suite_status=1
   else

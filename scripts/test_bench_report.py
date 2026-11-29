@@ -87,6 +87,16 @@ class BenchReportTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertEqual([r["key"] for r in rows if r["status"] == "MISSING"], ["history_fetch_5000_mb"])
 
+    def test_profile_metrics_at_the_budget_fail(self) -> None:
+        measured = bench_report.parse_logs([SAMPLE_LOG])
+        measured["memory_steady_open_mb"] = 150
+        measured["idle_cpu_sync_pct"] = 0.5
+        rows, passed = bench_report.evaluate(measured, THRESHOLDS, "local")
+        self.assertFalse(passed)
+        self.assertEqual(
+            [r["key"] for r in rows if r["status"] == "FAIL"], ["memory_steady_open_mb", "idle_cpu_sync_pct"]
+        )
+
     def test_every_threshold_key_has_an_extractor(self) -> None:
         extracted_keys = {key for _, targets in bench_report.EXTRACTORS for key, _ in targets}
         self.assertEqual(set(THRESHOLDS["metrics"].keys()), extracted_keys)

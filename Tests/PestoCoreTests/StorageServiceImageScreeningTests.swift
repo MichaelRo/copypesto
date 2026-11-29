@@ -35,13 +35,30 @@ private final class ModeHolder: @unchecked Sendable {
 
 private struct VerdictScreener: ImageSensitivityScreening {
     let result: ImageScreeningVerdict
+    var onVerdict: @Sendable () -> Void = {}
 
     func isSensitive(imageData _: Data) async -> Bool {
         result == .sensitive
     }
 
     func verdict(imageData _: Data) async -> ImageScreeningVerdict {
-        result
+        onVerdict()
+        return result
+    }
+}
+
+private struct PausedScreener: ImageSensitivityScreening {
+    let started: AsyncStream<Void>.Continuation
+    let resume: AsyncStream<Void>
+
+    func isSensitive(imageData _: Data) async -> Bool {
+        false
+    }
+
+    func verdict(imageData _: Data) async -> ImageScreeningVerdict {
+        started.yield(())
+        var signal = resume.makeAsyncIterator()
+        return await signal.next() == nil ? .unavailable : .permitted
     }
 }
 
@@ -104,6 +121,43 @@ struct StorageServiceImageScreeningTests {
         try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
     }
 
+    @Test("Clear Everything discards an intake waiting for strict screening", arguments: [false, true])
+    func whenWipingDuringStrictScreening_thenPendingMediaDoesNotReturn(fromSync: Bool) async throws {
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        let strict = StorageService(modelContainer: container, environment: .testing {
+            $0.skipSensitiveMedia = { true }
+            $0.imageScreener = PausedScreener(started: started.continuation, resume: resume.stream)
+        })
+        let incoming = try capture(png())
+        let syncItem = SyncItemRecord(
+            id: UUID(), plainHash: incoming.contentHash, mimeType: incoming.typeIdentifier, timestamp: .now
+        )
+        let record = try SyncRecord(
+            kind: .item, sequence: 1, stamp: SyncStamp(wallMillis: 1, counter: 0, deviceID: "peer"),
+            metadata: SyncRecord.encode(syncItem), payload: incoming.payload
+        )
+        let intake = Task {
+            if fromSync {
+                _ = try await strict.applySync([record])
+            } else {
+                try await strict.ingest(incoming)
+            }
+        }
+        var screening = started.stream.makeAsyncIterator()
+        await screening.next()
+        _ = try await strict.clearEverything()
+        resume.continuation.yield(())
+        resume.continuation.finish()
+        started.continuation.finish()
+        do {
+            try await intake.value
+        } catch is CancellationError {
+            // The wipe invalidated this intake.
+        }
+        #expect(try items().isEmpty)
+    }
+
     @Test("strict screening skips an unverifiable picture before it creates a clip")
     func whenStrictScreeningHasNoVerdict_thenItDoesNotSave() async throws {
         let strict = StorageService(modelContainer: container, environment: .testing {
@@ -154,6 +208,31 @@ struct StorageServiceImageScreeningTests {
             #expect(summary.ignored == 1)
             #expect(arrived.isEmpty)
         }
+    }
+
+    @Test("a deleted inbound image replay does not run on-device screening")
+    func whenAnInboundImageIsAlreadyDeleted_thenItDoesNotRunTheModel() async throws {
+        let calls = Mutex(0)
+        let strict = StorageService(modelContainer: container, environment: .testing {
+            $0.skipSensitiveMedia = { true }
+            $0.imageScreener = VerdictScreener(result: .permitted) { calls.withLock { $0 += 1 } }
+        })
+        let input = try capture(png())
+        let id = UUID()
+        let item = SyncItemRecord(id: id, plainHash: input.contentHash, mimeType: input.typeIdentifier, timestamp: .now)
+        let deletion = SyncTombstoneRecord(id: id, kind: .item, plainHash: input.contentHash)
+        _ = try await strict.applySync([SyncRecord(
+            kind: .tombstone, sequence: 2, stamp: SyncStamp(wallMillis: 2, counter: 0, deviceID: "peer"),
+            metadata: SyncRecord.encode(deletion)
+        )])
+        let summary = try await strict.applySync([SyncRecord(
+            kind: .item, sequence: 1, stamp: SyncStamp(wallMillis: 1, counter: 0, deviceID: "peer"),
+            metadata: SyncRecord.encode(item), payload: input.payload
+        )])
+
+        #expect(summary.ignored == 1)
+        #expect(calls.withLock { $0 } == 0)
+        #expect(try items().isEmpty)
     }
 
     @Test("a browser copy containing only an image address screens the fetched image")

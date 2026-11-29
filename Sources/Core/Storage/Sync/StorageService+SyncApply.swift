@@ -27,20 +27,26 @@ extension StorageService {
         nil
     }) async throws -> SyncApplySummary {
         var summary = SyncApplySummary()
+        let generation = historyWipeGeneration
+        var pictureAliases: [UUID: Set<UUID>]?
         applyMayHaveTombstones = ((try? modelContext.fetchCount(FetchDescriptor<DeletedItemTombstone>())) ?? 1) > 0
         let clock = SyncJournal.clock(for: modelContainer)
         try await SyncJournal.$isApplyingRemote.withValue(true) {
             for record in records.sorted(by: { $0.stamp < $1.stamp }) {
                 // A segment applied in part is not marked as read, so it is applied again (to the same end) later.
                 try Task.checkCancellation()
+                try checkHistoryWipe(generation)
                 do { try clock?.observe(record.stamp) } catch {
                     summary.failed += 1
                     summary.clockRefused += 1
                     continue
                 }
                 switch record.kind {
-                case .item: try await applyItem(record, blob: blob, summary: &summary)
-                case .tombstone: try applyTombstone(record, summary: &summary)
+                case .item:
+                    // Applying an item can add a fold and yield the actor to other history changes.
+                    pictureAliases = nil
+                    try await applyItem(record, blob: blob, summary: &summary)
+                case .tombstone: try applyTombstone(record, pictureAliases: &pictureAliases, summary: &summary)
                 case .collection: try applyCollection(record, summary: &summary)
                 case .curation, .pasteCounts, .enroll, .rekey: summary.ignored += 1
                 }
@@ -140,22 +146,10 @@ extension StorageService {
         let stampR = record.stamp
         let verifiedPayload: Data?
         if skipSensitiveMedia(), clipboardType(for: meta.mimeType, payloadString: nil).0 == .image {
-            let data = meta.blobName.flatMap(blob) ?? record.payload
-            guard !data.isEmpty else {
-                summary.failed += 1
-                return
-            }
-            guard meta.curation.isNSFW != true else {
-                summary.ignored += 1
-                return
-            }
-            do {
-                try await verifyPicture(data)
-                verifiedPayload = data
-            } catch is MediaAdmissionError {
-                summary.ignored += 1
-                return
-            }
+            guard let data = try await verifiedSyncPicture(
+                meta, record: record, blob: blob, summary: &summary
+            ) else { return }
+            verifiedPayload = data
         } else {
             verifiedPayload = nil
         }
@@ -196,6 +190,33 @@ extension StorageService {
         }
     }
 
+    private func verifiedSyncPicture(
+        _ meta: SyncItemRecord, record: SyncRecord, blob: @Sendable (String) -> Data?, summary: inout SyncApplySummary
+    ) async throws
+    -> Data? {
+        let incomingStamp = record.stamp
+        let deletionWins = try tombstones(id: meta.id, plainHash: meta.plainHash)
+            .contains { tombstoneStamp($0) >= incomingStamp }
+        guard meta.curation.isNSFW != true, !deletionWins else {
+            summary.ignored += 1
+            return nil
+        }
+        let data = meta.blobName.flatMap(blob) ?? record.payload
+        guard !data.isEmpty else {
+            summary.failed += 1
+            return nil
+        }
+        let generation = historyWipeGeneration
+        do {
+            try await verifyPicture(data)
+            try checkHistoryWipe(generation)
+            return data
+        } catch is MediaAdmissionError {
+            summary.ignored += 1
+            return nil
+        }
+    }
+
     private func foldExactDuplicate(
         _ same: ClipboardItem,
         meta: SyncItemRecord,
@@ -224,14 +245,20 @@ extension StorageService {
         summary: inout SyncApplySummary
     ) throws
     -> Bool {
-        guard let lookalike = remoteLookalikePicture(payload: payload, mimeType: meta.mimeType) else { return false }
+        guard let lookalike = try remoteLookalikePicture(meta: meta, payload: payload) else { return false }
+        let wasFolded = lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
         recordFoldedSyncID(meta.id, on: lookalike)
         lookalike.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+        var replacedStill = false
         if stampR > stamp(lookalike.changeClock) {
+            if wasFolded, meta.mimeType == "com.compuserve.gif" {
+                replacedStill = try replaceStillWithGIF(lookalike, data: payload)
+            }
             apply(meta.curation, to: lookalike)
             markApplied(lookalike, stamp: stampR)
         }
         if modelContext.hasChanges { try saveOrRollback() }
+        if replacedStill { ThumbnailService.invalidate(id: lookalike.id) }
         summary.folded += 1
         return true
     }
@@ -249,7 +276,13 @@ extension StorageService {
             summary.ignored += 1
             return
         }
-        if let text = Self.editableText(payload, mimeType: meta.mimeType, of: known) {
+        if meta.mimeType == "com.compuserve.gif", try replaceStillWithGIF(known, data: payload) {
+            known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+            apply(meta.curation, to: known)
+            markApplied(known, stamp: stampR)
+            try saveOrRollback()
+            ThumbnailService.invalidate(id: known.id)
+        } else if let text = Self.editableText(payload, mimeType: meta.mimeType, of: known) {
             // Replaced in place, so what only this device holds about the clip stays with it.
             known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
             try replaceText(
@@ -324,8 +357,8 @@ extension StorageService {
         item.updateMetadata { $0.foldedSyncIDs = existing }
     }
 
-    private func remoteLookalikePicture(payload: Data, mimeType: String) -> ClipboardItem? {
-        guard clipboardType(for: mimeType, payloadString: nil).0 == .image,
+    private func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) throws -> ClipboardItem? {
+        guard clipboardType(for: meta.mimeType, payloadString: nil).0 == .image,
               let source = CGImageSourceCreateWithData(
                   payload as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
               ) else { return nil }
@@ -336,13 +369,24 @@ extension StorageService {
         let pixelHeight = props?[kCGImagePropertyPixelHeight] as? Int
         let (perceptualHash, fingerprint) = PictureFingerprint.withCoarseHash(imageData: payload)
         guard let perceptualHash else { return nil }
+        if meta.mimeType == "com.compuserve.gif" {
+            let imageType = ClipboardType.image.rawValue
+            let sameFirstFrame = FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                $0.typeRaw == imageType && $0.perceptualHash == perceptualHash
+            })
+            if let keeper = try modelContext.fetch(sameFirstFrame).first(where: {
+                $0.metadata.foldedSyncIDs?.contains(meta.id) == true
+            }) { return keeper }
+        }
         return perceptualDuplicate(
             of: perceptualHash, payload: payload, fingerprint: fingerprint,
             pixelWidth: pixelWidth, pixelHeight: pixelHeight
         )
     }
 
-    private func applyTombstone(_ record: SyncRecord, summary: inout SyncApplySummary) throws {
+    private func applyTombstone(
+        _ record: SyncRecord, pictureAliases: inout [UUID: Set<UUID>]?, summary: inout SyncApplySummary
+    ) throws {
         guard let meta = try? record.decodeMetadata(SyncTombstoneRecord.self) else {
             summary.failed += 1
             return
@@ -357,24 +401,24 @@ extension StorageService {
                 summary.removed += 1
             }
         case .item:
-            try applyItemDeletion(meta, stamp: stampT, summary: &summary)
+            try applyItemDeletion(meta, stamp: stampT, pictureAliases: &pictureAliases, summary: &summary)
         }
         try rememberDeletion(id: meta.id, kind: meta.kind, hash: meta.plainHash, stamp: stampT)
         try saveOrRollback()
     }
 
     private func applyItemDeletion(
-        _ meta: SyncTombstoneRecord, stamp stampT: SyncStamp, summary: inout SyncApplySummary
+        _ meta: SyncTombstoneRecord, stamp stampT: SyncStamp,
+        pictureAliases: inout [UUID: Set<UUID>]?, summary: inout SyncApplySummary
     ) throws {
         var candidates: [ClipboardItem] = []
         if let local = try item(id: meta.id) { candidates.append(local) }
         if let hash = meta.plainHash {
             candidates += try twins(plainHash: hash, except: meta.id)
-            let imageType = ClipboardType.image.rawValue
-            let pictures = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.typeRaw == imageType && $0.id != meta.id }
-            ))
-            candidates += pictures.filter { $0.metadata.foldedSyncIDs?.contains(meta.id) == true }
+            if pictureAliases == nil { pictureAliases = try indexFoldedPictures() }
+            for id in pictureAliases?[meta.id] ?? [] where id != meta.id {
+                if let keeper = try item(id: id) { candidates.append(keeper) }
+            }
         }
         let removed = candidates.filter { stamp($0.changeClock) <= stampT }
         let ids = Set(removed.map(\.id))
@@ -387,6 +431,20 @@ extension StorageService {
             }
         }
         summary.removed += try deleteItems(ids: Array(ids), reason: .merged)
+    }
+
+    private func indexFoldedPictures() throws -> [UUID: Set<UUID>] {
+        let imageType = ClipboardType.image.rawValue
+        let pictures = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.typeRaw == imageType }
+        ))
+        var aliases: [UUID: Set<UUID>] = [:]
+        for picture in pictures {
+            for alias in picture.metadata.foldedSyncIDs ?? [] {
+                aliases[alias, default: []].insert(picture.id)
+            }
+        }
+        return aliases
     }
 
     private func rememberDeletion(

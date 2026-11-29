@@ -26,6 +26,7 @@ public extension StorageService {
     /// clips are still gone; the failure is logged and the old key stays. Returns how many clips were removed.
     @discardableResult
     func clearEverything() throws -> Int {
+        historyWipeGeneration &+= 1
         undoHistory.clear()
         let ids = try modelContext.fetch(FetchDescriptor<ClipboardItem>()).map(\.id)
         try deleteItems(ids: ids, reason: .clear)
@@ -44,5 +45,11 @@ public extension StorageService {
                 .error("Clear Everything could not replace the key: \(error.localizedDescription, privacy: .public)")
         }
         return ids.count
+    }
+}
+
+extension StorageService {
+    func checkHistoryWipe(_ generation: UInt64) throws {
+        guard generation == historyWipeGeneration else { throw CancellationError() }
     }
 }

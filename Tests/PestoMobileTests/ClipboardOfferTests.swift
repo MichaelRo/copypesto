@@ -49,6 +49,22 @@ extension MobilePasteboardGlobals {
             #expect(library.state.clipboardOfferCount == nil, "Pesto's own copy is not offered")
         }
 
+        @Test("an empty or unsupported clipboard removes the offer and hides the toolbar paste action")
+        func whenClipboardNoLongerHasSupportedContent_thenPasteIsHidden() async throws {
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            board.string = "a supported clipboard item"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount != nil)
+
+            board.items = [["com.copypesto.unsupported": Data([0x01])]]
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(!library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == nil)
+        }
+
         @Test("with adding on, the change is read and added through the capture path, marked as pasted")
         func whenAddingIsOn_thenItIsAdded() async throws {
             let library = try await MobileTestLibrary()

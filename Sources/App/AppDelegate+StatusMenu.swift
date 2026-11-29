@@ -171,13 +171,7 @@ extension AppDelegate: NSMenuDelegate {
 
     @MainActor
     private func defaultStatusItemImage() -> NSImage? {
-        if let image = NSImage(named: "MenuBarIcon") {
-            image.isTemplate = true
-            return image
-        }
-        let fallback = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Pesto")
-        fallback?.isTemplate = true
-        return fallback
+        statusItemImage(named: "MenuBarIcon", fallbackSymbol: "doc.on.clipboard", description: "Pesto")
     }
 
     @MainActor
@@ -198,8 +192,13 @@ extension AppDelegate: NSMenuDelegate {
     /// The standing glyph with a badge (`design/source/menubar-glyphs.swift`), or a system symbol if it is missing.
     @MainActor
     private func statusItemImage(named name: String, fallbackSymbol: String, description: String) -> NSImage? {
-        let image = NSImage(named: name)
-            ?? NSImage(systemSymbolName: fallbackSymbol, accessibilityDescription: description)
+        let image: NSImage?
+        if let glyph = NSImage(named: name)?.copy() as? NSImage {
+            glyph.size = NSSize(width: 20, height: 20)
+            image = glyph
+        } else {
+            image = NSImage(systemSymbolName: fallbackSymbol, accessibilityDescription: description)
+        }
         image?.isTemplate = true
         return image
     }

@@ -52,7 +52,7 @@ extension ClipboardCard {
             }
         } else {
             // A hidden clip is read with Show, not Quick Look: one way in, one place that asks first.
-            if canRevealHidden, offers(.revealSecret) {
+            if canRevealHidden, !isCoveredForPrivacy, offers(.revealSecret) {
                 Button {
                     toggleReveal()
                 } label: {
@@ -346,14 +346,14 @@ extension ClipboardCard {
                     let taken = unavailableHotkeySlots.contains(slot)
                     let current = item.pinnedHotkeyIndex == slot
                     Button {
-                        actions.assignHotkey?(item, current ? nil : slot)
+                        actions.assignHotkey?(item, slot)
                     } label: {
                         Label(
                             "⌃\(slot)\(current ? "  ✓" : taken ? "  (taken)" : "")",
                             systemImage: taken ? "keyboard.badge.ellipsis" : "keyboard"
                         )
                     }
-                    .disabled(taken && !current)
+                    .disabled(taken || current)
                 }
                 if item.pinnedHotkeyIndex != nil {
                     Divider()
@@ -393,7 +393,7 @@ extension ClipboardCard {
 
         if offers(.markSensitive), let toggleSensitive = actions.toggleSensitive {
             Divider()
-            if isBlurredAsSensitive {
+            if isBlurredAsSensitive, !isPrivacyBlurred {
                 Button {
                     reveal()
                 } label: {
@@ -401,7 +401,7 @@ extension ClipboardCard {
                 }
                 .keyboardShortcut("e", modifiers: .command)
             }
-            if item.isNSFW, nsfwMode.blursCards, isNSFWRevealed || revealedFromOutside {
+            if item.isNSFW, nsfwMode.blursCards, !isPrivacyBlurred, isNSFWRevealed || revealedFromOutside {
                 Button {
                     hideAgain()
                 } label: {

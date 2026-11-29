@@ -146,11 +146,8 @@ extension GridView {
             loadHoverClip: { id, secretShown, showsNSFW, needsMedia in
                 await loadHoverClip(id: id, secretShown: secretShown, showsNSFW: showsNSFW, needsMedia: needsMedia)
             },
-            allowsHoverClip: { collectionID in
-                !appState.isHistoryLockedNow() &&
-                    !appState
-                    .isContentCovered(screenSharingPrivacy: AppDefaults.store
-                        .value(for: Setting.screenSharingPrivacy)) &&
+            allowsHoverClip: { id, collectionID in
+                !appState.isHistoryLockedNow() && hoverAllowedUnderCover(id: id) &&
                     appState.collectionLock.admits(collectionID: collectionID, in: appState.selectedCollectionID)
             },
             copyHoverText: { id in await copyHoverRecognizedText(id: id) },

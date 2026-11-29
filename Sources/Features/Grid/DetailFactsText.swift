@@ -27,7 +27,7 @@ enum DetailFactsText {
             wasCut: wasCut,
             language: item.detectedLanguage,
             fileCount: item.type == .file ? FileClip.urls(from: item.displayPreviewText).count : 0,
-            rgb: item.type == .color ? colorComponents(of: item) : nil,
+            rgb: item.type == .color ? colorComponents(of: item.gridPreview) : nil,
             collectionName: collectionName,
             pixelWidth: item.pixelWidth,
             pixelHeight: item.pixelHeight,
@@ -35,8 +35,31 @@ enum DetailFactsText {
         ))
     }
 
-    private static func colorComponents(of item: ClipboardItem) -> DetailPopoverContent.RGB? {
-        guard let color = ColorStringDetector.detectWholeColor(in: item.gridPreview),
+    static func facts(
+        for clip: HoverClip, collectionName: String?, shownText: String, wasCut: Bool, isRevealed: Bool
+    )
+    -> [DetailFact] {
+        DetailPopoverContent.facts(.init(
+            type: clip.type,
+            secretKind: isRevealed ? nil : clip.sensitivity?.badgeLabel,
+            isRemote: clip.isRemote,
+            copiedAt: clip.copiedAt,
+            byteSize: clip.byteSize,
+            characterCount: clip.textLength,
+            shownText: shownText,
+            wasCut: wasCut,
+            language: clip.detectedLanguage,
+            fileCount: clip.type == .file ? FileClip.urls(from: clip.mediaPreview).count : 0,
+            rgb: clip.type == .color ? colorComponents(of: clip.preview) : nil,
+            collectionName: collectionName,
+            pixelWidth: clip.pixelWidth,
+            pixelHeight: clip.pixelHeight,
+            pasteCount: clip.pasteCount
+        ))
+    }
+
+    private static func colorComponents(of preview: String) -> DetailPopoverContent.RGB? {
+        guard let color = ColorStringDetector.detectWholeColor(in: preview),
               let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
         func channel(_ value: CGFloat) -> Int {
             Int((value * 255).rounded())

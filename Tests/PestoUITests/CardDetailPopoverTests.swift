@@ -33,6 +33,60 @@ final class CardDetailPopoverTests: PestoUITestCase {
         XCTAssertTrue(text.waitUntilExists(timeout: 5), "the popover of a plain text clip should show the text")
     }
 
+    func test_whenFocusMoves_thenDetailReplacesThePreviousText() {
+        launch()
+        showOverlay()
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        overlay.typeKey(.leftArrow, modifierFlags: [])
+
+        let detail = element(AccessibilityID.cardDetailPopover)
+        let first = detail.staticTexts.matching(NSPredicate(
+            format: "value CONTAINS 'final review pending' OR label CONTAINS 'final review pending'"
+        )).firstMatch
+        XCTAssertTrue(first.waitUntilExists(timeout: 5))
+
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        let second = detail.staticTexts.matching(NSPredicate(
+            format: "value CONTAINS 'Team lunch' OR label CONTAINS 'Team lunch'"
+        )).firstMatch
+        XCTAssertTrue(second.waitUntilExists(timeout: 5))
+        XCTAssertFalse(first.exists)
+    }
+
+    func test_whenStorageDeletesTheFocusedClip_thenItsOpenDetailDisappears() {
+        launch()
+        showOverlay()
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        overlay.typeKey(.leftArrow, modifierFlags: [])
+
+        let detail = element(AccessibilityID.cardDetailPopover)
+        let oldText = detail.staticTexts.matching(NSPredicate(
+            format: "value CONTAINS 'final review pending' OR label CONTAINS 'final review pending'"
+        )).firstMatch
+        XCTAssertTrue(oldText.waitUntilExists(timeout: 5))
+
+        send(.deleteFocusedClip)
+
+        waitForNonExistence(card(containing: "Quarterly report draft"), timeout: 5, "storage must remove the card")
+        XCTAssertFalse(oldText.exists)
+        waitForNonExistence(oldText, timeout: 5, "deleted text must leave the open detail")
+        XCTAssertTrue(overlay.exists)
+    }
+
+    func test_whenHistoryLocksWithDetailOpen_thenDetailCloses() {
+        launch(defaults: [
+            "hasOnboarded": "true", "biometricLockEnabled": "true", "uitestAuthenticationGranted": "true"
+        ])
+        showOverlay()
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        let detail = element(AccessibilityID.cardDetailPopover)
+        XCTAssertTrue(detail.waitUntilExists(timeout: 5))
+
+        send(.lockHistory)
+
+        waitForNonExistence(detail, timeout: 5, "locking must dismiss the open detail")
+    }
+
     func test_openingTheShelf_doesNotShowADetailPopoverUntilTheUserActs() {
         launch()
         showOverlay()

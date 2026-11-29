@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import PestoCore
 import SwiftUI
 import Testing
 @testable import Pesto
@@ -29,12 +30,23 @@ struct OverlayPanelAccessibilityTests {
     }
 
     @Test("HoverCardHost never swallows Escape when its panel is not visible, and clears its owner on dismiss")
-    func whenHoverCardRequestedButNotVisible_thenEscapeIsNotSwallowed() {
+    func whenHoverCardRequestedButNotVisible_thenEscapeIsNotSwallowed() throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let item = ClipboardItem(
+            type: .text,
+            previewText: "",
+            contentHash: "",
+            byteSize: 0,
+            deviceID: "",
+            sequenceNumber: 1
+        )
+        container.mainContext.insert(item)
         let anchor = NSView()
         let owner = UUID()
         var escapeCalled = false
         HoverCardHost.shared.present(.init(
-            owner: owner, anchor: anchor, takesPointer: false, content: { AnyView(EmptyView()) },
+            owner: owner, modelID: item.persistentModelID, container: container, anchor: anchor, takesPointer: false,
+            content: { AnyView(EmptyView()) },
             onPointerInside: { _ in }, onReplaced: {}, onEscape: { escapeCalled = true }
         ))
 

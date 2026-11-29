@@ -1,5 +1,10 @@
 # Features/Overlay — notes
 
+
+The hover detail loads by clip ID through the storage actor and renders an immutable value. A SwiftData relationship
+can become invalid while its detached child panel is still alive. Dismiss the panel when that clip is deleted or
+updated, and cancel loads when the presentation changes.
+
 The bottom-shelf overlay panel, floating window, shelf background (solid or glass, ADR 0035), and the paste-trigger timing that runs inside the hide animation. May import `Core/` but not vice versa. The overlay-open → first-paint budget is < 100 ms (`AGENTS.md`). Every `NSHostingView` here must be `SafeHostingView` (root pitfall, hook-enforced).
 
 ## Accessibility naming

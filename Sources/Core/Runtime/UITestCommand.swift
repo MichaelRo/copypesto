@@ -12,6 +12,8 @@ public enum UITestCommand: String, CaseIterable, Sendable {
     case openSettingsAtData
     case showOnboarding
     case openAbout
+    case deleteFocusedClip
+    case lockHistory
     case toggleHideContents
     /// Shows the toast and keeps it up (it fades after 2.5 s otherwise), so the accessibility audit can measure it.
     case showToast

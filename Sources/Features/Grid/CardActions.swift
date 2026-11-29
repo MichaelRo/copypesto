@@ -11,6 +11,9 @@ struct CardActions: Equatable {
         (lhs.paste == nil) == (rhs.paste == nil) && (lhs.click == nil) == (rhs.click == nil)
     }
 
+    var loadHoverClip: (@MainActor (UUID, Bool, Bool, Bool) async -> HoverClip?)?
+    var allowsHoverClip: (@MainActor (UUID, UUID?) -> Bool)?
+    var copyHoverText: (@MainActor (UUID) async -> Bool)?
     var detailDismissed: (@MainActor () -> Void)?
     var pointerEntered: (@MainActor () -> Void)?
     var click: (@MainActor (ClipboardItem, ShelfClick) -> Void)?

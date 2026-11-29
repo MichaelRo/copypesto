@@ -2,16 +2,12 @@
 import PestoCore
 import SwiftData
 import SwiftUI
-import UIKit
 
 struct LibraryToolbar: ToolbarContent {
     let showsSettings: Bool
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
-    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
-    @State private var hasClipboardContent = false
-    @State private var lastPasteboardChangeCount: Int?
 
     private var targetCollectionID: UUID? {
         library.targetCollectionID(in: collections)
@@ -58,7 +54,7 @@ struct LibraryToolbar: ToolbarContent {
                     .bold()
             }
         } else {
-            if hasClipboardContent {
+            if appState.hasSupportedPasteboardContent, !appState.isHistoryLocked {
                 ToolbarItem(placement: .primaryAction) {
                     PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
                         let viewed = targetCollectionID
@@ -70,8 +66,9 @@ struct LibraryToolbar: ToolbarContent {
                             )
                         }
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonBorderShape(.circle)
+                    .labelStyle(.titleAndIcon)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
                 }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
@@ -91,26 +88,8 @@ struct LibraryToolbar: ToolbarContent {
                     Button("New Note", systemImage: "note.text") { library.isComposing = true }
                     Button("New Snippet", systemImage: "curlybraces") { library.beginNewSnippet() }
                 }
-                .onAppear { refreshClipboardStatus() }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { refreshClipboardStatus() }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
-                    refreshClipboardStatus()
-                }
-                .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.removedNotification)) { _ in
-                    refreshClipboardStatus()
-                }
             }
         }
-    }
-
-    private func refreshClipboardStatus() {
-        let board = AppPasteboard.general
-        let changeCount = board.changeCount
-        guard lastPasteboardChangeCount != changeCount else { return }
-        lastPasteboardChangeCount = changeCount
-        hasClipboardContent = board.hasStrings || board.hasURLs || board.hasImages
     }
 }
 

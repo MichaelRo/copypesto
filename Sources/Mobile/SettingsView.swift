@@ -66,10 +66,12 @@ struct SettingsView: View {
                         }
                     }
                 if addsCopiesOnOpen {
-                    Button("Allow Paste Without Asking\u{2026}") {
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
+                    } label: {
+                        LabeledContent("Allow Paste Without Asking", value: "Managed in iOS Settings")
                     }
                 }
                 if !manualCollections.isEmpty {

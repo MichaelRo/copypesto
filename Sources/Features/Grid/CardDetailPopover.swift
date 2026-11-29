@@ -9,21 +9,19 @@ import SwiftUI
 /// lives in the card's context menu, where it works on the whole clip. A card that scrolls or has the button takes the
 /// pointer; the rest let it through (`HoverCardHost`). A secret shows only facts.
 struct CardDetailPopover: View {
-    let item: ClipboardItem
+    let clip: HoverClip
     var collectionName: String?
-    var isRevealed: Bool
     var revealedText: String?
+    var highlighted: AttributedString?
     var onScrollsChange: ((Bool) -> Void)?
     /// Copies the whole text of a picture; nil when the picture does not offer it.
-    var onCopyRecognizedText: (() -> Bool)?
-    @State private var shown: (text: String, wasCut: Bool)
-    @State private var highlighted: AttributedString?
+    var onCopyRecognizedText: (() async -> Bool)?
+    var pictureImage: NSImage?
+    var pictureIsAnimated = false
+    var linkImage: NSImage?
+    var linkImageIsAnimated = false
     @State private var textSize: CGSize?
     @State private var scrollEnds = ScrollEnds()
-    @State private var pictureImage: NSImage?
-    @State private var pictureIsAnimated: Bool = false
-    @State private var linkImage: NSImage?
-    @State private var linkImageIsAnimated: Bool = false
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
@@ -34,61 +32,23 @@ struct CardDetailPopover: View {
     private static let contentWidth: CGFloat = width - 32
     private static let cornerRadius: CGFloat = 16
 
-    init(
-        item: ClipboardItem,
-        collectionName: String? = nil,
-        isRevealed: Bool = false,
-        revealedText: String? = nil,
-        pictureImage: NSImage? = nil,
-        pictureIsAnimated: Bool = false,
-        linkImage: NSImage? = nil,
-        linkImageIsAnimated: Bool = false,
-        onScrollsChange: ((Bool) -> Void)? = nil,
-        onCopyRecognizedText: (() -> Bool)? = nil
-    ) {
-        self.item = item
-        self.collectionName = collectionName
-        self.isRevealed = isRevealed
-        self.revealedText = revealedText
-        self.onScrollsChange = onScrollsChange
-        self.onCopyRecognizedText = onCopyRecognizedText
-        let effectiveSensitive = item.sensitivity != nil && !isRevealed
-        let baseText = isRevealed ? (revealedText ?? item.gridPreview) : item.gridPreview
-        let first = Self.cut(item, of: baseText, isSensitive: effectiveSensitive)
-        _shown = State(initialValue: first)
-        _highlighted = State(initialValue: Self.highlight(item, first.text, isSensitive: effectiveSensitive))
-        _pictureImage = State(initialValue: pictureImage)
-        _pictureIsAnimated = State(initialValue: pictureIsAnimated)
-        _linkImage = State(initialValue: linkImage)
-        _linkImageIsAnimated = State(initialValue: linkImageIsAnimated)
-    }
-
-    private static func cut(_ item: ClipboardItem, of text: String, isSensitive: Bool) -> (text: String, wasCut: Bool) {
-        !isSensitive ? DetailPopoverContent.shown(text) : (item.gridPreview, false)
-    }
-
-    private static func highlight(_ item: ClipboardItem, _ text: String, isSensitive: Bool) -> AttributedString? {
-        item.type == .code && !isSensitive
-            ? CodeHighlighter.highlight(text, language: item.detectedLanguage).attributedString : nil
-    }
-
     private var shownText: (text: String, wasCut: Bool) {
-        shown
+        isSensitive ? (clip.preview, false) : DetailPopoverContent.shown(revealedText ?? clip.text)
     }
 
     private var isSensitive: Bool {
-        item.sensitivity != nil && !isRevealed
+        clip.sensitivity != nil && revealedText == nil
     }
 
     private var trimmedCustomTitle: String? {
         guard !isSensitive,
-              let raw = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let raw = clip.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty else { return nil }
         return raw
     }
 
     private var bodyKind: DetailPopoverContent.Body {
-        DetailPopoverContent.body(type: item.type, isSensitive: isSensitive, text: shownText.text)
+        DetailPopoverContent.body(type: clip.type, isSensitive: isSensitive, text: shownText.text)
     }
 
     var body: some View {
@@ -110,60 +70,6 @@ struct CardDetailPopover: View {
                 .strokeBorder(.primary.opacity(contrast == .increased ? 0.4 : 0.14), lineWidth: 1)
         }
         .accessibilityIdentifier(AccessibilityID.cardDetailPopover)
-        .task(id: item.id) {
-            loadFullText()
-            await loadMedia()
-        }
-    }
-
-    private func loadMedia() async {
-        guard !isSensitive, item.sensitivityRaw == nil else { return }
-        if item.type == .image || item.isSVGSource {
-            if pictureImage == nil {
-                if let cached = ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize) {
-                    pictureImage = cached.image
-                    pictureIsAnimated = cached.isAnimated
-                } else if DetailPopoverContent.canRead(byteSize: item.byteSize),
-                          let blob = item.blob, let data = blob.decryptedData()
-                {
-                    let isAnimated = blob.mimeType == "com.compuserve.gif"
-                        || blob.mimeType == "public.gif" || data.isGIF
-                    if let image = await PreparedImage.image(from: data, animated: isAnimated) {
-                        pictureImage = image
-                        pictureIsAnimated = isAnimated
-                    }
-                }
-            }
-        } else if item.type == .url, LinkPreviewPolicy.isEnabled() {
-            if linkImage == nil {
-                let data: Data?
-                if let direct = item.ogImageThumbnail {
-                    data = direct
-                } else {
-                    let itemID = item.id
-                    data = await Task.detached(priority: .utility) { LinkPreviewImageStore().load(for: itemID) }.value
-                }
-                if let data {
-                    linkImage = await PreparedImage.image(from: data, animated: data.isGIF)
-                    linkImageIsAnimated = data.isGIF
-                }
-            }
-        }
-    }
-
-    /// Read when the card opens, and only for a clip small enough to decrypt on the main thread.
-    private func loadFullText() {
-        guard !isSensitive, item.type != .image, item.type != .color else { return }
-        if let revealedText {
-            let cut = Self.cut(item, of: revealedText, isSensitive: false)
-            shown = cut
-            highlighted = Self.highlight(item, cut.text, isSensitive: false)
-            return
-        }
-        guard DetailPopoverContent.canRead(byteSize: item.byteSize) else { return }
-        let cut = Self.cut(item, of: ClipText.full(of: item), isSensitive: false)
-        shown = cut
-        highlighted = Self.highlight(item, cut.text, isSensitive: false)
     }
 
     @ViewBuilder
@@ -257,10 +163,10 @@ struct CardDetailPopover: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
-            if let title = item.ogTitle ?? trimmedCustomTitle {
+            if let title = clip.ogTitle ?? trimmedCustomTitle {
                 Text(title).scaledFont(size: 13, weight: .semibold).fixedSize(horizontal: false, vertical: true)
             }
-            if let site = item.ogSiteName {
+            if let site = clip.ogSiteName {
                 Text(site).scaledFont(size: 12).foregroundStyle(factsStyle)
             }
             Text(shownText.text)
@@ -273,7 +179,7 @@ struct CardDetailPopover: View {
     }
 
     private var pictureBody: some View {
-        let entry = ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize)
+        let entry = ThumbnailCache.shared.entry(for: clip.id, byteSize: clip.byteSize)
         let image = entry?.image ?? pictureImage
         let isAnimated = entry?.isAnimated ?? pictureIsAnimated
         return VStack(alignment: .leading, spacing: 8) {
@@ -298,7 +204,7 @@ struct CardDetailPopover: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
-            let inPicture = item.displayPreviewText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let inPicture = clip.mediaPreview.trimmingCharacters(in: .whitespacesAndNewlines)
             if !inPicture.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .center, spacing: 8) {
@@ -319,7 +225,7 @@ struct CardDetailPopover: View {
     }
 
     private var filesBody: some View {
-        let urls = FileClip.urls(from: item.displayPreviewText)
+        let urls = FileClip.urls(from: clip.mediaPreview)
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(urls.prefix(6).enumerated()), id: \.offset) { _, url in
                 HStack(spacing: 8) {
@@ -345,10 +251,10 @@ struct CardDetailPopover: View {
     private var colorBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(ColorStringDetector.detectWholeColor(in: item.gridPreview) ?? .purple.opacity(0.5))
+                .fill(ColorStringDetector.detectWholeColor(in: clip.preview) ?? .purple.opacity(0.5))
                 .frame(height: 56)
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(0.14)))
-            Text(item.gridPreview).scaledFont(size: 13, weight: .semibold, design: .monospaced)
+            Text(clip.preview).scaledFont(size: 13, weight: .semibold, design: .monospaced)
         }
     }
 
@@ -363,7 +269,7 @@ struct CardDetailPopover: View {
 
     @ViewBuilder
     private var titleRow: some View {
-        if item.type != .url, let title = trimmedCustomTitle {
+        if clip.type != .url, let title = trimmedCustomTitle {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
@@ -374,7 +280,7 @@ struct CardDetailPopover: View {
 
     @ViewBuilder
     private var noteRow: some View {
-        if !isSensitive, let note = item.userNote, !note.isEmpty {
+        if !isSensitive, let note = clip.userNote, !note.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Note").scaledFont(size: 11, weight: .semibold).foregroundStyle(factsStyle)
                 Text(note).scaledFont(size: 12).lineLimit(2)
@@ -397,11 +303,11 @@ struct CardDetailPopover: View {
             Divider()
             Text(DetailFactsText.line(
                 DetailFactsText.facts(
-                    for: item,
+                    for: clip,
                     collectionName: collectionName,
                     shownText: shownText.text,
                     wasCut: shownText.wasCut,
-                    isRevealed: isRevealed
+                    isRevealed: revealedText != nil
                 ),
                 calendar: calendar,
                 locale: locale
@@ -409,7 +315,7 @@ struct CardDetailPopover: View {
             .scaledFont(size: 11)
             .foregroundStyle(factsStyle)
             .fixedSize(horizontal: false, vertical: true)
-            if let slot = item.pinnedHotkeyIndex {
+            if let slot = clip.pinnedHotkeyIndex {
                 HStack(spacing: 6) {
                     Keycap(symbol: "⌃\(slot)", size: .compact)
                     Text("pastes this clip from anywhere").scaledFont(size: 11).foregroundStyle(factsStyle)

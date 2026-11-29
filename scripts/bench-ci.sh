@@ -28,26 +28,25 @@ if ! PESTO_SYNC_PERF_CLIPS="${PESTO_SYNC_PERF_CLIPS:-2000}" \
 fi
 
 echo "==> Generating Xcode project and running hosted performance tests..."
-make generate >/dev/null
-TEST_RUNNER_ARGS=()
-if [[ "$MODE" == "ci" || -n "${CI:-}" || -n "${PESTO_CI:-}" ]]; then
-  TEST_RUNNER_ARGS+=(
-    "TEST_RUNNER_PESTO_CI=${PESTO_CI:-1}"
-    "TEST_RUNNER_CI=${CI:-1}"
-  )
+XCODEBUILD_ARGS=(-project Pesto.xcodeproj)
+SCHEME=Pesto
+if [[ "$MODE" == "ci" ]]; then
+  SCHEME=PestoBenchmarksCI
 fi
 if [[ -n "${PESTO_DISABLE_TEXT_RECOGNITION:-}" ]]; then
-  TEST_RUNNER_ARGS+=("TEST_RUNNER_PESTO_DISABLE_TEXT_RECOGNITION=$PESTO_DISABLE_TEXT_RECOGNITION")
+  XCODEBUILD_ARGS+=("TEST_RUNNER_PESTO_DISABLE_TEXT_RECOGNITION=$PESTO_DISABLE_TEXT_RECOGNITION")
 fi
-if ! xcodebuild \
-  -project Pesto.xcodeproj \
-  -scheme Pesto \
+if ! make generate > "$HOSTED_LOG" 2>&1; then
+  tail -40 "$HOSTED_LOG" >&2 || true
+  suite_status=1
+elif ! xcodebuild \
+  "${XCODEBUILD_ARGS[@]}" \
+  -scheme "$SCHEME" \
   -configuration Debug \
   -destination 'platform=macOS' \
   -derivedDataPath .build/xcode \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
-  "${TEST_RUNNER_ARGS[@]}" \
   -only-testing:PestoTests/WatcherPerformanceTests \
   -only-testing:PestoTests/LargeHistoryPerformanceTests \
   -only-testing:PestoTests/HostedGlobals/PasteWritePerformanceTests \
@@ -55,7 +54,7 @@ if ! xcodebuild \
   -only-testing:PestoTests/HistoryMemoryTests \
   -only-testing:PestoTests/OverlayPerformanceTests \
   -only-testing:PestoTests/IngestPipelinePerformanceTests \
-  test > "$HOSTED_LOG" 2>&1; then
+  test >> "$HOSTED_LOG" 2>&1; then
   tail -40 "$HOSTED_LOG" >&2 || true
   suite_status=1
 fi
@@ -78,6 +77,10 @@ REPORT_ARGS=(
 )
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   REPORT_ARGS+=(--summary-out "$GITHUB_STEP_SUMMARY")
+fi
+
+if [[ "$suite_status" -ne 0 ]]; then
+  REPORT_ARGS+=(--suite-failed)
 fi
 
 report_status=0

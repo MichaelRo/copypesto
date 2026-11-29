@@ -106,6 +106,19 @@ class BenchReportTests(unittest.TestCase):
             self.assertTrue(data["passed"])
             self.assertIn("Pesto Benchmarks (local mode): PASS", summary_file.read_text(encoding="utf-8"))
 
+    def test_suite_failure_overrides_passing_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp)
+            log = path / "bench.log"
+            report = path / "report.json"
+            log.write_text(SAMPLE_LOG, encoding="utf-8")
+            status = bench_report.main([
+                str(log), "--thresholds", str(pathlib.Path(__file__).with_name("bench-thresholds.json")),
+                "--json-out", str(report), "--suite-failed",
+            ])
+            self.assertEqual(status, 1)
+            self.assertFalse(json.loads(report.read_text(encoding="utf-8"))["passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

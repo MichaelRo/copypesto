@@ -229,9 +229,9 @@ struct QuickInsertCollectionsTests {
     }
 
     @Test(
-        "a pinned snippet in a collection keeps expandsOnInsert and fieldMemory while Keyboard skips fill-ins"
+        "a pinned snippet in a collection keeps expandsOnInsert and fieldMemory on both surfaces"
     )
-    func whenASnippetIsInACollection_thenAutoFillKeepsFillInAndKeyboardSkipsIt() throws {
+    func whenASnippetIsInACollection_thenBothPickersOfferIt() throws {
         let store = try Store()
         let work = try store.collection("Work", order: 0)
         let fillIn = store.add("Hi {{input:Name}}", pinned: true, in: work)
@@ -252,7 +252,8 @@ struct QuickInsertCollectionsTests {
         let keyboard = KeyboardMenu(hasFullAccess: true) { set }
         let keyboardTexts = keyboard.entries(for: .collection(work.id)).map(\.text)
         #expect(keyboardTexts.contains("On {{date}}"))
-        #expect(!keyboardTexts.contains("Hi {{input:Name}}"))
+        #expect(keyboardTexts.contains("Hi {{input:Name}}"))
+        #expect(keyboard.entries(for: .snippets).contains { $0.id == fillIn.id })
     }
 
     @Test("collection-only clips share the set's size budget")

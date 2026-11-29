@@ -224,7 +224,7 @@ extension MobilePasteboardGlobals {
             let tokens = MobileSnippetPlaceholders.automaticFills.map(\.token)
 
             #expect(tokens == [
-                "{{date}}", "{{time}}", "{{datetime}}", "{{isodate}}", "{{weekday}}",
+                "{{date}}", "{{date:dmy}}", "{{date:mdy}}", "{{time}}", "{{datetime}}", "{{isodate}}", "{{weekday}}",
                 "{{date+1d}}", "{{clipboard}}", "{{selection}}", "{{uuid}}", "{{cursor}}"
             ])
             #expect(tokens.contains("{{selection}}"))

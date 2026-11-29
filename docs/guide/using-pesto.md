@@ -1,5 +1,8 @@
 # Using Pesto: the shelf, search and collections
 
+On iPhone and iPad, drag a clip before or after another in an unlocked manual collection to change its order.
+VoiceOver offers **Move Earlier** and **Move Later** on the clip. You can undo a move.
+
 ## The shelf
 ![The Pesto shelf, a row of clip cards along the bottom of the screen.](../images/shelf-light.png)
 

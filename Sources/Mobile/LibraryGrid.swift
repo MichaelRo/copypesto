@@ -128,6 +128,7 @@ struct LibraryGrid: View {
         let animatesChange = listing.animates
         let columns = Array(repeating: GridItem(.flexible(), spacing: CardGridLayout.spacing), count: count)
         let cardHeight = CardGridLayout.cardHeight(forWidth: cardWidth)
+        let reorderableCollection = reorderableCollectionID
         return LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
             ForEach(ids, id: \.self) { id in
                 if let item = store.item(for: id) {
@@ -140,6 +141,9 @@ struct LibraryGrid: View {
                         isFlashed: library.flashedClipID == id,
                         revision: ClipCard.Revision(item)
                     )
+                    .modifier(CollectionClipDropTarget(
+                        collectionID: reorderableCollection, itemID: id, width: cardWidth, listing: listing
+                    ))
                     .focusable()
                     .focused($focusedClip, equals: id)
                     .focusEffectDisabled()
@@ -182,6 +186,13 @@ struct LibraryGrid: View {
             rowWidth = width
         }
         .accessibilityIdentifier(MobileAccessibilityID.clipGrid)
+    }
+
+    private var reorderableCollectionID: UUID? {
+        guard let id = library.collectionIDForReordering,
+              collections.contains(where: { $0.id == id && !$0.isSmart }),
+              !LockedCollections.ids(from: lockedCollectionsStored).contains(id) else { return nil }
+        return id
     }
 
     /// The collection on screen when it is locked on this device and not opened (ADR 0081).

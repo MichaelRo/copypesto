@@ -54,10 +54,12 @@ enum LibraryListing {
         let context =
             "\(key.filter.scope)|\(key.query)|\(kindNames)|\(bounds)|\(sourceBundleID ?? "")|\(sensitive)|\(remote)"
         let matches = ids(query: key.query)
-        let arranged: [UUID] = if case .collection = key.filter.scope, smartRule == nil {
-            matches
+        let arranged: [UUID]
+        if case .collection = key.filter.scope, smartRule == nil {
+            order.resort()
+            arranged = matches
         } else {
-            order.arrange(matches, context: context)
+            arranged = order.arrange(matches, context: context)
         }
         var result = arranged
         if !key.byMeaning.isEmpty, SemanticSearch.asksForMeaning(key.query) {

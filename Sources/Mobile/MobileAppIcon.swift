@@ -11,19 +11,35 @@ import UIKit
 enum MobileAppIcon {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "AppIcon")
 
+    @MainActor private static var isApplying = false
+
     @MainActor
     static func applyIfMatching(defaults: UserDefaults = AppDefaults.store) {
-        guard defaults.value(for: Setting.matchesAppIcon), UIApplication.shared.supportsAlternateIcons else { return }
-        let theme = resolvedTheme(defaults: defaults, isDark: currentIsDark(defaults: defaults))
-        let wanted = AppIconMatching.icon(for: theme, matches: true, current: .basil).alternateIconName
-        guard UIApplication.shared.alternateIconName != wanted else { return }
+        guard LaunchMode.current.usesSystemIntegrations, !isApplying,
+              UIApplication.shared.supportsAlternateIcons else { return }
+        let isDark = currentIsDark(defaults: defaults)
+        guard shouldApply(defaults: defaults, isDark: isDark, current: UIApplication.shared.alternateIconName) else {
+            return
+        }
+        let wanted = iconName(defaults: defaults, isDark: isDark)
+        isApplying = true
         Task {
+            defer { isApplying = false }
             do {
                 try await UIApplication.shared.setAlternateIconName(wanted)
             } catch {
                 logger.error("The app icon did not change: \(String(describing: error), privacy: .public)")
             }
         }
+    }
+
+    static func shouldApply(defaults: UserDefaults, isDark: Bool, current: String?) -> Bool {
+        defaults.value(for: Setting.matchesAppIcon) && current != iconName(defaults: defaults, isDark: isDark)
+    }
+
+    private static func iconName(defaults: UserDefaults, isDark: Bool) -> String? {
+        AppIconMatching.icon(for: resolvedTheme(defaults: defaults, isDark: isDark), matches: true, current: .basil)
+            .alternateIconName
     }
 
     static func resolvedTheme(defaults: UserDefaults = AppDefaults.store, isDark: Bool) -> AppTheme {

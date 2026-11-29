@@ -41,7 +41,8 @@ struct KeyboardSizePreview: View {
 
     var body: some View {
         let isRegular = sizeClass == .regular
-        let rows = KeyboardLayout.rows(size: size, isRegular: isRegular, isLandscape: verticalSizeClass == .compact)
+        let isLandscape = verticalSizeClass == .compact
+        let rows = KeyboardLayout.rows(size: size, isRegular: isRegular, isLandscape: isLandscape)
         let card = KeyboardLayout.cardSize(size: size, isRegular: isRegular)
         VStack(alignment: .leading, spacing: Self.gap) {
             if showsKeys { chips }
@@ -49,7 +50,7 @@ struct KeyboardSizePreview: View {
             // the keyboard's does.
             Color.clear
                 .frame(maxWidth: .infinity)
-                .frame(height: CGFloat(rows) * card.height + CGFloat(rows - 1) * Self.gap)
+                .frame(height: KeyboardLayout.shelfHeight(size: size, isRegular: isRegular, isLandscape: isLandscape))
                 .overlay(alignment: .topLeading) { shelf(rows: rows, card: card) }
                 .clipped()
             if showsKeys { keys }

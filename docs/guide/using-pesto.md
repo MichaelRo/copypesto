@@ -1,5 +1,8 @@
 # Using Pesto: the shelf, search and collections
 
+In the iPhone and iPad keyboard, **System** uses the height iOS provides when the controls and clips fit.
+The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
+
 ## The shelf
 ![The Pesto shelf, a row of clip cards along the bottom of the screen.](../images/shelf-light.png)
 

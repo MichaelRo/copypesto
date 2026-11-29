@@ -23,17 +23,21 @@ struct KeyboardRootView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
 
+    private var keyboardColorScheme: ColorScheme {
+        model.appearanceIsDark.map { $0 ? .dark : .light } ?? colorScheme
+    }
+
     private var resolvedAccent: Color {
-        Color(hex: model.menu.accent.accent(dark: colorScheme == .dark)) ?? BrandAccent.color
+        Color(hex: model.menu.accent.accent(dark: keyboardColorScheme == .dark)) ?? BrandAccent.color
     }
 
     private var resolvedAccentLabel: Color {
-        let hex = model.menu.accent.accent(dark: colorScheme == .dark)
+        let hex = model.menu.accent.accent(dark: keyboardColorScheme == .dark)
         return Color(hex: ContrastRatio.labelHex(onFill: hex)) ?? .white
     }
 
     private var resolvedSurface: Color {
-        Color(hex: model.menu.accent.ground(dark: colorScheme == .dark)) ?? .opaqueSurface
+        Color(hex: model.menu.accent.ground(dark: keyboardColorScheme == .dark)) ?? .opaqueSurface
     }
 
     var body: some View {
@@ -105,6 +109,7 @@ struct KeyboardRootView: View {
         .background {
             SceneCaptureReader { isScreenCaptured = $0 }
         }
+        .environment(\.colorScheme, keyboardColorScheme)
         .environment(\.pestoAccent, resolvedAccent)
         .environment(\.pestoAccentLabel, resolvedAccentLabel)
         .environment(\.pestoSurface, resolvedSurface)

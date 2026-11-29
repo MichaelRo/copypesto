@@ -156,13 +156,19 @@ extension AppDelegate {
         }
     }
 
+    private func deleteFocusedClipForUITest() {
+        guard let id = appState.focusedClipID, let storageService else { return }
+        Task {
+            do { try await storageService.deleteItems(ids: [id], reason: .merged) } catch {
+                Self.logger.error("UI-test deletion failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     private func performPresentationCommand(_ command: UITestCommand) -> Bool {
         switch command {
         case .showOverlay: showOverlay()
-        case .checkShelfVisibility:
-            if isShelfWindowOnScreen() {
-                UITestSupport.appendCommandLog("shelf is on screen", in: AppPaths.supportDirectory)
-            }
+        case .checkShelfVisibility: recordShelfVisibility()
         case .hideOverlay: hideOverlay()
         case .showQuickMenu: presentQuickMenu(near: NSRect(x: 600, y: 500, width: 2, height: 18))
         case .togglePinnedWindow: togglePinnedWindow()
@@ -172,18 +178,20 @@ extension AppDelegate {
             openSettingsWindow()
         case .showOnboarding: showOnboarding()
         case .openAbout: openAboutWindow()
+        case .lockHistory: statusLockHistory()
+        case .deleteFocusedClip: deleteFocusedClipForUITest()
         default: return false
         }
         return true
     }
 
-    private func isShelfWindowOnScreen() -> Bool {
-        guard let shelf = overlayWindowController?.overlayWindow, shelf.isVisible, shelf.alphaValue > 0 else {
-            return false
-        }
+    private func recordShelfVisibility() {
+        guard let shelf = overlayWindowController?.overlayWindow, shelf.isVisible, shelf.alphaValue > 0 else { return }
         let windowList = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
-        guard let windows = windowList as? [[String: Any]] else { return false }
-        return windows.contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == shelf.windowNumber }
+        guard let windows = windowList as? [[String: Any]] else { return }
+        let visible = windows.contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == shelf.windowNumber }
+        guard visible else { return }
+        UITestSupport.appendCommandLog("shelf is on screen", in: AppPaths.supportDirectory)
     }
 
     /// XCUITest hook: `--show-overlay` delays 1.5 s then opens the overlay so the

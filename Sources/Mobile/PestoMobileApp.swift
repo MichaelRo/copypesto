@@ -2,9 +2,7 @@
 import AppIntents
 import PestoCore
 import SwiftUI
-#if DEBUG
 import UIKit
-#endif
 
 @main
 struct PestoMobileApp: App {
@@ -33,6 +31,12 @@ struct PestoMobileApp: App {
                 .task { await appState.activate() }
                 .defaultAppStorage(AppDefaults.store)
                 .onOpenURL { appState.open($0) }
+                .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+                    refreshClipboard()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.removedNotification)) { _ in
+                    refreshClipboard()
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -45,5 +49,10 @@ struct PestoMobileApp: App {
             }
         }
         .commands { LibraryCommands() }
+    }
+
+    private func refreshClipboard() {
+        guard scenePhase == .active, appState.isActivated else { return }
+        Task { await appState.clipboardDidBecomeActive(permitsAutomaticCapture: false) }
     }
 }

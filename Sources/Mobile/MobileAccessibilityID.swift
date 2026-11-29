@@ -36,6 +36,7 @@ enum MobileAccessibilityID {
     static let collectionNameField = "collection-name"
     static let collectionIconPicker = "collection-icon-picker"
     static let saveCollectionButton = "collection-save"
+    static let toolbarPasteButton = "toolbar-paste"
     static let clipboardOffer = "clipboard-offer"
     static let addsCopiesToggle = "adds-copies-on-open"
     static let quickInsertToggle = "quick-insert"

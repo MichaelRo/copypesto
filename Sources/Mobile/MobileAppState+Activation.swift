@@ -11,10 +11,10 @@ extension MobileAppState {
         activationCount += 1
         lockDidBecomeActive()
         reconcileKeyboardSize()
+        await clipboardDidBecomeActive()
         await Task.yield()
         await syncDidBecomeActiveAsync()
         inboxDidBecomeActive()
-        await clipboardDidBecomeActive()
         await refreshWidgetPresence()
         await pruneHistory()
         startSimilarityWork()

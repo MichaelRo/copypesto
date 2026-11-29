@@ -73,6 +73,7 @@ extension MobileAppState {
         undoOfferDismissal?.cancel()
         undoOffer = nil
         clipboardOfferCount = nil
+        hasSupportedPasteboardContent = false
         pendingFill = nil
         cancelPendingCollectionImport()
         linkedClip = nil

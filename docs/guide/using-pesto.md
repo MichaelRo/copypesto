@@ -1,5 +1,9 @@
 # Using Pesto: the shelf, search and collections
 
+The iPhone and iPad keyboard has a search field for your clips. When a snippet asks for answers, use **Back** and
+**Next** to review them, then tap **Insert**. Use the Pesto keyboard to place the cursor inside an inserted snippet.
+AutoFill inserts the expanded text and iOS places the cursor.
+
 ## The shelf
 ![The Pesto shelf, a row of clip cards along the bottom of the screen.](../images/shelf-light.png)
 

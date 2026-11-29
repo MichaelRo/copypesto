@@ -101,7 +101,7 @@ struct KeyboardRootView: View {
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, KeyboardLayout.rootVerticalPadding)
         .background {
             SceneCaptureReader { isScreenCaptured = $0 }
         }

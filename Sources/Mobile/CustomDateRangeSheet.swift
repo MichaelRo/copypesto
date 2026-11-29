@@ -9,9 +9,10 @@ struct CustomDateRangeSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.pestoAccent) private var accent
-    @State private var singleDay: Bool
-    @State private var startDate: Date
-    @State private var endDate: Date
+    @Environment(\.calendar) private var calendar
+    @Environment(\.locale) private var locale
+    @State private var draft: CalendarRangeDraft
+    @State private var month: Date
 
     init(
         initial: SearchDateFilter,
@@ -21,43 +22,25 @@ struct CustomDateRangeSheet: View {
         self.initial = initial
         self.onApply = onApply
         self.onClear = onClear
-        if let interval = initial.interval(now: .now) {
-            let lastDay = max(interval.start, min(Date.now, interval.end.addingTimeInterval(-1)))
-            _startDate = State(initialValue: interval.start)
-            _endDate = State(initialValue: lastDay)
-            _singleDay = State(initialValue: Calendar.current.isDate(interval.start, inSameDayAs: lastDay))
-        } else {
-            _startDate = State(initialValue: .now)
-            _endDate = State(initialValue: .now)
-            _singleDay = State(initialValue: false)
-        }
+        let today = Calendar.current.startOfDay(for: .now)
+        let interval = initial.interval(now: .now)
+        let start = interval.map { Calendar.current.startOfDay(for: $0.start) } ?? today
+        let end = interval.map { Calendar.current.startOfDay(for: $0.end.addingTimeInterval(-1)) } ?? today
+        _draft = State(initialValue: CalendarRangeDraft(
+            start: start, end: max(start, min(end, today)), singleDay: interval != nil && start == end
+        ))
+        _month = State(initialValue: start)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Single day", isOn: $singleDay)
-                    DatePicker(
-                        singleDay ? "Date" : "From",
-                        selection: $startDate,
-                        in: ...Date.now,
-                        displayedComponents: .date
-                    )
-                    .onChange(of: startDate) { _, start in
-                        if endDate < start {
-                            endDate = start
-                        }
-                    }
-                    if !singleDay {
-                        DatePicker(
-                            "To",
-                            selection: $endDate,
-                            in: startDate...Date.now,
-                            displayedComponents: .date
-                        )
-                    }
+                    Toggle("Single day", isOn: $draft.singleDay)
+                    calendarHeader
+                    monthGrid
                 }
+
                 if initial != .all {
                     Section {
                         Button("Clear Date Filter", role: .destructive) {
@@ -78,13 +61,107 @@ struct CustomDateRangeSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
-                        let end = singleDay ? startDate : endDate
-                        onApply(SearchDateFilter.customRange(from: startDate, to: end))
+                        let end = draft.singleDay ? draft.start : draft.end
+                        onApply(SearchDateFilter.customRange(from: draft.start, to: end))
                         dismiss()
                     }
                     .accessibilityIdentifier(MobileAccessibilityID.customDateApplyButton)
                 }
             }
+        }
+    }
+
+    private var calendarHeader: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Button {
+                    moveMonth(-1)
+                } label: {
+                    Image(systemName: "chevron.backward")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Previous Month")
+                Spacer()
+                Text(month.formatted(.dateTime.month(.wide).year().locale(locale)))
+                    .font(.headline)
+                Spacer()
+                Button {
+                    moveMonth(1)
+                } label: {
+                    Image(systemName: "chevron.forward")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Next Month")
+                .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
+            }
+            Text(draft.singleDay ? "Choose a day" : draft.selectsEnd ? "Choose the To date" : "Choose the From date")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+
+    private var monthGrid: some View {
+        let first = calendar.dateInterval(of: .month, for: month)?.start ?? month
+        let weekday = calendar.component(.weekday, from: first)
+        let leading = (weekday - calendar.firstWeekday + 7) % 7
+        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 0
+        let weekdays = calendar.veryShortStandaloneWeekdaySymbols
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+            ForEach(0..<7, id: \.self) { column in
+                Text(weekdays[(calendar.firstWeekday - 1 + column) % 7])
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            ForEach(0..<(leading + days), id: \.self) { index in
+                if index < leading {
+                    Color.clear.accessibilityHidden(true)
+                } else if let date = calendar.date(byAdding: .day, value: index - leading, to: first) {
+                    dayButton(date)
+                }
+            }
+        }
+    }
+
+    private func dayButton(_ date: Date) -> some View {
+        let end = draft.singleDay ? draft.start : draft.end
+        let endpoint = date == draft.start || date == end
+        let selected = date >= draft.start && date <= end
+        return Button {
+            draft.select(date)
+        } label: {
+            Text(date.formatted(.dateTime.day().locale(locale)))
+                .font(.body.monospacedDigit())
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(accent.opacity(endpoint ? 0.35 : selected ? 0.16 : 0), in: .rect(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .disabled(date > .now)
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func moveMonth(_ offset: Int) {
+        if let updated = calendar.date(byAdding: .month, value: offset, to: month) { month = updated }
+    }
+}
+
+struct CalendarRangeDraft {
+    var start: Date
+    var end: Date
+    var singleDay: Bool
+    private(set) var selectsEnd = false
+
+    mutating func select(_ day: Date) {
+        if selectsEnd, !singleDay {
+            end = max(day, start)
+            start = min(day, start)
+            selectsEnd = false
+        } else {
+            start = day
+            end = day
+            selectsEnd = !singleDay
         }
     }
 }

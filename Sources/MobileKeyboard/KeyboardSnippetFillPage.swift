@@ -31,6 +31,7 @@ struct KeyboardSnippetFillPage: View {
     var body: some View {
         if plan.fields.indices.contains(fieldIndex) {
             let field = plan.fields[fieldIndex]
+            let answerAnchor: UnitPoint? = if case .text = field.kind { .bottom } else { nil }
             VStack(spacing: 6) {
                 HStack {
                     Button("Cancel", action: cancel)
@@ -50,6 +51,9 @@ struct KeyboardSnippetFillPage: View {
                 ScrollView {
                     responses(to: field)
                 }
+                .defaultScrollAnchor(answerAnchor, for: .initialOffset)
+                .defaultScrollAnchor(answerAnchor, for: .sizeChanges)
+                .id(field.id)
                 if case let .text(multiline) = field.kind, !layouts.isEmpty {
                     let layout = layouts[layoutIndex % layouts.count]
                     KeyboardLetters(model: input, layout: digits ? .digits : .letters(layout))

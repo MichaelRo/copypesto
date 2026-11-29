@@ -194,6 +194,8 @@ MOBILE_ART = {
                     f'<rect x="254" y="90" width="44" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>'
                     f'<rect x="254" y="100" width="32" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>' + slot(254, 118, 44, 56)),
     "SyncBasil": SV(basil_icon(140, 104, 80)),
+    "LibraryBasil": ('<svg viewBox="0 0 80 80" width="80" height="80" xmlns="http://www.w3.org/2000/svg">'
+                     + basil_icon(0, 0, 80) + '</svg>'),
     "SyncCard": SV(cardshape(56, 118, 44, 56) + f'<rect x="64" y="127" width="18" height="5" rx="2.5" fill="{C["basil"]}" opacity="0.9"/>'
                    + f'<rect x="64" y="139" width="28" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'
                    + f'<rect x="64" y="148" width="22" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'),

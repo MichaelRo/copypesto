@@ -104,7 +104,7 @@ def parse_logs(texts: list[str]) -> dict[str, float]:
 
 
 def evaluate(
-    measured: dict[str, float], thresholds: dict[str, Any], mode: str
+    measured: dict[str, float], thresholds: dict[str, Any], mode: str, *, require_profile: bool = False
 ) -> tuple[list[dict[str, Any]], bool]:
     """Compare measured values against mode ('local' or 'ci') thresholds."""
     budget_field = "ci_max" if mode == "ci" else "local_max"
@@ -116,7 +116,7 @@ def evaluate(
         budget = float(spec[budget_field])
         unit = spec["unit"]
         label = spec["label"]
-        optional = mode == "ci" and bool(spec.get("optional_in_ci", False))
+        optional = mode == "ci" and not require_profile and bool(spec.get("optional_in_ci", False))
         value = measured.get(key)
 
         if value is None:
@@ -172,12 +172,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--json-out", help="Write structured JSON report to this path.")
     parser.add_argument("--summary-out", help="Append Markdown summary to this path (e.g. $GITHUB_STEP_SUMMARY).")
     parser.add_argument("--suite-failed", action="store_true", help="A benchmark suite exited unsuccessfully.")
+    parser.add_argument("--require-profile", action="store_true", help="Require the desktop Profile metrics.")
     args = parser.parse_args(argv)
 
     thresholds = json.loads(pathlib.Path(args.thresholds).read_text(encoding="utf-8"))
     texts = [pathlib.Path(p).read_text(encoding="utf-8", errors="replace") for p in args.logs]
     measured = parse_logs(texts)
-    rows, passed = evaluate(measured, thresholds, args.mode)
+    rows, passed = evaluate(measured, thresholds, args.mode, require_profile=args.require_profile)
     passed = passed and not args.suite_failed
     markdown = render_markdown(rows, args.mode, passed)
     if args.suite_failed:

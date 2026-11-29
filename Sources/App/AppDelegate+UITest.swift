@@ -51,6 +51,17 @@ extension AppDelegate {
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(UITestSupport.readyFileName))
         Task { @MainActor in
             let seeded = if let previous { previous.seededCount } else { await seedForUITest(configuration.seed) }
+            if ProcessInfo.processInfo.environment["PESTO_UITEST_MEASURE_SYNC_IDLE"] == "1",
+               let sync = appState.syncController
+            {
+                await sync.turnOn()
+                switch sync.status {
+                case .upToDate, .nothingNew:
+                    UITestSupport.appendCommandLog("idle benchmark sync ready", in: directory)
+                default:
+                    Self.logger.error("Idle benchmark could not start sync")
+                }
+            }
             do {
                 try UITestSupport.markReady(seededCount: seeded, in: directory)
             } catch {
@@ -148,7 +159,11 @@ extension AppDelegate {
 
     private func performPresentationCommand(_ command: UITestCommand) -> Bool {
         switch command {
-        case .showOverlay: showOverlay()
+        case .showOverlay:
+            showOverlay()
+            if appState.isOverlayVisible {
+                UITestSupport.appendCommandLog("shelf opened", in: AppPaths.supportDirectory)
+            }
         case .hideOverlay: hideOverlay()
         case .showQuickMenu: presentQuickMenu(near: NSRect(x: 600, y: 500, width: 2, height: 18))
         case .togglePinnedWindow: togglePinnedWindow()

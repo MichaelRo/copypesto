@@ -28,6 +28,17 @@ are about twice as slow, so there the tests only measure.
 | Backup write | `BackupWritePerformanceTests` (`PESTO_BACKUP_CLIPS` for the large case) | 2,000 clips 0.26 s, 20,000 clips 2.8 s (7,100 clips a second); memory grows 4 KB a clip, SQLite's page cache while the store is read (a context per page changed nothing) | memory over 20 MB plus 6 KB a clip |
 | Restore of a large backup | `BackupRestorePerformanceTests` (`PESTO_RESTORE_CLIPS=20000` for the large case) | 20,000 clips in 65 s; 2,000 in 5 s | never asserted: measured, see ADR 0010 |
 
+## Benchmark workflow
+
+The GitHub Benchmarks workflow measures the 5,000-item history fetch on shared macOS runners and applies the
+80 MB CI budget in its report. Hosted tests still assert that all 5,000 items were fetched.
+
+The shelf-open footprint and 30-second app idle CPU measurements use a Profile build in a logged-in macOS
+desktop session. Run `make bench-ci` on an unlocked developer Mac. To run both measurements in GitHub
+Actions, set the repository variable `PESTO_BENCH_PROFILE_RUNNER` to the label of a trusted runner launched
+by its logged-in desktop user. Dispatch Benchmarks with `profile=true`. That run requires both metrics in
+`report.json` and fails if the desktop check or either measurement fails.
+
 ## What the memory measurement found
 
 Opening the shelf over 5,000 clips took the app from 41 MB to a peak of 410 MB and left it at 220 MB for as long as it

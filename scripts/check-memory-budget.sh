@@ -44,26 +44,35 @@ fi
 # Info.plist's LSEnvironment (MallocLargeCache=0) is applied by LaunchServices only; apply it here and check it took (P-02).
 BUNDLE_ENV="$(/usr/libexec/PlistBuddy -c 'Print :LSEnvironment' "$APP/Contents/Info.plist" | sed -n 's/^ *\(.*\) = \(.*\)$/\1=\2/p' | tr '\n' ' ')"
 
-SYNC_DEFAULT="false"
-if [ "$IDLE_CPU_MODE" = "1" ]; then
-  SYNC_DEFAULT="true"
-  mkdir -p "$WORK/sync-folder"
-fi
-
 PESTO_UITEST_SESSION="memory" PESTO_UITEST_DIR="$WORK" PESTO_UITEST_SEED="$SEED" PESTO_UITEST_ACCESSIBILITY=trusted \
   PESTO_UITEST_DEFAULT_hasOnboarded=true PESTO_UITEST_DEFAULT_linkPreviewsEnabled=false \
-  PESTO_UITEST_DEFAULT_nsfwMode=show PESTO_UITEST_DEFAULT_syncEnabled="$SYNC_DEFAULT" \
+  PESTO_UITEST_DEFAULT_nsfwMode=show PESTO_UITEST_MEASURE_SYNC_IDLE="$IDLE_CPU_MODE" \
   env $BUNDLE_ENV "$APP/Contents/MacOS/Pesto" -UITestMode >"$OUT/app.log" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true; rm -rf "$OUT"' EXIT
 command_file() { printf '%s' "$1" >"$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"; }
-for _ in $(seq 1 900); do [ -f "$WORK/ready.json" ] && break; sleep 1; done
+for _ in $(seq 1 900); do
+  [ -f "$WORK/ready.json" ] && break
+  kill -0 "$PID" 2>/dev/null || { tail -20 "$OUT/app.log" >&2; exit 1; }
+  sleep 1
+done
 if [ -n "$BUNDLE_ENV" ] && ! ps eww -p "$PID" | grep -q "MallocLargeCache=0"; then
   echo "check-memory-budget: the app runs without the environment its Info.plist sets (MallocLargeCache=0)" >&2
   exit 1
 fi
 [ -f "$WORK/ready.json" ] || { echo "check-memory-budget: the app never became ready" >&2; exit 1; }
+expected_count=5000
+[ "$SEED" = pictures ] && expected_count=300
+seeded_count="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["seededCount"])' "$WORK/ready.json")"
+[ "$seeded_count" = "$expected_count" ] || {
+  echo "check-memory-budget: seeded $seeded_count of $expected_count clips" >&2
+  exit 1
+}
 if [ "$IDLE_CPU_MODE" = "1" ]; then
+  grep -Fxq "idle benchmark sync ready" "$WORK/commands.log" || {
+    echo "check-memory-budget: the test app did not start sync" >&2
+    exit 1
+  }
   sleep 5
   parse_cputime() {
     ps -o time= -p "$PID" | awk -F: '{
@@ -75,6 +84,7 @@ if [ "$IDLE_CPU_MODE" = "1" ]; then
   T0=$(parse_cputime)
   sleep 30
   T1=$(parse_cputime)
+  [ -n "$T0" ] && [ -n "$T1" ] || { echo "check-memory-budget: could not sample app CPU" >&2; exit 1; }
   CPU_PCT=$(awk -v t0="$T0" -v t1="$T1" 'BEGIN { printf "%.3f", ((t1 - t0) / 30.0) * 100.0 }')
   echo "idle-cpu: ${CPU_PCT}% over 30s with SyncFolderWatcher active (budget < ${IDLE_CPU_BUDGET}%)"
   awk -v cpu="$CPU_PCT" -v budget="$IDLE_CPU_BUDGET" 'BEGIN { exit (cpu + 0 < budget + 0) ? 0 : 1 }' \
@@ -83,6 +93,14 @@ if [ "$IDLE_CPU_MODE" = "1" ]; then
 fi
 if [ "$SHELF" != closed ]; then
   command_file showOverlay
+  for _ in $(seq 1 20); do
+    grep -Fxq "shelf opened" "$WORK/commands.log" 2>/dev/null && break
+    sleep 1
+  done
+  grep -Fxq "shelf opened" "$WORK/commands.log" || {
+    echo "check-memory-budget: the shelf did not open" >&2
+    exit 1
+  }
 fi
 if [ "$SHELF" = pictures ]; then
   sleep 5

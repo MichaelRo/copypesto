@@ -53,6 +53,9 @@ and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
 - A cold launch lands on All at the top with no keyboard. The Paste button appears when the clipboard holds supported content. The "nothing is saved
   this session" line stays above the grid.
 
+Link Preview shows the clip's title and address and the cached picture when Link Previews is on. Open Link opens the
+page in the browser.
+
 ## The card (`CardFace`, built on Core's `CardTreatment`)
 | Clip | Card |
 |---|---|

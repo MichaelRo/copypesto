@@ -58,6 +58,7 @@ extension StorageService {
                 item.pixelWidth = dimensions.width
                 item.pixelHeight = dimensions.height
             }
+            SyncJournal.stampPayloadChange(item, in: modelContext)
             try saveOrRollback()
             ThumbnailService.invalidate(id: itemID)
         } catch {

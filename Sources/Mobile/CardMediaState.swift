@@ -57,10 +57,13 @@ final class CardMediaState {
         switch item.type {
         case .image where item.sensitivityRaw == nil:
             guard picture == nil || loadedByteSize != item.byteSize else { return }
-            picture = await CardMedia.picture(
-                itemID: item.id, byteSize: item.byteSize, container: container, maxPixel: CardMedia.cardPixel
+            let byteSize = item.byteSize
+            let loaded = await CardMedia.picture(
+                itemID: item.id, byteSize: byteSize, container: container, maxPixel: CardMedia.cardPixel
             )
-            loadedByteSize = item.byteSize
+            guard !Task.isCancelled else { return }
+            picture = loaded
+            loadedByteSize = byteSize
         case .url where item.sensitivityRaw == nil:
             if linkPicture == nil {
                 let loaded = await CardMedia.linkMedia(for: item.id)

@@ -16,6 +16,8 @@ public enum SnippetDraft: Equatable, Sendable {
 
     public static let placeholders = [
         SnippetPlaceholder(token: "{{date}}", meaning: "today's date"),
+        SnippetPlaceholder(token: "{{date:dmy}}", meaning: "today's date as day/month/year"),
+        SnippetPlaceholder(token: "{{date:mdy}}", meaning: "today's date as month/day/year"),
         SnippetPlaceholder(token: "{{time}}", meaning: "the current time"),
         SnippetPlaceholder(token: "{{datetime}}", meaning: "the date and time"),
         SnippetPlaceholder(token: "{{isodate}}", meaning: "ISO date (2026-05-15)"),

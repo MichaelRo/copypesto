@@ -33,6 +33,18 @@ private final class ModeHolder: @unchecked Sendable {
     }
 }
 
+private struct VerdictScreener: ImageSensitivityScreening {
+    let result: ImageScreeningVerdict
+
+    func isSensitive(imageData _: Data) async -> Bool {
+        result == .sensitive
+    }
+
+    func verdict(imageData _: Data) async -> ImageScreeningVerdict {
+        result
+    }
+}
+
 @Suite("StorageService image screening", .serialized)
 struct StorageServiceImageScreeningTests {
     private let container: ModelContainer
@@ -90,6 +102,71 @@ struct StorageServiceImageScreeningTests {
 
     private func items() throws -> [ClipboardItem] {
         try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+    }
+
+    @Test("strict screening skips an unverifiable picture before it creates a clip")
+    func whenStrictScreeningHasNoVerdict_thenItDoesNotSave() async throws {
+        let strict = StorageService(modelContainer: container, environment: .testing {
+            $0.skipSensitiveMedia = { true }
+            $0.imageScreener = FakeScreener()
+        })
+        await #expect(throws: MediaAdmissionError.unavailable) {
+            try await strict.ingest(capture(png()))
+        }
+        #expect(try items().isEmpty)
+    }
+
+    @Test(
+        "strict screening decides before both local capture and inbound sync",
+        arguments: [ImageScreeningVerdict.permitted, .sensitive, .unavailable]
+    )
+    func whenStrictModeScreens_thenOnlyVerifiedMediaEntersHistory(verdict: ImageScreeningVerdict) async throws {
+        let environment = StorageEnvironment.testing {
+            $0.skipSensitiveMedia = { true }
+            $0.imageScreener = VerdictScreener(result: verdict)
+        }
+        let strict = StorageService(modelContainer: container, environment: environment)
+        let input = try capture(png())
+        if verdict == .permitted {
+            try await strict.ingest(input)
+            #expect(try items().count == 1)
+        } else {
+            let error: MediaAdmissionError = verdict == .sensitive ? .sensitive : .unavailable
+            await #expect(throws: error) { try await strict.ingest(input) }
+            #expect(try items().isEmpty)
+        }
+
+        let remote = SyncItemRecord(
+            id: UUID(), plainHash: input.contentHash, mimeType: input.typeIdentifier, timestamp: .now
+        )
+        let record = try SyncRecord(
+            kind: .item, sequence: 1, stamp: SyncStamp(wallMillis: 1, counter: 0, deviceID: "peer"),
+            metadata: SyncRecord.encode(remote), payload: input.payload
+        )
+        let receiver = try ModelContainerSetup.makeInMemory()
+        let remoteService = StorageService(modelContainer: receiver, environment: environment)
+        let summary = try await remoteService.applySync([record])
+        let arrived = try ModelContext(receiver).fetch(FetchDescriptor<ClipboardItem>())
+        if verdict == .permitted {
+            #expect(summary.added == 1)
+            #expect(arrived.count == 1)
+        } else {
+            #expect(summary.ignored == 1)
+            #expect(arrived.isEmpty)
+        }
+    }
+
+    @Test("a browser copy containing only an image address screens the fetched image")
+    func whenBrowserSuppliesOnlyTheSource_thenStrictScreeningChecksTheFetchedImage() async throws {
+        let picture = try png()
+        let strict = StorageService(modelContainer: container, environment: .testing {
+            $0.skipSensitiveMedia = { true }
+            $0.imageScreener = VerdictScreener(result: .permitted)
+            $0.remoteGIFFetcher = { _ in picture }
+        })
+        let url = try #require(URL(string: "https://example.com/fixture.png"))
+        try await strict.ingest(capture(Data(), sourceImageURL: url))
+        #expect(try items().first?.blob?.decryptedData() == picture)
     }
 
     @Test("an image the screener calls sensitive is flagged at ingest")

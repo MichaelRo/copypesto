@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import CoreGraphics
 import os
 import PestoCore
 
@@ -43,14 +44,23 @@ extension AppDelegate {
         // a test that is about motion passes -UITestMotion.
         if !CommandLine.arguments.contains("-UITestMotion") { Motion.reduceMotionOverride = true }
         let configuration = RuntimeConfiguration.current
+        let measuresSyncIdle = ProcessInfo.processInfo.environment["PESTO_UITEST_MEASURE_SYNC_IDLE"] == "1"
         showMarketingBackdropIfRequested()
-        startUITestCommandPolling()
+        if !measuresSyncIdle { startUITestCommandPolling() }
         let directory = AppPaths.supportDirectory
         // Seed only a fresh working directory: a relaunch within one test must see the persisted state.
         let previous = UITestSupport.readyMarker(in: directory)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(UITestSupport.readyFileName))
         Task { @MainActor in
             let seeded = if let previous { previous.seededCount } else { await seedForUITest(configuration.seed) }
+            if measuresSyncIdle, let sync = appState.syncController {
+                await sync.turnOn()
+                if case .upToDate = sync.status, sync.isWatchingFolder {
+                    UITestSupport.appendCommandLog("idle benchmark sync ready", in: directory)
+                } else {
+                    Self.logger.error("Idle benchmark could not start sync")
+                }
+            }
             do {
                 try UITestSupport.markReady(seededCount: seeded, in: directory)
             } catch {
@@ -146,9 +156,19 @@ extension AppDelegate {
         }
     }
 
+    private func deleteFocusedClipForUITest() {
+        guard let id = appState.focusedClipID, let storageService else { return }
+        Task {
+            do { try await storageService.deleteItems(ids: [id], reason: .merged) } catch {
+                Self.logger.error("UI-test deletion failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     private func performPresentationCommand(_ command: UITestCommand) -> Bool {
         switch command {
         case .showOverlay: showOverlay()
+        case .checkShelfVisibility: recordShelfVisibility()
         case .hideOverlay: hideOverlay()
         case .showQuickMenu: presentQuickMenu(near: NSRect(x: 600, y: 500, width: 2, height: 18))
         case .togglePinnedWindow: togglePinnedWindow()
@@ -158,9 +178,20 @@ extension AppDelegate {
             openSettingsWindow()
         case .showOnboarding: showOnboarding()
         case .openAbout: openAboutWindow()
+        case .lockHistory: statusLockHistory()
+        case .deleteFocusedClip: deleteFocusedClipForUITest()
         default: return false
         }
         return true
+    }
+
+    private func recordShelfVisibility() {
+        guard let shelf = overlayWindowController?.overlayWindow, shelf.isVisible, shelf.alphaValue > 0 else { return }
+        let windowList = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
+        guard let windows = windowList as? [[String: Any]] else { return }
+        let visible = windows.contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == shelf.windowNumber }
+        guard visible else { return }
+        UITestSupport.appendCommandLog("shelf is on screen", in: AppPaths.supportDirectory)
     }
 
     /// XCUITest hook: `--show-overlay` delays 1.5 s then opens the overlay so the

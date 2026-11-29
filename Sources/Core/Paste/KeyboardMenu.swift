@@ -72,7 +72,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         let isExpired = activeSet?.expiresAt.map { now >= $0 } ?? false
         let isLocked = activeSet?.isLocked == true || isExpired
         entries = isLocked ? [] : (activeSet?.entries ?? []).filter {
-            !$0.expandsOnInsert || TemplateExpander.fillsWithoutAsking($0.text)
+            !$0.expandsOnInsert || TemplateExpander.fillsWithoutSystemContext($0.text)
         }
         collections = isLocked ? [] : (activeSet?.collections ?? [])
         appIcons = isLocked ? [:] : (activeSet?.appIcons ?? [:])
@@ -99,7 +99,7 @@ public struct KeyboardMenu: Equatable, Sendable {
             ChipLabel(chip: .all, title: String(localized: "All"), symbolName: "tray.full")
         ]
         chips = allChip
-            + sections.filter { label in found.contains { Self.section(of: label.chip) == $0.section } }
+            + sections.filter { label in found.contains { Self.belongs($0, to: label.chip) } }
             + collections.filter { $0.entryIDs.contains(where: carried.contains) }
             .map { ChipLabel(chip: .collection($0.id), title: $0.name, symbolName: $0.symbolName, color: $0.color) }
     }
@@ -118,9 +118,8 @@ public struct KeyboardMenu: Equatable, Sendable {
                 .sorted { $0.date > $1.date }
             return pinnedFirst + remaining
         case .pinned, .snippets:
-            guard let section = Self.section(of: chip) else { return [] }
             var seen = Set<UUID>()
-            return entries.filter { $0.section == section && seen.insert($0.id).inserted }
+            return entries.filter { Self.belongs($0, to: chip) && seen.insert($0.id).inserted }
         case let .collection(id):
             let byID = Dictionary(entries.map { ($0.id, $0) }) { first, _ in first }
             var seen = Set<UUID>()
@@ -151,11 +150,11 @@ public struct KeyboardMenu: Equatable, Sendable {
         return leading + inside
     }
 
-    private static func section(of chip: Chip) -> QuickInsertEntry.Section? {
+    private static func belongs(_ entry: QuickInsertEntry, to chip: Chip) -> Bool {
         switch chip {
-        case .pinned: .pinned
-        case .snippets: .snippets
-        case .all, .collection: nil
+        case .pinned: entry.section == .pinned
+        case .snippets: entry.expandsOnInsert
+        case .all, .collection: false
         }
     }
 }

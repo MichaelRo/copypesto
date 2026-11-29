@@ -143,9 +143,15 @@ struct MobileInsightsView: View {
         Section("Top sources") {
             ForEach(summary.topSources) { source in
                 HStack(spacing: 10) {
-                    Image(systemName: "app.dashed")
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
+                    Group {
+                        if let icon = appState.sourceApps.entry(for: source.bundleID).flatMap(ItemFootLineView.icon) {
+                            Image(uiImage: icon).resizable().scaledToFit()
+                        } else {
+                            Image(systemName: "app.dashed").foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
                     Text(source.name)
                         .font(.callout)
                     Spacer()

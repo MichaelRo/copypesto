@@ -12,7 +12,7 @@ struct HoverCardCopyButton: View {
     static let trailingBleed: CGFloat = 8
 
     let quiet: Color
-    let copy: () -> Bool
+    let copy: () async -> Bool
     @Environment(\.pestoAccent) private var accent
     @State private var hovering = false
     @State private var copied = false
@@ -20,10 +20,10 @@ struct HoverCardCopyButton: View {
 
     var body: some View {
         Button {
-            guard copy() else { return }
-            copied = true
             resetTask?.cancel()
             resetTask = Task {
+                guard await copy(), !Task.isCancelled else { return }
+                copied = true
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 copied = false

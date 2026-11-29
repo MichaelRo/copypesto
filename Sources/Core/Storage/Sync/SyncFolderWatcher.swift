@@ -11,6 +11,10 @@ final class SyncFolderWatcher: @unchecked Sendable {
     private let latency: TimeInterval
     private let onChange: @Sendable () -> Void
     private var stream: FSEventStreamRef?
+    var isWatching: Bool {
+        stream != nil
+    }
+
     private let queue = DispatchQueue(label: "net.copypesto.pesto.sync.watcher")
 
     init(url: URL, latency: TimeInterval = 0.3, onChange: @escaping @Sendable () -> Void) {
@@ -34,7 +38,11 @@ final class SyncFolderWatcher: @unchecked Sendable {
             latency, FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)
         ) else { return }
         FSEventStreamSetDispatchQueue(created, queue)
-        FSEventStreamStart(created)
+        guard FSEventStreamStart(created) else {
+            FSEventStreamInvalidate(created)
+            FSEventStreamRelease(created)
+            return
+        }
         stream = created
     }
 

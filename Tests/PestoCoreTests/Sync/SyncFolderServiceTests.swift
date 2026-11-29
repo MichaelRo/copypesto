@@ -400,7 +400,13 @@ struct SyncFolderServiceTests {
         try FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
         let seen = LockedFlag()
         let watcher = SyncFolderWatcher(url: layout.root, latency: 0.1) { seen.value = true }
+        #if os(macOS)
+        #expect(!watcher.isWatching)
+        #endif
         watcher.start()
+        #if os(macOS)
+        #expect(watcher.isWatching)
+        #endif
         defer { watcher.stop() }
         try await Task.sleep(for: .milliseconds(300))
         try Data("x".utf8).write(to: layout.root.appendingPathComponent("probe.txt"))

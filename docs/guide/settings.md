@@ -74,6 +74,8 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
   count under Left out of your history).
 - **Left out of your history:** how many copies from excluded apps, concealed sources and other devices were ignored
   (counts only, never what was copied), with a button to reset them.
+- **Skip Sensitive Media:** requires an on-device screening result before saving new pictures and GIFs. Pesto
+  skips media when it cannot verify it. Off by default.
 - **Sensitive content:** how explicit pictures and links appear (Blur, Hide, Show; Blur by default, with a picture of
   each). Pesto asks Apple's on-device model to look at pictures on this Mac; nothing is uploaded.
 - **Screen sharing:** *hide contents during screen sharing* (it looks for a mirrored display, a known sharing or
@@ -116,6 +118,8 @@ A snippet holds at least one placeholder, which is filled in or removed when you
 | Placeholder | What it pastes | Example |
 |---|---|---|
 | `{{date}}` | Today's date, in your Mac's short format | 5/15/2026 |
+| `{{date:dmy}}` | Today in day/month/year order | 15/05/2026 |
+| `{{date:mdy}}` | Today in month/day/year order | 05/15/2026 |
 | `{{time}}` | The current time, in your Mac's short format | 2:30 PM |
 | `{{datetime}}` | The date and the time, with a space between | 5/15/2026 2:30 PM |
 | `{{isodate}}` | Today's date as year-month-day, whatever your region | 2026-05-15 |

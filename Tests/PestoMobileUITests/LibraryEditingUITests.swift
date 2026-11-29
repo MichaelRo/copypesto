@@ -118,9 +118,16 @@ final class LibraryEditingUITests: MobileUITestCase {
         let banner = element(MobileAccessibilityID.clipboardOffer, in: app)
         XCTAssertTrue(banner.waitForExistence(timeout: timeout), "the copy is offered")
         XCTAssertTrue(banner.staticTexts["Add what you copied"].exists)
+        XCTAssertTrue(element(MobileAccessibilityID.toolbarPasteButton, in: app).exists)
         capture("iphone-clipboard-offer")
         banner.buttons["Not Now"].tap()
         XCTAssertFalse(banner.waitForExistence(timeout: 2), "Not Now takes the offer down")
+    }
+
+    func test_whenClipboardIsEmpty_thenTheToolbarHasNoPasteAction() {
+        let app = launch()
+        waitForSeededClips(in: app)
+        XCTAssertFalse(element(MobileAccessibilityID.toolbarPasteButton, in: app).exists)
     }
 
     func test_chipRowStaysFixedVertically_andSelectionModeAllowsScrollAndHorizontalSwipe() {

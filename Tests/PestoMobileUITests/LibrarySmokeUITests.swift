@@ -29,6 +29,7 @@ final class LibrarySmokeUITests: MobileUITestCase {
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
         XCTAssertFalse(visibleCard(containing: "3F7D4E", in: app), "the search leaves out what does not match")
         XCTAssertTrue(app.buttons["Links"].exists, "a search offers the kinds")
+        XCTAssertGreaterThan(app.buttons["Links"].frame.minY, app.buttons["Trip"].frame.midY)
         capture("iphone-search")
         app.buttons["close"].firstMatch.tap()
 
@@ -77,5 +78,51 @@ final class LibrarySmokeUITests: MobileUITestCase {
         app.buttons["Hide Sidebar"].firstMatch.tap()
         XCTAssertTrue(element(MobileAccessibilityID.chipRow, in: app).waitForExistence(timeout: timeout))
         capture("ipad-sidebar-hidden")
+    }
+
+    func test_onIPad_searchPlacesFiltersInTheLibraryWhenSidebarIsVisible() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pass")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launch()
+        waitForSeededClips(in: app)
+        let sidebar = element(MobileAccessibilityID.sidebar, in: app)
+        XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: timeout))
+        field.tap()
+        field.typeText("Packing")
+
+        let strip = element(MobileAccessibilityID.chipRow, in: app)
+        let links = strip.buttons["Links"].firstMatch
+        XCTAssertTrue(links.waitForExistence(timeout: timeout))
+        XCTAssertFalse(strip.buttons["Trip"].exists, "collection controls stay in the sidebar")
+        XCTAssertGreaterThan(links.frame.midY, field.frame.midY, "filters appear below search in the library")
+        XCTAssertTrue(sidebar.staticTexts["Trip"].exists, "the sidebar keeps its collection")
+        capture("ipad-search-with-sidebar")
+    }
+
+    func test_onIPad_searchPlacesFiltersBelowScopesWhenSidebarIsHidden() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pass")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launch()
+        waitForSeededClips(in: app)
+        let hideSidebar = app.buttons["Hide Sidebar"].firstMatch
+        XCTAssertTrue(hideSidebar.waitForExistence(timeout: timeout))
+        hideSidebar.tap()
+
+        let strip = element(MobileAccessibilityID.chipRow, in: app)
+        let trip = strip.buttons["Trip"].firstMatch
+        XCTAssertTrue(trip.waitForExistence(timeout: timeout))
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: timeout))
+        field.tap()
+        field.typeText("Packing")
+
+        let links = strip.buttons["Links"].firstMatch
+        XCTAssertTrue(links.waitForExistence(timeout: timeout))
+        XCTAssertGreaterThan(links.frame.minY, trip.frame.midY)
+        capture("ipad-search-with-sidebar-hidden")
     }
 }

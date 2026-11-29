@@ -19,6 +19,18 @@ struct MobileAppIconDefaultTests {
         #expect(defaults.value(for: Setting.matchesAppIcon) == true)
     }
 
+    @Test("a theme change requests an icon only when matching is on and the icon differs")
+    func whenThemeChanges_thenIconRequestRequiresOptInAndADifferentIcon() {
+        let defaults = ThrowawayDefaults.make()
+        defaults.set(AppTheme.parmesan.rawValue, for: Setting.appTheme)
+        #expect(MobileAppIcon.shouldApply(defaults: defaults, isDark: false, current: nil) == false)
+
+        defaults.set(true, for: Setting.matchesAppIcon)
+        let icon = AppIconMatching.icon(for: .parmesan, matches: true, current: .basil).alternateIconName
+        #expect(MobileAppIcon.shouldApply(defaults: defaults, isDark: false, current: nil))
+        #expect(MobileAppIcon.shouldApply(defaults: defaults, isDark: false, current: icon) == false)
+    }
+
     @Test("icon resolution follows light and dark themes independently")
     func whenDarkThemeDiffers_thenResolvedThemeFollowsAppearance() {
         let defaults = ThrowawayDefaults.make()

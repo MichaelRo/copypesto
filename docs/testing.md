@@ -294,11 +294,17 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 **Data and performance**
 - `make bench-latency open 7` three times, `make bench-latency all 7`, `make bench-scroll`, `make bench-undo`, `make bench-sync`, and `scripts/soak-memory.sh` (steady-state `footprint` under 150 MB).
 
-**Undo** (ADR 0008; `TopShelfUndoUITests` and `make bench-undo` cover automated checks)
-- Spot-check top-edge shelf delete + ⌘Z visually on physical display.
+**Undo** (ADR 0008)
+- `TopShelfUndoUITests` verifies the banner fits inside the top shelf and is reachable after deleting a clip or collection.
+  It uses ⌘Z to verify both items return. `make bench-undo` measures timing.
 
 **Cards, cover, No Results and the click hint (ADRs 0026 to 0029)**
 - Content-first cards visual spot-check on physical display (`test_coveredCard_showsNumberKindAndAge`, `CardConcealmentTests`, `CoveredMenuWiringTests`, `FilterMenuLabelTests` cover automated checks).
+
+The November hand-check audit retains physical checks for actual host keyboard height, swift scroll reversals, the
+Globe settings round trip, Face ID and Lock Screen redaction, iOS paste permission, real browser image copies, and
+cross-device iCloud delivery. Simulator and hosted tests cover the surrounding layout, privacy policies, sync replay
+and UI state.
 
 ## The Mac widget (a release signed with both profiles)
 Only an exported build made with `SYNC_PROFILE` and `WIDGET_PROFILE` can show it (ADR 0059, `docs/release.md`); the

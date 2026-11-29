@@ -9,6 +9,7 @@ struct ClipBodyView: View {
     let content: ClipContent?
     let concealment: CardConcealment
     let revealedText: String?
+    var showsOpenLink = false
     @Environment(MobileAppState.self) private var appState
 
     var body: some View {
@@ -73,8 +74,15 @@ struct ClipBodyView: View {
         if case let .link(url, text) = content {
             VStack(alignment: .leading, spacing: 6) {
                 if let site = item.ogSiteName { Text(site).font(.caption).foregroundStyle(.secondary) }
-                Link(item.ogTitle ?? url.host() ?? text, destination: url)
-                    .font(.headline)
+                let title = item.ogTitle ?? url.host() ?? text
+                if showsOpenLink {
+                    Text(title).font(.headline)
+                    if case let .openInBrowser(destination) = LinkOpenPolicy.action(for: url.absoluteString) {
+                        Link("Open Link", destination: destination)
+                    }
+                } else {
+                    Link(title, destination: url).font(.headline)
+                }
                 selectable(text, monospaced: false)
                     .font(.subheadline)
             }

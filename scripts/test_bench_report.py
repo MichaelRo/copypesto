@@ -60,13 +60,17 @@ class BenchReportTests(unittest.TestCase):
         without_profile = "\n".join(
             line
             for line in SAMPLE_LOG.splitlines()
-            if not line.startswith(("memory:", "idle-cpu:", "PERF history fetch"))
+            if not line.startswith(("memory:", "idle-cpu:"))
         )
         measured = bench_report.parse_logs([without_profile])
         rows_ci, passed_ci = bench_report.evaluate(measured, THRESHOLDS, "ci")
         self.assertTrue(passed_ci, rows_ci)
         by_key = {r["key"]: r for r in rows_ci}
         self.assertEqual(by_key["memory_steady_open_mb"]["status"], "SKIP")
+
+        required, passed_profile = bench_report.evaluate(measured, THRESHOLDS, "ci", require_profile=True)
+        self.assertFalse(passed_profile)
+        self.assertEqual(sum(r["status"] == "MISSING" for r in required), 2)
 
         _, passed_local = bench_report.evaluate(measured, THRESHOLDS, "local")
         self.assertFalse(passed_local)
@@ -75,6 +79,23 @@ class BenchReportTests(unittest.TestCase):
         measured = bench_report.parse_logs([""])
         _, passed = bench_report.evaluate(measured, THRESHOLDS, "ci")
         self.assertFalse(passed)
+
+    def test_history_fetch_measurement_is_required_in_ci(self) -> None:
+        measured = bench_report.parse_logs([SAMPLE_LOG])
+        measured.pop("history_fetch_5000_mb")
+        rows, passed = bench_report.evaluate(measured, THRESHOLDS, "ci")
+        self.assertFalse(passed)
+        self.assertEqual([r["key"] for r in rows if r["status"] == "MISSING"], ["history_fetch_5000_mb"])
+
+    def test_profile_metrics_at_the_budget_fail(self) -> None:
+        measured = bench_report.parse_logs([SAMPLE_LOG])
+        measured["memory_steady_open_mb"] = 150
+        measured["idle_cpu_sync_pct"] = 0.5
+        rows, passed = bench_report.evaluate(measured, THRESHOLDS, "local")
+        self.assertFalse(passed)
+        self.assertEqual(
+            [r["key"] for r in rows if r["status"] == "FAIL"], ["memory_steady_open_mb", "idle_cpu_sync_pct"]
+        )
 
     def test_every_threshold_key_has_an_extractor(self) -> None:
         extracted_keys = {key for _, targets in bench_report.EXTRACTORS for key, _ in targets}
@@ -105,6 +126,19 @@ class BenchReportTests(unittest.TestCase):
             data = json.loads(json_file.read_text(encoding="utf-8"))
             self.assertTrue(data["passed"])
             self.assertIn("Pesto Benchmarks (local mode): PASS", summary_file.read_text(encoding="utf-8"))
+
+    def test_suite_failure_overrides_passing_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp)
+            log = path / "bench.log"
+            report = path / "report.json"
+            log.write_text(SAMPLE_LOG, encoding="utf-8")
+            status = bench_report.main([
+                str(log), "--thresholds", str(pathlib.Path(__file__).with_name("bench-thresholds.json")),
+                "--json-out", str(report), "--suite-failed",
+            ])
+            self.assertEqual(status, 1)
+            self.assertFalse(json.loads(report.read_text(encoding="utf-8"))["passed"])
 
 
 if __name__ == "__main__":

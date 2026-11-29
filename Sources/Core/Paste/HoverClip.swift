@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import SwiftData
+
+/// An open hover card can outlive the SwiftData clip and its blob.
+public struct HoverClip: Sendable {
+    public let id: UUID
+    public let collectionID: UUID?
+    public let type: ClipboardType
+    public let sensitivity: SensitivityCategory?
+    public let preview: String
+    public let mediaPreview: String
+    public let text: String
+    public let byteSize: Int
+    public let detectedLanguage: String?
+    public let customTitle: String?
+    public let userNote: String?
+    public let ogTitle: String?
+    public let ogSiteName: String?
+    public let pinnedHotkeyIndex: Int?
+    public let canCopyRecognizedText: Bool
+    public let media: Data?
+    public let mediaIsAnimated: Bool
+
+    public let isRemote: Bool
+    public let copiedAt: Date
+    public let textLength: Int
+    public let pixelWidth: Int?
+    public let pixelHeight: Int?
+    public let pasteCount: Int
+
+    public init(
+        item: ClipboardItem, text: String? = nil, media: Data? = nil,
+        mediaIsAnimated: Bool = false, canCopyRecognizedText: Bool = false
+    ) {
+        id = item.id
+        collectionID = item.collectionID
+        type = item.type
+        sensitivity = item.sensitivity
+        preview = item.gridPreview
+        mediaPreview = item.sensitivityRaw == nil && (type == .image || type == .file)
+            ? item.displayPreviewText : preview
+        self.text = text ?? preview
+        byteSize = item.byteSize
+        detectedLanguage = item.detectedLanguage
+        customTitle = item.customTitle
+        userNote = item.userNote
+        ogTitle = item.ogTitle
+        ogSiteName = item.ogSiteName
+        pinnedHotkeyIndex = item.pinnedHotkeyIndex
+        self.canCopyRecognizedText = canCopyRecognizedText
+        self.media = media
+        self.mediaIsAnimated = mediaIsAnimated
+        isRemote = item.isRemote
+        copiedAt = item.copiedAt
+        textLength = item.textLength
+        pixelWidth = item.pixelWidth
+        pixelHeight = item.pixelHeight
+        pasteCount = item.pasteCount
+    }
+}
+
+public extension StorageService {
+    func hoverClip(
+        id: UUID, collectionLock: CollectionLock = .none, scope: UUID? = nil, secretShown: Bool = false,
+        showsNSFW: Bool = false, needsMedia: Bool = true
+    ) throws
+    -> HoverClip? {
+        guard !Task.isCancelled,
+              let item = try hoverItem(id: id, collectionLock: collectionLock, scope: scope) else { return nil }
+        let mode = nsfwModeProvider()
+        let concealment = CardConcealment(
+            screenShareBlur: false, nsfwBlurred: item.isNSFW && !showsNSFW && mode.blursCards,
+            maskedSecret: item.sensitivityRaw != nil, secretShown: secretShown,
+            pendingAnalysis: CardConcealment.waitsForVerdict(
+                type: item.type, analysisPending: item.analysisPending, nsfwMode: mode
+            )
+        )
+        guard concealment.allowsHoverDetail else { return nil }
+        guard item.sensitivityRaw == nil else { return HoverClip(item: item) }
+        let canRead = DetailPopoverContent.canRead(byteSize: item.byteSize)
+        let text = canRead && item.type != .image && item.type != .color ? ClipText.full(of: item) : nil
+        var media: Data?
+        var animated = false
+        if needsMedia {
+            if canRead, item.type == .image || item.isSVGSource, let blob = item.blob {
+                media = blob.decryptedData()
+                animated = blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif"
+            } else if item.type == .url, LinkPreviewPolicy.isEnabled() {
+                media = item.ogImageThumbnail ?? linkPreviews.load(for: id)
+            }
+        }
+        return HoverClip(
+            item: item, text: text, media: media, mediaIsAnimated: animated || media?.isGIF == true,
+            canCopyRecognizedText: RecognizedText.isOffered(for: item, store: recognizedTexts)
+        )
+    }
+
+    func hoverRecognizedText(
+        id: UUID, collectionLock: CollectionLock, scope: UUID?
+    ) throws
+    -> String? {
+        guard !Task.isCancelled,
+              let item = try hoverItem(id: id, collectionLock: collectionLock, scope: scope) else { return nil }
+        return RecognizedText.text(of: item, store: recognizedTexts)
+    }
+
+    private func hoverItem(id: UUID, collectionLock: CollectionLock, scope: UUID?) throws -> ClipboardItem? {
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let item = try modelContext.fetch(descriptor).first,
+              collectionLock.admits(collectionID: item.collectionID, in: scope) else { return nil }
+        return item
+    }
+}

@@ -50,7 +50,9 @@ final class KeyboardViewController: UIInputViewController {
                 guard let self else { return }
                 HostURLOpener.open(url, from: self)
             } : nil,
-            selectedText: { [weak self] in self?.textDocumentProxy.selectedText }
+            selectedText: { [weak self] in self?.textDocumentProxy.selectedText },
+            adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) },
+            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() }
         )
         let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: keys, controller: self))
         host.view.backgroundColor = .clear
@@ -128,18 +130,17 @@ final class KeyboardViewController: UIInputViewController {
         refresh()
     }
 
-    /// The search page adds a row for the query and three rows of letters, so it is taller than the shelf.
     private var currentHeight: CGFloat {
         KeyboardLayout.totalHeight(
             size: model.keyboardSize,
             isRegular: traitCollection.horizontalSizeClass == .regular,
             isLandscape: traitCollection.verticalSizeClass == .compact,
-            isSearching: model.isSearching
+            isSearching: model.showsExpandedPage
         )
     }
 
     private func updateHeightIfNeeded() {
-        let usesCustomHeight = model.keyboardSize != .system || model.isSearching
+        let usesCustomHeight = model.usesCustomHeight
         if inputView?.allowsSelfSizing != usesCustomHeight {
             inputView?.allowsSelfSizing = usesCustomHeight
         }

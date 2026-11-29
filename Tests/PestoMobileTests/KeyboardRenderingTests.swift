@@ -18,6 +18,22 @@ struct KeyboardRenderingTests {
         #expect(controller.inputView?.allowsSelfSizing == true)
     }
 
+    @Test("System size gives search and snippet fill-ins room to expand")
+    func whenSystemSizeAndAnExpandedPageIsOpen_thenTheKeyboardControlsItsHeight() {
+        let model = KeyboardModel()
+        model.keyboardSize = .system
+        #expect(!model.usesCustomHeight)
+
+        model.openSearch()
+        #expect(model.usesCustomHeight)
+        model.closeSearch()
+
+        model.isFillingSnippet = true
+        #expect(model.usesCustomHeight)
+        model.isFillingSnippet = false
+        #expect(!model.usesCustomHeight)
+    }
+
     private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent(".build/keyboard-renders", isDirectory: true)
 

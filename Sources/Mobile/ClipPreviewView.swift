@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import UIKit
 
 /// Focused quick-look preview for a clip on iPhone and iPad, symmetric with Quick Look on macOS.
 /// Never displays concealed, secret, or locked content, and offers a direct jump to Edit Details.
@@ -12,6 +13,8 @@ struct ClipPreviewView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoSurface) private var ground
     @State private var content: ClipContent?
+    @State private var linkPicture: UIImage?
+    @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
 
     var body: some View {
         NavigationStack {
@@ -46,23 +49,46 @@ struct ClipPreviewView: View {
                 .padding()
             } else {
                 ScrollView {
-                    ClipBodyView(item: item, content: content, concealment: concealment, revealedText: nil)
-                        .padding(20)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 16) {
+                        if item.type == .url, linkPreviews, let linkPicture {
+                            Image(uiImage: linkPicture)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxHeight: 280)
+                                .clipShape(.rect(cornerRadius: 12))
+                                .accessibilityHidden(true)
+                        }
+                        ClipBodyView(
+                            item: item, content: content, concealment: concealment,
+                            revealedText: nil, showsOpenLink: true
+                        )
+                    }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
         .background(ground.ignoresSafeArea())
         .navigationTitle(item.type.presentation.label)
         .toolbar { toolbar(item, concealment: concealment) }
-        .task(id: "\(item.id.uuidString):\(concealment.isConcealed)") {
+        .task(id: "\(item.id.uuidString):\(allowed):\(linkPreviews):\(item.linkPreviewFetched)") {
+            linkPicture = nil
             guard allowed, item.type != .image, !appState.isHistoryLockedNow(),
                   let container = appState.historyContainer else
             {
                 content = nil
                 return
             }
-            content = await ClipContent.load(itemID: item.id, container: container)
+            let id = item.id
+            let isLink = item.type == .url
+            let loaded = await ClipContent.load(itemID: id, container: container)
+            guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }
+            content = loaded
+            if isLink, linkPreviews {
+                let picture = await CardMedia.linkPicture(for: id)
+                guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }
+                linkPicture = picture
+            }
         }
     }
 

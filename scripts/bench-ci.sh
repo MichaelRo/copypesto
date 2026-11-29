@@ -28,44 +28,53 @@ if ! PESTO_SYNC_PERF_CLIPS="${PESTO_SYNC_PERF_CLIPS:-2000}" \
 fi
 
 echo "==> Generating Xcode project and running hosted performance tests..."
-make generate >/dev/null
-TEST_RUNNER_ARGS=()
-if [[ "$MODE" == "ci" || -n "${CI:-}" || -n "${PESTO_CI:-}" ]]; then
-  TEST_RUNNER_ARGS+=(
-    "TEST_RUNNER_PESTO_CI=${PESTO_CI:-1}"
-    "TEST_RUNNER_CI=${CI:-1}"
-  )
+XCODEBUILD_ARGS=(-project Pesto.xcodeproj)
+SCHEME=Pesto
+if [[ "$MODE" == "ci" ]]; then
+  SCHEME=PestoBenchmarksCI
 fi
 if [[ -n "${PESTO_DISABLE_TEXT_RECOGNITION:-}" ]]; then
-  TEST_RUNNER_ARGS+=("TEST_RUNNER_PESTO_DISABLE_TEXT_RECOGNITION=$PESTO_DISABLE_TEXT_RECOGNITION")
+  XCODEBUILD_ARGS+=("TEST_RUNNER_PESTO_DISABLE_TEXT_RECOGNITION=$PESTO_DISABLE_TEXT_RECOGNITION")
 fi
-if ! xcodebuild \
-  -project Pesto.xcodeproj \
-  -scheme Pesto \
+if ! make generate > "$HOSTED_LOG" 2>&1; then
+  tail -40 "$HOSTED_LOG" >&2 || true
+  suite_status=1
+elif ! xcodebuild \
+  "${XCODEBUILD_ARGS[@]}" \
+  -scheme "$SCHEME" \
   -configuration Debug \
   -destination 'platform=macOS' \
   -derivedDataPath .build/xcode \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
-  "${TEST_RUNNER_ARGS[@]}" \
   -only-testing:PestoTests/WatcherPerformanceTests \
   -only-testing:PestoTests/LargeHistoryPerformanceTests \
   -only-testing:PestoTests/HostedGlobals/PasteWritePerformanceTests \
   -only-testing:PestoTests/HostedGlobals/HoverCardPerformanceTests \
-  -only-testing:PestoTests/HistoryMemoryTests \
+  -only-testing:PestoTests/HistoryMemoryTests/test_fetchingAllOf5000Items_staysWithinTheMemoryBudget \
   -only-testing:PestoTests/OverlayPerformanceTests \
   -only-testing:PestoTests/IngestPipelinePerformanceTests \
-  test > "$HOSTED_LOG" 2>&1; then
+  test >> "$HOSTED_LOG" 2>&1; then
   tail -40 "$HOSTED_LOG" >&2 || true
   suite_status=1
 fi
 
-if [[ "${PESTO_BENCH_SKIP_PROFILE:-0}" != "1" ]] && command -v footprint >/dev/null 2>&1; then
-  echo "==> Running Profile steady-state memory and idle CPU checks..."
-  scripts/check-memory-budget.sh >> "$PROFILE_LOG" 2>&1 || suite_status=1
-  PESTO_SKIP_PROFILE_BUILD=1 scripts/check-memory-budget.sh --idle-cpu >> "$PROFILE_LOG" 2>&1 || suite_status=1
+profile_skipped="${PESTO_BENCH_SKIP_PROFILE:-0}"
+if [[ "$profile_skipped" == 1 ]]; then
+  echo "Skipping desktop Profile measurements (no graphical session requested)."
+elif ! command -v footprint >/dev/null 2>&1; then
+  echo "Profile measurements require the macOS footprint tool." | tee -a "$PROFILE_LOG" >&2
+  suite_status=1
 else
-  echo "Skipping Profile memory/idle-cpu checks (PESTO_BENCH_SKIP_PROFILE=${PESTO_BENCH_SKIP_PROFILE:-0})."
+  echo "==> Running Profile steady-state memory and idle CPU checks..."
+  idle_cpu_budget="$(python3 -c 'import json, sys; print(json.load(open("scripts/bench-thresholds.json"))["metrics"]["idle_cpu_sync_pct"][sys.argv[1] + "_max"])' "$MODE")"
+  if scripts/check-memory-budget.sh --build-only >> "$PROFILE_LOG" 2>&1; then
+    PESTO_SKIP_PROFILE_BUILD=1 scripts/check-memory-budget.sh >> "$PROFILE_LOG" 2>&1 || suite_status=1
+    PESTO_SKIP_PROFILE_BUILD=1 scripts/check-memory-budget.sh --idle-cpu "$idle_cpu_budget" >> "$PROFILE_LOG" 2>&1 \
+      || suite_status=1
+  else
+    suite_status=1
+  fi
 fi
 
 REPORT_ARGS=(
@@ -76,8 +85,15 @@ REPORT_ARGS=(
   --thresholds scripts/bench-thresholds.json
   --json-out "$OUT_DIR/report.json"
 )
+if [[ "$profile_skipped" != 1 ]]; then
+  REPORT_ARGS+=(--require-profile)
+fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   REPORT_ARGS+=(--summary-out "$GITHUB_STEP_SUMMARY")
+fi
+
+if [[ "$suite_status" -ne 0 ]]; then
+  REPORT_ARGS+=(--suite-failed)
 fi
 
 report_status=0

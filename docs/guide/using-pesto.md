@@ -110,6 +110,7 @@ Make one in *Settings → Snippets*, or from a suggestion.
 ![The snippet editor with a text that asks two questions: the questions tinted in the text and listed under When you paste, and a checkbox to claim a shortcut.](../images/settings-snippet-fields.png)
 
 **Fills from the Mac** (no question asked): `{{date}}`, `{{time}}`, `{{datetime}}`, `{{isodate}}`, `{{weekday}}`,
+`{{date:dmy}}` (day/month/year), `{{date:mdy}}` (month/day/year),
 `{{date+3d}}` and `{{date-1d}}`, `{{clipboard}}`, `{{selection}}`, `{{uuid}}`, `{{app}}` (the app you paste into) and `{{cursor}}` (where the
 caret lands afterwards).
 

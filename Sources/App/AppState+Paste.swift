@@ -105,10 +105,14 @@ extension AppState {
             showUserMessage("Couldn’t read the text in this picture.")
             return false
         }
+        writeRecognizedText(text)
+        return true
+    }
+
+    func writeRecognizedText(_ text: String) {
         let board = AppPasteboard.general
         Self.beginWrite(on: board, protected: false)
         board.setString(text, forType: .string)
-        return true
     }
 
     /// Writes an image back to the pasteboard through the write gate, keeping the protection the source had.

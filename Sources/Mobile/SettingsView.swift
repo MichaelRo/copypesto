@@ -25,6 +25,7 @@ struct SettingsView: View {
     @AppStorage(Setting.showsClipsOutsideWhileLocked) private var showsClipsOutsideWhileLocked: Bool
     @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
     @AppStorage(Setting.widgetsEnabled) private var widgetsEnabled: Bool
+    @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
     @AppStorage(Setting.biometricLockEnabled) private var lockEnabled: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
@@ -66,10 +67,12 @@ struct SettingsView: View {
                         }
                     }
                 if addsCopiesOnOpen {
-                    Button("Allow Paste Without Asking\u{2026}") {
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
+                    } label: {
+                        LabeledContent("Allow Paste Without Asking", value: "Managed in iOS Settings")
                     }
                 }
                 if !manualCollections.isEmpty {
@@ -135,6 +138,12 @@ struct SettingsView: View {
                 }
                 Toggle("Load link previews", isOn: $linkPreviews)
                     .accessibilityIdentifier(MobileAccessibilityID.linkPreviewsToggle)
+                Toggle("Skip Sensitive Media", isOn: $skipSensitiveMedia)
+                if skipSensitiveMedia, !OnDeviceImageScreener.isAvailable {
+                    Text("On-device screening is unavailable. Pesto skips new pictures and GIFs.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Picker("Explicit pictures and links", selection: $nsfwModeRaw) {
                     Text("Blur").tag(NSFWMode.blur.rawValue)
                     Text("Hide").tag(NSFWMode.hide.rawValue)
@@ -511,7 +520,7 @@ extension SettingsView {
         } header: {
             SettingsSectionHeader(title: "Appearance", symbol: "paintpalette")
         } footer: {
-            Text("Your Home Screen icon follows the theme when you leave Settings. iOS asks to confirm.")
+            Text("When Match App Icon is on, iOS asks you to confirm each Home Screen icon change.")
         }
     }
 
@@ -527,7 +536,7 @@ extension SettingsView {
                         : String(localized: "Set Up")
                 )
             }
-            Toggle("Recent Clips Widgets", isOn: $widgetsEnabled)
+            Toggle("Clips in widgets", isOn: $widgetsEnabled)
                 .accessibilityIdentifier(MobileAccessibilityID.widgetsToggle)
                 .onChange(of: widgetsEnabled) { _, on in
                     Task {
@@ -538,6 +547,11 @@ extension SettingsView {
                         }
                     }
                 }
+            if widgetsEnabled {
+                Text("To show clips on the Lock Screen, edit each Pesto widget and turn on Show Clips on Lock Screen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             NavigationLink {
                 SyncSettingsView()
             } label: {

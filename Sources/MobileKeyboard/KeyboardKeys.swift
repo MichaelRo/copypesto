@@ -19,4 +19,6 @@ struct KeyboardKeys {
     var openURL: ((URL) -> Void)?
     /// The active selection in the host text field, when supported by `UITextDocumentProxy`.
     var selectedText: (() -> String?)?
+    var adjustCaret: ((Int) -> Void)?
+    var documentID: (() -> UUID)?
 }

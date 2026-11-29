@@ -7,9 +7,11 @@ public struct KeyboardQuery: Equatable, Sendable {
     public static let maxLength = 64
 
     public private(set) var text = ""
+    private let limit: Int
 
-    public init(starting word: String? = nil) {
-        text = String((word ?? "").prefix(Self.maxLength))
+    public init(starting word: String? = nil, limit: Int = Self.maxLength) {
+        self.limit = max(0, limit)
+        text = String((word ?? "").prefix(self.limit))
     }
 
     /// What to search for: the text without spaces at its ends, once it holds a letter or digit.
@@ -19,7 +21,7 @@ public struct KeyboardQuery: Equatable, Sendable {
     }
 
     public mutating func type(_ characters: String) {
-        text = String((text + characters).prefix(Self.maxLength))
+        text = String((text + characters).prefix(limit))
     }
 
     /// Korean jamo join the syllable before them (`HangulComposer`); anything else is typed as it is.
@@ -28,7 +30,7 @@ public struct KeyboardQuery: Equatable, Sendable {
         // A vowel can carry the last syllable's final into a new syllable: past the limit the key is refused, never
         // cut after composing (which dropped a consonant and the vowel).
         let composed = HangulComposer.appending(characters, to: text)
-        guard composed.count <= Self.maxLength else { return }
+        guard composed.count <= limit else { return }
         text = composed
     }
 

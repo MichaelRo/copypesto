@@ -51,7 +51,8 @@ extension ClipboardCard {
         guard DetailPopoverPolicy.wantsDetail(
             hovered: DetailPopoverPolicy.hoverCounts(hovered: isHovered, pointerMoved: hoverArmed),
             keyboardRevealed: revealsDetail, held: detailHeld,
-            suppressed: detailSuppressed || isScrolling || !concealment.allowsHoverDetail, spent: detailSpent
+            suppressed: detailSuppressed || isScrolling || !previewsAllowed || !concealment.allowsHoverDetail,
+            spent: detailSpent
         ) else {
             showDetailPopover = false
             return
@@ -59,8 +60,6 @@ extension ClipboardCard {
         hoverTask = Task {
             try? await Task.sleep(for: DetailPopoverPolicy.dwell)
             guard !Task.isCancelled else { return }
-            // Asked here, once the pointer has rested, never while the card draws.
-            detailCopiesText = item.type == .image && actions.recognizedTextOffered?(item) == true
             showDetailPopover = true
             guard let delay = DetailPopoverPolicy.autoCloseDelay(hovered: isHovered || isHeldOpen) else { return }
             try? await Task.sleep(for: delay)
@@ -77,18 +76,27 @@ extension ClipboardCard {
         return { _ = copy(item) }
     }
 
-    var detailCard: some View {
-        CardDetailPopover(
-            item: item,
-            collectionName: availableCollections.first { $0.id == item.collectionID }?.name,
-            isRevealed: revealedSecret != nil,
-            revealedText: revealedSecret,
-            pictureImage: shownThumbnail?.image,
-            pictureIsAnimated: shownThumbnail?.isAnimated ?? false,
-            linkImage: urlOGImage,
-            linkImageIsAnimated: urlOGImageIsAnimated,
+    func detailCard(id: UUID) -> some View {
+        let picture = thumbnail
+        let presentation = HoverCardHost.shared.presentationID
+        let actions = actions
+        let link = urlOGImage
+        let revealed = revealedSecret
+        let showsNSFW = isNSFWRevealed || revealedFromOutside
+        return HoverCardDetail(
+            id: id, collections: availableCollections, revealedText: revealed,
+            picture: picture, pictureIsAnimated: thumbnailIsAnimated,
+            link: link, linkIsAnimated: urlOGImageIsAnimated,
+            load: { await actions.loadHoverClip?(id, revealed != nil, showsNSFW, picture == nil && link == nil) },
+            allowsDisplay: { actions.allowsHoverClip?($0) == true },
+            copy: {
+                guard HoverCardHost.shared.presentationID == presentation else { return false }
+                return await actions.copyHoverText?(id) == true
+            },
+            isCurrent: { HoverCardHost.shared.presentationID == presentation },
             onScrollsChange: { detailScrolls = $0 },
-            onCopyRecognizedText: detailCopiesText ? { actions.copyRecognizedText?(item) ?? false } : nil
+            onCopiesTextChange: { detailCopiesText = $0 },
+            onUnavailable: { closeDetailForGood() }
         )
     }
 }

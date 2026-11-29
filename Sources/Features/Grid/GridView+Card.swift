@@ -1,10 +1,51 @@
 // SPDX-License-Identifier: MIT
+import os
 import PestoCore
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
 extension GridView {
+    private static let hoverLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "HoverCard")
+
+    private func loadHoverClip(
+        id: UUID, secretShown: Bool, showsNSFW: Bool, needsMedia: Bool
+    ) async
+    -> HoverClip? {
+        guard !appState.isHistoryLockedNow(), let storage = appState.storageService else { return nil }
+        do {
+            return try await storage.hoverClip(
+                id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID,
+                secretShown: secretShown, showsNSFW: showsNSFW, needsMedia: needsMedia
+            )
+        } catch {
+            Self.hoverLogger.error("Reading hover details failed: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    private func copyHoverRecognizedText(id: UUID) async -> Bool {
+        guard !appState.isHistoryLockedNow(), let storage = appState.storageService else { return false }
+        do {
+            let text = try await storage.hoverRecognizedText(
+                id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
+            )
+            guard !Task.isCancelled, HoverCardHost.shared.isPresenting(id), !appState.isHistoryLockedNow() else {
+                return false
+            }
+            guard let text else {
+                appState.showUserMessage("Couldn’t read the text in this picture.")
+                return false
+            }
+            appState.writeRecognizedText(text)
+            Announcer.announce("Copied")
+            return true
+        } catch {
+            Self.hoverLogger.error("Reading recognized text failed: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
     /// One card. What it can ask the shelf to do arrives through `cardActions` in the environment, built once for the
     /// whole row; only the values that differ per card are parameters.
     @ViewBuilder
@@ -95,6 +136,17 @@ extension GridView {
     var cardActions: CardActions {
         let editor = clipEditor
         var actions = CardActions(
+            loadHoverClip: { id, secretShown, showsNSFW, needsMedia in
+                await loadHoverClip(id: id, secretShown: secretShown, showsNSFW: showsNSFW, needsMedia: needsMedia)
+            },
+            allowsHoverClip: { collectionID in
+                !appState.isHistoryLockedNow() &&
+                    !appState
+                    .isContentCovered(screenSharingPrivacy: AppDefaults.store
+                        .value(for: Setting.screenSharingPrivacy)) &&
+                    appState.collectionLock.admits(collectionID: collectionID, in: appState.selectedCollectionID)
+            },
+            copyHoverText: { id in await copyHoverRecognizedText(id: id) },
             detailDismissed: { keyboardRevealedID = nil },
             pointerEntered: { keyboardRevealedID = nil },
             click: { handleClick($1, item: $0) },

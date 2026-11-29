@@ -7,8 +7,8 @@ import Testing
 @testable import Pesto
 
 extension HostedGlobals {
-    /// Opening the hover card for the kinds of clip that cost something: building it, laying it out and letting its
-    /// task read the whole clip. The pointer, the dwell and the panel are in `scripts/bench-latency.sh hover`.
+    /// Opening the hover card for the kinds of clip that cost something: building and laying it out after the storage
+    /// actor has read the clip. The pointer, the dwell and the panel are in `scripts/bench-latency.sh hover`.
     @Suite("Hover card build and memory", .serialized)
     @MainActor
     struct HoverCardPerformanceTests {
@@ -21,14 +21,15 @@ extension HostedGlobals {
             let context = ModelContext(container)
             let known = try Set(context.fetch(FetchDescriptor<ClipboardItem>()).map(\.id))
             try await service.ingest(capture)
+            await service.waitForBackgroundWork()
             return try #require(try context.fetch(FetchDescriptor<ClipboardItem>()).first { !known.contains($0.id) })
         }
 
-        /// The card is built, laid out and given the run loop for 60 ms, which is when its `.task` reads the clip.
-        private func open(_ item: ClipboardItem) -> Double {
+        /// The card is built, laid out and given the run loop for 60 ms.
+        private func open(_ clip: HoverClip) -> Double {
             let clock = ContinuousClock()
             let start = clock.now
-            let controller = NSHostingController(rootView: CardDetailPopover(item: item))
+            let controller = NSHostingController(rootView: CardDetailPopover(clip: clip))
             _ = controller.view.fittingSize
             RunLoop.main.run(until: Date().addingTimeInterval(0.06))
             _ = controller.view.fittingSize
@@ -43,7 +44,7 @@ extension HostedGlobals {
         /// A resident-memory delta over one run can be negative (the allocator gives pages back), so a leak is judged
         /// by
         /// the slope: the second fifty opens must not grow memory the way the first fifty did.
-        private func checkNoGrowth(opening picture: ClipboardItem) {
+        private func checkNoGrowth(opening picture: HoverClip) {
             for _ in 0..<50 {
                 _ = open(picture)
             }
@@ -63,6 +64,7 @@ extension HostedGlobals {
         @Test("the hover card opens within its budget for text, code and a picture, and does not grow memory")
         func open_perKind() async throws {
             let container = try ModelContainerSetup.makeInMemory()
+            let service = StorageService(modelContainer: container)
             let kinds: [(String, PasteboardCapture)] = [
                 ("short text", ClipKindFixtures.text("Dinner is at 7:30. Bring the basil from the balcony.")),
                 (
@@ -94,8 +96,9 @@ extension HostedGlobals {
             ]
             for (name, capture) in kinds {
                 let item = try await ingest(capture, into: container)
-                _ = open(item)
-                let timing = PerfReport.timing(of: (0..<7).map { _ in open(item) })
+                let clip = try #require(await service.hoverClip(id: item.id))
+                _ = open(clip)
+                let timing = PerfReport.timing(of: (0..<7).map { _ in open(clip) })
                 PerfReport
                     .emit("hover-card open \(name) (\(item.type.rawValue), \(item.byteSize) bytes): \(timing.text)")
                 if !RunEnvironment.isCI {
@@ -110,8 +113,9 @@ extension HostedGlobals {
                 ),
                 into: container
             )
-            _ = open(picture)
-            checkNoGrowth(opening: picture)
+            let clip = try #require(await service.hoverClip(id: picture.id))
+            _ = open(clip)
+            checkNoGrowth(opening: clip)
         }
     }
 }

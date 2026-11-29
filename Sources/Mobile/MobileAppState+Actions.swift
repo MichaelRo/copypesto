@@ -96,15 +96,17 @@ extension MobileAppState {
     }
 
     /// What the Paste button or a drop delivered.
+    @discardableResult
     func add(
         from providers: [NSItemProvider], method: CaptureMethod, pasteboardTypes: [String] = [],
         into collectionID: UUID? = nil,
         assignCollectionOnlyIfUnfiled: Bool = false,
         reportEmpty: Bool = true
-    ) async {
-        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return }
+    ) async
+    -> Bool {
+        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
         do {
-            try await add(
+            return try await add(
                 ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes)?
                     .with(captureMethod: method),
                 into: collectionID,
@@ -116,6 +118,7 @@ extension MobileAppState {
             if reportEmpty {
                 tell(String(localized: "Couldn\u{2019}t read what was pasted."), isProblem: true)
             }
+            return false
         }
     }
 

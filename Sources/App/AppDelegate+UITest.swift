@@ -137,10 +137,6 @@ extension AppDelegate {
         if performPresentationCommand(command) { return }
         switch command {
         case .toggleHideContents: statusToggleContentHidden()
-        case .checkShelfVisibility:
-            if isShelfWindowOnScreen() {
-                UITestSupport.appendCommandLog("shelf is on screen", in: AppPaths.supportDirectory)
-            }
         case .walkShelfToEnd: appState.uiTestWalkRequest += 1
         case .showToast: toastController.show(.manualPaste(.pressCommandV), holds: true)
         case .setAppearanceDark:
@@ -163,6 +159,10 @@ extension AppDelegate {
     private func performPresentationCommand(_ command: UITestCommand) -> Bool {
         switch command {
         case .showOverlay: showOverlay()
+        case .checkShelfVisibility:
+            if isShelfWindowOnScreen() {
+                UITestSupport.appendCommandLog("shelf is on screen", in: AppPaths.supportDirectory)
+            }
         case .hideOverlay: hideOverlay()
         case .showQuickMenu: presentQuickMenu(near: NSRect(x: 600, y: 500, width: 2, height: 18))
         case .togglePinnedWindow: togglePinnedWindow()
@@ -178,8 +178,11 @@ extension AppDelegate {
     }
 
     private func isShelfWindowOnScreen() -> Bool {
-        guard let shelf = overlayWindowController?.overlayWindow, shelf.isVisible, shelf.alphaValue > 0,
-              let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else { return false }
+        guard let shelf = overlayWindowController?.overlayWindow, shelf.isVisible, shelf.alphaValue > 0 else {
+            return false
+        }
+        let windowList = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
+        guard let windows = windowList as? [[String: Any]] else { return false }
         return windows.contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == shelf.windowNumber }
     }
 

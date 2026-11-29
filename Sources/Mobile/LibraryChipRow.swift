@@ -9,7 +9,6 @@ struct LibraryChipRow: View {
     @Environment(LibraryModel.self) private var library
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoAccent) private var accent
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @AppStorage(Setting.hiddenMobileCollections) private var hiddenStored: String
     @AppStorage(Setting.lockedCollections) private var lockedStored: String
@@ -33,7 +32,7 @@ struct LibraryChipRow: View {
             hiddenIDs: HiddenCollections.ids(from: hiddenStored),
             showsScopes: showsScopes,
             showsFrom: !apps.isEmpty || library.filter.sourceBundleID != nil,
-            splitsSearchFilters: sizeClass == .compact
+            splitsSearchFilters: true
         )
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(chipRows.enumerated()), id: \.offset) { _, rowChips in

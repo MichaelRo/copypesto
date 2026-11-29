@@ -13,7 +13,22 @@ struct LibraryToolbar: ToolbarContent {
         library.targetCollectionID(in: collections)
     }
 
+    private var createsSnippet: Bool {
+        if case let .collection(id) = library.filter.scope {
+            return id == PredicateRuleSet.snippetsCollectionID ||
+                collections.first(where: { $0.id == id })?.isSnippetsSmartCollection == true
+        }
+        return false
+    }
+
     var body: some ToolbarContent {
+        if library.filter.scope == .all, !library.isSearching {
+            ToolbarItem(placement: .principal) {
+                Text("Pesto")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
         if showsSettings {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { library.showsSettings = true }
@@ -65,8 +80,14 @@ struct LibraryToolbar: ToolbarContent {
             }
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
-                Button("New Clip", systemImage: "plus") { library.isComposing = true }
-                    .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
+                Button(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus") {
+                    if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
+                }
+                .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
+                .contextMenu {
+                    Button("New Note", systemImage: "note.text") { library.isComposing = true }
+                    Button("New Snippet", systemImage: "curlybraces") { library.beginNewSnippet() }
+                }
             }
         }
     }

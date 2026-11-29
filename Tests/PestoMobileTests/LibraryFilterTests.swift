@@ -7,6 +7,19 @@ import Testing
 
 @Suite("The chip row, and what choosing a chip filters")
 struct LibraryFilterTests {
+    @Test("picking a From day advances to To and includes both endpoints")
+    func whenAStartDayIsPicked_thenTheNextTapCompletesTheRange() {
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        let last = first.addingTimeInterval(2 * 86_400)
+        var draft = CalendarRangeDraft(start: first, end: first, singleDay: false)
+        draft.select(first)
+        #expect(draft.selectsEnd)
+        draft.select(last)
+        #expect(!draft.selectsEnd)
+        #expect(draft.start == first)
+        #expect(draft.end == last)
+    }
+
     private let trip = UUID()
     private let work = UUID()
 

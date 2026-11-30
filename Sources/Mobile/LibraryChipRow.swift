@@ -61,20 +61,10 @@ struct LibraryChipRow: View {
     }
 
     private func chipScrollRow(_ chips: [LibraryChip], apps: [SourceApp]) -> some View {
-        ScrollView(.horizontal) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    ForEach(chips, id: \.self) { chip in
-                        view(for: chip, apps: apps)
-                    }
-                }
-            }
-            .padding(.horizontal, CardGridLayout.margin)
-            .padding(.vertical, 2)
+        let destinations = Set(visibleCollections.filter { !$0.isSmart }.map(\.id))
+        return CollectionChipStrip(chips: chips, destinations: destinations) { chip in
+            view(for: chip, apps: apps)
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder

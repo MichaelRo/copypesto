@@ -3,8 +3,7 @@ import PestoCore
 import SwiftUI
 import WidgetKit
 
-/// Renders Pesto's accessory-family Lock Screen widgets in vibrant monochrome, never showing clip content until
-/// `showsClipsOnLockScreen` is turned on in the widget's configuration (ADR 0065).
+/// Lock Screen accessory views use the system’s privacy and placeholder states before attaching any clip action.
 struct LockScreenClipsView: View {
     let entry: LockScreenClipsEntry
     /// Set by rendering tests where WidgetKit's family environment is absent.
@@ -17,14 +16,10 @@ struct LockScreenClipsView: View {
         familyOverride ?? family
     }
 
-    private var isPrivacyRedacted: Bool {
-        redactionReasons.contains(.privacy)
-    }
-
     private var content: LockScreenWidgetContent {
         LockScreenWidgetContent(
             snapshot: entry.snapshot,
-            showsClipsOnLockScreen: entry.showsClipsOnLockScreen,
+            isRedacted: !redactionReasons.isDisjoint(with: [.privacy, .placeholder]),
             source: entry.source,
             action: entry.action,
             now: entry.date
@@ -33,6 +28,7 @@ struct LockScreenClipsView: View {
 
     var body: some View {
         let model = content
+        let hasClip = if case .clip = model.state { true } else { false }
         Group {
             switch resolvedFamily {
             case .accessoryCircular:
@@ -44,6 +40,7 @@ struct LockScreenClipsView: View {
             }
         }
         .widgetURL(model.tapURL)
+        .privacySensitive(hasClip)
         .invalidatableContent()
         .containerBackground(for: .widget) { Color.clear }
     }
@@ -57,7 +54,6 @@ struct LockScreenClipsView: View {
                     .font(.title3.weight(.semibold))
                     .widgetAccentable()
             }
-            .privacySensitive()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(clipVoiceOverLabel(clip))
             .accessibilityHint(clipVoiceOverHint)
@@ -97,7 +93,6 @@ struct LockScreenClipsView: View {
                     .environment(\.layoutDirection, forcesLTR(clip) ? .leftToRight : layoutDirection)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .privacySensitive()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(clipVoiceOverLabel(clip))
             .accessibilityHint(clipVoiceOverHint)
@@ -128,7 +123,6 @@ struct LockScreenClipsView: View {
     private func inlineBody(_ model: LockScreenWidgetContent) -> some View {
         if case let .clip(clip) = model.state {
             Label(displayText(for: clip, singleLine: true), systemImage: clip.kind.presentation.symbolName)
-                .privacySensitive()
                 .accessibilityLabel(clipVoiceOverLabel(clip))
                 .accessibilityHint(clipVoiceOverHint)
         } else {
@@ -139,13 +133,11 @@ struct LockScreenClipsView: View {
     }
 
     private func clipVoiceOverLabel(_ clip: WidgetClip) -> String {
-        isPrivacyRedacted
-            ? String(localized: "Hidden clip")
-            : WidgetClipSpeech.label(clip, now: entry.date)
+        WidgetClipSpeech.label(clip, now: entry.date)
     }
 
     private var clipVoiceOverHint: String {
-        isPrivacyRedacted ? "" : String(localized: "Opens this clip in Pesto")
+        String(localized: "Opens this clip in Pesto")
     }
 
     private func noticeHint(for model: LockScreenWidgetContent) -> String {
@@ -194,13 +186,6 @@ struct LockScreenClipsView: View {
 
     private func message(for model: LockScreenWidgetContent) -> Notice {
         switch model.state {
-        case .optInRequired:
-            Notice(
-                symbol: "eye.slash",
-                title: String(localized: "Hidden on Lock Screen"),
-                detail: String(localized: "Edit widget to show clips"),
-                inlineText: String(localized: "Pesto Hidden")
-            )
         case .locked:
             Notice(
                 symbol: "lock.fill",

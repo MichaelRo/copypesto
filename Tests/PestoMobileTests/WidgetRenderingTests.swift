@@ -246,7 +246,7 @@ struct WidgetRenderingTests {
         #expect(WidgetClipSpeech.foot(clips[0], now: now) == "Notes \u{00B7} just now")
     }
 
-    @Test("Lock Screen accessory families render opt-in-off, locked, empty, and clip states")
+    @Test("Lock Screen accessory families render redacted, locked, empty, and clip states")
     func whenLockScreenDrawn_thenAllAccessoryFamiliesRender() throws {
         struct FamilyCase {
             let family: WidgetFamily
@@ -261,26 +261,26 @@ struct WidgetRenderingTests {
             FamilyCase(family: .accessoryInline, size: CGSize(width: 240, height: 28), label: "inline")
         ]
         let entries: [(String, LockScreenClipsEntry)] = [
-            ("optout", LockScreenClipsEntry(date: now, snapshot: full, showsClipsOnLockScreen: false)),
-            ("clip", LockScreenClipsEntry(date: now, snapshot: full, showsClipsOnLockScreen: true)),
+            ("redacted", LockScreenClipsEntry(date: now, snapshot: full)),
+            ("clip", LockScreenClipsEntry(date: now, snapshot: full)),
             ("locked", LockScreenClipsEntry(
-                date: now, snapshot: .locked(theme: .brand, at: now), showsClipsOnLockScreen: true
+                date: now, snapshot: .locked(theme: .brand, at: now)
             )),
             ("empty", LockScreenClipsEntry(
-                date: now, snapshot: .empty(theme: .brand, at: now), showsClipsOnLockScreen: true
+                date: now, snapshot: .empty(theme: .brand, at: now)
             )),
-            ("unavailable", LockScreenClipsEntry(date: now, snapshot: nil, showsClipsOnLockScreen: true)),
+            ("unavailable", LockScreenClipsEntry(date: now, snapshot: nil)),
             ("hidden", LockScreenClipsEntry(
-                date: now, snapshot: .hidden(theme: .brand, at: now), showsClipsOnLockScreen: true
+                date: now, snapshot: .hidden(theme: .brand, at: now)
             )),
             ("nocollection", LockScreenClipsEntry(
-                date: now, snapshot: full, showsClipsOnLockScreen: true, source: .collection(nil)
+                date: now, snapshot: full, source: .collection(nil)
             ))
         ]
-        #expect(!LockScreenClipsConfiguration().showsClipsOnLockScreen)
         for (state, entry) in entries {
             for item in families {
                 let view = LockScreenClipsView(entry: entry, familyOverride: item.family)
+                    .redacted(reason: state == "redacted" ? .privacy : [])
                     .frame(width: item.size.width, height: item.size.height)
                     .background(Color.black)
                     .environment(\.colorScheme, .dark)
@@ -295,28 +295,24 @@ struct WidgetRenderingTests {
         let expiry = now + 120
         let expiring = full.withExpiresAt(expiry)
         let timeline = LockScreenClipsProvider.timeline(
-            snapshot: expiring, now: now, showsClipsOnLockScreen: true
+            snapshot: expiring, now: now
         )
         #expect(timeline.entries.contains { $0.date == expiry })
-        let optOutTimeline = LockScreenClipsProvider.timeline(
-            snapshot: full, now: now, showsClipsOnLockScreen: false
-        )
-        #expect(optOutTimeline.entries.count == 1)
-
         let work = WidgetCollection(id: UUID(), name: "Work", symbolName: "briefcase", colorHex: "#2F8B4C")
         let entity = WidgetCollectionEntity(work)
-        #expect(
-            LockScreenClipsConfiguration(
-                showsClipsOnLockScreen: true, source: .collection, collection: entity
-            ).clipSource == .collection(work.id)
-        )
+        for legacyValue in [false, true] {
+            let configuration = LockScreenClipsConfiguration(
+                showsClipsOnLockScreen: legacyValue, tapAction: .openClip, source: .collection, collection: entity
+            )
+            #expect(configuration.clipSource == .collection(work.id))
+            #expect(configuration.clipAction == .openClip)
+        }
     }
 
     @Test("Lock Screen When Chosen configuration sets tap action on timeline entries and renders cleanly")
     func whenLockScreenActionConfigured_thenTimelineAndViewRender() throws {
         let full = try snapshot()
         let config = LockScreenClipsConfiguration(
-            showsClipsOnLockScreen: true,
             tapAction: .openPesto,
             source: .recent
         )
@@ -324,13 +320,13 @@ struct WidgetRenderingTests {
         #expect(LockScreenClipsConfiguration().clipAction == .copy)
 
         let actionTimeline = LockScreenClipsProvider.timeline(
-            snapshot: full, now: now, showsClipsOnLockScreen: true, action: .openClip
+            snapshot: full, now: now, action: .openClip
         )
         #expect(actionTimeline.entries.allSatisfy { $0.action == .openClip })
 
         for action in LockScreenWidgetContent.Action.allCases {
             let entry = LockScreenClipsEntry(
-                date: now, snapshot: full, showsClipsOnLockScreen: true, action: action
+                date: now, snapshot: full, action: action
             )
             let view = LockScreenClipsView(entry: entry, familyOverride: .accessoryRectangular)
                 .frame(width: 172, height: 72)

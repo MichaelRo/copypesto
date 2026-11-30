@@ -48,6 +48,8 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Copy Recognized Text** copies all the text Pesto read in a screenshot, from the menu or the hover card. The text becomes a clip of its own and the picture stays where it is.
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 
+On iPhone and iPad, drag a clip onto a collection chip to file it. The iPad sidebar accepts the same drop.
+
 ## Type to find it
 
 Search matches words, meaning (in English) and the text inside pictures, all on your Mac. Filter by type, date or app. Or ask: type
@@ -73,6 +75,7 @@ More in [Using Pesto](docs/guide/using-pesto.md).
 
 The full list of what is stored and sent, including what encryption does *not* protect, is in
 [Privacy and security](docs/guide/privacy-and-security.md).
+On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip previews.
 
 ## Clips that know what they are, and more
 

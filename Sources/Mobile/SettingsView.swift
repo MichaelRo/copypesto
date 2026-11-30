@@ -577,7 +577,7 @@ extension SettingsView {
                     }
                 }
             if widgetsEnabled {
-                Text("To show clips on the Lock Screen, edit each Pesto widget and turn on Show Clips on Lock Screen.")
+                Text("iOS controls whether widgets can show clips while your device is locked.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

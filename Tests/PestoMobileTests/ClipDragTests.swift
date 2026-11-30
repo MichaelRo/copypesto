@@ -24,6 +24,14 @@ struct ClipDragTests {
         #expect(picture.hasItemConformingToTypeIdentifier(UTType.png.identifier))
     }
 
+    @Test("A locked collection drag carries an internal ID without public content")
+    func whenDragStaysInPesto_thenOnlyTheInternalIDIsRegistered() async {
+        let id = UUID()
+        let provider = ClipDrag.provider(for: nil, clipID: id)
+        #expect(provider.registeredTypeIdentifiers == [ClipDrag.clipIDType.identifier])
+        #expect(await ClipDrag.clipID(in: [provider]) == id)
+    }
+
     @Test("a drop reads the clip's id back, and a drop from elsewhere has none")
     func whenDropped_thenTheIdComesBack() async {
         let id = UUID()

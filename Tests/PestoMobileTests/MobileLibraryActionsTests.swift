@@ -205,7 +205,7 @@ extension MobilePasteboardGlobals {
             #expect(ClipCard.Revision(drawn) != before)
         }
 
-        @Test("dropping a clip onto the Pinned chip pins it without unpinning an already-pinned clip")
+        @Test("dropping a clip onto the Pinned chip pins it with Undo and rejects locked-collection clips")
         func whenClipIsDroppedOnPinned_thenItIsPinned() async throws {
             let library = try await MobileTestLibrary()
             let item = try await library.add("pin by drop")
@@ -214,22 +214,33 @@ extension MobilePasteboardGlobals {
             await library.state.pinDraggedClip(item.id)
             try await library.refreshed()
             #expect(try #require(library.store.item(for: item.id)).isPinned)
+            #expect(library.state.undoHistory?.undoLabel != nil)
 
             await library.state.pinDraggedClip(item.id)
             try await library.refreshed()
             #expect(try #require(library.store.item(for: item.id)).isPinned)
+
+            let lockedBoard = try #require(library.state.addCollection(named: "Vault", existing: []))
+            let lockedItem = try await library.add("vault secret")
+            library.state.moveToCollection(lockedItem, collectionID: lockedBoard.id)
+            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
+            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
+            AppDefaults.store.set(lockedBoard.id.uuidString, for: Setting.lockedCollections)
+
+            await library.state.pinDraggedClip(lockedItem.id)
+            try await library.refreshed()
+            let reloaded = try #require(library.store.item(for: lockedItem.id))
+            #expect(!reloaded.isPinned)
         }
 
-        @Test("reordering a collection chip by drop updates sortOrder with Undo")
+        @Test("reordering a collection chip by drop fetches fresh collections and updates sortOrder with Undo")
         func whenCollectionChipIsReorderedByDrop_thenSortOrderUpdates() async throws {
             let library = try await MobileTestLibrary()
             let first = try #require(library.state.addCollection(named: "First", existing: []))
             let second = try #require(library.state.addCollection(named: "Second", existing: [first]))
             let third = try #require(library.state.addCollection(named: "Third", existing: [first, second]))
 
-            library.state.reorderCollection(
-                third.id, relativeTo: first.id, side: .before, among: [first, second, third]
-            )
+            library.state.reorderCollection(third.id, relativeTo: first.id, side: .before)
             let ordered = [first, second, third]
                 .sorted { $0.sortOrder < $1.sortOrder }
                 .map(\.id)

@@ -51,5 +51,19 @@ struct KeyboardSearchMetricsTests {
             KeyboardLayout.totalHeight(size: .medium, isRegular: false, isLandscape: false, isSearching: true)
                 == KeyboardSearchMetrics.totalHeight(size: .medium, isRegular: false, isLandscape: false)
         )
+        #expect(small <= 330)
+    }
+
+    @Test("CardMetrics uses compact search insets only at or below 74 pt, leaving regular shelf cards untouched")
+    func whenCardMetricsMeasuresCompactCards_thenBodyHeightMatchesTightenedInsets() {
+        let searchCard = CardMetrics(width: 144, height: 68, typeSize: .large)
+        let shelfCard = CardMetrics(width: 144, height: 79, typeSize: .large)
+        #expect(searchCard.isSearchCompact)
+        #expect(searchCard.verticalInset == 6)
+        #expect(searchCard.effectiveFootGap == 2)
+        #expect(searchCard.effectiveTitleGap == 1)
+        #expect(searchCard.bodyHeight(hasTitle: true) > 16)
+        #expect(!shelfCard.isSearchCompact)
+        #expect(shelfCard.verticalInset == CardMetrics.compactInset)
     }
 }

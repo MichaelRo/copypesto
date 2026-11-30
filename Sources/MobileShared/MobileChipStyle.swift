@@ -20,7 +20,8 @@ struct MobileChipStyle: ButtonStyle {
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        let color = tint ?? accent
+        let activeColor = tint ?? accent
+        let fillColor = isActive ? activeColor : accent
         let fill = isActive ? 0.25 : configuration.isPressed ? 0.18 : 0.10
         let label = configuration.label
             .font(.subheadline.weight(.medium))
@@ -30,11 +31,11 @@ struct MobileChipStyle: ButtonStyle {
             if usesGlass, !reduceTransparency {
                 label
                     .background(
-                        isActive ? AnyShapeStyle(color.opacity(0.24)) : AnyShapeStyle(.clear),
+                        isActive ? AnyShapeStyle(activeColor.opacity(0.24)) : AnyShapeStyle(.clear),
                         in: .capsule
                     )
                     .overlay(Capsule().strokeBorder(
-                        color.opacity(isActive ? 0.55 : contrast == .increased ? 0.45 : 0),
+                        activeColor.opacity(isActive ? 0.55 : contrast == .increased ? 0.45 : 0),
                         lineWidth: 0.75
                     ))
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -45,9 +46,9 @@ struct MobileChipStyle: ButtonStyle {
                             Capsule().fill(Color.opaqueSurface)
                         }
                     }
-                    .background(Capsule().fill(color.opacity(fill)))
+                    .background(Capsule().fill(fillColor.opacity(fill)))
                     .overlay(Capsule().strokeBorder(
-                        color.opacity(isActive ? 0.5 : contrast == .increased ? 0.45 : 0),
+                        activeColor.opacity(isActive ? 0.5 : contrast == .increased ? 0.45 : 0),
                         lineWidth: 0.5
                     ))
             }

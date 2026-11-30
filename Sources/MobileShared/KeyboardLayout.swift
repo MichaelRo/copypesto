@@ -32,7 +32,7 @@ enum KeyboardLayout {
     }
 
     static func nativeHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
-        if isRegular { return 256 }
+        if isRegular { return 312 }
         return isLandscape ? 175 : 260
     }
 

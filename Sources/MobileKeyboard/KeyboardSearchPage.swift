@@ -14,8 +14,10 @@ struct KeyboardSearchPage: View {
 
     @State private var showsDigits = false
     @State private var layoutIndex = 0
+    @State private var isSpacePressed = false
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -104,7 +106,10 @@ struct KeyboardSearchPage: View {
         .font(isRegular ? .title3 : .body)
         .padding(.horizontal, 12)
         .frame(height: KeyboardSearchMetrics.fieldHeight(isRegular: isRegular, isLandscape: isLandscape))
-        .background(KeyboardChrome.fieldFill(dark: colorScheme == .dark), in: Capsule())
+        .background(
+            KeyboardChrome.fieldFill(dark: colorScheme == .dark, reduceTransparency: reduceTransparency),
+            in: Capsule()
+        )
         .overlay {
             Capsule()
                 .strokeBorder(KeyboardChrome.fieldBorder(accent: accent, dark: colorScheme == .dark), lineWidth: 1)
@@ -213,14 +218,18 @@ struct KeyboardSearchPage: View {
             .background {
                 RoundedRectangle(cornerRadius: isRegular ? 7 : 5, style: .continuous)
                     .fill(KeyboardKeyStyle.fill(
-                        isAccent: false, isFunction: false, pressed: false, dark: isDark, accent: accent
+                        isAccent: false, isFunction: false, pressed: isSpacePressed, dark: isDark, accent: accent
                     ))
                     .shadow(color: KeyboardChrome.keyShadow(dark: isDark), radius: 0, x: 0, y: 1)
             }
             .contentShape(.rect)
             // A tap and a hold are told apart here; a Button would also type a space at the end of the hold.
             .onTapGesture { model.typeInSearch(" ") }
-            .onLongPressGesture(minimumDuration: 0.5) { nextLayout() }
+            .onLongPressGesture(
+                minimumDuration: 0.5,
+                perform: { nextLayout() },
+                onPressingChanged: { isSpacePressed = $0 }
+            )
             .accessibilityElement()
             .accessibilityLabel(Text("Space"))
             .accessibilityAddTraits([.isKeyboardKey, .isButton])

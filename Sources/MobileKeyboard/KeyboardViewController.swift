@@ -146,18 +146,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateHeightIfNeeded() {
-        let target = model.heightOverride(minimum: currentHeight)
-        if inputView?.allowsSelfSizing != (target != nil) {
-            inputView?.allowsSelfSizing = target != nil
+        let target = currentHeight
+        if inputView?.allowsSelfSizing != true {
+            inputView?.allowsSelfSizing = true
         }
         guard let heightConstraint else { return }
-        if let target {
-            if heightConstraint.constant != target { heightConstraint.constant = target }
-            if !heightConstraint.isActive { heightConstraint.isActive = true }
-        } else if heightConstraint.isActive {
-            heightConstraint.isActive = false
-            view.setNeedsLayout()
-        }
+        if heightConstraint.constant != target { heightConstraint.constant = target }
+        if !heightConstraint.isActive { heightConstraint.isActive = true }
     }
 
     /// Opens the set again only when the app has rewritten it since, so moving between text fields does not decrypt

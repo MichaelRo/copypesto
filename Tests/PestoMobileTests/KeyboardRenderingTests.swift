@@ -40,14 +40,32 @@ struct KeyboardRenderingTests {
         )
     }
 
-    @Test("Every keyboard size including System requests its target height directly")
-    func whenHeightIsRequested_thenTargetHeightIsReturned() {
-        let model = KeyboardModel()
-        model.keyboardSize = .system
-        #expect(model.usesCustomHeight)
-        #expect(model.heightOverride(minimum: 260) == 260)
-        model.keyboardSize = .large
-        #expect(model.heightOverride(minimum: 322) == 322)
+    @Test("Every size and geometry gives its shelf enough height without clipping cards")
+    func whenAnySizeIsMeasured_thenTotalHeightFitsChromeAndShelf() {
+        for size in KeyboardSize.allCases {
+            for (isRegular, isLandscape) in [(false, false), (false, true), (true, false), (true, true)] {
+                let total = KeyboardLayout.totalHeight(
+                    size: size, isRegular: isRegular, isLandscape: isLandscape, isSearching: false
+                )
+                let needed = 96 + KeyboardLayout.shelfHeight(size: size, isRegular: isRegular, isLandscape: isLandscape)
+                #expect(total >= needed)
+            }
+        }
+    }
+
+    @Test("KeyboardChrome returns opaque fills when Reduce Transparency is enabled")
+    func whenReduceTransparencyIsOn_thenKeyboardChromeIsOpaque() {
+        let ground = Color(red: 0.12, green: 0.14, blue: 0.13)
+        #expect(KeyboardChrome.backdrop(surface: ground, dark: true, reduceTransparency: true) == ground)
+        #expect(KeyboardChrome.backdrop(surface: ground, dark: true, reduceTransparency: false) != ground)
+        #expect(
+            KeyboardChrome.fieldFill(dark: true, reduceTransparency: true)
+                != KeyboardChrome.fieldFill(dark: true, reduceTransparency: false)
+        )
+        #expect(
+            KeyboardChrome.fieldFill(dark: false, reduceTransparency: true)
+                != KeyboardChrome.fieldFill(dark: false, reduceTransparency: false)
+        )
     }
 
     private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

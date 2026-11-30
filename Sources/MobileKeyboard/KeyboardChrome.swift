@@ -10,8 +10,11 @@ enum KeyboardChrome {
         return surface.opacity(dark ? 0.34 : 0.42)
     }
 
-    static func fieldFill(dark: Bool) -> Color {
-        dark ? Color.white.opacity(0.18) : Color.white.opacity(0.88)
+    static func fieldFill(dark: Bool, reduceTransparency: Bool) -> Color {
+        if reduceTransparency {
+            return Color(uiColor: dark ? .secondarySystemBackground : .systemBackground)
+        }
+        return dark ? Color.white.opacity(0.18) : Color.white.opacity(0.88)
     }
 
     static func fieldBorder(accent: Color, dark: Bool) -> Color {

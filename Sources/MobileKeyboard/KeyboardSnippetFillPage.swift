@@ -23,6 +23,7 @@ struct KeyboardSnippetFillPage: View {
     @State private var layoutIndex = 0
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var layouts: [SearchKeyboardLayout] {
         KeyboardLetters.resolvedLayouts()
@@ -117,7 +118,10 @@ struct KeyboardSnippetFillPage: View {
             Text(formattedAnswer(answer))
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                 .padding(.horizontal, 9)
-                .background(KeyboardChrome.fieldFill(dark: colorScheme == .dark), in: RoundedRectangle(cornerRadius: 8))
+                .background(
+                    KeyboardChrome.fieldFill(dark: colorScheme == .dark, reduceTransparency: reduceTransparency),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
                 .overlay {
                     RoundedRectangle(cornerRadius: 8)
                         .strokeBorder(KeyboardChrome.fieldBorder(accent: accent, dark: colorScheme == .dark))

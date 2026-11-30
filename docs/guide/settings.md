@@ -147,6 +147,9 @@ The pane runs in that order: **Your snippets**, **Starters**, **From your clips*
 - **Suggestion statistics:** how many suggestions the shelf has shown and how you answered them, counted on this Mac from the list it already keeps. *Copy Summary* copies plain numbers you can paste into an issue; nothing is sent anywhere.
 
 ## Data
+
+On iPhone and iPad, *Export History (JSON)…* asks for device authentication each time when the History Lock is on.
+The export leaves out clips in collections locked on this device.
 ![The Data pane: where your clips are, backup, import from another app, export, and Clear Everything.](../images/settings-data.png)
 
 Three tiles at the top: how many clips, how much disk they take and the oldest clip. Under them, *Your clips stay on this Mac.* and one chip saying what the backup is doing.

@@ -224,7 +224,12 @@ struct DataSettings: View {
                 return flash(.exportHistory, "Not exported.")
             }
             do {
-                let data = try await HistoryExporter(modelContainer: container).export()
+                let lockedCollections = LockedCollections.current()
+                let data = try await HistoryExporter(modelContainer: container)
+                    .export(lockedCollections: lockedCollections)
+                guard LockedCollections.current() == lockedCollections else {
+                    return flash(.exportHistory, "Not exported.")
+                }
                 save(data, as: "pesto-history.json", flashing: .exportHistory)
             } catch {
                 flash(.exportHistory, "Couldn’t export the history. Try another folder.")

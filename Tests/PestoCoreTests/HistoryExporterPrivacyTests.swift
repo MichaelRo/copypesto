@@ -32,12 +32,31 @@ struct HistoryExporterPrivacyTests {
         try await ingest(cardNumber, into: container)
         try await ingest("just a note", into: container)
 
-        let data = try await HistoryExporter(modelContainer: container).export()
+        let data = try await HistoryExporter(modelContainer: container).export(lockedCollections: [])
         let json = String(bytes: data, encoding: .utf8) ?? ""
 
         #expect(!json.contains(cardNumber))
         #expect(!json.contains("4242424242424242"))
         #expect(json.contains("just a note"))
+    }
+
+    @Test("History JSON leaves out clips in a device-locked collection")
+    func whenCollectionIsLocked_thenHistoryJSONOmitsItsClips() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        try await ingest("ordinary note", into: container)
+        try await ingest("private collection note", into: container)
+        let lockedID = UUID()
+        let context = ModelContext(container)
+        let rows = try context.fetch(FetchDescriptor<ClipboardItem>())
+        let privateClip = try #require(rows.first { $0.displayPreviewText == "private collection note" })
+        privateClip.collectionID = lockedID
+        try context.saveOrRollback()
+
+        let data = try await HistoryExporter(modelContainer: container).export(lockedCollections: [lockedID])
+        let json = try #require(String(bytes: data, encoding: .utf8))
+        #expect(json.contains("ordinary note"))
+        #expect(!json.contains("private collection note"))
+        #expect(!json.contains(privateClip.id.uuidString))
     }
 
     @Test("importing a card number restores its sensitivity so it stays masked")
@@ -120,7 +139,10 @@ struct HistoryExporterPrivacyTests {
         clip(.file, preview: "/Users/someone/Documents/Tax 2025.pdf", in: context)
         try context.save()
 
-        let json = try await String(bytes: HistoryExporter(modelContainer: container).export(), encoding: .utf8) ?? ""
+        let json = try await String(
+            bytes: HistoryExporter(modelContainer: container).export(lockedCollections: []),
+            encoding: .utf8
+        ) ?? ""
 
         for kept in ["a note", "let x = 1", "example.com", "#336699"] {
             #expect(json.contains(kept), "\(kept)")

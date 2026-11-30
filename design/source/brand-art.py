@@ -194,8 +194,37 @@ MOBILE_ART = {
                     f'<rect x="254" y="90" width="44" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>'
                     f'<rect x="254" y="100" width="32" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>' + slot(254, 118, 44, 56)),
     "SyncBasil": SV(basil_icon(140, 104, 80)),
-    "LibraryBasil": ('<svg viewBox="0 0 80 80" width="80" height="80" xmlns="http://www.w3.org/2000/svg">'
-                     + basil_icon(0, 0, 80) + '</svg>'),
+    "PestoWordmark": (
+        '<svg viewBox="0 0 91 32" width="91" height="32" xmlns="http://www.w3.org/2000/svg">'
+        '<g fill="#000000" fill-rule="evenodd">'
+        '<path d="M3.5,8.0 C4.5,8.0 5.3,8.6 5.4,9.5 C6.9,8.2 8.9,7.6 11.1,7.6 C15.9,7.6 19.3,11.1 19.3,16.0 '
+        'C19.3,20.9 15.9,24.4 11.1,24.4 C8.9,24.4 6.9,23.6 5.6,22.2 V28.6 C5.6,29.7 4.7,30.5 3.6,30.5 '
+        'C2.5,30.5 1.7,29.7 1.7,28.6 V9.8 C1.7,8.7 2.5,8.0 3.5,8.0 Z '
+        'M10.7,11.0 C7.8,11.0 5.6,13.1 5.6,16.0 C5.6,18.9 7.8,21.0 10.7,21.0 '
+        'C13.6,21.0 15.5,18.9 15.5,16.0 C15.5,13.1 13.6,11.0 10.7,11.0 Z"/>'
+        '<path d="M29.8,7.6 C34.6,7.6 37.8,10.9 37.8,15.5 C37.8,16.6 37.2,17.2 36.0,17.2 H25.5 '
+        'C25.9,19.6 27.8,21.1 30.4,21.1 C32.2,21.1 33.4,20.5 34.5,19.6 C35.2,19.0 36.2,19.0 36.9,19.7 '
+        'C37.6,20.4 37.5,21.4 36.7,22.1 C35.0,23.6 32.8,24.4 30.2,24.4 C25.2,24.4 21.6,21.0 21.6,16.0 '
+        'C21.6,11.1 25.0,7.6 29.8,7.6 Z '
+        'M29.8,10.7 C27.5,10.7 25.9,12.2 25.5,14.4 H34.0 C33.8,12.1 32.2,10.7 29.8,10.7 Z"/>'
+        '<path d="M47.4,7.6 C50.3,7.6 52.6,8.6 53.9,10.1 C54.5,10.8 54.4,11.8 53.7,12.4 '
+        'C53.0,13.0 52.0,12.9 51.3,12.2 C50.4,11.2 49.1,10.7 47.4,10.7 C45.6,10.7 44.4,11.4 44.4,12.4 '
+        'C44.4,13.4 45.4,13.9 47.8,14.4 L49.3,14.7 C53.0,15.4 54.8,17.0 54.8,19.5 '
+        'C54.8,22.5 52.0,24.4 47.8,24.4 C44.5,24.4 41.9,23.2 40.5,21.5 C39.9,20.8 40.0,19.8 40.7,19.2 '
+        'C41.4,18.6 42.4,18.7 43.1,19.5 C44.1,20.7 45.7,21.3 47.8,21.3 C49.9,21.3 51.1,20.6 51.1,19.5 '
+        'C51.1,18.5 50.1,18.0 47.8,17.5 L46.2,17.2 C42.6,16.5 40.8,14.9 40.8,12.5 '
+        'C40.8,9.6 43.4,7.6 47.4,7.6 Z"/>'
+        '<path d="M62.3,3.6 C63.4,3.6 64.2,4.4 64.2,5.5 V8.2 H67.3 C68.3,8.2 69.0,8.9 69.0,9.8 '
+        'C69.0,10.7 68.3,11.4 67.3,11.4 H64.2 V18.7 C64.2,20.3 65.0,21.0 66.6,21.0 '
+        'C67.0,21.0 67.4,21.0 67.8,20.9 C68.7,20.7 69.5,21.3 69.6,22.2 C69.7,23.1 69.1,23.9 68.1,24.1 '
+        'C67.4,24.3 66.7,24.4 66.0,24.4 C62.3,24.4 60.4,22.6 60.4,19.0 V11.4 H58.3 '
+        'C57.3,11.4 56.6,10.7 56.6,9.8 C56.6,8.9 57.3,8.2 58.3,8.2 H60.4 V5.5 C60.4,4.4 61.2,3.6 62.3,3.6 Z"/>'
+        '<path d="M80.1,7.6 C85.1,7.6 88.8,11.1 88.8,16.0 C88.8,20.9 85.1,24.4 80.1,24.4 '
+        'C75.1,24.4 71.4,20.9 71.4,16.0 C71.4,11.1 75.1,7.6 80.1,7.6 Z '
+        'M80.1,11.0 C77.1,11.0 75.2,13.1 75.2,16.0 C75.2,18.9 77.1,21.0 80.1,21.0 '
+        'C83.1,21.0 85.0,18.9 85.0,16.0 C85.0,13.1 83.1,11.0 80.1,11.0 Z"/>'
+        '</g></svg>'
+    ),
     "SyncCard": SV(cardshape(56, 118, 44, 56) + f'<rect x="64" y="127" width="18" height="5" rx="2.5" fill="{C["basil"]}" opacity="0.9"/>'
                    + f'<rect x="64" y="139" width="28" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'
                    + f'<rect x="64" y="148" width="22" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'),
@@ -223,8 +252,15 @@ def write(path, text):
         handle.write(text)
 
 
-def imageset(root, name, filename, vector):
-    props = {"preserves-vector-representation": True} if vector else {}
+MOBILE_TEMPLATE_ART = {"PestoWordmark"}
+
+
+def imageset(root, name, filename, vector, template=False):
+    props = {}
+    if vector:
+        props["preserves-vector-representation"] = True
+    if template:
+        props["template-rendering-intent"] = "template"
     contents = {"images": [{"filename": filename, "idiom": "universal"}], "info": {"author": "xcode", "version": 1}}
     if props:
         contents["properties"] = props
@@ -239,7 +275,7 @@ def main():
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Sources", "Mobile", "Resources", "Assets.xcassets")
         write(os.path.join(root, "Contents.json"), json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2) + "\n")
         for name, art in MOBILE_ART.items():
-            write(imageset(root, name, name + ".svg", True), art)
+            write(imageset(root, name, name + ".svg", True, template=name in MOBILE_TEMPLATE_ART), art)
     elif sys.argv[1] == "--catalog":
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Sources", "Resources", "Assets.xcassets")
         for name in ICONS:

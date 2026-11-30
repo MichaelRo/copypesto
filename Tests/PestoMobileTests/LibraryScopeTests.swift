@@ -67,4 +67,15 @@ struct LibraryScopeTests {
     func whenListingKinds_thenEveryKindIsThere() {
         #expect(Set(LibraryScope.filteredKinds) == Set(ClipboardType.allCases))
     }
+
+    @Test("All shows the wordmark and Pinned or a collection shows its title")
+    func whenScopeChanges_thenLibraryTitleFollows() {
+        let board = Pinboard(name: "Recipes", symbolName: "leaf", colorHex: "#2F7A49", sortOrder: 0)
+        #expect(LibraryTitle.showsWordmark(for: .all))
+        #expect(!LibraryTitle.showsWordmark(for: .pinned))
+        #expect(!LibraryTitle.showsWordmark(for: .collection(board.id)))
+        #expect(LibraryTitle.text(for: .all, collections: [board]) == "Pesto")
+        #expect(LibraryTitle.text(for: .pinned, collections: [board]) == "Pinned")
+        #expect(LibraryTitle.text(for: .collection(board.id), collections: [board]) == "Recipes")
+    }
 }

@@ -7,6 +7,7 @@ enum MobileAccessibilityID {
     static let chipRow = "chip-row"
     static let sidebar = "library-sidebar"
     static let settingsButton = "settings-button"
+    static let libraryTitle = "library-title"
     static let clipDetail = "clip-detail"
     static let clipDetailBody = "clip-detail-body"
     static let copyButton = "clip-copy"

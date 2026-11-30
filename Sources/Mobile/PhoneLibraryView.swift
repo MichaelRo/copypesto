@@ -20,7 +20,7 @@ struct PhoneLibraryView: View {
         ZStack {
             NavigationStack {
                 LibraryGrid(store: store, showsChipRow: true)
-                    .navigationTitle(LibraryTitle.text(for: library.filter.scope, collections: collections))
+                    .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { LibraryToolbar(showsSettings: true) }
             }

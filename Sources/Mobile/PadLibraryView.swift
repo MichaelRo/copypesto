@@ -24,7 +24,7 @@ struct PadLibraryView: View {
                     ),
                     showsScopeChips: LibraryChrome.showsChipRow(isRegular: true, columns: library.columns)
                 )
-                .navigationTitle(LibraryTitle.text(for: library.filter.scope, collections: collections))
+                .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { LibraryToolbar(showsSettings: library.columns == .detailOnly) }
                 .searchable(

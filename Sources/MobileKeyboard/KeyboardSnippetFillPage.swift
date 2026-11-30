@@ -114,8 +114,7 @@ struct KeyboardSnippetFillPage: View {
         switch field.kind {
         case .text:
             let answer = input.searchQuery?.text ?? ""
-            let caret = Text(verbatim: "▏").foregroundColor(accent)
-            Text("\(Text(verbatim: answer))\(caret)")
+            Text(formattedAnswer(answer))
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                 .padding(.horizontal, 9)
                 .background(surface, in: RoundedRectangle(cornerRadius: 8))
@@ -145,6 +144,12 @@ struct KeyboardSnippetFillPage: View {
                 set: { if $0 { fills.included.insert(field.id) } else { fills.included.remove(field.id) } }
             ))
         }
+    }
+
+    private func formattedAnswer(_ answer: String) -> AttributedString {
+        var caret = AttributedString("▏")
+        caret.foregroundColor = accent
+        return AttributedString(answer) + caret
     }
 
     private func move(from field: SnippetField, by offset: Int) {

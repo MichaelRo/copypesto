@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "New Line": {
+      "extractionState": "manual"
+    },
+    "Change Keyboard Language": {
+      "extractionState": "manual"
+    },
     "System": {
       "extractionState": "manual",
       "localizations": {

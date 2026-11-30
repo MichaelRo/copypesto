@@ -77,6 +77,21 @@ extension MobilePasteboardGlobals {
             #expect(second.collectionOrder == nil)
         }
 
+        @Test("An explicit note in All keeps its own clip when a collection contains the same words")
+        func whenCreatingAnUnfiledNote_thenAnIdenticalFiledClipStaysPut() async throws {
+            let fixture = try await MobileTestLibrary()
+            let board = try #require(fixture.state.addCollection(named: "Trip", existing: []))
+            let existing = try await fixture.add("the same words")
+            fixture.state.moveToCollection(existing, collectionID: board.id)
+
+            let note = ClipCapture.text("the same words")?.with(captureMethod: .note)
+            #expect(await fixture.state.add(note, keepsSameText: true))
+            try await fixture.refreshed()
+            #expect(fixture.store.items.count == 2)
+            #expect(fixture.store.item(for: existing.id)?.collectionID == board.id)
+            #expect(fixture.store.items.contains { $0.id != existing.id && $0.collectionID == nil })
+        }
+
         @Test("a picture added from iOS is judged after it is saved, and then its row is no longer covered")
         func whenAPictureIsAdded_thenItIsUncoveredOnceJudged() async throws {
             let library = try await MobileTestLibrary()

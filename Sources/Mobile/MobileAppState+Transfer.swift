@@ -75,13 +75,26 @@ extension MobileAppState {
     }
 
     func exportHistoryJSON() async -> URL? {
-        guard !isHistoryLockedNow(), let container = historyContainer else { return nil }
+        guard !isHistoryLockedNow(), let container = historyContainer, !Task.isCancelled else { return nil }
+        let requiresAuthentication = historyLock.isEnabled
+        if requiresAuthentication {
+            let reason = String(localized: "Export your clipboard history")
+            guard await historyLock.authenticator.authenticate(reason: reason) else { return nil }
+        }
+        let lockedCollections = LockedCollections.current()
+        func canShareExport() -> Bool {
+            !Task.isCancelled && !isHistoryLockedNow() && historyContainer === container
+                && (!historyLock.isEnabled || requiresAuthentication)
+                && LockedCollections.current() == lockedCollections
+        }
+
+        guard canShareExport() else { return nil }
         var exportedURL: URL?
         await reportAsync("Couldn\u{2019}t export the history.") {
-            let data = try await HistoryExporter(modelContainer: container).export()
-            guard !Task.isCancelled, !isHistoryLockedNow() else { return }
+            let data = try await HistoryExporter(modelContainer: container).export(lockedCollections: lockedCollections)
+            guard canShareExport() else { return }
             let url = try ShareFile.write(data, fileName: "pesto-history", fileExtension: "json")
-            guard !Task.isCancelled, !isHistoryLockedNow() else {
+            guard canShareExport() else {
                 ShareFile.remove(url)
                 return
             }

@@ -41,6 +41,21 @@ final class LibrarySmokeUITests: MobileUITestCase {
         capture("iphone-detail")
     }
 
+    func test_whenPinnedChipIsTappedAgain_thenAllClipsReturn() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone chip row")
+        let app = launch()
+        waitForSeededClips(in: app)
+
+        let chips = element(MobileAccessibilityID.chipRow, in: app)
+        let pinned = chips.buttons["Pinned"]
+        let all = chips.buttons["All"]
+        pinned.tap()
+        XCTAssertTrue(pinned.isSelected)
+        pinned.tap()
+        XCTAssertTrue(all.isSelected)
+        XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
+    }
+
     func test_onIPhone_darkAndLargeTextReadAsPesto() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
         let dark = launch(environment: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])

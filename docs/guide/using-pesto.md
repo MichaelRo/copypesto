@@ -139,6 +139,10 @@ before the first clip. If a token is misspelled or has no label it pastes as typ
 Pesto starts a field with what you typed last time. That is kept with the snippet, encrypted like its text, and turned off
 (and erased) with *Settings → Snippets → Remember fill-in values*. A value that looks like a secret is never kept.
 
+The iPhone and iPad keyboard has a search field for your clips. When a snippet asks for answers, use **Back** and
+**Next** to review them, then tap **Insert**. Use the Pesto keyboard to place the cursor inside an inserted snippet.
+AutoFill inserts the expanded text and iOS places the cursor.
+
 **Snippets from your own clips.** When you have copied three or more clips that differ only in a few words (a name, an
 order number) on at least two days, and you paste one from the shelf, Pesto offers *Make Snippet…*: the editor opens
 with the shared text and a field where they differ. *Suggest Names* asks Apple's on-device model for better field names

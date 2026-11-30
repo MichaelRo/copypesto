@@ -10,6 +10,15 @@ struct CardDragSource: ViewModifier {
     func body(content: Content) -> some View {
         if card.concealment.allowsDrag {
             content.onDrag {
+                let state = card.appState
+                let stored = AppDefaults.store.value(for: Setting.lockedCollections)
+                let lock = state.secretReveal.collectionLock(locked: stored)
+                let collectionID = card.item.collectionID
+                guard !state.isHistoryLockedNow(), card.concealment.allowsDrag,
+                      lock.admits(collectionID: collectionID, in: collectionID) else { return NSItemProvider() }
+                if let collectionID, lock.isLocked(collectionID) {
+                    return ClipDrag.provider(for: nil, clipID: card.item.id)
+                }
                 guard let clip = ClipContent.of(card.item) else { return NSItemProvider() }
                 return ClipDrag.provider(for: clip, clipID: card.item.id)
             }

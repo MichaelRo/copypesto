@@ -99,6 +99,14 @@ enum MobileSeed {
             if let item = try context.fetch(descriptor).first {
                 state.moveToCollection(item, collectionID: board.id)
             }
+            if ProcessInfo.processInfo.environment["PESTO_UITEST_REORDER_COLLECTION"] == "1" {
+                let secondID = pinnedID
+                if let item = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                    $0.id == secondID
+                })).first {
+                    state.moveToCollection(item, collectionID: board.id)
+                }
+            }
         } catch {
             logger.error("The seed clip was not filed: \(error.localizedDescription, privacy: .public)")
         }

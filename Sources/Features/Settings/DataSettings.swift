@@ -218,19 +218,27 @@ struct DataSettings: View {
     }
 
     private func exportHistory() {
+        guard let destination = chooseJSONExportDestination() else { return }
         let container = modelContext.container
         Task {
-            guard await ProtectedAction.permitted(reason: "Export your clipboard history") else {
+            guard !appState.isHistoryLockedNow(),
+                  await ProtectedAction.permitted(reason: "Export your clipboard history") else
+            {
                 return flash(.exportHistory, "Not exported.")
             }
             do {
+                guard !Task.isCancelled, !appState.isHistoryLockedNow(), appState.historyContainer === container else {
+                    return flash(.exportHistory, "Not exported.")
+                }
                 let lockedCollections = LockedCollections.current()
                 let data = try await HistoryExporter(modelContainer: container)
                     .export(lockedCollections: lockedCollections)
-                guard LockedCollections.current() == lockedCollections else {
+                guard !Task.isCancelled, !appState.isHistoryLockedNow(),
+                      appState.historyContainer === container, LockedCollections.current() == lockedCollections else
+                {
                     return flash(.exportHistory, "Not exported.")
                 }
-                save(data, as: "pesto-history.json", flashing: .exportHistory)
+                save(data, to: destination, flashing: .exportHistory)
             } catch {
                 flash(.exportHistory, "Couldn’t export the history. Try another folder.")
             }
@@ -402,24 +410,29 @@ struct DataSettings: View {
         }
     }
 
-    private func save(_ data: Data, as name: String, flashing action: Action) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = name
+    private func chooseJSONFile() -> URL? {
+        let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        panel.allowsMultipleSelection = false
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+private extension DataSettings {
+    func chooseJSONExportDestination() -> URL? {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "pesto-history.json"
+        panel.allowedContentTypes = [.json]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func save(_ data: Data, to url: URL, flashing action: Action) {
         do {
             try PrivateFile.write(data, to: url)
             flash(action, "Saved.")
         } catch {
             flash(action, "Couldn’t save the file. Choose another folder.")
         }
-    }
-
-    private func chooseJSONFile() -> URL? {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = false
-        return panel.runModal() == .OK ? panel.url : nil
     }
 }
 

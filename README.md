@@ -99,7 +99,8 @@ The full list of what is stored and sent, including what encryption does *not* p
   passphrase or a recovery key you can show again later. The *Back up this Mac* switch is off until you turn it on, and
   per Mac. Restoring on another Mac is a manual step that counts what it would add before you confirm it. On iPhone and
   iPad, *Back Up Now…* saves the same kind of file through Files, and *Restore from Backup…* opens one from any device.
-  Pesto has no server that receives the file.
+  Pesto has no server that receives the file. Exporting text history as JSON on iPhone or iPad asks for fresh device
+  authentication when the History Lock is on.
 - **Sync between your Macs.** *Sync with my other Macs* is off until you turn it on, and per Mac. Each Mac writes its
   own encrypted files into a folder in iCloud Drive and merges the others', with a key separate from the one that
   protects your history, no list of Macs to manage, *Reset Sync* if one is lost, and secrets staying on the Mac that
@@ -108,6 +109,7 @@ The full list of what is stored and sent, including what encryption does *not* p
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
 - **Lock Screen widgets on iPhone and iPad** respect iOS privacy settings for clip previews.
+- **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
 - **Paste As and Copy As.** 37 transforms (case, lines, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
   lists and tables from a web page or a document).

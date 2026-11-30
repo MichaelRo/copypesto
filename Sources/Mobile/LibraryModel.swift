@@ -50,6 +50,7 @@ final class LibraryModel {
     var settingsDestination: SettingsDestination?
     var showsQuickInsertSetup = false
     var isComposing = false
+    var noteSavesToAll = false
     var snippetEditor: SnippetEditorTarget?
     var pendingSnippetAfterComposing: SnippetEditorTarget?
     var picksSyncFolder = false
@@ -226,6 +227,7 @@ final class LibraryModel {
         scrollAnchor = nil
         showsSettings = false
         isComposing = false
+        noteSavesToAll = false
         pendingSnippetAfterComposing = nil
         picksSyncFolder = false
         isNamingCollection = false

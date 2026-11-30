@@ -8,6 +8,8 @@ struct CardMenu: View {
     var body: some View {
         let item = card.item
         let concealment = card.concealment
+        Button("Delete", systemImage: "trash", role: .destructive) { card.delete() }
+
         // Group 1: primary clip actions
         Button("Copy", systemImage: "doc.on.doc") { card.copy() }
         if Self.canPreview(item: item, isConcealed: concealment.isConcealed) {
@@ -109,9 +111,6 @@ struct CardMenu: View {
                 card.appState.toggleSensitive(item)
             }
         }
-
-        Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) { card.delete() }
     }
 
     static func canPreview(item: ClipboardItem, isConcealed: Bool) -> Bool {

@@ -141,6 +141,34 @@ struct LibraryFilterTests {
         #expect(filter.kind == .color)
     }
 
+    @Test("Choosing the current scope returns to All and keeps active search filters")
+    func whenCurrentScopeIsChosen_thenOnlyTheScopeClears() {
+        var filter = LibraryFilter(scope: .collection(trip), kind: .text, dateFilter: .today)
+        filter.choose(.collection(trip))
+        #expect(filter.scope == .all)
+        #expect(filter.kind == .text)
+        #expect(filter.dateFilter == .today)
+
+        filter.choose(.pinned)
+        filter.choose(.pinned)
+        filter.choose(.all)
+        #expect(filter.scope == .all)
+    }
+
+    @Test("Choosing an active When or From chip clears only that filter")
+    func whenWhenAndFromAreChosen_thenTheyClearIndependently() {
+        var filter = LibraryFilter(scope: .collection(trip), kind: .text, dateFilter: .today, sourceBundleID: "notes")
+        filter.choose(.when)
+        #expect(filter.dateFilter == .all)
+        #expect(filter.sourceBundleID == "notes")
+        filter.chooseDate(.week)
+        filter.choose(.from)
+        #expect(filter.sourceBundleID == nil)
+        #expect(filter.dateFilter == .week)
+        #expect(filter.scope == .collection(trip))
+        #expect(filter.kind == .text)
+    }
+
     @Test("ending a search drops the kind but keeps the scope")
     func whenSearchEnds_thenKindClears() {
         var filter = LibraryFilter(scope: .pinned, kind: .code)

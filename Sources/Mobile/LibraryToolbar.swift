@@ -24,9 +24,17 @@ struct LibraryToolbar: ToolbarContent {
     var body: some ToolbarContent {
         if library.filter.scope == .all, !library.isSearching {
             ToolbarItem(placement: .principal) {
-                Text("Pesto")
-                    .font(.title2.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    Image("LibraryBasil")
+                        .resizable()
+                        .frame(width: 22, height: 22)
+                        .accessibilityHidden(true)
+                    Text("Pesto")
+                        .font(.headline.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
         }
         if showsSettings {
@@ -66,8 +74,9 @@ struct LibraryToolbar: ToolbarContent {
                             )
                         }
                     }
-                    .labelStyle(.titleAndIcon)
-                    .buttonBorderShape(.capsule)
+                    .labelStyle(.iconOnly)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel(Text("Paste"))
                     .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
                 }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -85,7 +94,10 @@ struct LibraryToolbar: ToolbarContent {
                 }
                 .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
                 .contextMenu {
-                    Button("New Note", systemImage: "note.text") { library.isComposing = true }
+                    Button("New Note", systemImage: "note.text") {
+                        library.noteSavesToAll = createsSnippet
+                        library.isComposing = true
+                    }
                     Button("New Snippet", systemImage: "curlybraces") { library.beginNewSnippet() }
                 }
             }

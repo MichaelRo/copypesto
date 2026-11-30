@@ -40,7 +40,7 @@ struct SettingsView: View {
     @State private var isAutoFillEnabled = false
     @State private var isKeyboardAdded = false
     @State private var exportedShare: ClipShare?
-    @State private var isExportingHistory = false
+    @State private var historyExportTask: Task<Void, Never>?
     @State private var activeImport: ImportKind?
 
     private enum ImportKind {
@@ -242,6 +242,7 @@ struct SettingsView: View {
             ShareSheet(items: share.items, files: share.files).presentationDetents([.medium, .large])
         }
         .onDisappear {
+            historyExportTask?.cancel()
             exportedShare?.files.forEach(ShareFile.remove)
         }
         .fileImporter(
@@ -416,16 +417,18 @@ private extension SettingsView {
             }
             .accessibilityIdentifier(MobileAccessibilityID.importCollectionButton)
             Button("Export History (JSON)\u{2026}") {
-                guard !isExportingHistory else { return }
-                isExportingHistory = true
-                Task {
-                    defer { isExportingHistory = false }
-                    if let url = await appState.exportHistoryJSON() {
-                        exportedShare = ClipShare(file: url)
+                guard historyExportTask == nil else { return }
+                historyExportTask = Task {
+                    defer { historyExportTask = nil }
+                    guard let url = await appState.exportHistoryJSON() else { return }
+                    guard !Task.isCancelled else {
+                        ShareFile.remove(url)
+                        return
                     }
+                    exportedShare = ClipShare(file: url)
                 }
             }
-            .disabled(isExportingHistory)
+            .disabled(historyExportTask != nil)
             .accessibilityIdentifier(MobileAccessibilityID.exportHistoryButton)
             Button("Import History (JSON)\u{2026}") {
                 activeImport = .history

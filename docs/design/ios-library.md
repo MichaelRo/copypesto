@@ -4,12 +4,10 @@ Approved on 2026-11-14 after two design consults; built in `Sources/Mobile` (ADR
 and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
 
 ## The page
-- **Compact width** (an iPhone, an iPad window that is narrow): one `NavigationStack`, no tab bar. Inline title "Pesto"
-  (or Pinned, or the collection's name); Settings (gear, a leading slide-in drawer) on the leading side; New Note in its glass circle and, on its own, the
-  system Paste button as a filled accent capsule on the trailing side (in one glass group with New Note its square
-  background stuck out; `PasteButton` takes no glass style). Under the bar a chip row, then the grid. Search is `.searchable` on the stack: iOS 26 puts
-  it in the bottom toolbar on iPhone (seen in the UI tests' hierarchy: the field sits above the keyboard with a close
-  button beside it).
+- **Compact width** (an iPhone, an iPad window that is narrow) uses one stack. The All view shows the Basil mark and
+  Pesto wordmark. Other scopes show Pinned or the collection name. Settings is on the leading side and the trailing
+  controls include the icon-only system Paste button. The chip row sits above the grid. iOS puts the search field
+  in the bottom toolbar on iPhone.
 - **Regular width** (`PadLibraryView`): a two-column `NavigationSplitView`. The sidebar lists All Clips, Pinned and the
   collections with New Collection; Settings is in its toolbar. Search sits in the grid's top toolbar. A clip opens in a
   trailing `.inspector`, only on demand. With the sidebar hidden the grid carries the chip row and the gear

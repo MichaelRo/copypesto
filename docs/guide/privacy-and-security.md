@@ -140,6 +140,10 @@ Face ID & Passcode → Allow Access When Locked** to manage that access. When iO
 no clip-specific action.
 
 ## Exports
+
+On iPhone and iPad, *Settings → Data → Export History (JSON)…* asks for Face ID, Touch ID, or your passcode each
+time when the History Lock is on. Bulk JSON exports leave out clips in collections locked on this device.
+
 *Settings → Data → Import and export → Text history → Export…* writes a plain, **unencrypted** JSON file of your text, code, link and color clips: the first 500 characters of each, the app it came from, the time, and any title, note, tags and pin you added. Clips containing secrets are masked in it. Pictures and files are left out (a picture's text and a file's path would otherwise be in it), but keep the file as private as you would the text it holds.
 
 *Export Collection…* writes a `.pesto` file (JSON, **unencrypted**) with the whole text of each clip and its pictures, up to 4 MB a clip. A clip with a secret, a hidden copy from a password manager, a file clip (its path would name your folders) and a clip over the limit are left out, never masked into the file, and the alert after saving says how many. It also carries each clip's source app and the time it was copied, and your titles, notes and tags. The file is for whoever you give it to, so share it as you would the clips themselves. Opening a `.pesto` file asks before importing, and asks for Touch ID or your password first when the History Lock is on.

@@ -22,7 +22,7 @@ final class AskPestoTests: PestoUITestCase {
         capture("ask-pesto")
     }
 
-    func test_aSingleWord_offersNoAsk() {
+    func test_aSingleWord_offersAsk() {
         launch()
         showOverlay()
         element(AccessibilityID.searchButton).click()
@@ -31,6 +31,6 @@ final class AskPestoTests: PestoUITestCase {
         field.click()
         field.typeText("Quarterly")
 
-        XCTAssertFalse(element(AccessibilityID.askButton).exists)
+        XCTAssertTrue(element(AccessibilityID.askButton).waitUntilExists(timeout: 5))
     }
 }

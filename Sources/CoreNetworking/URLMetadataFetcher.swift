@@ -133,7 +133,7 @@ public final class URLMetadataFetcher {
     }
 
     private func throttleHostIfNeeded(_ host: String) async throws {
-        guard !host.isEmpty else { return }
+        guard !host.isEmpty, RuntimeConfiguration.current.linkPreviewStubMillis == nil else { return }
         let now = ContinuousClock.now
         if let nextAllowed = lastHostFetchTime[host], nextAllowed > now {
             let sleepTime = now.duration(to: nextAllowed)

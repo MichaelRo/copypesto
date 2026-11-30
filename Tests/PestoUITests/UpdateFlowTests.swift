@@ -57,10 +57,9 @@ final class UpdateFlowTests: PestoUITestCase {
         XCTAssertEqual(installCount(), 1, "Restart Now did not run the staged install")
     }
 
-    func test_checkForUpdatesInTheMenu_toastsThenClickingTheToastRestarts_andTheMenuOffersRestartToo() {
+    func test_checkForUpdatesInTheMenu_toastsThenClickingTheToastRestarts_andTheMenuOffersRestartToo() throws {
         launchWithFakeUpdater()
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        let statusItem = try statusItemOrSkip()
 
         statusItem.click()
         XCTAssertFalse(
@@ -90,10 +89,9 @@ final class UpdateFlowTests: PestoUITestCase {
         XCTAssertEqual(installCount(), 2, "the menu's Restart to Update did not run the staged install")
     }
 
-    func test_developmentBuild_checkForUpdatesShowsUnavailableToast() {
+    func test_developmentBuild_checkForUpdatesShowsUnavailableToast() throws {
         launch(defaults: ["hasOnboarded": "true"])
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        let statusItem = try statusItemOrSkip()
 
         statusItem.click()
         let check = statusItem.menuItems["statusCheckUpdates"]

@@ -28,32 +28,32 @@ final class SearchEditShortcutsUITests: PestoUITestCase {
         assertFieldValue(field, equals: "hello world pesto")
 
         // ⌥← moves back one word ("pesto"), ⌥⌫ deletes "world "
-        field.typeKey(.leftArrow, modifierFlags: .option)
-        field.typeKey(.delete, modifierFlags: .option)
-        XCTAssertEqual(field.value as? String, "hello pesto")
+        overlay.typeKey(.leftArrow, modifierFlags: .option)
+        overlay.typeKey(.delete, modifierFlags: .option)
+        assertFieldValue(field, equals: "hello pesto")
         XCTAssertTrue(overlay.exists, "shelf closed during ⌥← / ⌥⌫")
 
         // ⌘← moves to start, → moves one char, ← moves back
-        field.typeKey(.leftArrow, modifierFlags: .command)
-        field.typeKey(.rightArrow, modifierFlags: [])
-        field.typeKey(.leftArrow, modifierFlags: [])
+        overlay.typeKey(.leftArrow, modifierFlags: .command)
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        overlay.typeKey(.leftArrow, modifierFlags: [])
 
         // ⌘→ moves to end, ⌥→ stays at end
-        field.typeKey(.rightArrow, modifierFlags: .command)
-        field.typeKey(.rightArrow, modifierFlags: .option)
+        overlay.typeKey(.rightArrow, modifierFlags: .command)
+        overlay.typeKey(.rightArrow, modifierFlags: .option)
 
         // Select all, ⌘X cuts, ⌘V pastes back
-        field.typeKey("a", modifierFlags: .command)
-        field.typeKey("x", modifierFlags: .command)
+        overlay.typeKey("a", modifierFlags: .command)
+        overlay.typeKey("x", modifierFlags: .command)
         assertFieldValue(field, equals: "")
         XCTAssertTrue(overlay.exists, "shelf closed on ⌘X")
 
-        field.typeKey("v", modifierFlags: .command)
+        overlay.typeKey("v", modifierFlags: .command)
         assertFieldValue(field, equals: "hello pesto")
         XCTAssertTrue(overlay.exists, "shelf closed on ⌘V")
 
         // ⌘⌫ deletes to line start
-        field.typeKey(.delete, modifierFlags: .command)
+        overlay.typeKey(.delete, modifierFlags: .command)
         assertFieldValue(field, equals: "")
         XCTAssertTrue(overlay.exists, "shelf closed on ⌘⌫")
     }

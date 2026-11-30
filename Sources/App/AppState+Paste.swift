@@ -86,13 +86,20 @@ extension AppState {
     }
 
     /// Copy Result in the AI panel. An answer made from a shown secret is written protected, like a paste of it; an
-    /// ordinary one stays off the write gate so the watcher records it as a copy.
+    /// ordinary one goes through the write gate and into history directly so it never races the watcher.
     func copyAIResult(_ result: AIResult) {
         if result.isProtected {
             writeText(result.result, protected: true)
         } else {
-            AppPasteboard.general.clearContents()
-            AppPasteboard.general.setString(result.result, forType: .string)
+            writeText(result.result, protected: false)
+            guard let service = storageService else { return }
+            let capture = PasteboardCapture.text(result.result, frontmostBundleID: AppIdentity.bundleID)
+            Task { @MainActor in
+                try? await service.ingest(capture)
+                if self.historyStore?.fetchCount == 0 {
+                    self.historyStore?.refresh()
+                }
+            }
         }
     }
 

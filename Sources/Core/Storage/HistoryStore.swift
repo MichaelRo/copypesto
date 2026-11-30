@@ -23,11 +23,19 @@ public final class HistoryStore {
     private static let indexSlice = 250
 
     public private(set) var items: [ClipboardItem] = [] {
-        didSet { revision &+= 1 }
+        didSet {
+            revision &+= 1
+            structuralRevision &+= 1
+        }
     }
+
+    public private(set) var pinboards: [Pinboard] = []
 
     /// Changes whenever the history or a row of its index changes, so a view can list again only when it must.
     public private(set) var revision = 0
+    /// Changes only when clip membership, order, or non-search filter fields change, avoiding grid re-runs on
+    /// background metadata saves (`linkTitle`, `detectedLanguage`).
+    public private(set) var structuralRevision = 0
 
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let context: ModelContext
@@ -149,6 +157,7 @@ public final class HistoryStore {
         do {
             items = try context.fetch(descriptor)
             itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            refreshPinboards()
             startIndexBuild()
         } catch {
             isStale = true
@@ -173,7 +182,17 @@ public final class HistoryStore {
 
     // MARK: - Following saves
 
+    private func refreshPinboards() {
+        let descriptor = FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)])
+        if let fetched = try? context.fetch(descriptor) {
+            pinboards = fetched
+        }
+    }
+
     private func historyWasSaved(_ change: HistorySaveChange?) {
+        if change == nil || change?.touchesPinboard == true {
+            refreshPinboards()
+        }
         if let change, change.touchesNoClip { return }
         guard let change, build == nil, index != nil, change.count <= Self.incrementalLimit else {
             // Not loaded, or not told what changed: read it all again, now if someone is looking and at the next show
@@ -195,6 +214,7 @@ public final class HistoryStore {
             }
             current.apply(removing: gone)
         }
+        var filterScopeChanged = !change.deleted.isEmpty
         let changed = Array(Set(change.inserted + change.updated))
         if !changed.isEmpty {
             let descriptor = FetchDescriptor<ClipboardItem>(
@@ -205,7 +225,9 @@ public final class HistoryStore {
                 for item in fetched {
                     itemsByID[item.id] = item
                 }
-                current.apply(upserting: fetched)
+                if current.apply(upserting: fetched) {
+                    filterScopeChanged = true
+                }
             } catch {
                 Self.logger.error("History change fetch failed: \(error.localizedDescription, privacy: .public)")
                 scheduleRefresh()
@@ -213,7 +235,15 @@ public final class HistoryStore {
             }
         }
         index = current
-        items = current.rows.compactMap { itemsByID[$0.id] }
+        let next = current.rows.compactMap { itemsByID[$0.id] }
+        if next.count != items.count || !zip(next, items).allSatisfy({ $0 === $1 }) {
+            items = next
+        } else if !changed.isEmpty || !change.deleted.isEmpty {
+            revision &+= 1
+            if filterScopeChanged {
+                structuralRevision &+= 1
+            }
+        }
     }
 
     private func scheduleRefresh() {

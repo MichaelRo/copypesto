@@ -169,20 +169,35 @@ extension AppDelegate {
         switch command {
         case .showOverlay: showOverlay()
         case .checkShelfVisibility: recordShelfVisibility()
+        case .checkMenuBarIcon: recordMenuBarIconVisibility()
         case .hideOverlay: hideOverlay()
         case .showQuickMenu: presentQuickMenu(near: NSRect(x: 600, y: 500, width: 2, height: 18))
         case .togglePinnedWindow: togglePinnedWindow()
+        case .lockHistory: statusLockHistory()
+        case .deleteFocusedClip: deleteFocusedClipForUITest()
+        default: return performWindowCommand(command)
+        }
+        return true
+    }
+
+    private func performWindowCommand(_ command: UITestCommand) -> Bool {
+        switch command {
         case .openSettings: openSettingsWindow()
         case .openSettingsAtData:
             appState.pendingSettingsSection = SettingsSection.data.rawValue
             openSettingsWindow()
         case .showOnboarding: showOnboarding()
         case .openAbout: openAboutWindow()
-        case .lockHistory: statusLockHistory()
-        case .deleteFocusedClip: deleteFocusedClipForUITest()
         default: return false
         }
         return true
+    }
+
+    private func recordMenuBarIconVisibility() {
+        UITestSupport.appendCommandLog(
+            menuBarIconIsOnScreen ? UITestSupport.menuBarIconOnScreenLine : UITestSupport.menuBarIconLeftOutLine,
+            in: AppPaths.supportDirectory
+        )
     }
 
     private func recordShelfVisibility() {

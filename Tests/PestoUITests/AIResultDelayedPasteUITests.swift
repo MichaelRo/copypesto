@@ -24,7 +24,7 @@ final class AIResultDelayedPasteUITests: PestoUITestCase {
         let pasteButton = element(AccessibilityID.aiResultPasteButton)
         XCTAssertTrue(pasteButton.waitUntilExists(timeout: 15), "AIResultPanel Paste button missing")
 
-        let copyResultButton = app.buttons["Copy Result"]
+        let copyResultButton = element(AccessibilityID.aiResultCopyButton)
         XCTAssertTrue(copyResultButton.exists, "Copy Result button missing")
         XCTAssertEqual(
             app.windows["AI result"].frame.width, 340, accuracy: 2,

@@ -29,7 +29,10 @@ struct GridView: View {
         appState.historyStore?.items ?? []
     }
 
-    @Query(sort: \Pinboard.sortOrder) var pinboards: [Pinboard]
+    var pinboards: [Pinboard] {
+        appState.historyStore?.pinboards ?? []
+    }
+
     @Environment(AppState.self) var appState: AppState
     @Environment(\.shelfActions) var shelfActions: ShelfActionDispatcher
     @Environment(\.modelContext) var modelContext
@@ -112,6 +115,7 @@ struct GridView: View {
         /// A smart collection's rules can be edited without the number of collections changing.
         let collectionRules: Int
         let collectionLock: CollectionLock
+        let storeRevision: Int
     }
 
     var filterKey: FilterKey {
@@ -137,7 +141,10 @@ struct GridView: View {
             collectionRules: pinboards.reduce(0) { $0 &+ ($1.smartPredicateData?.hashValue ?? 0) },
             collectionLock: CollectionLock(
                 locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
-            )
+            ),
+            storeRevision: appState.isSearchActive
+                ? (appState.historyStore?.revision ?? 0)
+                : (appState.historyStore?.structuralRevision ?? 0)
         )
     }
 

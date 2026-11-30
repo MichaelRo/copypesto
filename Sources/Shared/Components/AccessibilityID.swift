@@ -48,6 +48,7 @@ enum AccessibilityID {
     static let snippetPreview = "snippet-preview"
     static let snippetSaveButton = "snippet-save"
     static let aiResultPasteButton = "ai-result-paste"
+    static let aiResultCopyButton = "ai-result-copy"
     static let aiReadNextPartButton = "ai-read-next-part"
     static let aiCancelPartButton = "ai-cancel-part"
     static let aiTryAgainButton = "ai-try-again"

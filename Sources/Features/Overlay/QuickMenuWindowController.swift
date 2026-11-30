@@ -179,6 +179,7 @@ final class QuickMenuWindowController {
         p.isFloatingPanel = true
         p.level = .floating
         p.isMovableByWindowBackground = false
+        p.hidesOnDeactivate = false
         p.titlebarAppearsTransparent = true
         p.titleVisibility = .hidden
         p.hasShadow = false
@@ -198,6 +199,7 @@ final class QuickMenuWindowController {
         let content: AnyView = appState.historyContainer.map { AnyView(rootView.modelContainer($0)) }
             ?? AnyView(rootView)
         let hostingView = SafeHostingView(pesto: content)
+        hostingView.allowsFirstMouse = true
         // The panel's own label and the SwiftUI root's own accessibilityLabel each satisfy their
         // own level; the hosting view sits between them as its own AX node and needs a label too.
         hostingView.setAccessibilityLabel(String(localized: "Quick menu"))

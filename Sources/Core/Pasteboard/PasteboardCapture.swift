@@ -34,6 +34,18 @@ public struct PasteboardCapture: Sendable {
 
     public static let remoteSourceName = "Another device"
 
+    /// Builds a plain-text capture for an in-app copy (e.g. an AI result) so it can be ingested directly.
+    public static func text(_ text: String, frontmostBundleID: String? = nil) -> PasteboardCapture {
+        let data = Data(text.utf8)
+        return PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: data,
+            payloadString: text,
+            frontmostBundleID: frontmostBundleID,
+            contentHash: data.sha256Hex
+        )
+    }
+
     public init(
         typeIdentifier: String,
         payload: Data,

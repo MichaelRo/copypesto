@@ -102,6 +102,7 @@ final class ToastWindowController {
 
         let screen = TargetScreen.current() ?? NSScreen.main
         let hostingView = SafeHostingView(pesto: ToastView(toast: toast, onClick: onClick, holds: holds))
+        hostingView.allowsFirstMouse = toast.isClickable
         // The text sets the width (a fixed width cut "This build does not check for updates." at larger text sizes).
         let fit = hostingView.fittingSize
         let widest = max(220, (screen?.visibleFrame.width ?? 800) - 48)
@@ -115,6 +116,7 @@ final class ToastWindowController {
             defer: false
         )
         panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear

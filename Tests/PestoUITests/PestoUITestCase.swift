@@ -316,10 +316,51 @@ class PestoUITestCase: XCTestCase {
         return Int(sqlite3_column_int(statement, 0))
     }
 
-    /// Quits through the status menu and returns once the process is gone.
-    func quitFromStatusMenu(timeout: TimeInterval = 40) {
+    private struct StatusItemMissing: Error {}
+
+    /// Pesto's menu-bar icon. macOS leaves an icon out of a menu bar that has no room for it (a notch, Spotify,
+    /// podcasts, a screen recorder, ...). A usable icon is returned at once; otherwise the app is asked three times
+    /// whether it is on screen: when it says no every time, the test skips and says why; when it says yes, the runner
+    /// not seeing it is a real failure.
+    func statusItemOrSkip() throws -> XCUIElement {
         let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        if statusItem.waitUntilExists(timeout: 10), statusItem.isHittable { return statusItem }
+        let logURL = workDirectory.appendingPathComponent(UITestSupport.commandLogFileName)
+        var leftOut = 0
+        for _ in 0..<3 {
+            let before = leftOut + onScreenCount(in: logURL)
+            send(.checkMenuBarIcon)
+            let deadline = Date().addingTimeInterval(3)
+            while leftOutCount(in: logURL) + onScreenCount(in: logURL) == before, Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            leftOut = leftOutCount(in: logURL)
+        }
+        if leftOut == 3, onScreenCount(in: logURL) == 0 {
+            throw XCTSkip(
+                "This Mac's menu bar has no room for Pesto's icon (close a menu-bar app or two, or use a "
+                    + "display without a notch). The status menu can't be opened here."
+            )
+        }
+        if statusItem.exists { return statusItem }
+        XCTFail("no menu-bar item, though the app says its icon is on screen")
+        throw StatusItemMissing()
+    }
+
+    private func leftOutCount(in log: URL) -> Int {
+        ((try? String(contentsOf: log, encoding: .utf8)) ?? "")
+            .components(separatedBy: UITestSupport.menuBarIconLeftOutLine).count - 1
+    }
+
+    private func onScreenCount(in log: URL) -> Int {
+        ((try? String(contentsOf: log, encoding: .utf8)) ?? "")
+            .components(separatedBy: UITestSupport.menuBarIconOnScreenLine).count - 1
+    }
+
+    /// Quits through the status menu and returns once the process is gone.
+    func quitFromStatusMenu(timeout: TimeInterval = 40) throws {
+        let statusItem = try statusItemOrSkip()
         guard let pid = UITestSupport.readyMarker(in: workDirectory)?.processID else {
             XCTFail("no process id in the ready marker")
             return

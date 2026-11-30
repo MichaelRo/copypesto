@@ -82,6 +82,7 @@ The full list of what is stored and sent, including what encryption does *not* p
   panel over the app you are in, and starts with what you typed last time. When you copy messages that differ only in a few
   words, Pesto offers one snippet with a fill-in for what changes, and *Make Snippet…* in any text clip's window turns
   that clip into one. All of it runs on your Mac.
+  On iPhone and iPad, review each answer before inserting. The Pesto keyboard can place the cursor inside the snippet.
 - **One glyph, drawn big.** A clip that is a single emoji or symbol fills its card, centered.
 - **GIFs move.** A GIF copied from Safari, Finder or a chat plays on its card; one copied from Chrome, Arc or Edge plays too,
   because Pesto fetches the GIF the browser pointed to (with Link Previews on; the browser only hands over the first frame).
@@ -108,7 +109,6 @@ The full list of what is stored and sent, including what encryption does *not* p
   server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
-- **Keyboard snippets on iPhone and iPad.** Review each answer before inserting. The keyboard can place the cursor inside the snippet.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
 - **Paste As and Copy As.** 37 transforms (case, lines, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,

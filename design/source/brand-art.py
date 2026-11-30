@@ -4,6 +4,7 @@
     python3 design/source/brand-art.py <output dir>            SVGs and 1024 px PNGs, one folder
     python3 design/source/brand-art.py --catalog               Sources/Resources/Assets.xcassets
     python3 design/source/brand-art.py --mobile                Sources/Mobile/Resources/Assets.xcassets (welcome layers)
+    python3 design/source/brand-art.py --wordmark              macOS + iOS wordmark assets and docs/images/wordmark-*.svg
 
 PNGs are rendered with qlmanage (it honours the drop shadows, but paints on white) and then masked to the icon's
 rounded rectangle by mask-icon.swift. Needs macOS and Xcode."""
@@ -283,6 +284,7 @@ def main():
     elif sys.argv[1] == "--wordmark":
         base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
         write(imageset(os.path.join(base, "Sources", "Resources", "Assets.xcassets"), "PestoWordmark", "PestoWordmark.svg", True, template=True), wordmark_svg("#000000"))
+        write(imageset(os.path.join(base, "Sources", "Mobile", "Resources", "Assets.xcassets"), "PestoWordmark", "PestoWordmark.svg", True, template=True), wordmark_svg("#000000"))
         write(os.path.join(base, "docs", "images", "wordmark-light.svg"), wordmark_svg(C["basil"]))
         write(os.path.join(base, "docs", "images", "wordmark-dark.svg"), wordmark_svg(C["basilL"]))
     elif sys.argv[1] == "--catalog":

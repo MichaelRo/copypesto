@@ -52,6 +52,7 @@ struct AboutView: View {
                     .frame(height: 36)
                     .foregroundStyle(accent)
                     .accessibilityLabel(Text("Pesto"))
+                    .accessibilityAddTraits(.isHeader)
                 Text(versionLine)
                     .font(.callout)
                     .foregroundStyle(Color.primary.opacity(0.7))

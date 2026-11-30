@@ -7,7 +7,7 @@ struct ContentFilterNoticeTests {
     @Test("with picture screening available, the note says pictures are screened, best-effort")
     func whenAvailable_thenMentionsScreening() {
         let text = ContentFilterNotice.text(pictureScreeningAvailable: true)
-        #expect(text.contains("screened"))
+        #expect(text.contains("on-device model"))
         #expect(text.contains("best-effort"))
         #expect(text.contains("Mark as Sensitive"))
     }

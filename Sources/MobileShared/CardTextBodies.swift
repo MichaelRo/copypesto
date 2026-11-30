@@ -37,7 +37,7 @@ struct LinkBody: View {
     var hasTitle = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 4) {
             Text(link.host)
                 .scaledFont(
                     size: metrics.points(LinkDisplay.hostPoints(forLength: link.host.count)),
@@ -47,8 +47,9 @@ struct LinkBody: View {
                 .foregroundStyle(.primary.opacity(0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(LinkDisplay.hostMinimumScale)
-            if !link.rest.isEmpty {
-                let extraLines = max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1)
+            if !link.rest.isEmpty, !(metrics.isSearchCompact && hasTitle) {
+                let extraLines = metrics.isSearchCompact
+                    ? 1 : max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1)
                 Text(link.rest)
                     .font(.caption)
                     .foregroundStyle(.secondary)

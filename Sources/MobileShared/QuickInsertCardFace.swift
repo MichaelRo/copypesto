@@ -106,39 +106,33 @@ struct QuickInsertCardFace: View {
                 footLine(ink: ink == .white ? .white : .black, showsTitleOnFace: showsTitleOnFace)
             }
         case let .largeText(points):
-            framed(title: title, showsTitleOnFace: showsTitleOnFace) {
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 LargeTextBody(text: CardPreviewText.display(displayBody), points: points, metrics: metrics)
             }
         case let .link(link):
-            framed(title: title, showsTitleOnFace: showsTitleOnFace) {
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 LinkBody(link: link, metrics: metrics, hasTitle: title != nil)
             }
         case .code:
-            framed(title: title, showsTitleOnFace: showsTitleOnFace) {
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 PlainTextBody(text: displayBody, isCode: true, metrics: metrics, hasTitle: title != nil)
             }
         case .text, .covered, .shownSecret, .linkPicture, .file:
-            framed(title: title, showsTitleOnFace: showsTitleOnFace) {
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 PlainTextBody(text: displayBody, isCode: false, metrics: metrics, hasTitle: title != nil)
             }
         }
     }
 
-    private func framed(title: String?, showsTitleOnFace: Bool, @ViewBuilder _ content: () -> some View)
-    -> some View {
-        framed(title: title, showsTitleOnFace: showsTitleOnFace, inset: CardMetrics.compactInset, content)
-    }
-
     private func framed(
         title: String?,
         showsTitleOnFace: Bool,
-        inset: CGFloat,
+        metrics: CardMetrics,
         @ViewBuilder _ content: () -> some View
     )
     -> some View {
-        let gap: CGFloat = size.height < 140 ? 4 : CardMetrics.footGap
-        return VStack(alignment: .leading, spacing: gap) {
-            VStack(alignment: .leading, spacing: CardMetrics.titleGap) {
+        VStack(alignment: .leading, spacing: metrics.effectiveFootGap) {
+            VStack(alignment: .leading, spacing: metrics.effectiveTitleGap) {
                 if let title {
                     Text(title)
                         .font(.footnote.weight(.semibold))
@@ -149,9 +143,11 @@ struct QuickInsertCardFace: View {
                 content()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
             footLine(showsTitleOnFace: showsTitleOnFace)
         }
-        .padding(size.height < 140 ? inset : CardMetrics.inset)
+        .padding(.vertical, metrics.verticalInset)
+        .padding(.horizontal, metrics.cardInset)
     }
 
     private func pictureBody(fit: PictureFit, title: String?, showsTitleOnFace: Bool) -> some View {

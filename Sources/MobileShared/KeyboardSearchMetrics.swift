@@ -8,18 +8,18 @@ enum KeyboardSearchMetrics {
     static func resultCard(size: KeyboardSize, isRegular: Bool) -> CGSize {
         if isRegular { return CGSize(width: 160, height: (size == .small || size == .system) ? 80 : 92) }
         return switch size {
-        case .small, .system: CGSize(width: 140, height: 64)
+        case .small, .system: CGSize(width: 144, height: 68)
         case .medium: CGSize(width: 150, height: 72)
         case .large: CGSize(width: 160, height: 74)
         }
     }
 
     static func fieldHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
-        isRegular ? 40 : isLandscape ? 32 : 36
+        isRegular ? 40 : isLandscape ? 32 : 34
     }
 
     static func rowGap(isRegular: Bool, isLandscape: Bool) -> CGFloat {
-        isRegular ? 8 : isLandscape ? 6 : 11
+        isRegular ? 8 : isLandscape ? 6 : 8
     }
 
     static func keyGap(isRegular: Bool) -> CGFloat {
@@ -51,11 +51,11 @@ enum KeyboardSearchMetrics {
     }
 
     static func sectionSpacing(isRegular: Bool, isLandscape _: Bool) -> CGFloat {
-        isRegular ? 9 : 6
+        isRegular ? 9 : 5
     }
 
     static func verticalPadding(isRegular: Bool, isLandscape: Bool) -> CGFloat {
-        isRegular ? 9 : isLandscape ? 5 : 6
+        isRegular ? 9 : isLandscape ? 4 : 4
     }
 
     static func totalHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {

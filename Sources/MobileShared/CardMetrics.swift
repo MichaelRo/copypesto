@@ -26,10 +26,28 @@ struct CardMetrics {
         fixedHeight ?? CardGridLayout.cardHeight(forWidth: width)
     }
 
+    /// True for compact search-tray cards (`<= 74 pt`) that use tighter vertical insets and single-line link details.
+    var isSearchCompact: Bool {
+        fixedHeight.map { $0 <= 74 } ?? false
+    }
+
     /// Compact keyboard cards keep slightly tighter inner margins so large cards earn an extra readable text line.
     var cardInset: CGFloat {
         guard let fixedHeight, fixedHeight < 140 else { return Self.inset }
         return Self.compactInset
+    }
+
+    var verticalInset: CGFloat {
+        isSearchCompact ? 6 : cardInset
+    }
+
+    var effectiveFootGap: CGFloat {
+        if isSearchCompact { return 2 }
+        return fixedHeight.map { $0 < 140 ? CGFloat(4) : Self.footGap } ?? Self.footGap
+    }
+
+    var effectiveTitleGap: CGFloat {
+        isSearchCompact ? 1 : Self.titleGap
     }
 
     static let maxTextScale: CGFloat = 1.6
@@ -47,10 +65,9 @@ struct CardMetrics {
     }
 
     func bodyHeight(hasTitle: Bool = false) -> CGFloat {
-        let titleReserve = hasTitle ? lineHeight(.footnote) + Self.titleGap : 0
-        let verticalPadding = cardInset * 2
-        let gap = fixedHeight.map { $0 < 140 ? CGFloat(4) : Self.footGap } ?? Self.footGap
-        return max(0, height - verticalPadding - gap - lineHeight(.caption1) - titleReserve)
+        let titleReserve = hasTitle ? lineHeight(.footnote) + effectiveTitleGap : 0
+        let verticalPadding = verticalInset * 2
+        return max(0, height - verticalPadding - effectiveFootGap - lineHeight(.caption1) - titleReserve)
     }
 
     func lines(_ style: UIFont.TextStyle, hasTitle: Bool = false) -> Int {

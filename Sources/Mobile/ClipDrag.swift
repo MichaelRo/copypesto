@@ -8,9 +8,11 @@ import UniformTypeIdentifiers
 enum ClipDrag {
     static let clipIDType = UTType(exportedAs: "net.copypesto.pesto.clip-id")
 
-    static func provider(for content: ClipContent, clipID: UUID) -> NSItemProvider {
+    static func provider(for content: ClipContent?, clipID: UUID) -> NSItemProvider {
         let provider: NSItemProvider
         switch content {
+        case nil:
+            provider = NSItemProvider()
         case let .text(text):
             provider = NSItemProvider(object: text as NSString)
         case let .link(url, _):
@@ -36,14 +38,25 @@ enum ClipDrag {
     }
 
     static func clipID(in providers: [NSItemProvider]) async -> UUID? {
-        guard let provider = providers.first(where: {
-            $0.hasItemConformingToTypeIdentifier(clipIDType.identifier)
-        }) else { return nil }
-        let data: Data? = await withCheckedContinuation { continuation in
-            _ = provider.loadDataRepresentation(forTypeIdentifier: clipIDType.identifier) { data, _ in
-                continuation.resume(returning: data)
+        await withCheckedContinuation { continuation in
+            if !loadClipID(from: providers, then: { continuation.resume(returning: $0) }) {
+                continuation.resume(returning: nil)
             }
         }
-        return data.flatMap { String(data: $0, encoding: .utf8) }.flatMap(UUID.init(uuidString:))
+    }
+
+    static func loadClipID(
+        from providers: [NSItemProvider], then completion: @escaping @MainActor @Sendable (UUID?) -> Void
+    )
+    -> Bool {
+        let identifier = clipIDType.identifier
+        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(identifier) }) else {
+            return false
+        }
+        provider.loadDataRepresentation(forTypeIdentifier: identifier) { data, _ in
+            let id = data.flatMap { String(data: $0, encoding: .utf8) }.flatMap(UUID.init(uuidString:))
+            Task { @MainActor in completion(id) }
+        }
+        return true
     }
 }

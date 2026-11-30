@@ -41,6 +41,37 @@ final class LibrarySmokeUITests: MobileUITestCase {
         capture("iphone-detail")
     }
 
+    func test_whenCardIsDroppedOnCollectionChip_thenItJoinsTheCollection() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone chip row")
+        let app = launch()
+        waitForSeededClips(in: app)
+        let clips = element(MobileAccessibilityID.chipRow, in: app)
+        let trip = clips.buttons["Trip"]
+        XCTAssertTrue(trip.waitForExistence(timeout: timeout))
+
+        let moving = card(containing: "3F7D4E", in: app)
+        XCTAssertTrue(moving.isHittable)
+        moving.press(forDuration: 0.55, thenDragTo: trip)
+        trip.tap()
+        XCTAssertTrue(moving.waitForExistence(timeout: timeout))
+    }
+
+    func test_whenAClipIsHeldAtTheChipRowEdge_thenOffscreenCollectionsScrollIntoView() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone chip row")
+        let app = launch(environment: ["PESTO_UITEST_SCROLL_COLLECTIONS": "1"])
+        waitForSeededClips(in: app)
+        let row = element(MobileAccessibilityID.chipRow, in: app)
+        let lateChips = (5...10).map { row.buttons["Collection \($0)"] }
+        XCTAssertFalse(lateChips.contains { row.frame.intersection($0.frame).width > 20 })
+
+        let moving = card(containing: "3F7D4E", in: app)
+        XCTAssertTrue(moving.isHittable)
+        let edge = row.coordinate(withNormalizedOffset: CGVector(dx: 0.975, dy: 0.5))
+        moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.55, thenDragTo: edge, withVelocity: .default, thenHoldForDuration: 1.1)
+        XCTAssertTrue(lateChips.contains { row.frame.intersection($0.frame).width > 20 })
+    }
+
     func test_whenPinnedChipIsTappedAgain_thenAllClipsReturn() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone chip row")
         let app = launch()

@@ -46,6 +46,10 @@ extension MobileAppState {
             let providers = pasteboard.itemProviders
             let types = pasteboard.types
             guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
+            guard !providers.isEmpty else {
+                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+                return
+            }
             let capture: PasteboardCapture?
             do {
                 capture = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: types)
@@ -53,10 +57,7 @@ extension MobileAppState {
                 recordAutomaticCapture(.blocked(clock()), defaults: defaults)
                 return
             }
-            guard let capture else {
-                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
-                return
-            }
+            guard let capture else { return }
             _ = await add(
                 capture.with(captureMethod: .paste),
                 into: resolvedDefaultPasteCollectionID(defaults: defaults),

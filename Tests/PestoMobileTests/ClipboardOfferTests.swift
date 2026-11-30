@@ -173,6 +173,20 @@ extension MobilePasteboardGlobals {
             #expect(library.state.automaticCaptureStatus == .working(now))
         }
 
+        @Test("Whitespace-only text does not mark automatic capture as blocked")
+        func whenClipboardHasWhitespaceOnly_thenAutomaticCaptureStatusIsNotBlocked() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let library = try await MobileTestLibrary(clock: { now })
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+            board.string = "   \n  "
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.automaticCaptureStatus == .notTried)
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .notTried)
+        }
+
         @Test("AutomaticCaptureStatus round-trips working, blocked and malformed values")
         func whenAutomaticCaptureStatusRoundTrips_thenValuesSurvive() {
             let date = Date(timeIntervalSince1970: 1_800_000_123)

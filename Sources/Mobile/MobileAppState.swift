@@ -27,7 +27,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     var undoOffer: UndoLabel?
     /// The clipboard's change count offered as "Add what you copied" (`MobileAppState+ClipboardOffer.swift`).
     var clipboardOfferCount: Int?
-    var automaticCaptureStatus = AutomaticCaptureStatus.load()
+    var automaticCaptureStatus: AutomaticCaptureStatus
     var hasSupportedPasteboardContent = false
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).
     var textEdits = 0
@@ -123,10 +123,12 @@ final class MobileAppState: ClipboardShortcutHandling {
 
     init(
         secretReveal: SecretReveal? = nil, historyLock: MobileHistoryLock? = nil,
+        defaults: UserDefaults = AppDefaults.store,
         clock: @escaping @MainActor () -> Date = { .now }
     ) {
         self.secretReveal = secretReveal ?? SecretReveal()
         self.historyLock = historyLock ?? MobileHistoryLock()
+        automaticCaptureStatus = AutomaticCaptureStatus.load(from: defaults)
         self.clock = clock
         self.secretReveal.coverWasRaised = { [weak self] in self?.decodedJWT = nil }
     }

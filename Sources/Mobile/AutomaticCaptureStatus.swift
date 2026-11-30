@@ -61,7 +61,7 @@ struct AutomaticCaptureStatusRow: View {
             )
         case .blocked:
             row(
-                symbol: "exclamationmark.triangle.fill", color: .orange,
+                symbol: "exclamationmark.triangle.fill", color: .statusWarning,
                 title: "Last read was blocked",
                 detail: "Set Paste from Other Apps to Allow in iOS Settings."
             )
@@ -86,5 +86,6 @@ struct AutomaticCaptureStatusRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }

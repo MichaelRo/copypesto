@@ -66,11 +66,9 @@ struct SettingsView: View {
                     }
                 if addsCopiesOnOpen {
                     AutomaticCaptureStatusRow(status: appState.automaticCaptureStatus)
-                    if !appState.automaticCaptureStatus.isWorking {
-                        Button("Open iOS Paste Settings", systemImage: "arrow.up.right") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                appState.openExternally(url)
-                            }
+                    Button("Open iOS Paste Settings", systemImage: "arrow.up.right") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            appState.openExternally(url)
                         }
                     }
                 }

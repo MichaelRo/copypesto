@@ -63,16 +63,8 @@ struct LibrarySidebar: View {
         .contextMenu { CollectionMenu(board: board, collections: collections, allowsHideOnPhone: false) }
         .onDrop(of: [ClipDrag.clipIDType], isTargeted: nil) { providers in
             guard !board.isSmart else { return false }
-            Task { await file(providers, into: board.id) }
-            return true
+            return appState.fileDraggedClip(from: providers, into: board.id)
         }
-    }
-
-    private func file(_ providers: [NSItemProvider], into collectionID: UUID) async {
-        guard let id = await ClipDrag.clipID(in: providers), let item = appState.historyStore?.item(for: id) else {
-            return
-        }
-        appState.moveToCollection(item, collectionID: collectionID)
     }
 }
 

@@ -288,12 +288,21 @@ extension MobileAppState {
 
     func moveToCollection(_ item: ClipboardItem, collectionID: UUID?) {
         guard let context = item.modelContext else { return }
-        clipEditor(context: context).edit(item) { $0.collectionID = collectionID }
+        guard item.collectionID != collectionID else { return }
+        clipEditor(context: context).edit(item) {
+            $0.collectionID = collectionID
+            $0.collectionOrder = nil
+        }
     }
 
     func moveToCollection(_ items: [ClipboardItem], collectionID: UUID?) {
         guard let context = items.first?.modelContext, !items.isEmpty else { return }
-        clipEditor(context: context).edit(items) { $0.collectionID = collectionID }
+        let moving = items.filter { $0.collectionID != collectionID }
+        guard !moving.isEmpty else { return }
+        clipEditor(context: context).edit(moving) {
+            $0.collectionID = collectionID
+            $0.collectionOrder = nil
+        }
     }
 
     func toggleSensitive(_ item: ClipboardItem) {

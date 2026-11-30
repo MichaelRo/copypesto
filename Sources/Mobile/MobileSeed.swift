@@ -110,6 +110,14 @@ enum MobileSeed {
         } catch {
             logger.error("The seed clip was not filed: \(error.localizedDescription, privacy: .public)")
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_SCROLL_COLLECTIONS"] == "1" {
+            var existing = [board]
+            for number in 1...10 {
+                if let added = state.addCollection(named: "Collection \(number)", existing: existing) {
+                    existing.append(added)
+                }
+            }
+        }
         state.historyStore?.refresh()
     }
 

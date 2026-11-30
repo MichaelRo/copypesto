@@ -43,7 +43,7 @@ extension MobileAppState {
         case .addNow:
             defaults.set(count, for: Setting.lastSeenPasteboardChange)
             clipboardOfferCount = nil
-            await add(
+            let added = await add(
                 from: pasteboard.itemProviders,
                 method: .paste,
                 pasteboardTypes: pasteboard.types,
@@ -51,6 +51,7 @@ extension MobileAppState {
                 assignCollectionOnlyIfUnfiled: true,
                 reportEmpty: false
             )
+            if added { lastAutomaticCapture = clock() }
         }
     }
 

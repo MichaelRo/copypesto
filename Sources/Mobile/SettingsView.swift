@@ -67,12 +67,16 @@ struct SettingsView: View {
                         }
                     }
                 if addsCopiesOnOpen {
-                    Button {
+                    if let capturedAt = appState.lastAutomaticCapture {
+                        LabeledContent(
+                            "Last Automatic Add",
+                            value: capturedAt.formatted(date: .abbreviated, time: .shortened)
+                        )
+                    }
+                    Button("Open iOS Paste Settings", systemImage: "arrow.up.right") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
+                            appState.openExternally(url)
                         }
-                    } label: {
-                        LabeledContent("Allow Paste Without Asking", value: "Managed in iOS Settings")
                     }
                 }
                 if !manualCollections.isEmpty {
@@ -184,6 +188,11 @@ struct SettingsView: View {
             extensionsSection
             hiddenCollectionsSection
             dataSection
+            Section {
+                FeedbackLinks()
+            } header: {
+                SettingsSectionHeader(title: "Support", symbol: "questionmark.circle")
+            }
             Section {
                 Button("Clear History", role: .destructive) { Task { await askToClear() } }
             } footer: {

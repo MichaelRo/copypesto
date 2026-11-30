@@ -208,6 +208,13 @@ final class LibraryModel {
         selectedClipIDs = []
     }
 
+    var collectionIDForReordering: UUID? {
+        guard !isSelecting, !isSearching, !filter.hasAnySearchFilter,
+              query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              case let .collection(id) = filter.scope else { return nil }
+        return id
+    }
+
     func targetCollectionID(in collections: [Pinboard]) -> UUID? {
         guard case let .collection(id) = filter.scope,
               let board = collections.first(where: { $0.id == id }),

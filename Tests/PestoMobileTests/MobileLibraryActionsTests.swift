@@ -27,6 +27,56 @@ extension MobilePasteboardGlobals {
             #expect(library.state.undoOffer == nil)
         }
 
+        @Test("Reordering manual collection clips persists as one undoable edit")
+        func whenCollectionClipsReordered_thenOrderPersistsAndUndoRestoresIt() async throws {
+            let fixture = try await MobileTestLibrary()
+            let board = try #require(fixture.state.addCollection(named: "Recipes", existing: []))
+            let first = try await fixture.add("first recipe")
+            let second = try await fixture.add("second recipe")
+            fixture.state.moveToCollection(first, collectionID: board.id)
+            fixture.state.moveToCollection(second, collectionID: board.id)
+            let library = LibraryModel()
+            library.filter.scope = .collection(board.id)
+
+            fixture.state.reorderCollectionClip(first.id, relativeTo: second.id, side: .before, in: library)
+            try await fixture.refreshed()
+            func order() -> [UUID] {
+                CollectionOrder.sorted(fixture.store.items).map(\.id)
+            }
+            #expect(order() == [first.id, second.id])
+            #expect(fixture.state.undoOffer != nil)
+
+            await fixture.state.undo()
+            try await fixture.refreshed()
+            #expect(order() == [second.id, first.id])
+        }
+
+        @Test("A reorder ignores filtered scopes and clips moved out before dropping")
+        func whenCollectionScopeOrMembershipChanges_thenDropCannotReorder() async throws {
+            let fixture = try await MobileTestLibrary()
+            let board = try #require(fixture.state.addCollection(named: "Recipes", existing: []))
+            let first = try await fixture.add("first recipe")
+            let second = try await fixture.add("second recipe")
+            fixture.state.moveToCollection(first, collectionID: board.id)
+            fixture.state.moveToCollection(second, collectionID: board.id)
+            let library = LibraryModel()
+            let undoCount = fixture.state.undoHistory?.recordedCount
+            for scope in [LibraryScope.all, .pinned, .collection(UUID())] {
+                library.filter.scope = scope
+                fixture.state.reorderCollectionClip(first.id, relativeTo: second.id, side: .before, in: library)
+            }
+            library.filter.scope = .collection(board.id)
+            library.query = "first"
+            fixture.state.reorderCollectionClip(first.id, relativeTo: second.id, side: .before, in: library)
+            #expect(fixture.state.undoHistory?.recordedCount == undoCount)
+
+            library.query = ""
+            fixture.state.moveToCollection(second, collectionID: nil)
+            fixture.state.reorderCollectionClip(first.id, relativeTo: second.id, side: .before, in: library)
+            #expect(first.collectionOrder == nil)
+            #expect(second.collectionOrder == nil)
+        }
+
         @Test("An explicit note in All keeps its own clip when a collection contains the same words")
         func whenCreatingAnUnfiledNote_thenAnIdenticalFiledClipStaysPut() async throws {
             let fixture = try await MobileTestLibrary()

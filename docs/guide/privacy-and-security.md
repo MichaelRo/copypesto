@@ -25,7 +25,7 @@ The only network requests Pesto makes are:
 - **The GIF behind a picture you copied from a browser**, under the same switch (on from setup on a new install, off on a Mac that finished setup earlier). A browser's Copy Image gives Pesto only the first frame and the picture's address, so Pesto asks that address for the GIF once (or for the animated WebP that sites such as GIPHY and Tenor send browsers, which Pesto keeps as a GIF), so that it can play on the shelf and paste as a GIF. The site sees one request for a picture it already sent your browser. With link previews off, the picture stays a still. While the history is locked it is not fetched at all, so a picture copied then stays a still.
 - **Nothing for AI.** Summarize, Translate, Extract, Describe Image, picture screening and Ask Pesto run on your Mac
   with Apple Intelligence and send nothing anywhere.
-- **Links you open**: Maps for an address, a carrier's tracking page, or a link inside a clip.
+- **Links you open**: Maps for an address, a carrier's tracking page, or a link inside a clip. The support buttons open GitHub forms in your browser or start an email. Pesto includes no clip content, logs or device details in these links.
 - **Automatic backup**, if you switch it on: an encrypted file written to iCloud Drive or a folder you choose (see
   below). If you choose iCloud Drive, macOS uploads that encrypted file to Apple; Pesto itself sends it nowhere.
 - **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from the other Macs
@@ -142,7 +142,7 @@ Hide during screen sharing is off until you turn it on (*Settings → Privacy*).
 On iPhone and iPad, *Settings → Data → Export History (JSON)…* asks for Face ID, Touch ID, or your passcode each
 time when the History Lock is on. Bulk JSON exports leave out clips in collections locked on this device.
 
-*Settings → Data → Import and export → Text history → Export…* writes a plain, **unencrypted** JSON file of your text, code, link and color clips: the first 500 characters of each, the app it came from, the time, and any title, note, tags and pin you added. Clips containing secrets are masked in it. Pictures and files are left out (a picture's text and a file's path would otherwise be in it), but keep the file as private as you would the text it holds.
+*Settings → Data → Import and export → Text history → Export…* writes a plain, **unencrypted** JSON file of your text, code, link and color clips: the first 500 characters of each, the app it came from, the time, and any title, note, tags and pin you added. Clips containing secrets are masked in it. Pictures and files are left out (a picture's text and a file's path would otherwise be in it), but keep the file as private as you would the text it holds. On Mac, choose the destination before Pesto checks the History Lock and writes the file.
 
 *Export Collection…* writes a `.pesto` file (JSON, **unencrypted**) with the whole text of each clip and its pictures, up to 4 MB a clip. A clip with a secret, a hidden copy from a password manager, a file clip (its path would name your folders) and a clip over the limit are left out, never masked into the file, and the alert after saving says how many. It also carries each clip's source app and the time it was copied, and your titles, notes and tags. The file is for whoever you give it to, so share it as you would the clips themselves. Opening a `.pesto` file asks before importing, and asks for Touch ID or your password first when the History Lock is on.
 

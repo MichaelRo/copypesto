@@ -7,12 +7,19 @@ import Testing
 
 @Suite("NetworkGuard")
 struct NetworkGuardTests {
-    /// Hosts the app may name in a string literal. Anything else needs an ADR and an entry here.
+    /// Hosts allowed in any source file. Feedback has an exact, file-scoped allowlist (ADR 0085).
     private static let allowedLiteralHosts: Set<String> = [
         "maps.apple.com", // "Open in Maps" for a detected address: opened by the user, not fetched by Pesto
         // "Track with ..." for a detected tracking number: the carrier's page is opened in the user's browser
         "www.ups.com", "tools.usps.com", "www.fedex.com", "www.dhl.com",
         "copypesto.net" // Sparkle appcast (user-controlled updates); see Info.plist SUFeedURL
+    ]
+
+    private static let feedbackFile = "Sources/Shared/Components/FeedbackLinks.swift"
+    private static let feedbackURLs: Set<String> = [
+        "https://github.com/MichaelRo/copypesto/issues/new?template=bug_report.yml",
+        "https://github.com/MichaelRo/copypesto/issues/new?template=feature_request.yml",
+        "https://github.com/MichaelRo/copypesto/security/advisories/new"
     ]
 
     /// The only files that may open a connection themselves. A new network-capable file needs an edit here and a
@@ -46,16 +53,18 @@ struct NetworkGuardTests {
 
     @Test("every URL literal in the app points at an allowed host")
     func everyURLLiteral_isOnTheAllowlist() throws {
-        let pattern = try NSRegularExpression(pattern: #""(?:https?|wss?|ftps?)://([A-Za-z0-9.\-]+)"#)
+        let pattern = try NSRegularExpression(pattern: #""(?:https?|wss?|ftps?)://([A-Za-z0-9.\-]+)[^"\s]*"#)
         var offenders: [String] = []
         for file in try Self.scannedFiles() where !Self.seedFiles.contains(SourceTree.relativePath(file)) {
             for (number, line) in try Self.codeLines(file) where !line.contains("DOCTYPE") {
                 for match in pattern.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
                     guard let hostRange = Range(match.range(at: 1), in: line) else { continue }
                     let host = String(line[hostRange])
-                    if !Self.allowedLiteralHosts.contains(host) {
-                        offenders.append("\(SourceTree.relativePath(file)):\(number): \(host)")
-                    }
+                    let path = SourceTree.relativePath(file)
+                    if Self.allowedLiteralHosts.contains(host) { continue }
+                    if path == Self.feedbackFile, let range = Range(match.range, in: line),
+                       Self.feedbackURLs.contains(String(line[range].dropFirst())) { continue }
+                    offenders.append("\(path):\(number): \(host)")
                 }
             }
         }

@@ -93,6 +93,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0082](0082-strict-media-admission.md) | Strict media admission requires a positive on-device verdict before storage |
 | [0083](0083-ios-strict-content-filtering.md) | Strict on iOS combines local admission for pictures and flagged links with hiding previously flagged clips |
 
+| [0085](0085-settings-feedback-links.md) | Settings opens fixed feedback forms and a blank support email on request |
 
 ## Template
 

@@ -14,6 +14,9 @@ struct GeneralPane: View {
             GeneralSettings(part: .widgets)
             AppleIntelligenceSettings()
             CaptureSettings(part: .accessibility)
+            Section("Support") {
+                FeedbackLinks()
+            }
         }
         .formStyle(.grouped)
         .settingsRowScrolling()

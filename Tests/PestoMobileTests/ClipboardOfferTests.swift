@@ -116,6 +116,29 @@ extension MobilePasteboardGlobals {
                 .contains { $0.displayPreviewText == "added on open" && $0.captureMethod == .paste })
         }
 
+        @Test("Only a successful automatic add records the last auto-add time")
+        func whenPasteIsManualOrUnavailable_thenOnlySuccessfulAutoAddRecordsTime() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let library = try await MobileTestLibrary(clock: { now })
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+
+            await library.state.takeClipboardOffer(
+                [NSItemProvider(object: "manual paste" as NSString)],
+                defaults: defaults
+            )
+            #expect(library.state.lastAutomaticCapture == nil)
+
+            board.items = [["com.copypesto.unsupported": Data([1])]]
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.lastAutomaticCapture == nil)
+
+            board.string = "automatic paste"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.lastAutomaticCapture == now)
+        }
+
         @Test("auto-add and taking the clipboard offer use the default paste collection when configured")
         func whenDefaultPasteCollectionConfigured_thenAutoAddAndOfferUseIt() async throws {
             let library = try await MobileTestLibrary()

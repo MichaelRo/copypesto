@@ -53,6 +53,7 @@ struct GridView: View {
     @AppStorage(Setting.cardSize) var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) var cardWidth: Int
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
+    @AppStorage(Setting.skipSensitiveMedia) var skipSensitiveMedia: Bool
     @AppStorage(Setting.lockedCollections) var lockedCollectionsStored: String
     @State var previousCollectionID: UUID?
     @State var collectionShift: CGFloat = 0
@@ -119,7 +120,7 @@ struct GridView: View {
             newestItemID: items.first?.id,
             newestTimestamp: items.first?.timestamp,
             pinboardCount: pinboards.count,
-            nsfwEnabled: nsfwMode.hidesFromGrid,
+            nsfwEnabled: hidesSensitiveClips,
             isSearchActive: appState.isSearchActive,
             showHiddenNSFW: appState.showHiddenNSFW,
             sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
@@ -159,7 +160,11 @@ struct GridView: View {
 
     /// Visible subset of `cachedFilteredItems` — limited to `displayLimit` for scroll performance.
     var nsfwMode: NSFWMode {
-        NSFWMode(rawValue: nsfwModeRaw) ?? .blur
+        contentFilter.displayMode
+    }
+
+    var contentFilter: NSFWMode.Selection {
+        NSFWMode.Selection(displayModeRaw: nsfwModeRaw, strict: skipSensitiveMedia)
     }
 
     private var selectedAppFilterName: String? {

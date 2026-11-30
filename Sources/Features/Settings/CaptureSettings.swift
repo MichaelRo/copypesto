@@ -33,8 +33,8 @@ struct CaptureSettings: View {
     private let lockMethod = LockMethod.current()
     @State private var captureAccess = PasteboardCaptureAccess.current()
 
-    private var nsfwMode: NSFWMode {
-        NSFWMode(rawValue: nsfwModeRaw) ?? .blur
+    private var contentFilter: NSFWMode.Selection {
+        NSFWMode.Selection(displayModeRaw: nsfwModeRaw, strict: skipSensitiveMedia)
     }
 
     var body: some View {
@@ -202,8 +202,11 @@ struct CaptureSettings: View {
         }
     }
 
-    private var nsfwModeBinding: Binding<NSFWMode> {
-        Binding(get: { nsfwMode }, set: { nsfwModeRaw = $0.rawValue })
+    private var contentFilterBinding: Binding<NSFWMode.Selection> {
+        Binding(get: { contentFilter }, set: { choice in
+            if let mode = choice.storedDisplayMode { nsfwModeRaw = mode.rawValue }
+            skipSensitiveMedia = choice == .strict
+        })
     }
 
     private var sensitiveContentSection: some View {
@@ -212,21 +215,24 @@ struct CaptureSettings: View {
                 Text("Explicit pictures and links")
                 Spacer()
                 PreviewPicker(
-                    title: "Explicit pictures and links", options: NSFWMode.allCases, selection: nsfwModeBinding,
-                    label: \.title,
+                    title: "Explicit pictures and links", options: NSFWMode.Selection.allCases,
+                    selection: contentFilterBinding,
+                    label: { $0.storedDisplayMode?.title ?? String(localized: "Strict") },
                     identifier: { AccessibilityID.settingsChoice("nsfwMode", $0.rawValue) },
                     tileSize: CGSize(width: 72, height: 44),
                     cornerRadius: 8,
-                    preview: { FilterModePreview(mode: $0) }
+                    preview: { FilterModePreview(selection: $0) }
                 )
                 .fixedSize()
             }
             .settingsRow("Sensitive content filter")
-            .onChange(of: nsfwModeRaw) {
-                if NSFWMode(rawValue: nsfwModeRaw)?.detectsContent == true { rescanNSFW() }
+            .onChange(of: contentFilter) {
+                if contentFilter.displayMode.detectsContent { rescanNSFW() }
             }
-            Toggle("Skip Sensitive Media", isOn: $skipSensitiveMedia)
-                .settingsRow("Skip Sensitive Media")
+            if skipSensitiveMedia {
+                Text("Strict skips flagged links and unverifiable pictures. Link checks stay on this Mac.")
+                    .pestoCaption()
+            }
             if skipSensitiveMedia, !OnDeviceImageScreener.isAvailable {
                 Text("On-device screening is unavailable. Pesto skips new pictures and GIFs.").pestoCaption()
             }
@@ -255,7 +261,7 @@ struct CaptureSettings: View {
 
     private func rescanNSFW() {
         let container = modelContext.container
-        let mode = nsfwMode
+        let mode = contentFilter.displayMode
         nsfwRescanResult = String(localized: "Scanning existing clips…")
         Task {
             do {

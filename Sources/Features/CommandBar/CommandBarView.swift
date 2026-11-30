@@ -24,6 +24,7 @@ struct CommandBarView: View {
     @AppStorage(Setting.searchHistory) private var searchHistoryRaw: String
     @AppStorage(Setting.shelfPosition) private var shelfPositionRaw: String
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
+    @AppStorage(Setting.skipSensitiveMedia) var skipSensitiveMedia: Bool
     @AppStorage(Setting.keepsRemoteCopies) var keepsRemoteCopies: Bool
     @AppStorage(Setting.pinnedAppChipBundleIDs) var pinnedAppChipsRaw: String
     @State var suggestionsModel = CommandBarSuggestionsModel()

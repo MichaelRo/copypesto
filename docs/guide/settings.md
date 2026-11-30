@@ -78,17 +78,19 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
   count under Left out of your history).
 - **Left out of your history:** how many copies from excluded apps, concealed sources and other devices were ignored
   (counts only, never what was copied), with a button to reset them.
-- **Skip Sensitive Media:** requires an on-device screening result before saving new pictures and GIFs. Pesto
-  skips media when it cannot verify it. Off by default.
-- **Sensitive content:** how explicit pictures and links appear (Blur, Hide, Show; Blur by default, with a picture of
-  each). Pesto asks Apple's on-device model to look at pictures on this Mac; nothing is uploaded.
+- **Sensitive content:** choose **Show**, **Blur**, **Hide**, or **Strict** under **Explicit pictures and links**.
+  Blur is the default. Strict hides previously flagged clips and skips new flagged links and pictures or GIFs
+  that Pesto cannot verify. Link checks use the address, and picture screening uses Apple's on-device model.
 - **Screen sharing:** *hide contents during screen sharing* (it looks for a mirrored display, a known sharing or
   recording app being open, or the sharing bar of Chrome, Firefox, Edge, Brave or Arc; it cannot see a share of one tab or one
   from Safari; for those, choose *Hide Clip Contents* in
   the menu bar, in Shortcuts or with the shortcut you record in Shortcuts).
 - **Outside Pesto:** load link previews (on from setup on a new install; a preview asks the linked site for its title and picture).
 
-On iPhone and iPad, choose **Strict** under **Explicit pictures and links** to skip flagged links and unverifiable pictures. Pesto hides previously flagged clips and keeps unknown links.
+[See the Mac content filter with Strict selected.](../images/settings-strict-content.png)
+
+On iPhone and iPad, **Explicit pictures and links** offers the same choices. On Mac, a previously enabled
+**Skip Sensitive Media** switch carries over to **Strict**. Choose Show, Blur, or Hide to change it.
 
 ## Shortcuts
 ![The Shortcuts pane: a recorder for each global shortcut, with the keys of the shelf listed below.](../images/settings-shortcuts.png)

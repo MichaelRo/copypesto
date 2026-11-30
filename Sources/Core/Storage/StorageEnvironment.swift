@@ -103,6 +103,9 @@ public struct StorageEnvironment: Sendable {
                 AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
             }
         }
+        let strictContentEnabled: @Sendable () -> Bool = {
+            mode.usesSystemIntegrations && AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+        }
         return StorageEnvironment(
             lastItemStore: lastItemStore(for: mode),
             linkPreviews: LinkPreviewImageStore(),
@@ -120,16 +123,8 @@ public struct StorageEnvironment: Sendable {
                 return try DeviceIdentity().loadOrCreate()
             },
             wipeSuggestionLedger: wipeLedger,
-            skipSensitiveMedia: {
-                mode.usesSystemIntegrations && AppDefaults.store.value(for: Setting.skipSensitiveMedia)
-            },
-            skipExplicitLinks: {
-                #if os(iOS)
-                mode.usesSystemIntegrations && AppDefaults.store.value(for: Setting.skipSensitiveMedia)
-                #else
-                false
-                #endif
-            }
+            skipSensitiveMedia: strictContentEnabled,
+            skipExplicitLinks: strictContentEnabled
         )
     }
 

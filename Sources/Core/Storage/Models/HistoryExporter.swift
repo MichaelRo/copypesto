@@ -128,8 +128,8 @@ public actor HistoryExporter {
     }
 
     @discardableResult
-    public func importRecords(fromFile url: URL) throws -> Int {
-        try importRecords(from: Self.boundedContents(of: url))
+    public func importRecords(fromFile url: URL, screensExplicitLinks: Bool = false) throws -> Int {
+        try importRecords(from: Self.boundedContents(of: url), screensExplicitLinks: screensExplicitLinks)
     }
 
     public struct CollectionMetadata: Codable, Sendable {

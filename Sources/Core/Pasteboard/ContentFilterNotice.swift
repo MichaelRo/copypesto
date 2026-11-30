@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The explanation under the content-filtering picker, which has to be honest about what this Mac can do.
+/// The explanation under the content-filtering picker, which reflects what this Mac can screen.
 public enum ContentFilterNotice {
     public static func text(pictureScreeningAvailable: Bool) -> String {
-        let modes = "Blur covers a flagged clip until you choose Show on it; Hide keeps it off the shelf (search can "
-            + "still find it); Show turns the checks off. Nothing leaves your device."
+        let modes = "Blur covers flagged clips until you choose Show. Hide keeps them off the shelf unless you "
+            + "include them in search. Show turns screening off. Strict skips flagged links using a local address "
+            + "check and keeps flagged clips hidden. Link Previews contacts the linked site for its title and picture."
+        let manual = "Choose Mark as Sensitive from a clip’s menu to flag it yourself."
         if pictureScreeningAvailable {
-            return "Links are checked by their address and page title. Pictures, and the pictures on linked pages, "
-                + "are screened by your Mac\u{2019}s on-device model. It is best-effort, so right-click any clip and "
-                + "choose Mark as Sensitive to blur one yourself. " + modes
+            return "Picture screening uses your Mac’s on-device model and is best-effort. "
+                + "Strict skips pictures and GIFs it cannot verify. " + manual + " " + modes
         }
-        return "This Mac cannot screen pictures (it needs Apple Intelligence on macOS 27), so only links are filtered: "
-            + "by their address and page title. Right-click any picture and choose Mark as Sensitive to blur it "
-            + "yourself. " + modes
+        return "Picture screening needs Apple Intelligence. Strict skips new pictures and GIFs while screening is "
+            + "unavailable. " + manual + " " + modes
     }
 }

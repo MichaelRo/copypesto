@@ -97,10 +97,14 @@ extension GridView {
 
     /// When sensitive clips are hidden they stay hidden, except in search mode where the person can opt in to seeing
     /// them with the Hidden chip (a per-session toggle on `AppState.showHiddenNSFW`) or Sensitive-only.
-    var shelfFilter: ShelfFilter {
+    var hidesSensitiveClips: Bool {
         let allowHidden = appState.isSearchActive && (appState.showHiddenNSFW || appState.searchSensitiveOnly)
-        return ShelfFilter(
-            hidesSensitive: nsfwMode.hidesFromGrid && !allowHidden,
+        return contentFilter.hidesSensitive(allowHidden: allowHidden)
+    }
+
+    var shelfFilter: ShelfFilter {
+        ShelfFilter(
+            hidesSensitive: hidesSensitiveClips,
             appBundleIDs: appState.appChipFilter,
             inCollection: collectionPredicate,
             searchActive: appState.isSearchActive,

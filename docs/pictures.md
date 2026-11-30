@@ -23,6 +23,7 @@ pair of pull requests.
 | `settings-general-light.png`, `settings-general-dark.png` | `DocScreenshotTests` (settings panes in both modes) | guide (`settings.md`, light) |
 | `settings-appearance-light.png`, `settings-appearance-dark.png` | `DocScreenshotTests` | guide (`settings.md`, light) |
 | `settings-privacy-light.png`, `settings-privacy-dark.png` | `DocScreenshotTests` | guide (`settings.md`, light) |
+| `settings-strict-content.png` | `SettingsPolishTests` (the Sensitive content section with Strict selected) | guide (`settings.md`) |
 | `settings-snippets.png` | `SettingsFlowTests` (the pane at the top: must show Your snippets and the Starters or From your clips sections) | guide (`settings.md`) |
 | `settings-snippet-placeholders.png` | `SettingsFlowTests` (the same pane scrolled down: must show the *Placeholders you can use* section) | guide (`settings.md`) |
 | `settings-data.png` | `SettingsFlowTests` | guide (`settings.md`) |

@@ -283,7 +283,7 @@ extension CommandBarView {
 
     /// The NSFW reveal toggle: only shown while filtering is on.
     var hiddenEntries: [FilterEntry] {
-        guard nsfwModeRaw == NSFWMode.hide.rawValue else { return [] }
+        guard !skipSensitiveMedia, nsfwModeRaw == NSFWMode.hide.rawValue else { return [] }
         return [FilterEntry(
             id: "hidden", label: "Hidden", icon: "eye.slash", help: "Show sensitive clips in search results",
             isActive: appState.showHiddenNSFW

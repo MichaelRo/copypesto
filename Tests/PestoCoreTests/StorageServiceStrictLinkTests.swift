@@ -39,8 +39,11 @@ struct StorageServiceStrictLinkTests {
             .displayPreviewText == ordinary)
     }
 
-    @Test("Strict filters JSON history and text-only collection imports", arguments: [false, true])
-    func whenStrictImportsTextRecords_thenFlaggedURLsStayOut(isCollection: Bool) async throws {
+    @Test(
+        "Strict filters JSON history and text-only collection imports",
+        arguments: ["history", "historyFile", "collection"]
+    )
+    func whenStrictImportsTextRecords_thenFlaggedURLsStayOut(format: String) async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let storage = StorageService(modelContainer: container, environment: .testing {
             $0.skipExplicitLinks = { true }
@@ -54,13 +57,19 @@ struct StorageServiceStrictLinkTests {
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        if isCollection {
+        if format == "collection" {
             let collection = HistoryExporter.CollectionExportPayload(
                 version: 1, collection: .init(name: "Links", symbolName: "link", colorHex: "#2F8B4C"),
                 items: records
             )
             let result = try await exporter.importCollection(from: encoder.encode(collection), storage: storage)
             #expect(result.itemsImported == 1)
+        } else if format == "historyFile" {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try encoder.encode(records).write(to: file)
+            defer { try? FileManager.default.removeItem(at: file) }
+            let imported = try await exporter.importRecords(fromFile: file, screensExplicitLinks: true)
+            #expect(imported == 1)
         } else {
             let imported = try await exporter.importRecords(from: encoder.encode(records), screensExplicitLinks: true)
             #expect(imported == 1)

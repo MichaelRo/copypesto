@@ -82,7 +82,8 @@ extension ClipboardCard {
 
     func loadURLMetadataIfNeeded() async {
         guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, item.sensitivityRaw == nil,
-              let link = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(link) else { return }
+              let link = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(link),
+              allowsLinkPreview(for: link) else { return }
         // Decode the stored OG image (persisted from a previous fetch). Rows saved before the image store
         // existed still carry it inline until the launch-time migration moves it.
         let itemID = item.id
@@ -107,7 +108,7 @@ extension ClipboardCard {
         // The fetch ends in a save and a rebuild of the history index; it starts when the shelf is still, not
         // mid-scroll.
         await ActivityGate.shared.waitUntilQuiet()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, allowsLinkPreview(for: url) else { return }
         let fetching = PerfSignposts.shelf.begin("linkFetch")
         let fetchResult = try? await URLMetadataFetcher.shared.fetch(url: url)
         fetching.end()
@@ -117,6 +118,10 @@ extension ClipboardCard {
         guard let result = fetchResult else { return }
         guard !Task.isCancelled else { return }
         await applyFetchedPreview(result, stored: stored, itemID: itemID)
+    }
+
+    private func allowsLinkPreview(for url: URL) -> Bool {
+        NSFWMode.Selection.current().allowsLinkPreview(url: url.absoluteString, isFlagged: item.isNSFW)
     }
 
     private func applyFetchedPreview(_ result: URLPreviewResult, stored: Data?, itemID: UUID) async {

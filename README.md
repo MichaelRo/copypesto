@@ -82,6 +82,7 @@ The full list of what is stored and sent, including what encryption does *not* p
   panel over the app you are in, and starts with what you typed last time. When you copy messages that differ only in a few
   words, Pesto offers one snippet with a fill-in for what changes, and *Make Snippet…* in any text clip's window turns
   that clip into one. All of it runs on your Mac.
+  On iPhone and iPad, review each answer before inserting. The Pesto keyboard can place the cursor inside the snippet.
 - **One glyph, drawn big.** A clip that is a single emoji or symbol fills its card, centered.
 - **GIFs move.** A GIF copied from Safari, Finder or a chat plays on its card; one copied from Chrome, Arc or Edge plays too,
   because Pesto fetches the GIF the browser pointed to (with Link Previews on; the browser only hands over the first frame).

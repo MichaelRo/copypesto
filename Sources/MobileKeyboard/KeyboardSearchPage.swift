@@ -14,6 +14,8 @@ struct KeyboardSearchPage: View {
 
     @State private var showsDigits = false
     @State private var layoutIndex = 0
+    @Environment(\.pestoAccent) private var accent
+    @Environment(\.pestoSurface) private var surface
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -67,7 +69,7 @@ struct KeyboardSearchPage: View {
             .zIndex(1)
             bottomRow
         }
-        .padding(.vertical, isRegular ? 9 : isLandscape ? 5 : 7)
+        .padding(.vertical, KeyboardSearchMetrics.verticalPadding(isRegular: isRegular, isLandscape: isLandscape))
     }
 
     private var field: some View {
@@ -76,16 +78,18 @@ struct KeyboardSearchPage: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                Group {
-                    if query.text.isEmpty {
-                        placeholder.foregroundStyle(.secondary)
-                    } else {
-                        Text(verbatim: query.text).foregroundStyle(.primary)
-                    }
+                if query.text.isEmpty {
+                    caret
+                    placeholder.foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(verbatim: query.text)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    caret
                 }
-                .lineLimit(1)
-                .truncationMode(.head)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isSearchField)
@@ -100,19 +104,27 @@ struct KeyboardSearchPage: View {
         .font(isRegular ? .title3 : .body)
         .padding(.horizontal, 12)
         .frame(height: KeyboardSearchMetrics.fieldHeight(isRegular: isRegular, isLandscape: isLandscape))
-        .background(Color(.systemBackground), in: Capsule())
+        .background(surface, in: Capsule())
+        .overlay { Capsule().strokeBorder(accent.opacity(0.32), lineWidth: 1).allowsHitTesting(false) }
         .padding(.horizontal, 6)
+    }
+
+    private var caret: some View {
+        Capsule()
+            .fill(accent)
+            .frame(width: 2, height: 17)
+            .accessibilityHidden(true)
     }
 
     private var resultTray: some View {
         resultRow
-            .padding(6)
+            .padding(4)
             .frame(
                 height: KeyboardSearchMetrics.trayHeight(
                     size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape
                 )
             )
-            .background(Color(.systemBackground).opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+            .background(surface.opacity(0.58), in: RoundedRectangle(cornerRadius: 12))
             .padding(.horizontal, 6)
     }
 
@@ -129,13 +141,7 @@ struct KeyboardSearchPage: View {
                     KeyboardSearchMetrics.resultCard(size: model.keyboardSize, isRegular: isRegular),
                     isLandscape: isLandscape
                 )
-                let rowCount = KeyboardSearchMetrics.resultRows(
-                    size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape
-                )
-                LazyHGrid(
-                    rows: Array(repeating: GridItem(.fixed(cardSize.height), spacing: 6), count: rowCount),
-                    spacing: 6
-                ) {
+                LazyHStack(spacing: 6) {
                     ForEach(results) { entry in
                         KeyboardClipKey(
                             entry: entry, cardSize: cardSize, feedback: nil, theme: model.menu.accent,
@@ -202,7 +208,7 @@ struct KeyboardSearchPage: View {
             .frame(maxWidth: .infinity, minHeight: height)
             .background {
                 RoundedRectangle(cornerRadius: isRegular ? 7 : 5, style: .continuous)
-                    .fill(Color(.systemBackground))
+                    .fill(surface)
                     .shadow(color: .black.opacity(0.35), radius: 0, x: 0, y: 1)
             }
             .contentShape(.rect)

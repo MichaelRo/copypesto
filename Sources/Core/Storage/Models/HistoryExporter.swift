@@ -114,13 +114,17 @@ public actor HistoryExporter {
     /// Imports records, skipping any whose `id` already exists in the store.
     /// Returns the count of newly inserted items.
     @discardableResult
-    public func importRecords(from data: Data) throws -> Int {
+    public func importRecords(from data: Data, screensExplicitLinks: Bool = false) throws -> Int {
         let records = try Self.decodeRecords(data)
         guard records.count <= Self.maxRecords else { throw ImportError.tooManyRecords }
         var result = CollectionImportResult(collectionID: UUID())
-        let inserted = try insertNew(records, collectionID: nil, result: &result).count
-        if inserted > 0 { try modelContext.saveOrRollback() }
-        return inserted
+        var inserted: [UUID] = []
+        try insertText(
+            records, collectionID: nil, screensExplicitLinks: screensExplicitLinks, result: &result,
+            insertedIDs: &inserted
+        )
+        if !inserted.isEmpty { try modelContext.saveOrRollback() }
+        return inserted.count
     }
 
     @discardableResult
@@ -247,6 +251,7 @@ public actor HistoryExporter {
         undoHistory: UndoHistory?
     ) async throws
     -> CollectionImportResult {
+        let screensExplicitLinks = storage.skipExplicitLinks()
         let name = CollectionFilePolicy.sanitizedName(payload.collection.name)
         let boardName = name.isEmpty ? CollectionFilePolicy.defaultName : name
         let existingBoards = try modelContext.fetch(FetchDescriptor<Pinboard>())
@@ -283,8 +288,8 @@ public actor HistoryExporter {
         var records = payload.items.sorted { $0.timestamp < $1.timestamp }
         do {
             try insertText(
-                records.filter { $0.payload == nil }, collectionID: targetBoard.id, mintsIDs: true,
-                result: &result, insertedIDs: &insertedIDs
+                records.filter { $0.payload == nil }, collectionID: targetBoard.id,
+                screensExplicitLinks: screensExplicitLinks, result: &result, insertedIDs: &insertedIDs
             )
             records.removeAll { $0.payload == nil }
             try await importPayloadRecords(
@@ -300,26 +305,14 @@ public actor HistoryExporter {
         return result
     }
 
-    /// The path a record without a payload takes: the type is read again from the text and never trusted from the
-    /// file, a secret is masked, every preview but a real colour is sealed, and a record whose preview cannot be sealed
-    /// is skipped rather than stored in the clear.
-    private func insertNew(
-        _ records: [HistoryRecord], collectionID: UUID?, result: inout CollectionImportResult
-    ) throws
-    -> [UUID] {
-        var inserted: [UUID] = []
-        try insertText(records, collectionID: collectionID, mintsIDs: false, result: &result, insertedIDs: &inserted)
-        return inserted
-    }
-
-    /// `mintsIDs` is for a collection file: the clips get new ids and are matched to the history by content. A history
-    /// file keeps its ids and is matched by id.
+    /// A collection file gets new IDs and matches by content. A history file keeps its IDs and matches by ID.
     private func insertText(
-        _ records: [HistoryRecord], collectionID: UUID?, mintsIDs: Bool, result: inout CollectionImportResult,
-        insertedIDs: inout [UUID]
+        _ records: [HistoryRecord], collectionID: UUID?, screensExplicitLinks: Bool,
+        result: inout CollectionImportResult, insertedIDs: inout [UUID]
     ) throws {
         // A key that cannot be had fails the import: clips are never stored under a plain hash.
         let key = try BlobEncryption().loadOrCreateKey()
+        let mintsIDs = collectionID != nil
         let existingIDs = mintsIDs ? [] : try Set(modelContext.fetch(FetchDescriptor<ClipboardItem>()).map(\.id))
         let tombstonedIDs = mintsIDs ? [] :
             try Set(modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()).map(\.id))
@@ -332,6 +325,15 @@ public actor HistoryExporter {
             guard record.previewText.count <= Self.maxRecordCharacters else {
                 result.skippedTooLarge += 1
                 continue
+            }
+            if screensExplicitLinks {
+                let preview = record.previewText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if ContentClassifier.classify(text: preview).type == .url,
+                   NSFWURLDetector.isExplicit(urlString: preview)
+                {
+                    result.skippedSensitive += 1
+                    continue
+                }
             }
             if mintsIDs {
                 let forms = ContentHash.candidates(for: Self.contentHash(of: record.previewText), key: key)

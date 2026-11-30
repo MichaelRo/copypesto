@@ -288,7 +288,7 @@ extension StorageService {
         do {
             try await ingest(
                 Self.capture(from: meta, payload: record.payload), preferredItemID: meta.id, rewritesText: false,
-                popsLookalikePicture: false, keepsSameText: true
+                popsLookalikePicture: false, keepsSameText: true, screensExplicitLinks: false
             )
             // A picture that looks like one already here is not stored: it is not a restored clip.
             guard try modelContext.fetchCount(FetchDescriptor<ClipboardItem>(

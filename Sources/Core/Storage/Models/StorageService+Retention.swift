@@ -3,6 +3,15 @@ import Foundation
 import SwiftData
 
 extension StorageService {
+    /// The longest a copy kept from an allowed password manager stays in the history, whatever its allowance.
+    static let concealedClipLifetime: TimeInterval = 86_400
+
+    /// A kept copy goes when the allowance that let it in ends, and never later than a day after it was copied.
+    static func concealedExpiry(timestamp: Date, allowanceEnd: Date?) -> Date {
+        let cap = timestamp.addingTimeInterval(concealedClipLifetime)
+        return allowanceEnd.map { min($0, cap) } ?? cap
+    }
+
     func retentionSnapshot(expiringBefore: Date) throws -> RetentionSnapshot {
         let candidateDescriptor = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { !$0.isPinned && $0.collectionID == nil },

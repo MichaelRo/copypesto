@@ -9,6 +9,7 @@ struct AboutView: View {
     static let windowSize = CGSize(width: 380, height: 548)
 
     @Environment(\.shelfActions) private var shelfActions: ShelfActionDispatcher
+    @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.appIcon) private var appIconRaw: String
 
     private var info: [String: Any] {
@@ -44,7 +45,13 @@ struct AboutView: View {
             .frame(maxWidth: .infinity)
 
             VStack(spacing: 6) {
-                Text("Pesto").font(.largeTitle.bold())
+                Image("PestoWordmark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 36)
+                    .foregroundStyle(accent)
+                    .accessibilityLabel(Text("Pesto"))
                 Text(versionLine)
                     .font(.callout)
                     .foregroundStyle(Color.primary.opacity(0.7))

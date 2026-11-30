@@ -1,4 +1,9 @@
-<h1 align="center">Pesto</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg">
+    <img alt="Pesto" src="docs/images/wordmark-light.svg" height="44">
+  </picture>
+</h1>
 
 <p align="center"><b>Everything you copy. Readable only by you.</b></p>
 

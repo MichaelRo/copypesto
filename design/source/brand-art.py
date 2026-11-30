@@ -179,24 +179,10 @@ def basil_icon(x, y, size):
             f'<g transform="translate({x} {y}) scale({scale}) translate(-100 -100)">{ground}'
             f'<g transform="translate(100 100) scale(0.8046)">{cards}</g></g>')
 
-MOBILE_ART = {
-    "WelcomeShelf": SV(shelf),
-    "WelcomeJar": SV(f'<rect x="196" y="96" width="86" height="88" rx="22" fill="{C["garlic"]}" fill-opacity="1" stroke="#D9CFAE" stroke-width="2"/>'
-                     f'<path d="M196,150 Q216,140 239,150 T282,148 V162 Q282,184 260,184 H218 Q196,184 196,162 Z" fill="{C["basil"]}"/>'
-                     f'<rect x="190" y="82" width="98" height="16" rx="6" fill="{C["gold"]}"/>'
-                     + pine(54, 180, 10) + pine(72, 181, -20) + pine(306, 180, 15)),
-    "WelcomeLeaf": SV(leaf(238, 172, 18, 0, C['garlic'])),
-    "WelcomeCard": SV(cardshape(86, 86, 70, 98) + bars(96, 100, C['basil'])),
-    "SyncMac": SV(cardshape(28, 84, 100, 100) + "".join(f'<circle cx="{42 + 10 * i}" cy="96" r="3" fill="{C["mortar"]}" opacity="0.25"/>' for i in range(3))
-                  + f'<rect x="28" y="106" width="100" height="2" fill="#D9CFAE"/>' + slot(56, 118, 44, 56)),
-    "SyncPhone": SV(f'<rect x="240" y="64" width="72" height="120" rx="18" fill="{C["garlic"]}" stroke="#D9CFAE" stroke-width="2"/>'
-                    f'<rect x="264" y="73" width="24" height="6" rx="3" fill="{C["mortar"]}" opacity="0.25"/>'
-                    f'<rect x="254" y="90" width="44" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>'
-                    f'<rect x="254" y="100" width="32" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>' + slot(254, 118, 44, 56)),
-    "SyncBasil": SV(basil_icon(140, 104, 80)),
-    "PestoWordmark": (
+def wordmark_svg(color="#000000"):
+    return (
         '<svg viewBox="0 0 91 32" width="91" height="32" xmlns="http://www.w3.org/2000/svg">'
-        '<g fill="#000000" fill-rule="evenodd">'
+        f'<g fill="{color}" fill-rule="evenodd">'
         '<path d="M3.5,8.0 C4.5,8.0 5.3,8.6 5.4,9.5 C6.9,8.2 8.9,7.6 11.1,7.6 C15.9,7.6 19.3,11.1 19.3,16.0 '
         'C19.3,20.9 15.9,24.4 11.1,24.4 C8.9,24.4 6.9,23.6 5.6,22.2 V28.6 C5.6,29.7 4.7,30.5 3.6,30.5 '
         'C2.5,30.5 1.7,29.7 1.7,28.6 V9.8 C1.7,8.7 2.5,8.0 3.5,8.0 Z '
@@ -224,7 +210,25 @@ MOBILE_ART = {
         'M80.1,11.0 C77.1,11.0 75.2,13.1 75.2,16.0 C75.2,18.9 77.1,21.0 80.1,21.0 '
         'C83.1,21.0 85.0,18.9 85.0,16.0 C85.0,13.1 83.1,11.0 80.1,11.0 Z"/>'
         '</g></svg>'
-    ),
+    )
+
+
+MOBILE_ART = {
+    "WelcomeShelf": SV(shelf),
+    "WelcomeJar": SV(f'<rect x="196" y="96" width="86" height="88" rx="22" fill="{C["garlic"]}" fill-opacity="1" stroke="#D9CFAE" stroke-width="2"/>'
+                     f'<path d="M196,150 Q216,140 239,150 T282,148 V162 Q282,184 260,184 H218 Q196,184 196,162 Z" fill="{C["basil"]}"/>'
+                     f'<rect x="190" y="82" width="98" height="16" rx="6" fill="{C["gold"]}"/>'
+                     + pine(54, 180, 10) + pine(72, 181, -20) + pine(306, 180, 15)),
+    "WelcomeLeaf": SV(leaf(238, 172, 18, 0, C['garlic'])),
+    "WelcomeCard": SV(cardshape(86, 86, 70, 98) + bars(96, 100, C['basil'])),
+    "SyncMac": SV(cardshape(28, 84, 100, 100) + "".join(f'<circle cx="{42 + 10 * i}" cy="96" r="3" fill="{C["mortar"]}" opacity="0.25"/>' for i in range(3))
+                  + f'<rect x="28" y="106" width="100" height="2" fill="#D9CFAE"/>' + slot(56, 118, 44, 56)),
+    "SyncPhone": SV(f'<rect x="240" y="64" width="72" height="120" rx="18" fill="{C["garlic"]}" stroke="#D9CFAE" stroke-width="2"/>'
+                    f'<rect x="264" y="73" width="24" height="6" rx="3" fill="{C["mortar"]}" opacity="0.25"/>'
+                    f'<rect x="254" y="90" width="44" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>'
+                    f'<rect x="254" y="100" width="32" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>' + slot(254, 118, 44, 56)),
+    "SyncBasil": SV(basil_icon(140, 104, 80)),
+    "PestoWordmark": wordmark_svg("#000000"),
     "SyncCard": SV(cardshape(56, 118, 44, 56) + f'<rect x="64" y="127" width="18" height="5" rx="2.5" fill="{C["basil"]}" opacity="0.9"/>'
                    + f'<rect x="64" y="139" width="28" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'
                    + f'<rect x="64" y="148" width="22" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'),
@@ -276,6 +280,11 @@ def main():
         write(os.path.join(root, "Contents.json"), json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2) + "\n")
         for name, art in MOBILE_ART.items():
             write(imageset(root, name, name + ".svg", True, template=name in MOBILE_TEMPLATE_ART), art)
+    elif sys.argv[1] == "--wordmark":
+        base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        write(imageset(os.path.join(base, "Sources", "Resources", "Assets.xcassets"), "PestoWordmark", "PestoWordmark.svg", True, template=True), wordmark_svg("#000000"))
+        write(os.path.join(base, "docs", "images", "wordmark-light.svg"), wordmark_svg(C["basil"]))
+        write(os.path.join(base, "docs", "images", "wordmark-dark.svg"), wordmark_svg(C["basilL"]))
     elif sys.argv[1] == "--catalog":
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Sources", "Resources", "Assets.xcassets")
         for name in ICONS:
@@ -285,6 +294,7 @@ def main():
                 render_png(svg, 1024, imageset(root, "AppIcon" + name, "AppIcon" + name + ".png", False), transparent=True)
         for name, art in STATES.items():
             write(imageset(root, "Illustration" + name, "Illustration" + name + ".svg", True), art)
+        write(imageset(root, "PestoWordmark", "PestoWordmark.svg", True, template=True), wordmark_svg("#000000"))
     else:
         out = sys.argv[1]
         for name in ICONS:

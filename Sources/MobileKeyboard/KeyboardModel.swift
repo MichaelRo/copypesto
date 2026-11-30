@@ -20,6 +20,14 @@ final class KeyboardModel {
         keyboardSize != .system || showsExpandedPage
     }
 
+    func heightOverride(minimum: CGFloat, systemHeight: CGFloat?) -> CGFloat? {
+        if usesCustomHeight { return minimum }
+        guard let systemHeight, systemHeight + 1 < minimum else { return nil }
+        return minimum
+    }
+
+    var appearanceIsDark: Bool?
+
     var showsGlobeKey = true
     var word: String?
     var wordIsSelection = false

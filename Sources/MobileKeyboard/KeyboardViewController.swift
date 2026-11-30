@@ -13,7 +13,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private let model = KeyboardModel()
     private var heightConstraint: NSLayoutConstraint?
-    private var hostedView: UIView?
+    private var systemHeight: CGFloat?
     private var isAppearing = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
@@ -56,7 +56,6 @@ final class KeyboardViewController: UIInputViewController {
         )
         let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: keys, controller: self))
         host.view.backgroundColor = .clear
-        hostedView = host.view
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(host.view)
@@ -77,10 +76,12 @@ final class KeyboardViewController: UIInputViewController {
         updateHeightIfNeeded()
         registerForTraitChanges([
             UITraitHorizontalSizeClass.self,
-            UITraitVerticalSizeClass.self,
-            UITraitUserInterfaceStyle.self
+            UITraitVerticalSizeClass.self
         ]) { (controller: Self, _) in
+            controller.systemHeight = nil
             controller.updateHeightIfNeeded()
+        }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: Self, _) in
             controller.followHostAppearance()
         }
     }
@@ -88,6 +89,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isAppearing = true
+        systemHeight = nil
         model.isLoadingClips = hasFullAccess && openedStamp == nil
         followHostAppearance()
         refresh()
@@ -97,7 +99,22 @@ final class KeyboardViewController: UIInputViewController {
     private func followHostAppearance() {
         let style = KeyboardAppearanceStyle.style(for: textDocumentProxy.keyboardAppearance)
         if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
-        if hostedView?.overrideUserInterfaceStyle != style { hostedView?.overrideUserInterfaceStyle = style }
+        let effective = style == .unspecified ? view.traitCollection.userInterfaceStyle : style
+        let isDark: Bool? = switch effective {
+        case .dark: true
+        case .light: false
+        default: nil
+        }
+        if model.appearanceIsDark != isDark { model.appearanceIsDark = isDark }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Measure UIKit's proposed viewport only while our constraint is out of the layout.
+        guard isAppearing, view.window != nil, !model.usesCustomHeight, heightConstraint?.isActive == false,
+              view.bounds.height > 0, systemHeight != view.bounds.height else { return }
+        systemHeight = view.bounds.height
+        updateHeightIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -121,6 +138,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func selectionDidChange(_ textInput: (any UITextInput)?) {
         super.selectionDidChange(textInput)
+        followHostAppearance()
         refresh()
     }
 
@@ -140,16 +158,16 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateHeightIfNeeded() {
-        let usesCustomHeight = model.usesCustomHeight
-        if inputView?.allowsSelfSizing != usesCustomHeight {
-            inputView?.allowsSelfSizing = usesCustomHeight
+        let target = model.heightOverride(minimum: currentHeight, systemHeight: systemHeight)
+        if inputView?.allowsSelfSizing != (target != nil) {
+            inputView?.allowsSelfSizing = target != nil
         }
-        let target = currentHeight
-        if let heightConstraint,
-           heightConstraint.constant != target || heightConstraint.isActive != usesCustomHeight
-        {
-            heightConstraint.constant = target
-            heightConstraint.isActive = usesCustomHeight
+        guard let heightConstraint else { return }
+        if let target {
+            if heightConstraint.constant != target { heightConstraint.constant = target }
+            if !heightConstraint.isActive { heightConstraint.isActive = true }
+        } else if heightConstraint.isActive {
+            heightConstraint.isActive = false
             view.setNeedsLayout()
         }
     }

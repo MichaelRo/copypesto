@@ -18,27 +18,31 @@ struct KeyboardSettingsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            if openSettings == nil {
-                Text("More settings are in Pesto: Settings → Keyboard & AutoFill.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             Picker("Size", selection: Binding(get: { size }, set: setSize)) {
                 ForEach(KeyboardSize.allCases, id: \.self) { option in
                     Text(option.displayName).tag(option)
                 }
             }
             .pickerStyle(.segmented)
-            KeyboardSizePreview(
-                size: size, entries: Array(sample.prefix(8)), chipTitles: chipTitles,
-                theme: theme, appIcons: appIcons,
-                picture: { entry in
-                    entry.thumbnail
-                        .flatMap { KeyboardThumbnails.shared.picture(for: entry.id, data: $0) }
-                        .map { ($0.image, $0.backdrop) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    KeyboardSizePreview(
+                        size: size, entries: Array(sample.prefix(8)), chipTitles: chipTitles,
+                        theme: theme, appIcons: appIcons,
+                        picture: { entry in
+                            entry.thumbnail
+                                .flatMap { KeyboardThumbnails.shared.picture(for: entry.id, data: $0) }
+                                .map { ($0.image, $0.backdrop) }
+                        }
+                    )
+                    if openSettings == nil {
+                        Text("More settings are in Pesto: Settings → Keyboard & AutoFill.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            )
+            }
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

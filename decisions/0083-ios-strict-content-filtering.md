@@ -18,6 +18,11 @@ through one choice while retaining the previous display preference.
 - The previous Skip Sensitive Media preference selects Strict on iOS and preserves the stored display preference.
   Choosing Show, Blur or Hide leaves Strict. Secret masking remains independent.
 
+## Consequences
+
+Strict screening can delay picture admission and skips pictures when the on-device model is unavailable. URLs whose
+addresses lack a local signal may be stored. Other devices can keep clips that this device skips.
+
 ## Docs affected
 
 - README.md

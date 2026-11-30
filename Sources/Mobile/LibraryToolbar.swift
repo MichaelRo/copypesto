@@ -8,6 +8,7 @@ struct LibraryToolbar: ToolbarContent {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoAccent) private var accent
+    @ScaledMetric(relativeTo: .headline) private var wordmarkHeight: CGFloat = 22
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     private var targetCollectionID: UUID? {
@@ -105,16 +106,17 @@ struct LibraryToolbar: ToolbarContent {
 
     @ViewBuilder
     private var titleView: some View {
-        if LibraryTitle.showsWordmark(for: library.filter.scope) {
+        let sidebarVisible = !showsSettings
+        if LibraryTitle.showsWordmark(for: library.filter.scope, sidebarVisible: sidebarVisible) {
             Image("PestoWordmark")
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(height: 22)
+                .frame(height: min(wordmarkHeight, 28))
                 .foregroundStyle(accent)
                 .accessibilityLabel(Text("Pesto"))
         } else {
-            Text(LibraryTitle.text(for: library.filter.scope, collections: collections))
+            Text(LibraryTitle.text(for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible))
                 .font(.headline.weight(.semibold))
                 .lineLimit(1)
         }
@@ -122,13 +124,13 @@ struct LibraryToolbar: ToolbarContent {
 }
 
 enum LibraryTitle {
-    static func showsWordmark(for scope: LibraryScope) -> Bool {
-        scope == .all
+    static func showsWordmark(for scope: LibraryScope, sidebarVisible: Bool = false) -> Bool {
+        scope == .all && !sidebarVisible
     }
 
-    static func text(for scope: LibraryScope, collections: [Pinboard]) -> String {
+    static func text(for scope: LibraryScope, collections: [Pinboard], sidebarVisible: Bool = false) -> String {
         switch scope {
-        case .all: "Pesto"
+        case .all: sidebarVisible ? scope.title : "Pesto"
         case .pinned: scope.title
         case let .collection(id): collections.first { $0.id == id }?.name ?? scope.title
         }

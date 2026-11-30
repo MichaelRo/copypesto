@@ -9,7 +9,6 @@ struct PadLibraryView: View {
     let store: HistoryStore
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
-    @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     var body: some View {
         @Bindable var library = library

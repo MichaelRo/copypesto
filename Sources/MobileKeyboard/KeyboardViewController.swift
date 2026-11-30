@@ -13,7 +13,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private let model = KeyboardModel()
     private var heightConstraint: NSLayoutConstraint?
-    private var systemHeight: CGFloat?
     private var isAppearing = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
@@ -78,7 +77,6 @@ final class KeyboardViewController: UIInputViewController {
             UITraitHorizontalSizeClass.self,
             UITraitVerticalSizeClass.self
         ]) { (controller: Self, _) in
-            controller.systemHeight = nil
             controller.updateHeightIfNeeded()
         }
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: Self, _) in
@@ -89,7 +87,6 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isAppearing = true
-        systemHeight = nil
         model.isLoadingClips = hasFullAccess && openedStamp == nil
         followHostAppearance()
         refresh()
@@ -106,15 +103,6 @@ final class KeyboardViewController: UIInputViewController {
         default: nil
         }
         if model.appearanceIsDark != isDark { model.appearanceIsDark = isDark }
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        // Measure UIKit's proposed viewport only while our constraint is out of the layout.
-        guard isAppearing, view.window != nil, !model.usesCustomHeight, heightConstraint?.isActive == false,
-              view.bounds.height > 0, systemHeight != view.bounds.height else { return }
-        systemHeight = view.bounds.height
-        updateHeightIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -158,7 +146,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateHeightIfNeeded() {
-        let target = model.heightOverride(minimum: currentHeight, systemHeight: systemHeight)
+        let target = model.heightOverride(minimum: currentHeight)
         if inputView?.allowsSelfSizing != (target != nil) {
             inputView?.allowsSelfSizing = target != nil
         }

@@ -18,31 +18,36 @@ struct KeyboardRenderingTests {
         #expect(controller.inputView?.allowsSelfSizing == true)
     }
 
-    @Test("System size gives search and snippet fill-ins room to expand")
-    func whenSystemSizeAndAnExpandedPageIsOpen_thenTheKeyboardControlsItsHeight() {
-        let model = KeyboardModel()
-        model.keyboardSize = .system
-        #expect(!model.usesCustomHeight)
-
-        model.openSearch()
-        #expect(model.usesCustomHeight)
-        model.closeSearch()
-
-        model.isFillingSnippet = true
-        #expect(model.usesCustomHeight)
-        model.isFillingSnippet = false
-        #expect(!model.usesCustomHeight)
+    @Test("System size matches Apple's native keyboard height with two rows on upright iPhone")
+    func whenSizeIsSystem_thenTotalHeightEqualsNativeHeight() {
+        #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: false) == 2)
+        #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: true) == 1)
+        #expect(KeyboardLayout.rows(size: .system, isRegular: true, isLandscape: false) == 1)
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isSearching: false)
+                == KeyboardLayout.nativeHeight(isRegular: false, isLandscape: false)
+        )
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: true, isSearching: false)
+                == KeyboardLayout.nativeHeight(isRegular: false, isLandscape: true)
+        )
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: true, isLandscape: false, isSearching: false)
+                == KeyboardLayout.nativeHeight(isRegular: true, isLandscape: false)
+        )
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isSearching: false) == 260
+        )
     }
 
-    @Test("System only overrides a measured viewport when the keyboard content would clip")
-    func whenSystemViewportIsTooShort_thenKeyboardRequestsItsContentHeight() {
+    @Test("Every keyboard size including System requests its target height directly")
+    func whenHeightIsRequested_thenTargetHeightIsReturned() {
         let model = KeyboardModel()
         model.keyboardSize = .system
-        #expect(model.heightOverride(minimum: 174, systemHeight: nil) == nil)
-        #expect(model.heightOverride(minimum: 174, systemHeight: 240) == nil)
-        #expect(model.heightOverride(minimum: 174, systemHeight: 107) == 174)
+        #expect(model.usesCustomHeight)
+        #expect(model.heightOverride(minimum: 260) == 260)
         model.keyboardSize = .large
-        #expect(model.heightOverride(minimum: 316, systemHeight: 350) == 316)
+        #expect(model.heightOverride(minimum: 322) == 322)
     }
 
     private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

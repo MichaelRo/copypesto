@@ -17,13 +17,11 @@ final class KeyboardModel {
     }
 
     var usesCustomHeight: Bool {
-        keyboardSize != .system || showsExpandedPage
+        true
     }
 
-    func heightOverride(minimum: CGFloat, systemHeight: CGFloat?) -> CGFloat? {
-        if usesCustomHeight { return minimum }
-        guard let systemHeight, systemHeight + 1 < minimum else { return nil }
-        return minimum
+    func heightOverride(minimum: CGFloat, systemHeight _: CGFloat? = nil) -> CGFloat? {
+        minimum
     }
 
     var appearanceIsDark: Bool?

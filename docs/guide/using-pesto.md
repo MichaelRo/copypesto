@@ -169,5 +169,5 @@ last hour, today, or everything except pinned clips; each asks you to confirm), 
 
 ## Keyboard on iPhone and iPad
 
-In the iPhone and iPad keyboard, **System** uses the height iOS provides when the controls and clips fit.
+In the iPhone and iPad keyboard, **System** matches Apple's native keyboard height (two rows of cards on upright iPhone) so switching keyboards does not shift the app.
 The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.

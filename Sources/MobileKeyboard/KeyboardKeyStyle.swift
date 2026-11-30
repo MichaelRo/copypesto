@@ -24,7 +24,7 @@ struct KeyboardKeyStyle: ButtonStyle {
                         dark: colorScheme == .dark, accent: accent
                     ))
                     .shadow(
-                        color: .black.opacity(colorScheme == .dark ? 0.6 : 0.35),
+                        color: KeyboardChrome.keyShadow(dark: colorScheme == .dark),
                         radius: 0, x: 0, y: 1
                     )
             }

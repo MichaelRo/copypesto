@@ -22,7 +22,7 @@ struct KeyboardSnippetFillPage: View {
     @State private var digits = false
     @State private var layoutIndex = 0
     @Environment(\.pestoAccent) private var accent
-    @Environment(\.pestoSurface) private var surface
+    @Environment(\.colorScheme) private var colorScheme
 
     private var layouts: [SearchKeyboardLayout] {
         KeyboardLetters.resolvedLayouts()
@@ -117,10 +117,10 @@ struct KeyboardSnippetFillPage: View {
             Text(formattedAnswer(answer))
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                 .padding(.horizontal, 9)
-                .background(surface, in: RoundedRectangle(cornerRadius: 8))
+                .background(KeyboardChrome.fieldFill(dark: colorScheme == .dark), in: RoundedRectangle(cornerRadius: 8))
                 .overlay {
                     RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(accent.opacity(0.32))
+                        .strokeBorder(KeyboardChrome.fieldBorder(accent: accent, dark: colorScheme == .dark))
                         .allowsHitTesting(false)
                 }
                 .environment(

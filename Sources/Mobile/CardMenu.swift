@@ -12,6 +12,9 @@ struct CardMenu: View {
 
         // Group 1: primary clip actions
         Button("Copy", systemImage: "doc.on.doc") { card.copy() }
+        Button("Select Clips", systemImage: "checkmark.circle") {
+            card.library.beginSelection(with: item.id)
+        }
         if Self.canPreview(item: item, isConcealed: concealment.isConcealed) {
             Button("Preview", systemImage: "eye") { card.library.preview(item.id) }
         }
@@ -84,9 +87,6 @@ struct CardMenu: View {
                     card.library.beginMakeSnippet(of: item, text: text)
                 }
             }
-        }
-        Button("Select Clips", systemImage: "checkmark.circle") {
-            card.library.beginSelection(with: item.id)
         }
 
         // Group 4: privacy

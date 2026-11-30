@@ -252,5 +252,10 @@ final class LibraryEditingUITests: MobileUITestCase {
             accuracy: 1.0,
             "the leading wordmark stays fixed whether Paste is shown or not"
         )
+        XCTAssertGreaterThanOrEqual(
+            titleWithPaste.frame.width,
+            70,
+            "the leading wordmark keeps its full size even when Paste is shown"
+        )
     }
 }

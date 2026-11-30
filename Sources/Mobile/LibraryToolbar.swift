@@ -7,9 +7,19 @@ struct LibraryToolbar: ToolbarContent {
     let showsSettings: Bool
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pestoAccent) private var accent
-    @ScaledMetric(relativeTo: .headline) private var wordmarkHeight: CGFloat = 22
+    @AppStorage(Setting.appTheme) private var theme: String
+    @AppStorage(Setting.appThemeDark) private var darkTheme: String
+    @AppStorage(Setting.accentColorHex) private var accentColorHex: String
+    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = 28
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
+
+    private var resolvedAccentHex: String {
+        MobileTheme.resolve(
+            accent: accentColorHex, theme: theme, darkTheme: darkTheme, isDark: colorScheme == .dark
+        ).accentHex
+    }
 
     private var targetCollectionID: UUID? {
         library.targetCollectionID(in: collections)
@@ -73,6 +83,8 @@ struct LibraryToolbar: ToolbarContent {
                     }
                     .labelStyle(.iconOnly)
                     .buttonBorderShape(.circle)
+                    .tint(accent)
+                    .id(resolvedAccentHex)
                     .accessibilityLabel(Text("Paste"))
                     .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
                 }
@@ -108,17 +120,30 @@ struct LibraryToolbar: ToolbarContent {
     private var titleView: some View {
         let sidebarVisible = !showsSettings
         if LibraryTitle.showsWordmark(for: library.filter.scope, sidebarVisible: sidebarVisible) {
+            let height = min(wordmarkHeight, 34)
+            let width = (height * 91 / 32).rounded()
             Image("PestoWordmark")
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(height: min(wordmarkHeight, 28))
+                .frame(width: width, height: height)
+                .fixedSize()
                 .foregroundStyle(accent)
                 .accessibilityLabel(Text("Pesto"))
         } else {
-            Text(LibraryTitle.text(for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible))
-                .font(.headline.weight(.semibold))
-                .lineLimit(1)
+            let title = LibraryTitle.text(
+                for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible
+            )
+            ViewThatFits(in: .horizontal) {
+                Text(title)
+                    .font(.headline.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                Text(title)
+                    .font(.headline.weight(.semibold))
+                    .lineLimit(1)
+                    .frame(width: 145, alignment: .leading)
+            }
         }
     }
 }

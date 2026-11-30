@@ -35,7 +35,10 @@ struct LibraryPresentations: ViewModifier {
                 .sheet(isPresented: $library.showsQuickInsertSetup) { QuickInsertSetupSheet() }
                 .sheet(
                     isPresented: $library.isComposing,
-                    onDismiss: { library.presentPendingSnippetIfNeeded() },
+                    onDismiss: {
+                        library.noteSavesToAll = false
+                        library.presentPendingSnippetIfNeeded()
+                    },
                     content: { NewNoteView() }
                 )
                 .sheet(item: $library.sharing) { share in

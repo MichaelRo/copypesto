@@ -204,5 +204,37 @@ extension MobilePasteboardGlobals {
             #expect(drawn.isPinned)
             #expect(ClipCard.Revision(drawn) != before)
         }
+
+        @Test("dropping a clip onto the Pinned chip pins it without unpinning an already-pinned clip")
+        func whenClipIsDroppedOnPinned_thenItIsPinned() async throws {
+            let library = try await MobileTestLibrary()
+            let item = try await library.add("pin by drop")
+            #expect(!item.isPinned)
+
+            await library.state.pinDraggedClip(item.id)
+            try await library.refreshed()
+            #expect(try #require(library.store.item(for: item.id)).isPinned)
+
+            await library.state.pinDraggedClip(item.id)
+            try await library.refreshed()
+            #expect(try #require(library.store.item(for: item.id)).isPinned)
+        }
+
+        @Test("reordering a collection chip by drop updates sortOrder with Undo")
+        func whenCollectionChipIsReorderedByDrop_thenSortOrderUpdates() async throws {
+            let library = try await MobileTestLibrary()
+            let first = try #require(library.state.addCollection(named: "First", existing: []))
+            let second = try #require(library.state.addCollection(named: "Second", existing: [first]))
+            let third = try #require(library.state.addCollection(named: "Third", existing: [first, second]))
+
+            library.state.reorderCollection(
+                third.id, relativeTo: first.id, side: .before, among: [first, second, third]
+            )
+            let ordered = [first, second, third]
+                .sorted { $0.sortOrder < $1.sortOrder }
+                .map(\.id)
+            #expect(ordered == [third.id, first.id, second.id])
+            #expect(library.state.undoHistory?.undoLabel != nil)
+        }
     }
 }

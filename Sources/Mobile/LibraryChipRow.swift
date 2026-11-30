@@ -62,7 +62,7 @@ struct LibraryChipRow: View {
 
     private func chipScrollRow(_ chips: [LibraryChip], apps: [SourceApp]) -> some View {
         let destinations = Set(visibleCollections.filter { !$0.isSmart }.map(\.id))
-        return CollectionChipStrip(chips: chips, destinations: destinations) { chip in
+        return CollectionChipStrip(chips: chips, destinations: destinations, collections: collections) { chip in
             view(for: chip, apps: apps)
         }
     }
@@ -92,6 +92,7 @@ struct LibraryChipRow: View {
                     tint: Color(hex: board.colorHex)
                 )
                 .accessibilityValue(isLocked ? String(localized: "Locked") : "")
+                .onDrag { ClipDrag.collectionProvider(for: id) }
                 .contextMenu {
                     CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
                 }

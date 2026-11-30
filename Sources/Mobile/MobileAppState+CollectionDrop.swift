@@ -11,6 +11,56 @@ extension MobileAppState {
         }
     }
 
+    func pinDraggedClip(from providers: [NSItemProvider]) -> Bool {
+        guard !isHistoryLockedNow() else { return false }
+        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
+            guard let self, let sourceID else { return }
+            Task { await self.pinDraggedClip(sourceID) }
+        }
+    }
+
+    func reorderDraggedCollection(
+        from providers: [NSItemProvider], relativeTo targetID: UUID, side: CollectionReorder.Side,
+        among collections: [Pinboard]
+    )
+    -> Bool {
+        guard !isHistoryLockedNow() else { return false }
+        return ClipDrag.loadCollectionID(from: providers) { [weak self] sourceID in
+            guard let self, let sourceID else { return }
+            self.reorderCollection(sourceID, relativeTo: targetID, side: side, among: collections)
+        }
+    }
+
+    func reorderCollection(
+        _ sourceID: UUID, relativeTo targetID: UUID, side: CollectionReorder.Side, among collections: [Pinboard]
+    ) {
+        guard sourceID != targetID, let context = historyContainer?.mainContext else { return }
+        let current = collections.map(\.id)
+        let order = CollectionReorder.order(current, moving: sourceID, relativeTo: targetID, side: side)
+        guard order != current else { return }
+        let byID = Dictionary(collections.map { ($0.id, $0) }) { first, _ in first }
+        let mark = undoHistory?.recordedCount ?? 0
+        report("Couldn\u{2019}t reorder collections.") {
+            try collectionStore(context: context).edit(.reorder, collections) {
+                for (offset, id) in order.enumerated() {
+                    byID[id]?.sortOrder = offset
+                }
+            }
+            offerUndo(since: mark)
+        }
+    }
+
+    func pinDraggedClip(_ sourceID: UUID) async {
+        guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
+        let item = try? context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+            $0.id == sourceID
+        })).first
+        guard let item, !item.isPinned, secretReveal.concealment(for: item).allowsDrag else { return }
+        let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
+        guard lock.admits(collectionID: item.collectionID, in: item.collectionID) else { return }
+        await togglePin(item.id)
+    }
+
     private func fileDraggedClip(_ sourceID: UUID, into collectionID: UUID) {
         guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
         report("Couldn\u{2019}t move the clip.") {

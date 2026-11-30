@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 @MainActor
 enum ClipDrag {
     static let clipIDType = UTType(exportedAs: "net.copypesto.pesto.clip-id")
+    static let collectionIDType = UTType(exportedAs: "net.copypesto.pesto.collection-id")
 
     static func provider(for content: ClipContent?, clipID: UUID) -> NSItemProvider {
         let provider: NSItemProvider
@@ -24,12 +25,13 @@ enum ClipDrag {
                 return nil
             }
         }
-        let idData = Data(clipID.uuidString.utf8)
-        let identifier = clipIDType.identifier
-        provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .ownProcess) { completion in
-            completion(idData, nil)
-            return nil
-        }
+        register(clipID, for: clipIDType, on: provider)
+        return provider
+    }
+
+    static func collectionProvider(for collectionID: UUID) -> NSItemProvider {
+        let provider = NSItemProvider()
+        register(collectionID, for: collectionIDType, on: provider)
         return provider
     }
 
@@ -49,7 +51,30 @@ enum ClipDrag {
         from providers: [NSItemProvider], then completion: @escaping @MainActor @Sendable (UUID?) -> Void
     )
     -> Bool {
-        let identifier = clipIDType.identifier
+        loadUUID(for: clipIDType, from: providers, then: completion)
+    }
+
+    static func loadCollectionID(
+        from providers: [NSItemProvider], then completion: @escaping @MainActor @Sendable (UUID?) -> Void
+    )
+    -> Bool {
+        loadUUID(for: collectionIDType, from: providers, then: completion)
+    }
+
+    private static func register(_ id: UUID, for type: UTType, on provider: NSItemProvider) {
+        let idData = Data(id.uuidString.utf8)
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { completion in
+            completion(idData, nil)
+            return nil
+        }
+    }
+
+    private static func loadUUID(
+        for type: UTType, from providers: [NSItemProvider],
+        then completion: @escaping @MainActor @Sendable (UUID?) -> Void
+    )
+    -> Bool {
+        let identifier = type.identifier
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(identifier) }) else {
             return false
         }

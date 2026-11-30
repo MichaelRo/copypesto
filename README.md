@@ -108,7 +108,6 @@ The full list of what is stored and sent, including what encryption does *not* p
   server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
-- **Pesto keyboard on iPhone and iPad.** System size follows the space iOS provides and makes room for the shelf when needed.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
 - **Paste As and Copy As.** 37 transforms (case, lines, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
@@ -166,6 +165,7 @@ Then press **⇧⌘V**. Pesto asks for **Accessibility** access once, so it can 
 double ⌘C (the optional append shortcut). Everything else works without it.
 
 [Getting started](docs/guide/getting-started.md) walks through it.
+On iPhone and iPad, the Pesto keyboard’s **System** size uses the space iOS provides and grows when needed.
 
 ## Read more
 

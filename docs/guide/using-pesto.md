@@ -1,7 +1,5 @@
 # Using Pesto: the shelf, search and collections
 
-In the iPhone and iPad keyboard, **System** uses the height iOS provides when the controls and clips fit.
-The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
 On iPhone and iPad, tap the Paste icon to bring in the current copy. Tap an active collection or Pinned chip again
 to return to All. Tap an active search filter to clear it, or use its arrow to choose another date or source app.
 Touch and hold the plus button to create a note or snippet. In Snippets, **New Note** saves the note in All.
@@ -158,3 +156,8 @@ Pesto’s actions are App Shortcuts, so they show up in the Shortcuts app and in
 The menu bar icon opens the shelf, the floating window and Settings. It also has *Pause Capturing*, *Hide Clip Contents*
 (and *Show Clip Contents* afterwards), *Stop Pasting One by One* while it is running, *Clear History* (the last 5 minutes, the
 last hour, today, or everything except pinned clips; each asks you to confirm), *Check for Updates…* and *About Pesto*.
+
+## Keyboard on iPhone and iPad
+
+In the iPhone and iPad keyboard, **System** uses the height iOS provides when the controls and clips fit.
+The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.

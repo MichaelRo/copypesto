@@ -29,6 +29,7 @@ struct LibraryGrid: View {
     @State private var hasRestoredPosition = false
     @State private var ranking = SemanticRanking()
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
+    @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.lockedCollections) private var lockedCollectionsStored: String
     @AppStorage(Setting.dismissedSnippetHint) private var dismissedSnippetHint: Bool
 
@@ -203,8 +204,8 @@ struct LibraryGrid: View {
     }
 
     private var listingKey: LibraryListing.Key {
-        let hideNSFW = NSFWMode(rawValue: nsfwModeRaw) == .hide
-            && !(library.isSearching && library.filter.sensitiveOnly)
+        let hideNSFW = skipSensitiveMedia || (NSFWMode(rawValue: nsfwModeRaw) == .hide
+            && !(library.isSearching && library.filter.sensitiveOnly))
         return LibraryListing.Key(
             revision: store.revision, query: library.query, filter: library.filter, isSearching: library.isSearching,
             orderVersion: library.orderVersion, textEdits: appState.textEdits, byMeaning: byMeaning,

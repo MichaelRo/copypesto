@@ -88,6 +88,8 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
   the menu bar, in Shortcuts or with the shortcut you record in Shortcuts).
 - **Outside Pesto:** load link previews (on from setup on a new install; a preview asks the linked site for its title and picture).
 
+On iPhone and iPad, choose **Strict** under **Explicit pictures and links** to skip flagged links and unverifiable pictures. Pesto hides previously flagged clips and keeps unknown links.
+
 ## Shortcuts
 ![The Shortcuts pane: a recorder for each global shortcut, with the keys of the shelf listed below.](../images/settings-shortcuts.png)
 

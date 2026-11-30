@@ -22,7 +22,10 @@ public enum NSFWMode: String, CaseIterable, Sendable {
     }
 
     public static func current(from store: UserDefaults = AppDefaults.store) -> NSFWMode {
-        store.string(forKey: defaultsKey).flatMap(NSFWMode.init(rawValue:)) ?? .blur
+        #if os(iOS)
+        if store.value(for: Setting.skipSensitiveMedia) { return .hide }
+        #endif
+        return store.string(forKey: defaultsKey).flatMap(NSFWMode.init(rawValue:)) ?? .blur
     }
 
     /// The old on/off switch meant "hide flagged items"; only an explicit off maps to show.

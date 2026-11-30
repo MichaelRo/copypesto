@@ -145,13 +145,19 @@ extension StorageService {
         }
         let stampR = record.stamp
         let verifiedPayload: Data?
-        if skipSensitiveMedia(), clipboardType(for: meta.mimeType, payloadString: nil).0 == .image {
+        let payloadKind = clipboardType(for: meta.mimeType, payloadString: nil).type
+        if skipSensitiveMedia(), payloadKind == .image {
             guard let data = try await verifiedSyncPicture(
                 meta, record: record, blob: blob, summary: &summary
             ) else { return }
             verifiedPayload = data
         } else {
-            verifiedPayload = nil
+            do {
+                verifiedPayload = try verifiedSyncLinkPayload(meta, record: record, blob: blob, kind: payloadKind)
+            } catch is MediaAdmissionError {
+                summary.ignored += 1
+                return
+            }
         }
         let dead = try tombstones(id: meta.id, plainHash: meta.plainHash)
         if dead.contains(where: { tombstoneStamp($0) >= stampR }) {
@@ -188,6 +194,19 @@ extension StorageService {
             try await insertRemote(meta, payload: payload, stamp: stampR)
             summary.added += 1
         }
+    }
+
+    private func verifiedSyncLinkPayload(
+        _ meta: SyncItemRecord, record: SyncRecord, blob: @Sendable (String) -> Data?, kind: ClipboardType
+    ) throws
+    -> Data? {
+        guard skipExplicitLinks(), kind != .image, kind != .file else { return nil }
+        let data = meta.blobName.flatMap(blob) ?? record.payload
+        if let text = String(bytes: data, encoding: .utf8), ContentClassifier.classify(text: text).type == .url {
+            if meta.curation.isNSFW == true { throw MediaAdmissionError.explicitLink }
+            try verifyLink(text)
+        }
+        return data
     }
 
     private func verifiedSyncPicture(

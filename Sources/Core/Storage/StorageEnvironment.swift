@@ -31,8 +31,9 @@ public struct StorageEnvironment: Sendable {
     /// Wipes the suggestion ledger and decline counter when history is wiped or restored. In the app this points
     /// to AppDefaults.store; tests leave it nil unless verifying ledger reset.
     public var wipeSuggestionLedger: (@Sendable () -> Void)?
-    /// Provides the current NSFWMode for content screening. Defaults to reading AppDefaults.store in live mode.
     public var skipSensitiveMedia: @Sendable () -> Bool
+    public var skipExplicitLinks: @Sendable () -> Bool
+    /// Provides the current display policy. Defaults to reading AppDefaults.store in live mode.
     public var nsfwMode: (@Sendable () -> NSFWMode)?
     /// The full decode that settles whether two pictures hold the same pixels. A test counts the calls.
     public var pixelDigest: @Sendable (Data) -> Data? = { PerceptualHasher.pixelDigest(imageData: $0) }
@@ -51,7 +52,8 @@ public struct StorageEnvironment: Sendable {
         undoHistory: UndoHistory = UndoHistory(), linkPreviewCache: LinkPreviewCache = .shared,
         wipeSuggestionLedger: (@Sendable () -> Void)? = nil,
         nsfwMode: (@Sendable () -> NSFWMode)? = nil,
-        skipSensitiveMedia: @escaping @Sendable () -> Bool = { false }
+        skipSensitiveMedia: @escaping @Sendable () -> Bool = { false },
+        skipExplicitLinks: @escaping @Sendable () -> Bool = { false }
     ) {
         self.lastItemStore = lastItemStore
         self.linkPreviews = linkPreviews
@@ -71,6 +73,7 @@ public struct StorageEnvironment: Sendable {
         self.wipeSuggestionLedger = wipeSuggestionLedger
         self.nsfwMode = nsfwMode
         self.skipSensitiveMedia = skipSensitiveMedia
+        self.skipExplicitLinks = skipExplicitLinks
     }
 
     /// The last-item file is the one preview kept in the clear, for the `pesto` command and AppleScript (ADR 0002).
@@ -119,6 +122,13 @@ public struct StorageEnvironment: Sendable {
             wipeSuggestionLedger: wipeLedger,
             skipSensitiveMedia: {
                 mode.usesSystemIntegrations && AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+            },
+            skipExplicitLinks: {
+                #if os(iOS)
+                mode.usesSystemIntegrations && AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+                #else
+                false
+                #endif
             }
         )
     }

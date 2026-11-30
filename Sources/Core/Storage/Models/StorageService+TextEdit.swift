@@ -41,6 +41,7 @@ extension StorageService {
     ) throws {
         let payload = Data(text.utf8)
         let classified = ContentClassifier.classify(text: text)
+        if classified.type == .url, skipExplicitLinks() { try verifyLink(text) }
         let mimeType = arrivedMimeType ?? (classified.type == .url && item.blob?.mimeType == "public.url"
             ? "public.url" : "public.utf8-plain-text")
         if ClipSizePolicy.isTooLarge(byteCount: payload.count, typeIdentifier: mimeType) {

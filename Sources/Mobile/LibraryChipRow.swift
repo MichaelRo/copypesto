@@ -182,7 +182,15 @@ struct LibraryChipRow: View {
     private var whenMenuChip: some View {
         let active = library.filter.dateFilter != .all
         let label = active ? library.filter.dateFilter.label() : String(localized: "When")
-        return Menu {
+        return searchMenuChip(
+            MenuChip(
+                chip: .when,
+                changes: "Change Date Filter",
+                symbol: "calendar",
+                id: MobileAccessibilityID.whenChip
+            ),
+            value: label
+        ) {
             whenOption(String(localized: "Any Time"), filter: .all)
             whenOption(String(localized: "Today"), filter: .today)
             whenOption(String(localized: "Yesterday"), filter: .yesterday)
@@ -196,12 +204,7 @@ struct LibraryChipRow: View {
             Button("Custom Date Range\u{2026}", systemImage: "calendar.badge.plus") {
                 showsCustomDateRange = true
             }
-        } label: {
-            menuChipLabel(label, symbol: "calendar", active: active)
         }
-        .buttonStyle(MobileChipStyle(isActive: active, tint: nil, usesGlass: true))
-        .accessibilityLabel(active ? String(localized: "When, \(label)") : String(localized: "When"))
-        .accessibilityIdentifier(MobileAccessibilityID.whenChip)
     }
 
     private func whenOption(_ title: String, filter: SearchDateFilter) -> some View {
@@ -225,7 +228,13 @@ struct LibraryChipRow: View {
         let selectedName = selected?.name
             ?? library.filter.sourceBundleID.flatMap { library.appName(for: $0, in: appState.historyStore) }
         let label = active ? (selectedName ?? String(localized: "Selected App")) : String(localized: "From")
-        return Menu {
+        return searchMenuChip(
+            MenuChip(
+                chip: .from, changes: "Change Source App Filter", symbol: "app.badge",
+                id: MobileAccessibilityID.fromChip
+            ),
+            value: label
+        ) {
             if active {
                 Button("Any App") {
                     library.cancelAsk()
@@ -250,22 +259,48 @@ struct LibraryChipRow: View {
                     }
                 }
             }
-        } label: {
-            menuChipLabel(label, symbol: "app.badge", active: active)
         }
-        .buttonStyle(MobileChipStyle(isActive: active, tint: nil, usesGlass: true))
-        .accessibilityLabel(active ? String(localized: "From, \(label)") : String(localized: "From"))
-        .accessibilityIdentifier(MobileAccessibilityID.fromChip)
     }
 
-    private func menuChipLabel(_ label: String, symbol: String, active: Bool) -> some View {
-        HStack(spacing: 4) {
+    private struct MenuChip {
+        let chip: LibraryChip
+        let changes: LocalizedStringKey
+        let symbol: String
+        let id: String
+    }
+
+    private func searchMenuChip<Choices: View>(
+        _ menu: MenuChip, value: String, @ViewBuilder choices: () -> Choices
+    )
+    -> some View {
+        let active = library.filter.isSelected(menu.chip)
+        return HStack(spacing: 4) {
             if active {
-                Image(systemName: "checkmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
+                Button {
+                    library.cancelAsk()
+                    withAnimation(Motion.animation(.pestoQuick)) { library.filter.choose(menu.chip) }
+                } label: {
+                    Label(value, systemImage: "xmark")
+                        .lineLimit(1)
+                }
+                .buttonStyle(MobileChipStyle(isActive: true, tint: nil, usesGlass: true))
+                .accessibilityAddTraits(.isSelected)
+                .accessibilityHint(Text("Clears this filter."))
             }
-            CollectionIcon(symbol: symbol).accessibilityHidden(true)
-            Text(label).lineLimit(1)
-            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+            Menu {
+                choices()
+            } label: {
+                HStack(spacing: 4) {
+                    if !active {
+                        CollectionIcon(symbol: menu.symbol)
+                        Text(value).lineLimit(1)
+                    }
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                }
+            }
+            .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
+            .accessibilityLabel(active ? Text(menu.changes) : Text(value))
+            .accessibilityIdentifier(menu.id)
         }
     }
 

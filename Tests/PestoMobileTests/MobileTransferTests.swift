@@ -202,6 +202,42 @@ struct MobileTransferTests {
         destination.state.cancelPendingCollectionImport()
     }
 
+    @Test("History export asks again even immediately after authentication")
+    func whenHistoryLockEnabled_thenEachExportAuthenticates() async throws {
+        let auth = ExportAuthenticator()
+        let lock = MobileHistoryLock(authenticator: auth, grace: AuthenticationGrace(), isEnabled: { true })
+        let library = try await MobileTestLibrary(lock: lock)
+        #expect(await lock.unlock())
+        try await library.add("A note for export")
+
+        for _ in 0..<2 {
+            let url = try #require(await library.state.exportHistoryJSON())
+            ShareFile.remove(url)
+        }
+        #expect(auth.requests == 3)
+
+        auth.grants = false
+        let denied = await library.state.exportHistoryJSON()
+        if let denied { ShareFile.remove(denied) }
+        #expect(denied == nil)
+        #expect(auth.requests == 4)
+    }
+
+    @Test("History export stops if the library locks during authentication")
+    func whenLibraryRelocksDuringAuthentication_thenExportIsRefused() async throws {
+        let auth = ExportAuthenticator()
+        let lock = MobileHistoryLock(authenticator: auth, grace: AuthenticationGrace(), isEnabled: { true })
+        let library = try await MobileTestLibrary(lock: lock)
+        #expect(await lock.unlock())
+        auth.onRequest = { lock.lock() }
+        defer { auth.onRequest = nil }
+
+        let url = await library.state.exportHistoryJSON()
+        if let url { ShareFile.remove(url) }
+        #expect(url == nil)
+        #expect(lock.isLocked)
+    }
+
     @Test("locked state refuses exportCollection, exportHistoryJSON, and importHistoryJSON")
     func whenLocked_thenExportAndJSONImportRefuse() async throws {
         let lock = MobileHistoryLock(
@@ -224,5 +260,22 @@ struct MobileTransferTests {
         #expect(await library.state.exportHistoryJSON() == nil)
         await library.state.importHistoryJSON(from: sampleJSON)
         #expect(library.state.notice == nil)
+    }
+}
+
+@MainActor
+private final class ExportAuthenticator: UserAuthenticating {
+    var requests = 0
+    var grants = true
+    var onRequest: (() -> Void)?
+
+    nonisolated func canAuthenticate() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> Bool {
+        requests += 1
+        onRequest?()
+        return grants
     }
 }

@@ -32,11 +32,13 @@ public actor HistoryExporter {
         ClipboardType(rawValue: rawType).map(textualTypes.contains) ?? true
     }
 
-    public func export() throws -> Data {
+    public func export(lockedCollections: Set<UUID>) throws -> Data {
         let descriptor = FetchDescriptor<ClipboardItem>(
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
-        let items = try modelContext.fetch(descriptor).filter { Self.isTextual($0.typeRaw) }
+        let items = try modelContext.fetch(descriptor).filter {
+            Self.isTextual($0.typeRaw) && !ShortcutClipSearch.isInLockedCollection($0, locked: lockedCollections)
+        }
         let records = items.map { item in
             HistoryRecord(
                 id: item.id,

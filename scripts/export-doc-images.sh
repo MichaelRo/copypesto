@@ -29,6 +29,7 @@ copy settings-snippet-placeholders.png settings-snippet-placeholders.png
 copy settings-snippet-fields.png settings-snippet-fields.png
 cp Tests/PestoSnapshotTests/__Snapshots__/FillInPromptTests/test_allKindsOfField_light.1.png "$out/fill-in-prompt.png"
 copy settings-shortcuts.png settings-shortcuts.png
+copy settings-strict-content.png settings-strict-content.png
 copy about.png about.png
 copy showcase-sensitive.png sensitive-card.png
 copy history-locked.png history-locked.png

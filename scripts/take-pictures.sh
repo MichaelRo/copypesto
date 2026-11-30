@@ -31,6 +31,7 @@ doc_suites=(DocScreenshotTests SnippetSuggestionsTests SettingsFlowTests AboutWi
   HistoryLockTests OnboardingAndStatesTests ThemeSettingsTests ThemeShelfTests SettingsReorganisationTests)
 only=()
 for suite in "${doc_suites[@]}"; do only+=("-only-testing:PestoUITests/$suite"); done
+only+=("-only-testing:PestoUITests/SettingsPolishTests/test_whenLegacyMediaSkippingIsEnabled_thenStrictIsSelectedAndCanBeChanged")
 TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/$shots" xcodebuild_test "${only[@]}" -resultBundlePath "$result" \
   >"$raw/doc.log" 2>&1 || status=$?
 

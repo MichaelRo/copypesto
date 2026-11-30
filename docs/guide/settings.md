@@ -87,6 +87,8 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
   the menu bar, in Shortcuts or with the shortcut you record in Shortcuts).
 - **Outside Pesto:** load link previews (on from setup on a new install; a preview asks the linked site for its title and picture).
 
+![The Mac content filter shows Show, Blur, Hide, and the selected Strict option.](../images/settings-strict-content.png)
+
 On iPhone and iPad, **Explicit pictures and links** offers the same choices. On Mac, a previously enabled
 **Skip Sensitive Media** switch carries over to **Strict**. Choose Show, Blur, or Hide to change it.
 

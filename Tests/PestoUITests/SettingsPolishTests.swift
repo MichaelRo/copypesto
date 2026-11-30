@@ -57,7 +57,9 @@ final class SettingsPolishTests: PestoUITestCase {
     }
 
     func test_whenLegacyMediaSkippingIsEnabled_thenStrictIsSelectedAndCanBeChanged() {
-        launch(defaults: ["hasOnboarded": "true", "skipSensitiveMedia": "true", "nsfwMode": "show"])
+        launch(defaults: [
+            "hasOnboarded": "true", "skipSensitiveMedia": "true", "nsfwMode": "show", "appearanceMode": "light"
+        ])
         send(.openSettings)
         XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
         let search = settingsWindow.searchFields.firstMatch
@@ -70,6 +72,8 @@ final class SettingsPolishTests: PestoUITestCase {
         let strict = element(AccessibilityID.settingsChoice("nsfwMode", "strict"))
         XCTAssertTrue(strict.waitUntilExists(timeout: 5))
         XCTAssertTrue(strict.isSelected)
+        XCTAssertTrue(strict.isHittable)
+        capture("settings-strict-content", of: settingsWindow)
         let show = element(AccessibilityID.settingsChoice("nsfwMode", "show"))
         show.click()
         XCTAssertTrue(show.isSelected)

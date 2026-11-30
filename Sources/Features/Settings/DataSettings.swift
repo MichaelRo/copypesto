@@ -253,7 +253,9 @@ struct DataSettings: View {
                 return flash(.importHistory, "Not imported.")
             }
             do {
-                let count = try await HistoryExporter(modelContainer: container).importRecords(fromFile: url)
+                let count = try await HistoryExporter(modelContainer: container).importRecords(
+                    fromFile: url, screensExplicitLinks: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+                )
                 flash(.importHistory, count == 0 ? "Nothing new." : String(localized: "\(count) clips imported."))
             } catch {
                 flash(.importHistory, "Couldn’t import that file. Check that it is a Pesto export.")

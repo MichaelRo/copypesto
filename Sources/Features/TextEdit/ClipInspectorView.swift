@@ -13,6 +13,7 @@ struct ClipInspectorView: View {
     @Query(sort: \Pinboard.sortOrder) private var pinboards: [Pinboard]
     @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
+    @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
 
     init(model: TextEditModel) {
         self.model = model
@@ -26,7 +27,9 @@ struct ClipInspectorView: View {
         let item = matches.first.flatMap { $0.isDeleted ? nil : $0 }
         let editor = appState.clipEditor(context: modelContext)
         Group {
-            if appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy) {
+            if appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
+                || (skipSensitiveMedia && item?.isNSFW == true)
+            {
                 // A screen share or Hide Clip Contents covers the whole window, title and details too; a typed draft
                 // waits in the model.
                 ClipInspectorCover { model.close() }

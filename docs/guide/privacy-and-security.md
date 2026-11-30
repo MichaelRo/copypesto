@@ -7,11 +7,10 @@ that should not see it.
 Text, code, links, pictures, files and colors you copy, with the app they came from, the time, and any tags or notes
 you add. Text found inside pictures (OCR) is stored so pictures are searchable and so you can copy it (the first 500 characters with the clip, up to 100,000 bytes in a file of its own), encrypted like the rest, and never kept for a picture that holds a secret.
 
-With **Skip Sensitive Media** on, Pesto saves a new picture or GIF after it passes on-device screening.
-When screening is unavailable, Pesto skips it. This choice applies to this device, including what arrives through
-sync. Pictures already in history stay available under their existing visibility rules.
-
-On iPhone and iPad, **Strict** also skips links flagged by a local check of the address. Pesto checks the address without opening the destination and hides previously flagged clips.
+With **Strict** enabled, Pesto saves a new picture or GIF only after it passes on-device screening. It also skips
+links flagged by a local check of the address. The check itself makes no request to the destination. Unknown links
+can still be saved and receive a preview if Link Previews is enabled. Strict applies to this device, including
+clips that arrive through sync. Previously saved flagged clips stay in history and are hidden while Strict is on.
 
 ## Where it stays
 Your history lives in `~/Library/Application Support/net.copypesto.pesto/` on this Mac. **Pesto uploads nothing itself.** There is no

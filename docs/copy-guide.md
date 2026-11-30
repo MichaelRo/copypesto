@@ -17,7 +17,7 @@ the docs and the website. Change a term here first, then everywhere.
 | **snippet** | A saved template with `{{placeholders}}`, expanded at paste time. Not a synonym for a clip | using it for ordinary clips |
 | **secret** | Something that looks like a password, key, token or card number. Secrets are **masked** on the card and never indexed | "sensitive" for this |
 | **sensitive** | Content the blur filter hides (adult content). Menu pair: **Mark as Sensitive** / **Mark as Not Sensitive**; a revealed card offers **Hide Again** | "NSFW" anywhere the user can see it |
-| **blur / hide / show** | The three content-filter modes | |
+| **Show / Blur / Hide / Strict** | Content-filter choices. Strict also governs what is saved. | |
 | **paste** / **copy** | Paste = put a clip into the app you were using; copy = put it on the clipboard | "insert", "send" |
 | **Paste All** | The selection action that joins the selected text clips with a blank line and pastes them at once; it saves no new clip. ⌘P | Merge |
 | **Paste One by One** | The selection action that pastes the first clip when the shelf closes and the next one on each plain ⌘V. ⇧⌘P | Stack, paste stack |

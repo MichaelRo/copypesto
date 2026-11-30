@@ -181,12 +181,12 @@ struct SettingsShelfPreview: View {
 /// Shows what each content-filter choice does to a flagged clip.
 struct FilterModePreview: View {
     @Environment(\.pestoAccent) private var accent
-    let mode: NSFWMode
+    let selection: NSFWMode.Selection
 
     var body: some View {
         HStack(spacing: 5) {
             miniCard(flagged: false)
-            switch mode {
+            switch selection {
             case .blur:
                 miniCard(flagged: true).overlay {
                     RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.ultraThinMaterial)
@@ -196,6 +196,10 @@ struct FilterModePreview: View {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     .foregroundStyle(.secondary.opacity(0.6))
+                    .frame(width: 24, height: 34)
+            case .strict:
+                Image(systemName: "shield.lefthalf.filled")
+                    .pestoCaption()
                     .frame(width: 24, height: 34)
             case .show:
                 miniCard(flagged: true)

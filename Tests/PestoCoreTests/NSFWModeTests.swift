@@ -39,6 +39,38 @@ struct NSFWModeTests {
         #expect(NSFWMode.current(from: store) == .blur)
     }
 
+    @Test("Strict hides flagged clips and preserves the display mode stored beneath it", arguments: NSFWMode.allCases)
+    func whenLegacyStrictIsEnabled_thenDisplayModeIsPreserved(previous: NSFWMode) {
+        let store = makeDefaults()
+        store.set(previous.rawValue, forKey: Setting.nsfwMode.name)
+        store.set(true, forKey: Setting.skipSensitiveMedia.name)
+
+        #expect(NSFWMode.current(from: store) == .hide)
+        #expect(NSFWMode.Selection(displayModeRaw: previous.rawValue, strict: true) == .strict)
+        #expect(NSFWMode.Selection.strict.storedDisplayMode == nil)
+        #expect(store.value(for: Setting.nsfwMode) == previous.rawValue)
+
+        store.set(false, forKey: Setting.skipSensitiveMedia.name)
+        #expect(NSFWMode.current(from: store) == previous)
+    }
+
+    @Test("Strict keeps flagged clips hidden even if search was showing them")
+    func whenSearchAllowsFlaggedClips_thenStrictStillHidesThem() {
+        #expect(NSFWMode.Selection.strict.hidesSensitive(allowHidden: true))
+        #expect(!NSFWMode.Selection.hide.hidesSensitive(allowHidden: true))
+        #expect(NSFWMode.Selection.hide.hidesSensitive(allowHidden: false))
+    }
+
+    @Test("Strict blocks preview requests for locally flagged links and allows unknown links")
+    func whenStrictChecksPreview_thenOnlyUnflaggedLinksAreEligible() {
+        let flaggedAddress = "https://example.org/nsfw"
+        let unknownAddress = "https://example.org/article"
+        #expect(!NSFWMode.Selection.strict.allowsLinkPreview(url: flaggedAddress, isFlagged: false))
+        #expect(!NSFWMode.Selection.strict.allowsLinkPreview(url: unknownAddress, isFlagged: true))
+        #expect(NSFWMode.Selection.strict.allowsLinkPreview(url: unknownAddress, isFlagged: false))
+        #expect(NSFWMode.Selection.blur.allowsLinkPreview(url: flaggedAddress, isFlagged: false))
+    }
+
     @Test("migration: a user who turned the old filter off gets show")
     func whenLegacyFilterOff_thenMigratesToShow() {
         let store = makeDefaults()

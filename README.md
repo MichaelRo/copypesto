@@ -108,7 +108,6 @@ The full list of what is stored and sent, including what encryption does *not* p
   server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
-- **Support in Settings.** Report a bug, request a feature, or contact support from Pesto on Mac, iPhone, and iPad.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
 - **Paste As and Copy As.** 37 transforms (case, lines, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
@@ -198,6 +197,8 @@ Architecture, how to build and test it, the security invariants and the project'
 Pesto is written with AI coding tools (Claude and Gemini) under human design, architecture records ([decisions/](decisions/)) and a verification suite that checks the security and privacy rules on every change.
 
 ## Support
+
+Open **Support** in Pesto Settings to report a bug, request a feature, or contact support.
 
 Pesto is free, and every feature is free on every install. If you want to support its development, there is a
 [GitHub Sponsors](https://github.com/sponsors/MichaelRo) button on this repository. Donations unlock nothing in the app

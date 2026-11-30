@@ -92,6 +92,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0081](0081-a-collection-can-be-locked-on-this-device.md) | A plain collection can be locked on this device: its clips only on its own chip after authentication, never in All, search, widgets, the keyboard, AutoFill, Shortcuts or AppleScript; clips outside while the History Lock is on are off by default again |
 | [0082](0082-strict-media-admission.md) | Strict media admission requires a positive on-device verdict before storage |
 | [0083](0083-ios-strict-content-filtering.md) | Strict on iOS combines local admission for pictures and flagged links with hiding previously flagged clips |
+| [0084](0084-lock-screen-widget-privacy.md) | Lock Screen accessories use iOS privacy redaction for clip previews and taps |
 
 
 ## Template

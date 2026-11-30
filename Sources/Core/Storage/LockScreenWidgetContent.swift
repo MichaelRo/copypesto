@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What a Lock Screen accessory widget may show from the sealed snapshot (ADR 0065): nothing until the person
-/// turns on "Show Clips on Lock Screen" on that widget (`optInRequired`), then at most one eligible clip (or Locked /
-/// Empty / Unavailable). Secrets never enter the snapshot and are never shown.
+/// The eligible clip and tap action for a Lock Screen accessory. System redaction also clears collection metadata.
 public struct LockScreenWidgetContent: Equatable, Sendable {
     public enum State: Equatable, Sendable {
-        case optInRequired
         case unavailable
         case locked
         case hidden
@@ -28,13 +25,13 @@ public struct LockScreenWidgetContent: Equatable, Sendable {
     public let tapURL: URL?
 
     public init(
-        snapshot: WidgetSnapshot?, showsClipsOnLockScreen: Bool, source: WidgetClipSource = .recent,
+        snapshot: WidgetSnapshot?, isRedacted: Bool = false, source: WidgetClipSource = .recent,
         action: Action = .copy, now: Date = .now
     ) {
         self.action = action
         self.source = source
-        guard showsClipsOnLockScreen else {
-            state = .optInRequired
+        guard !isRedacted else {
+            state = .hidden
             collection = nil
             tapURL = nil
             return

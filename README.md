@@ -73,6 +73,7 @@ More in [Using Pesto](docs/guide/using-pesto.md).
 
 The full list of what is stored and sent, including what encryption does *not* protect, is in
 [Privacy and security](docs/guide/privacy-and-security.md).
+On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip previews.
 
 ## Clips that know what they are, and more
 

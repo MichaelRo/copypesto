@@ -11,7 +11,7 @@ through one choice while retaining the previous display preference.
 
 - Show, Blur and Hide govern display. Strict requires positive on-device screening for new pictures and GIFs, including
   bounded frame checks, and hides items already flagged. Strict leaves existing history in place.
-- New local Link clips and edits are refused if the local URL detector flags the address. The detector uses the URL
+- New local Link clips, imports and edits are refused if the local URL detector flags the address. The detector uses the URL
   without opening the destination. Unknown links can still be stored. Existing link-preview controls still apply.
 - Incoming flagged links are ignored before deduplication, edits and tombstone changes. The receiving journal can advance
   without emitting a deletion. Backup restore retains its previous link and picture behavior.

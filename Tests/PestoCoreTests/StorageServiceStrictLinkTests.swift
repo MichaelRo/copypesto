@@ -39,6 +39,36 @@ struct StorageServiceStrictLinkTests {
             .displayPreviewText == ordinary)
     }
 
+    @Test("Strict filters JSON history and text-only collection imports", arguments: [false, true])
+    func whenStrictImportsTextRecords_thenFlaggedURLsStayOut(isCollection: Bool) async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let storage = StorageService(modelContainer: container, environment: .testing {
+            $0.skipExplicitLinks = { true }
+        })
+        let exporter = HistoryExporter(modelContainer: container)
+        let records = [flagged, ordinary].map {
+            HistoryExporter.HistoryRecord(
+                id: UUID(), timestamp: .now, type: "url", previewText: $0, sourceApp: nil,
+                sourceBundleID: nil, customTitle: nil, userNote: nil, tags: [], isPinned: false
+            )
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if isCollection {
+            let collection = HistoryExporter.CollectionExportPayload(
+                version: 1, collection: .init(name: "Links", symbolName: "link", colorHex: "#2F8B4C"),
+                items: records
+            )
+            let result = try await exporter.importCollection(from: encoder.encode(collection), storage: storage)
+            #expect(result.itemsImported == 1)
+        } else {
+            let imported = try await exporter.importRecords(from: encoder.encode(records), screensExplicitLinks: true)
+            #expect(imported == 1)
+        }
+        let context = ModelContext(container)
+        #expect(try context.fetch(FetchDescriptor<ClipboardItem>()).map(\.displayPreviewText) == [ordinary])
+    }
+
     @Test("A flagged inbound link is ignored and later records continue")
     func whenSyncReceivesFlaggedLink_thenNoClipOrDeletionIsRecorded() async throws {
         let container = try ModelContainerSetup.makeInMemory()

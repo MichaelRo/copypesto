@@ -110,7 +110,9 @@ extension MobileAppState {
         do {
             let data = try await Task.detached { try Self.readCoordinatedContents(of: url) }.value
             guard !Task.isCancelled, !isHistoryLockedNow() else { return }
-            let count = try await HistoryExporter(modelContainer: container).importRecords(from: data)
+            let count = try await HistoryExporter(modelContainer: container).importRecords(
+                from: data, screensExplicitLinks: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+            )
             guard !Task.isCancelled, !isHistoryLockedNow() else { return }
             if count > 0 {
                 writeQuickInsert()

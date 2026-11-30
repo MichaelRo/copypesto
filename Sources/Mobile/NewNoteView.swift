@@ -91,9 +91,12 @@ struct NewNoteView: View {
 
     private func save() {
         let capture = ClipCapture.text(text)?.with(captureMethod: .note)
-        let destination = library.targetCollectionID(in: collections)
+        let savesToAll = library.noteSavesToAll
+        let destination = savesToAll ? nil : library.targetCollectionID(in: collections)
         Task {
-            if await appState.add(capture, into: destination) { dismiss() }
+            guard await appState.add(capture, into: destination, keepsSameText: savesToAll) else { return }
+            if savesToAll { library.filter.scope = .all }
+            dismiss()
         }
     }
 }

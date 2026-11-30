@@ -71,6 +71,11 @@ struct NSFWModeTests {
         #expect(NSFWMode.Selection.blur.allowsLinkPreview(url: flaggedAddress, isFlagged: false))
     }
 
+    @Test("content filter choices are ordered from least strict to strictest")
+    func whenListingSelections_thenOrderIsByStrictness() {
+        #expect(NSFWMode.Selection.allCases == [.show, .blur, .hide, .strict])
+    }
+
     @Test("migration: a user who turned the old filter off gets show")
     func whenLegacyFilterOff_thenMigratesToShow() {
         let store = makeDefaults()

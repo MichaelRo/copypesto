@@ -43,16 +43,34 @@ extension MobileAppState {
         case .addNow:
             defaults.set(count, for: Setting.lastSeenPasteboardChange)
             clipboardOfferCount = nil
-            let added = await add(
-                from: pasteboard.itemProviders,
-                method: .paste,
-                pasteboardTypes: pasteboard.types,
+            let providers = pasteboard.itemProviders
+            let types = pasteboard.types
+            guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
+            guard !providers.isEmpty else {
+                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+                return
+            }
+            let capture: PasteboardCapture?
+            do {
+                capture = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: types)
+            } catch {
+                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+                return
+            }
+            guard let capture else { return }
+            _ = await add(
+                capture.with(captureMethod: .paste),
                 into: resolvedDefaultPasteCollectionID(defaults: defaults),
                 assignCollectionOnlyIfUnfiled: true,
                 reportEmpty: false
             )
-            if added { lastAutomaticCapture = clock() }
+            recordAutomaticCapture(.working(clock()), defaults: defaults)
         }
+    }
+
+    private func recordAutomaticCapture(_ status: AutomaticCaptureStatus, defaults: UserDefaults) {
+        automaticCaptureStatus = status
+        status.save(to: defaults)
     }
 
     func takeClipboardOffer(_ providers: [NSItemProvider], defaults: UserDefaults = AppDefaults.store) async {

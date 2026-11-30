@@ -116,8 +116,8 @@ extension MobilePasteboardGlobals {
                 .contains { $0.displayPreviewText == "added on open" && $0.captureMethod == .paste })
         }
 
-        @Test("Only a successful automatic add records the last auto-add time")
-        func whenPasteIsManualOrUnavailable_thenOnlySuccessfulAutoAddRecordsTime() async throws {
+        @Test("Only an automatic add updates AutomaticCaptureStatus, persisted across launches")
+        func whenPasteIsManualOrUnavailable_thenOnlyAutomaticAddUpdatesStatus() async throws {
             let now = Date(timeIntervalSince1970: 1_800_000_000)
             let library = try await MobileTestLibrary(clock: { now })
             let board = pasteboard()
@@ -128,15 +128,78 @@ extension MobilePasteboardGlobals {
                 [NSItemProvider(object: "manual paste" as NSString)],
                 defaults: defaults
             )
-            #expect(library.state.lastAutomaticCapture == nil)
+            #expect(library.state.automaticCaptureStatus == .notTried)
 
             board.items = [["com.copypesto.unsupported": Data([1])]]
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
-            #expect(library.state.lastAutomaticCapture == nil)
+            #expect(library.state.automaticCaptureStatus == .notTried)
 
             board.string = "automatic paste"
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
-            #expect(library.state.lastAutomaticCapture == now)
+            #expect(library.state.automaticCaptureStatus == .working(now))
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .working(now))
+        }
+
+        @Test("A concealed clipboard does not mark automatic capture as blocked")
+        func whenClipboardIsConcealed_thenAutomaticCaptureStatusStaysUnchanged() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let library = try await MobileTestLibrary(clock: { now })
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+
+            board.setItems([
+                [
+                    "public.utf8-plain-text": Data("hunter2".utf8),
+                    "org.nspasteboard.ConcealedType": Data()
+                ]
+            ])
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.automaticCaptureStatus == .notTried)
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .notTried)
+        }
+
+        @Test("A Strict-rejected link still counts as working because iOS permitted reading the clipboard")
+        func whenStrictRejectsAutoAddedLink_thenAutomaticCaptureStatusIsWorking() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let library = try await MobileTestLibrary(clock: { now })
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+            defaults.set(true, for: Setting.skipSensitiveMedia)
+            board.string = "https://pornhub.com/watch"
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.automaticCaptureStatus == .working(now))
+        }
+
+        @Test("Whitespace-only text does not mark automatic capture as blocked")
+        func whenClipboardHasWhitespaceOnly_thenAutomaticCaptureStatusIsNotBlocked() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let library = try await MobileTestLibrary(clock: { now })
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+            board.string = "   \n  "
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.automaticCaptureStatus == .notTried)
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .notTried)
+        }
+
+        @Test("AutomaticCaptureStatus round-trips working, blocked and malformed values")
+        func whenAutomaticCaptureStatusRoundTrips_thenValuesSurvive() {
+            let date = Date(timeIntervalSince1970: 1_800_000_123)
+            let defaults = ThrowawayDefaults.make()
+
+            AutomaticCaptureStatus.working(date).save(to: defaults)
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .working(date))
+
+            AutomaticCaptureStatus.blocked(date).save(to: defaults)
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .blocked(date))
+
+            #expect(AutomaticCaptureStatus(rawValue: "nonsense") == .notTried)
+            #expect(AutomaticCaptureStatus(rawValue: "") == .notTried)
         }
 
         @Test("auto-add and taking the clipboard offer use the default paste collection when configured")

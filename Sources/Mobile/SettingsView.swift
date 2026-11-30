@@ -62,17 +62,10 @@ struct SettingsView: View {
                 Toggle("Add copies when Pesto opens", isOn: $addsCopiesOnOpen)
                     .accessibilityIdentifier(MobileAccessibilityID.addsCopiesToggle)
                     .onChange(of: addsCopiesOnOpen) { _, on in
-                        if on {
-                            Task { await appState.clipboardDidBecomeActive() }
-                        }
+                        if on { Task { await appState.clipboardDidBecomeActive() } }
                     }
                 if addsCopiesOnOpen {
-                    if let capturedAt = appState.lastAutomaticCapture {
-                        LabeledContent(
-                            "Last Automatic Add",
-                            value: capturedAt.formatted(date: .abbreviated, time: .shortened)
-                        )
-                    }
+                    AutomaticCaptureStatusRow(status: appState.automaticCaptureStatus)
                     Button("Open iOS Paste Settings", systemImage: "arrow.up.right") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             appState.openExternally(url)
@@ -143,16 +136,15 @@ struct SettingsView: View {
                 Toggle("Load link previews", isOn: $linkPreviews)
                     .accessibilityIdentifier(MobileAccessibilityID.linkPreviewsToggle)
                 Picker("Explicit pictures and links", selection: explicitContentChoice) {
-                    Text("Blur").tag(NSFWMode.blur.rawValue)
-                    Text("Hide").tag(NSFWMode.hide.rawValue)
-                    Text("Show").tag(NSFWMode.show.rawValue)
-                    Text("Strict").tag(Self.strictContentChoice)
+                    ForEach(NSFWMode.Selection.allCases, id: \.self) { choice in
+                        Text(Self.contentFilterLabel(for: choice)).tag(choice)
+                    }
                 }
                 .tint(accent)
                 .id(resolvedAccentHex)
                 .onChange(of: explicitContentChoice.wrappedValue) { _, choice in
                     Task {
-                        if choice != NSFWMode.show.rawValue, let service = appState.storageService {
+                        if choice != .show, let service = appState.storageService {
                             _ = try? await service.rescanNSFWImages()
                         }
                         appState.writeQuickInsert()
@@ -338,19 +330,26 @@ struct SettingsView: View {
         }
     }
 
-    /// Turning the lock on needs a device that can authenticate; turning it off asks again, always (ADR 0003).
-    private static let strictContentChoice = "strict"
+    private static func contentFilterLabel(for selection: NSFWMode.Selection) -> LocalizedStringKey {
+        switch selection {
+        case .show: "Show"
+        case .blur: "Blur"
+        case .hide: "Hide"
+        case .strict: "Strict"
+        }
+    }
 
-    private var explicitContentChoice: Binding<String> {
+    private var explicitContentChoice: Binding<NSFWMode.Selection> {
         Binding(
-            get: { skipSensitiveMedia ? Self.strictContentChoice : nsfwModeRaw },
+            get: { NSFWMode.Selection(displayModeRaw: nsfwModeRaw, strict: skipSensitiveMedia) },
             set: { choice in
-                if let mode = NSFWMode(rawValue: choice) { nsfwModeRaw = mode.rawValue }
-                skipSensitiveMedia = choice == Self.strictContentChoice
+                if let mode = choice.storedDisplayMode { nsfwModeRaw = mode.rawValue }
+                skipSensitiveMedia = choice == .strict
             }
         )
     }
 
+    /// Turning the lock on needs a device that can authenticate; turning it off asks again, always (ADR 0003).
     private var lockBinding: Binding<Bool> {
         Binding(get: { lockEnabled }, set: { wantsOn in
             if wantsOn {

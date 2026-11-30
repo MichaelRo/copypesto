@@ -57,8 +57,11 @@ struct CollectionChipStrip<Chip: View>: View {
                 guard let edge = edge(at: location) else { return }
                 while !Task.isCancelled, let next = scrollTarget(at: edge) {
                     withAnimation(Motion.animation(.easeOut(duration: 0.18))) { proxy.scrollTo(next, anchor: .center) }
-                    do { try await Task.sleep(for: .milliseconds(220)) }
-                    catch { return }
+                    do {
+                        try await Task.sleep(for: .milliseconds(220))
+                    } catch {
+                        return
+                    }
                 }
             }
         }

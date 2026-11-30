@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 
 /// The keyboard's shelf at one size, drawn at its true point size: as many rows of cards as the keyboard shows (two at
-/// Medium and Large on an iPhone held upright, one otherwise), cut off at the edge as the real row is. With `showsKeys`
-/// it is framed as the keyboard, with its chips above and its keys below, for Pesto's own settings.
+/// System, Medium and Large on an iPhone held upright, one otherwise), cut off at the edge as the real row is. With
+/// `showsKeys` it is framed as the keyboard, with its chips above and its keys below, for Pesto's own settings.
 struct KeyboardSizePreview: View {
     let size: KeyboardSize
     let entries: [QuickInsertEntry]

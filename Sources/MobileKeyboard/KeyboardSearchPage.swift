@@ -14,8 +14,10 @@ struct KeyboardSearchPage: View {
 
     @State private var showsDigits = false
     @State private var layoutIndex = 0
+    @State private var isSpacePressed = false
     @Environment(\.pestoAccent) private var accent
-    @Environment(\.pestoSurface) private var surface
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -104,8 +106,15 @@ struct KeyboardSearchPage: View {
         .font(isRegular ? .title3 : .body)
         .padding(.horizontal, 12)
         .frame(height: KeyboardSearchMetrics.fieldHeight(isRegular: isRegular, isLandscape: isLandscape))
-        .background(surface, in: Capsule())
-        .overlay { Capsule().strokeBorder(accent.opacity(0.32), lineWidth: 1).allowsHitTesting(false) }
+        .background(
+            KeyboardChrome.fieldFill(dark: colorScheme == .dark, reduceTransparency: reduceTransparency),
+            in: Capsule()
+        )
+        .overlay {
+            Capsule()
+                .strokeBorder(KeyboardChrome.fieldBorder(accent: accent, dark: colorScheme == .dark), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         .padding(.horizontal, 6)
     }
 
@@ -118,14 +127,13 @@ struct KeyboardSearchPage: View {
 
     private var resultTray: some View {
         resultRow
-            .padding(4)
+            .padding(.vertical, 4)
             .frame(
                 height: KeyboardSearchMetrics.trayHeight(
                     size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape
                 )
             )
-            .background(surface.opacity(0.58), in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 2)
     }
 
     @ViewBuilder
@@ -203,18 +211,25 @@ struct KeyboardSearchPage: View {
 
     /// Space types a space; held, it moves to the next of the person's own layouts, as the language key does.
     private func spaceKey(height: CGFloat) -> some View {
-        Text("Space")
+        let isDark = colorScheme == .dark
+        return Text("Space")
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: height)
             .background {
                 RoundedRectangle(cornerRadius: isRegular ? 7 : 5, style: .continuous)
-                    .fill(surface)
-                    .shadow(color: .black.opacity(0.35), radius: 0, x: 0, y: 1)
+                    .fill(KeyboardKeyStyle.fill(
+                        isAccent: false, isFunction: false, pressed: isSpacePressed, dark: isDark, accent: accent
+                    ))
+                    .shadow(color: KeyboardChrome.keyShadow(dark: isDark), radius: 0, x: 0, y: 1)
             }
             .contentShape(.rect)
             // A tap and a hold are told apart here; a Button would also type a space at the end of the hold.
             .onTapGesture { model.typeInSearch(" ") }
-            .onLongPressGesture(minimumDuration: 0.5) { nextLayout() }
+            .onLongPressGesture(
+                minimumDuration: 0.5,
+                perform: { nextLayout() },
+                onPressingChanged: { isSpacePressed = $0 }
+            )
             .accessibilityElement()
             .accessibilityLabel(Text("Space"))
             .accessibilityAddTraits([.isKeyboardKey, .isButton])

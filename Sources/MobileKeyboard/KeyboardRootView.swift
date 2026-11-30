@@ -22,6 +22,7 @@ struct KeyboardRootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var keyboardColorScheme: ColorScheme {
         model.appearanceIsDark.map { $0 ? .dark : .light } ?? colorScheme
@@ -107,7 +108,15 @@ struct KeyboardRootView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, KeyboardLayout.rootVerticalPadding)
         .background {
-            SceneCaptureReader { isScreenCaptured = $0 }
+            ZStack {
+                KeyboardChrome.backdrop(
+                    surface: resolvedSurface,
+                    dark: keyboardColorScheme == .dark,
+                    reduceTransparency: reduceTransparency
+                )
+                .ignoresSafeArea()
+                SceneCaptureReader { isScreenCaptured = $0 }
+            }
         }
         .environment(\.colorScheme, keyboardColorScheme)
         .environment(\.pestoAccent, resolvedAccent)

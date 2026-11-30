@@ -16,16 +16,6 @@ final class KeyboardModel {
         isSearching || isFillingSnippet
     }
 
-    var usesCustomHeight: Bool {
-        keyboardSize != .system || showsExpandedPage
-    }
-
-    func heightOverride(minimum: CGFloat, systemHeight: CGFloat?) -> CGFloat? {
-        if usesCustomHeight { return minimum }
-        guard let systemHeight, systemHeight + 1 < minimum else { return nil }
-        return minimum
-    }
-
     var appearanceIsDark: Bool?
 
     var showsGlobeKey = true

@@ -18,31 +18,54 @@ struct KeyboardRenderingTests {
         #expect(controller.inputView?.allowsSelfSizing == true)
     }
 
-    @Test("System size gives search and snippet fill-ins room to expand")
-    func whenSystemSizeAndAnExpandedPageIsOpen_thenTheKeyboardControlsItsHeight() {
-        let model = KeyboardModel()
-        model.keyboardSize = .system
-        #expect(!model.usesCustomHeight)
-
-        model.openSearch()
-        #expect(model.usesCustomHeight)
-        model.closeSearch()
-
-        model.isFillingSnippet = true
-        #expect(model.usesCustomHeight)
-        model.isFillingSnippet = false
-        #expect(!model.usesCustomHeight)
+    @Test("System size matches Apple's native keyboard height with two rows on upright iPhone")
+    func whenSizeIsSystem_thenTotalHeightEqualsNativeHeight() {
+        #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: false) == 2)
+        #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: true) == 1)
+        #expect(KeyboardLayout.rows(size: .system, isRegular: true, isLandscape: false) == 1)
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isSearching: false)
+                == KeyboardLayout.nativeHeight(isRegular: false, isLandscape: false)
+        )
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: true, isSearching: false)
+                == KeyboardLayout.nativeHeight(isRegular: false, isLandscape: true)
+        )
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: true, isLandscape: false, isSearching: false)
+                == KeyboardLayout.nativeHeight(isRegular: true, isLandscape: false)
+        )
+        #expect(
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isSearching: false) == 260
+        )
     }
 
-    @Test("System only overrides a measured viewport when the keyboard content would clip")
-    func whenSystemViewportIsTooShort_thenKeyboardRequestsItsContentHeight() {
-        let model = KeyboardModel()
-        model.keyboardSize = .system
-        #expect(model.heightOverride(minimum: 174, systemHeight: nil) == nil)
-        #expect(model.heightOverride(minimum: 174, systemHeight: 240) == nil)
-        #expect(model.heightOverride(minimum: 174, systemHeight: 107) == 174)
-        model.keyboardSize = .large
-        #expect(model.heightOverride(minimum: 316, systemHeight: 350) == 316)
+    @Test("Every size and geometry gives its shelf enough height without clipping cards")
+    func whenAnySizeIsMeasured_thenTotalHeightFitsChromeAndShelf() {
+        for size in KeyboardSize.allCases {
+            for (isRegular, isLandscape) in [(false, false), (false, true), (true, false), (true, true)] {
+                let total = KeyboardLayout.totalHeight(
+                    size: size, isRegular: isRegular, isLandscape: isLandscape, isSearching: false
+                )
+                let needed = 96 + KeyboardLayout.shelfHeight(size: size, isRegular: isRegular, isLandscape: isLandscape)
+                #expect(total >= needed)
+            }
+        }
+    }
+
+    @Test("KeyboardChrome returns opaque fills when Reduce Transparency is enabled")
+    func whenReduceTransparencyIsOn_thenKeyboardChromeIsOpaque() {
+        let ground = Color(red: 0.12, green: 0.14, blue: 0.13)
+        #expect(KeyboardChrome.backdrop(surface: ground, dark: true, reduceTransparency: true) == ground)
+        #expect(KeyboardChrome.backdrop(surface: ground, dark: true, reduceTransparency: false) != ground)
+        #expect(
+            KeyboardChrome.fieldFill(dark: true, reduceTransparency: true)
+                != KeyboardChrome.fieldFill(dark: true, reduceTransparency: false)
+        )
+        #expect(
+            KeyboardChrome.fieldFill(dark: false, reduceTransparency: true)
+                != KeyboardChrome.fieldFill(dark: false, reduceTransparency: false)
+        )
     }
 
     private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

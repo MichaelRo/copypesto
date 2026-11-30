@@ -7,7 +7,7 @@ import WidgetKit
 struct LockScreenClipsConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Lock Screen Clips"
     static let description = IntentDescription(
-        "Choose which clips to show and what happens when you tap the widget."
+        "Choose which clips to show and what the widget does when selected."
     )
 
     @Parameter(

@@ -36,8 +36,12 @@ struct LinkBody: View {
     let metrics: CardMetrics
     var hasTitle = false
 
+    private var isCompact: Bool {
+        metrics.height < 80
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: isCompact ? 2 : 4) {
             Text(link.host)
                 .scaledFont(
                     size: metrics.points(LinkDisplay.hostPoints(forLength: link.host.count)),
@@ -47,8 +51,8 @@ struct LinkBody: View {
                 .foregroundStyle(.primary.opacity(0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(LinkDisplay.hostMinimumScale)
-            if !link.rest.isEmpty {
-                let extraLines = max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1)
+            if !link.rest.isEmpty, !(isCompact && hasTitle) {
+                let extraLines = isCompact ? 1 : max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1)
                 Text(link.rest)
                     .font(.caption)
                     .foregroundStyle(.secondary)

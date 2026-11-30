@@ -136,9 +136,11 @@ struct QuickInsertCardFace: View {
         @ViewBuilder _ content: () -> some View
     )
     -> some View {
-        let gap: CGFloat = size.height < 140 ? 4 : CardMetrics.footGap
+        let gap: CGFloat = size.height <= 74 ? 2 : (size.height < 140 ? 4 : CardMetrics.footGap)
+        let verticalInset: CGFloat = size.height <= 74 ? 6 : (size.height < 140 ? inset : CardMetrics.inset)
+        let horizontalInset: CGFloat = size.height < 140 ? inset : CardMetrics.inset
         return VStack(alignment: .leading, spacing: gap) {
-            VStack(alignment: .leading, spacing: CardMetrics.titleGap) {
+            VStack(alignment: .leading, spacing: size.height <= 74 ? 1 : CardMetrics.titleGap) {
                 if let title {
                     Text(title)
                         .font(.footnote.weight(.semibold))
@@ -149,9 +151,11 @@ struct QuickInsertCardFace: View {
                 content()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
             footLine(showsTitleOnFace: showsTitleOnFace)
         }
-        .padding(size.height < 140 ? inset : CardMetrics.inset)
+        .padding(.vertical, verticalInset)
+        .padding(.horizontal, horizontalInset)
     }
 
     private func pictureBody(fit: PictureFit, title: String?, showsTitleOnFace: Bool) -> some View {

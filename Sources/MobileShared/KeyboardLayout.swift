@@ -4,6 +4,8 @@ import PestoCore
 
 /// Card sizes, row counts and total keyboard height for the chosen `KeyboardSize` and device geometry.
 enum KeyboardLayout {
+    static let rootVerticalPadding: CGFloat = 6
+
     static func rows(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> Int {
         if isRegular || isLandscape { return 1 }
         return (size == .small || size == .system) ? 1 : 2

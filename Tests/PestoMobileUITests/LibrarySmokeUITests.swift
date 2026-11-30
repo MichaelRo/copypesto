@@ -56,6 +56,25 @@ final class LibrarySmokeUITests: MobileUITestCase {
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
     }
 
+    func test_whenACardIsDraggedBeforeAnother_thenManualCollectionOrderChanges() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone collection grid")
+        let app = launch(environment: ["PESTO_UITEST_REORDER_COLLECTION": "1"])
+        waitForSeededClips(in: app)
+        app.buttons["Trip"].tap()
+
+        let gate = card(containing: "Gate B7", in: app)
+        let link = card(containing: "copypesto.net", in: app)
+        XCTAssertTrue(link.waitForExistence(timeout: timeout))
+        XCTAssertTrue(gate.waitForExistence(timeout: timeout))
+        XCTAssertLessThan(gate.frame.midX, link.frame.midX)
+        let beforeGate = gate.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.5))
+        link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.55, thenDragTo: beforeGate)
+        let before = NSPredicate { _, _ in link.frame.midX < gate.frame.midX }
+        expectation(for: before, evaluatedWith: nil)
+        waitForExpectations(timeout: timeout)
+    }
+
     func test_onIPhone_darkAndLargeTextReadAsPesto() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
         let dark = launch(environment: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])

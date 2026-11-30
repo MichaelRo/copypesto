@@ -34,6 +34,17 @@ struct KeyboardRenderingTests {
         #expect(!model.usesCustomHeight)
     }
 
+    @Test("System only overrides a measured viewport when the keyboard content would clip")
+    func whenSystemViewportIsTooShort_thenKeyboardRequestsItsContentHeight() {
+        let model = KeyboardModel()
+        model.keyboardSize = .system
+        #expect(model.heightOverride(minimum: 174, systemHeight: nil) == nil)
+        #expect(model.heightOverride(minimum: 174, systemHeight: 240) == nil)
+        #expect(model.heightOverride(minimum: 174, systemHeight: 107) == 174)
+        model.keyboardSize = .large
+        #expect(model.heightOverride(minimum: 316, systemHeight: 350) == 316)
+    }
+
     private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent(".build/keyboard-renders", isDirectory: true)
 

@@ -93,6 +93,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0082](0082-strict-media-admission.md) | Strict media admission requires a positive on-device verdict before storage |
 | [0084](0084-lock-screen-widget-privacy.md) | Lock Screen accessories use iOS privacy redaction for clip previews and taps |
 
+| [0085](0085-settings-feedback-links.md) | Settings opens fixed feedback forms and a blank support email on request |
 
 ## Template
 

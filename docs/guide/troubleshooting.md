@@ -1,5 +1,9 @@
 # Fix Pesto problems
 
+In iPhone or iPad Settings, scroll to **Support**. On Mac, open **Settings → General → Support**. There you can report a bug,
+request a feature, or email support. GitHub issues are public. Use **Report a Security Issue Privately** for a security
+or privacy problem. Pesto attaches no clipboard contents or diagnostic data.
+
 ## Paste does nothing, or only copies
 Pesto needs the **Accessibility** permission to paste into other apps. In Pesto's own Settings, choose *General* and use
 *Open Accessibility Settings…*, make sure Pesto is on, then quit and reopen Pesto. Without it Pesto puts the clip on the

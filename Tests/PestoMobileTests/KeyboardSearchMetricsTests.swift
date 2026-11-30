@@ -5,13 +5,18 @@ import Testing
 
 @Suite("How big the keyboard's search page is")
 struct KeyboardSearchMetricsTests {
-    @Test("results take one row on Small and Medium and two on Large, and one in landscape and on iPad")
-    func whenSized_thenResultRowsFollow() {
-        #expect(KeyboardSearchMetrics.resultRows(size: .small, isRegular: false, isLandscape: false) == 1)
-        #expect(KeyboardSearchMetrics.resultRows(size: .medium, isRegular: false, isLandscape: false) == 1)
-        #expect(KeyboardSearchMetrics.resultRows(size: .large, isRegular: false, isLandscape: false) == 2)
-        #expect(KeyboardSearchMetrics.resultRows(size: .large, isRegular: false, isLandscape: true) == 1)
-        #expect(KeyboardSearchMetrics.resultRows(size: .large, isRegular: true, isLandscape: false) == 1)
+    @Test("results stay in a single row in every layout")
+    func whenSized_thenResultsStayInOneRow() {
+        for size in KeyboardSize.allCases {
+            for (regular, landscape) in [(false, false), (true, false), (false, true)] {
+                let card = KeyboardSearchMetrics.landscapeAdjusted(
+                    KeyboardSearchMetrics.resultCard(size: size, isRegular: regular), isLandscape: landscape
+                )
+                #expect(KeyboardSearchMetrics.trayHeight(
+                    size: size, isRegular: regular, isLandscape: landscape
+                ) == card.height + 8)
+            }
+        }
     }
 
     @Test("result cards are never smaller than 140 by 64, and iPad's are larger")
@@ -34,14 +39,14 @@ struct KeyboardSearchMetricsTests {
         #expect(four >= 28)
     }
 
-    @Test("the page grows with the result rows and stays within half a phone's height")
+    @Test("the compact result tray gives the key rows room")
     func whenTotalled_thenBounded() {
         let small = KeyboardSearchMetrics.totalHeight(size: .small, isRegular: false, isLandscape: false)
         let large = KeyboardSearchMetrics.totalHeight(size: .large, isRegular: false, isLandscape: false)
         #expect(large > small)
         #expect(small >= 284)
-        #expect(large <= 450)
-        #expect(KeyboardSearchMetrics.totalHeight(size: .large, isRegular: false, isLandscape: true) <= 290)
+        #expect(large <= 350)
+        #expect(KeyboardSearchMetrics.totalHeight(size: .large, isRegular: false, isLandscape: true) <= 300)
         #expect(
             KeyboardLayout.totalHeight(size: .medium, isRegular: false, isLandscape: false, isSearching: true)
                 == KeyboardSearchMetrics.totalHeight(size: .medium, isRegular: false, isLandscape: false)

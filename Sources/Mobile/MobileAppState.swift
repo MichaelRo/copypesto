@@ -27,7 +27,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     var undoOffer: UndoLabel?
     /// The clipboard's change count offered as "Add what you copied" (`MobileAppState+ClipboardOffer.swift`).
     var clipboardOfferCount: Int?
-    var lastAutomaticCapture: Date?
+    var automaticCaptureStatus = AutomaticCaptureStatus.load()
     var hasSupportedPasteboardContent = false
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).
     var textEdits = 0

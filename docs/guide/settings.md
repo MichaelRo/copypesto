@@ -6,9 +6,9 @@ pane, scrolls to the setting and highlights it for a moment. The defaults suit m
 The same few rules hold on every pane: a setting shows its state on its own control, information follows settings,
 and anything that deletes comes last.
 
-On iPhone and iPad, **Add copies when Pesto opens** controls automatic capture. After a successful automatic add,
-Settings shows when it last worked in this session. Tap **Open iOS Paste Settings** to see the system's
-**Paste from Other Apps** setting.
+On iPhone and iPad, **Add copies when Pesto opens** controls automatic capture. Settings shows the last observed result
+(**Working** with the last time it added a clip, **Last read was blocked**, or **Not tested yet**), kept across
+launches. Tap **Open iOS Paste Settings** to change the system's **Paste from Other Apps** setting.
 
 ## General
 ![The General pane of Pesto's settings: launch at login, the menu bar icon, how the shelf opens and update checks.](../images/settings-general-light.png)

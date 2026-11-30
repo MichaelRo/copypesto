@@ -11,7 +11,6 @@ struct PhoneLibraryView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
-    @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var containerWidth: CGFloat = 0
     @State private var settingsDragOffset: CGFloat?
 
@@ -20,7 +19,7 @@ struct PhoneLibraryView: View {
         ZStack {
             NavigationStack {
                 LibraryGrid(store: store, showsChipRow: true)
-                    .navigationTitle(LibraryTitle.text(for: library.filter.scope, collections: collections))
+                    .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { LibraryToolbar(showsSettings: true) }
             }

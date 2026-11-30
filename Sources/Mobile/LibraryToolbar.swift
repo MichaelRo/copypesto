@@ -7,6 +7,8 @@ struct LibraryToolbar: ToolbarContent {
     let showsSettings: Bool
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(\.pestoAccent) private var accent
+    @ScaledMetric(relativeTo: .headline) private var wordmarkHeight: CGFloat = 22
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     private var targetCollectionID: UUID? {
@@ -22,40 +24,35 @@ struct LibraryToolbar: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        if library.filter.scope == .all, !library.isSearching {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 6) {
-                    Image("LibraryBasil")
-                        .resizable()
-                        .frame(width: 22, height: 22)
-                        .accessibilityHidden(true)
-                    Text("Pesto")
-                        .font(.headline.weight(.semibold))
-                        .lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            }
-        }
         if showsSettings {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Settings", systemImage: "gearshape") { library.showsSettings = true }
-                    .accessibilityIdentifier(MobileAccessibilityID.settingsButton)
-                    .contextMenu {
-                        Button("Keyboard & AutoFill", systemImage: "keyboard") {
-                            library.settingsDestination = .keyboard
-                            library.showsSettings = true
-                        }
-                        Button("Set Up Keyboard & AutoFill\u{2026}", systemImage: "text.badge.checkmark") {
-                            library.showsQuickInsertSetup = true
-                        }
-                        Button("Sync", systemImage: "arrow.triangle.2.circlepath") {
-                            library.settingsDestination = .sync
-                            library.showsSettings = true
-                        }
+                Menu {
+                    Button("Keyboard & AutoFill", systemImage: "keyboard") {
+                        library.settingsDestination = .keyboard
+                        library.showsSettings = true
                     }
+                    Button("Set Up Keyboard & AutoFill\u{2026}", systemImage: "text.badge.checkmark") {
+                        library.showsQuickInsertSetup = true
+                    }
+                    Button("Sync", systemImage: "arrow.triangle.2.circlepath") {
+                        library.settingsDestination = .sync
+                        library.showsSettings = true
+                    }
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                } primaryAction: {
+                    library.showsSettings = true
+                }
+                .accessibilityIdentifier(MobileAccessibilityID.settingsButton)
             }
         }
+        ToolbarItem(placement: .topBarLeading) {
+            titleView
+                .transaction { $0.animation = nil }
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(MobileAccessibilityID.libraryTitle)
+        }
+        .sharedBackgroundVisibility(.hidden)
         if library.isSelecting {
             ToolbarItem(placement: .primaryAction) {
                 Button("Done") { library.endSelection() }
@@ -89,26 +86,51 @@ struct LibraryToolbar: ToolbarContent {
             }
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
-                Button(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus") {
-                    if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
-                .contextMenu {
+                Menu {
                     Button("New Note", systemImage: "note.text") {
                         library.noteSavesToAll = createsSnippet
                         library.isComposing = true
                     }
-                    Button("New Snippet", systemImage: "curlybraces") { library.beginNewSnippet() }
+                    Button("New Snippet", systemImage: "curlybraces") {
+                        library.beginNewSnippet()
+                    }
+                } label: {
+                    Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")
+                } primaryAction: {
+                    if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
                 }
+                .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var titleView: some View {
+        let sidebarVisible = !showsSettings
+        if LibraryTitle.showsWordmark(for: library.filter.scope, sidebarVisible: sidebarVisible) {
+            Image("PestoWordmark")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(height: min(wordmarkHeight, 28))
+                .foregroundStyle(accent)
+                .accessibilityLabel(Text("Pesto"))
+        } else {
+            Text(LibraryTitle.text(for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible))
+                .font(.headline.weight(.semibold))
+                .lineLimit(1)
         }
     }
 }
 
 enum LibraryTitle {
-    static func text(for scope: LibraryScope, collections: [Pinboard]) -> String {
+    static func showsWordmark(for scope: LibraryScope, sidebarVisible: Bool = false) -> Bool {
+        scope == .all && !sidebarVisible
+    }
+
+    static func text(for scope: LibraryScope, collections: [Pinboard], sidebarVisible: Bool = false) -> String {
         switch scope {
-        case .all: "Pesto"
+        case .all: sidebarVisible ? scope.title : "Pesto"
         case .pinned: scope.title
         case let .collection(id): collections.first { $0.id == id }?.name ?? scope.title
         }

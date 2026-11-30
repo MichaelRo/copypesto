@@ -200,4 +200,57 @@ final class LibraryEditingUITests: MobileUITestCase {
             "Tapping the empty-state Ask Pesto CTA applies Ask filters"
         )
     }
+
+    func test_whenPlusIsHeld_thenNewSnippetAndNewNoteAreOfferedInBothScopes() {
+        let app = launch()
+        waitForSeededClips(in: app)
+
+        let plus = element(MobileAccessibilityID.newNoteButton, in: app)
+        XCTAssertTrue(plus.waitForExistence(timeout: timeout))
+        plus.press(forDuration: 0.8)
+        let newSnippet = app.buttons["New Snippet"].firstMatch
+        XCTAssertTrue(newSnippet.waitForExistence(timeout: timeout), "holding + in All offers New Snippet")
+        newSnippet.tap()
+        XCTAssertTrue(element(MobileAccessibilityID.snippetEditor, in: app).waitForExistence(timeout: timeout))
+        let body = element(MobileAccessibilityID.snippetBodyEditor, in: app)
+        XCTAssertTrue(body.waitForExistence(timeout: timeout))
+        body.tap()
+        body.typeText("Hi {{input:Name}}")
+        element(MobileAccessibilityID.snippetSaveButton, in: app).tap()
+        XCTAssertTrue(element(MobileAccessibilityID.snippetEditor, in: app).waitForNonExistence(timeout: timeout))
+
+        let chipRow = element(MobileAccessibilityID.chipRow, in: app)
+        let snippetsChip = chipRow.buttons["Snippets"].firstMatch
+        if !snippetsChip.exists { chipRow.swipeLeft() }
+        XCTAssertTrue(snippetsChip.waitForExistence(timeout: timeout))
+        snippetsChip.tap()
+        plus.press(forDuration: 0.8)
+        let newNote = app.buttons["New Note"].firstMatch
+        XCTAssertTrue(newNote.waitForExistence(timeout: timeout), "holding + in Snippets offers New Note")
+        newNote.tap()
+        XCTAssertTrue(app.navigationBars["New Note"].waitForExistence(timeout: timeout))
+    }
+
+    func test_whenPasteButtonAppears_thenLeadingWordmarkDoesNotShift() {
+        let withoutPaste = launch()
+        waitForSeededClips(in: withoutPaste)
+        let titleWithoutPaste = element(MobileAccessibilityID.libraryTitle, in: withoutPaste)
+        XCTAssertTrue(titleWithoutPaste.waitForExistence(timeout: timeout))
+        let minXWithoutPaste = titleWithoutPaste.frame.minX
+        withoutPaste.terminate()
+
+        let withPaste = launch(environment: ["PESTO_UITEST_CLIPBOARD": "Copied elsewhere"])
+        waitForSeededClips(in: withPaste)
+        XCTAssertTrue(
+            element(MobileAccessibilityID.toolbarPasteButton, in: withPaste).waitForExistence(timeout: timeout)
+        )
+        let titleWithPaste = element(MobileAccessibilityID.libraryTitle, in: withPaste)
+        XCTAssertTrue(titleWithPaste.waitForExistence(timeout: timeout))
+        XCTAssertEqual(
+            titleWithPaste.frame.minX,
+            minXWithoutPaste,
+            accuracy: 1.0,
+            "the leading wordmark stays fixed whether Paste is shown or not"
+        )
+    }
 }

@@ -201,6 +201,8 @@ Pesto is written with AI coding tools (Claude and Gemini) under human design, ar
 
 ## Support
 
+Open **Support** in Pesto Settings to report a bug, request a feature, or contact support.
+
 Pesto is free, and every feature is free on every install. If you want to support its development, there is a
 [GitHub Sponsors](https://github.com/sponsors/MichaelRo) button on this repository. Donations unlock nothing in the app
 ([ADR 0001](decisions/0001-free-and-open-source-no-feature-gating.md)).

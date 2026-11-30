@@ -17,6 +17,11 @@ The accessory still reads only the sealed widget snapshot. Snapshot protection, 
 Lock and expiry rules continue to apply. Verify redaction and migration for all accessory families on a physical
 device before the change ships.
 
+## Consequences
+
+Installed widgets use their existing source and action. The device settings control which clip previews can appear
+before unlock. Verify both previous disclosure values during the upgrade check.
+
 ## Docs affected
 
 - README.md

@@ -84,6 +84,7 @@ The full list of what is stored and sent, including what encryption does *not* p
   panel over the app you are in, and starts with what you typed last time. When you copy messages that differ only in a few
   words, Pesto offers one snippet with a fill-in for what changes, and *Make Snippet…* in any text clip's window turns
   that clip into one. All of it runs on your Mac.
+  On iPhone and iPad, review each answer before inserting. The Pesto keyboard can place the cursor inside the snippet.
 - **One glyph, drawn big.** A clip that is a single emoji or symbol fills its card, centered.
 - **GIFs move.** A GIF copied from Safari, Finder or a chat plays on its card; one copied from Chrome, Arc or Edge plays too,
   because Pesto fetches the GIF the browser pointed to (with Link Previews on; the browser only hands over the first frame).
@@ -102,7 +103,7 @@ The full list of what is stored and sent, including what encryption does *not* p
   per Mac. Restoring on another Mac is a manual step that counts what it would add before you confirm it. On iPhone and
   iPad, *Back Up Now…* saves the same kind of file through Files, and *Restore from Backup…* opens one from any device.
   Pesto has no server that receives the file. Exporting text history as JSON on iPhone or iPad asks for fresh device
-  authentication when the History Lock is on.
+  authentication when the History Lock is on. On Mac, Pesto checks the lock after you choose the export destination.
 - **Sync between your Macs.** *Sync with my other Macs* is off until you turn it on, and per Mac. Each Mac writes its
   own encrypted files into a folder in iCloud Drive and merges the others', with a key separate from the one that
   protects your history, no list of Macs to manage, *Reset Sync* if one is lost, and secrets staying on the Mac that
@@ -110,6 +111,7 @@ The full list of what is stored and sent, including what encryption does *not* p
   server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
+- **On iPhone and iPad**, reorder clips by dragging them within a manual collection.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
 - **Paste As and Copy As.** 37 transforms (case, lines, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
@@ -167,6 +169,7 @@ Then press **⇧⌘V**. Pesto asks for **Accessibility** access once, so it can 
 double ⌘C (the optional append shortcut). Everything else works without it.
 
 [Getting started](docs/guide/getting-started.md) walks through it.
+On iPhone and iPad, the Pesto keyboard’s **System** size uses the space iOS provides and grows when needed.
 
 ## Read more
 
@@ -199,6 +202,8 @@ Architecture, how to build and test it, the security invariants and the project'
 Pesto is written with AI coding tools (Claude and Gemini) under human design, architecture records ([decisions/](decisions/)) and a verification suite that checks the security and privacy rules on every change.
 
 ## Support
+
+Open **Support** in Pesto Settings to report a bug, request a feature, or contact support.
 
 Pesto is free, and every feature is free on every install. If you want to support its development, there is a
 [GitHub Sponsors](https://github.com/sponsors/MichaelRo) button on this repository. Donations unlock nothing in the app

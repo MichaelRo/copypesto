@@ -1,5 +1,7 @@
 # Using Pesto: the shelf, search and collections
 
+On iPhone and iPad, drag a clip before or after another in an unlocked manual collection to change its order.
+VoiceOver offers **Move Earlier** and **Move Later** on the clip. You can undo a move.
 On iPhone and iPad, tap the Paste icon to bring in the current copy. Tap an active collection or Pinned chip again
 to return to All. Tap an active search filter to clear it, or use its arrow to choose another date or source app.
 Touch and hold the plus button to create a note or snippet. In Snippets, **New Note** saves the note in All.
@@ -141,6 +143,10 @@ before the first clip. If a token is misspelled or has no label it pastes as typ
 Pesto starts a field with what you typed last time. That is kept with the snippet, encrypted like its text, and turned off
 (and erased) with *Settings → Snippets → Remember fill-in values*. A value that looks like a secret is never kept.
 
+The iPhone and iPad keyboard has a search field for your clips. When a snippet asks for answers, use **Back** and
+**Next** to review them, then tap **Insert**. Use the Pesto keyboard to place the cursor inside an inserted snippet.
+AutoFill inserts the expanded text and iOS places the cursor.
+
 **Snippets from your own clips.** When you have copied three or more clips that differ only in a few words (a name, an
 order number) on at least two days, and you paste one from the shelf, Pesto offers *Make Snippet…*: the editor opens
 with the shared text and a field where they differ. *Suggest Names* asks Apple's on-device model for better field names
@@ -160,3 +166,8 @@ Pesto’s actions are App Shortcuts, so they show up in the Shortcuts app and in
 The menu bar icon opens the shelf, the floating window and Settings. It also has *Pause Capturing*, *Hide Clip Contents*
 (and *Show Clip Contents* afterwards), *Stop Pasting One by One* while it is running, *Clear History* (the last 5 minutes, the
 last hour, today, or everything except pinned clips; each asks you to confirm), *Check for Updates…* and *About Pesto*.
+
+## Keyboard on iPhone and iPad
+
+In the iPhone and iPad keyboard, **System** uses the height iOS provides when the controls and clips fit.
+The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.

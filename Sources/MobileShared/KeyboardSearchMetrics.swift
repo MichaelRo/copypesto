@@ -2,19 +2,15 @@
 import CoreGraphics
 import PestoCore
 
-/// The search page's sizes (ADR 0066): iOS's key metrics, and a results tray whose rows follow the keyboard's size.
+/// The search page's sizes: iOS key metrics and a one-row results tray.
 /// The letter area has a fixed height, so a four-row script (Thai) gets shorter keys instead of a taller keyboard.
 enum KeyboardSearchMetrics {
-    static func resultRows(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> Int {
-        isRegular || isLandscape || size != .large ? 1 : 2
-    }
-
     static func resultCard(size: KeyboardSize, isRegular: Bool) -> CGSize {
         if isRegular { return CGSize(width: 160, height: (size == .small || size == .system) ? 80 : 92) }
         return switch size {
         case .small, .system: CGSize(width: 140, height: 64)
-        case .medium: CGSize(width: 150, height: 88)
-        case .large: CGSize(width: 140, height: 78)
+        case .medium: CGSize(width: 150, height: 72)
+        case .large: CGSize(width: 160, height: 74)
         }
     }
 
@@ -46,22 +42,26 @@ enum KeyboardSearchMetrics {
     }
 
     static func trayHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
-        let rows = CGFloat(resultRows(size: size, isRegular: isRegular, isLandscape: isLandscape))
         let card = landscapeAdjusted(resultCard(size: size, isRegular: isRegular), isLandscape: isLandscape)
-        return rows * card.height + (rows - 1) * 6 + 12
+        return card.height + 8
     }
 
     static func landscapeAdjusted(_ card: CGSize, isLandscape: Bool) -> CGSize {
         isLandscape ? CGSize(width: 140, height: 64) : card
     }
 
-    static func sectionSpacing(isRegular: Bool, isLandscape: Bool) -> CGFloat {
-        isRegular ? 9 : isLandscape ? 6 : 8
+    static func sectionSpacing(isRegular: Bool, isLandscape _: Bool) -> CGFloat {
+        isRegular ? 9 : 6
+    }
+
+    static func verticalPadding(isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        isRegular ? 9 : isLandscape ? 5 : 6
     }
 
     static func totalHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
         let spacing = sectionSpacing(isRegular: isRegular, isLandscape: isLandscape)
-        let edges: CGFloat = isRegular ? 18 : isLandscape ? 10 : 14
+        let edges = 2 * (verticalPadding(isRegular: isRegular, isLandscape: isLandscape)
+            + KeyboardLayout.rootVerticalPadding)
         return edges + fieldHeight(isRegular: isRegular, isLandscape: isLandscape)
             + trayHeight(size: size, isRegular: isRegular, isLandscape: isLandscape)
             + letterAreaHeight(isRegular: isRegular, isLandscape: isLandscape)

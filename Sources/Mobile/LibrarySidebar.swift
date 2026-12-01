@@ -27,7 +27,7 @@ struct LibrarySidebar: View {
         .accessibilityIdentifier(MobileAccessibilityID.sidebar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
+            ToolbarItem(placement: .topBarLeading) {
                 let height = min(wordmarkHeight, 34)
                 let width = (height * 91 / 32).rounded()
                 Image("PestoWordmark")

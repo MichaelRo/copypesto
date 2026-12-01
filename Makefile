@@ -171,6 +171,10 @@ frame-app-store-screenshots: ## [Release] Composite raw/manual iOS & iPadOS App 
 upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-screenshots.mjs $(if $(DRY_RUN),--dry-run,)
 
+.PHONY: upload-app-store-metadata
+upload-app-store-metadata: ## [Release] Upload App Store listing metadata, 13 localizations, age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-metadata.mjs $(if $(DRY_RUN),--dry-run,)
+
 .PHONY: teaser-frames
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first
 	scripts/teaser.sh --frames-only
@@ -272,6 +276,23 @@ archive-mobile: generate ## [Release] Archive the iPhone and iPad app for App St
 		-destination 'generic/platform=iOS' -archivePath $(MOBILE_BUILD_DIR)/Pesto-iOS.xcarchive \
 		-allowProvisioningUpdates DEVELOPMENT_TEAM=$(APPLE_TEAM_ID) CODE_SIGN_STYLE=Automatic archive
 	@echo "Archived: $(MOBILE_BUILD_DIR)/Pesto-iOS.xcarchive. Open it to upload: open $(MOBILE_BUILD_DIR)/Pesto-iOS.xcarchive"
+
+.PHONY: upload-mobile
+upload-mobile: ## [Release] Upload .build/xcode-ios-app/Pesto-iOS.xcarchive to App Store Connect via ASC API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH)
+	@test -n "$(ASC_KEY_ID)" -a -n "$(ASC_ISSUER_ID)" -a -n "$(ASC_PRIVATE_KEY_PATH)" || { \
+		echo "error: set ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH"; exit 1; }
+	@PLIST=$$(mktemp /tmp/pesto-export-options.XXXXXX.plist); \
+	trap 'rm -f "$$PLIST"' EXIT; \
+	printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>destination</key><string>upload</string><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$(APPLE_TEAM_ID)</string><key>uploadSymbols</key><true/></dict></plist>\n' > "$$PLIST"; \
+	rm -rf $(MOBILE_BUILD_DIR)/export; \
+	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild -exportArchive \
+		-archivePath $(MOBILE_BUILD_DIR)/Pesto-iOS.xcarchive \
+		-exportOptionsPlist "$$PLIST" \
+		-exportPath $(MOBILE_BUILD_DIR)/export \
+		-allowProvisioningUpdates \
+		-authenticationKeyPath "$(ASC_PRIVATE_KEY_PATH)" \
+		-authenticationKeyID "$(ASC_KEY_ID)" \
+		-authenticationKeyIssuerID "$(ASC_ISSUER_ID)"
 
 .PHONY: test-mobile
 test-mobile: MOBILE_SCHEME = PestoMobileCITests

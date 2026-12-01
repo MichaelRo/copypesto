@@ -180,7 +180,7 @@ targets:
         # alone (ADRs 0051, 0061), then the widget group it shares with PestoWidget alone (ADR 0052).
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/PestoMobile.entitlements
         MARKETING_VERSION: "1.9.0"
-        CURRENT_PROJECT_VERSION: "15"
+        CURRENT_PROJECT_VERSION: "16"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         GENERATE_INFOPLIST_FILE: "YES"
@@ -220,7 +220,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.share
         PRODUCT_NAME: PestoShare
         MARKETING_VERSION: "1.9.0"
-        CURRENT_PROJECT_VERSION: "15"
+        CURRENT_PROJECT_VERSION: "16"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileShare/Info.plist
@@ -255,7 +255,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.autofill
         PRODUCT_NAME: PestoAutoFill
         MARKETING_VERSION: "1.9.0"
-        CURRENT_PROJECT_VERSION: "15"
+        CURRENT_PROJECT_VERSION: "16"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileAutoFill/Info.plist
@@ -289,7 +289,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.keyboard
         PRODUCT_NAME: PestoKeyboard
         MARKETING_VERSION: "1.9.0"
-        CURRENT_PROJECT_VERSION: "15"
+        CURRENT_PROJECT_VERSION: "16"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileKeyboard/Info.plist
@@ -321,7 +321,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.widget
         PRODUCT_NAME: PestoWidget
         MARKETING_VERSION: "1.9.0"
-        CURRENT_PROJECT_VERSION: "15"
+        CURRENT_PROJECT_VERSION: "16"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileWidget/Info.plist

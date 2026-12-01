@@ -6,6 +6,8 @@ import SwiftUI
 struct LibrarySidebar: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(\.pestoAccent) private var accent
+    @ScaledMetric(relativeTo: .title2) private var wordmarkHeight: CGFloat = 24
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     var body: some View {
@@ -23,8 +25,20 @@ struct LibrarySidebar: View {
             }
         }
         .accessibilityIdentifier(MobileAccessibilityID.sidebar)
-        .navigationTitle("Pesto")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                let height = min(wordmarkHeight, 34)
+                let width = (height * 91 / 32).rounded()
+                Image("PestoWordmark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: width, height: height)
+                    .fixedSize()
+                    .foregroundStyle(accent)
+                    .accessibilityLabel(Text("Pesto"))
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Keyboard & AutoFill", systemImage: "keyboard") {

@@ -93,7 +93,7 @@ print(sorted(found)[-1] if found else "")')"
     -resultBundlePath "$result" test >"$raw/store-$fallback_runtime_family.log" 2>&1 || code=$?
   xcrun simctl status_bar "$udid" clear || true
   xcrun xcresulttool export attachments --path "$result" --output-path "$raw/store-$fallback_runtime_family" >/dev/null 2>&1 || true
-  python3 - "$raw/store-$fallback_runtime_family" .build/app-store <<'PY'
+  python3 - "$raw/store-$fallback_runtime_family" .build/app-store/raw <<'PY'
 import json, os, re, shutil, sys
 raw, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
@@ -110,14 +110,17 @@ PY
   return "$code"
 }
 
-rm -rf .build/app-store
-mkdir -p .build/app-store
+rm -rf .build/app-store/raw
+mkdir -p .build/app-store/raw
 iphone_sim="iPhone 18 Pro Max"
 if ! xcrun simctl list devices available | grep -qF "$iphone_sim ("; then
   iphone_sim="iPhone 17 Pro Max"
 fi
 store_pictures "$iphone_sim" iphone || status=$?
 store_pictures "iPad Pro 13-inch (M5)" ipad || status=$?
+if [[ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]]; then
+  node scripts/frame-app-store-screenshots.mjs || status=$?
+fi
 echo "App Store pictures in .build/app-store"
 
 stamp="commit $(git rev-parse HEAD)"

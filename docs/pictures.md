@@ -77,12 +77,9 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 ## App Store (`.build/app-store`)
 
 The iPhone and iPad app's pictures. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) after the Mac
-pictures, on an iPhone 17 Pro Max and an iPad Pro 13-inch (M5) simulator (found by name; one is made when it is missing),
-in light, on the seeded `-UITestMode` library, with the status bar set to 9:41, full battery and full bars. The
-attachments are exported to `.build/app-store`, not to `docs/images`: they are not in the README or the guide, and a
-failing run does not stop the export of the others. Run one
-device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a
-`-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
+pictures, on an iPhone 18 Pro Max (or iPhone 17 Pro Max) and an iPad Pro 13-inch (M5) simulator (found by name; one is made when it is missing),
+in light, on the seeded `-UITestMode` library (`PESTO_UITEST_SEED=marketing`), with the status bar set to 9:41, full battery and full bars. The
+raw attachments are exported to `.build/app-store/raw`, then `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) composites them (alongside any optional captures in `.build/app-store/manual/`) into opaque 24-bit RGB frames in `.build/app-store/framed/` ready for `make upload-app-store-screenshots`. Run one device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a `-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
 
 | File | Screen | Used for |
 |---|---|---|

@@ -35,8 +35,17 @@ final class MobileAppState: ClipboardShortcutHandling {
     var sync: MobileSync?
     /// The apps a Mac's clips came from, with their icons and colors (ADR 0068), read from the sync folder.
     let sourceApps = SourceAppCatalogStore()
+    #if DEBUG
+    var debugPeerDeviceNames: [String: String] = [:]
+    #endif
     var peerDeviceNames: [String: String] {
-        isHistoryLocked ? [:] : (sync?.peerDeviceNames ?? [:])
+        guard !isHistoryLocked else { return [:] }
+        let live = sync?.peerDeviceNames ?? [:]
+        #if DEBUG
+        return live.isEmpty ? debugPeerDeviceNames : live
+        #else
+        return live
+        #endif
     }
 
     let secretReveal: SecretReveal
@@ -116,6 +125,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var widgetObserver: (any NSObjectProtocol)?
     /// What was last written, so a rewrite keeps the thumbnails of the pictures still in it.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let clock: @MainActor () -> Date
 
     static let noticeDuration: Duration = .seconds(4)
@@ -128,6 +138,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     ) {
         self.secretReveal = secretReveal ?? SecretReveal()
         self.historyLock = historyLock ?? MobileHistoryLock()
+        self.defaults = defaults
         automaticCaptureStatus = AutomaticCaptureStatus.load(from: defaults)
         self.clock = clock
         self.secretReveal.coverWasRaised = { [weak self] in self?.decodedJWT = nil }

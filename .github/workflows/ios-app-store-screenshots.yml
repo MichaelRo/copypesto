@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: MIT
+name: iOS App Store Screenshots
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload framed screenshots to App Store Connect"
+        type: boolean
+        required: false
+        default: false
+      locale:
+        description: "App Store Connect locale (default en-US)"
+        type: string
+        required: false
+        default: "en-US"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Capture, frame & upload App Store screenshots
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)"
+          echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
+          "$XCODE_APP/Contents/Developer/usr/bin/xcodebuild" -version
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      - name: Install xcodegen & generate project
+        run: |
+          brew install xcodegen
+          make generate
+
+      - name: Capture iPhone & iPad App Store screenshots
+        run: |
+          rm -rf .build/app-store/raw .build/pictures/gha && mkdir -p .build/app-store/raw .build/pictures/gha
+          find_sim() {
+            python3 - "$1" <<'PY'
+          import json, subprocess, sys
+          wanted = sys.argv[1].split("|")
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          for name in wanted:
+              for runtime, items in sorted(devices.items(), reverse=True):
+                  for d in items:
+                      if d["name"] == name and d.get("isAvailable", True):
+                          print(d["udid"]); raise SystemExit
+          raise SystemExit(1)
+          PY
+          }
+          IPHONE_UDID="$(find_sim 'iPhone 18 Pro Max|iPhone 17 Pro Max|iPhone 16 Pro Max')"
+          IPAD_UDID="$(find_sim 'iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)')"
+          for pair in "iphone:$IPHONE_UDID" "ipad:$IPAD_UDID"; do
+            tag="${pair%%:*}"; udid="${pair#*:}"
+            xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
+            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+              -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileUITests/StoreScreenshotTests \
+              -resultBundlePath ".build/pictures/gha/$tag.xcresult" test
+            xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+              -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \
+              -resultBundlePath ".build/pictures/gha/ext-$tag.xcresult" test
+            xcrun simctl status_bar "$udid" clear || true
+            xcrun xcresulttool export attachments --path ".build/pictures/gha/$tag.xcresult" --output-path ".build/pictures/gha/$tag-att" >/dev/null
+            xcrun xcresulttool export attachments --path ".build/pictures/gha/ext-$tag.xcresult" --output-path ".build/pictures/gha/ext-$tag-att" >/dev/null
+            python3 - ".build/pictures/gha/$tag-att" ".build/pictures/gha/ext-$tag-att" .build/app-store/raw <<'PY'
+          import json, os, re, shutil, sys
+          out = sys.argv[-1]
+          for raw in sys.argv[1:-1]:
+              for test in json.load(open(os.path.join(raw, "manifest.json"))):
+                  for att in test.get("attachments", []):
+                      name = re.sub(r"_0_[0-9A-F-]{36}(\.\w+)?$", "", att.get("suggestedHumanReadableName", ""))
+                      src = os.path.join(raw, att["exportedFileName"])
+                      if name.startswith("ios-store-") and src.endswith(".png"):
+                          shutil.copyfile(src, os.path.join(out, name + ".png"))
+          PY
+          done
+
+      - name: Frame screenshots & validate
+        run: |
+          make frame-app-store-screenshots
+          make upload-app-store-screenshots DRY_RUN=1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-framed-screenshots
+          path: .build/app-store/framed/
+
+      - name: Upload to App Store Connect
+        if: (github.event_name == 'release' || inputs.upload) && env.HAS_KEY == 'true'
+        env:
+          HAS_KEY: ${{ secrets.ASC_PRIVATE_KEY != '' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_LOCALE: ${{ inputs.locale || 'en-US' }}
+          ASC_PRIVATE_KEY_RAW: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          KEY_FILE="$(mktemp)"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$ASC_PRIVATE_KEY_RAW" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          ASC_PRIVATE_KEY_PATH="$KEY_FILE" make upload-app-store-screenshots

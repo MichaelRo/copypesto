@@ -32,6 +32,7 @@ struct NetworkGuardTests {
     /// Sample clipboard text for UI tests, not endpoints.
     private static let seedFiles: Set<String> = [
         "Sources/Core/Seeding/SeedFixtures.swift", "Sources/Core/Seeding/MarketingSeed.swift",
+        "Sources/Mobile/MobileSeed.swift",
         "Sources/Core/Seeding/MixedSeed.swift", "Sources/Core/Seeding/EverydaySeed.swift",
         "Sources/Core/Seeding/LatencySeed.swift",
         "Sources/Core/Seeding/ImportedSeed.swift",

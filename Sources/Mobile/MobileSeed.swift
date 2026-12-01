@@ -265,7 +265,7 @@ enum MobileSeed {
             }
             try? LinkPreviewImageStore().save(MobileSeedArt.linkPreview(), for: filedID)
         }
-        try? context.save()
+        try? context.saveOrRollback()
     }
 
     @MainActor

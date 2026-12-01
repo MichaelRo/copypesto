@@ -28,6 +28,14 @@ final class StoreExtensionScreenshotTests: XCTestCase {
 
         let autofillImage = try await renderAutoFillScreen(size: size, scale: scale)
         attach("ios-store-iphone-06-autofill", image: autofillImage)
+
+        let keyboardDark = try await renderKeyboardScreen(
+            size: size, scale: scale, regular: false, isPad: false, style: .dark
+        )
+        attach("ios-store-iphone-02-keyboard-dark", image: keyboardDark)
+
+        let autofillDark = try await renderAutoFillScreen(size: size, scale: scale, style: .dark)
+        attach("ios-store-iphone-06-autofill-dark", image: autofillDark)
     }
 
     func test_onIPad_extensionPictures() async throws {
@@ -122,7 +130,11 @@ final class StoreExtensionScreenshotTests: XCTestCase {
     }
 
     private func renderHosted<Content: View>(
-        size: CGSize, scale: CGFloat, regular: Bool = false, @ViewBuilder content: () -> Content
+        size: CGSize,
+        scale: CGFloat,
+        regular: Bool = false,
+        style: UIUserInterfaceStyle = .light,
+        @ViewBuilder content: () -> Content
     ) async throws
     -> UIImage {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
@@ -132,7 +144,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         host.view.backgroundColor = .clear
         host.safeAreaRegions = []
         host.traitOverrides.horizontalSizeClass = regular ? .regular : .compact
-        host.overrideUserInterfaceStyle = .light
+        host.overrideUserInterfaceStyle = style
 
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -155,7 +167,8 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         size: CGSize,
         scale: CGFloat,
         regular: Bool,
-        isPad: Bool
+        isPad: Bool,
+        style: UIUserInterfaceStyle = .light
     ) async throws
     -> UIImage {
         let model = KeyboardModel()
@@ -167,7 +180,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         let kbHeight = KeyboardLayout.totalHeight(
             size: .medium, isRegular: regular, isLandscape: isPad, isSearching: false
         )
-        return try await renderHosted(size: size, scale: scale, regular: regular) {
+        return try await renderHosted(size: size, scale: scale, regular: regular, style: style) {
             VStack(spacing: 0) {
                 HostStatusBar(isPad: isPad)
                 if isPad {
@@ -294,9 +307,11 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         .padding(.bottom, 26)
     }
 
-    private func renderAutoFillScreen(size: CGSize, scale: CGFloat) async throws -> UIImage {
+    private func renderAutoFillScreen(
+        size: CGSize, scale: CGFloat, style: UIUserInterfaceStyle = .light
+    ) async throws -> UIImage {
         let menu = QuickInsertMenu(set: showcaseSet(), now: now)
-        return try await renderHosted(size: size, scale: scale, regular: false) {
+        return try await renderHosted(size: size, scale: scale, regular: false, style: style) {
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
                     HostStatusBar(isPad: false)

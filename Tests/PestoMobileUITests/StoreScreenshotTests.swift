@@ -218,4 +218,18 @@ final class StoreScreenshotTests: XCTestCase {
         sleep(1)
         store("ios-store-ipad-04-smart-collection-rules")
     }
+
+    func test_onIPad_darkLibraryPicture() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pictures")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launch(environment: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])
+        waitForLibrary(in: app)
+        let sidebar = element(MobileAccessibilityID.sidebar, in: app)
+        XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
+        let trip = sidebar.staticTexts["Trip"]
+        XCTAssertTrue(trip.waitForExistence(timeout: timeout), "the collection is in the sidebar")
+        sleep(2)
+        store("ios-store-ipad-01-library-dark")
+    }
 }

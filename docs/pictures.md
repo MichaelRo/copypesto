@@ -90,9 +90,12 @@ in light, on the seeded `-UITestMode` library (`PESTO_UITEST_SEED=marketing`), w
 | `ios-store-iphone-06-copy-as.png` | The Copy As transform menu on a clip | App Store, iPhone |
 | `ios-store-iphone-07-snippet-fill.png` | A snippet's fill-in sheet | App Store, iPhone |
 | `ios-store-ipad-01-library.png` | The library with the sidebar, landscape | App Store, iPad 13-inch |
+| `ios-store-ipad-01-library-dark.png` | The library with the sidebar, dark, landscape | Website (`/features/#mobile`) |
 | `ios-store-ipad-02-collection.png` | A collection selected | App Store, iPad |
 | `ios-store-ipad-03-inspector.png` | A clip's detail in the inspector | App Store, iPad |
 | `ios-store-ipad-04-smart-collection-rules.png` | A smart collection's rules | App Store, iPad |
+
+Website dark-mode extension captures (`ios-store-iphone-02-keyboard-dark.png` and `ios-store-iphone-06-autofill-dark.png`) are also exported by `StoreExtensionScreenshotTests`.
 
 The AutoFill picker is not taken: it is a system extension that only another app's keyboard can open, so the app's own UI
 test cannot show it. Take it by hand on a device. The keyboard (ADR 0061) is not taken either: a UI test cannot add it

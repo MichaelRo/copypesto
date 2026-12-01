@@ -36,6 +36,7 @@ struct LibrarySidebar: View {
                     .scaledToFit()
                     .frame(width: width, height: height)
                     .fixedSize()
+                    .padding(.leading, 21)
                     .foregroundStyle(accent)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel(Text("Pesto"))

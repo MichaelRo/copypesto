@@ -163,6 +163,14 @@ marketing-images: generate ## [Maintenance] Take the website screenshots into .b
 pictures: generate ## [Maintenance] Retake every picture of the README, guide and website from one build (docs/pictures.md); quit other apps first
 	scripts/take-pictures.sh
 
+.PHONY: frame-app-store-screenshots
+frame-app-store-screenshots: ## [Release] Composite raw/manual iOS & iPadOS App Store screenshots into framed 6.9" and 13" opaque PNGs
+	node scripts/frame-app-store-screenshots.mjs
+
+.PHONY: upload-app-store-screenshots
+upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-screenshots.mjs $(if $(DRY_RUN),--dry-run,)
+
 .PHONY: teaser-frames
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first
 	scripts/teaser.sh --frames-only

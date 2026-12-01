@@ -17,7 +17,7 @@ final class StoreScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "mobile-\(UUID().uuidString)"
-        app.launchEnvironment["PESTO_UITEST_SEED"] = "basic"
+        app.launchEnvironment["PESTO_UITEST_SEED"] = "marketing"
         app.launchEnvironment["PESTO_UITEST_DEFAULT_appearanceMode"] = "light"
         app.launchEnvironment["PESTO_UITEST_PICTURE_TEXT"] = "1"
         app.launchEnvironment["PESTO_UITEST_READ_PICTURES"] = "1"
@@ -53,6 +53,7 @@ final class StoreScreenshotTests: XCTestCase {
     private func uprightScreenshot() -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
+        format.opaque = true
         let source = XCUIScreen.main.screenshot().image
         let flat = UIGraphicsImageRenderer(size: CGSize(
             width: source.size.width * source.scale, height: source.size.height * source.scale
@@ -157,26 +158,11 @@ final class StoreScreenshotTests: XCTestCase {
     }
 
     private func captureSnippetFill(in app: XCUIApplication) {
-        let newNote = element(MobileAccessibilityID.newNoteButton, in: app)
-        XCTAssertTrue(newNote.waitForExistence(timeout: timeout), "new note button should be reachable")
-        newNote.tap()
-        let editor = app.textViews.firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: timeout))
-        editor.tap()
-        editor.typeText("Hi {Name}, gate {Gate} boards at 10:30.")
-        app.buttons["Save"].firstMatch.tap()
-
-        let draft = card(containing: "boards at 10:30", in: app)
-        XCTAssertTrue(draft.waitForExistence(timeout: timeout))
-        draft.press(forDuration: 1.0)
-        let makeSnippet = app.buttons["Make Snippet\u{2026}"].firstMatch
-        XCTAssertTrue(makeSnippet.waitForExistence(timeout: timeout))
-        makeSnippet.tap()
-        XCTAssertTrue(element(MobileAccessibilityID.snippetEditor, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.snippetSaveButton, in: app).tap()
-
-        let snippet = card(containing: "{{input:Name}}", in: app)
-        XCTAssertTrue(snippet.waitForExistence(timeout: timeout))
+        let snippet = card(containing: "Dinner invite", in: app)
+        if !snippet.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the seeded Dinner invite snippet should appear")
         snippet.tap()
         XCTAssertTrue(element(MobileAccessibilityID.snippetFillSheet, in: app).waitForExistence(timeout: timeout))
         sleep(1)

@@ -109,12 +109,20 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 
 ## Screenshots
 
-App Store Connect needs the largest iPhone (6.9-inch) and largest iPad (13-inch) sizes it lists at upload time. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) and exports 11 light-mode screenshots (7 iPhone, 4 iPad) into `.build/app-store/` (see [pictures.md](pictures.md)):
+App Store Connect needs the largest iPhone (**6.9-inch Display**, `1320 × 2868`) and largest iPad (**13-inch Display**, `2752 × 2064`) sizes, as **opaque 24-bit RGB PNGs (no alpha channel)**.
 
-- **iPhone:** `01-library`, `02-search-in-pictures`, `03-detail-edit-text`, `04-welcome-sync`, `05-filter-chips`, `06-copy-as`, `07-snippet-fill`
-- **iPad:** `01-library`, `02-collection`, `03-inspector`, `04-smart-collection-rules`
+`make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`, seeded with `PESTO_UITEST_SEED=marketing`) and exports raw shots to `.build/app-store/raw/`, then runs `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) to produce captioned, opaque RGB frames in `.build/app-store/framed/`:
 
-For App Store conversion, put feature shots (`01-library`, `02-search-in-pictures`, `06-copy-as`, `07-snippet-fill`, `05-filter-chips`, `03-detail-edit-text`) ahead of `04-welcome-sync` (or replace `04-welcome-sync` with a manual device shot of the AutoFill picker, Pesto keyboard, or Home Screen widget, which XCUITest cannot open in another app).
+- **iPhone (6.9-inch, `.build/app-store/framed/iphone/`):** `01-library`, `02-keyboard` *(optional manual)*, `03-search-in-pictures`, `04-widget` *(optional manual)*, `05-snippet-fill`, `06-autofill` *(optional manual)*, `07-copy-as`, `08-sync`
+- **iPad (13-inch, `.build/app-store/framed/ipad/`):** `01-library`, `02-keyboard` *(optional manual)*, `03-inspector`, `04-smart-rules`, `05-collections`
+
+To include the extension/widget shots (which XCUITest cannot open in another app), drop raw captures into `.build/app-store/manual/` (`iphone-keyboard.png`, `iphone-widget.png`, `iphone-autofill.png`, `ipad-keyboard.png` — iPhone 16 Pro `1206 × 2622` works cleanly inside the frame without upscaling) and re-run `make frame-app-store-screenshots`.
+
+To upload automatically via the App Store Connect API (`scripts/upload-app-store-screenshots.mjs`):
+```bash
+ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots
+```
+Pass `DRY_RUN=1` to validate dimensions and alpha channels locally without network calls.
 
 ## Hand checks before submitting
 

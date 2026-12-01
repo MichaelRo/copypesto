@@ -11,11 +11,8 @@ App Store and does not change (Developer ID, notarized). Signing and the develop
 - [ ] A distribution certificate and an App Store profile for the app and its four extensions
       (`.share`, `.autofill`, `.widget`, `.keyboard`), each with the app group `group.net.copypesto.pesto` and the Keychain groups
       in [ios-signing.md](ios-signing.md).
-- [ ] A privacy policy URL. App Store Connect requires one even for an app that collects nothing. The guide's
-      [Privacy and security](guide/privacy-and-security.md) describes only the Mac, so it is not enough by itself:
-      publish it together with the iPhone and iPad section drafted under "Privacy policy for iPhone and iPad" below
-      (the guide gets that section at release, ADR 0046). Blocks the upload.
-- [ ] The export compliance answer, confirmed by the maintainer (below). Blocks the upload.
+- [x] A privacy policy URL (`https://copypesto.net/privacy/`, including `#ios` "On iPhone and iPad"). App Store Connect requires one even for an app that collects nothing.
+- [x] The export compliance answer, confirmed by the maintainer (`ITSAppUsesNonExemptEncryption = NO` in `Pesto.yml`).
 - [ ] The screenshots below.
 - [x] A privacy manifest in every bundle and a Face ID purpose string (`MobileSubmissionTests`).
 
@@ -30,35 +27,30 @@ App Store and does not change (Developer ID, notarized). Signing and the develop
 | Age rating | 4+ (no web browser, no user-to-user content, nothing from a server) |
 | Support URL | The GitHub repository's issues page, or the website's support page |
 
-**Promotional text (170):** Your copies, kept and searchable on iPhone and iPad. Encrypted on your device, with optional folder sync to your Mac. No account, no server.
+**Promotional text (170):** Search everything you copy—even text in pictures. Encrypted on-device, with AutoFill, keyboard, widgets, and optional Mac folder sync. No account, no server.
 
 **Description:**
 
-> Pesto keeps what you copy. Add it with Paste, from the share sheet in any app, or with the Add Clipboard to Pesto
-> shortcut, and find it again as a card you can search, pin, edit and file into collections.
+> Everything you copy, encrypted on your iPhone or iPad—and optionally synced with your Mac through a folder you choose, such as iCloud Drive. Clips are sealed so only your own devices can open them; there is no Pesto server and no account.
 >
-> Your history is encrypted on your device. Things that look like passwords, keys or card numbers are masked until you
-> ask to see them, and copies an app marks as private are never kept.
+> Add clips with Paste, automatic capture when Pesto opens, the share sheet in any app, or the Add Clipboard to Pesto shortcut. Find anything as a card you can search, pin, edit, transform, and organize into collections.
 >
-> Pesto works on its own on your iPhone or iPad. To keep clips in step across your iPhone, iPad and Mac, turn on sync
-> on each and choose the same folder, such as iCloud Drive. Clips are sealed so that only your own devices can open
-> them; there is no Pesto server and no account.
+> Things that look like passwords, keys, or card numbers are masked until you ask to see them, and copies an app marks as private are never kept.
 >
-> • One page of clip cards, with search that finds words inside pictures and understands natural questions on-device with Ask Pesto
-> • Pinned clips, collections and smart collections
-> • Snippets with fill-ins
-> • Edit a clip's text
+> • One page of clip cards, with search that finds words inside pictures and understands natural questions on supported devices with Ask Pesto
+> • Pinned clips, collections, and smart collections
+> • Snippets with fill-ins you can complete when pasting
+> • Edit a clip's text or transform it with Copy As
 > • Insert clips in any app through AutoFill (text only, never passwords) or the optional Pesto keyboard
 > • Home Screen and Lock Screen widgets with your recent clips and collections
-> • Lock your history with Face ID
+> • Lock your history with Face ID, and back up anytime with encrypted `.pestobackup` files
 > • On iPad: a sidebar, keyboard shortcuts, drag and drop, and every multitasking size
 >
-> Pesto has no analytics and no tracking. Link previews ask the linked site for its title and picture, and you can turn
-> them off.
+> Pesto has no analytics and no tracking. Link previews ask the linked site for its title and picture, and you can turn them off.
 
 Check each line against the build being submitted: a feature that is not in it comes out of the description.
 
-**Keywords (100):** copy,paste,history,snippets,notes,clips,sync,ocr,autofill,keyboard,widget,mac,icloud,encrypt,search
+**Keywords (100):** copy,paste,pasteboard,history,snippets,templates,sync,ocr,autofill,keyboard,widget,icloud,lock,vault
 
 Localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is in [app-store-localizations.md](app-store-localizations.md).
 
@@ -71,41 +63,9 @@ Localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), J
 - Link previews make a request to the site a clip links to, from the device; Apple's definition of collection is data
   the developer or its partners receive, which this is not. Say so in the review notes if asked.
 
-## Privacy policy for iPhone and iPad (draft)
+## Privacy policy for iPhone and iPad
 
-To publish with the Mac's privacy page at release. Check each line against the build being submitted.
-
-> **What Pesto keeps.** Clips you add on your iPhone or iPad, and clips your other devices send through sync, are
-> stored on the device, encrypted with a key that never leaves it. Nothing is sent to us; we have no server.
->
-> **Sync.** Optional. Your devices exchange sealed files through a folder you choose, such as iCloud Drive. Only your
-> devices hold the keys that open them.
->
-> **Link previews.** When on (the welcome offers them, and Settings can turn them off), Pesto asks a link's own site
-> for its title and picture. That site sees your IP address, as it would if you opened the link.
->
-> **Apple Intelligence.** AI actions, Describe Image and Ask Pesto run on the device's own model. No clip is sent
-> anywhere.
->
-> **Face ID.** The History Lock asks iOS to check your face or passcode. Pesto never sees your face data.
->
-> **Extensions.** The share extension, AutoFill, the keyboard and the widget never open your history. The app gives
-> them small sealed files: AutoFill and the keyboard share one of pinned clips, snippets, recent clips, and chosen
-> collections (AutoFill shows text only; the keyboard can also show pictures), the widget gets recent clips, pinned
-> clips, and collections, each with the name, color and icon of the app it came from, and none ever gets a secret. In
-> Settings, you can turn off Allow in Widgets and Keyboard while locked so they stay empty whenever the History Lock is
-> on.
->
-> **The keyboard.** Optional, and off until you add it in iOS Settings. Its letters type only into its own search
-> field, never into your apps; it sees taps on its own keys and, with Full Access, only the last word before the cursor,
-> to find matching clips; it never keeps either. It
-> needs Full Access to open the sealed file of clips; without it, it types numbers and punctuation. It makes no network requests and never reads your
-> clipboard.
->
-> **Sharing out.** When you share a picture or a GIF, iOS needs a file: Pesto writes one for the share and deletes it
-> when the share ends, when the history locks or is cleared, and at the next launch.
->
-> **No analytics, no tracking, no ads.**
+Live at `https://copypesto.net/privacy/#ios` ("On iPhone and iPad" in `copypesto-website/src/pages/privacy.astro`). Keep it aligned with each submitted build (in `1.9.0`, Lock Screen widgets use `.privacySensitive()` redaction rather than a separate Show Clips on Lock Screen toggle).
 
 ## Export compliance
 
@@ -126,7 +86,7 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   `.credentialIdentityNotFound`) and never stores or fills credentials. To try it: open **Settings → Keyboard &
 >   AutoFill → Set Up Keyboard & AutoFill… → Turn On AutoFill…** in Pesto (or Settings → General → AutoFill & Passwords →
 >   turn on Pesto), pin a clip in Pesto, then in a plain text field (such as Notes) long-press → **AutoFill → Pesto**
->   (not a password field) and tap a clip.
+>   (not a password field) and tap a clip. If History Lock is on, tapping **Unlock in Pesto** opens `pesto://unlock` to authenticate.
 > - Keyboard: Pesto's keyboard (`net.copypesto.pesto.keyboard`) has no general typing keyboard: it shows the person's own
 >   pinned clips, snippets and recent text, a numbers-and-punctuation pad (typed input, available without Full Access),
 >   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the shared Keychain group to a
@@ -136,9 +96,9 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   (the numbers-and-punctuation pad) and explains where settings live in Pesto. Its search-page letters type only into
 >   Pesto's own search field to find a clip, never into the host app; a keyboard that typed letters into apps would see
 >   everything the person writes, which Pesto chooses not to. With Full Access on, the keyboard's **Pesto** gear chip
->   opens an inline size panel whose **More** button (and the **Open Pesto Settings** / **Keyboard Settings** buttons when
+>   opens an inline size panel whose **Open Pesto** button (the arrow-in-square icon in the top-right corner, and the **Open Pesto Settings** / **Keyboard Settings** buttons when
 >   no clips are ready) opens Pesto's own Keyboard & AutoFill settings (`UIApplication.open` via the responder chain,
->   permitted for a keyboard's own container app under Guideline 4.4.1's "other apps" rule). To try it: Settings →
+>   permitted for a keyboard's own container app under Guideline 4.4.1's "other apps" rule). If History Lock is on and clips are hidden while locked, tapping **Unlock** opens `pesto://unlock`. To try it: Settings →
 >   General → Keyboard → Keyboards → Add New Keyboard → Pesto, tap Pesto and turn on Allow Full Access; pin a clip in
 >   Pesto (choose collections under **Settings → Keyboard & AutoFill** if needed); then in any text field switch
 >   keyboards with the globe key and tap the clip.
@@ -149,19 +109,12 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 
 ## Screenshots
 
-App Store Connect needs the largest iPhone and the largest iPad sizes it lists at upload time (check its screenshot
-specification then: the sizes change with new devices). Take them from the iPhone Pro Max and the 13-inch iPad Pro
-simulators with the seeded UI-test launch (`PESTO_UITEST_SEED=basic`), light appearance:
+App Store Connect needs the largest iPhone (6.9-inch) and largest iPad (13-inch) sizes it lists at upload time. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) and exports 11 light-mode screenshots (7 iPhone, 4 iPad) into `.build/app-store/` (see [pictures.md](pictures.md)):
 
-1. The library with cards (iPhone), the same with the sidebar (iPad, landscape)
-2. A search that finds text inside a picture
-3. A clip's detail with Edit Text
-4. Collections (iPad sidebar)
-5. The AutoFill picker, or the keyboard in another app
-6. The widget on the Home Screen (needs a device or a hand-made frame; the simulator's Home Screen works)
-7. The welcome's sync step
+- **iPhone:** `01-library`, `02-search-in-pictures`, `03-detail-edit-text`, `04-welcome-sync`, `05-filter-chips`, `06-copy-as`, `07-snippet-fill`
+- **iPad:** `01-library`, `02-collection`, `03-inspector`, `04-smart-collection-rules`
 
-They are not part of `make pictures` yet; adding an iOS pass there is the next step for this list.
+For App Store conversion, put feature shots (`01-library`, `02-search-in-pictures`, `06-copy-as`, `07-snippet-fill`, `05-filter-chips`, `03-detail-edit-text`) ahead of `04-welcome-sync` (or replace `04-welcome-sync` with a manual device shot of the AutoFill picker, Pesto keyboard, or Home Screen widget, which XCUITest cannot open in another app).
 
 ## Hand checks before submitting
 

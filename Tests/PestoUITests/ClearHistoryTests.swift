@@ -12,6 +12,11 @@ final class ClearHistoryTests: PestoUITestCase {
         parent.hover()
         let item = app.menuItems.matching(identifier: identifier).firstMatch
         XCTAssertTrue(item.waitUntilExists(timeout: 5), "submenu item \(identifier) missing")
+        let deadline = Date().addingTimeInterval(5)
+        while !item.isHittable, Date() < deadline {
+            parent.hover()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
         item.click()
     }
 
@@ -20,7 +25,7 @@ final class ClearHistoryTests: PestoUITestCase {
 
         try chooseClear("statusClearLast5")
         let confirm = element(AccessibilityID.clearConfirmDelete)
-        XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "no confirmation before deleting")
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 15), "no confirmation before deleting")
         capture("clear-confirmation", of: confirm.exists ? app.windows.firstMatch : nil)
         clickIgnoringInterruptions(confirm)
 

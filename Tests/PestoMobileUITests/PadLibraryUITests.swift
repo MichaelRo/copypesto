@@ -14,6 +14,8 @@ final class PadLibraryUITests: MobileUITestCase {
     /// XCUITest sends a key only to an element with text focus, and a card never has it, so ⌘F from the grid is a hand
     /// check; from the search field, ⌘N and ⌘S reach the app's commands.
     func test_onIPad_withTheKeyboardCommandNWritesANoteThatCommandSSaves() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         let app = launch()
         waitForSeededClips(in: app)
         let field = app.searchFields.firstMatch

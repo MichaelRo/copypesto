@@ -52,7 +52,7 @@ for seed in ${SEEDS:-imported mixed large}; do
   for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
   [ -f "$W/ready.json" ] || { echo "== $seed: the app never became ready" >&2; FAILED=1; kill $PID 2>/dev/null || true; continue; }
   enqueue "$W" showOverlay
-  sleep 4
+  sleep 8
   for drive in ${DRIVES:-benchArrowSteps benchArrowHold benchCycleCollections benchCycleHold}; do
     rm -f "$W/bench-done"
     START=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)

@@ -92,8 +92,9 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         showOverlay()
         for _ in 0..<2 {
             element(AccessibilityID.newCollectionButton).click()
-            XCTAssertTrue(element(AccessibilityID.collectionNameField).waitUntilExists(timeout: 5))
-            app.typeText("Work\r")
+            let field = element(AccessibilityID.collectionNameField)
+            XCTAssertTrue(field.waitUntilExists(timeout: 5))
+            field.typeText("Work\r")
             XCTAssertTrue(element(AccessibilityID.collectionChip("Work")).waitUntilExists(timeout: 5))
         }
 

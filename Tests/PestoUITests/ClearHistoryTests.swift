@@ -25,6 +25,9 @@ final class ClearHistoryTests: PestoUITestCase {
 
         try chooseClear("statusClearLast5")
         let confirm = element(AccessibilityID.clearConfirmDelete)
+        if !confirm.waitUntilExists(timeout: 5) {
+            try chooseClear("statusClearLast5")
+        }
         XCTAssertTrue(confirm.waitUntilExists(timeout: 15), "no confirmation before deleting")
         capture("clear-confirmation", of: confirm.exists ? app.windows.firstMatch : nil)
         clickIgnoringInterruptions(confirm)

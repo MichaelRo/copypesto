@@ -144,8 +144,76 @@ enum MobileSeedArt {
         ]
         var x: CGFloat = 48
         for (idx, w) in widths.enumerated() where x + w <= 672 {
-            cg.fill(CGRect(x: x, y: 534, width: w, height: 68))
+            cg.fill(CGRect(x: x, y: 516, width: w, height: 56))
             x += w + (idx.isMultiple(of: 3) ? 9 : 6)
+        }
+    }
+
+    static func linkPreview() -> Data {
+        let size = CGSize(width: 720, height: 720)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { ctx in
+            let cg = ctx.cgContext
+            let cs = CGColorSpaceCreateDeviceRGB()
+            let bgColors = [
+                UIColor(red: 0.965, green: 0.961, blue: 0.929, alpha: 1).cgColor,
+                UIColor(red: 0.914, green: 0.925, blue: 0.882, alpha: 1).cgColor
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: cs, colors: bgColors, locations: [0, 1]) {
+                cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            }
+
+            // Top basil banner
+            UIColor(red: 0.247, green: 0.490, blue: 0.306, alpha: 1).setFill()
+            cg.fill(CGRect(x: 0, y: 0, width: 720, height: 156))
+
+            ("COPYPESTO.NET" as NSString).draw(at: CGPoint(x: 48, y: 42), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 22, weight: .semibold),
+                .foregroundColor: UIColor(red: 0.820, green: 0.902, blue: 0.839, alpha: 1),
+                .kern: 2.0
+            ])
+            ("User Guide" as NSString).draw(at: CGPoint(x: 48, y: 78), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 42, weight: .bold),
+                .foregroundColor: UIColor.white
+            ])
+
+            // Mini 2x2 card grid motif in the middle band (clear of bottom 200px overlay)
+            let cards: [(CGRect, UIColor)] = [
+                (CGRect(x: 48, y: 204, width: 296, height: 132), UIColor.white),
+                (CGRect(x: 376, y: 204, width: 296, height: 132), UIColor(red: 0.247, green: 0.490, blue: 0.306, alpha: 0.16)),
+                (CGRect(x: 48, y: 360, width: 296, height: 132), UIColor(red: 0.784, green: 0.353, blue: 0.196, alpha: 0.15)),
+                (CGRect(x: 376, y: 360, width: 296, height: 132), UIColor.white)
+            ]
+            for (rect, fill) in cards {
+                let path = UIBezierPath(roundedRect: rect, cornerRadius: 20)
+                fill.setFill()
+                path.fill()
+                UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 0.08).setStroke()
+                path.lineWidth = 2
+                path.stroke()
+            }
+
+            let titleAttr: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 24, weight: .semibold),
+                .foregroundColor: UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 1)
+            ]
+            let subAttr: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 20, weight: .regular),
+                .foregroundColor: UIColor(red: 0.408, green: 0.451, blue: 0.420, alpha: 1)
+            ]
+            ("Quick Search" as NSString).draw(at: CGPoint(x: 72, y: 232), withAttributes: titleAttr)
+            ("Find text, colors & OCR" as NSString).draw(at: CGPoint(x: 72, y: 268), withAttributes: subAttr)
+
+            ("Snippets" as NSString).draw(at: CGPoint(x: 400, y: 232), withAttributes: titleAttr)
+            ("Fill blanks on paste" as NSString).draw(at: CGPoint(x: 400, y: 268), withAttributes: subAttr)
+
+            ("Folder Sync" as NSString).draw(at: CGPoint(x: 72, y: 388), withAttributes: titleAttr)
+            ("Encrypted across devices" as NSString).draw(at: CGPoint(x: 72, y: 424), withAttributes: subAttr)
+
+            ("Keyboard" as NSString).draw(at: CGPoint(x: 400, y: 388), withAttributes: titleAttr)
+            ("Paste in any app" as NSString).draw(at: CGPoint(x: 400, y: 424), withAttributes: subAttr)
         }
     }
 

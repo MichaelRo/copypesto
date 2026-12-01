@@ -35,8 +35,17 @@ final class MobileAppState: ClipboardShortcutHandling {
     var sync: MobileSync?
     /// The apps a Mac's clips came from, with their icons and colors (ADR 0068), read from the sync folder.
     let sourceApps = SourceAppCatalogStore()
+    #if DEBUG
+    var debugPeerDeviceNames: [String: String] = [:]
+    #endif
     var peerDeviceNames: [String: String] {
-        isHistoryLocked ? [:] : (sync?.peerDeviceNames ?? [:])
+        guard !isHistoryLocked else { return [:] }
+        let live = sync?.peerDeviceNames ?? [:]
+        #if DEBUG
+        return live.isEmpty ? debugPeerDeviceNames : live
+        #else
+        return live
+        #endif
     }
 
     let secretReveal: SecretReveal

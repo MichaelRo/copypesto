@@ -136,7 +136,7 @@ final class StoreScreenshotTests: XCTestCase {
         let linksChip = element(MobileAccessibilityID.chipRow, in: app).buttons["Links"].firstMatch
         XCTAssertTrue(linksChip.waitForExistence(timeout: timeout), "searching offers kind filter chips")
         linksChip.tap()
-        XCTAssertTrue(card(containing: "copypesto.net", in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout))
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout))
         if searchKey.exists, searchKey.isEnabled { searchKey.tap() }
         sleep(1)
@@ -159,7 +159,7 @@ final class StoreScreenshotTests: XCTestCase {
 
     private func captureSnippetFill(in app: XCUIApplication) {
         let snippet = card(containing: "Dinner invite", in: app)
-        if !snippet.exists {
+        for _ in 0..<3 where !snippet.exists || !snippet.isHittable {
             app.swipeUp()
         }
         XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the seeded Dinner invite snippet should appear")
@@ -196,11 +196,11 @@ final class StoreScreenshotTests: XCTestCase {
         store("ios-store-ipad-01-library")
 
         trip.tap()
-        XCTAssertTrue(card(containing: "copypesto.net", in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout))
         sleep(2)
         store("ios-store-ipad-02-collection")
 
-        openDetail(of: card(containing: "copypesto.net", in: app), in: app)
+        openDetail(of: card(containing: "Pesto User Guide", in: app), in: app)
         sleep(2)
         store("ios-store-ipad-03-inspector")
 

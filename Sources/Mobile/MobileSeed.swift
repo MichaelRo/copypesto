@@ -26,14 +26,26 @@ enum MobileSeed {
         + "then fold in the cheese and the oil at the very end."
     static let collectionName = "Trip"
     static let dinnerCollectionName = "Dinner"
-    static let marketingShortText = "Gate B7\nBoarding 18:40 · 14A"
+    static let marketingShortText = "Gate B7"
     static let marketingColorAccent = "#C85A32"
+    static let marketingColorGold = "#D4A843"
     static let marketingNoteText = "Packing list for Genoa: passport, charger, mortar "
         + "(carry-on only, security asked questions last time)."
     static let marketingCodeText = "func crush(_ basil: [Leaf]) -> Pesto {\n"
         + "    // Toast the pine nuts first.\n"
         + "    // Never call it \"pestos\".\n"
         + "    Pesto(leaves: basil, oil: .olive)\n}"
+    static let marketingGitCommand = "git log --oneline -n 10 --graph"
+    static let marketingCurlCommand = "curl -sI https://copypesto.net | head -n 5"
+    static let marketingSwiftLink = "https://swift.org/documentation/"
+    static let marketingStandupNote = "Standup notes: iOS 1.9 archive uploaded, iPad sidebar aligned, "
+        + "submit to App Review tonight."
+    static let marketingAddressNote = "Via XX Settembre 42, 16121 Genova GE, Italy"
+    static let marketingGroceryNote = "Grab toasted pine nuts, aged Parmigiano, and Ligurian olive oil "
+        + "on the way home."
+    static let marketingBasilMeasure = "120g basil"
+    static let marketingRecipeFile = "file:///Users/demo/Documents/genoa-pesto-recipe.pdf"
+    static let marketingTokensFile = "file:///Users/demo/Design/Design-Tokens-v2.json"
     static let marketingSnippetTitle = "Dinner invite"
     static let marketingSnippetText = "Pesto night at {{input:Host}}’s on {{choice:Day options=\"Friday|Saturday\"}}. "
         + "Bring {{input:Ingredient default=\"fresh basil\"}}, leave the blender at home."
@@ -42,6 +54,21 @@ enum MobileSeed {
     static let dinnerArtID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000003") ?? UUID()
     static let snippetID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000004") ?? UUID()
     static let marketingNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000005") ?? UUID()
+    static let boardingPassID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000006") ?? UUID()
+    static let basilColorID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000007") ?? UUID()
+    static let secretID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000008") ?? UUID()
+    static let codeID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000009") ?? UUID()
+    static let recipeFileID = UUID(uuidString: "5E3D0A51-0000-4000-8000-00000000000A") ?? UUID()
+    static let accentColorID = UUID(uuidString: "5E3D0A51-0000-4000-8000-00000000000B") ?? UUID()
+    static let gitCodeID = UUID(uuidString: "5E3D0A51-0000-4000-8000-00000000000C") ?? UUID()
+    static let swiftLinkID = UUID(uuidString: "5E3D0A51-0000-4000-8000-00000000000D") ?? UUID()
+    static let standupNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-00000000000E") ?? UUID()
+    static let goldColorID = UUID(uuidString: "5E3D0A51-0000-4000-8000-00000000000F") ?? UUID()
+    static let curlCodeID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000010") ?? UUID()
+    static let addressNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000011") ?? UUID()
+    static let tokensFileID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000012") ?? UUID()
+    static let basilMeasureID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000013") ?? UUID()
+    static let groceryNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000014") ?? UUID()
 
     @MainActor
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
@@ -67,6 +94,12 @@ enum MobileSeed {
 
     @MainActor
     private static func seed(_ state: MobileAppState, service: StorageService, profile: SeedProfile) async {
+        if profile == .marketing {
+            let peerDevice = UIDevice.current.userInterfaceIdiom == .pad ? "iPhone" : "iPad"
+            state.debugPeerDeviceNames = ["seed-mac": "Mac", "seed-peer": peerDevice]
+            AppDefaults.store.set(true, for: Setting.linkPreviews)
+            try? LinkPreviewImageStore().save(MobileSeedArt.linkPreview(), for: filedID)
+        }
         let seedCaptures = profile == .marketing ? marketingCaptures(now: .now) : captures(now: .now)
         for (capture, id) in seedCaptures {
             do {
@@ -89,10 +122,16 @@ enum MobileSeed {
            let capture = ClipCapture.picture(
                profile == .marketing ? MobileSeedArt.boardingPass() : pictureOfText(),
                typeIdentifier: UTType.png.identifier,
-               at: .now.addingTimeInterval(profile == .marketing ? -120 : -2)
+               at: .now.addingTimeInterval(profile == .marketing ? -90 : -2)
            )
         {
-            try? await service.ingest(capture)
+            let captureWithMethod = profile == .marketing && UIDevice.current.userInterfaceIdiom != .pad
+                ? capture.with(captureMethod: .paste)
+                : capture
+            try? await service.ingest(
+                captureWithMethod,
+                preferredItemID: profile == .marketing ? boardingPassID : nil
+            )
         }
         await service.waitForBackgroundWork()
         await arrange(state, profile: profile)
@@ -113,14 +152,25 @@ enum MobileSeed {
         let dinnerBoard = profile == .marketing
             ? state.addCollection(named: dinnerCollectionName, existing: [board])
             : nil
+        var marketingBoards: (work: ClipCollection?, design: ClipCollection?, dev: ClipCollection?) = (nil, nil, nil)
         if profile == .marketing {
+            var existing = [board] + (dinnerBoard.map { [$0] } ?? [])
+            let work = state.addCollection(named: "Work", existing: existing)
+            if let work { existing.append(work) }
+            let design = state.addCollection(named: "Design", existing: existing)
+            if let design { existing.append(design) }
+            let dev = state.addCollection(named: "Dev", existing: existing)
+            marketingBoards = (work, design, dev)
+
             _ = await state.convertToSnippet(
                 id: snippetID, title: marketingSnippetTitle, text: marketingSnippetText
             )
             state.dismissUndoOffer()
+            applyMarketingProvenance(state: state, context: context)
         }
         fileSeedItems(
-            state: state, context: context, tripBoard: board, dinnerBoard: dinnerBoard, profile: profile
+            state: state, context: context, tripBoard: board, dinnerBoard: dinnerBoard,
+            marketingBoards: marketingBoards, profile: profile
         )
         if ProcessInfo.processInfo.environment["PESTO_UITEST_SCROLL_COLLECTIONS"] == "1" {
             var existing = [board]
@@ -139,9 +189,10 @@ enum MobileSeed {
         context: ModelContext,
         tripBoard: ClipCollection,
         dinnerBoard: ClipCollection?,
+        marketingBoards: (work: ClipCollection?, design: ClipCollection?, dev: ClipCollection?),
         profile: SeedProfile
     ) {
-        let tripIDs: [UUID] = profile == .marketing ? [filedID, pinnedID, marketingNoteID] : (
+        let tripIDs: [UUID] = profile == .marketing ? [filedID, pinnedID, marketingNoteID, addressNoteID] : (
             ProcessInfo.processInfo.environment["PESTO_UITEST_REORDER_COLLECTION"] == "1"
                 ? [filedID, pinnedID]
                 : [filedID]
@@ -151,13 +202,64 @@ enum MobileSeed {
                 state.moveToCollection(item, collectionID: tripBoard.id)
             }
         }
-        if profile == .marketing, let dinnerBoard {
-            for targetID in [dinnerArtID, snippetID] {
+        guard profile == .marketing else { return }
+        let groups: [(ClipCollection?, [UUID])] = [
+            (dinnerBoard, [dinnerArtID, snippetID, recipeFileID, groceryNoteID]),
+            (marketingBoards.work, [standupNoteID, basilMeasureID]),
+            (marketingBoards.design, [basilColorID, accentColorID, goldColorID, tokensFileID]),
+            (marketingBoards.dev, [secretID, codeID, gitCodeID, swiftLinkID, curlCodeID])
+        ]
+        for (collection, ids) in groups {
+            guard let collection else { continue }
+            for targetID in ids {
                 if let item = fetchItem(id: targetID, in: context) {
-                    state.moveToCollection(item, collectionID: dinnerBoard.id)
+                    state.moveToCollection(item, collectionID: collection.id)
                 }
             }
         }
+    }
+
+    @MainActor
+    private static func applyMarketingProvenance(state: MobileAppState, context: ModelContext) {
+        let sourceApps: [(UUID, String)] = [
+            (basilColorID, "Figma"),
+            (accentColorID, "Figma"),
+            (goldColorID, "Figma"),
+            (filedID, "Safari"),
+            (swiftLinkID, "Safari"),
+            (addressNoteID, "Safari"),
+            (codeID, "Xcode"),
+            (gitCodeID, "Terminal"),
+            (curlCodeID, "Terminal")
+        ]
+        for (id, appName) in sourceApps {
+            fetchItem(id: id, in: context)?.sourceAppName = appName
+        }
+
+        var syncedIDs: [(UUID, String)] = [
+            (pinnedID, "seed-mac"),
+            (secretID, "seed-mac"),
+            (recipeFileID, "seed-mac"),
+            (standupNoteID, "seed-mac"),
+            (tokensFileID, "seed-mac"),
+            (basilMeasureID, "seed-mac"),
+            (groceryNoteID, "seed-peer")
+        ]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            syncedIDs.append((boardingPassID, "seed-peer"))
+        }
+        for (id, origin) in syncedIDs {
+            fetchItem(id: id, in: context)?.syncOrigin = origin
+        }
+
+        if let linkItem = fetchItem(id: filedID, in: context) {
+            linkItem.updateMetadata {
+                $0.ogTitle = "Pesto User Guide"
+                $0.ogSiteName = "copypesto.net"
+            }
+            try? LinkPreviewImageStore().save(MobileSeedArt.linkPreview(), for: filedID)
+        }
+        try? context.save()
     }
 
     @MainActor
@@ -194,17 +296,39 @@ enum MobileSeed {
         let earlier = { (seconds: Double) in now.addingTimeInterval(-seconds) }
         let png = UTType.png.identifier
         let list: [(PasteboardCapture?, UUID?)] = [
-            (ClipCapture.text(marketingSnippetText, at: earlier(86400)), snippetID),
-            (ClipCapture.text(marketingCodeText, at: earlier(18000)), nil),
-            (ClipCapture.text(marketingColorAccent, at: earlier(10800)), nil),
-            (ClipCapture.text(secretText, at: earlier(7200)), nil),
-            (ClipCapture.text(linkText, at: earlier(3600)), filedID),
-            (ClipCapture.picture(MobileSeedArt.pestoJar(), typeIdentifier: png, at: earlier(1800)), dinnerArtID),
-            (ClipCapture.text(marketingNoteText, at: earlier(900)), marketingNoteID),
-            (ClipCapture.text(colorText, at: earlier(480)), nil),
-            (ClipCapture.text(marketingShortText, at: earlier(60)), pinnedID)
+            (ClipCapture.text(marketingGroceryNote, at: earlier(82800)), groceryNoteID),
+            (ClipCapture.text(marketingBasilMeasure, at: earlier(75600)), basilMeasureID),
+            (fileCapture(marketingTokensFile, at: earlier(64800)), tokensFileID),
+            (ClipCapture.text(marketingAddressNote, at: earlier(50400)), addressNoteID),
+            (ClipCapture.text(marketingCurlCommand, at: earlier(36000)), curlCodeID),
+            (ClipCapture.text(marketingColorGold, at: earlier(28800)), goldColorID),
+            (ClipCapture.text(marketingStandupNote, at: earlier(21600)), standupNoteID),
+            (ClipCapture.text(marketingSwiftLink, at: earlier(18000)), swiftLinkID),
+            (ClipCapture.text(marketingGitCommand, at: earlier(14400)), gitCodeID),
+            (ClipCapture.text(marketingSnippetText, at: earlier(10800))?.with(captureMethod: .note), snippetID),
+            (ClipCapture.text(marketingColorAccent, at: earlier(7200)), accentColorID),
+            (fileCapture(marketingRecipeFile, at: earlier(5400)), recipeFileID),
+            (ClipCapture.text(marketingCodeText, at: earlier(3600)), codeID),
+            (ClipCapture.text(linkText, at: earlier(2520)), filedID),
+            (ClipCapture.picture(MobileSeedArt.pestoJar(), typeIdentifier: png, at: earlier(1740))?
+                .with(captureMethod: .share), dinnerArtID),
+            (ClipCapture.text(marketingNoteText, at: earlier(840))?.with(captureMethod: .note), marketingNoteID),
+            (ClipCapture.text(secretText, at: earlier(480)), secretID),
+            (ClipCapture.text(colorText, at: earlier(240)), basilColorID),
+            (ClipCapture.text(marketingShortText, at: earlier(30)), pinnedID)
         ]
         return list.compactMap { capture, id in capture.map { ($0, id) } }
+    }
+
+    private static func fileCapture(_ urlString: String, at date: Date) -> PasteboardCapture {
+        let payload = Data(urlString.utf8)
+        return PasteboardCapture(
+            typeIdentifier: UTType.fileURL.identifier,
+            payload: payload,
+            payloadString: urlString,
+            timestamp: date,
+            contentHash: ClipCapture.hash(of: payload)
+        )
     }
 
     static let pictureWords = ["Boarding pass", "Flight PS 404", "Gate B7", "Seat 14A"]

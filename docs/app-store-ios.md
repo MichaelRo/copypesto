@@ -20,12 +20,13 @@ App Store and does not change (Developer ID, notarized). Signing and the develop
 
 | Field | Value |
 |---|---|
-| Name | Pesto |
-| Subtitle (30) | Private clipboard manager |
+| Name | Pesto: Clipboard Manager |
+| Subtitle (30) | Encrypted, Private & Offline |
 | Category | Productivity (secondary: Utilities) |
 | Price | Free. Every feature, no in-app purchase (ADR 0001) |
 | Age rating | 4+ (no web browser, no user-to-user content, nothing from a server) |
-| Support URL | The GitHub repository's issues page, or the website's support page |
+| Support URL | `https://copypesto.net/docs/` |
+| Marketing URL | `https://copypesto.net/` |
 
 **Promotional text (170):** Search everything you copy—even text in pictures. Encrypted on-device, with AutoFill, keyboard, widgets, and optional Mac folder sync. No account, no server.
 
@@ -79,33 +80,39 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >
 > - To add clips: copy text in any app, open Pesto and press the Paste button; or share text, a link or a picture to
 >   Pesto from the share sheet; or write a note with the **+** (New Clip) button.
-> - AutoFill: Pesto's AutoFill extension (`net.copypesto.pesto.autofill`) provides text insertion only
->   (`ProvidesTextToInsert`). `ProvidesPasswords` is also declared in `Info.plist` solely because iOS requires it to
->   list an extension in Settings → General → AutoFill & Passwords and for `ASSettingsHelper` to prompt; Pesto
->   intentionally cancels all password, passkey, and one-time-code requests (`ASExtensionError.failed` /
->   `.credentialIdentityNotFound`) and never stores or fills credentials. To try it: open **Settings → Keyboard &
->   AutoFill → Set Up Keyboard & AutoFill… → Turn On AutoFill…** in Pesto (or Settings → General → AutoFill & Passwords →
->   turn on Pesto), pin a clip in Pesto, then in a plain text field (such as Notes) long-press → **AutoFill → Pesto**
->   (not a password field) and tap a clip. If History Lock is on, tapping **Unlock in Pesto** opens `pesto://unlock` to authenticate.
+> - AutoFill: Test in a plain text field (e.g., Notes), NOT a password field. Pesto's AutoFill extension
+>   (`net.copypesto.pesto.autofill`) provides text insertion only (`ProvidesTextToInsert`). `ProvidesPasswords` is also
+>   declared in `Info.plist` solely because iOS requires it to list an extension in Settings → General → AutoFill &
+>   Passwords and for `ASSettingsHelper` to prompt; Pesto intentionally cancels all password, passkey, and one-time-code
+>   requests (`ASExtensionError.failed` / `.credentialIdentityNotFound`) and never stores or fills credentials. To try
+>   it: open **Settings → Keyboard & AutoFill → Set Up Keyboard & AutoFill… → Turn On AutoFill…** in Pesto (or
+>   Settings → General → AutoFill & Passwords → turn on Pesto), pin a clip in Pesto, then in a plain text field (such
+>   as Notes) long-press → **AutoFill → Pesto** and tap a clip. If History Lock is on, tapping **Unlock in Pesto** opens
+>   `pesto://unlock` to authenticate.
 > - Keyboard: Pesto's keyboard (`net.copypesto.pesto.keyboard`) has no general typing keyboard: it shows the person's own
 >   pinned clips, snippets and recent text, a numbers-and-punctuation pad (typed input, available without Full Access),
->   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the shared Keychain group to a
->   keyboard with Full Access alone; it uses them to read one sealed file the app writes. It makes no network requests,
->   reads only the last word before the cursor (to find matching clips, in memory, never kept), never reads the
->   pasteboard, and sees nothing else typed on another keyboard. Without Full Access it still works
+>   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the
+>   shared Keychain group to a keyboard with Full Access alone; it uses them to read one sealed file the app writes. It
+>   makes no network requests, reads only the last word before the cursor (to find matching clips, in memory, never
+>   kept), never reads the pasteboard, and sees nothing else typed on another keyboard. Without Full Access it still works
 >   (the numbers-and-punctuation pad) and explains where settings live in Pesto. Its search-page letters type only into
 >   Pesto's own search field to find a clip, never into the host app; a keyboard that typed letters into apps would see
 >   everything the person writes, which Pesto chooses not to. With Full Access on, the keyboard's **Pesto** gear chip
->   opens an inline size panel whose **Open Pesto** button (the arrow-in-square icon in the top-right corner, and the **Open Pesto Settings** / **Keyboard Settings** buttons when
->   no clips are ready) opens Pesto's own Keyboard & AutoFill settings (`UIApplication.open` via the responder chain,
->   permitted for a keyboard's own container app under Guideline 4.4.1's "other apps" rule). If History Lock is on and clips are hidden while locked, tapping **Unlock** opens `pesto://unlock`. To try it: Settings →
->   General → Keyboard → Keyboards → Add New Keyboard → Pesto, tap Pesto and turn on Allow Full Access; pin a clip in
->   Pesto (choose collections under **Settings → Keyboard & AutoFill** if needed); then in any text field switch
->   keyboards with the globe key and tap the clip.
-> - Sync is optional: any two devices with Pesto (iPhone, iPad, Mac) and a folder both can open (such as iCloud Drive). It goes through
->   files in that folder; there is no server. It can be skipped on the welcome screen.
+>   opens an inline size panel; tapping **Open Pesto** (the arrow-in-square icon in the top-right corner, or **Open
+>   Pesto Settings** / **Keyboard Settings** when no clips are ready) or **Unlock** opens the containing Pesto app to
+>   Keyboard & AutoFill settings or Face ID unlock (never other apps). To try it: Settings → General → Keyboard →
+>   Keyboards → Add New Keyboard → Pesto, tap Pesto and turn on Allow Full Access; pin a clip in Pesto (choose
+>   collections under **Settings → Keyboard & AutoFill** if needed); then in any text field switch keyboards with the
+>   globe key and tap the clip.
+> - Ask Pesto: Uses on-device Apple Intelligence when available and hides automatically on unsupported devices or when
+>   Apple Intelligence is off.
+> - Sync is optional: any two devices with Pesto (iPhone, iPad, Mac) and a folder both can open (such as iCloud Drive).
+>   It goes through files in that folder; there is no server. It can be skipped on the welcome screen.
 > - The History Lock (Settings, or the welcome's second step) asks for Face ID before clips show.
 > - The widget: add "Recent Clips" from the Home Screen's widget gallery. Tap a clip to copy it.
+> - Privacy / Network: Pesto has no server, no analytics, and no telemetry. The only outbound network request the app
+>   can make is optional, user-toggleable link preview fetching directly to a URL the user copied (for title and
+>   thumbnail), which is not developer data collection.
 
 ## Screenshots
 
@@ -118,11 +125,13 @@ App Store Connect needs the largest iPhone (**6.9-inch Display**, `1320 × 2868`
 
 Drop-in files in `.build/app-store/manual/` (`iphone-keyboard.png`, `iphone-widget.png`, `iphone-autofill.png`, `ipad-keyboard.png`) still override the automated extension shots if ever needed.
 
-To upload automatically via the App Store Connect API (`scripts/upload-app-store-screenshots.mjs`):
+To upload automatically via the App Store Connect API (`scripts/upload-app-store-screenshots.mjs`, `scripts/upload-app-store-metadata.mjs`, and `make upload-mobile`):
 ```bash
+ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-mobile
+ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-metadata
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots
 ```
-Pass `DRY_RUN=1` to validate dimensions and alpha channels locally without network calls.
+Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata` to validate locally without network calls.
 
 ## Hand checks before submitting
 

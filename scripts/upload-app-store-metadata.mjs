@@ -1,0 +1,299 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Sync App Store Connect listing metadata, categories, 4+ age rating, 13 localizations,
+// and reviewer notes from docs/app-store-ios.md and docs/app-store-localizations.md.
+// Requires ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (pass --dry-run to validate locally).
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const BUNDLE_ID = process.env.ASC_BUNDLE_ID || "net.copypesto.pesto";
+const VERSION_STRING = process.env.ASC_VERSION || "";
+const COPYRIGHT = process.env.ASC_COPYRIGHT || "";
+const PRIVACY_URL = "https://copypesto.net/privacy/#ios";
+const DRY_RUN = process.argv.includes("--dry-run");
+
+function fail(message) {
+  console.error(`error: ${message}`);
+  process.exit(1);
+}
+
+function parseEnglishDoc(docPath) {
+  const text = fs.readFileSync(docPath, "utf8");
+  const name = text.match(/\|\s*Name\s*\|\s*([^|\n]+?)\s*\|/)?.[1]?.trim();
+  const subtitle = text.match(/\|\s*Subtitle \(30\)\s*\|\s*([^|\n]+?)\s*\|/)?.[1]?.trim();
+  const supportUrl = text.match(/\|\s*Support URL\s*\|\s*`?([^`|\n]+?)`?\s*\|/)?.[1]?.trim();
+  const marketingUrl = text.match(/\|\s*Marketing URL\s*\|\s*`?([^`|\n]+?)`?\s*\|/)?.[1]?.trim();
+  const promo = text.match(/\*\*Promotional text \(170\):\*\*\s*(.+)/)?.[1]?.trim();
+  const keywords = text.match(/\*\*Keywords \(100\):\*\*\s*(.+)/)?.[1]?.trim();
+  const descMatch = text.match(/\*\*Description:\*\*\n\n((?:>.*\n)+)/);
+  const notesMatch = text.match(/## Notes for the reviewer\n\n((?:>.*\n?)+)/);
+
+  if (!name || !subtitle || !supportUrl || !marketingUrl || !promo || !keywords || !descMatch || !notesMatch) {
+    fail(`Could not parse all required fields from ${docPath}`);
+  }
+  const stripQuote = block =>
+    block.split("\n").map(line => line.replace(/^>\s?/, "")).join("\n").trim();
+
+  return {
+    locale: "en-US",
+    name,
+    subtitle,
+    supportUrl,
+    marketingUrl,
+    promo,
+    keywords,
+    description: stripQuote(descMatch[1]).replace(/`\.pestobackup`/g, ".pestobackup"),
+    reviewNotes: stripQuote(notesMatch[1]).replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
+  };
+}
+
+function parseLocalizationsDoc(docPath, supportUrl, marketingUrl) {
+  const text = fs.readFileSync(docPath, "utf8");
+  const sections = text.split(/\n---\n/).slice(1);
+  const locales = {};
+  for (const section of sections) {
+    const header = section.match(/## [^\n]+\(`([^`]+)`\)/);
+    if (!header) continue;
+    const code = header[1].trim();
+    const name = section.match(/- \*\*Name \(30\):\*\*\s*(.+)/)?.[1]?.trim();
+    const subtitle = section.match(/- \*\*Subtitle \(30\):\*\*\s*(.+)/)?.[1]?.trim();
+    const promo = section.match(/- \*\*Promotional text \(170\):\*\*\s*(.+)/)?.[1]?.trim();
+    const keywords = section.match(/- \*\*Keywords \(100\):\*\*\s*(.+)/)?.[1]?.trim();
+    const descMatch = section.match(/- \*\*Description:\*\*\n((?:>.*\n?)+)/);
+    if (!name || !subtitle || !promo || !keywords || !descMatch) {
+      fail(`Incomplete localization section for ${code} in ${docPath}`);
+    }
+    locales[code] = {
+      locale: code,
+      name,
+      subtitle,
+      promo,
+      keywords,
+      description: descMatch[1].split("\n").map(l => l.replace(/^>\s?/, "")).join("\n").trim(),
+      supportUrl,
+      marketingUrl
+    };
+  }
+  return locales;
+}
+
+function validateAll(en, localized) {
+  const all = { "en-US": en, ...localized };
+  for (const [code, item] of Object.entries(all)) {
+    if (item.name.length > 30) fail(`${code} name exceeds 30 chars (${item.name.length}): ${item.name}`);
+    if (item.subtitle.length > 30) fail(`${code} subtitle exceeds 30 chars (${item.subtitle.length}): ${item.subtitle}`);
+    if (item.promo.length > 170) fail(`${code} promo exceeds 170 chars (${item.promo.length})`);
+    if (item.keywords.length > 100) fail(`${code} keywords exceeds 100 chars (${item.keywords.length})`);
+  }
+  if (en.reviewNotes.length > 4000) fail(`Review notes exceed 4000 chars (${en.reviewNotes.length})`);
+  return all;
+}
+
+function base64url(input) {
+  return Buffer.from(input).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function makeJWT(keyId, issuerId, privateKey) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
+  const payload = base64url(JSON.stringify({ iss: issuerId, iat: now, exp: now + 600, aud: "appstoreconnect-v1" }));
+  const signature = crypto.sign("sha256", Buffer.from(`${header}.${payload}`), {
+    key: privateKey,
+    dsaEncoding: "ieee-p1363"
+  });
+  return `${header}.${payload}.${base64url(signature)}`;
+}
+
+async function asc(method, apiPath, token, body) {
+  const res = await fetch(`https://api.appstoreconnect.apple.com${apiPath}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${apiPath} -> HTTP ${res.status}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+
+async function main() {
+  const root = process.cwd();
+  const en = parseEnglishDoc(path.join(root, "docs/app-store-ios.md"));
+  const localized = parseLocalizationsDoc(
+    path.join(root, "docs/app-store-localizations.md"),
+    en.supportUrl,
+    en.marketingUrl
+  );
+  const allLocales = validateAll(en, localized);
+  const codes = Object.keys(allLocales);
+  console.log(`Validated ${codes.length} App Store localizations (${codes.join(", ")})`);
+  console.log(`Validated reviewer notes (${en.reviewNotes.length}/4000 chars)`);
+
+  if (DRY_RUN) {
+    console.log("Dry run complete (no network requests made).");
+    return;
+  }
+
+  const keyId = process.env.ASC_KEY_ID;
+  const issuerId = process.env.ASC_ISSUER_ID;
+  const keyPath = process.env.ASC_PRIVATE_KEY_PATH;
+  if (!keyId || !issuerId || !keyPath) {
+    fail("Set ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (or pass --dry-run).");
+  }
+  const token = makeJWT(keyId, issuerId, fs.readFileSync(keyPath, "utf8"));
+
+  const apps = await asc("GET", `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE_ID)}`, token);
+  const app = apps.data?.[0];
+  if (!app) fail(`No App Store Connect app found for ${BUNDLE_ID}`);
+
+  await asc("PATCH", `/v1/apps/${app.id}`, token, {
+    data: { type: "apps", id: app.id, attributes: { contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT" } }
+  });
+
+  const versions = await asc(
+    "GET",
+    `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&include=appStoreReviewDetail`,
+    token
+  );
+  const editable = versions.data?.find(v => v.attributes.appStoreState === "PREPARE_FOR_SUBMISSION") || versions.data?.[0];
+  if (!editable) fail("No editable iOS App Store version found.");
+
+  const versionAttrs = {};
+  if (VERSION_STRING) versionAttrs.versionString = VERSION_STRING;
+  if (COPYRIGHT) versionAttrs.copyright = COPYRIGHT;
+  if (Object.keys(versionAttrs).length > 0) {
+    await asc("PATCH", `/v1/appStoreVersions/${editable.id}`, token, {
+      data: { type: "appStoreVersions", id: editable.id, attributes: versionAttrs }
+    });
+  }
+
+  const infos = await asc("GET", `/v1/apps/${app.id}/appInfos`, token);
+  const appInfo = infos.data?.[0];
+  await asc("PATCH", `/v1/appInfos/${appInfo.id}`, token, {
+    data: {
+      type: "appInfos",
+      id: appInfo.id,
+      relationships: {
+        primaryCategory: { data: { type: "appCategories", id: "PRODUCTIVITY" } },
+        secondaryCategory: { data: { type: "appCategories", id: "UTILITIES" } }
+      }
+    }
+  });
+
+  const age = await asc("GET", `/v1/appInfos/${appInfo.id}/ageRatingDeclaration`, token);
+  const noneKeys = [
+    "alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons",
+    "horrorOrFearThemes", "matureOrSuggestiveThemes", "medicalOrTreatmentInformation", "profanityOrCrudeHumor",
+    "sexualContentGraphicAndNudity", "sexualContentOrNudity", "violenceCartoonOrFantasy",
+    "violenceRealistic", "violenceRealisticProlongedGraphicOrSadistic"
+  ];
+  const falseKeys = [
+    "advertising", "ageAssurance", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat",
+    "parentalControls", "unrestrictedWebAccess", "userGeneratedContent", "sharedLocation",
+    "datingAndRelationships", "socialMedia", "socialMediaAgeRestricted"
+  ];
+  const ageAttrs = {};
+  for (const key of noneKeys) if (key in age.data.attributes) ageAttrs[key] = "NONE";
+  for (const key of falseKeys) if (key in age.data.attributes) ageAttrs[key] = false;
+  await asc("PATCH", `/v1/ageRatingDeclarations/${age.data.id}`, token, {
+    data: { type: "ageRatingDeclarations", id: age.data.id, attributes: ageAttrs }
+  });
+
+  const existingInfoLocs = await asc("GET", `/v1/appInfos/${appInfo.id}/appInfoLocalizations?limit=50`, token);
+  const infoByLoc = Object.fromEntries(existingInfoLocs.data.map(x => [x.attributes.locale, x.id]));
+  const existingVerLocs = await asc(
+    "GET",
+    `/v1/appStoreVersions/${editable.id}/appStoreVersionLocalizations?limit=50`,
+    token
+  );
+  const verByLoc = Object.fromEntries(existingVerLocs.data.map(x => [x.attributes.locale, x.id]));
+
+  for (const [locale, item] of Object.entries(allLocales)) {
+    const infoAttrs = { name: item.name, subtitle: item.subtitle, privacyPolicyUrl: PRIVACY_URL };
+    try {
+      if (infoByLoc[locale]) {
+        await asc("PATCH", `/v1/appInfoLocalizations/${infoByLoc[locale]}`, token, {
+          data: { type: "appInfoLocalizations", id: infoByLoc[locale], attributes: infoAttrs }
+        });
+      } else {
+        await asc("POST", "/v1/appInfoLocalizations", token, {
+          data: {
+            type: "appInfoLocalizations",
+            attributes: { locale, ...infoAttrs },
+            relationships: { appInfo: { data: { type: "appInfos", id: appInfo.id } } }
+          }
+        });
+      }
+    } catch (err) {
+      if (String(err.message).includes("409") && locale !== "en-US") {
+        const fallback = { ...infoAttrs, name: en.name };
+        if (infoByLoc[locale]) {
+          await asc("PATCH", `/v1/appInfoLocalizations/${infoByLoc[locale]}`, token, {
+            data: { type: "appInfoLocalizations", id: infoByLoc[locale], attributes: fallback }
+          });
+        } else {
+          await asc("POST", "/v1/appInfoLocalizations", token, {
+            data: {
+              type: "appInfoLocalizations",
+              attributes: { locale, ...fallback },
+              relationships: { appInfo: { data: { type: "appInfos", id: appInfo.id } } }
+            }
+          });
+        }
+      } else {
+        throw err;
+      }
+    }
+
+    const verAttrs = {
+      promotionalText: item.promo,
+      description: item.description,
+      keywords: item.keywords,
+      supportUrl: item.supportUrl,
+      marketingUrl: item.marketingUrl
+    };
+    if (verByLoc[locale]) {
+      await asc("PATCH", `/v1/appStoreVersionLocalizations/${verByLoc[locale]}`, token, {
+        data: { type: "appStoreVersionLocalizations", id: verByLoc[locale], attributes: verAttrs }
+      });
+    } else {
+      await asc("POST", "/v1/appStoreVersionLocalizations", token, {
+        data: {
+          type: "appStoreVersionLocalizations",
+          attributes: { locale, ...verAttrs },
+          relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: editable.id } } }
+        }
+      });
+    }
+    console.log(`Synced ${locale}`);
+  }
+
+  const existingDetail = versions.included?.find(x => x.type === "appStoreReviewDetails");
+  if (existingDetail) {
+    await asc("PATCH", `/v1/appStoreReviewDetails/${existingDetail.id}`, token, {
+      data: {
+        type: "appStoreReviewDetails",
+        id: existingDetail.id,
+        attributes: { demoAccountRequired: false, notes: en.reviewNotes }
+      }
+    });
+  } else {
+    await asc("POST", "/v1/appStoreReviewDetails", token, {
+      data: {
+        type: "appStoreReviewDetails",
+        attributes: { demoAccountRequired: false, notes: en.reviewNotes },
+        relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: editable.id } } }
+      }
+    });
+  }
+  console.log("All App Store Connect metadata synced.");
+}
+
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

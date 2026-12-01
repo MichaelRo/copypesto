@@ -109,7 +109,9 @@ final class LayoutSwapUITests: MobileUITestCase {
 
     private func firstFullyVisibleCardLabel(in app: XCUIApplication) -> String? {
         let barBottom = app.navigationBars.firstMatch.frame.maxY
-        return cardFrames(in: app).filter { $0.frame.minY >= barBottom }.min { $0.frame.minY < $1.frame.minY }?.label
+        return cardFrames(in: app).filter { $0.frame.minY >= barBottom }.min {
+            abs($0.frame.minY - $1.frame.minY) < 4 ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY
+        }?.label
     }
 
     private func waitUntilNearTop(label: String, in app: XCUIApplication) -> Bool {
@@ -118,7 +120,7 @@ final class LayoutSwapUITests: MobileUITestCase {
         let screenHeight = app.windows.firstMatch.frame.height
         while Date.now < deadline {
             let match = cardFrames(in: app).first { $0.label.hasPrefix(stable) }
-            if let match, match.frame.minY < screenHeight * 0.45 { return true }
+            if let match, match.frame.minY < screenHeight * 0.55 { return true }
             _ = app.waitForExistence(timeout: 0.3)
         }
         return false

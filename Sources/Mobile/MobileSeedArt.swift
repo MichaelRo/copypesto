@@ -111,7 +111,7 @@ enum MobileSeedArt {
         cg.restoreGState()
     }
 
-    private static func drawBoardingPassGateAndSeat(in cg: CGContext) {
+    private static func drawBoardingPassGateAndSeat(in _: CGContext) {
         let muted = UIColor(red: 0.408, green: 0.451, blue: 0.420, alpha: 1)
         let ink = UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 1)
         ("GATE" as NSString).draw(at: CGPoint(x: 48, y: 396), withAttributes: [
@@ -143,9 +143,9 @@ enum MobileSeedArt {
             14, 4, 8, 6, 12, 4, 10, 6, 8, 14, 4, 10, 6, 12, 4, 8, 10, 6, 14, 4, 8
         ]
         var x: CGFloat = 48
-        for (idx, w) in widths.enumerated() where x + w <= 672 {
-            cg.fill(CGRect(x: x, y: 516, width: w, height: 56))
-            x += w + (idx.isMultiple(of: 3) ? 9 : 6)
+        for (idx, width) in widths.enumerated() where x + width <= 672 {
+            cg.fill(CGRect(x: x, y: 516, width: width, height: 56))
+            x += width + (idx.isMultiple(of: 3) ? 9 : 6)
         }
     }
 
@@ -165,7 +165,6 @@ enum MobileSeedArt {
                 cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             }
 
-            // Top basil banner
             UIColor(red: 0.247, green: 0.490, blue: 0.306, alpha: 1).setFill()
             cg.fill(CGRect(x: 0, y: 0, width: 720, height: 156))
 
@@ -179,42 +178,52 @@ enum MobileSeedArt {
                 .foregroundColor: UIColor.white
             ])
 
-            // Mini 2x2 card grid motif in the middle band (clear of bottom 200px overlay)
-            let cards: [(CGRect, UIColor)] = [
-                (CGRect(x: 48, y: 204, width: 296, height: 132), UIColor.white),
-                (CGRect(x: 376, y: 204, width: 296, height: 132), UIColor(red: 0.247, green: 0.490, blue: 0.306, alpha: 0.16)),
-                (CGRect(x: 48, y: 360, width: 296, height: 132), UIColor(red: 0.784, green: 0.353, blue: 0.196, alpha: 0.15)),
-                (CGRect(x: 376, y: 360, width: 296, height: 132), UIColor.white)
-            ]
-            for (rect, fill) in cards {
-                let path = UIBezierPath(roundedRect: rect, cornerRadius: 20)
-                fill.setFill()
-                path.fill()
-                UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 0.08).setStroke()
-                path.lineWidth = 2
-                path.stroke()
-            }
-
-            let titleAttr: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 24, weight: .semibold),
-                .foregroundColor: UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 1)
-            ]
-            let subAttr: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 20, weight: .regular),
-                .foregroundColor: UIColor(red: 0.408, green: 0.451, blue: 0.420, alpha: 1)
-            ]
-            ("Quick Search" as NSString).draw(at: CGPoint(x: 72, y: 232), withAttributes: titleAttr)
-            ("Find text, colors & OCR" as NSString).draw(at: CGPoint(x: 72, y: 268), withAttributes: subAttr)
-
-            ("Snippets" as NSString).draw(at: CGPoint(x: 400, y: 232), withAttributes: titleAttr)
-            ("Fill blanks on paste" as NSString).draw(at: CGPoint(x: 400, y: 268), withAttributes: subAttr)
-
-            ("Folder Sync" as NSString).draw(at: CGPoint(x: 72, y: 388), withAttributes: titleAttr)
-            ("Encrypted across devices" as NSString).draw(at: CGPoint(x: 72, y: 424), withAttributes: subAttr)
-
-            ("Keyboard" as NSString).draw(at: CGPoint(x: 400, y: 388), withAttributes: titleAttr)
-            ("Paste in any app" as NSString).draw(at: CGPoint(x: 400, y: 424), withAttributes: subAttr)
+            drawLinkPreviewGrid(in: cg)
         }
+    }
+
+    private static func drawLinkPreviewGrid(in _: CGContext) {
+        // Mini 2x2 card grid motif in the middle band (clear of bottom 200px overlay)
+        let cards: [(CGRect, UIColor)] = [
+            (CGRect(x: 48, y: 204, width: 296, height: 132), UIColor.white),
+            (
+                CGRect(x: 376, y: 204, width: 296, height: 132),
+                UIColor(red: 0.247, green: 0.490, blue: 0.306, alpha: 0.16)
+            ),
+            (
+                CGRect(x: 48, y: 360, width: 296, height: 132),
+                UIColor(red: 0.784, green: 0.353, blue: 0.196, alpha: 0.15)
+            ),
+            (CGRect(x: 376, y: 360, width: 296, height: 132), UIColor.white)
+        ]
+        for (rect, fill) in cards {
+            let path = UIBezierPath(roundedRect: rect, cornerRadius: 20)
+            fill.setFill()
+            path.fill()
+            UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 0.08).setStroke()
+            path.lineWidth = 2
+            path.stroke()
+        }
+
+        let titleAttr: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 24, weight: .semibold),
+            .foregroundColor: UIColor(red: 0.122, green: 0.137, blue: 0.125, alpha: 1)
+        ]
+        let subAttr: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 20, weight: .regular),
+            .foregroundColor: UIColor(red: 0.408, green: 0.451, blue: 0.420, alpha: 1)
+        ]
+        ("Quick Search" as NSString).draw(at: CGPoint(x: 72, y: 232), withAttributes: titleAttr)
+        ("Find text, colors & OCR" as NSString).draw(at: CGPoint(x: 72, y: 268), withAttributes: subAttr)
+
+        ("Snippets" as NSString).draw(at: CGPoint(x: 400, y: 232), withAttributes: titleAttr)
+        ("Fill blanks on paste" as NSString).draw(at: CGPoint(x: 400, y: 268), withAttributes: subAttr)
+
+        ("Folder Sync" as NSString).draw(at: CGPoint(x: 72, y: 388), withAttributes: titleAttr)
+        ("Encrypted across devices" as NSString).draw(at: CGPoint(x: 72, y: 424), withAttributes: subAttr)
+
+        ("Keyboard" as NSString).draw(at: CGPoint(x: 400, y: 388), withAttributes: titleAttr)
+        ("Paste in any app" as NSString).draw(at: CGPoint(x: 400, y: 424), withAttributes: subAttr)
     }
 
     private static func drawJarBackground(in cg: CGContext, size: CGSize) {
@@ -270,10 +279,18 @@ enum MobileSeedArt {
             vein.stroke()
             cg.restoreGState()
         }
-        leaf(center: CGPoint(x: 528, y: 274), angle: 0.58, scale: 1.15,
-             hexColor: UIColor(red: 0.180, green: 0.416, blue: 0.243, alpha: 1))
-        leaf(center: CGPoint(x: 554, y: 340), angle: 1.05, scale: 0.92,
-             hexColor: UIColor(red: 0.294, green: 0.561, blue: 0.357, alpha: 1))
+        leaf(
+            center: CGPoint(x: 528, y: 274),
+            angle: 0.58,
+            scale: 1.15,
+            hexColor: UIColor(red: 0.180, green: 0.416, blue: 0.243, alpha: 1)
+        )
+        leaf(
+            center: CGPoint(x: 554, y: 340),
+            angle: 1.05,
+            scale: 0.92,
+            hexColor: UIColor(red: 0.294, green: 0.561, blue: 0.357, alpha: 1)
+        )
     }
 
     private static func drawJarBody(in cg: CGContext) {
@@ -290,24 +307,39 @@ enum MobileSeedArt {
         if let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0, 0.55, 1]) {
             cg.drawLinearGradient(grad, start: CGPoint(x: 200, y: 224), end: CGPoint(x: 520, y: 556), options: [])
         }
-        let specks: [(CGFloat, CGFloat, CGFloat, Bool)] = [
-            (256, 268, 12, true), (412, 274, 10, false), (318, 294, 9, true), (464, 312, 11, false),
-            (238, 336, 10, false), (482, 488, 12, true), (254, 504, 14, false), (344, 514, 10, true),
-            (418, 508, 11, false), (296, 250, 8, false), (382, 256, 11, true), (458, 260, 9, true)
+        struct JarSpeck {
+            let x: CGFloat
+            let y: CGFloat
+            let radius: CGFloat
+            let isNut: Bool
+        }
+        let specks: [JarSpeck] = [
+            .init(x: 256, y: 268, radius: 12, isNut: true),
+            .init(x: 412, y: 274, radius: 10, isNut: false),
+            .init(x: 318, y: 294, radius: 9, isNut: true),
+            .init(x: 464, y: 312, radius: 11, isNut: false),
+            .init(x: 238, y: 336, radius: 10, isNut: false),
+            .init(x: 482, y: 488, radius: 12, isNut: true),
+            .init(x: 254, y: 504, radius: 14, isNut: false),
+            .init(x: 344, y: 514, radius: 10, isNut: true),
+            .init(x: 418, y: 508, radius: 11, isNut: false),
+            .init(x: 296, y: 250, radius: 8, isNut: false),
+            .init(x: 382, y: 256, radius: 11, isNut: true),
+            .init(x: 458, y: 260, radius: 9, isNut: true)
         ]
-        for (sx, sy, sr, isNut) in specks {
-            let color = isNut
+        for speck in specks {
+            let color = speck.isNut
                 ? UIColor(red: 0.937, green: 0.890, blue: 0.761, alpha: 0.85)
                 : UIColor(red: 0.129, green: 0.278, blue: 0.169, alpha: 0.7)
             color.setFill()
-            cg.fillEllipse(in: CGRect(x: sx, y: sy, width: sr, height: sr))
+            cg.fillEllipse(in: CGRect(x: speck.x, y: speck.y, width: speck.radius, height: speck.radius))
         }
         UIColor(white: 1, alpha: 0.26).setFill()
         UIBezierPath(roundedRect: CGRect(x: 222, y: 254, width: 22, height: 266), cornerRadius: 11).fill()
         cg.restoreGState()
     }
 
-    private static func drawJarLabel(in cg: CGContext) {
+    private static func drawJarLabel(in _: CGContext) {
         let labelRect = CGRect(x: 236, y: 338, width: 248, height: 136)
         let labelPath = UIBezierPath(roundedRect: labelRect, cornerRadius: 14)
         UIColor(red: 0.980, green: 0.969, blue: 0.933, alpha: 1).setFill()

@@ -14,7 +14,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
     private let now = Date.now
 
     func test_onIPhone_extensionPictures() async throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone extension pictures")
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let size = CGSize(width: 440, height: 956)
         let scale: CGFloat = 3
 
@@ -31,7 +31,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
     }
 
     func test_onIPad_extensionPictures() async throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad extension pictures")
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
         let size = CGSize(width: 1376, height: 1032)
         let scale: CGFloat = 2
 
@@ -58,7 +58,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
             id: UUID(), section: .snippets, kind: .text,
             title: "Dinner invite",
             text: "Pesto night at {{input:Host}}’s on {{choice:Day options=\"Friday|Saturday\"}}. Bring fresh basil.",
-            expandsOnInsert: true, date: now - 86400, source: "Notes"
+            expandsOnInsert: true, date: now - 86_400, source: "Notes"
         )
         let basil = QuickInsertEntry(
             id: UUID(), section: .recent, kind: .color,
@@ -77,7 +77,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         )
         let terracotta = QuickInsertEntry(
             id: UUID(), section: .recent, kind: .color,
-            title: "#C85A32", text: "#C85A32", expandsOnInsert: false, date: now - 10800
+            title: "#C85A32", text: "#C85A32", expandsOnInsert: false, date: now - 10_800
         )
         let jar = QuickInsertEntry(
             id: UUID(), section: .recent, kind: .image,
@@ -123,7 +123,8 @@ final class StoreExtensionScreenshotTests: XCTestCase {
 
     private func renderHosted<Content: View>(
         size: CGSize, scale: CGFloat, regular: Bool = false, @ViewBuilder content: () -> Content
-    ) async throws -> UIImage {
+    ) async throws
+    -> UIImage {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
             throw XCTSkip("No active UIWindowScene")
         }
@@ -150,7 +151,13 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         }
     }
 
-    private func renderKeyboardScreen(size: CGSize, scale: CGFloat, regular: Bool, isPad: Bool) async throws -> UIImage {
+    private func renderKeyboardScreen(
+        size: CGSize,
+        scale: CGFloat,
+        regular: Bool,
+        isPad: Bool
+    ) async throws
+    -> UIImage {
         let model = KeyboardModel()
         model.menu = KeyboardMenu(hasFullAccess: true) { [showcaseSet] in showcaseSet() }
         let keys = KeyboardKeys(
@@ -164,9 +171,9 @@ final class StoreExtensionScreenshotTests: XCTestCase {
             VStack(spacing: 0) {
                 HostStatusBar(isPad: isPad)
                 if isPad {
-                    iPadSplitMessagesChrome()
+                    IPadSplitMessagesChrome()
                 } else {
-                    iPhoneMessagesChrome()
+                    IPhoneMessagesChrome()
                 }
                 KeyboardRootView(model: model, keys: keys, controller: nil)
                     .frame(height: kbHeight)
@@ -198,69 +205,93 @@ final class StoreExtensionScreenshotTests: XCTestCase {
                 VStack(spacing: 26) {
                     HostStatusBar(isPad: false)
 
-                    VStack(spacing: 6) {
-                        RecentClipsView(entry: entry, size: .medium)
-                            .padding(14)
-                            .frame(width: 364, height: 170)
-                            .background(Color(red: 0.976, green: 0.965, blue: 0.929))
-                            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                            .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
-                        Text("Pesto")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.primary)
-                    }
-                    .padding(.top, 10)
+                    widgetMediumCard(entry: entry)
+                        .padding(.top, 10)
 
-                    HStack(alignment: .top, spacing: 20) {
-                        VStack(spacing: 6) {
-                            RecentClipsView(entry: smallEntry, size: .small)
-                                .padding(12)
-                                .frame(width: 170, height: 170)
-                                .background(Color(red: 0.247, green: 0.490, blue: 0.306))
-                                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                                .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
-                            Text("Pesto")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.primary)
-                        }
+                    widgetSmallAndAppsRow(smallEntry: smallEntry)
 
-                        VStack(spacing: 18) {
-                            HStack(spacing: 22) {
-                                HomeAppTile(title: "Pesto", symbol: "doc.on.clipboard.fill", tint: Color(red: 0.247, green: 0.490, blue: 0.306))
-                                HomeAppTile(title: "Notes", symbol: "note.text", tint: .orange)
-                            }
-                            HStack(spacing: 22) {
-                                HomeAppTile(title: "Safari", symbol: "safari.fill", tint: .blue)
-                                HomeAppTile(title: "Mail", symbol: "envelope.fill", tint: .indigo)
-                            }
-                        }
-                        .frame(width: 170)
-                    }
-
-                    HStack(spacing: 24) {
-                        HomeAppTile(title: "Photos", symbol: "photo.on.rectangle.angled", tint: .pink)
-                        HomeAppTile(title: "Calendar", symbol: "calendar", tint: .red)
-                        HomeAppTile(title: "Files", symbol: "folder.fill", tint: .cyan)
-                        HomeAppTile(title: "Shortcuts", symbol: "square.2.layers.3d", tint: .indigo)
-                    }
-                    .padding(.top, 6)
+                    widgetAppTilesRow
+                        .padding(.top, 6)
 
                     Spacer()
 
-                    HStack(spacing: 28) {
-                        HomeAppTile(title: "", symbol: "phone.fill", tint: .green)
-                        HomeAppTile(title: "", symbol: "message.fill", tint: .green)
-                        HomeAppTile(title: "", symbol: "doc.on.clipboard.fill", tint: Color(red: 0.247, green: 0.490, blue: 0.306))
-                        HomeAppTile(title: "", symbol: "safari.fill", tint: .blue)
-                    }
-                    .padding(.horizontal, 26)
-                    .padding(.vertical, 16)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .padding(.bottom, 26)
+                    widgetDockBar
                 }
             }
             .frame(width: size.width, height: size.height)
         }
+    }
+
+    private func widgetMediumCard(entry: RecentClipsEntry) -> some View {
+        VStack(spacing: 6) {
+            RecentClipsView(entry: entry, size: .medium)
+                .padding(14)
+                .frame(width: 364, height: 170)
+                .background(Color(red: 0.976, green: 0.965, blue: 0.929))
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+            Text("Pesto")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+        }
+    }
+
+    private func widgetSmallAndAppsRow(smallEntry: RecentClipsEntry) -> some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(spacing: 6) {
+                RecentClipsView(entry: smallEntry, size: .small)
+                    .padding(12)
+                    .frame(width: 170, height: 170)
+                    .background(Color(red: 0.247, green: 0.490, blue: 0.306))
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+                Text("Pesto")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+            }
+
+            VStack(spacing: 18) {
+                HStack(spacing: 22) {
+                    HomeAppTile(
+                        title: "Pesto",
+                        symbol: "doc.on.clipboard.fill",
+                        tint: Color(red: 0.247, green: 0.490, blue: 0.306)
+                    )
+                    HomeAppTile(title: "Notes", symbol: "note.text", tint: .orange)
+                }
+                HStack(spacing: 22) {
+                    HomeAppTile(title: "Safari", symbol: "safari.fill", tint: .blue)
+                    HomeAppTile(title: "Mail", symbol: "envelope.fill", tint: .indigo)
+                }
+            }
+            .frame(width: 170)
+        }
+    }
+
+    private var widgetAppTilesRow: some View {
+        HStack(spacing: 24) {
+            HomeAppTile(title: "Photos", symbol: "photo.on.rectangle.angled", tint: .pink)
+            HomeAppTile(title: "Calendar", symbol: "calendar", tint: .red)
+            HomeAppTile(title: "Files", symbol: "folder.fill", tint: .cyan)
+            HomeAppTile(title: "Shortcuts", symbol: "square.2.layers.3d", tint: .indigo)
+        }
+    }
+
+    private var widgetDockBar: some View {
+        HStack(spacing: 28) {
+            HomeAppTile(title: "", symbol: "phone.fill", tint: .green)
+            HomeAppTile(title: "", symbol: "message.fill", tint: .green)
+            HomeAppTile(
+                title: "",
+                symbol: "doc.on.clipboard.fill",
+                tint: Color(red: 0.247, green: 0.490, blue: 0.306)
+            )
+            HomeAppTile(title: "", symbol: "safari.fill", tint: .blue)
+        }
+        .padding(.horizontal, 26)
+        .padding(.vertical, 16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .padding(.bottom, 26)
     }
 
     private func renderAutoFillScreen(size: CGSize, scale: CGFloat) async throws -> UIImage {
@@ -322,7 +353,7 @@ private struct HostStatusBar: View {
     }
 }
 
-private struct iPhoneMessagesChrome: View {
+private struct IPhoneMessagesChrome: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
@@ -406,10 +437,10 @@ private struct iPhoneMessagesChrome: View {
     }
 }
 
-private struct iPadSplitMessagesChrome: View {
+private struct IPadSplitMessagesChrome: View {
     var body: some View {
         HStack(spacing: 1) {
-            iPhoneMessagesChrome()
+            IPhoneMessagesChrome()
                 .frame(maxWidth: .infinity)
                 .background(Color(uiColor: .systemBackground))
             VStack(alignment: .leading, spacing: 14) {

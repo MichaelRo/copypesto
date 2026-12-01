@@ -142,6 +142,13 @@ enum MobileSeed {
         ProcessInfo.processInfo.environment["PESTO_UITEST_EXTRA_CLIPS"].flatMap(Int.init) ?? 0
     }
 
+    private struct MarketingBoards {
+        let dinner: ClipCollection?
+        let work: ClipCollection?
+        let design: ClipCollection?
+        let dev: ClipCollection?
+    }
+
     @MainActor
     private static func arrange(_ state: MobileAppState, profile: SeedProfile) async {
         await state.togglePin(pinnedID)
@@ -152,7 +159,7 @@ enum MobileSeed {
         let dinnerBoard = profile == .marketing
             ? state.addCollection(named: dinnerCollectionName, existing: [board])
             : nil
-        var marketingBoards: (work: ClipCollection?, design: ClipCollection?, dev: ClipCollection?) = (nil, nil, nil)
+        var marketingBoards = MarketingBoards(dinner: dinnerBoard, work: nil, design: nil, dev: nil)
         if profile == .marketing {
             var existing = [board] + (dinnerBoard.map { [$0] } ?? [])
             let work = state.addCollection(named: "Work", existing: existing)
@@ -160,7 +167,7 @@ enum MobileSeed {
             let design = state.addCollection(named: "Design", existing: existing)
             if let design { existing.append(design) }
             let dev = state.addCollection(named: "Dev", existing: existing)
-            marketingBoards = (work, design, dev)
+            marketingBoards = MarketingBoards(dinner: dinnerBoard, work: work, design: design, dev: dev)
 
             _ = await state.convertToSnippet(
                 id: snippetID, title: marketingSnippetTitle, text: marketingSnippetText
@@ -169,7 +176,7 @@ enum MobileSeed {
             applyMarketingProvenance(state: state, context: context)
         }
         fileSeedItems(
-            state: state, context: context, tripBoard: board, dinnerBoard: dinnerBoard,
+            state: state, context: context, tripBoard: board,
             marketingBoards: marketingBoards, profile: profile
         )
         if ProcessInfo.processInfo.environment["PESTO_UITEST_SCROLL_COLLECTIONS"] == "1" {
@@ -188,8 +195,7 @@ enum MobileSeed {
         state: MobileAppState,
         context: ModelContext,
         tripBoard: ClipCollection,
-        dinnerBoard: ClipCollection?,
-        marketingBoards: (work: ClipCollection?, design: ClipCollection?, dev: ClipCollection?),
+        marketingBoards: MarketingBoards,
         profile: SeedProfile
     ) {
         let tripIDs: [UUID] = profile == .marketing ? [filedID, pinnedID, marketingNoteID, addressNoteID] : (
@@ -204,7 +210,7 @@ enum MobileSeed {
         }
         guard profile == .marketing else { return }
         let groups: [(ClipCollection?, [UUID])] = [
-            (dinnerBoard, [dinnerArtID, snippetID, recipeFileID, groceryNoteID]),
+            (marketingBoards.dinner, [dinnerArtID, snippetID, recipeFileID, groceryNoteID]),
             (marketingBoards.work, [standupNoteID, basilMeasureID]),
             (marketingBoards.design, [basilColorID, accentColorID, goldColorID, tokensFileID]),
             (marketingBoards.dev, [secretID, codeID, gitCodeID, swiftLinkID, curlCodeID])
@@ -220,7 +226,7 @@ enum MobileSeed {
     }
 
     @MainActor
-    private static func applyMarketingProvenance(state: MobileAppState, context: ModelContext) {
+    private static func applyMarketingProvenance(state _: MobileAppState, context: ModelContext) {
         let sourceApps: [(UUID, String)] = [
             (basilColorID, "Figma"),
             (accentColorID, "Figma"),
@@ -296,22 +302,25 @@ enum MobileSeed {
         let earlier = { (seconds: Double) in now.addingTimeInterval(-seconds) }
         let png = UTType.png.identifier
         let list: [(PasteboardCapture?, UUID?)] = [
-            (ClipCapture.text(marketingGroceryNote, at: earlier(82800)), groceryNoteID),
-            (ClipCapture.text(marketingBasilMeasure, at: earlier(75600)), basilMeasureID),
-            (fileCapture(marketingTokensFile, at: earlier(64800)), tokensFileID),
-            (ClipCapture.text(marketingAddressNote, at: earlier(50400)), addressNoteID),
-            (ClipCapture.text(marketingCurlCommand, at: earlier(36000)), curlCodeID),
-            (ClipCapture.text(marketingColorGold, at: earlier(28800)), goldColorID),
-            (ClipCapture.text(marketingStandupNote, at: earlier(21600)), standupNoteID),
-            (ClipCapture.text(marketingSwiftLink, at: earlier(18000)), swiftLinkID),
-            (ClipCapture.text(marketingGitCommand, at: earlier(14400)), gitCodeID),
-            (ClipCapture.text(marketingSnippetText, at: earlier(10800))?.with(captureMethod: .note), snippetID),
+            (ClipCapture.text(marketingGroceryNote, at: earlier(82_800)), groceryNoteID),
+            (ClipCapture.text(marketingBasilMeasure, at: earlier(75_600)), basilMeasureID),
+            (fileCapture(marketingTokensFile, at: earlier(64_800)), tokensFileID),
+            (ClipCapture.text(marketingAddressNote, at: earlier(50_400)), addressNoteID),
+            (ClipCapture.text(marketingCurlCommand, at: earlier(36_000)), curlCodeID),
+            (ClipCapture.text(marketingColorGold, at: earlier(28_800)), goldColorID),
+            (ClipCapture.text(marketingStandupNote, at: earlier(21_600)), standupNoteID),
+            (ClipCapture.text(marketingSwiftLink, at: earlier(18_000)), swiftLinkID),
+            (ClipCapture.text(marketingGitCommand, at: earlier(14_400)), gitCodeID),
+            (ClipCapture.text(marketingSnippetText, at: earlier(10_800))?.with(captureMethod: .note), snippetID),
             (ClipCapture.text(marketingColorAccent, at: earlier(7200)), accentColorID),
             (fileCapture(marketingRecipeFile, at: earlier(5400)), recipeFileID),
             (ClipCapture.text(marketingCodeText, at: earlier(3600)), codeID),
             (ClipCapture.text(linkText, at: earlier(2520)), filedID),
-            (ClipCapture.picture(MobileSeedArt.pestoJar(), typeIdentifier: png, at: earlier(1740))?
-                .with(captureMethod: .share), dinnerArtID),
+            (
+                ClipCapture.picture(MobileSeedArt.pestoJar(), typeIdentifier: png, at: earlier(1740))?
+                    .with(captureMethod: .share),
+                dinnerArtID
+            ),
             (ClipCapture.text(marketingNoteText, at: earlier(840))?.with(captureMethod: .note), marketingNoteID),
             (ClipCapture.text(secretText, at: earlier(480)), secretID),
             (ClipCapture.text(colorText, at: earlier(240)), basilColorID),

@@ -230,7 +230,9 @@ enum MobileSeed {
             (addressNoteID, "Safari"),
             (codeID, "Xcode"),
             (gitCodeID, "Terminal"),
-            (curlCodeID, "Terminal")
+            (curlCodeID, "Terminal"),
+            (recipeFileID, "Finder"),
+            (tokensFileID, "Finder")
         ]
         for (id, appName) in sourceApps {
             fetchItem(id: id, in: context)?.sourceAppName = appName
@@ -239,9 +241,7 @@ enum MobileSeed {
         var syncedIDs: [(UUID, String)] = [
             (pinnedID, "seed-mac"),
             (secretID, "seed-mac"),
-            (recipeFileID, "seed-mac"),
             (standupNoteID, "seed-mac"),
-            (tokensFileID, "seed-mac"),
             (basilMeasureID, "seed-mac"),
             (groceryNoteID, "seed-peer")
         ]

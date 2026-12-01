@@ -171,4 +171,190 @@ struct ReleasePipelineTests {
         }
         #expect(revisions["swift-syntax"] != nil && revisions["swift-custom-dump"] != nil, "transitive pins missing")
     }
+
+    private struct ScriptRunResult {
+        let code: Int32
+        let output: String
+        let fileURL: URL
+    }
+
+    private func renderIOSExportOptions(team: String) throws -> ScriptRunResult {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("ios-export-\(UUID().uuidString).plist")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [
+            SourceTree.repositoryRoot.appendingPathComponent("scripts/render-ios-export-options.sh").path, team,
+            out.path
+        ]
+        let pipe = Pipe()
+        process.standardError = pipe
+        process.standardOutput = pipe
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let rendered = (try? String(contentsOf: out, encoding: .utf8)) ?? ""
+        return ScriptRunResult(
+            code: process.terminationStatus,
+            output: rendered + (String(bytes: data, encoding: .utf8) ?? ""),
+            fileURL: out
+        )
+    }
+
+    private func runWriteASCKey(raw: String?) throws -> ScriptRunResult {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("asc-key-\(UUID().uuidString).p8")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [
+            SourceTree.repositoryRoot.appendingPathComponent("scripts/write-asc-key.sh").path, out.path
+        ]
+        var env = ProcessInfo.processInfo.environment
+        if let raw {
+            env["ASC_PRIVATE_KEY_RAW"] = raw
+        } else {
+            env.removeValue(forKey: "ASC_PRIVATE_KEY_RAW")
+        }
+        process.environment = env
+        let pipe = Pipe()
+        process.standardError = pipe
+        process.standardOutput = pipe
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return ScriptRunResult(
+            code: process.terminationStatus,
+            output: String(bytes: data, encoding: .utf8) ?? "",
+            fileURL: out
+        )
+    }
+
+    @Test("render-ios-export-options renders a valid App Store Connect plist and rejects bad team IDs")
+    func iosExportOptionsAreRendered() throws {
+        let valid = try renderIOSExportOptions(team: "ABCDE12345")
+        defer { try? FileManager.default.removeItem(at: valid.fileURL) }
+        #expect(valid.code == 0, "\(valid.output)")
+        #expect(valid.output.contains("<string>app-store-connect</string>"))
+        #expect(valid.output.contains("<string>upload</string>"))
+        #expect(valid.output.contains("<string>automatic</string>"))
+        #expect(valid.output.contains("<key>uploadSymbols</key>"))
+        #expect(valid.output.contains("<key>manageAppVersionAndBuildNumber</key>"))
+        #expect(valid.output.contains("<string>ABCDE12345</string>"))
+
+        let lint = Process()
+        lint.executableURL = URL(fileURLWithPath: "/usr/bin/plutil")
+        lint.arguments = ["-lint", valid.fileURL.path]
+        try lint.run()
+        lint.waitUntilExit()
+        #expect(lint.terminationStatus == 0, "plutil -lint failed for iOS ExportOptions.plist")
+
+        for bad in ["", "abc", "ABCDE1234", "ABCDE123456", "$(APPLE_TEAM_ID)"] {
+            let res = try renderIOSExportOptions(team: bad)
+            try? FileManager.default.removeItem(at: res.fileURL)
+            #expect(res.code != 0, "accepted bad team ID '\(bad)'")
+        }
+    }
+
+    @Test("write-asc-key supports raw and base64 PEMs, enforces 0600 permissions, and rejects invalid keys")
+    func writeASCKeyHandlesPemAndBase64() throws {
+        let samplePem = [
+            "-----BEGIN PRIVATE KEY-----",
+            "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgTest",
+            "-----END PRIVATE KEY-----",
+            ""
+        ].joined(separator: "\n")
+
+        let rawResult = try runWriteASCKey(raw: samplePem)
+        defer { try? FileManager.default.removeItem(at: rawResult.fileURL) }
+        #expect(rawResult.code == 0, "\(rawResult.output)")
+        let rawAttrs = try FileManager.default.attributesOfItem(atPath: rawResult.fileURL.path)
+        let rawMode = (rawAttrs[.posixPermissions] as? NSNumber)?.intValue
+        #expect(rawMode == 0o600, "expected 0600 permissions, got \(String(describing: rawMode))")
+        #expect(try String(contentsOf: rawResult.fileURL, encoding: .utf8).contains("-----BEGIN PRIVATE KEY-----"))
+
+        let b64 = Data(samplePem.utf8).base64EncodedString()
+        let wrappedB64 = stride(from: 0, to: b64.count, by: 24).map { offset in
+            let start = b64.index(b64.startIndex, offsetBy: offset)
+            let end = b64.index(start, offsetBy: 24, limitedBy: b64.endIndex) ?? b64.endIndex
+            return String(b64[start..<end])
+        }.joined(separator: "\n")
+        for encoded in [b64, wrappedB64] {
+            let b64Result = try runWriteASCKey(raw: encoded)
+            defer { try? FileManager.default.removeItem(at: b64Result.fileURL) }
+            #expect(b64Result.code == 0, "\(b64Result.output)")
+            let b64Attrs = try FileManager.default.attributesOfItem(atPath: b64Result.fileURL.path)
+            let b64Mode = (b64Attrs[.posixPermissions] as? NSNumber)?.intValue
+            #expect(b64Mode == 0o600)
+            #expect(try String(contentsOf: b64Result.fileURL, encoding: .utf8).contains("-----END PRIVATE KEY-----"))
+        }
+
+        let nonPemBase64 = Data("just some random bytes".utf8).base64EncodedString()
+        for bad in [nil, "", "not-a-pem-key", nonPemBase64] {
+            let res = try runWriteASCKey(raw: bad)
+            defer { try? FileManager.default.removeItem(at: res.fileURL) }
+            #expect(res.code != 0, "accepted invalid ASC key")
+            #expect(!FileManager.default.fileExists(atPath: res.fileURL.path), "left behind invalid key file")
+        }
+    }
+
+    @Test("Makefile mobile archive and upload targets support ASC API signing, build numbers, and dry-run")
+    func makefileMobileTargetsAreHeadlessReady() throws {
+        let makefile = try text("Makefile")
+        let archiveStart = try #require(makefile.range(of: "\narchive-mobile:"))
+        let uploadStart = try #require(makefile.range(
+            of: "\nupload-mobile:",
+            range: archiveStart.upperBound..<makefile.endIndex
+        ))
+        let testMobileStart = try #require(makefile.range(
+            of: "\ntest-mobile:",
+            range: uploadStart.upperBound..<makefile.endIndex
+        ))
+
+        let archiveRecipe = String(makefile[archiveStart.upperBound..<uploadStart.lowerBound])
+        let uploadRecipe = String(makefile[uploadStart.upperBound..<testMobileStart.lowerBound])
+
+        #expect(archiveRecipe.contains("-authenticationKeyPath"))
+        #expect(archiveRecipe.contains("-authenticationKeyID"))
+        #expect(archiveRecipe.contains("-authenticationKeyIssuerID"))
+        #expect(archiveRecipe.contains("MOBILE_BUILD_NUMBER"))
+        #expect(archiveRecipe.contains("CURRENT_PROJECT_VERSION"))
+
+        #expect(uploadRecipe.contains("scripts/render-ios-export-options.sh"))
+        #expect(uploadRecipe.contains("DRY_RUN"))
+        #expect(uploadRecipe.contains("APPLE_TEAM_ID"))
+    }
+
+    @Test("ios-app-store.yml replaces ios-app-store-screenshots.yml with retryable release-gated jobs")
+    func iosAppStoreWorkflowIsHardened() throws {
+        let legacyPath = SourceTree.repositoryRoot
+            .appendingPathComponent(".github/workflows/ios-app-store-screenshots.yml")
+        #expect(
+            !FileManager.default.fileExists(atPath: legacyPath.path),
+            "legacy ios-app-store-screenshots.yml should be removed"
+        )
+
+        let workflow = try text(".github/workflows/ios-app-store.yml")
+        #expect(!workflow.contains("macos-latest"), "must target xcode-27 or ubuntu-24.04, not macos-latest")
+        #expect(!workflow.contains("brew install"), "must use checksummed scripts/install-tools.sh, not brew install")
+        #expect(workflow.contains("runs-on: xcode-27"))
+        #expect(workflow.contains("runs-on: ubuntu-24.04"))
+        #expect(workflow.contains("scripts/select-xcode.sh"))
+        #expect(workflow.contains("scripts/install-tools.sh"))
+        #expect(workflow.contains("cancel-in-progress: false"))
+
+        for job in ["upload-screenshots:", "upload-metadata:", "archive-build:", "upload-build:"] {
+            #expect(workflow.contains(job), "missing job \(job)")
+        }
+        let releaseEnvCount = workflow.components(separatedBy: "environment: release").count - 1
+        #expect(releaseEnvCount == 4, "all 4 ASC/signing jobs must require environment: release")
+        #expect(workflow.contains("if: always()"), "must clean up ephemeral ASC keys with if: always()")
+
+        let screenshotUploader = try text("scripts/upload-app-store-screenshots.mjs")
+        #expect(
+            !screenshotUploader.contains("sips"),
+            "upload-app-store-screenshots.mjs must use pure Node so upload-screenshots runs on Linux"
+        )
+        #expect(
+            screenshotUploader.contains("is in non-editable state"),
+            "upload-app-store-screenshots.mjs must validate editableStates even when --version is specified"
+        )
+    }
 }

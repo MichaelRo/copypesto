@@ -156,14 +156,32 @@ async function main() {
 
   const versions = await asc(
     "GET",
-    `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&include=appStoreReviewDetail`,
+    `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&include=appStoreReviewDetail&limit=20`,
     token
   );
-  const editable = versions.data?.find(v => v.attributes.appStoreState === "PREPARE_FOR_SUBMISSION") || versions.data?.[0];
-  if (!editable) fail("No editable iOS App Store version found.");
+  const editableStates = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"]);
+  let editable;
+  if (VERSION_STRING) {
+    const matched = versions.data?.find(v => v.attributes.versionString === VERSION_STRING);
+    if (!matched) {
+      fail(`iOS App Store version ${VERSION_STRING} not found.`);
+    }
+    if (!editableStates.has(matched.attributes.appStoreState)) {
+      fail(`iOS App Store version ${VERSION_STRING} is in non-editable state ${matched.attributes.appStoreState}.`);
+    }
+    editable = matched;
+  } else {
+    editable = versions.data?.find(v => editableStates.has(v.attributes.appStoreState));
+    if (!editable) {
+      const states = (versions.data || []).map(v => `${v.attributes.versionString}:${v.attributes.appStoreState}`).join(", ");
+      fail(`No editable iOS App Store version found (available: ${states || "none"}).`);
+    }
+  }
 
   const versionAttrs = {};
-  if (VERSION_STRING) versionAttrs.versionString = VERSION_STRING;
+  if (VERSION_STRING && VERSION_STRING !== editable.attributes.versionString) {
+    versionAttrs.versionString = VERSION_STRING;
+  }
   if (COPYRIGHT) versionAttrs.copyright = COPYRIGHT;
   if (Object.keys(versionAttrs).length > 0) {
     await asc("PATCH", `/v1/appStoreVersions/${editable.id}`, token, {
@@ -272,7 +290,10 @@ async function main() {
     console.log(`Synced ${locale}`);
   }
 
-  const existingDetail = versions.included?.find(x => x.type === "appStoreReviewDetails");
+  const detailId = editable.relationships?.appStoreReviewDetail?.data?.id;
+  const existingDetail = detailId
+    ? versions.included?.find(x => x.type === "appStoreReviewDetails" && x.id === detailId)
+    : null;
   if (existingDetail) {
     await asc("PATCH", `/v1/appStoreReviewDetails/${existingDetail.id}`, token, {
       data: {

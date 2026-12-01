@@ -91,22 +91,28 @@ print(sorted(found)[-1] if found else "")')"
   xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
     -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileUITests/StoreScreenshotTests \
     -resultBundlePath "$result" test >"$raw/store-$fallback_runtime_family.log" 2>&1 || code=$?
+  local ext_result="$raw/store-ext-$fallback_runtime_family.xcresult"
+  xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+    -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \
+    -resultBundlePath "$ext_result" test >"$raw/store-ext-$fallback_runtime_family.log" 2>&1 || code=$?
   xcrun simctl status_bar "$udid" clear || true
   xcrun xcresulttool export attachments --path "$result" --output-path "$raw/store-$fallback_runtime_family" >/dev/null 2>&1 || true
-  python3 - "$raw/store-$fallback_runtime_family" .build/app-store/raw <<'PY'
+  xcrun xcresulttool export attachments --path "$ext_result" --output-path "$raw/store-ext-$fallback_runtime_family" >/dev/null 2>&1 || true
+  python3 - "$raw/store-$fallback_runtime_family" "$raw/store-ext-$fallback_runtime_family" .build/app-store/raw <<'PY'
 import json, os, re, shutil, sys
-raw, out = sys.argv[1], sys.argv[2]
+out = sys.argv[-1]
 os.makedirs(out, exist_ok=True)
-manifest = os.path.join(raw, "manifest.json")
-if os.path.exists(manifest):
-    for test in json.load(open(manifest)):
-        for att in test.get("attachments", []):
-            name = re.sub(r"_0_[0-9A-F-]{36}(\.\w+)?$", "", att.get("suggestedHumanReadableName", ""))
-            src = os.path.join(raw, att["exportedFileName"])
-            if name.startswith("ios-store-") and src.endswith(".png"):
-                shutil.copyfile(src, os.path.join(out, name + ".png"))
+for raw in sys.argv[1:-1]:
+    manifest = os.path.join(raw, "manifest.json")
+    if os.path.exists(manifest):
+        for test in json.load(open(manifest)):
+            for att in test.get("attachments", []):
+                name = re.sub(r"_0_[0-9A-F-]{36}(\.\w+)?$", "", att.get("suggestedHumanReadableName", ""))
+                src = os.path.join(raw, att["exportedFileName"])
+                if name.startswith("ios-store-") and src.endswith(".png"):
+                    shutil.copyfile(src, os.path.join(out, name + ".png"))
 PY
-  rm -rf "$raw/store-$fallback_runtime_family"
+  rm -rf "$raw/store-$fallback_runtime_family" "$raw/store-ext-$fallback_runtime_family"
   return "$code"
 }
 

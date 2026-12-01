@@ -353,6 +353,8 @@ targets:
       - path: Sources/Shared/Extensions/ScaledFont.swift
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
       - path: Sources/MobileShare/BrandAccent.swift
+      - path: Sources/MobileAutoFill/InsertPickerView.swift
+      - path: Sources/Shared/Components/PestoProminentButtonStyle.swift
     dependencies:
       - target: PestoMobile
       - package: PestoCore

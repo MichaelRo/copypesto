@@ -77,7 +77,10 @@ Each release:
    `.build/xcode-ios-app/Pesto-iOS.xcarchive`, signed for the team the `Makefile` finds (`APPLE_TEAM_ID`).
 2. `open .build/xcode-ios-app/Pesto-iOS.xcarchive` opens it in Xcode's Organizer: Distribute App → App Store Connect →
    Upload, with automatic signing (or Manual, choosing the five App Store profiles).
-3. In App Store Connect the build appears after processing; fill in the listing and review notes from
+3. Regenerate and upload the App Store screenshots automatically from scratch:
+   - `make pictures` (runs `StoreScreenshotTests` + `StoreExtensionScreenshotTests` + `make frame-app-store-screenshots` into `.build/app-store/framed/`)
+   - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots`
+4. In App Store Connect the build appears after processing; fill in any remaining listing text and review notes from
    `docs/app-store-ios.md` and submit.
 
 ## Distribution

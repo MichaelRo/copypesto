@@ -26,17 +26,20 @@ enum MobileSeed {
         + "then fold in the cheese and the oil at the very end."
     static let collectionName = "Trip"
     static let dinnerCollectionName = "Dinner"
-    static let marketingLongText = "Pesto night at Dana’s, Friday at 7:00 pm. Bring the basil, not the blender."
-    static let marketingNoteText = "Packing list: passport, charger, mortar (carry-on)"
-    static let marketingCodeText = "func blend(_ basil: [Leaf], nuts: PineNuts) -> Pesto {\n"
-        + "    // Never \"pestos\". Toast the nuts first.\n"
-        + "    Pesto(leaves: basil.map(\\.crushed), nuts: nuts, oil: .olive)\n}"
+    static let marketingShortText = "Gate B7\nBoarding 18:40 · 14A"
+    static let marketingColorAccent = "#C85A32"
+    static let marketingNoteText = "Packing list for Genoa: passport, charger, mortar "
+        + "(carry-on only, security asked questions last time)."
+    static let marketingCodeText = "func crush(_ basil: [Leaf]) -> Pesto {\n"
+        + "    // Toast the pine nuts first.\n"
+        + "    // Never call it \"pestos\".\n"
+        + "    Pesto(leaves: basil, oil: .olive)\n}"
     static let marketingSnippetTitle = "Dinner invite"
     static let marketingSnippetText = "Pesto night at {{input:Host}}’s on {{choice:Day options=\"Friday|Saturday\"}}. "
-        + "Please bring {{input:Ingredient default=\"pine nuts\"}}."
+        + "Bring {{input:Ingredient default=\"fresh basil\"}}, leave the blender at home."
     static let pinnedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000001") ?? UUID()
     static let filedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000002") ?? UUID()
-    static let dinnerTextID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000003") ?? UUID()
+    static let dinnerArtID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000003") ?? UUID()
     static let snippetID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000004") ?? UUID()
     static let marketingNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000005") ?? UUID()
 
@@ -84,9 +87,9 @@ enum MobileSeed {
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_PICTURE_TEXT"] == "1",
            let capture = ClipCapture.picture(
-               pictureOfText(lines: profile == .marketing ? marketingPictureWords : pictureWords),
+               profile == .marketing ? MobileSeedArt.boardingPass() : pictureOfText(),
                typeIdentifier: UTType.png.identifier,
-               at: .now.addingTimeInterval(-2)
+               at: .now.addingTimeInterval(profile == .marketing ? -120 : -2)
            )
         {
             try? await service.ingest(capture)
@@ -149,7 +152,7 @@ enum MobileSeed {
             }
         }
         if profile == .marketing, let dinnerBoard {
-            for targetID in [dinnerTextID, snippetID] {
+            for targetID in [dinnerArtID, snippetID] {
                 if let item = fetchItem(id: targetID, in: context) {
                     state.moveToCollection(item, collectionID: dinnerBoard.id)
                 }
@@ -191,24 +194,22 @@ enum MobileSeed {
         let earlier = { (seconds: Double) in now.addingTimeInterval(-seconds) }
         let png = UTType.png.identifier
         let list: [(PasteboardCapture?, UUID?)] = [
-            (ClipCapture.picture(picture(width: 240, height: 240), typeIdentifier: png, at: earlier(11)), nil),
-            (ClipCapture.picture(picture(width: 360, height: 240), typeIdentifier: png, at: earlier(10)), nil),
-            (ClipCapture.text(marketingNoteText, at: earlier(9)), marketingNoteID),
-            (ClipCapture.text(marketingSnippetText, at: earlier(8)), snippetID),
-            (ClipCapture.text(secretText, at: earlier(7)), nil),
-            (ClipCapture.text(marketingCodeText, at: earlier(6)), nil),
-            (ClipCapture.text(linkText, at: earlier(5)), filedID),
-            (ClipCapture.text(marketingLongText, at: earlier(4)), dinnerTextID),
-            (ClipCapture.text(colorText, at: earlier(3)), nil),
-            (ClipCapture.text(shortText, at: earlier(1)), pinnedID)
+            (ClipCapture.text(marketingSnippetText, at: earlier(86400)), snippetID),
+            (ClipCapture.text(marketingCodeText, at: earlier(18000)), nil),
+            (ClipCapture.text(marketingColorAccent, at: earlier(10800)), nil),
+            (ClipCapture.text(secretText, at: earlier(7200)), nil),
+            (ClipCapture.text(linkText, at: earlier(3600)), filedID),
+            (ClipCapture.picture(MobileSeedArt.pestoJar(), typeIdentifier: png, at: earlier(1800)), dinnerArtID),
+            (ClipCapture.text(marketingNoteText, at: earlier(900)), marketingNoteID),
+            (ClipCapture.text(colorText, at: earlier(480)), nil),
+            (ClipCapture.text(marketingShortText, at: earlier(60)), pinnedID)
         ]
         return list.compactMap { capture, id in capture.map { ($0, id) } }
     }
 
     static let pictureWords = ["Boarding pass", "Flight PS 404", "Gate B7", "Seat 14A"]
-    static let marketingPictureWords = ["Boarding pass", "Flight PS 404", "Gate B7 · Genoa", "Seat 14A · Extra basil"]
 
-    private static func pictureOfText(lines: [String]) -> Data {
+    private static func pictureOfText() -> Data {
         let size = CGSize(width: 720, height: 480)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -216,10 +217,10 @@ enum MobileSeed {
             UIColor.white.setFill()
             context.fill(CGRect(origin: .zero, size: size))
             let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 44, weight: .semibold), .foregroundColor: UIColor.black
+                .font: UIFont.systemFont(ofSize: 56, weight: .semibold), .foregroundColor: UIColor.black
             ]
-            for (row, line) in lines.enumerated() {
-                line.draw(at: CGPoint(x: 44, y: 44 + CGFloat(row) * 102), withAttributes: attributes)
+            for (row, line) in pictureWords.enumerated() {
+                line.draw(at: CGPoint(x: 48, y: 40 + CGFloat(row) * 108), withAttributes: attributes)
             }
         }
     }

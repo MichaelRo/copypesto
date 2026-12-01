@@ -57,7 +57,7 @@ extension MobileAppState {
                 fileName: (name as NSString).deletingPathExtension, fileExtension: BackupFileType.fileExtension
             )
             written = url
-            let sequence = UInt64(max(0, AppDefaults.store.integer(forKey: BackupCoordinator.sequenceKey))) + 1
+            let sequence = UInt64(max(0, defaults.integer(forKey: BackupCoordinator.sequenceKey))) + 1
             let result = try await ManualBackupWriter(container: container, storeIsOnDisk: storeIsOnDisk).write(
                 to: url, key: key, header: header, includeSensitive: includeHidden,
                 origin: BackupOrigin(sequence: sequence, deviceID: deviceID, createdAt: now)
@@ -81,7 +81,6 @@ extension MobileAppState {
 
     /// Files saved the copy: this device's sequence moves on, so a restore of an older one of its backups warns.
     func backupSaved(_ file: MobileBackupFile) {
-        let defaults = AppDefaults.store
         if file.sequence > UInt64(max(0, defaults.integer(forKey: BackupCoordinator.sequenceKey))) {
             defaults.set(Int(file.sequence), forKey: BackupCoordinator.sequenceKey)
         }
@@ -102,7 +101,7 @@ extension MobileAppState {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         try await Task.detached(priority: .userInitiated) { try Self.bringDown(url) }.value
         // `VerifiedBackup` keeps the descriptor open, so the restore still reads it after access ends.
-        return try await BackupCoordinator(container: container).open(url, credential: credential)
+        return try await BackupCoordinator(container: container, defaults: defaults).open(url, credential: credential)
     }
 
     func restorePreview(_ preview: BackupPreview) async -> BackupRestorePreview? {

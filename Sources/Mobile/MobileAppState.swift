@@ -125,6 +125,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var widgetObserver: (any NSObjectProtocol)?
     /// What was last written, so a rewrite keeps the thumbnails of the pictures still in it.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let clock: @MainActor () -> Date
 
     static let noticeDuration: Duration = .seconds(4)
@@ -137,6 +138,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     ) {
         self.secretReveal = secretReveal ?? SecretReveal()
         self.historyLock = historyLock ?? MobileHistoryLock()
+        self.defaults = defaults
         automaticCaptureStatus = AutomaticCaptureStatus.load(from: defaults)
         self.clock = clock
         self.secretReveal.coverWasRaised = { [weak self] in self?.decodedJWT = nil }

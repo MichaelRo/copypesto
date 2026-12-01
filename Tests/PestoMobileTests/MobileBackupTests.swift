@@ -140,14 +140,14 @@ struct MobileBackupTests {
 
     @Test("saving moves this device's sequence on and removes the temporary file; cancelling only removes it")
     func whenSavedOrCancelled_thenTemporaryFileGoes() async throws {
-        let defaults = AppDefaults.store
+        let library = try await MobileTestLibrary()
+        let defaults = library.state.defaults
         let sequenceBefore = defaults.object(forKey: BackupCoordinator.sequenceKey)
         defer {
             defaults.set(sequenceBefore, forKey: BackupCoordinator.sequenceKey)
             defaults.removeValue(for: Setting.lastManualBackup)
         }
         defaults.set(0, forKey: BackupCoordinator.sequenceKey)
-        let library = try await MobileTestLibrary()
         try await library.add("A clip")
 
         let cancelled = try await backUp(library)

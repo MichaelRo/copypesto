@@ -82,6 +82,7 @@ final class LayoutSwapUITests: MobileUITestCase {
         for _ in 0..<2 {
             grid.swipeUp()
         }
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
 
         let anchorLabel = try XCTUnwrap(firstFullyVisibleCardLabel(in: app), "a card is showing after the scroll")
         XCTAssertFalse(anchorLabel.contains("Filler clip 79"), "the grid really scrolled")

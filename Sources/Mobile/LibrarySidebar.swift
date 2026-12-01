@@ -7,7 +7,7 @@ struct LibrarySidebar: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoAccent) private var accent
-    @ScaledMetric(relativeTo: .title2) private var wordmarkHeight: CGFloat = 24
+    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = 28
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     var body: some View {
@@ -37,8 +37,10 @@ struct LibrarySidebar: View {
                     .frame(width: width, height: height)
                     .fixedSize()
                     .foregroundStyle(accent)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel(Text("Pesto"))
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Keyboard & AutoFill", systemImage: "keyboard") {

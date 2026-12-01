@@ -62,10 +62,9 @@ final class PanelsAndMenuTests: PestoUITestCase {
         )
     }
 
-    func test_statusMenu_listsItsActionsAndShowPestoOpensTheOverlay() {
+    func test_statusMenu_listsItsActionsAndShowPestoOpensTheOverlay() throws {
         launch()
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        let statusItem = try statusItemOrSkip()
 
         statusItem.click()
         let show = app.menuItems.matching(identifier: "statusShowOverlay").firstMatch
@@ -76,10 +75,9 @@ final class PanelsAndMenuTests: PestoUITestCase {
         XCTAssertTrue(overlay.waitUntilExists(timeout: 10), "Show Pesto did not open the overlay")
     }
 
-    func test_statusMenu_quitTerminatesTheApp() {
+    func test_statusMenu_quitTerminatesTheApp() throws {
         launch()
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10))
+        let statusItem = try statusItemOrSkip()
 
         statusItem.click()
         let quit = app.menuItems.matching(identifier: "statusQuit").firstMatch
@@ -94,10 +92,9 @@ final class PanelsAndMenuTests: PestoUITestCase {
         XCTAssertEqual(app.state, .notRunning, "Quit Pesto did not quit (enabled: \(quit.isEnabled))")
     }
 
-    func test_statusItem_saysWhenCapturingIsPaused_andWhenItResumes() {
+    func test_statusItem_saysWhenCapturingIsPaused_andWhenItResumes() throws {
         launch()
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10))
+        let statusItem = try statusItemOrSkip()
         XCTAssertFalse("\(statusItem.value ?? "")".contains("paused"))
 
         statusItem.click()

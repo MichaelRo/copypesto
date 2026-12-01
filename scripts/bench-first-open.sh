@@ -38,6 +38,7 @@ for run in $(seq 1 "$N"); do
     for _ in $(seq 1 300); do [ -f "$W/ready.json" ] && break; sleep 1; done
     sleep 14          # past the pre-warm's 5 s delay and the seeding's own background work
     CLOSED_MB=$(footprint "$PID")
+    sleep 1
     enqueue "$W" showOverlay
     sleep 6
     OPEN_FOOT=$(footprint "$PID")

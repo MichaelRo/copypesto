@@ -63,6 +63,44 @@ extension HostedGlobals {
             #expect(controller.panel == nil)
         }
 
+        @Test("clicking Copy Result fires onCopy")
+        func whenClickingCopyResultButton_thenOnCopyFires() async throws {
+            let controller = AIResultPanelController()
+            var copied = 0
+            var closed = 0
+            let result = AIResult(
+                action: .toneConcise,
+                sourcePreview: "Long draft message",
+                result: "Short reply."
+            )
+            controller.showResult(
+                result,
+                onClose: {
+                    closed += 1
+                    controller.hide()
+                },
+                onPaste: {},
+                onCopy: { copied += 1 }
+            )
+            defer { controller.hide() }
+
+            let panel = try #require(controller.panel)
+            let contentView = try #require(panel.contentView)
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+            contentView.layoutSubtreeIfNeeded()
+            panel.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(150))
+
+            try sendClick(to: panel, at: NSPoint(x: 149, y: 22))
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(copied == 1)
+
+            try sendClick(to: panel, at: NSPoint(x: 296, y: 22))
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(closed == 1)
+        }
+
         @Test("close button hit exclusion respects LTR/RTL while header center stays draggable")
         func whenCheckingCloseButtonZone_thenExcludesTrailingCornerAndKeepsHeaderCenterDraggable() {
             let ltrView = NSView(frame: NSRect(x: 0, y: 0, width: 340, height: 220))

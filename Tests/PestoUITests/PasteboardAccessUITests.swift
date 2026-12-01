@@ -4,11 +4,10 @@ import XCTest
 final class PasteboardAccessUITests: PestoUITestCase {
     private let warningMenuTitle = "Clipboard Access Limited \u{2014} Open Settings\u{2026}"
 
-    func test_whenPasteboardAccessIsBlocked_thenStatusMenuAndSettingsWarn() {
+    func test_whenPasteboardAccessIsBlocked_thenStatusMenuAndSettingsWarn() throws {
         launch(pasteboardAccess: "blocked")
 
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        let statusItem = try statusItemOrSkip()
         statusItem.click()
         XCTAssertTrue(
             app.menuItems[warningMenuTitle].waitUntilExists(timeout: 5),
@@ -25,11 +24,10 @@ final class PasteboardAccessUITests: PestoUITestCase {
         )
     }
 
-    func test_whenPasteboardAccessIsPrompting_thenStatusMenuAndSettingsWarn() {
+    func test_whenPasteboardAccessIsPrompting_thenStatusMenuAndSettingsWarn() throws {
         launch(pasteboardAccess: "prompting")
 
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        let statusItem = try statusItemOrSkip()
         statusItem.click()
         XCTAssertTrue(
             app.menuItems[warningMenuTitle].waitUntilExists(timeout: 5),
@@ -46,11 +44,10 @@ final class PasteboardAccessUITests: PestoUITestCase {
         )
     }
 
-    func test_whenPasteboardAccessIsAllowed_thenWarningsAreHidden() {
+    func test_whenPasteboardAccessIsAllowed_thenWarningsAreHidden() throws {
         launch(pasteboardAccess: "allowed")
 
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+        let statusItem = try statusItemOrSkip()
         statusItem.click()
         XCTAssertTrue(app.menuItems.matching(identifier: "statusOpenSettings").firstMatch.waitUntilExists(timeout: 5))
         XCTAssertFalse(

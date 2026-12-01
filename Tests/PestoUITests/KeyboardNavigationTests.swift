@@ -91,7 +91,7 @@ final class SearchKeyboardTests: PestoUITestCase {
         waitForExpectations(timeout: 5)
     }
 
-    func test_rightArrowInSearch_movesToTheNextResultAndReturnPastesIt() {
+    func test_downArrowInSearch_movesToTheNextResultAndReturnPastesIt() {
         launch()
         showOverlay()
         element(AccessibilityID.searchButton).click()
@@ -99,14 +99,14 @@ final class SearchKeyboardTests: PestoUITestCase {
         app.typeText("pesto")
         XCTAssertTrue(card(containing: "Pesto keeps your clipboard history").waitUntilExists(timeout: 5))
 
-        app.typeKey(.rightArrow, modifierFlags: [])
-        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
 
         XCTAssertEqual(
             waitForPaste(count: 1).first?.hasPrefix("Pesto keeps your clipboard history"),
             true,
-            "two Rights then Return pastes the third result, the oldest of the three that mention pesto"
+            "two Downs then Return pastes the third result, the oldest of the three that mention pesto"
         )
     }
 

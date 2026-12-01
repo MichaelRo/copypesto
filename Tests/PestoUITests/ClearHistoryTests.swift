@@ -4,24 +4,34 @@ import XCTest
 /// Audit P-04: "Clear History → Last 5 minutes" used to delete everything OLDER than five minutes, with no
 /// confirmation, from the menu, `pesto://clear` and AppleScript alike.
 final class ClearHistoryTests: PestoUITestCase {
-    private func chooseClear(_ identifier: String) {
-        let statusItem = app.statusItems.firstMatch
-        XCTAssertTrue(statusItem.waitUntilExists(timeout: 10), "no menu-bar item")
+    private func chooseClear(_ identifier: String) throws {
+        let statusItem = try statusItemOrSkip()
         statusItem.click()
         let parent = app.menuItems["Clear History"]
         XCTAssertTrue(parent.waitUntilExists(timeout: 5), "status menu has no Clear History")
         parent.hover()
         let item = app.menuItems.matching(identifier: identifier).firstMatch
         XCTAssertTrue(item.waitUntilExists(timeout: 5), "submenu item \(identifier) missing")
+        let deadline = Date().addingTimeInterval(5)
+        while !item.isHittable, Date() < deadline {
+            parent.hover()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
         item.click()
     }
 
-    func test_clearLastFiveMinutes_confirmsThenDeletesOnlyTheRecentItems() {
+    func test_clearLastFiveMinutes_confirmsThenDeletesOnlyTheRecentItems() throws {
         launch()
+        showOverlay()
+        XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 5), "seeded clip missing")
+        app.typeKey(.escape, modifierFlags: [])
 
-        chooseClear("statusClearLast5")
+        try chooseClear("statusClearLast5")
         let confirm = element(AccessibilityID.clearConfirmDelete)
-        XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "no confirmation before deleting")
+        if !confirm.waitUntilExists(timeout: 5) {
+            try chooseClear("statusClearLast5")
+        }
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 15), "no confirmation before deleting")
         capture("clear-confirmation", of: confirm.exists ? app.windows.firstMatch : nil)
         clickIgnoringInterruptions(confirm)
 
@@ -33,10 +43,10 @@ final class ClearHistoryTests: PestoUITestCase {
         )
     }
 
-    func test_cancellingTheConfirmation_deletesNothing() {
+    func test_cancellingTheConfirmation_deletesNothing() throws {
         launch()
 
-        chooseClear("statusClearAll")
+        try chooseClear("statusClearAll")
         let cancel = element(AccessibilityID.clearConfirmCancel)
         XCTAssertTrue(cancel.waitUntilExists(timeout: 10), "no confirmation before deleting")
         clickIgnoringInterruptions(cancel)

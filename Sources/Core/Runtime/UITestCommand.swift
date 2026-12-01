@@ -6,6 +6,9 @@ import Foundation
 public enum UITestCommand: String, CaseIterable, Sendable {
     case showOverlay
     case checkShelfVisibility
+    /// Writes `menu bar icon is on screen` or `menu bar icon is left out` to the command log, so a test that needs the
+    /// status item can tell a crowded menu bar (macOS leaves the icon out) from a missing one.
+    case checkMenuBarIcon
     case hideOverlay
     case showQuickMenu
     case togglePinnedWindow

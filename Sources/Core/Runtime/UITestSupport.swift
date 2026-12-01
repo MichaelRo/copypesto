@@ -18,6 +18,8 @@ public enum UITestSupport {
     }
 
     public static let commandLogFileName = "commands.log"
+    public static let menuBarIconOnScreenLine = "menu bar icon is on screen"
+    public static let menuBarIconLeftOutLine = "menu bar icon is left out"
 
     /// Appends a line to the command log so a failing run shows whether the app received each command.
     public static func appendCommandLog(_ line: String, in directory: URL) {

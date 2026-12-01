@@ -7,6 +7,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-11-30
+### Added
+- **The Clip window**: open a single clip in its own floating window for reading or reference while you work. ([ADR 0071](decisions/0071-the-clip-window-shows-any-clips-details.md))
+- **Touch ID collection lock**: lock any collection on this Mac behind Touch ID or your account password. ([ADR 0081](decisions/0081-a-collection-can-be-locked-on-this-device.md))
+- **Three-zone Find bar and Ask**: search with a centered field, language, app, and date-range filter chips, and on-device Ask queries directly from Find.
+- **Make Snippet in place and QR actions**: convert any text clip into a reusable snippet in place, and act on QR codes and barcodes in images. ([ADR 0075](decisions/0075-a-clip-becomes-a-snippet-in-place.md))
+- **Strict content filtering**: require verified pictures in strict media mode, with unified strictness controls across devices.
+
+### Changed
+- **Jar mark and card polish**: updated the app icon to the Pesto jar mark, added the Pesto wordmark to the About window, and tuned card foot glows and picture placement across themes. ([ADR 0080](decisions/0080-a-picture-is-placed-by-its-shape-and-its-kind.md))
+- **Menu bar and card menus**: enlarged the menu bar mark, simplified card menus, and restored search arrow editing and app-chip exclusions.
+
+### Fixed
+- **Sync, memory, and performance**: fixed deletion tombstones for folded pictures, preserved media and wipe semantics during sync exchange, avoided retaining live clips in hover details, and prevented blank frames when switching collections.
+
 ## [1.8.0] - 2026-11-20
 ### Added
 - **Share and import collections**: export any collection as a `.pesto` file (with its pictures) from the shelf or Settings, and import it by opening the file or dropping it onto Pesto.

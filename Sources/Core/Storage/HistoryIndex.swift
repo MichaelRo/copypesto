@@ -74,6 +74,20 @@ public struct HistoryRow: Sendable {
     public let collectionOrder: Int?
     let tagsLowercased: [String]
     let languageLowercased: String?
+
+    func hasSameFilterScope(as other: HistoryRow) -> Bool {
+        typeRaw == other.typeRaw
+            && sourceBundleID == other.sourceBundleID
+            && isNSFW == other.isNSFW
+            && isSecret == other.isSecret
+            && isRemote == other.isRemote
+            && isPinned == other.isPinned
+            && isTemplate == other.isTemplate
+            && expiresAt == other.expiresAt
+            && collectionID == other.collectionID
+            && tagsLowercased == other.tagsLowercased
+    }
+
     /// The preview, title, note, tags and a link's page title and site name, each folded for case and accents and
     /// separated by `separator`.
     var haystack: [UInt8]
@@ -156,12 +170,27 @@ public struct HistoryIndex: Sendable {
     }
 
     /// Inserts a clip, or replaces the row it already has, at the place its timestamp gives it.
-    public mutating func apply(upserting items: [ClipboardItem]) {
+    @discardableResult
+    public mutating func apply(upserting items: [ClipboardItem]) -> Bool {
+        var filterScopeChanged = false
         for item in items {
             let row = HistoryRow(item, includingText: hasSearchText)
-            if let existing = rows.firstIndex(where: { $0.modelID == row.modelID }) { rows.remove(at: existing) }
+            if let existing = rows.firstIndex(where: { $0.modelID == row.modelID }) {
+                if rows[existing].timestamp == row.timestamp {
+                    if !rows[existing].hasSameFilterScope(as: row) {
+                        filterScopeChanged = true
+                    }
+                    rows[existing] = row
+                    continue
+                }
+                filterScopeChanged = true
+                rows.remove(at: existing)
+            } else {
+                filterScopeChanged = true
+            }
             rows.insert(row, at: insertionIndex(for: row.timestamp))
         }
+        return filterScopeChanged
     }
 
     public mutating func apply(removing identifiers: Set<PersistentIdentifier>) {
@@ -272,20 +301,25 @@ public struct HistorySaveChange: Sendable, Equatable {
     public let inserted: [PersistentIdentifier]
     public let updated: [PersistentIdentifier]
     public let deleted: [PersistentIdentifier]
+    public let touchesPinboard: Bool
 
     private static let clipEntity = String(describing: ClipboardItem.self)
+    private static let pinboardEntity = String(describing: Pinboard.self)
 
     public init?(userInfo: [AnyHashable: Any]?) {
         guard let userInfo,
               userInfo[ModelContext.NotificationKey.insertedIdentifiers.rawValue] != nil
               || userInfo[ModelContext.NotificationKey.updatedIdentifiers.rawValue] != nil
               || userInfo[ModelContext.NotificationKey.deletedIdentifiers.rawValue] != nil else { return nil }
-        func clips(_ key: ModelContext.NotificationKey) -> [PersistentIdentifier] {
-            (userInfo[key.rawValue] as? [PersistentIdentifier] ?? []).filter { $0.entityName == Self.clipEntity }
+        func ids(_ key: ModelContext.NotificationKey, entity: String) -> [PersistentIdentifier] {
+            (userInfo[key.rawValue] as? [PersistentIdentifier] ?? []).filter { $0.entityName == entity }
         }
-        inserted = clips(.insertedIdentifiers)
-        updated = clips(.updatedIdentifiers)
-        deleted = clips(.deletedIdentifiers)
+        inserted = ids(.insertedIdentifiers, entity: Self.clipEntity)
+        updated = ids(.updatedIdentifiers, entity: Self.clipEntity)
+        deleted = ids(.deletedIdentifiers, entity: Self.clipEntity)
+        touchesPinboard = !ids(.insertedIdentifiers, entity: Self.pinboardEntity).isEmpty
+            || !ids(.updatedIdentifiers, entity: Self.pinboardEntity).isEmpty
+            || !ids(.deletedIdentifiers, entity: Self.pinboardEntity).isEmpty
     }
 
     public var touchesNoClip: Bool {

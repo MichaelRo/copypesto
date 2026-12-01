@@ -29,6 +29,9 @@ final class AIResultPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = false
+        acceptsMouseMovedEvents = true
+        hidesOnDeactivate = false
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         isOpaque = false
         backgroundColor = .clear
@@ -51,7 +54,10 @@ final class AIResultPanel: NSPanel {
            let contentView,
            contentView.bounds.height > 80
         {
-            let point = contentView.convert(event.locationInWindow, from: nil)
+            let converted = contentView.convert(event.locationInWindow, from: nil)
+            let point = contentView.isFlipped
+                ? NSPoint(x: converted.x, y: contentView.bounds.height - converted.y)
+                : converted
             if point.y >= contentView.bounds.height - 44,
                !Self.isInCloseButtonZone(point, in: contentView),
                !(contentView.hitTest(event.locationInWindow) is NSControl)
@@ -250,6 +256,7 @@ private struct AIResultView: View {
                     }
                     .buttonStyle(.pestoCapsule(.secondary))
                     .animation(Motion.animation(.pestoQuick), value: copied)
+                    .accessibilityIdentifier(AccessibilityID.aiResultCopyButton)
                 }
                 Spacer()
                 Button("Done") { onClose() }
@@ -321,6 +328,7 @@ final class AIResultPanelController {
         )
         let width = AIResultLayout.panelWidth
         let hosting = SafeHostingView(pesto: view.frame(width: width))
+        hosting.allowsFirstMouse = true
         hosting.setAccessibilityLabel(String(localized: "AI answer"))
         // 340 wide; the height is what the content needs (a short answer no longer leaves an empty panel under it), up
         // to what the scroll area and its parts controls allow.

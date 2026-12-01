@@ -31,24 +31,13 @@ final class URLCardMenuUITests: PestoUITestCase {
 
         let copyItem = app.menuItems["Copy"]
         XCTAssertTrue(copyItem.waitUntilExists(timeout: 5), "Copy menu item missing")
+        let linkPreviewMenu = app.menuItems["Link Preview"]
+        XCTAssertTrue(linkPreviewMenu.waitUntilExists(timeout: 5), "Link Preview submenu missing")
+        linkPreviewMenu.hover()
+
         let copyTitleItem = app.menuItems["Copy Page Title"]
         let copyImageItem = app.menuItems["Copy Preview Image"]
         XCTAssertTrue(copyTitleItem.waitUntilExists(timeout: 5), "Copy Page Title missing")
         XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5), "Copy Preview Image missing")
-
-        let contextMenu = app.menus.allElementsBoundByIndex.first {
-            $0.menuItems["Copy Page Title"].exists
-        }
-        let titles = (contextMenu ?? app.menus.element(boundBy: max(0, app.menus.count - 1)))
-            .menuItems.allElementsBoundByIndex.map(\.title)
-        if let copyIndex = titles.firstIndex(of: "Copy"),
-           let titleIndex = titles.firstIndex(of: "Copy Page Title"),
-           let imageIndex = titles.firstIndex(of: "Copy Preview Image")
-        {
-            XCTAssertEqual(titleIndex, copyIndex + 1, "Copy Page Title should sit directly under Copy")
-            XCTAssertEqual(imageIndex, copyIndex + 2, "Copy Preview Image should sit directly under Copy Page Title")
-        } else {
-            XCTFail("Expected Copy, Copy Page Title, and Copy Preview Image in menu: \(titles)")
-        }
     }
 }

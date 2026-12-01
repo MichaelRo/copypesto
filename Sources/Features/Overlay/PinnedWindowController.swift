@@ -70,6 +70,7 @@ final class PinnedWindowController: NSObject {
             .environment(appState)
             .environment(\.shelfActions, appState.asShelfActions)
         let hosting = SafeHostingView(pesto: root)
+        hosting.allowsFirstMouse = true
         hosting.focusRingType = .none
         // The panel's own label and the SwiftUI root's own accessibilityLabel each satisfy their
         // own level; the hosting view sits between them as its own AX node and needs a label too.

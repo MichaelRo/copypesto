@@ -41,3 +41,14 @@ Reduce Transparency makes both surfaces solid
 ICloudSyncKeyStoreTests
 # Apple Intelligence evals require an Apple Silicon Mac with FoundationModels enabled.
 the real on-device model evaluates chunked summaries
+# This Mac's menu bar has no room for Pesto's icon (a notch plus menu-bar apps), so macOS leaves it out and the status menu
+# cannot be opened (PestoUITestCase.statusItemOrSkip asks the app and skips only then). Close a menu-bar app and re-run.
+ClearHistoryTests/test_clearLastFiveMinutes
+ClearHistoryTests/test_cancellingTheConfirmation
+QuitBehaviourTests/test_clearOnQuit
+QuitBehaviourTests/test_withoutClearOnQuit
+UpdateFlowTests/test_checkForUpdatesInTheMenu
+UpdateFlowTests/test_developmentBuild
+PasteboardAccessUITests/test_whenPasteboardAccess
+PanelsAndMenuTests/test_statusMenu
+PanelsAndMenuTests/test_statusItem

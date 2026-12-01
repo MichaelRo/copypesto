@@ -36,6 +36,17 @@ def is_allowed(name, allowed):
     return any(pattern in name for pattern in allowed)
 
 
+MENU_BAR_SKIPS = (
+    "ClearHistoryTests", "QuitBehaviourTests", "UpdateFlowTests/test_checkForUpdatesInTheMenu",
+    "UpdateFlowTests/test_developmentBuild", "PasteboardAccessUITests", "PanelsAndMenuTests/test_statusMenu",
+    "PanelsAndMenuTests/test_statusItem",
+)
+
+
+def is_menu_bar_skip(name):
+    return any(pattern in name for pattern in MENU_BAR_SKIPS)
+
+
 def judge_core(log, allowed=None):
     allowed = allowed_skips() if allowed is None else allowed
     text = re.sub(r"\x1b\[[0-9;]*m", "", log)
@@ -93,6 +104,9 @@ def judge_hosted(tree, includes_ui=True, includes_snapshots=False, allowed=None)
         )
     problems += [f"unexpected skip: {name}" for name in skipped if not is_allowed(name, allowed)]
     summary = f"hosted={passed['PestoTests']} ui={passed['PestoUITests']} skipped={len(skipped)}"
+    crowded = [name for name in skipped if is_menu_bar_skip(name)]
+    if crowded:
+        summary += f" (menu bar too full for Pesto's icon: {len(crowded)} status-menu tests skipped; close a menu-bar app and re-run)"
     if includes_snapshots:
         summary += f" snapshots={passed['PestoSnapshotTests']}"
     return summary, problems

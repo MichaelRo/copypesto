@@ -20,6 +20,8 @@ public protocol PredicateEvaluatable {
     var detectedLanguage: String? { get }
     var sensitivityRaw: String? { get }
     var tags: [String] { get }
+    /// The clip's color mark (ADR 0089).
+    var mark: ClipMark? { get }
     var timestamp: Date { get }
     var mimeType: String? { get }
 }
@@ -31,5 +33,9 @@ public extension PredicateEvaluatable {
 
     var isRemote: Bool {
         false
+    }
+
+    var mark: ClipMark? {
+        nil
     }
 }

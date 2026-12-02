@@ -60,7 +60,7 @@ page in the browser.
 | Text | 48 characters or fewer on one line: Core's 24 or 18 pt semibold. Longer: callout, whole lines only. |
 | Code | Footnote monospaced. |
 | Link | Host semibold on one line (Core's size, shrinks to 0.7), path in caption and secondary; its stored preview picture fills the card instead when there is one. |
-| Picture, GIF | Fills the card when its shape is near the card's (0.8 to 1.35 on a 10:9 card, a GIF 0.55 to 1.85; a screen capture only when that crops a tenth or less), a very tall one (a receipt) from its top; otherwise shown whole over a blurred, darkened still copy, from the top to 18 pt above the foot for a tall one, just above the facts for a wide one, at most twice its size for a small one (ADR 0041, ADR 0080). Facts on pills; a GIF pill. A GIF plays while its card is on screen and not covered, from frames decoded off the main thread within a memory budget (`GIFFrames`); under Reduce Motion it shows its first frame. |
+| Picture, GIF | Fills the card when its shape is near the card's (0.8 to 1.35 on a 10:9 card, a GIF 0.55 to 1.85; a screen capture only when that crops a tenth or less), a very tall one (a receipt) from its top; otherwise shown whole over a blurred, darkened still copy (a transparent picture always shown whole, on the card's own ground, ADR 0088), from the top to 18 pt above the foot for a tall one, just above the facts for a wide one, at most twice its size for a small one (ADR 0041, ADR 0080). A screenshot is told by its source app or by the mark in its own file. Facts on pills; a GIF pill. A GIF plays while its card is on screen and not covered, from frames decoded off the main thread within a memory budget (`GIFFrames`); under Reduce Motion it shows its first frame. |
 | Color | The card is the color; the text and facts in black or white by Core's `CardInk`. |
 | File | Document symbol, name and folder. |
 | Secret | The mask, a lock, the category at the foot, an eye that asks for Face ID (`SecretReveal`); after Show, the start of the text and Hide. |
@@ -77,7 +77,7 @@ the accent's full strength).
 **The foot line** (`CardFootLine`, on Core's `CardMetaLine`): the app's name, or "Another device", or for a clip made on
 this device the device's symbol and how it came in (Pasted, Note, Shared, Dropped, Shortcut; ADR 0049), or the device's
 name for one made before that was kept; a synced clip without a name shows only its age; a title the person gave
-leads. Then the age, then the collection and pin marks. No ⌘ numbers, no size.
+leads. Then the age, then the color mark's dot (a shape under Differentiate Without Color), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
 
 ## What a person does
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
@@ -85,7 +85,7 @@ leads. Then the age, then the collection and pin marks. No ⌘ numbers, no size.
   a copy. Return copies the focused card.
 - **Long press**: a large preview and Copy, Copy As (the Mac's text transforms for text, code and links; a color's
   formats), Copy Recognized Text and Save to Photos (a picture; add-only Photos permission), Edit Details, Share, Pin or
-  Unpin, Add to Collection, Make Snippet… (a plain text clip, opens the editor, ADR 0075), Show (a hidden secret), Delete (last, destructive, Undo
+  Unpin, Add to Collection, Mark (six colors and Remove Mark, ADR 0089), Make Snippet… (a plain text clip, opens the editor, ADR 0075), Show (a hidden secret), Delete (last, destructive, Undo
   offered). A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
   button for `{{clipboard}}` (never a silent read); selection and app name stay empty on iOS. The same copy actions are
   in the detail's More menu. SwiftUI gives a grid no "tap the preview" hook, so Edit Details is

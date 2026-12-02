@@ -53,28 +53,54 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         self.init(imageSource: source)
     }
 
-    /// The 8×8 hash and the fingerprint of one picture. Each is a pass over the whole file, so the two run side by side
-    /// and a copy waits for the slower one. An interlaced PNG runs them in turn, because two at once hold its pixels
-    /// twice. The caller is blocked, and no thread of Swift's pool is needed (ADR 0077).
-    static func withCoarseHash(imageData: Data) -> (hash: String?, fingerprint: PictureFingerprint?) {
+    /// The 8×8 hash, the fingerprint and the signals (ADR 0088) of one picture. Each is a pass over the whole file, so
+    /// they run side by side and a copy waits for the slowest. An interlaced PNG runs them in turn, because passes at
+    /// once hold its pixels several times. The caller is blocked, and no thread of Swift's pool is needed (ADR 0077).
+    struct Readings {
+        var hash: String?
+        var fingerprint: PictureFingerprint?
+        var signals: PictureSignals?
+
+        var describesPicture: Bool {
+            fingerprint != nil || signals != nil
+        }
+
+        func store(in metadata: inout ItemMetadata) {
+            metadata.pictureFingerprint = fingerprint
+            metadata.pictureSignals = signals
+        }
+    }
+
+    static func withCoarseHash(imageData: Data, readingSignals: Bool = true) -> Readings {
         let properties = uncachedSource(imageData).flatMap {
             CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any]
         }
         guard interlaceType(of: properties) == 0 else {
-            return (PerceptualHasher.hash(imageData: imageData), PictureFingerprint(imageData: imageData))
+            return Readings(
+                hash: PerceptualHasher.hash(imageData: imageData),
+                fingerprint: PictureFingerprint(imageData: imageData),
+                signals: readingSignals ? PictureSignalReader.read(imageData: imageData) : nil
+            )
         }
         let hash = Mutex<String?>(nil)
         let fingerprint = Mutex<PictureFingerprint?>(nil)
-        DispatchQueue.concurrentPerform(iterations: 2) { pass in
-            if pass == 0 {
+        let signals = Mutex<PictureSignals?>(nil)
+        DispatchQueue.concurrentPerform(iterations: readingSignals ? 3 : 2) { pass in
+            switch pass {
+            case 0:
                 let value = PerceptualHasher.hash(imageData: imageData)
                 hash.withLock { $0 = value }
-            } else {
+            case 1:
                 let value = PictureFingerprint(imageData: imageData)
                 fingerprint.withLock { $0 = value }
+            default:
+                let value = PictureSignalReader.read(imageData: imageData)
+                signals.withLock { $0 = value }
             }
         }
-        return (hash.withLock { $0 }, fingerprint.withLock { $0 })
+        return Readings(
+            hash: hash.withLock { $0 }, fingerprint: fingerprint.withLock { $0 }, signals: signals.withLock { $0 }
+        )
     }
 
     private static func uncachedSource(_ data: Data) -> CGImageSource? {

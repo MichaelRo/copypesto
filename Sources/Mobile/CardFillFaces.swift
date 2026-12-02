@@ -4,13 +4,14 @@ import SwiftUI
 import UIKit
 
 /// A picture fills its card edge to edge when its shape is near the card's (a very tall one from its top); otherwise it
-/// is
-/// shown whole over a blurred, darkened still copy of itself, placed by `PictureFrame` (ADR 0041, ADR 0080). The line
-/// of facts sits on pills, never on a scrim.
+/// is shown whole over a blurred, darkened still copy of itself, or the card's own ground when it is transparent,
+/// placed
+/// by `PictureFrame` (ADR 0041, ADR 0080, ADR 0088). The line of facts sits on pills, never on a scrim.
 struct PictureCardFace<Foot: View>: View {
     let image: UIImage?
     let fit: PictureFit
     var pixelSize: CGSize?
+    var backdrop = PictureBackdrop.blurredCopy
     var animation: GIFFrames.Animation?
     var title: String?
     var subtitle: String?
@@ -67,13 +68,18 @@ struct PictureCardFace<Foot: View>: View {
                 let band: CGFloat = title == nil && subtitle == nil ? 30 : 54
                 let pixels = pixelSize
                 ZStack {
-                    Color.clear
-                        .overlay { Image(uiImage: image).resizable().scaledToFill() }
-                        .clipped()
-                        .contentShape(.rect)
-                        .blur(radius: 14, opaque: true)
-                        .overlay(Color.black.opacity(0.35))
-                        .drawingGroup(opaque: true)
+                    switch backdrop {
+                    case .blurredCopy:
+                        Color.clear
+                            .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                            .clipped()
+                            .contentShape(.rect)
+                            .blur(radius: 14, opaque: true)
+                            .overlay(Color.black.opacity(0.35))
+                            .drawingGroup(opaque: true)
+                    case .cardGround:
+                        surface.contentShape(.rect)
+                    }
                     let placement = PictureFrameLayout { size in
                         PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band, pixelSize: pixels)
                     }

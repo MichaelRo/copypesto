@@ -8,6 +8,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     public var userNote: String?
     public var tags: [String] = []
     public var customSymbolName: String?
+    /// The color the person marked the clip with (ADR 0089). Synced and backed up.
+    public var mark: ClipMark?
     public var collectionOrder: Int?
     public var ogTitle: String?
     public var ogSiteName: String?
@@ -26,22 +28,27 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// What rules a lookalike picture out without decoding it (ADR 0077). Derived from this device's decoder: never
     /// synced or backed up.
     public var pictureFingerprint: PictureFingerprint?
+    /// Whether the picture is a screen capture or a photo, and whether it has real transparency (ADR 0088). Read from
+    /// the stored bytes on this device: never synced or backed up, since sync and a restore copy the picture again.
+    public var pictureSignals: PictureSignals?
     /// Other devices' clip IDs folded into this clip during sync (exact-hash twins or perceptual lookalikes). Never
     /// synced or backed up; used so deleting this clip tombstones its folded peer IDs too.
     public var foldedSyncIDs: [UUID]?
 
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
-        customSymbolName: String? = nil, collectionOrder: Int? = nil, ogTitle: String? = nil,
+        customSymbolName: String? = nil, mark: ClipMark? = nil, collectionOrder: Int? = nil, ogTitle: String? = nil,
         ogSiteName: String? = nil, linkPreviewFetched: Bool? = nil, fieldMemory: [String: String]? = nil,
         signature: [UInt32]? = nil,
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
-        pictureFingerprint: PictureFingerprint? = nil, foldedSyncIDs: [UUID]? = nil
+        pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
+        foldedSyncIDs: [UUID]? = nil
     ) {
         self.customTitle = customTitle
         self.userNote = userNote
         self.tags = tags
         self.customSymbolName = customSymbolName
+        self.mark = mark
         self.collectionOrder = collectionOrder
         self.ogTitle = ogTitle
         self.ogSiteName = ogSiteName
@@ -52,14 +59,16 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.copiedAt = copiedAt
         self.captureMethod = captureMethod
         self.pictureFingerprint = pictureFingerprint
+        self.pictureSignals = pictureSignals
         self.foldedSyncIDs = foldedSyncIDs
     }
 
     public var isEmpty: Bool {
-        customTitle == nil && userNote == nil && tags.isEmpty && customSymbolName == nil
+        customTitle == nil && userNote == nil && tags.isEmpty && customSymbolName == nil && mark == nil
             && collectionOrder == nil && ogTitle == nil && ogSiteName == nil && linkPreviewFetched != true
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
             && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil
+            && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty
     }
 

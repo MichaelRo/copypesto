@@ -240,6 +240,7 @@ extension GridView {
             }
         )
         actions.copyAsFile = { copyAsFile($0) }
+        actions.setMark = { setMark($1, forCard: $0.id) }
         actions.showDetails = { showDetails(of: $0) }
         if copyOnly {
             actions.paste = nil

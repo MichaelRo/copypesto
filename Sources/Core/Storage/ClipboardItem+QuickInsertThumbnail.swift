@@ -6,9 +6,10 @@ public extension ClipboardItem {
     func quickInsertThumbnailData() -> Data? {
         guard type == .image else { return nil }
         return blob?.decryptedData().flatMap {
-            ImageDownsampler.thumbnailJPEG(
+            ImageDownsampler.snapshotThumbnail(
                 from: $0, maxPixel: QuickInsertPolicy.thumbnailMaxPixel,
-                maxBytes: QuickInsertPolicy.maxThumbnailBytes
+                maxBytes: QuickInsertPolicy.maxThumbnailBytes,
+                keepsTransparency: metadata.pictureSignals?.hasTransparency == true
             )
         }
     }

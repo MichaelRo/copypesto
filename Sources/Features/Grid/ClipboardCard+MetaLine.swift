@@ -57,13 +57,20 @@ extension ClipboardCard {
                 metaRow(text: texts.last, namesCollection: false, style: style)
                 // A GIF says what it is by moving; the age is worth more than its label on a narrow card.
                 metaRow(text: texts.last, namesCollection: false, style: style.withoutGIFLabel)
-                metaRow(text: nil, namesCollection: false, style: style)
+                // The tab still says the color; a shape (Differentiate Without Color) never gives way (ADR 0089).
+                if markDisplay?.givesWayWhenNarrow == true {
+                    metaRow(text: texts.last, namesCollection: false, style: style.withoutGIFLabel, showsMark: false)
+                }
+                metaRow(text: nil, namesCollection: false, style: style, showsMark: markDisplay?.usesShape == true)
             }
         }
         .environment(\.colorScheme, style.over?.scheme ?? colorScheme)
     }
 
-    private func metaRow(text: String?, namesCollection: Bool, style: MetaLineStyle) -> some View {
+    private func metaRow(
+        text: String?, namesCollection: Bool, style: MetaLineStyle, showsMark: Bool = true
+    )
+    -> some View {
         HStack(alignment: .center, spacing: 6) {
             if let number = shortcutNumber {
                 if let over = style.over {
@@ -74,6 +81,10 @@ extension ClipboardCard {
             }
             sourceLabel(text: text, style: style)
             Spacer(minLength: 4)
+            if showsMark, let markDisplay {
+                CardMarkDot(display: markDisplay, ring: markRing(style))
+                    .metaGround(style, surface: surface)
+            }
             if style.showsGIF, let over = style.over {
                 ContentFirstPill(text: "GIF", ink: over.ink, onPicture: style.onPicture)
             }
@@ -134,6 +145,12 @@ extension ClipboardCard {
         CardMetaLine.showsPin(
             isPinned: item.isPinned, isSnippet: item.isTemplate, hasShortcut: item.pinnedHotkeyIndex != nil
         )
+    }
+
+    /// The ground a mark's dot is ringed in: the card's own, or on a color the fill's ink.
+    private func markRing(_ style: MetaLineStyle) -> Color {
+        guard let over = style.over, !style.onPicture else { return surface }
+        return over.ink
     }
 
     private var hasStateMarks: Bool {

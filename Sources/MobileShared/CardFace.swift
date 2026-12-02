@@ -23,6 +23,7 @@ enum CardFace: Equatable {
         var pictureAspect: Double?
         var isAnimated = false
         var isScreenCapture = false
+        var hasTransparency = false
         var pixelSize: CGSize?
         var cardSize: CGSize?
         var hasLinkPicture = false
@@ -40,7 +41,7 @@ enum CardFace: Equatable {
             picture: input.pictureAspect.map {
                 .init(
                     aspectRatio: $0, isAnimated: input.isAnimated, isScreenCapture: input.isScreenCapture,
-                    pixelSize: input.pixelSize, cardSize: input.cardSize
+                    hasTransparency: input.hasTransparency, pixelSize: input.pixelSize, cardSize: input.cardSize
                 )
             },
             linkPictureShown: input.hasLinkPicture,

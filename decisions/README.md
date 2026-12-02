@@ -97,6 +97,8 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0086](0086-macos-strict-content-filtering.md) | Strict on Mac combines verified admission with hiding previously flagged clips |
 | [0087](0087-split-to-stack-and-advance-key.md) | One clip split into a stack, and a key pressed after each clip |
 | [0090](0090-learned-sensitivity-rules.md) | Pesto learns from a person's sensitivity choices, on this device only |
+| [0088](0088-a-picture-says-what-it-is.md) | A picture says whether it is a screenshot, and whether it is transparent |
+| [0089](0089-a-clip-can-carry-a-color-mark.md) | A clip can carry a color mark |
 
 ## Template
 

@@ -16,6 +16,7 @@ public enum CardMenuItem: CaseIterable, Sendable {
     case openLink
     case showInFinder
     case moveToCollection
+    case mark
     case pin
     case rename
     case note

@@ -298,6 +298,10 @@ extension ClipboardCard {
             }
         }
 
+        if offers(.mark), let setMark = actions.setMark {
+            markMenu(setMark)
+        }
+
         if let showDetails = actions.showDetails {
             Button {
                 showDetails(item)

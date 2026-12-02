@@ -35,6 +35,10 @@ public extension PredicateRule {
         /// Derived content shape: gif | image | link | code | json | curl | text | color | file.
         /// Computed at filter time — no new stored column.
         case contentShape
+        /// The clip's color mark by its stored name (ADR 0089).
+        case mark
+        /// Whether the clip has any mark, one a later version added included.
+        case isMarked
     }
 
     enum Operator: String, Codable, Sendable, CaseIterable {
@@ -93,7 +97,7 @@ public enum PredicateValidator {
 
     public static func allowedOperators(for field: PredicateRule.Field) -> Set<PredicateRule.Operator> {
         switch field {
-        case .type, .sourceBundleID, .sensitivity, .detectedLanguage, .contentShape:
+        case .type, .sourceBundleID, .sensitivity, .detectedLanguage, .contentShape, .mark:
             [.equals, .notEquals]
         case .sourceAppName, .previewText:
             [.equals, .notEquals, .contains, .beginsWith, .endsWith]
@@ -101,7 +105,7 @@ public enum PredicateValidator {
             [.contains, .equals, .notEquals]
         case .timestamp:
             [.olderThanSeconds, .newerThanSeconds]
-        case .isPinned, .isRemote:
+        case .isPinned, .isRemote, .isMarked:
             [.isTrue, .isFalse]
         }
     }

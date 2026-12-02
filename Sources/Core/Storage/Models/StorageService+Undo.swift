@@ -336,13 +336,14 @@ extension StorageService {
     }
 
     private func writeMetadata(_ state: ClipFieldState, fields: Set<ClipField>, to item: ClipboardItem) {
-        guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order]) else { return }
+        guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order, .mark]) else { return }
         item.updateMetadata { metadata in
             if fields.contains(.title) { metadata.customTitle = state.customTitle }
             if fields.contains(.note) { metadata.userNote = state.userNote }
             if fields.contains(.tags) { metadata.tags = state.tags }
             if fields.contains(.icon) { metadata.customSymbolName = state.customSymbolName }
             if fields.contains(.order) { metadata.collectionOrder = state.collectionOrder }
+            if fields.contains(.mark) { metadata.mark = state.mark }
         }
     }
 

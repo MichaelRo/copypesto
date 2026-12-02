@@ -157,7 +157,7 @@ extension StorageService {
                 expiresAt: item.expiresAt, isNSFW: item.isNSFW, pasteCount: item.pasteCount,
                 sensitivityRaw: item.sensitivityRaw, isRemote: item.isRemote,
                 shortcutLastUsedAt: item.shortcutLastUsedAt,
-                collectionOrder: item.collectionOrder, copiedAt: item.metadata.copiedAt
+                collectionOrder: item.collectionOrder, copiedAt: item.metadata.copiedAt, mark: item.mark
             ),
             payload: payload
         )
@@ -336,6 +336,7 @@ extension StorageService {
         item.customTitle = meta.customTitle
         item.userNote = meta.userNote
         item.tags = meta.tags
+        item.mark = meta.mark
         item.isPinned = meta.isPinned
         item.expiresAt = meta.expiresAt
         item.pasteCount = meta.pasteCount

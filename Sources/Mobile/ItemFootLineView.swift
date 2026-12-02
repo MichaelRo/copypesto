@@ -14,6 +14,9 @@ struct ItemFootLineView: View {
     @Environment(\.cardClock) private var clock
     @Environment(\.peerDeviceNames) private var peerDeviceNames
     @Environment(\.sourceAppCatalog) private var sourceApps
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         CardFootLineView(
@@ -27,7 +30,12 @@ struct ItemFootLineView: View {
             ink: ink,
             showsGIF: showsGIF,
             trailingMark: trailingMark,
-            appIcon: item.isRemote ? nil : sourceApps?.entry(for: item.sourceBundleID).flatMap(Self.icon)
+            appIcon: item.isRemote ? nil : sourceApps?.entry(for: item.sourceBundleID).flatMap(Self.icon),
+            mark: CardMarkDisplay(
+                mark: item.mark,
+                differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
+                increaseContrast: contrast == .increased
+            )
         )
     }
 }

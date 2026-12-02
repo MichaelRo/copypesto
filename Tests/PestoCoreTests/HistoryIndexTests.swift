@@ -181,6 +181,20 @@ struct HistoryIndexTests {
         #expect(index.matching(HistoryCriteria()) == [first.id, second.id])
     }
 
+    @Test("a clip marked or unmarked changes what a smart collection holds, so the shelf filters again")
+    func whenMarkChanges_thenFilterScopeChanges() throws {
+        let fixture = try Fixture()
+        let item = try fixture.add("note", at: 1)
+        var index = try HistoryIndex(items: fixture.items())
+
+        item.mark = .red
+        let afterMarking = index.apply(upserting: [item])
+        let afterNothing = index.apply(upserting: [item])
+
+        #expect(afterMarking)
+        #expect(!afterNothing)
+    }
+
     @Test("dropping the text keeps the rows but nothing searchable, and a rebuild brings it back")
     func whenTextDropped_thenNoPlaintextRemains() throws {
         let fixture = try Fixture()

@@ -85,6 +85,8 @@ struct CardActions: Equatable {
     var openURL: (@MainActor (URL) -> Void)?
     /// Moves a clip to a collection; `nil` takes it out of all of them.
     var moveToCollection: (@MainActor (ClipboardItem, UUID?) -> Void)?
+    /// Marks a clip, or the selection it is part of, with a color; `nil` removes the mark (ADR 0089).
+    var setMark: (@MainActor (ClipboardItem, ClipMark?) -> Void)?
     /// Asks to delete. The shelf shows the confirmation, so every path to a delete shares one alert.
     var delete: (@MainActor (ClipboardItem) -> Void)?
     /// A hidden clip was shown or hidden again, so the keyboard and the card agree.

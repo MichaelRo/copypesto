@@ -60,10 +60,11 @@ extension ClipboardCard {
         }
         var picture: CardTreatmentInput.Picture?
         if item.type == .image, let shown = shownThumbnail, let aspect = pictureAspect(shown.image) {
+            let signals = item.metadata.pictureSignals
             picture = .init(
                 aspectRatio: aspect, isAnimated: shown.isAnimated,
-                isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: item.sourceBundleID),
-                pixelSize: item.pixelSize, cardSize: cardDimensions
+                isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: item.sourceBundleID, signals: signals),
+                hasTransparency: signals?.hasTransparency == true, pixelSize: item.pixelSize, cardSize: cardDimensions
             )
         }
         return CardTreatment.decide(CardTreatmentInput(
@@ -84,7 +85,10 @@ extension ClipboardCard {
         let over = pictureOverlay
         return ZStack(alignment: .top) {
             surface
-            if fit == .fit, let shown = shownThumbnail {
+            if fit == .fit, let shown = shownThumbnail,
+               PictureBackdrop.decide(hasTransparency: item.metadata.pictureSignals?.hasTransparency == true)
+               == .blurredCopy
+            {
                 pictureBackdrop(shown.image)
             }
             pictureLayer(fit: fit)

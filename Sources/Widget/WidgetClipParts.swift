@@ -46,10 +46,12 @@ struct WidgetFootLine: View {
 }
 
 /// A picture as its card draws it: filling the tile when its shape is near a card's (ADR 0041), otherwise whole over a
-/// blurred, darkened copy of itself; the picture symbol when the snapshot has no thumbnail.
+/// blurred, darkened copy of itself, or over the tile's own ground when it is transparent (ADR 0088); the picture
+/// symbol when the snapshot has no thumbnail.
 struct WidgetPicture: View {
     let data: Data?
     var sourceBundleID: String?
+    var signals: PictureSignals?
 
     /// The foot line's height in a tile, which a wide picture shown whole clears (ADR 0080).
     private nonisolated static let footerBand: CGFloat = 28
@@ -57,8 +59,11 @@ struct WidgetPicture: View {
     var body: some View {
         if let data, let image = PlatformImage(data: data) {
             let aspect = image.size.height > 0 ? Double(image.size.width / image.size.height) : 1
+            let isTransparent = signals?.hasTransparency == true
             let fit = PictureFit.decide(
-                aspectRatio: aspect, isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: sourceBundleID)
+                aspectRatio: aspect,
+                isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: sourceBundleID, signals: signals),
+                isTransparent: isTransparent
             )
             if fit.fills {
                 Color.clear
@@ -68,8 +73,7 @@ struct WidgetPicture: View {
                     .clipped()
                     .contentShape(.rect)
             } else {
-                Color.black
-                    .overlay { Self.image(image).resizable().scaledToFill().blur(radius: 14).opacity(0.7) }
+                backdrop(image, isTransparent: isTransparent)
                     .overlay {
                         let placement = PictureFrameLayout { size in
                             PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: Self.footerBand)
@@ -91,6 +95,17 @@ struct WidgetPicture: View {
 }
 
 extension WidgetPicture {
+    @ViewBuilder
+    private func backdrop(_ image: PlatformImage, isTransparent: Bool) -> some View {
+        switch PictureBackdrop.decide(hasTransparency: isTransparent) {
+        case .blurredCopy:
+            Color.black
+                .overlay { Self.image(image).resizable().scaledToFill().blur(radius: 14).opacity(0.7) }
+        case .cardGround:
+            Color.clear
+        }
+    }
+
     static func image(_ image: PlatformImage) -> Image {
         #if os(macOS)
         Image(nsImage: image)

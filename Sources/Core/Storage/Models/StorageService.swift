@@ -192,8 +192,7 @@ public actor StorageService: ModelActor {
         stages.next("perceptualHash")
         var pixelWidth: Int?
         var pixelHeight: Int?
-        var perceptualHash: String?
-        var fingerprint: PictureFingerprint?
+        var readings = PictureFingerprint.Readings()
         if clipType == .image,
            let source = CGImageSourceCreateWithData(
                capture.payload as CFData,
@@ -206,11 +205,12 @@ public actor StorageService: ModelActor {
                 pixelWidth = props[kCGImagePropertyPixelWidth] as? Int
                 pixelHeight = props[kCGImagePropertyPixelHeight] as? Int
             }
-            (perceptualHash, fingerprint) = PictureFingerprint.withCoarseHash(imageData: capture.payload)
+            readings = PictureFingerprint.withCoarseHash(imageData: capture.payload)
         }
+        let perceptualHash = readings.hash
         if let pHash = perceptualHash,
            let similar = perceptualDuplicate(
-               of: pHash, payload: capture.payload, fingerprint: fingerprint,
+               of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight
            )
         {
@@ -355,7 +355,7 @@ public actor StorageService: ModelActor {
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
         item.takeOrigin(of: capture)
-        if let fingerprint { item.updateMetadata { $0.pictureFingerprint = fingerprint } }
+        if readings.describesPicture { item.updateMetadata(readings.store) }
         if capture.isConcealed {
             item.expiresAt = Self.concealedExpiry(timestamp: capture.timestamp, allowanceEnd: capture.concealedUntil)
         }

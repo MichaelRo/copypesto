@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -36,6 +35,39 @@ const sets = [
   },
 ];
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function readPngInfo(filePath) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    throw new Error(`Invalid PNG signature: ${filePath}`);
+  }
+  const ihdrLength = buf.readUInt32BE(8);
+  const ihdrType = buf.subarray(12, 16).toString("ascii");
+  if (ihdrType !== "IHDR" || ihdrLength < 13) {
+    throw new Error(`Missing IHDR chunk in PNG: ${filePath}`);
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  const colorType = buf[25];
+  let hasTrns = false;
+  let offset = 8;
+  while (offset + 12 <= buf.length) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.subarray(offset + 4, offset + 8).toString("ascii");
+    if (offset + 12 + length > buf.length) {
+      throw new Error(`Truncated PNG chunk '${type}' in ${filePath}`);
+    }
+    if (type === "tRNS") {
+      hasTrns = true;
+      break;
+    }
+    if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  return { width, height, hasAlpha: colorType === 4 || colorType === 6 || hasTrns };
+}
+
 function collectValidatedFiles() {
   const plan = [];
   for (const set of sets) {
@@ -51,15 +83,11 @@ function collectValidatedFiles() {
       throw new Error(`No PNG screenshots found in ${set.dir}`);
     }
     for (const file of files) {
-      const sips = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", file], {
-        encoding: "utf8",
-      });
-      if (
-        !sips.includes(`pixelWidth: ${set.width}`) ||
-        !sips.includes(`pixelHeight: ${set.height}`) ||
-        !sips.includes("hasAlpha: no")
-      ) {
-        throw new Error(`Invalid screenshot ${file} (expected ${set.width}x${set.height}, hasAlpha: no):\n${sips}`);
+      const info = readPngInfo(file);
+      if (info.width !== set.width || info.height !== set.height || info.hasAlpha) {
+        throw new Error(
+          `Invalid screenshot ${file} (expected ${set.width}x${set.height}, hasAlpha: false; got ${info.width}x${info.height}, hasAlpha: ${info.hasAlpha})`
+        );
       }
     }
     plan.push({ ...set, files });
@@ -128,12 +156,23 @@ const versions = await ascFetch(
   token,
   `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=20`
 );
-const editableStates = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "WAITING_FOR_REVIEW"]);
-const version = versions.data?.find((v) =>
-  targetVersion ? v.attributes.versionString === targetVersion : editableStates.has(v.attributes.appStoreState)
-);
-if (!version) {
-  throw new Error(`No matching editable iOS App Store version found (target='${targetVersion || "auto"}')`);
+const editableStates = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"]);
+let version;
+if (targetVersion) {
+  const matched = versions.data?.find((v) => v.attributes.versionString === targetVersion);
+  if (!matched) {
+    throw new Error(`iOS App Store version '${targetVersion}' not found`);
+  }
+  if (!editableStates.has(matched.attributes.appStoreState)) {
+    throw new Error(`iOS App Store version ${targetVersion} is in non-editable state ${matched.attributes.appStoreState}`);
+  }
+  version = matched;
+} else {
+  version = versions.data?.find((v) => editableStates.has(v.attributes.appStoreState));
+  if (!version) {
+    const states = (versions.data || []).map((v) => `${v.attributes.versionString}:${v.attributes.appStoreState}`).join(", ");
+    throw new Error(`No editable iOS App Store version found (available: ${states || "none"})`);
+  }
 }
 console.log(`Using iOS version ${version.attributes.versionString} (${version.attributes.appStoreState})`);
 

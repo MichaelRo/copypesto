@@ -106,6 +106,12 @@ on the card (or right-click it and choose *Show*): after Touch ID or your passwo
 for 1, 5, 15 or 60 minutes, as you choose in Settings → Privacy) the text shows until you choose *Hide*, close the shelf, lock the history or cover the clips. Pasting a
 clip always pastes the real text.
 
+A **picture** gets the same cover when the text Pesto reads in it holds a secret, such as a photo of a card or a
+screenshot of a key. The card shows a lock, a *Picture* label, the dots and a badge such as *Card*, and no thumbnail is
+drawn. *Show* asks for Touch ID or your password like a text does, then draws the picture in place until you choose
+*Hide*. A picture also stays covered while Pesto is still reading its text, even with the content filter set to Show, so a
+photo of a card is never drawn first.
+
 **Your own call.** Right-click a text clip and choose **Treat as Secret** to hide one Pesto missed: its whole preview
 becomes dots. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key, after Touch ID
 or your password. It works only for what Pesto guessed from the text's shape (`password:` lines, `name = secret`

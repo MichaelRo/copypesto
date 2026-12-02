@@ -29,6 +29,8 @@ func post(dx: Int32) {
 let sweeps = Int(CommandLine.arguments.dropFirst().first ?? "6") ?? 6
 Thread.sleep(forTimeInterval: 1.0)
 for sweep in 0..<sweeps {
+    // On the app's perf-timeline clock, so `scroll_cadence.py --input` can tell a late input from a late frame.
+    print("sweep \(sweep) \(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))")
     let direction: Int32 = sweep % 2 == 0 ? -1 : 1
     for step in 0..<90 {
         let speed = Int32(40 + 30 * sin(Double(step) / 90 * .pi))
@@ -42,4 +44,5 @@ for sweep in 0..<sweeps {
     Thread.sleep(forTimeInterval: 0.4)
 }
 
+print("end \(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))")
 print("DONE")

@@ -23,16 +23,26 @@ for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
 [ -f "$W/ready.json" ] || { echo "the app never became ready" >&2; exit 1; }
 printf showOverlay > "$W/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
 sleep 6
-# xctrace has hung the second pass with nothing to stop it, so recording and exporting each run under a deadline.
-"$HERE/run-with-deadline.sh" "${PROFILE_RECORD_DEADLINE:-120}" xcrun xctrace record --template 'Animation Hitches' --attach "$PID" \
-  --time-limit 40s --output "$OUT/$LABEL.trace" --no-prompt < /dev/null > "$OUT/$LABEL.xctrace.log" 2>&1 &
+# The recording is stopped (Ctrl-C) a second after the scroll ends, not by a time limit: finishing a trace takes
+# longer the longer it ran (a 40 s limit took 87 s to finish on the 5,000-text history, past the old deadline, and one
+# such run never finished at all; docs/perf/shelf-2026-11.md, 2026-12-02). The deadline still stops a stuck run.
+DEADLINE=${PROFILE_RECORD_DEADLINE:-180}
+"$HERE/run-with-deadline.sh" "$DEADLINE" xcrun xctrace record --template 'Animation Hitches' --attach "$PID" \
+  --output "$OUT/$LABEL.trace" --no-prompt < /dev/null > "$OUT/$LABEL.xctrace.log" 2>&1 &
 TRACE=$!
 sleep 6
-"$OUT/scroll" 6
+"$OUT/scroll" 6 > "$OUT/$LABEL.input"
+sleep 1
+RECORDER=$(pgrep -P "$TRACE" -x xctrace || true)
+if [ -n "$RECORDER" ]; then
+  kill -INT "$RECORDER" 2>/dev/null || true
+else
+  echo "profile-scroll: found no xctrace to stop; the recording runs until the $DEADLINE s deadline" >&2
+fi
 TRACE_STATUS=0
 wait "$TRACE" || TRACE_STATUS=$?
 [ "$TRACE_STATUS" -eq 0 ] || {
-  echo "profile-scroll: xctrace record failed (status $TRACE_STATUS, 124 means it hung past ${PROFILE_RECORD_DEADLINE:-120} s): $OUT/$LABEL.xctrace.log" >&2
+  echo "profile-scroll: xctrace record failed (status $TRACE_STATUS, 124 means it hung past $DEADLINE s): $OUT/$LABEL.xctrace.log" >&2
   exit 4
 }
 # Hitches are counted only while frames are produced, so a shelf that never moved would read as a pass: the run fails

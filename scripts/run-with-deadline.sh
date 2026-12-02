@@ -11,7 +11,16 @@ LIMIT=${1:?seconds}; shift
 FIRED=$(mktemp)
 rm -f "$FIRED"
 
-# Job control gives the command its own process group, so one signal reaches the whole tree (xctrace starts helpers).
+# Job control gives the command its own process group, so one signal reaches the whole tree. A helper that moves to a
+# group of its own (xctrace's DTServiceHub) is outside it, so every descendant still attached is also listed before the
+# kill, while it can still be found: once its parent dies it belongs to launchd.
+descendants() {
+  local child
+  for child in $(pgrep -P "$1"); do
+    echo "$child"
+    descendants "$child"
+  done
+}
 set -m
 "$@" &
 COMMAND=$!
@@ -19,9 +28,12 @@ COMMAND=$!
   sleep "$LIMIT" </dev/null >/dev/null 2>&1
   : > "$FIRED"
   echo "run-with-deadline: gave up on '$1' after ${LIMIT}s" >&2
-  kill -TERM -- "-$COMMAND" 2>/dev/null
+  TREE=$(descendants "$COMMAND")
+  kill -TERM -- "-$COMMAND" $TREE 2>/dev/null
   sleep 5 </dev/null >/dev/null 2>&1
-  kill -KILL -- "-$COMMAND" 2>/dev/null
+  # Only those still alive: in five seconds a pid that exited could have been given to an unrelated process.
+  LEFT=$(for pid in $TREE; do kill -0 "$pid" 2>/dev/null && echo "$pid"; done)
+  kill -KILL -- "-$COMMAND" $LEFT 2>/dev/null
 ) &
 WATCHDOG=$!
 

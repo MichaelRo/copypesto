@@ -508,6 +508,8 @@ Backup by hand (ADR 0078) is unit-tested in `MobileBackupTests` (a backup made o
 - **A recompile can surface old warnings.** The gate counts warnings as failures, and an incremental build had hidden three for weeks.
 
 - **A seed profile a bench measures is frozen.** `.mixed` (`MixedSeed`, 1,200 clips) is what `make bench-scroll` and `make bench-shelf` compare over weeks; pointing it at a different history in the middle of a design spike nearly invalidated every recorded number (2026-11-13). A different look (an everyday clipboard for pictures) is a new `SeedProfile`. `MixedSeedTests.whenMixedProfile_thenItIsExactlyMixedSeed` fails on a changed size or content.
+- **A bench reads the timeline from the moment it acts, not from launch.** `ShelfPrewarm` lays the hidden shelf out five seconds after launch, and its first two frames are 130 ms apart. `bench-scroll-cadence.sh` counted them as a scroll hitch for three weeks (2026-12-02). `scroll_cadence.py --where` names the sweep, the frame and the work inside a long gap: read it before fixing one.
+- **Stop an `xctrace` recording on a signal right after the work, not with a long `--time-limit`.** Finishing a trace takes longer the longer it recorded, and Instruments can deadlock while finishing (xctrace and `DTServiceHub` both idle and waiting on each other). `DTServiceHub` leaves xctrace's process group, so a kill must name it (`run-with-deadline.sh` does).
 
 ## Test hooks, warnings and entitlements
 

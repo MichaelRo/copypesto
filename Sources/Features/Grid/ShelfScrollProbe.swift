@@ -33,9 +33,31 @@ private struct ScrollOffsetReporter: ViewModifier {
         content.onScrollGeometryChange(for: Double.self, of: { Double($0.contentOffset.x) }, action: { _, offset in
             ActivityGate.shared.noteActivity()
             if isRecording {
-                PerfSignposts.shelf.event("scrollFrame", "")
+                PerfSignposts.shelf.event("scrollFrame", Self.bodyTotals())
                 report.note(offset)
             }
         })
+        .modifier(ScrollPhaseReporter(isRecording: isRecording))
+    }
+
+    /// Running totals, not `drain()`: `bench-shelf` drains the counts per step and must keep them.
+    fileprivate static func bodyTotals() -> String {
+        let totals = RenderProbe.shared.totals()
+        return "cards=\(totals["ClipboardCard", default: 0]) bodyUs=\(totals["CardBodyUs", default: 0])"
+    }
+}
+
+/// Present only in a bench launch, so a shipped shelf carries no extra phase observer.
+private struct ScrollPhaseReporter: ViewModifier {
+    let isRecording: Bool
+
+    func body(content: Content) -> some View {
+        if isRecording {
+            content.onScrollPhaseChange { old, new in
+                PerfSignposts.shelf.event("scrollPhase", "\(old)->\(new) \(ScrollOffsetReporter.bodyTotals())")
+            }
+        } else {
+            content
+        }
     }
 }

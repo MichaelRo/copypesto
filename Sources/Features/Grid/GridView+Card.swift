@@ -156,7 +156,7 @@ extension GridView {
             click: { handleClick($1, item: $0) },
             paste: { selectItem($0) },
             aiAction: { runAIAction($1, on: $0) },
-            toggleSensitive: { item in editor.edit(item) { $0.isNSFW.toggle() } },
+            toggleSensitive: { item in editor.toggleSensitive(item) },
             setExpiry: { item, date in
                 editor.edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = date }
             },
@@ -255,7 +255,8 @@ extension GridView {
             historyStore: appState.historyStore,
             report: { appState.attempt($0, $1) },
             didEdit: { filterEditGeneration += 1 },
-            undoHistory: appState.undoHistory
+            undoHistory: appState.undoHistory,
+            learnedRules: appState.storageService?.learnedRules
         )
     }
 

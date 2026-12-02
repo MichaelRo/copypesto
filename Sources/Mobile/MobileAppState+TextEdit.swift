@@ -18,7 +18,7 @@ extension MobileAppState {
     func editText(of item: ClipboardItem, to text: String) async -> Bool {
         guard let service = storageService, canEditText(item) else { return false }
         let mark = service.undoHistory.recordedCount
-        let before = item.contentHash
+        let before = TextArrival.drawnKey(of: item)
         do {
             switch try await service.updateText(id: item.id, text: text) {
             case .saved:
@@ -45,12 +45,12 @@ extension MobileAppState {
     /// of the history redrew the card (seen in the simulator). So once the copy holds the new content, or the clip is
     /// gone (two seconds at most), the history is read again, for the search text, and `textEdits` makes the grid give
     /// the card a new identity.
-    private func drawAgain(_ item: ClipboardItem, after oldHash: String) async {
+    func drawAgain(_ item: ClipboardItem, after oldHash: String) async {
         let id = item.id
         let deadline = ContinuousClock.now + .seconds(5)
         while ContinuousClock.now < deadline, !TextArrival.hasArrived([id: oldHash], current: { _ in
             let current = historyStore?.item(for: id) ?? item
-            return current.modelContext == nil || current.isDeleted ? nil : current.contentHash
+            return current.modelContext == nil || current.isDeleted ? nil : TextArrival.drawnKey(of: current)
         }) {
             try? await Task.sleep(for: .milliseconds(20))
         }

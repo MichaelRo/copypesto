@@ -207,7 +207,8 @@ extension StorageService {
             predicate: #Predicate { $0.id == itemID && $0.contentHash == contentHash }
         )
         desc.fetchLimit = 1
-        guard let item = try modelContext.fetch(desc).first else { return }
+        // A clip hidden while its vector was computed (Treat as Secret, ADR 0090) keeps none.
+        guard let item = try modelContext.fetch(desc).first, item.sensitivityRaw == nil else { return }
         item.embeddingData = embeddingData
         try saveOrRollback()
     }

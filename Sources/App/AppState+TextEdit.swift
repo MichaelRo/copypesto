@@ -71,12 +71,12 @@ extension AppState {
         return !isHistoryLocked
     }
 
-    /// The content hash of the given clips as the shelf shows them, before a change whose new text must be drawn.
+    /// What the shelf shows of the given clips (`TextArrival.drawnKey`), before a change that must be drawn.
     func shownContentHashes(of ids: [UUID]) -> [UUID: String] {
         var hashes: [UUID: String] = [:]
         for id in ids {
             if let item = historyStore?.item(for: id), item.modelContext != nil, !item.isDeleted {
-                hashes[id] = item.contentHash
+                hashes[id] = TextArrival.drawnKey(of: item)
             }
         }
         return hashes
@@ -90,7 +90,8 @@ extension AppState {
         guard let historyStore, !hashes.isEmpty else { return }
         let deadline = ContinuousClock.now + .seconds(2)
         while ContinuousClock.now < deadline, !TextArrival.hasArrived(hashes, current: { id in
-            historyStore.item(for: id).flatMap { $0.modelContext == nil || $0.isDeleted ? nil : $0.contentHash }
+            historyStore.item(for: id)
+                .flatMap { $0.modelContext == nil || $0.isDeleted ? nil : TextArrival.drawnKey(of: $0) }
         }) {
             try? await Task.sleep(for: .milliseconds(20))
         }

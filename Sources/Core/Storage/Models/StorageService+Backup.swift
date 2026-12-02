@@ -340,6 +340,12 @@ extension StorageService {
         item.expiresAt = meta.expiresAt
         item.pasteCount = meta.pasteCount
         if meta.isNSFW { item.isNSFW = true }
+        // Treat as Secret is the person's choice, not something the scan finds again (ADR 0090).
+        if meta.sensitivityRaw == SensitivityCategory.markedSecret.rawValue, item.sensitivityRaw == nil {
+            let mask = SensitiveContentDetector.markedSecret
+            try applySensitivity(mask, preview: mask.maskedPreview, to: item)
+            item.embeddingData = nil
+        }
         if let board = meta.collectionID, collectionIDs.contains(board) {
             item.collectionID = board
             if let order = meta.collectionOrder { item.collectionOrder = order }

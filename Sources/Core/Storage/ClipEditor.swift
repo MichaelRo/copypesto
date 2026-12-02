@@ -19,6 +19,7 @@ public struct ClipEditor: Equatable {
     private let report: (String.LocalizationValue, () throws -> Void) -> Void
     private let didEdit: () -> Void
     private let undoHistory: UndoHistory?
+    private let learnedRules: LearnedRuleStore?
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "ClipEditor")
 
     /// - Parameters:
@@ -29,7 +30,8 @@ public struct ClipEditor: Equatable {
         historyStore: HistoryStore?,
         report: @escaping (String.LocalizationValue, () throws -> Void) -> Void,
         didEdit: @escaping () -> Void,
-        undoHistory: UndoHistory? = nil
+        undoHistory: UndoHistory? = nil,
+        learnedRules: LearnedRuleStore? = nil
     ) {
         identity = ObjectIdentifier(context)
         self.context = context
@@ -37,6 +39,7 @@ public struct ClipEditor: Equatable {
         self.report = report
         self.didEdit = didEdit
         self.undoHistory = undoHistory
+        self.learnedRules = learnedRules
     }
 
     /// Applies `change` to `item` and saves it. `refreshesRow` keeps the search text of the clip current;
@@ -97,6 +100,37 @@ public struct ClipEditor: Equatable {
         if saved { Self.forgetOutsideIfLocked(items) }
         if refreshesRow { items.forEach { historyStore?.refreshRow(for: $0) } }
         if changesFilter { didEdit() }
+    }
+
+    /// Mark as Sensitive or Mark as Not Sensitive (ADR 0090). On a link it also teaches a site rule once the change is
+    /// saved; the rule rides with the Undo step, so undoing the mark forgets it.
+    public func toggleSensitive(_ item: ClipboardItem) {
+        let before = ClipFieldState(item)
+        let sensitive = !item.isNSFW
+        item.isNSFW = sensitive
+        var saved = false
+        report("Couldn\u{2019}t save the change") {
+            try context.saveOrRollback()
+            saved = true
+        }
+        if saved {
+            let change = lesson(markingSensitive: sensitive, item)
+            let learned = learnedRules?.apply(change) == true ? change : .none
+            if let edit = ClipEdit(id: item.id, before: before, after: ClipFieldState(item)) {
+                undoHistory?.record(UndoEntry(.sensitivityMarked([edit], learned)))
+            }
+            Self.forgetOutsideIfLocked([item])
+        }
+        historyStore?.refreshRow(for: item)
+        didEdit()
+    }
+
+    private func lesson(markingSensitive sensitive: Bool, _ item: ClipboardItem) -> LearnedRuleChange {
+        guard let learnedRules, learnedRules.learns, item.type == .url else { return .none }
+        return LearnedSensitivityJudge.change(
+            markingLink: item.displayPreviewText, sensitive: sensitive, rules: learnedRules.all(), at: .now,
+            sourceAppName: item.sourceAppName
+        )
     }
 
     /// A clip moved into a collection locked on this device leaves the last-item file, which `pesto` and AppleScript

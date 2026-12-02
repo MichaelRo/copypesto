@@ -60,7 +60,7 @@ extension AppState {
     func clipEditor(context: ModelContext, didEdit: @escaping () -> Void = {}) -> ClipEditor {
         ClipEditor(
             context: context, historyStore: historyStore, report: { [self] in attempt($0, $1) }, didEdit: didEdit,
-            undoHistory: undoHistory
+            undoHistory: undoHistory, learnedRules: storageService?.learnedRules
         )
     }
 

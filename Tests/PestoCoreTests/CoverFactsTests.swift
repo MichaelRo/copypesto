@@ -116,6 +116,22 @@ struct CoverFactsTests {
         #expect(facts.spokenValue == "command 4, 3 minutes ago")
     }
 
+    @Test("a covered card keeps the person's mark, and says it, but a mark this version does not know stays silent")
+    func whenACoveredClipIsMarked_thenTheMarkIsKept() throws {
+        let marked = try makeItem(.text, preview: "launch codes")
+        marked.mark = .red
+        let unknown = try makeItem(.text, preview: "launch codes")
+        unknown.mark = ClipMark(rawValue: "teal")
+
+        let facts = CoverFacts(item: marked, number: 4, inCollection: false, now: now)
+        let silent = CoverFacts(item: unknown, number: 4, inCollection: false, now: now)
+
+        #expect(facts.mark == .red)
+        #expect(facts.spokenValue == "command 4, 3 minutes ago, marked red")
+        #expect(silent.mark == nil)
+        #expect(silent.spokenValue == "command 4, 3 minutes ago")
+    }
+
     @Test("every kind names itself by the ClipboardType vocabulary")
     func everyKindHasItsWord() throws {
         for type in ClipboardType.allCases {

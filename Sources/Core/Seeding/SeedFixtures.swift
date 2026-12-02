@@ -91,7 +91,7 @@ public enum SeedFixtures {
         #if DEBUG
         if profile == .lunchRush { return LunchRushSeed.captures() }
         #endif
-        return MarketingSeed.captures()
+        return LegacyMarketingSeed.captures()
     }
 
     private static func age(ofCapture index: Int, of count: Int, in profile: SeedProfile) -> Double {

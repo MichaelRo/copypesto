@@ -127,8 +127,38 @@ final class StoreScreenshotTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
 
         captureFilterChips(in: app, searchField: field, searchKey: searchKey)
-        captureCopyAs(in: app)
-        captureSnippetFill(in: app)
+        captureCopyAs(in: app, name: "ios-store-iphone-06-copy-as")
+        captureSnippetFill(in: app, name: "ios-store-iphone-07-snippet-fill")
+    }
+
+    func test_onIPhone_darkWebsitePictures() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pictures")
+        let app = launch(environment: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])
+        waitForLibrary(in: app)
+        sleep(2)
+        store("ios-store-iphone-01-library-dark")
+
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: timeout))
+        field.tap()
+        field.typeText("Gate")
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while cards(in: app).count < 2, Date.now < deadline {
+            _ = cards(in: app).firstMatch.waitForExistence(timeout: 0.5)
+        }
+        XCTAssertGreaterThanOrEqual(cards(in: app).count, 2, "the text clip and the picture's printed words are found")
+        XCTAssertTrue(
+            card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout),
+            "the search narrows the grid"
+        )
+        let searchKey = app.keyboards.buttons["Search"]
+        if searchKey.exists { searchKey.tap() }
+        sleep(2)
+        store("ios-store-iphone-02-search-in-pictures-dark")
+        app.buttons["close"].firstMatch.tap()
+
+        captureCopyAs(in: app, name: "ios-store-iphone-06-copy-as-dark")
+        captureSnippetFill(in: app, name: "ios-store-iphone-07-snippet-fill-dark")
     }
 
     private func captureFilterChips(in app: XCUIApplication, searchField: XCUIElement, searchKey: XCUIElement) {
@@ -144,7 +174,7 @@ final class StoreScreenshotTests: XCTestCase {
         app.buttons["close"].firstMatch.tap()
     }
 
-    private func captureCopyAs(in app: XCUIApplication) {
+    private func captureCopyAs(in app: XCUIApplication, name: String) {
         let note = card(containing: "Packing list", in: app)
         XCTAssertTrue(note.waitForExistence(timeout: timeout))
         note.press(forDuration: 1.0)
@@ -153,11 +183,11 @@ final class StoreScreenshotTests: XCTestCase {
         copyAs.tap()
         XCTAssertTrue(app.buttons["UPPERCASE"].waitForExistence(timeout: timeout))
         sleep(1)
-        store("ios-store-iphone-06-copy-as")
+        store(name)
         app.buttons["Title Case"].firstMatch.tap()
     }
 
-    private func captureSnippetFill(in app: XCUIApplication) {
+    private func captureSnippetFill(in app: XCUIApplication, name: String) {
         let snippet = card(containing: "Dinner invite", in: app)
         for _ in 0..<3 where !snippet.exists || !snippet.isHittable {
             app.swipeUp()
@@ -166,7 +196,7 @@ final class StoreScreenshotTests: XCTestCase {
         snippet.tap()
         XCTAssertTrue(element(MobileAccessibilityID.snippetFillSheet, in: app).waitForExistence(timeout: timeout))
         sleep(1)
-        store("ios-store-iphone-07-snippet-fill")
+        store(name)
         app.buttons["Cancel"].firstMatch.tap()
     }
 
@@ -219,7 +249,7 @@ final class StoreScreenshotTests: XCTestCase {
         store("ios-store-ipad-04-smart-collection-rules")
     }
 
-    func test_onIPad_darkLibraryPicture() throws {
+    func test_onIPad_darkWebsitePictures() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pictures")
         XCUIDevice.shared.orientation = .landscapeLeft
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
@@ -231,5 +261,25 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(trip.waitForExistence(timeout: timeout), "the collection is in the sidebar")
         sleep(2)
         store("ios-store-ipad-01-library-dark")
+
+        trip.tap()
+        XCTAssertTrue(card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout))
+        openDetail(of: card(containing: "Pesto User Guide", in: app), in: app)
+        sleep(2)
+        store("ios-store-ipad-03-inspector-dark")
+
+        app.buttons["New Collection"].firstMatch.tap()
+        let name = element(MobileAccessibilityID.collectionNameField, in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: timeout))
+        name.typeText("Web links")
+        app.buttons["Smart"].firstMatch.tap()
+        let value = element(MobileAccessibilityID.smartRuleValue, in: app)
+        XCTAssertTrue(value.waitForExistence(timeout: timeout), "a smart collection asks for a rule")
+        value.tap()
+        app.buttons["Link"].firstMatch.tap()
+        let hideKeyboard = app.keyboards.buttons["Hide keyboard"]
+        if hideKeyboard.exists { hideKeyboard.tap() }
+        sleep(1)
+        store("ios-store-ipad-04-smart-collection-rules-dark")
     }
 }

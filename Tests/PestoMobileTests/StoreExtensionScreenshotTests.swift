@@ -34,6 +34,9 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         )
         attach("ios-store-iphone-02-keyboard-dark", image: keyboardDark)
 
+        let widgetDark = try await renderWidgetScreen(size: size, scale: scale, style: .dark)
+        attach("ios-store-iphone-04-widget-dark", image: widgetDark)
+
         let autofillDark = try await renderAutoFillScreen(size: size, scale: scale, style: .dark)
         attach("ios-store-iphone-06-autofill-dark", image: autofillDark)
     }
@@ -197,28 +200,40 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         }
     }
 
-    private func renderWidgetScreen(size: CGSize, scale: CGFloat) async throws -> UIImage {
+    private func renderWidgetScreen(
+        size: CGSize,
+        scale: CGFloat,
+        style: UIUserInterfaceStyle = .light
+    ) async throws
+    -> UIImage {
         let snapshot = showcaseSnapshot()
         let entry = RecentClipsEntry(date: now, snapshot: snapshot, source: .recent, copiedID: nil, page: 0)
         let smallSnapshot = WidgetSnapshot(
             createdAt: now, theme: .brand, clips: [snapshot.clips[2], snapshot.clips[0]], pinned: [snapshot.clips[0]]
         )
         let smallEntry = RecentClipsEntry(date: now, snapshot: smallSnapshot, source: .recent, copiedID: nil, page: 0)
-        return try await renderHosted(size: size, scale: scale, regular: false) {
+        let wallpaperColors = style == .dark
+            ? [
+                Color(red: 0.08, green: 0.13, blue: 0.10),
+                Color(red: 0.11, green: 0.18, blue: 0.14),
+                Color(red: 0.07, green: 0.10, blue: 0.09)
+            ]
+            : [
+                Color(red: 0.91, green: 0.92, blue: 0.86),
+                Color(red: 0.80, green: 0.86, blue: 0.80),
+                Color(red: 0.89, green: 0.83, blue: 0.74)
+            ]
+        return try await renderHosted(size: size, scale: scale, regular: false, style: style) {
             ZStack {
                 LinearGradient(
-                    colors: [
-                        Color(red: 0.91, green: 0.92, blue: 0.86),
-                        Color(red: 0.80, green: 0.86, blue: 0.80),
-                        Color(red: 0.89, green: 0.83, blue: 0.74)
-                    ],
+                    colors: wallpaperColors,
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
                 VStack(spacing: 26) {
                     HostStatusBar(isPad: false)
 
-                    widgetMediumCard(entry: entry)
+                    widgetMediumCard(entry: entry, style: style)
                         .padding(.top, 10)
 
                     widgetSmallAndAppsRow(smallEntry: smallEntry)
@@ -235,14 +250,17 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         }
     }
 
-    private func widgetMediumCard(entry: RecentClipsEntry) -> some View {
-        VStack(spacing: 6) {
+    private func widgetMediumCard(entry: RecentClipsEntry, style: UIUserInterfaceStyle) -> some View {
+        let cardSurface = style == .dark
+            ? Color(red: 0.125, green: 0.137, blue: 0.129)
+            : Color(red: 0.976, green: 0.965, blue: 0.929)
+        return VStack(spacing: 6) {
             RecentClipsView(entry: entry, size: .medium)
                 .padding(14)
                 .frame(width: 364, height: 170)
-                .background(Color(red: 0.976, green: 0.965, blue: 0.929))
+                .background(cardSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+                .shadow(color: .black.opacity(style == .dark ? 0.35 : 0.14), radius: 18, y: 8)
             Text("Pesto")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.primary)
@@ -308,8 +326,11 @@ final class StoreExtensionScreenshotTests: XCTestCase {
     }
 
     private func renderAutoFillScreen(
-        size: CGSize, scale: CGFloat, style: UIUserInterfaceStyle = .light
-    ) async throws -> UIImage {
+        size: CGSize,
+        scale: CGFloat,
+        style: UIUserInterfaceStyle = .light
+    ) async throws
+    -> UIImage {
         let menu = QuickInsertMenu(set: showcaseSet(), now: now)
         return try await renderHosted(size: size, scale: scale, regular: false, style: style) {
             ZStack(alignment: .bottom) {

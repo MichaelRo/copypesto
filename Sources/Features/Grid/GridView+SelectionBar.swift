@@ -43,6 +43,14 @@ extension GridView {
         )
     }
 
+    /// A card's Mark menu: the selection when the card is part of one, otherwise that card, as one Undo step.
+    func setMark(_ mark: ClipMark?, forCard id: UUID) {
+        let wanted = Set(ShelfDeletion.targets(selection: selection.ordered(in: cachedFilteredIDs), requestedFor: id))
+        let items = cachedFilteredItems.filter { wanted.contains($0.id) }
+        guard !items.isEmpty, !appState.isHistoryLockedNow() else { return }
+        clipEditor.edit(items) { $0.mark = mark }
+    }
+
     /// How many of these clips ⌘Z can bring back: excludes large, expiring, credential, or pending items.
     func undoableDeletionCount(_ ids: [UUID]) -> Int {
         let wanted = Set(ids)

@@ -23,6 +23,8 @@ struct CardAccessibility {
     var title: String?
     /// Set for a clip masked as a secret: VoiceOver says what kind it is, and the mask without the dots.
     var secretCategory: SensitivityCategory?
+    /// "marked red", for a clip the person marked (ADR 0089).
+    var mark: String?
 
     var label: String {
         let source = sourceName.map { " from \($0)" } ?? ""
@@ -60,6 +62,7 @@ struct CardAccessibility {
     var value: String {
         var parts: [String] = []
         if let title = title?.trimmingCharacters(in: .whitespaces), !title.isEmpty { parts.append("named \(title)") }
+        if let mark { parts.append(mark) }
         if isPinned { parts.append("pinned") }
         if let hotkeySlot { parts.append("control \(hotkeySlot)") }
         if burnsAfterPaste { parts.append("burns after paste") }

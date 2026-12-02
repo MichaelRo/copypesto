@@ -3,9 +3,12 @@ import PestoCore
 import SwiftUI
 
 /// The cover over a card hidden for a screen share. It takes `CoverFacts` and nothing else, so no other fact about the
-/// clip can be drawn here (ADR 0028).
+/// clip can be drawn here (ADR 0028; the person's mark is one of them, ADR 0089).
 struct CoveredCardFace: View {
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var systemDifferentiateWithoutColor
+    @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
+    @Environment(\.pestoSurface) private var surface
     let facts: CoverFacts
     let cornerRadius: CGFloat
     /// The accent while the card is focused or part of the selection, so the cover does not hide the ring under it.
@@ -19,6 +22,9 @@ struct CoveredCardFace: View {
             .fill(Color.opaqueSurface)
             .overlay { RoundedRectangle(cornerRadius: cornerRadius).adaptiveMaterialFill() }
             .overlay(alignment: .bottomLeading) { foot }
+            .overlay(alignment: .topLeading) {
+                if let markDisplay { CardMarkTab(display: markDisplay, separator: nil) }
+            }
             .overlay { centre }
             .overlay {
                 if let ringColor {
@@ -28,7 +34,7 @@ struct CoveredCardFace: View {
     }
 
     /// The number and the age, at the foot where every other card keeps its line of facts (ADR 0044). Never the app:
-    /// ADR 0028 allows the cover three facts.
+    /// ADR 0028 allows the cover three facts, and ADR 0089 the mark.
     private var foot: some View {
         HStack(spacing: 6) {
             if let number = facts.numberLabel {
@@ -38,9 +44,20 @@ struct CoveredCardFace: View {
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
             Spacer(minLength: 0)
+            if let markDisplay {
+                CardMarkDot(display: markDisplay, ring: surface)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
+    }
+
+    private var markDisplay: CardMarkDisplay? {
+        CardMarkDisplay(
+            mark: facts.mark,
+            differentiateWithoutColor: differentiateWithoutColorOverride ?? systemDifferentiateWithoutColor,
+            contrast: contrast
+        )
     }
 
     private var centre: some View {

@@ -110,6 +110,7 @@ final class StoreScreenshotTests: XCTestCase {
         target.press(forDuration: 1.0)
         let edit = app.buttons["Edit Details"]
         XCTAssertTrue(edit.waitForExistence(timeout: timeout), "the long-press menu offers Edit Details")
+        if !edit.isHittable || edit.frame.midY > app.frame.maxY - 80 { app.swipeUp() }
         edit.tap()
         XCTAssertTrue(element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout))
     }

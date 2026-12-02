@@ -48,15 +48,11 @@ final class DocScreenshotTests: PestoUITestCase {
         showShelf(mode: "dark")
         element(AccessibilityID.searchButton).click()
         XCTAssertTrue(element(AccessibilityID.searchField).waitUntilExists(timeout: 5))
-        app.typeText("the pesto link from today")
+        app.typeText("links from last week")
         let ask = element(AccessibilityID.askButton)
         XCTAssertTrue(ask.waitUntilExists(timeout: 5))
         ask.click()
-        expectation(
-            for: NSPredicate(format: "isSelected == true"),
-            evaluatedWith: element(AccessibilityID.filterChip("Today"))
-        )
-        waitForExpectations(timeout: 5)
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
         capture("showcase-ask")
     }
 

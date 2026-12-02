@@ -50,7 +50,10 @@ public enum AIFormattingCleaner {
         let lineStart = digitRange.replacingOccurrences(
             of: "(?m)^[ \\t]*[\u{2014}\u{2015}][ \\t]*", with: "- ", options: .regularExpression
         )
-        return lineStart.replacingOccurrences(
+        let lineEnd = lineStart.replacingOccurrences(
+            of: "(?m)[ \\t]*[\u{2014}\u{2015}\u{2013}][ \\t]*$", with: " -", options: .regularExpression
+        )
+        return lineEnd.replacingOccurrences(
             of: "[ \\t]*[\u{2014}\u{2015}\u{2013}][ \\t]*", with: " - ", options: .regularExpression
         )
     }

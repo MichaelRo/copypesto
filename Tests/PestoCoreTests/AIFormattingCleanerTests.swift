@@ -15,7 +15,8 @@ struct AIFormattingCleanerTests {
         ("one\n\u{2014}two", "one\n- two"),
         ("pages 10\u{2013}12", "pages 10-12"),
         ("Paris \u{2013} London", "Paris - London"),
-        ("a\u{2015}b", "a - b")
+        ("a\u{2015}b", "a - b"),
+        ("word\u{2014}\nnext", "word -\nnext")
     ])
     func whenTypographic_thenASCII(input: String, expected: String) {
         #expect(AIFormattingCleaner.cleaned(input) == expected)

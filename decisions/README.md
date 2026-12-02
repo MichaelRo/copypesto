@@ -99,6 +99,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0088](0088-a-picture-says-what-it-is.md) | A picture says whether it is a screenshot, and whether it is transparent |
 | [0089](0089-a-clip-can-carry-a-color-mark.md) | A clip can carry a color mark |
 | [0090](0090-learned-sensitivity-rules.md) | Pesto learns from a person's sensitivity choices, on this device only |
+| [0092](0092-a-clips-secret-verdict-travels-with-it.md) | A clip's secret verdict travels with it |
 
 ## Template
 

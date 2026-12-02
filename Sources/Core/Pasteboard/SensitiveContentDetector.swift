@@ -30,27 +30,36 @@ public enum SensitiveContentDetector {
     ///
     /// Text larger than `maxWindowBytes` is scanned in windows of whole lines (see `maxScannedBytes`): each pass
     /// still sees at most 50 KB, which is what keeps the patterns from running away on pathological input.
-    public static func detect(in payload: String) -> Result? {
+    ///
+    /// `relaxingHeuristics` skips the three guesses a person can overrule with Not a Secret (the entropy check,
+    /// `name = secret` assignments and `password:` lines, ADR 0090); every exact matcher still runs.
+    public static func detect(in payload: String, relaxingHeuristics: Bool = false) -> Result? {
         let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         // Use utf8.count (bytes), not count (Unicode scalars) — emoji-dense strings pass the
         // scalar guard while exceeding 50 KB in memory and slowing regex matching.
-        guard trimmed.utf8.count <= maxWindowBytes else { return detectInWindows(of: trimmed) }
-        return match(in: trimmed)
+        guard trimmed.utf8.count <= maxWindowBytes else {
+            return detectInWindows(of: trimmed, relaxingHeuristics: relaxingHeuristics)
+        }
+        return match(in: trimmed, relaxingHeuristics: relaxingHeuristics)
     }
 
-    private static func match(in trimmed: String) -> Result? {
+    /// What Treat as Secret stores (ADR 0090): the whole preview is masked, since no matcher says what part is secret.
+    public static let markedSecret = Result(category: .markedSecret, maskedPreview: dotsOnlyMask)
+
+    private static func match(in trimmed: String, relaxingHeuristics relaxed: Bool) -> Result? {
         if let cc = creditCardMatch(trimmed) ?? embeddedCardMatch(trimmed) { return cc }
         if let priv = privateKeyMatch(trimmed) { return priv }
         if let jwt = jwtMatch(trimmed) { return jwt }
         if let oauth = oauthTokenMatch(trimmed) { return oauth }
         if let ssn = ssnMatch(trimmed) { return ssn }
         if !isStructuredDocumentOrMarkdown(trimmed) {
-            if let pw = passwordLineMatch(trimmed) { return pw }
-            if let assigned = secretAssignmentMatch(trimmed) { return assigned }
+            if !relaxed, let pw = passwordLineMatch(trimmed) { return pw }
+            if let hash = passwordHashMatch(trimmed) { return hash }
+            if !relaxed, let assigned = secretAssignmentMatch(trimmed) { return assigned }
         }
         if let embedded = embeddedTokenMatch(trimmed) { return embedded }
-        if let key = apiKeyMatch(trimmed) { return key }
+        if !relaxed, let key = apiKeyMatch(trimmed) { return key }
 
         return nil
     }
@@ -81,7 +90,7 @@ public enum SensitiveContentDetector {
         return false
     }
 
-    private static func detectInWindows(of text: String) -> Result? {
+    private static func detectInWindows(of text: String, relaxingHeuristics: Bool) -> Result? {
         let head = text.prefix(maxScannedBytes + maxWindowBytes)
         var window = ""
         var windowBytes = 0
@@ -90,7 +99,7 @@ public enum SensitiveContentDetector {
             for piece in pieces(of: line) {
                 let bytes = piece.utf8.count + 1
                 if windowBytes + bytes > maxWindowBytes, !window.isEmpty {
-                    if let found = scan(window) { return found }
+                    if let found = scan(window, relaxingHeuristics: relaxingHeuristics) { return found }
                     scanned += windowBytes
                     if scanned >= maxScannedBytes { return nil }
                     window = ""
@@ -100,13 +109,13 @@ public enum SensitiveContentDetector {
                 windowBytes += bytes
             }
         }
-        return scan(window)
+        return scan(window, relaxingHeuristics: relaxingHeuristics)
     }
 
-    private static func scan(_ window: String) -> Result? {
+    private static func scan(_ window: String, relaxingHeuristics: Bool) -> Result? {
         let trimmed = window.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.utf8.count <= maxWindowBytes else { return nil }
-        return match(in: trimmed)
+        return match(in: trimmed, relaxingHeuristics: relaxingHeuristics)
     }
 
     /// A line longer than a window (minified JSON, base64) is cut into pieces that fit one.
@@ -367,7 +376,11 @@ public enum SensitiveContentDetector {
         if Patterns.passwordLine.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
             return Result(category: .password, maskedPreview: dotsOnlyMask)
         }
-        // Bcrypt / argon2 hashes.
+        return nil
+    }
+
+    /// Bcrypt and argon2 hashes: an exact shape, so a person's Not a Secret never relaxes it (ADR 0090).
+    private static func passwordHashMatch(_ text: String) -> Result? {
         if text.hasPrefix("$2a$") || text.hasPrefix("$2b$") || text.hasPrefix("$2y$") || text.hasPrefix("$argon2") {
             return Result(category: .password, maskedPreview: hiddenCountMask(text.count))
         }
@@ -438,6 +451,7 @@ public enum SensitiveContentDetector {
             if let count, count > 0 { hiddenCountMask(count) } else { dotsOnlyMask }
         case .oauthToken, .privateKey, .password: dotsOnlyMask
         case .credential: String(localized: "Hidden credential")
+        case .markedSecret: dotsOnlyMask
         }
     }
 

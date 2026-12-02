@@ -96,6 +96,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0085](0085-settings-feedback-links.md) | Settings opens fixed feedback forms and a blank support email on request |
 | [0086](0086-macos-strict-content-filtering.md) | Strict on Mac combines verified admission with hiding previously flagged clips |
 | [0087](0087-split-to-stack-and-advance-key.md) | One clip split into a stack, and a key pressed after each clip |
+| [0090](0090-learned-sensitivity-rules.md) | Pesto learns from a person's sensitivity choices, on this device only |
 
 ## Template
 

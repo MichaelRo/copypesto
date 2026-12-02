@@ -17,6 +17,9 @@ struct CardFootLineView: View {
     var onTrailingSymbolTap: (() -> Void)?
     /// The source app's icon, when this device knows it (ADR 0068); it takes the place of the line's symbol.
     var appIcon: UIImage?
+    /// The person's mark (ADR 0089), drawn before the pin.
+    var mark: CardMarkDisplay?
+    @Environment(\.pestoSurface) private var surface
 
     var body: some View {
         HStack(spacing: 6) {
@@ -24,6 +27,10 @@ struct CardFootLineView: View {
             Spacer(minLength: 4)
             if showsGIF {
                 Text(verbatim: "GIF").font(.caption2.weight(.semibold)).modifier(PillGround(isOn: onPicture))
+            }
+            if let mark {
+                CardMarkDot(display: mark, ring: onPicture ? surface : ink ?? surface)
+                    .modifier(PillGround(isOn: onPicture))
             }
             marks.modifier(PillGround(isOn: onPicture && hasMarks))
         }

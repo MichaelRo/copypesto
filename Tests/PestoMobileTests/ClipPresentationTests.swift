@@ -80,6 +80,10 @@ struct ClipPresentationTests {
         #expect(label == "Link, copypesto.net, Safari, 4 minutes ago, Pinned")
         let bare = CardSpeech.label(kind: "Text", summary: "Hidden clip", source: nil, age: "just now", isPinned: false)
         #expect(bare == "Text, Hidden clip, just now")
+        let marked = CardSpeech.label(
+            kind: "Text", summary: "Invoice", source: nil, age: "just now", isPinned: true, mark: "marked red"
+        )
+        #expect(marked == "Text, Invoice, just now, marked red, Pinned")
     }
 
     @Test("copying a hidden secret puts the real text on the clipboard and leaves it masked")

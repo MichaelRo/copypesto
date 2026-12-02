@@ -7,6 +7,9 @@ public struct SyncCuration: Codable, Equatable, Sendable {
     public var userNote: String?
     public var tags: [String] = []
     public var customSymbolName: String?
+    /// The clip's color mark (ADR 0089). Absent from records written before it existed. A build that predates it
+    /// drops it when it writes the clip again.
+    public var mark: ClipMark?
     public var collectionID: UUID?
     public var collectionOrder: Int?
     /// When the clip was first copied, once a use has moved its `timestamp` on (ADR 0021). Absent from records

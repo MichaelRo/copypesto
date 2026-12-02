@@ -10,13 +10,13 @@ struct CardAccessibilityTests {
         type: ClipboardType = .text, source: String? = "Safari", preview: String = "hello",
         hidden: Bool = false, pinned: Bool = false, slot: Int? = nil, burns: Bool = false, expires: Date? = nil,
         tags: [String] = [], collection: String? = nil, remote: Bool = false, age: TimeInterval = 30,
-        selected: Bool = false, title: String? = nil, secret: SensitivityCategory? = nil
+        selected: Bool = false, title: String? = nil, secret: SensitivityCategory? = nil, mark: String? = nil
     )
     -> CardAccessibility {
         CardAccessibility(
             type: type, sourceName: source, preview: preview, isHiddenSensitive: hidden, isPinned: pinned,
             hotkeySlot: slot, burnsAfterPaste: burns, expiresAt: expires, tags: tags, collectionName: collection,
-            isRemote: remote, age: age, isSelected: selected, title: title, secretCategory: secret
+            isRemote: remote, age: age, isSelected: selected, title: title, secretCategory: secret, mark: mark
         )
     }
 
@@ -77,6 +77,14 @@ struct CardAccessibilityTests {
 
         #expect(spoken.value == "pinned, control 3, burns after paste, 2 tags: work and pesto, in Recipes, "
             + "from another device, 5 minutes ago, selected")
+    }
+
+    @Test("a marked card says its color in the value, before the pin")
+    func value_saysTheMark() {
+        let spoken = card(pinned: true, mark: "marked red")
+
+        #expect(spoken.value.hasPrefix("marked red, pinned"))
+        #expect(spoken.label == "text from Safari: hello")
     }
 
     @Test("nothing is invented: an ordinary card only says how old it is")

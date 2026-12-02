@@ -305,6 +305,14 @@ extension MobileAppState {
         }
     }
 
+    /// One Undo step for every clip marked together (ADR 0089); `nil` removes the mark.
+    func setMark(_ mark: ClipMark?, on items: [ClipboardItem]) {
+        guard let context = items.first?.modelContext else { return }
+        let changing = items.filter { $0.mark != mark }
+        guard !changing.isEmpty else { return }
+        clipEditor(context: context).edit(changing) { $0.mark = mark }
+    }
+
     func toggleSensitive(_ item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).edit(item) { $0.isNSFW.toggle() }

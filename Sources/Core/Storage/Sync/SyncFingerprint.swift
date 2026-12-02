@@ -8,13 +8,16 @@ extension ClipboardItem {
     /// judged and what it was judged to be are in, so finishing the judgment is itself a change.
     func syncFingerprintValue() -> String {
         let metadata = metadata
-        let parts: [String] = [
+        var parts: [String] = [
             id.uuidString, contentHash, typeRaw, String(analysisPending), sensitivityRaw ?? "",
             String(isNSFW),
             String(isPinned), collectionID?.uuidString ?? "", expiresAt.map { String($0.timeIntervalSince1970) } ?? "",
             metadata.customTitle ?? "", metadata.userNote ?? "", metadata.tags.joined(separator: "\u{1F}"),
             metadata.customSymbolName ?? "", metadata.collectionOrder.map(String.init) ?? ""
         ]
+        // Only a marked clip has the part: an unmarked one keeps the fingerprint it had before marks existed, so an
+        // update does not send every clip again.
+        if let mark = metadata.mark { parts.append("mark:" + mark.rawValue) }
         return Data(SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8))).hexString
     }
 }

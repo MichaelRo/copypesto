@@ -124,13 +124,13 @@ struct PicturePlacementTests {
         "com.apple.screencaptureui", "com.apple.Screenshot", "pl.maketheweb.cleanshotx", "cc.ffitch.shottr"
     ])
     func whenAScreenshotTool_thenACapture(bundleID: String) {
-        #expect(ScreenCaptureApps.isCapture(sourceBundleID: bundleID))
+        #expect(ScreenCaptureApps.isCapture(sourceBundleID: bundleID, signals: nil))
     }
 
     @Test("other apps and no app are not screen captures", arguments: [
         Optional("com.apple.Safari"), Optional("com.apple.Photos"), nil
     ])
     func whenAnotherApp_thenNotACapture(bundleID: String?) {
-        #expect(!ScreenCaptureApps.isCapture(sourceBundleID: bundleID))
+        #expect(!ScreenCaptureApps.isCapture(sourceBundleID: bundleID, signals: nil))
     }
 }

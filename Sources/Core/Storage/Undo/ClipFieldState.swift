@@ -4,7 +4,7 @@ import Foundation
 /// The clip fields a person changes by hand, which is all an edit's undo touches: a background write to the same clip
 /// (a fetched page title, an embedding) is never rolled back with it.
 public enum ClipField: String, CaseIterable, Sendable {
-    case title, note, tags, icon, collection, pinned, shortcut, sensitive, expiry, order
+    case title, note, tags, icon, collection, pinned, shortcut, sensitive, expiry, order, mark
 }
 
 public struct ClipFieldState: Equatable, Sendable {
@@ -12,6 +12,7 @@ public struct ClipFieldState: Equatable, Sendable {
     public var userNote: String?
     public var tags: [String]
     public var customSymbolName: String?
+    public var mark: ClipMark?
     public var collectionID: UUID?
     public var collectionOrder: Int?
     public var isPinned: Bool
@@ -25,6 +26,7 @@ public struct ClipFieldState: Equatable, Sendable {
         userNote = metadata.userNote
         tags = metadata.tags
         customSymbolName = metadata.customSymbolName
+        mark = metadata.mark
         collectionID = item.collectionID
         collectionOrder = metadata.collectionOrder
         isPinned = item.isPinned
@@ -45,6 +47,7 @@ public struct ClipFieldState: Equatable, Sendable {
         if isNSFW != other.isNSFW { fields.insert(.sensitive) }
         if expiresAt != other.expiresAt { fields.insert(.expiry) }
         if collectionOrder != other.collectionOrder { fields.insert(.order) }
+        if mark != other.mark { fields.insert(.mark) }
         return fields
     }
 }

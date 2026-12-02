@@ -56,6 +56,26 @@ struct ClipEditAndCollectionUndoTests {
         #expect(again.customTitle == "My title" && again.isNSFW)
     }
 
+    @Test("marking several clips is one action, and Undo takes every mark back")
+    func whenMarked_thenOneUndoRestoresEach() async throws {
+        let first = try await ingestOne()
+        try await service.ingest(PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text", payload: Data("other".utf8), payloadString: "other",
+            timestamp: .now, contentHash: "hash-other"
+        ))
+        let items = try container.mainContext.fetch(FetchDescriptor<ClipboardItem>())
+        let second = try #require(items.first { $0.id != first.id })
+        editor().edit([second]) { $0.mark = .green }
+        editor().edit(items) { $0.mark = .red }
+        #expect(history.undoLabel == .changeClip(.mark))
+
+        _ = try await service.undo()
+
+        let fresh = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+        #expect(fresh.first { $0.id == first.id }?.mark == nil)
+        #expect(fresh.first { $0.id == second.id }?.mark == .green)
+    }
+
     @Test("a change the app derives (a fetched link preview) is saved, reaches the shelf, and is not an undoable edit")
     func whenDerivedChange_thenSavedAndNotUndoable() async throws {
         let item = try await ingestOne()

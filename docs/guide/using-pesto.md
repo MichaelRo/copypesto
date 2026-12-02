@@ -73,6 +73,17 @@ Collections keep related clips together.
   in *Settings → Collections*, which can also suggest collections based on what you copy.
 - Right-click a collection chip to lock it behind Touch ID or your password (see [Locking one collection](privacy-and-security.md#locking-one-collection)), or to edit, duplicate, export or delete it. *Export Collection…* writes a `.pesto` file you choose: its text and pictures (up to 4 MB a clip), without any secret, hidden clip or file clip (a file is only a path), and it says how many it left out. Send it to anyone with Pesto; opening it asks "Import this collection?" before anything is added. To import one yourself, right-click a collection chip or the **+** button on the shelf and choose *Import Collection…*, or use *Settings → Collections → Import…*; both also take the plain `.json` files earlier versions wrote. A file holds at most 1,000 clips (the newest), and an import adds the clips as new, so Pesto tells you first if that would push your oldest clips out of your limit. The file is not encrypted. Deleting a collection does not delete its clips.
 
+## Marking
+Right-click a clip and choose **Mark** to give it one of six colors: Red, Orange, Yellow, Green, Blue or Purple. The
+colors mean what you want them to mean. A marked card carries a short tab of its color on its top edge, so you can find it
+along the shelf, and a dot of the color in its line of facts. With *Differentiate Without Color* on (*System Settings →
+Accessibility → Display*) the dot becomes a shape: a circle, triangle, square, diamond, hexagon or star.
+
+Marking several
+selected clips marks them all, **⌘Z** takes a mark back, and *Remove Mark* clears it. A smart collection can gather the
+clips with one mark ("Mark is Red") or with any mark. Marks sync and are backed up with your titles and notes. On iPhone
+and iPad, touch and hold a card and choose **Mark**.
+
 ## Pinning
 Pin a clip to keep it forever: pinned clips are never removed by the retention limits or by *Clear History*.
 You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9**) that pastes them instantly.

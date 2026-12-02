@@ -23,6 +23,9 @@ struct ClipCard: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
+    @Environment(\.pestoSurface) private var surface
     @Environment(\.cardClock) private var cardClock
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
@@ -49,7 +52,10 @@ struct ClipCard: View {
             isSecret: item.sensitivityRaw != nil && !isCoveredForPrivacy,
             pictureAspect: pictureAspect,
             isAnimated: media.picture?.isAnimated ?? false,
-            isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: item.sourceBundleID),
+            isScreenCapture: ScreenCaptureApps.isCapture(
+                sourceBundleID: item.sourceBundleID, signals: item.metadata.pictureSignals
+            ),
+            hasTransparency: item.metadata.pictureSignals?.hasTransparency == true,
             pixelSize: item.pixelSize,
             cardSize: CGSize(width: width, height: width / CardGridLayout.aspectRatio),
             hasLinkPicture: media.linkPicture != nil,
@@ -163,6 +169,12 @@ struct ClipCard: View {
                     }
                     .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 4, y: 2)
             }
+            // A picture or a color fills the card to its edges: a line of the card's ground keeps the tab apart there.
+            .overlay(alignment: .topLeading) {
+                if let mark = markDisplay {
+                    CardMarkTab(display: mark, separator: item.type == .image || item.type == .color ? surface : nil)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if library.isSelecting {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -176,6 +188,14 @@ struct ClipCard: View {
             }
             .overlay { shape.strokeBorder(borderColor, lineWidth: ringed ? 2 : 0.75) }
             .animation(Motion.animation(.pestoQuick), value: ringed)
+    }
+
+    var markDisplay: CardMarkDisplay? {
+        CardMarkDisplay(
+            mark: item.mark,
+            differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
+            increaseContrast: contrast == .increased
+        )
     }
 
     private var ringed: Bool {

@@ -11,6 +11,8 @@ struct ClipboardCard: View {
     @Environment(\.pestoSurface) var surface
     @Environment(\.colorSchemeContrast) var contrast
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) var systemDifferentiateWithoutColor
+    @Environment(\.differentiateWithoutColorOverride) var differentiateWithoutColorOverride
     @Environment(\.cardActions) var actions
     let item: ClipboardItem
     var isFocused: Bool = false
@@ -355,6 +357,8 @@ struct ClipboardCard: View {
         standardCard
             .frame(width: cardDimensions.width, height: cardDimensions.height)
             .clipShape(RoundedRectangle(cornerRadius: Self.cardCornerRadius))
+            // Under the covers, which draw the mark themselves (ADR 0089), and under the focus ring.
+            .overlay(alignment: .topLeading) { markTab }
             .overlay {
                 if item.analysisPending, item.type != .image {
                     analysisPendingOverlay
@@ -490,32 +494,6 @@ struct ClipboardCard: View {
             value += suggestedHotkeySlot.map { ", suggested shortcut Control \($0)" } ?? ", suggested"
         }
         return value
-    }
-
-    private var accessibility: CardAccessibility {
-        let preview: String = if item.type == .file {
-            FileClip.spokenDescription(of: item.displayPreviewText, missingCount: missingFileCount)
-        } else {
-            item.gridPreview
-        }
-        let expiry = item.expiresAt
-        return CardAccessibility(
-            type: item.type,
-            sourceName: item.isRemote ? nil : item.sourceAppName,
-            preview: preview,
-            isHiddenSensitive: isBlurredAsSensitive || isCoveredForPrivacy,
-            isPinned: item.isPinned,
-            hotkeySlot: item.pinnedHotkeyIndex,
-            burnsAfterPaste: expiry == .distantPast,
-            expiresAt: expiry == .distantPast ? nil : expiry,
-            tags: item.tags,
-            collectionName: item.collectionID.flatMap { id in availableCollections.first { $0.id == id }?.name },
-            isRemote: item.isRemote,
-            age: CardAge.interval(for: item, inCollection: showsFirstCopyTime),
-            isSelected: isSelected,
-            title: item.customTitle,
-            secretCategory: item.sensitivity
-        )
     }
 
     // MARK: - Card layouts

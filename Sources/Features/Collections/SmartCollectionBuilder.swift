@@ -199,7 +199,18 @@ private struct RuleRow: View {
                 Text("sec").pestoQuiet().font(.caption)
             }
 
-        case .isPinned, .isRemote:
+        case .mark:
+            Picker("Value", selection: Binding(
+                get: { rule.value.stringValue ?? ClipMark.red.rawValue },
+                set: { rule.value = .string($0) }
+            )) {
+                ForEach(ClipMark.allCases, id: \.rawValue) { mark in
+                    Text(mark.name ?? mark.rawValue).tag(mark.rawValue)
+                }
+            }
+            .frame(width: 90)
+
+        case .isPinned, .isRemote, .isMarked:
             EmptyView()
                 .onAppear { rule.value = .none }
         }
@@ -212,7 +223,8 @@ private struct RuleRow: View {
 
     private func resetValue(for field: PredicateRule.Field) {
         switch field {
-        case .isPinned, .isRemote: rule.value = .none
+        case .isPinned, .isRemote, .isMarked: rule.value = .none
+        case .mark: rule.value = .string(ClipMark.red.rawValue)
         case .timestamp: rule.value = .int(86_400)
         default: rule.value = .string("")
         }
@@ -235,6 +247,8 @@ extension PredicateRule.Field {
         case .sensitivity: "Sensitivity"
         case .tags: "Tag"
         case .contentShape: "Content Shape"
+        case .mark: "Mark"
+        case .isMarked: "Marked"
         }
     }
 }
@@ -245,6 +259,8 @@ extension PredicateRule.Operator {
         switch (self, field) {
         case (.isTrue, .isRemote): "another device"
         case (.isFalse, .isRemote): "this Mac"
+        case (.isTrue, .isMarked): "with any color"
+        case (.isFalse, .isMarked): "with no color"
         default: displayName
         }
     }

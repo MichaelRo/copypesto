@@ -270,6 +270,19 @@ struct WidgetSnapshotSelectionTests {
         #expect(chosen[0].linkHost?.count == WidgetSnapshotPolicy.maxLinkPartCharacters)
     }
 
+    @Test("a picture's signals go with it, so the widget places it as the shelf does; other kinds carry none")
+    func whenPicture_thenSignalsCarried() throws {
+        let clips = try Clips()
+        let signals = PictureSignals(kind: .screenCapture, hasTransparency: true)
+        clips.add("logo", type: .image).updateMetadata { $0.pictureSignals = signals }
+        clips.add("note").updateMetadata { $0.pictureSignals = signals }
+
+        let chosen = clips.clips()
+
+        #expect(chosen.first { $0.kind == .image }?.pictureSignals == signals)
+        #expect(chosen.first { $0.kind == .text }?.pictureSignals == nil)
+    }
+
     @Test("a picture's thumbnail is kept only within its own bound and the snapshot's total")
     func whenThumbnailsAreLarge_thenTheBoundsHold() throws {
         let clips = try Clips()

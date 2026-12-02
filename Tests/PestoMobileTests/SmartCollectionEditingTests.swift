@@ -53,6 +53,16 @@ struct SmartCollectionEditingTests {
         #expect(draft.fields.count == PredicateRule.Field.allCases.count)
     }
 
+    @Test("a mark rule offers the six colors by name, and a marked rule reads as a sentence")
+    func whenTheFieldIsMark_thenItOffersTheColors() throws {
+        let choices = try #require(SmartRuleWords.choices(for: .mark))
+        #expect(choices.map(\.value) == ClipMark.allCases.map(\.rawValue))
+        #expect(choices.first?.title == "Red")
+        #expect(SmartRulesDraft.rule(for: .mark).value == .string("red"))
+        #expect(SmartRuleWords.title(of: .isTrue, field: .isMarked) == "with any color")
+        #expect(SmartRuleWords.title(of: .isFalse, field: .isMarked) == "with no color")
+    }
+
     @Test("the words say what a rule means for a pinned and for an other-device rule")
     func whenAnOperatorIsNamed_thenItIsPlainForItsField() {
         #expect(SmartRuleWords.title(of: .isTrue, field: .isPinned) == "is pinned")

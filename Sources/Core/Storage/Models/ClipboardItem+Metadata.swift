@@ -93,6 +93,11 @@ public extension ClipboardItem {
         set { if metadata.customSymbolName != newValue { updateMetadata { $0.customSymbolName = newValue } } }
     }
 
+    var mark: ClipMark? {
+        get { metadata.mark }
+        set { if metadata.mark != newValue { updateMetadata { $0.mark = newValue } } }
+    }
+
     var offersCustomIcon: Bool {
         collectionID != nil || customSymbolName != nil
     }

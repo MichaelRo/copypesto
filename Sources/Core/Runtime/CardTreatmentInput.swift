@@ -11,16 +11,18 @@ public struct CardTreatmentInput: Sendable {
         public let aspectRatio: Double
         public let isAnimated: Bool
         public let isScreenCapture: Bool
+        public let hasTransparency: Bool
         public let pixelSize: CGSize?
         public let cardSize: CGSize?
 
         public init(
-            aspectRatio: Double, isAnimated: Bool, isScreenCapture: Bool = false, pixelSize: CGSize? = nil,
-            cardSize: CGSize? = nil
+            aspectRatio: Double, isAnimated: Bool, isScreenCapture: Bool = false, hasTransparency: Bool = false,
+            pixelSize: CGSize? = nil, cardSize: CGSize? = nil
         ) {
             self.aspectRatio = aspectRatio
             self.isAnimated = isAnimated
             self.isScreenCapture = isScreenCapture
+            self.hasTransparency = hasTransparency
             self.pixelSize = pixelSize
             self.cardSize = cardSize
         }
@@ -29,8 +31,13 @@ public struct CardTreatmentInput: Sendable {
             let cardAspect = cardSize.flatMap { $0.height > 0 ? Double($0.width / $0.height) : nil }
             return PictureFit.decide(
                 aspectRatio: aspectRatio, isAnimated: isAnimated, isScreenCapture: isScreenCapture,
-                cardAspect: cardAspect ?? PictureFit.referenceCardAspect, pixelSize: pixelSize, card: cardSize
+                isTransparent: hasTransparency, cardAspect: cardAspect ?? PictureFit.referenceCardAspect,
+                pixelSize: pixelSize, card: cardSize
             )
+        }
+
+        public var backdrop: PictureBackdrop {
+            PictureBackdrop.decide(hasTransparency: hasTransparency)
         }
     }
 

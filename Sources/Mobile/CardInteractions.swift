@@ -48,7 +48,7 @@ struct CardAccessibility: ViewModifier {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CardSpeech.label(
                 kind: item.type.presentation.label, summary: summary.title, source: summary.source, age: age,
-                isPinned: item.isPinned
+                isPinned: item.isPinned, mark: card.markDisplay?.spoken
             ))
             .accessibilityHint(
                 Text(selecting ? "Selects or deselects the clip." : "Copies the clip.")

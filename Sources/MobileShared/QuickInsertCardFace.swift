@@ -35,7 +35,10 @@ struct QuickInsertCardFace: View {
             isConcealed: false,
             pictureAspect: aspect,
             isAnimated: entry.isAnimated,
-            isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: entry.sourceBundleID),
+            isScreenCapture: ScreenCaptureApps.isCapture(
+                sourceBundleID: entry.sourceBundleID, signals: entry.pictureSignals
+            ),
+            hasTransparency: entry.pictureSignals?.hasTransparency == true,
             pixelSize: picture?.size,
             cardSize: size,
             isDark: colorScheme == .dark
@@ -164,13 +167,19 @@ struct QuickInsertCardFace: View {
                     let band: CGFloat = title == nil ? 28 : 48
                     let pixels = picture.size
                     ZStack {
-                        // A tiny copy stretched smooth (`KeyboardThumbnails`), not a live blur on every frame.
-                        Color.clear
-                            .overlay {
-                                Image(uiImage: backdrop ?? picture).resizable().interpolation(.high).scaledToFill()
-                            }
-                            .clipped()
-                            .overlay(Color.black.opacity(0.35))
+                        switch PictureBackdrop.decide(hasTransparency: entry.pictureSignals?.hasTransparency == true) {
+                        case .blurredCopy:
+                            // A tiny copy stretched smooth (`KeyboardThumbnails`), not a live blur on every frame.
+                            Color.clear
+                                .overlay {
+                                    Image(uiImage: backdrop ?? picture).resizable().interpolation(.high)
+                                        .scaledToFill()
+                                }
+                                .clipped()
+                                .overlay(Color.black.opacity(0.35))
+                        case .cardGround:
+                            surface
+                        }
                         let placement = PictureFrameLayout { size in
                             PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band, pixelSize: pixels)
                         }

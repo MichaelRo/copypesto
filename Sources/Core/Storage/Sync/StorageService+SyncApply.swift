@@ -102,6 +102,7 @@ extension StorageService {
         item.userNote = curation.userNote
         item.tags = curation.tags
         item.customSymbolName = curation.customSymbolName
+        item.mark = curation.mark
         item.collectionOrder = curation.collectionOrder
         item.collectionID = curation.collectionID
         item.isPinned = curation.isPinned
@@ -118,6 +119,7 @@ extension StorageService {
         curation.userNote = metadata.userNote
         curation.tags = metadata.tags
         curation.customSymbolName = metadata.customSymbolName
+        curation.mark = metadata.mark
         curation.collectionOrder = metadata.collectionOrder
         curation.collectionID = item.collectionID
         curation.isPinned = item.isPinned
@@ -386,8 +388,9 @@ extension StorageService {
         ) as? [CFString: Any]
         let pixelWidth = props?[kCGImagePropertyPixelWidth] as? Int
         let pixelHeight = props?[kCGImagePropertyPixelHeight] as? Int
-        let (perceptualHash, fingerprint) = PictureFingerprint.withCoarseHash(imageData: payload)
-        guard let perceptualHash else { return nil }
+        let readings = PictureFingerprint.withCoarseHash(imageData: payload, readingSignals: false)
+        let fingerprint = readings.fingerprint
+        guard let perceptualHash = readings.hash else { return nil }
         if meta.mimeType == "com.compuserve.gif" {
             let imageType = ClipboardType.image.rawValue
             let sameFirstFrame = FetchDescriptor<ClipboardItem>(predicate: #Predicate {

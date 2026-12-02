@@ -71,6 +71,7 @@ struct CardMenu: View {
         // Group 3: organize, snippets, details, and selection
         Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") { card.togglePin() }
         AddToCollectionMenu(item: item, collections: card.collections)
+        MarkMenu(item: item)
         Button("Edit Details", systemImage: "info.circle") { card.library.open(item.id) }
         if card.appState.canEditSnippet(item) {
             Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
@@ -150,5 +151,45 @@ struct AddToCollectionMenu: View {
             }
         }
         .disabled(plain.isEmpty)
+    }
+}
+
+/// Six colors with their own dots and a check on the clip's own; choosing it again, or Remove Mark, takes it off.
+struct MarkMenu: View {
+    let item: ClipboardItem
+    @Environment(MobileAppState.self) private var appState
+
+    var body: some View {
+        Menu("Mark", systemImage: "circle.fill") {
+            ForEach(ClipMark.allCases, id: \.rawValue) { mark in
+                Button {
+                    appState.setMark(ClipMark.choosing(mark, over: [item.mark]), on: [item])
+                } label: {
+                    Label {
+                        Text(mark.name ?? mark.rawValue)
+                    } icon: {
+                        Image(uiImage: Self.dot(mark, isCurrent: item.mark == mark))
+                    }
+                }
+            }
+            if item.mark != nil {
+                Divider()
+                Button("Remove Mark") { appState.setMark(nil, on: [item]) }
+            }
+        }
+    }
+
+    /// A menu draws its icons as templates unless they are original images; a dynamic color follows the menu's
+    /// appearance. The current mark is a filled circle with a check.
+    static func dot(_ mark: ClipMark, isCurrent: Bool) -> UIImage {
+        let color = UIColor { traits in
+            let hex = ClipMarkStyle.hex(mark, dark: traits.userInterfaceStyle == .dark)
+            guard let parsed = hex.flatMap(HexColorParser.parse) else { return .clear }
+            return UIColor(
+                red: CGFloat(parsed.red), green: CGFloat(parsed.green), blue: CGFloat(parsed.blue), alpha: 1
+            )
+        }
+        let symbol = isCurrent ? "checkmark.circle.fill" : "circle.fill"
+        return UIImage(systemName: symbol)?.withTintColor(color, renderingMode: .alwaysOriginal) ?? UIImage()
     }
 }

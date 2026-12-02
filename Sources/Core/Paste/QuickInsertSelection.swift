@@ -415,7 +415,7 @@ private extension QuickInsertSelection {
             customTitle: boundedTitle(item.customTitle), ogTitle: nil,
             date: item.timestamp, source: src.name, sourceIsThisDevice: src.isThisDevice,
             thumbnail: thumb, recognizedText: ocr, isAnimated: reader.isAnimated(item),
-            sourceBundleID: look.bundleID, sourceColorHex: look.colorHex
+            sourceBundleID: look.bundleID, sourceColorHex: look.colorHex, pictureSignals: item.metadata.pictureSignals
         )
     }
 

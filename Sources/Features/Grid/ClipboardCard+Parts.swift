@@ -228,14 +228,20 @@ extension ClipboardCard {
         }
     }
 
+    @ViewBuilder
     var sensitiveBody: some View {
+        if item.type == .image {
+            secretPictureBody
+        } else {
+            secretTextBody
+        }
+    }
+
+    private var secretTextBody: some View {
         HStack(alignment: .top, spacing: 5) {
-            Image(systemName: revealedSecret == nil ? "lock.fill" : "lock.open.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(Color.statusWarning)
-                .padding(.top, 1)
-            if let revealedSecret {
-                Text(revealedSecret)
+            lockGlyph
+            if case let .text(revealed)? = revealedSecret {
+                Text(revealed)
                     .scaledFont(size: bodySize(13), maxScale: 1.3)
                     .lineLimit(textLineLimit)
                     .foregroundStyle(.primary)
@@ -246,20 +252,80 @@ extension ClipboardCard {
                     .pestoQuiet()
             }
             Spacer(minLength: 0)
-            if canRevealHidden {
-                Button {
-                    toggleReveal()
-                } label: {
-                    Image(systemName: revealedSecret == nil ? "eye" : "eye.slash")
-                        .font(.system(size: 11))
+            revealButton
+        }
+    }
+
+    /// A picture that holds a secret wears the same cover as a text: a lock, the mask and a label that says it is a
+    /// picture. Show draws the picture in place under it (ADR 0091).
+    private var secretPictureBody: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 5) {
+                lockGlyph
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Picture", systemImage: "photo")
+                        .scaledFont(size: 10, weight: .medium, maxScale: 1.3)
                         .pestoQuiet()
-                        .pestoHitTarget()
+                    if revealedSecret == nil {
+                        Text(item.localizedMaskedPreview ?? item.sensitivityMaskedPreview ?? "Secret")
+                            .scaledFont(size: bodySize(13), maxScale: 1.3)
+                            .lineLimit(2)
+                            .pestoQuiet()
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(revealedSecret == nil ? "Show" : "Hide")
-                .accessibilityLabel(revealedSecret == nil ? "Show" : "Hide")
-                .accessibilityIdentifier(AccessibilityID.revealHiddenClip)
+                Spacer(minLength: 0)
+                revealButton
             }
+            if revealedSecret == .picture {
+                shownSecretPicture
+            }
+        }
+    }
+
+    private var shownSecretPicture: some View {
+        Color.clear
+            .overlay {
+                if let shown = shownThumbnail {
+                    if shown.isAnimated {
+                        AnimatedImageView(image: shown.image, animates: playsAnimations)
+                    } else {
+                        Image(nsImage: shown.image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                    }
+                } else {
+                    Image(systemName: "photo")
+                        .font(.title2)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier(AccessibilityID.shownSecretPicture)
+    }
+
+    private var lockGlyph: some View {
+        Image(systemName: revealedSecret == nil ? "lock.fill" : "lock.open.fill")
+            .font(.system(size: 10))
+            .foregroundStyle(Color.statusWarning)
+            .padding(.top, 1)
+    }
+
+    @ViewBuilder
+    private var revealButton: some View {
+        if canRevealHidden {
+            Button {
+                toggleReveal()
+            } label: {
+                Image(systemName: revealedSecret == nil ? "eye" : "eye.slash")
+                    .font(.system(size: 11))
+                    .pestoQuiet()
+                    .pestoHitTarget()
+            }
+            .buttonStyle(.plain)
+            .help(revealedSecret == nil ? "Show" : "Hide")
+            .accessibilityLabel(revealedSecret == nil ? "Show" : "Hide")
+            .accessibilityIdentifier(AccessibilityID.revealHiddenClip)
         }
     }
 
@@ -272,21 +338,17 @@ extension ClipboardCard {
             return
         }
         Task {
-            let reason = "Show a clip that is hidden on the shelf"
-            let permitted = if let authenticate = actions.authenticate {
-                await authenticate(reason)
-            } else {
-                await HiddenClipReveal.permitted(isHidden: true, using: UserAuthenticator.current, reason: reason)
-            }
-            guard permitted,
-                  let text = HiddenClipReveal.readableText(from: item.blob?.decryptedData()) else { return }
-            revealedSecret = text
+            guard let revealed = await CardReveal.reveal(item, authenticate: actions.authenticate) else { return }
+            revealedSecret = revealed
         }
     }
 
     func hideSecret() {
         revealedSecret = nil
         decodedJWT = nil
+        if item.type == .image, item.sensitivity != nil {
+            releaseOffscreenThumbnail()
+        }
     }
 
     func releaseOffscreenThumbnail() {

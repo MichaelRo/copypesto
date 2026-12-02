@@ -61,4 +61,48 @@ struct CardMediaCoverTests {
         #expect(state.picture == nil)
         #expect(state.linkPicture == nil)
     }
+
+    private func secretPicture() -> ClipboardItem {
+        let item = picture(pending: false)
+        item.sensitivityRaw = SensitivityCategory.creditCard.rawValue
+        item.sensitivityMaskedPreview = "•••• •••• •••• 4242"
+        return item
+    }
+
+    @Test("a secret picture that has been shown loads its picture")
+    func whenSecretPictureIsShown_thenCardMediaLoadsPicture() async {
+        let state = CardMediaState()
+        var loads = 0
+        await state.load(secretPicture(), container: nil, isShown: true, isConcealed: false, loadPicture: { _, _ in
+            loads += 1
+            return still()
+        })
+        #expect(loads == 1)
+        #expect(state.picture != nil)
+        #expect(state.revealedText == nil)
+    }
+
+    @Test("a secret picture that is not shown decodes nothing, even if nothing else covers it")
+    func whenSecretPictureIsNotShown_thenNoPictureIsDecoded() async {
+        let state = CardMediaState()
+        var loads = 0
+        let loader: (UUID, Int) async -> CardMedia.Picture? = { _, _ in
+            loads += 1
+            return still()
+        }
+        let item = secretPicture()
+        await state.load(item, container: nil, isShown: false, isConcealed: false, loadPicture: loader)
+        await state.load(item, container: nil, isShown: false, isConcealed: true, loadPicture: loader)
+        #expect(loads == 0)
+        #expect(state.picture == nil)
+    }
+
+    @Test("hiding a shown secret picture lets go of its pixels")
+    func whenSecretPictureHides_thenThePictureGoes() async {
+        let state = CardMediaState()
+        let item = secretPicture()
+        await state.load(item, container: nil, isShown: true, isConcealed: false, loadPicture: { _, _ in still() })
+        await state.load(item, container: nil, isShown: false, isConcealed: true, loadPicture: { _, _ in still() })
+        #expect(state.picture == nil)
+    }
 }

@@ -31,6 +31,9 @@ public enum SeedProfile: String, Equatable, Sendable {
     case imported
     /// Three text clips, one of them pasted often enough for a shortcut offer (`SeedFixtures.suggestionClipID`).
     case suggestion
+    /// A text clip and a photo of a bank card whose number is printed in two lines of two groups, read by the real text
+    /// recognizer, so it becomes a hidden credit card (ADR 0091; `SeedFixtures`).
+    case secretPicture
 }
 
 public enum AccessibilityStub: String, Equatable, Sendable {

@@ -68,6 +68,7 @@ enum MobileSeed {
     static let addressNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000011") ?? UUID()
     static let tokensFileID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000012") ?? UUID()
     static let basilMeasureID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000013") ?? UUID()
+    static let cardPictureID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000015") ?? UUID()
     static let groceryNoteID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000014") ?? UUID()
 
     @MainActor
@@ -132,6 +133,13 @@ enum MobileSeed {
                 captureWithMethod,
                 preferredItemID: profile == .marketing ? boardingPassID : nil
             )
+        }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_PICTURE_CARD"] == "1",
+           let capture = ClipCapture.picture(
+               pictureOfCard(), typeIdentifier: UTType.png.identifier, at: .now.addingTimeInterval(-1)
+           )
+        {
+            try? await service.ingest(capture, preferredItemID: cardPictureID)
         }
         await service.waitForBackgroundWork()
         await arrange(state, profile: profile)
@@ -354,6 +362,25 @@ enum MobileSeed {
             ]
             for (row, line) in pictureWords.enumerated() {
                 line.draw(at: CGPoint(x: 48, y: 40 + CGFloat(row) * 108), withAttributes: attributes)
+            }
+        }
+    }
+
+    /// A bank card photographed: its number printed in two lines of two groups, as text recognition reads it (ADR
+    /// 0091).
+    /// `PESTO_UITEST_PICTURE_CARD=1`, with `PESTO_UITEST_READ_PICTURES=1` so the picture is read.
+    private static func pictureOfCard() -> Data {
+        let size = CGSize(width: 720, height: 480)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 72, weight: .semibold), .foregroundColor: UIColor.black
+            ]
+            for (row, line) in ["4242 4242", "4242 4242"].enumerated() {
+                line.draw(at: CGPoint(x: 48, y: 60 + CGFloat(row) * 150), withAttributes: attributes)
             }
         }
     }

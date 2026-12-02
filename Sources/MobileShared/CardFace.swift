@@ -6,6 +6,7 @@ import PestoCore
 enum CardFace: Equatable {
     case covered(isSecret: Bool)
     case shownSecret
+    case shownSecretPicture
     case picture(PictureFit, isAnimated: Bool)
     case linkPicture
     case color(HexColorComponents, ink: CardInk)
@@ -32,7 +33,7 @@ enum CardFace: Equatable {
 
     static func decide(_ input: Input) -> CardFace {
         if input.isConcealed { return .covered(isSecret: input.isSecret) }
-        if input.isSecret { return .shownSecret }
+        if input.isSecret { return input.type == .image ? .shownSecretPicture : .shownSecret }
         let colorFill = input.type == .color ? ColorLiteralParser.color(fromWholeString: input.text) : nil
         let treatment = CardTreatment.decide(CardTreatmentInput(
             type: input.type,

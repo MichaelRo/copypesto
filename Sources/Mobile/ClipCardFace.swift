@@ -48,6 +48,20 @@ struct ClipCardFace: View {
             framed(title: title) {
                 SecretShownBody(item: item, text: media.revealedText, metrics: metrics, hasTitle: showsTitleInBody)
             }
+        case .shownSecretPicture:
+            ZStack(alignment: .topTrailing) {
+                PictureCardFace(
+                    image: media.picture?.image, fit: .fit, pixelSize: item.pixelSize,
+                    backdrop: PictureBackdrop.decide(
+                        hasTransparency: item.metadata.pictureSignals?.hasTransparency == true
+                    ),
+                    animation: nil,
+                    title: title
+                ) {
+                    ItemFootLineView(item: item, onPicture: true, trailingMark: item.sensitivity?.badgeLabel)
+                }
+                HidePictureButton(id: item.id)
+            }
         case let .picture(fit, isAnimated):
             PictureCardFace(
                 image: media.picture?.image, fit: fit, pixelSize: item.pixelSize,

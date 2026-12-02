@@ -84,7 +84,7 @@ extension ClipboardCard {
         let revealed = revealedSecret
         let showsNSFW = isNSFWRevealed || revealedFromOutside
         return HoverCardDetail(
-            id: id, collections: availableCollections, revealedText: revealed,
+            id: id, collections: availableCollections, revealedText: revealed?.text,
             picture: picture, pictureIsAnimated: thumbnailIsAnimated,
             link: link, linkIsAnimated: urlOGImageIsAnimated,
             load: { await actions.loadHoverClip?(id, revealed != nil, showsNSFW, picture == nil && link == nil) },

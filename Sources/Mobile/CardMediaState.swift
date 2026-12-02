@@ -37,30 +37,37 @@ final class CardMediaState {
         var isConcealed: Bool = false
     }
 
+    /// A picture that holds a secret is decoded only while it is shown (ADR 0091); every other picture, once nothing
+    /// covers it.
     func load(
         _ item: ClipboardItem, container: ModelContainer?, isShown: Bool, isConcealed: Bool,
-        fetchPreview: () async -> Bool = { false }
+        fetchPreview: () async -> Bool = { false },
+        loadPicture: ((UUID, Int) async -> CardMedia.Picture?)? = nil
     ) async {
-        if isShown {
+        if isShown, item.type != .image {
             if let container, let data = await ClipContent.payload(itemID: item.id, container: container) {
-                revealedText = HiddenClipReveal.readableText(from: data)
+                revealedText = HiddenClipReveal.revealed(type: item.type, payload: data)?.text
             } else {
-                revealedText = HiddenClipReveal.readableText(from: item.blob?.decryptedData())
+                revealedText = HiddenClipReveal.revealed(type: item.type, payload: item.blob?.decryptedData())?.text
             }
         } else {
             revealedText = nil
         }
-        if isConcealed {
+        if isConcealed || (item.type == .image && item.sensitivityRaw != nil && !isShown) {
             releaseMedia()
             return
         }
         switch item.type {
-        case .image where item.sensitivityRaw == nil:
+        case .image:
             guard picture == nil || loadedByteSize != item.byteSize else { return }
             let byteSize = item.byteSize
-            let loaded = await CardMedia.picture(
-                itemID: item.id, byteSize: byteSize, container: container, maxPixel: CardMedia.cardPixel
-            )
+            let loaded = if let loadPicture {
+                await loadPicture(item.id, byteSize)
+            } else {
+                await CardMedia.picture(
+                    itemID: item.id, byteSize: byteSize, container: container, maxPixel: CardMedia.cardPixel
+                )
+            }
             guard !Task.isCancelled else { return }
             picture = loaded
             loadedByteSize = byteSize

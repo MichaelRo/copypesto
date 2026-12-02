@@ -77,7 +77,7 @@ struct ClipDetailView: View {
                 guard let container = appState.historyContainer else { return }
                 let id = item.id
                 Task {
-                    let loaded = await revealed(id, isShown: shown, container: container)
+                    let loaded = await revealed(id, type: item.type, isShown: shown, container: container)
                     guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown else {
                         return
                     }
@@ -163,7 +163,9 @@ struct ClipDetailView: View {
         let loaded = item.type == .image ? nil : await ClipContent.load(itemID: id, container: container)
         guard !Task.isCancelled else { return }
         content = loaded
-        revealedText = await revealed(id, isShown: appState.secretReveal.isShown(id), container: container)
+        revealedText = await revealed(
+            id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
+        )
         await loadSimilarClips(for: item)
     }
 
@@ -175,9 +177,12 @@ struct ClipDetailView: View {
         Binding(get: { library.textEdit?.draft ?? "" }, set: { library.textEdit?.draft = $0 })
     }
 
-    private func revealed(_ id: UUID, isShown: Bool, container: ModelContainer) async -> String? {
-        guard isShown else { return nil }
-        return await HiddenClipReveal.readableText(from: ClipContent.payload(itemID: id, container: container))
+    private func revealed(_ id: UUID, type: ClipboardType, isShown: Bool, container: ModelContainer) async -> String? {
+        guard isShown, type != .image else { return nil }
+        return await HiddenClipReveal.revealed(
+            type: type,
+            payload: ClipContent.payload(itemID: id, container: container)
+        )?.text
     }
 
     private struct TaskKey: Hashable {

@@ -84,7 +84,7 @@ struct ClipboardCard: View {
     @State var tagToRemove: String?
     @State var showRemoveTagConfirmation = false
     @State var isNSFWRevealed = false
-    @State var revealedSecret: String?
+    @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
     @Environment(\.modelContext) var modelContext
@@ -489,7 +489,7 @@ struct ClipboardCard: View {
 
     private var accessibilityValueText: String {
         if isCoveredForPrivacy || isBlurredAsSensitive { return coverFacts.spokenValue }
-        var value = revealedSecret.map { "\(accessibility.value), shown: \($0)" } ?? accessibility.value
+        var value = revealedSecret?.text.map { "\(accessibility.value), shown: \($0)" } ?? accessibility.value
         if isSuggested {
             value += suggestedHotkeySlot.map { ", suggested shortcut Control \($0)" } ?? ", suggested"
         }
@@ -545,7 +545,8 @@ struct ClipboardCard: View {
 
     /// Pictures, colours and link pictures fill the space between header and footer; text keeps its own margins.
     private var hasFullWidthBody: Bool {
-        item.type == .image || item.type == .color || (item.type == .url && urlOGImage != nil)
+        (item.type == .image && item.sensitivity == nil) || item.type == .color
+            || (item.type == .url && urlOGImage != nil)
             || (item.isSVGSource && shownThumbnail != nil) || isGlyphCard
     }
 
@@ -561,6 +562,7 @@ struct ClipboardCard: View {
     @ViewBuilder
     private var classicContent: some View {
         switch item.type {
+        case .image where item.sensitivity != nil: cardBody
         case .image: imageBody
         case .code where item.isSVGSource && shownThumbnail != nil: imageBody
         case .color: colorBody

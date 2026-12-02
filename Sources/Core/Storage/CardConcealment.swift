@@ -29,11 +29,16 @@ public struct CardConcealment: Equatable, Sendable {
         allowsDecode = !screenShareBlur && !nsfwBlurred && !pendingAnalysis
     }
 
-    /// A clip saved before it was judged stays covered until its verdict (ADR 0079). A picture waits only while the
-    /// content filter screens pictures: with it off, nothing in the verdict could hide the picture, so it shows at once
-    /// rather than after its text is read.
-    public static func waitsForVerdict(type: ClipboardType, analysisPending: Bool, nsfwMode: NSFWMode) -> Bool {
-        analysisPending && (type != .image || nsfwMode.detectsContent)
+    /// A clip saved before it was judged stays covered until its verdict (ADR 0079). A picture waits while the content
+    /// filter screens pictures and while its text will be read for secrets (ADR 0091): a photo of a card is not
+    /// known for what it is until that reading ends, so it never draws first. Only a picture that nothing can hide
+    /// shows at once.
+    public static func waitsForVerdict(
+        type: ClipboardType, analysisPending: Bool, nsfwMode: NSFWMode,
+        readsPictureText: Bool = StorageService.readsImages(in: RuntimeConfiguration.current)
+    )
+    -> Bool {
+        analysisPending && (type != .image || nsfwMode.detectsContent || readsPictureText)
     }
 
     public var allowsHoverDetail: Bool {

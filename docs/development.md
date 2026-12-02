@@ -93,6 +93,19 @@ git config core.hooksPath .githooks
 make setup-merge-drivers   # String Catalogs merge entry by entry (see "Merging")
 ```
 
+## Languages
+
+Pesto ships in English only (ADR 0096): the macOS app, the iPhone and iPad apps and their extensions, the App Store listing and the website. The live String Catalogs in `Sources/Resources/` hold `en` and nothing else, and `LocalizationRoutingTests` fails on any other language there, so a half-translated language cannot return by accident. The earlier translations are parked in `localization/parked/<Catalog>.xcstrings`, outside every target.
+
+To bring a language back:
+
+1. Have a native speaker review it, every string and the App Store copy in `docs/app-store-localizations.md`. Machine-quality translations are why they were parked.
+2. `make park-locales RESTORE=1` (`python3 scripts/park-locales.py --restore`) merges the parked translations into the live catalogs. Keys that no longer exist are reported and dropped.
+3. Update `LocalizationRoutingTests`, add the language to `ASC_LOCALES` for the App Store upload, and add its slug to `PUBLISHED_LOCALE_SLUGS` in the website repository, the web equivalent of this list.
+4. Write an ADR that supersedes 0096.
+
+`make park-locales` parks again, and is safe to repeat. `make test-scripts` runs the script tests. `make remove-app-store-locales` lists the App Store Connect localizations outside `ASC_LOCALES` and deletes them only with `CONFIRM=1`.
+
 ## CI
 
 The gate is `scripts/verify.sh` (and the `.githooks/pre-push` hook). The GitHub Actions workflow runs the Linux analytics

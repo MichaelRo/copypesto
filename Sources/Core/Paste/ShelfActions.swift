@@ -122,6 +122,15 @@ public extension PasteStack.Item {
         }
     }
 
+    /// The text a stack writes for an item with no stored bytes: what the item pastes. Never `previewText`, which is
+    /// what the stack's panel shows and, for a secret, its mask.
+    var textToWrite: String {
+        switch payloadKind {
+        case let .text(text), let .richText(text): text
+        case .nonText: previewText
+        }
+    }
+
     /// One plain-text item per part of `text`, cut to the stack's limits by the parts' own sizes, and how many were
     /// left out (ADR 0087). A secret's parts stay protected and show only a mask.
     static func parts(

@@ -145,7 +145,7 @@ extension AppState {
                     pb.setString(plain, forType: .string)
                 }
             } else {
-                pb.setString(item.previewText, forType: .string)
+                pb.setString(item.textToWrite, forType: .string)
             }
         }
         if item.isProtected { scheduleSecretClear() }

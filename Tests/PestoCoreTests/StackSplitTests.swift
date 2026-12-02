@@ -109,4 +109,18 @@ struct StackSplitTests {
         #expect(StackSplit.wholeText(of: item) == "one\ntwo")
         #expect(try StackSplit.wholeText(of: clip("one\ntwo", blobOpens: false)) == nil)
     }
+
+    @Test("what a stack writes for an item with no stored bytes is its text, never the panel's mask")
+    func whenNoBytes_thenTheTextIsWrittenNotTheMask() {
+        let split = PasteStack.Item.parts(of: "hunter2\ns3cret", by: .lines, isProtected: true).items
+        #expect(split.map(\.textToWrite) == ["hunter2", "s3cret"])
+        let bare = ClipboardItem(
+            type: .text, previewText: "sk-live-abc123", contentHash: UUID().uuidString, byteSize: 14,
+            deviceID: "test", sequenceNumber: 1
+        )
+        bare.sensitivityRaw = SensitivityCategory.apiKey.rawValue
+        #expect(PasteStack.Item(clip: bare).textToWrite == "sk-live-abc123")
+        let picture = PasteStack.Item(previewText: "Image", payloadKind: .nonText)
+        #expect(picture.textToWrite == "Image")
+    }
 }

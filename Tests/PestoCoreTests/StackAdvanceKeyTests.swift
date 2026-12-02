@@ -31,10 +31,14 @@ struct StackAdvanceKeyTests {
     func whenCommandReleased_thenWaitEnds() async {
         let checks = Mutex(0)
         let released = await StackAdvanceKey.waitForCommandRelease(
-            commandHeld: { checks.withLock { $0 += 1
-                return $0 < 4
-            } },
-            poll: .milliseconds(1), timeout: .seconds(2)
+            commandHeld: {
+                checks.withLock { count in
+                    count += 1
+                    return count < 4
+                }
+            },
+            // Long on purpose: the wait ends at the release, and a loaded test run can stall a 1 ms sleep for seconds.
+            poll: .milliseconds(1), timeout: .seconds(60)
         )
         #expect(released)
         #expect(checks.withLock { $0 } == 4)

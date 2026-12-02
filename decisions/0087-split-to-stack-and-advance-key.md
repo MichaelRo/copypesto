@@ -23,6 +23,8 @@ Return between pastes to reach the next field.
   presses that key in the frontmost app. It waits until ⌘ is released, at most 1 second, so the key never arrives as
   ⌘Tab or ⌘Return; if ⌘ is still held, nothing is pressed. The key is posted from a private event source with no
   modifier, before the next clip is written.
+- Two ⌘Vs with ⌘ held go to the same field, followed by one key: a newer paste cancels the key still waiting. Pressing
+  it while ⌘ is down would be worse (⌘Tab switches apps), so the guide asks people to let go of ⌘ between clips.
 - Nothing is pressed after the last clip, so a Return cannot send a form or a message the person is not done with.
 
 ## Consequences

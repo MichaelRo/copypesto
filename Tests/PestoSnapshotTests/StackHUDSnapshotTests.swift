@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import PestoCore
 import SnapshotTesting
 import SwiftUI
 import XCTest
@@ -10,13 +11,14 @@ import XCTest
 @MainActor
 final class StackHUDSnapshotTests: XCTestCase {
     private func snapshot(
-        progress: String, preview: String, dark: Bool,
+        progress: String, preview: String, dark: Bool, advanceKey: StackAdvanceKey = .none,
         file: StaticString = #filePath, testName: String = #function, line: UInt = #line
     ) {
         let model = StackHUDViewModel()
         model.progress = progress
         model.preview = preview
         model.hint = "⌘V"
+        model.advanceKey = advanceKey
         let root = StackHUDView(model: model)
             .padding(24)
             .background(dark ? Color(white: 0.13) : Color(red: 0.92, green: 0.85, blue: 0.71))
@@ -38,6 +40,10 @@ final class StackHUDSnapshotTests: XCTestCase {
 
     func test_pastingTheSecondOfThree_dark() {
         snapshot(progress: "2/3", preview: "Order 4417 ships Tuesday, signature needed", dark: true)
+    }
+
+    func test_pastingWithTabAfterEach_light() {
+        snapshot(progress: "2/5", preview: "Ada Lovelace", dark: false, advanceKey: .tab)
     }
 
     func test_allPasted_dark() {

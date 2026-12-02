@@ -95,6 +95,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0084](0084-lock-screen-widget-privacy.md) | Lock Screen accessories use iOS privacy redaction for clip previews and taps |
 | [0085](0085-settings-feedback-links.md) | Settings opens fixed feedback forms and a blank support email on request |
 | [0086](0086-macos-strict-content-filtering.md) | Strict on Mac combines verified admission with hiding previously flagged clips |
+| [0087](0087-split-to-stack-and-advance-key.md) | One clip split into a stack, and a key pressed after each clip |
 
 ## Template
 

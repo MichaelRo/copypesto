@@ -45,7 +45,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 **⌘9**. It lands in the app you were using, a fraction of a second later; a copy is on the shelf before you reach for it.
 
 - **Paste All** (**⌘P**) joins the selected text clips with a blank line and pastes them at once.
-- **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V.
+- **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.
 - **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
   **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.

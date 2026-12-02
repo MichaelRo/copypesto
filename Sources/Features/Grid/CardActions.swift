@@ -35,6 +35,8 @@ struct CardActions: Equatable {
     var decodePopoverKeys: (@MainActor (DecodePopoverKeys?) -> Void)?
     var copyProtectedText: (@MainActor (String) -> Void)?
     var pasteAs: (@MainActor (ClipboardItem, TextTransform) -> Void)?
+    /// Pastes the parts of a text clip one by one, as a stack (ADR 0087).
+    var pasteSplit: (@MainActor (ClipboardItem, StackSplit) -> Void)?
     /// Writes the transformed text to the pasteboard without closing the shelf or pasting.
     var copyTransformed: (@MainActor (ClipboardItem, TextTransform) -> Void)?
     /// Writes the clip to a temporary file and puts that file on the pasteboard without pasting.

@@ -28,6 +28,8 @@ The complete, detailed feature list (the [README](../README.md) has the short to
 - **Paste All** — select two or more text clips and press Paste All (`⌘P`): they are joined with a blank line and pasted at once; nothing new is saved
 - **Append** — once enabled in Settings → Shortcuts, double-press `⌘C` within 500 ms to append the new copy to the most recent clip
 - **Paste One by One** — select several clips and press Paste One by One (`⇧⌘P`): the first pastes when the shelf closes, then each plain `⌘V` in any app pastes the next; a small panel shows where you are and has Cancel, and the menu bar has Stop Pasting One by One. Needs Accessibility; without it `⇧⌘V` pastes the next one.
+- **Paste Lines / Cells One by One** — a text clip's lines, or the tab-separated cells of a copied spreadsheet range (row by row), become a stack; blank parts are dropped, a secret's parts stay protected and masked on the panel, and a clip over 1 MB, filtered or still being checked offers neither (ADR 0087)
+- **Then: Tab or Return** — the stack panel's *Then* menu presses Tab or Return in the target app after each clip but the last, once ⌘ is released (at most a second; held longer, nothing is pressed); remembered per Mac; needs Accessibility (ADR 0087)
 
 ### Intelligence
 - **Masked secrets** — credit cards, API keys, JWTs, SSNs, password lines are detected and masked on the shelf; the real text shows only through Show (after Touch ID or the password; it stays until Hide, the shelf closes, the history locks or contents are covered) and is what a paste writes

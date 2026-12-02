@@ -25,7 +25,10 @@ struct SecretScanRelaxingTests {
         ("AKIAIOSFODNN7EXAMPLE", .oauthToken),
         ("$2b$12$abcdefghijklmnopqrstuvwxyz0123456789ABCDEF", .password),
         ("$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHQ$aGFzaGhhc2hoYXNo", .password),
-        ("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----", .privateKey),
+        (
+            "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----",
+            .privateKey
+        ),
         ("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U", .jwt)
     ])
     func whenAHardFinding_thenRelaxingKeepsIt(text: String, category: SensitivityCategory) {

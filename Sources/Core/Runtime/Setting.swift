@@ -43,6 +43,8 @@ public enum Setting {
 
     public static let skipSensitiveMedia = SettingKey("skipSensitiveMedia", default: false)
     public static let nsfwMode = SettingKey("nsfwMode", default: "blur")
+    /// Pesto learns from Mark as Sensitive, Treat as Secret and Not a Secret on this device (ADR 0090).
+    public static let learnsFromChoices = SettingKey("learnsFromSensitivityChoices", default: true)
     public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: false)
     /// Sync (ADR 0018): off until the person turns it on, per Mac, and never carried by the settings backup or export.
     public static let syncEnabled = SettingKey("syncEnabled", default: false)
@@ -197,7 +199,8 @@ public enum Setting {
         retentionDays.name, retentionMaxItems.name, clearOnScreenLock.name, clearOnQuit.name,
         ruleStripTracking.name, ruleTrimWhitespace.name, ruleNormalizeLineEndings.name,
         ruleRemoveDuplicateSpaces.name, doubleCopyAppend.name, additionalExcludedBundleIDs.name,
-        skipSensitiveMedia.name, nsfwMode.name, keepsRemoteCopies.name, syncEnabled.name, syncIncludesSecrets.name,
+        skipSensitiveMedia.name, nsfwMode.name, learnsFromChoices.name, keepsRemoteCopies.name, syncEnabled.name,
+        syncIncludesSecrets.name,
         syncFolderPath.name,
         syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, automaticCaptureStatus.name,
         lastSeenPasteboardChange.name,

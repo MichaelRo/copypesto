@@ -33,6 +33,21 @@ final class StoreScreenshotTests: XCTestCase {
         return app
     }
 
+    private func launchReady(opening: String = "appStore", appearance: String = "light") -> XCUIApplication {
+        let app = launch(opening: opening, appearance: appearance)
+        let pinnedGate = cards(in: app).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label ENDSWITH %@",
+            "Gate B7",
+            "Pinned"
+        )).firstMatch
+        XCTAssertTrue(pinnedGate.waitForExistence(timeout: timeout), "the marketing history finished seeding")
+        // Open on the persisted library so cards begin loading media after the seed finishes writing it.
+        app.terminate()
+        app.launch()
+        waitForLibrary(in: app)
+        return app
+    }
+
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -101,8 +116,7 @@ final class StoreScreenshotTests: XCTestCase {
 
     func test_onIPhone_storePictures() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pictures")
-        let app = launch()
-        waitForLibrary(in: app)
+        let app = launchReady()
         XCTAssertTrue(card(containing: "Gate B7", in: app).isHittable)
         store("ios-store-iphone-01-library")
 
@@ -130,8 +144,7 @@ final class StoreScreenshotTests: XCTestCase {
     }
 
     private func captureIPhoneWebsitePictures(appearance: String, suffix: String) {
-        let app = launch(opening: "web", appearance: appearance)
-        waitForLibrary(in: app)
+        let app = launchReady(opening: "web", appearance: appearance)
         XCTAssertTrue(card(containing: "Friday at 7:00 pm", in: app).isHittable)
         store("ios-store-iphone-01-library-\(suffix)")
 
@@ -223,8 +236,7 @@ final class StoreScreenshotTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pictures")
         XCUIDevice.shared.orientation = .landscapeLeft
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        let app = launch()
-        waitForLibrary(in: app)
+        let app = launchReady()
         let sidebar = element(MobileAccessibilityID.sidebar, in: app)
         XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
         let trip = sidebar.staticTexts["Trip"]
@@ -258,8 +270,7 @@ final class StoreScreenshotTests: XCTestCase {
     private func captureIPadWebsitePictures(appearance: String, suffix: String) {
         XCUIDevice.shared.orientation = .landscapeLeft
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        let app = launch(opening: "web", appearance: appearance)
-        waitForLibrary(in: app)
+        let app = launchReady(opening: "web", appearance: appearance)
         let sidebar = element(MobileAccessibilityID.sidebar, in: app)
         XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
         let trip = sidebar.staticTexts["Trip"]

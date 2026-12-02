@@ -157,6 +157,8 @@ extension GridView {
             paste: { selectItem($0) },
             aiAction: { runAIAction($1, on: $0) },
             toggleSensitive: { item in editor.toggleSensitive(item) },
+            treatAsSecret: { appState.treatAsSecret($0.id) },
+            notASecret: { appState.showAsNotSecret($0.id) },
             setExpiry: { item, date in
                 editor.edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = date }
             },

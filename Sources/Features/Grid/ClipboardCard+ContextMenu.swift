@@ -432,6 +432,9 @@ extension ClipboardCard {
                 )
             }
         }
+        if offers(.secretChoice), let choice = SecretChoice.offered(for: item) {
+            secretChoiceButton(choice)
+        }
 
         Divider()
         if offers(.delete) {
@@ -441,6 +444,29 @@ extension ClipboardCard {
                 Label("Delete", systemImage: "trash")
             }
             .keyboardShortcut(.delete, modifiers: .command)
+        }
+    }
+
+    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0090).
+    @ViewBuilder
+    private func secretChoiceButton(_ choice: SecretChoice) -> some View {
+        switch choice {
+        case .treatAsSecret:
+            if let treatAsSecret = actions.treatAsSecret {
+                Button {
+                    treatAsSecret(item)
+                } label: {
+                    Label("Treat as Secret", systemImage: "lock")
+                }
+            }
+        case .notASecret:
+            if let notASecret = actions.notASecret {
+                Button {
+                    notASecret(item)
+                } label: {
+                    Label("Not a Secret", systemImage: "lock.open")
+                }
+            }
         }
     }
 }

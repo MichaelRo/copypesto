@@ -38,7 +38,11 @@ public actor StorageService: ModelActor {
         skipSensitiveMedia = environment.skipSensitiveMedia
         skipExplicitLinks = environment.skipExplicitLinks
         nsfwModeProvider = environment.nsfwMode ?? { NSFWMode.current() }
+        learnedRules = environment.learnedRules
     }
+
+    /// What the person taught on this device (ADR 0090); a choice made in a view goes through `ClipEditor`.
+    public nonisolated let learnedRules: LearnedRuleStore
 
     /// Read by the app for the Edit menu and the banner; written only through this service and `ClipEditor`.
     public nonisolated let undoHistory: UndoHistory
@@ -240,7 +244,7 @@ public actor StorageService: ModelActor {
             for: clipType, image: clipType == .image ? capture.payload : nil, text: payloadString,
             link: capture.payloadString, sourceURL: capture.sourceImageURL,
             needsPerceptualHash: clipType == .image && perceptualHash == nil,
-            knownNSFW: knownNSFW
+            knownNSFW: knownNSFW, contentHash: hash
         )
         let judgedLater = analysisInput.runsInTheBackground
         var analysis = IngestAnalysis()

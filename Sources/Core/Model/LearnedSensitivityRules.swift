@@ -114,19 +114,19 @@ public struct LearnedSensitivityRules: Sendable, Equatable, Codable {
     private struct StoredRule: Decodable {
         let rule: LearnedSensitivityRule?
 
-        init(from decoder: Decoder) throws {
+        init(from decoder: any Decoder) throws {
             rule = try? LearnedSensitivityRule(from: decoder)
         }
     }
 
     private enum CodingKeys: String, CodingKey { case rules }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(container.decode([StoredRule].self, forKey: .rules).compactMap(\.rule))
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(all, forKey: .rules)
     }

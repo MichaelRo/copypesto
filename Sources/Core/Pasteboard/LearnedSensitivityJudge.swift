@@ -37,6 +37,13 @@ public enum LearnedSensitivityJudge {
         return NSFWURLDetector.isExplicit(urlString: urlString, metadata: metadata)
     }
 
+    /// A site the person showed: a link to it is not covered by its page's words or its page's picture either. A
+    /// picture copied from it is still shown to the on-device model.
+    public static func isShownSite(_ urlString: String, rules: LearnedSensitivityRules) -> Bool {
+        guard !rules.isEmpty, let host = host(of: urlString) else { return false }
+        return rules.contains(.showHost, host) && !NSFWURLDetector.isBuiltInExplicit(host: host)
+    }
+
     /// The host a site rule is keyed by: lowercased, without a leading `www.` or a trailing dot.
     public static func host(of urlString: String) -> String? {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)

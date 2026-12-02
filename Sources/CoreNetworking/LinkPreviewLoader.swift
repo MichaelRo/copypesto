@@ -18,19 +18,22 @@ public struct LinkPreviewLoader {
     private let isEnabled: @MainActor () -> Bool
     private let nsfwMode: @MainActor () -> NSFWMode
     private let screener: any ImageSensitivityScreening
+    private let learnedRules: @MainActor () -> LearnedSensitivityRules
 
     public init(
         fetch: @escaping Fetch = { try await URLMetadataFetcher.shared.fetch(url: $0) },
         images: LinkPreviewImageStore = LinkPreviewImageStore(),
         isEnabled: @escaping @MainActor () -> Bool = { LinkPreviewPolicy.isEnabled() },
         nsfwMode: @escaping @MainActor () -> NSFWMode = { NSFWMode.current() },
-        screener: any ImageSensitivityScreening = OnDeviceImageScreener()
+        screener: any ImageSensitivityScreening = OnDeviceImageScreener(),
+        learnedRules: @escaping @MainActor () -> LearnedSensitivityRules = { LearnedRuleStore.shared.applied() }
     ) {
         self.fetch = fetch
         self.images = images
         self.isEnabled = isEnabled
         self.nsfwMode = nsfwMode
         self.screener = screener
+        self.learnedRules = learnedRules
     }
 
     /// The address to fetch for this clip now, or nil: not a link, the switch off, the history locked, a secret, an
@@ -76,10 +79,14 @@ public struct LinkPreviewLoader {
         guard !Task.isCancelled, !item.isDeleted, item.type == .url else { return false }
         var explicit = false
         let mode = nsfwMode()
-        if mode.detectsContent, !item.isNSFW {
-            explicit = NSFWURLDetector.isExplicit(
-                urlString: item.displayPreviewText,
-                metadata: .init(title: result.title, description: nil, siteName: result.siteName)
+        let learned = learnedRules()
+        if mode.detectsContent, !item.isNSFW,
+           !LearnedSensitivityJudge.isShownSite(item.displayPreviewText, rules: learned)
+        {
+            explicit = LearnedSensitivityJudge.isExplicitLink(
+                item.displayPreviewText,
+                metadata: .init(title: result.title, description: nil, siteName: result.siteName),
+                rules: learned
             )
             if !explicit, let data = result.ogImageData { explicit = await screener.isSensitive(imageData: data) }
         }

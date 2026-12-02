@@ -52,9 +52,10 @@ extension StorageService {
         let id = item.id
         let wasLink = item.type == .url
         do {
+            let contentHash = ContentHash.stored(plainHash, key: key)
             try sealText(payload, mimeType: mimeType, into: item)
-            try applyEditedText(text, classified: classified, to: item)
-            item.contentHash = ContentHash.stored(plainHash, key: key)
+            try applyEditedText(text, classified: classified, contentHash: contentHash, to: item)
+            item.contentHash = contentHash
             if wasLink { forgetLinkPreview(of: item) }
             beforeSave(item)
             PreviewTextCache.shared.clear()
@@ -91,12 +92,15 @@ extension StorageService {
         }
     }
 
-    /// A kept password-manager copy stays hidden whatever it is changed to (ADR 0004); anything else is scanned again,
-    /// so a secret added is masked and a secret removed is shown.
+    /// A kept password-manager copy (ADR 0004) and a text the person hid with Treat as Secret (ADR 0090) stay hidden
+    /// whatever they are changed to; anything else is scanned again, with what the person taught, so a secret added is
+    /// masked and a secret removed is shown.
     private func applyEditedText(
-        _ text: String, classified: ContentClassifier.Result, to item: ClipboardItem
+        _ text: String, classified: ContentClassifier.Result, contentHash: String, to item: ClipboardItem
     ) throws {
-        let keepsCredential = item.sensitivityRaw == SensitivityCategory.credential.rawValue
+        let keepsHidden = item.sensitivityRaw == SensitivityCategory.credential.rawValue
+            || item.sensitivityRaw == SensitivityCategory.markedSecret.rawValue
+        let learned = learnedRules.applied()
         item.typeRaw = classified.type.rawValue
         item.detectedLanguage = classified.type == .code || classified.type == .text
             ? classified.detectedLanguage : nil
@@ -104,9 +108,9 @@ extension StorageService {
         item.textLength = classified.type == .text || classified.type == .code ? text.count : 0
         item.embeddingData = nil
         item.updateMetadata { $0.signature = nil }
-        item.isNSFW = classified.type == .url && NSFWURLDetector.isExplicit(urlString: text)
-        if keepsCredential { return }
-        let sensitivity = SensitiveContentDetector.detect(in: text)
+        item.isNSFW = classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned)
+        if keepsHidden { return }
+        let sensitivity = LearnedSensitivityJudge.secret(in: text, contentHash: contentHash, rules: learned)
         item.sensitivityRaw = sensitivity?.category.rawValue
         item.sensitivityMaskedPreview = sensitivity?.maskedPreview
         let preview = sensitivity?.maskedPreview ?? String(text.prefix(500))

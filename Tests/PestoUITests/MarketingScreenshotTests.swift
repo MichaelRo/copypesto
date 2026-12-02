@@ -156,7 +156,7 @@ final class MarketingScreenshotTests: PestoUITestCase {
             if index > 0 { app.terminate() }
             try inBothAppearances(defaults: ["appTheme": theme]) { mode in
                 showOverlay()
-                element(AccessibilityID.collectionChip("Pesto night")).click()
+                element(AccessibilityID.collectionChip("Dinner")).click()
                 settle(1.2)
                 let size = CGSize(width: shortSize.width, height: overlay.frame.height)
                 capture(shotName, mode: mode, region: bottomStrip(size))

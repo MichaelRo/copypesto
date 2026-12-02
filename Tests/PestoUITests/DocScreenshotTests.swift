@@ -62,10 +62,10 @@ final class DocScreenshotTests: PestoUITestCase {
 
     func test_collections() {
         showShelf(mode: "dark")
-        let chip = element(AccessibilityID.collectionChip("Pesto night"))
+        let chip = element(AccessibilityID.collectionChip("Dinner"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 10), "the seeded collection has no chip")
         chip.click()
-        XCTAssertTrue(card(containing: "Bring: basil").waitUntilExists(timeout: 5), "the collection shows no clips")
+        XCTAssertTrue(card(containing: "Bring the basil").waitUntilExists(timeout: 5), "the collection shows no clips")
         parkPointer()
         capture("showcase-collections")
     }
@@ -76,7 +76,7 @@ final class DocScreenshotTests: PestoUITestCase {
         XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
         element(AccessibilityID.settingsSidebar("Collections")).click()
         XCTAssertTrue(
-            settingsWindow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pesto night")).firstMatch
+            settingsWindow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dinner")).firstMatch
                 .waitUntilExists(timeout: 10),
             "no collection listed"
         )

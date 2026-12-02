@@ -35,17 +35,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     var sync: MobileSync?
     /// The apps a Mac's clips came from, with their icons and colors (ADR 0068), read from the sync folder.
     let sourceApps = SourceAppCatalogStore()
-    #if DEBUG
-    var debugPeerDeviceNames: [String: String] = [:]
-    #endif
     var peerDeviceNames: [String: String] {
         guard !isHistoryLocked else { return [:] }
-        let live = sync?.peerDeviceNames ?? [:]
-        #if DEBUG
-        return live.isEmpty ? debugPeerDeviceNames : live
-        #else
-        return live
-        #endif
+        return sync?.peerDeviceNames ?? [:]
     }
 
     let secretReveal: SecretReveal
@@ -170,15 +162,19 @@ final class MobileAppState: ClipboardShortcutHandling {
         let store = HistoryStore(container: container)
         store.setVisible(!historyLock.isLocked)
         historyStore = store
-        let service = StorageService(
-            modelContainer: container,
-            environment: environment?() ?? .live(
-                rules: ClipboardRules.fromUserDefaults(),
-                remoteGIFFetcher: RemoteGIFFetcher.make(isHistoryLocked: { [weak self] in
-                    await MainActor.run { self?.isHistoryLockedNow() ?? true }
-                })
-            )
+        var storageEnvironment = environment?() ?? .live(
+            rules: ClipboardRules.fromUserDefaults(),
+            remoteGIFFetcher: RemoteGIFFetcher.make(isHistoryLocked: { [weak self] in
+                await MainActor.run { self?.isHistoryLockedNow() ?? true }
+            })
         )
+        #if DEBUG
+        let launch = RuntimeConfiguration.current
+        if launch.mode == .uiTest, launch.seed == .marketing, environment == nil {
+            storageEnvironment.sourceApps = MarketingSeed.SourceResolver()
+        }
+        #endif
+        let service = StorageService(modelContainer: container, environment: storageEnvironment)
         storageService = service
         service.learnedRules.warmUp()
         if LaunchMode.current != .hostedTests {

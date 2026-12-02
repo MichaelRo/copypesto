@@ -24,9 +24,13 @@ codesign -f -s "$IDENTITY" --entitlements Sources/Controls/PestoControls.entitle
 codesign -f -s "$IDENTITY" --entitlements Sources/Resources/Pesto.entitlements "$APP" > /dev/null 2>&1
 
 FAILED=0
+PASS=0
 for seed in ${SEEDS:-mixed large pictures}; do
-  RESULT=$(scripts/profile-scroll.sh "$LABEL-$seed" "$APP" "$seed" | grep -v "^trace and logs") || {
-    echo "== $LABEL-$seed: the pass failed or hung (message above); going on to the next history" >&2
+  PASS=$((PASS + 1))
+  # A seed named twice (SEEDS="large large") gets its own trace; xctrace refuses to record over an existing one.
+  NAME="$LABEL-$seed"; [ -e "$OUT/$NAME.trace" ] && NAME="$NAME-$PASS"
+  RESULT=$(scripts/profile-scroll.sh "$NAME" "$APP" "$seed" | grep -v "^trace and logs") || {
+    echo "== $NAME: the pass failed or hung (message above); going on to the next history" >&2
     FAILED=1
     continue
   }

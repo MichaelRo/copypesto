@@ -28,8 +28,10 @@ for run in $(seq 1 "$N"); do
     PID=$!
     for _ in $(seq 1 300); do [ -f "$W/ready.json" ] && break; sleep 1; done
     enqueue "$W" showOverlay; sleep 8
-    "$OUT/scroll" 4 >/dev/null; sleep 1
-    echo "$variant run $run: $(python3 "$HERE/profile-scroll/scroll_cadence.py" "$W/perf-timeline.tsv")"
+    "$OUT/scroll" 4 >"$OUT/$variant-$run.input"; sleep 1
+    cp "$W/perf-timeline.tsv" "$OUT/$variant-$run.tsv"
+    echo "$variant run $run: $(python3 "$HERE/profile-scroll/scroll_cadence.py" "$W/perf-timeline.tsv" --where --input "$OUT/$variant-$run.input")"
     kill $PID 2>/dev/null || true; wait $PID 2>/dev/null || true; rm -rf "$W"
   done
 done
+echo "timelines: $OUT"

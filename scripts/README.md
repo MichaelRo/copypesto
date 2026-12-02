@@ -15,10 +15,11 @@ Run them from the repository root. `make help` lists the `make` targets that wra
 | Script | What it does |
 |---|---|
 | `bench-latency.sh` (+ `bench-latency/`) | Paste, copy, shelf-open, hover and memory timings with a real target app (`make bench-latency`). |
-| `bench-scroll.sh`, `profile-scroll.sh` (+ `profile-scroll/`) | Animation Hitches traces of the shelf while a scroll runs (`make bench-scroll`). A trace that hangs is stopped after two minutes, and `bench-scroll.sh` goes on to the next history. |
+| `bench-scroll.sh`, `profile-scroll.sh` (+ `profile-scroll/`) | Animation Hitches traces of the shelf while a scroll runs (`make bench-scroll`). The recording stops a second after the scroll ends (a longer one takes Instruments longer to finish and has hung it); a trace still stuck after three minutes is stopped, and `bench-scroll.sh` goes on to the next history. |
+| `bench-scroll-cadence.sh` (+ `profile-scroll/scroll_cadence.py`) | Scroll smoothness without a profiler: the gaps between the shelf's frames from the moment the bench opens it. `--where` places the longest gaps (sweep, frame, card bodies built, events inside). |
 | `bench-ci.sh`, `bench_report.py`, `bench-thresholds.json` | `make bench-ci`: headless CPU, memory, and latency suite + threshold report (used on pushes to `main` by `.github/workflows/benchmarks.yml`). |
 | `review_grid.py` | `make review-grid`: maps a git diff onto Pesto's 6 scoped review lenses and runs static diff guards (`--json` emits sequential subagent prompts). |
-| `run-with-deadline.sh` | Runs a command and stops it, and what it started, after a number of seconds (exit 124); macOS has no `timeout`. |
+| `run-with-deadline.sh` | Runs a command and stops it, and what it started (also a helper that left its process group, like xctrace's `DTServiceHub`), after a number of seconds (exit 124); macOS has no `timeout`. |
 
 ## Release
 | Script | What it does |

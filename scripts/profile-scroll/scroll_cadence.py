@@ -2,26 +2,27 @@
 # SPDX-License-Identifier: MIT
 """How smoothly the shelf scrolled, from the gaps between its scroll updates (no profiler needed).
 
-    scroll_cadence.py <perf-timeline.tsv>
+    scroll_cadence.py <perf-timeline.tsv> [--where [--input <scroll helper output>]]
 
-While the shelf scrolls, SwiftUI reports a new offset once per frame it produces, and the app writes a `scrollFrame` event for
-each. A gap well above the display's frame time is a frame that was late: the main thread was busy. A gap over a second is the
-pause between sweeps, not a hitch. Prints the number of frames, the gaps' p50 / p95 / max and the share over 16.7 and 33 ms.
+Only frames after the shelf the bench opened count (`frames_after_open`). While the shelf scrolls, SwiftUI reports a new offset once per frame it produces, and the app writes a `scrollFrame` event for
+each. A gap well above the display's frame time is a frame that was late: the main thread was busy. A gap over `SWEEP_PAUSE_MS` is
+the pause between sweeps, not a hitch. Prints the number of frames, the gaps' p50 / p95 / max and the share over 16.7 and 33 ms.
+`--where` also lists the three longest gaps: when they came (after the shelf opened, which sweep, which frame of it), how
+many card bodies were built inside them, and every other timeline event in between. `--input` adds the scroll helper's
+sweep start times (same clock), so a gap that only mirrors a late input is visible as such.
 """
+import argparse
 import re
 import statistics
 import sys
 
+# The scroll helper pauses 400 ms between sweeps; a longer gap is that pause, a shorter one (even 250 ms) is a late frame.
+SWEEP_PAUSE_MS = 350
+
 
 def gaps(path):
-    times = []
-    with open(path) as handle:
-        for line in handle:
-            parts = line.rstrip("\n").split("\t")
-            if len(parts) == 4 and re.match(r"scrollFrame\(", parts[1]):
-                times.append(int(parts[2]) / 1e6)
-    times.sort()
-    return [b - a for a, b in zip(times, times[1:]) if b - a < 200], len(times)
+    times = [start for start, _, _ in frames_after_open(events(path))]
+    return [b - a for a, b in zip(times, times[1:]) if b - a < SWEEP_PAUSE_MS], len(times)
 
 
 def summarise(values, frames):
@@ -38,7 +39,87 @@ def summarise(values, frames):
     }
 
 
+def events(path):
+    rows = []
+    with open(path) as handle:
+        for line in handle:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) == 4:
+                rows.append((int(parts[2]) / 1e6, int(parts[3]) / 1e6, parts[1]))
+    rows.sort()
+    return rows
+
+
+def opened_at(rows):
+    """When the bench opened the shelf (the last `overlayShow`), or None in a timeline without one."""
+    shows = [start for start, _, name in rows if name == "overlayShow"]
+    return shows[-1] if shows else None
+
+
+def frames_after_open(rows):
+    """The shelf's frames from the moment the bench opened it. `ShelfPrewarm` lays the hidden shelf out five seconds
+    after launch, and those frames (the first two are about 130 ms apart, cold card bodies) are never on screen."""
+    opened = opened_at(rows)
+    if opened is None and any(name.startswith("scrollFrame(") for _, _, name in rows):
+        print("scroll_cadence: no overlayShow in the timeline, so every frame counts, the hidden shelf's too", file=sys.stderr)
+    return [(start, end, name) for start, end, name in rows
+            if name.startswith("scrollFrame(") and (opened is None or start >= opened)]
+
+
+def body_totals(name):
+    match = re.search(r"cards=(\d+) bodyUs=(\d+)", name)
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def sweep_starts(path):
+    starts = []
+    with open(path) as handle:
+        for line in handle:
+            match = re.match(r"sweep (\d+) (\d+)$", line.strip())
+            if match:
+                starts.append(int(match.group(2)) / 1e6)
+    return starts
+
+
+def where(path, top=3, inputs=None):
+    """The longest gaps, each with its place in the run and what happened inside it."""
+    rows = events(path)
+    frames = [(t, body_totals(name)) for t, _, name in frames_after_open(rows)]
+    opened = opened_at(rows)
+    sweep, index, placed = 0, 0, []
+    for number, ((before, totals_before), (after, totals_after)) in enumerate(zip(frames, frames[1:])):
+        gap = after - before
+        if gap >= SWEEP_PAUSE_MS:
+            sweep, index = sweep + 1, 0
+            continue
+        index += 1
+        built = None
+        if totals_before and totals_after:
+            built = (totals_after[0] - totals_before[0], round((totals_after[1] - totals_before[1]) / 1000, 1))
+        inside = [name for start, _, name in rows
+                  if before < start <= after and not name.startswith(("scrollFrame(", "shelfScroll("))]
+        placed.append({"gap": round(gap, 1), "at": round(before - opened, 1) if opened is not None else None,
+                       "sweep": sweep, "frame": index, "built": built, "inside": inside, "start": before})
+    placed.sort(key=lambda row: -row["gap"])
+    chosen = placed[:top]
+    if inputs:
+        for row in chosen:
+            earlier = [start for start in inputs if start <= row["start"]]
+            row["sinceInput"] = round(row["start"] - earlier[-1], 1) if earlier else None
+    return chosen
+
+
 if __name__ == "__main__":
-    values, frames = gaps(sys.argv[1])
+    parser = argparse.ArgumentParser(description="How smoothly the shelf scrolled, from its perf timeline.")
+    parser.add_argument("timeline")
+    parser.add_argument("--where", action="store_true", help="list the three longest gaps and what was inside them")
+    parser.add_argument("--input", help="the scroll helper's output (its sweep start times)")
+    options = parser.parse_args()
+    values, frames = gaps(options.timeline)
     row = summarise(values, frames)
     print(f"frames {row['frames']}  gap p50 {row['p50']} p95 {row['p95']} max {row['max']} ms  over 16.7 ms {row['over17']}%  over 33 ms {row['over33']}%")
+    if options.where:
+        inputs = sweep_starts(options.input) if options.input else None
+        for late in where(options.timeline, inputs=inputs):
+            print(f"  gap {late['gap']} ms at {late['at']} ms after open, sweep {late['sweep']} frame {late['frame']}, "
+                  f"cards built {late['built']}, since sweep input {late.get('sinceInput')} ms, inside: {late['inside']}")

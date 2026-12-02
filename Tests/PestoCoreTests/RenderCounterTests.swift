@@ -28,6 +28,17 @@ struct RenderCounterTests {
         #expect(RenderProbe.shared.drain().isEmpty)
     }
 
+    @Test("totals keep counting across drains, so a per-frame reader does not steal an interaction's counts")
+    func whenDrained_thenTotalsStillHoldEverything() {
+        let counter = RenderCounter()
+        counter.hit("ClipboardCard")
+        counter.add("CardBodyUs", 400)
+        _ = counter.drain()
+        counter.hit("ClipboardCard")
+        #expect(counter.totals() == ["ClipboardCard": 2, "CardBodyUs": 400])
+        #expect(counter.drain() == ["ClipboardCard": 1])
+    }
+
     @Test("the summary is sorted, so two runs print the same line")
     func whenSummarised_thenNamesAreSorted() {
         #expect(RenderCounter.summary(["b": 2, "a": 1]) == "a=1 b=2")

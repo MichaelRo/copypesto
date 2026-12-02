@@ -6,7 +6,7 @@ import Synchronization
 /// only by how long it took: one arrow press that re-runs every card shows up here on any Mac, while a hitch only shows
 /// on a slow one. Counting happens only in a perf-timeline run (`PerfTimeline.isRecording`), so it costs a branch.
 public final class RenderCounter: Sendable {
-    private let counts = Mutex<[String: Int]>([:])
+    private let counts = Mutex<(recent: [String: Int], total: [String: Int])>(([:], [:]))
 
     public init() {}
 
@@ -15,14 +15,23 @@ public final class RenderCounter: Sendable {
     }
 
     public func add(_ name: String, _ amount: Int) {
-        counts.withLock { $0[name, default: 0] += amount }
+        counts.withLock {
+            $0.recent[name, default: 0] += amount
+            $0.total[name, default: 0] += amount
+        }
+    }
+
+    /// Everything counted since the counter was made, untouched by `drain()`: a reader that samples every frame
+    /// diffs these and leaves the per-interaction counts to `drain()`.
+    public func totals() -> [String: Int] {
+        counts.withLock { $0.total }
     }
 
     /// The counts since the last call, and a fresh start.
     public func drain() -> [String: Int] {
         counts.withLock { value in
-            defer { value = [:] }
-            return value
+            defer { value.recent = [:] }
+            return value.recent
         }
     }
 

@@ -64,6 +64,19 @@ struct RunWithDeadlineScriptTests {
         #expect(try nothingMatches("sleep 61", within: 2))
     }
 
+    /// `xctrace` starts `DTServiceHub` in a process group of its own; killing xctrace's group left the hub running
+    /// under launchd after every hung pass (seen 2026-12-02), and a leftover hub is one more thing the next pass meets.
+    @Test("a child that moved to its own process group is stopped with the hung command")
+    func whenAChildLeavesTheProcessGroup_thenItIsStoppedToo() throws {
+        let result = try run([
+            "1", "/bin/sh", "-c",
+            // Its output goes to /dev/null so a leftover cannot hold the pipe open and hang this test.
+            "/usr/bin/perl -MPOSIX -e 'setsid(); exec qw(/bin/sleep 401)' >/dev/null 2>&1 & /bin/sleep 402"
+        ])
+        #expect(result.code == 124)
+        #expect(try nothingMatches("sleep 401", within: 8))
+    }
+
     private func nothingMatches(_ pattern: String, within seconds: TimeInterval) throws -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         repeat {

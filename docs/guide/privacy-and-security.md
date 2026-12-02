@@ -106,6 +106,19 @@ on the card (or right-click it and choose *Show*): after Touch ID or your passwo
 for 1, 5, 15 or 60 minutes, as you choose in Settings → Privacy) the text shows until you choose *Hide*, close the shelf, lock the history or cover the clips. Pasting a
 clip always pastes the real text.
 
+**Your own call.** Right-click a text clip and choose **Treat as Secret** to hide one Pesto missed: its whole preview
+becomes dots. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key, after Touch ID
+or your password. It is offered only for what Pesto guessed from the text's shape (`password:` lines, `name = secret`
+lines, long random strings); card numbers, keys with a known prefix, tokens, ID numbers, password hashes and a password
+manager's copies always stay hidden. **⌘Z** takes either back.
+
+Pesto remembers these choices, and **Mark as Sensitive** on a link, on this Mac only: copy the same text again and it
+is hidden or shown the same way; copy another link from a site you covered and it is covered too. What it learned is
+encrypted with your history, never synced or backed up, and never stops Pesto from keeping a copy. *Settings → Privacy →
+Learned from your choices* lists it (a site by its name; a text only as "A copied text", with the app and the date),
+and lets you forget one item or everything, or stop learning. *Clear Everything* forgets it too. To keep Pesto from
+saving anything copied in an app, use *App exclusions* instead.
+
 **Decode JWT.** A masked JWT (a login token) also has *Decode JWT* in its menu, under *Show*. It asks for Touch ID or your password the same way, then opens a popover on the card with the token's header and payload as readable JSON, its issue and expiry times as dates and whether it has expired. It never shows the signature and never checks it: the popover says *Not verified*. *Copy Payload* (or Return) copies the payload as a concealed copy, and Escape, hiding, closing the shelf, locking the history or covering the clips closes it. Nothing decoded is stored or sent anywhere, and the AI never sees it.
 
 ## Locking your history

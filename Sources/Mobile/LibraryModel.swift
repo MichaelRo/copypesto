@@ -43,6 +43,7 @@ final class LibraryModel {
         case sync
         case insights
         case backup
+        case learnedRules
     }
 
     var columns: NavigationSplitViewVisibility = .all

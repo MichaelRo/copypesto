@@ -49,7 +49,8 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
   **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.
-- **Secrets** such as card numbers and keys are masked on the shelf until you choose Show.
+- **Secrets** such as card numbers and keys are masked on the shelf until you choose Show. **Treat as Secret** hides
+  any other text, and **Not a Secret** shows one Pesto masked by mistake. Pesto remembers those choices on that Mac.
 - **Copy Recognized Text** copies all the text Pesto read in a screenshot, from the menu or the hover card. The text becomes a clip of its own and the picture stays where it is.
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 

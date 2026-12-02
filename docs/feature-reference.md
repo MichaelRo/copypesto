@@ -33,6 +33,8 @@ The complete, detailed feature list (the [README](../README.md) has the short to
 
 ### Intelligence
 - **Masked secrets** — credit cards, API keys, JWTs, SSNs, password lines are detected and masked on the shelf; the real text shows only through Show (after Touch ID or the password; it stays until Hide, the shelf closes, the history locks or contents are covered) and is what a paste writes
+- **Treat as Secret / Not a Secret** — a text or code clip's menu hides it as a secret (whole preview masked) or shows one the heuristics masked (`password:` lines, `name = secret`, long random keys; Touch ID or the password first); card numbers, keys with a known prefix, JWTs, SSNs, password hashes and a password manager's copies stay hidden. Each is one Undo step (ADR 0090)
+- **Learned from your choices** — Treat as Secret, Not a Secret and Mark as Sensitive on a link teach Pesto that exact text or that site, per device, sealed and never synced or backed up; a rule never stops a copy being kept. Settings → Privacy lists them (a text only as "A copied text" with its app and date), with Forget, Forget All and a switch (ADR 0090)
 - **AI actions** — summarize (a long text one part at a time, as you ask), translate and extract text, and describe pictures, all with Apple's on-device model (macOS 26+ with Apple Intelligence; describing pictures needs macOS 27). No account, no API key, nothing leaves your Mac. On a Mac without Apple Intelligence these actions are grayed out with the reason. Right-click any text or code clip and choose an action; the answer opens in a panel and is never requested automatically.
 
 ### Privacy & security

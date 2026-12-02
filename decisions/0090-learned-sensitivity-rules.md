@@ -63,7 +63,12 @@ Status: Accepted (owner, 2026-12-02, backlog: adaptive sensitivity filtering, Is
 - A build older than this one opening the same store does not know `markedSecret` and would show such a clip unmasked.
   Sparkle never installs an older build.
 - Turning the setting off stops both learning and applying; the list stays, so it can be reviewed and forgotten.
+- A site rule keys the host lowercased, without `www.` or a trailing dot, so `www.example.com` and `example.com` are
+  one site; a subdomain is a site of its own.
+- A backup carries a Treat as Secret clip as hidden. A Not a Secret clip restored on another device is judged there
+  again and may be masked: the rule that showed it never leaves the device that learned it.
 
 ## Docs affected
-- `decisions/README.md`; `README.md` ("What it does"); `docs/feature-reference.md`; `docs/guide/privacy.md`;
-  `AGENTS.md` (security invariant 4); `Sources/Core/Pasteboard/CLAUDE.md`.
+- `decisions/README.md`; `README.md` ("What it does"); `docs/feature-reference.md`; `docs/guide/privacy-and-security.md`;
+  `docs/guide/settings.md`; `AGENTS.md` (security invariant 4); `Sources/Core/Pasteboard/CLAUDE.md`;
+  `Sources/Features/Overlay/CLAUDE.md` (a card redraws when its sensitivity changes, `TextArrival.drawnKey`).

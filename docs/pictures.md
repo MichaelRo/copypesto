@@ -83,18 +83,27 @@ in light, on the seeded `-UITestMode` library (`PESTO_UITEST_SEED=marketing`), w
 | File | Screen | Used for |
 |---|---|---|
 | `ios-store-iphone-01-library.png` | The library with cards | App Store, iPhone 6.9-inch |
+| `ios-store-iphone-01-library-dark.png` | The library with cards, dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-02-search-in-pictures.png` | A search that finds words inside a picture | App Store, iPhone |
+| `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-03-detail-edit-text.png` | A clip's detail with Edit Text | App Store, iPhone |
 | `ios-store-iphone-04-welcome-sync.png` | The welcome's sync step | App Store, iPhone |
 | `ios-store-iphone-05-filter-chips.png` | The library narrowed by an active filter chip | App Store, iPhone |
 | `ios-store-iphone-06-copy-as.png` | The Copy As transform menu on a clip | App Store, iPhone |
+| `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-07-snippet-fill.png` | A snippet's fill-in sheet | App Store, iPhone |
+| `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet, dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-ipad-01-library.png` | The library with the sidebar, landscape | App Store, iPad 13-inch |
+| `ios-store-ipad-01-library-dark.png` | The library with the sidebar, dark, landscape | Website (home, `/iphone-and-ipad/`, `/features/#mobile`) |
 | `ios-store-ipad-02-collection.png` | A collection selected | App Store, iPad |
 | `ios-store-ipad-03-inspector.png` | A clip's detail in the inspector | App Store, iPad |
+| `ios-store-ipad-03-inspector-dark.png` | A clip's detail in the inspector, dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-ipad-04-smart-collection-rules.png` | A smart collection's rules | App Store, iPad |
+| `ios-store-ipad-04-smart-collection-rules-dark.png` | A smart collection's rules, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | App Store, Website |
+| `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | Home Screen medium and small widgets (light and dark) | App Store, Website |
+| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | AutoFill text-insertion sheet in Notes (light and dark) | App Store, Website |
+| `ios-store-ipad-02-keyboard.png` | Optional Pesto keyboard on iPad landscape | App Store, iPad |
 
-The AutoFill picker is not taken: it is a system extension that only another app's keyboard can open, so the app's own UI
-test cannot show it. Take it by hand on a device. The keyboard (ADR 0061) is not taken either: a UI test cannot add it
-in iOS Settings.
+The extension captures (`keyboard`, `widget`, and `autofill`, light and dark) are rendered by `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) using the real SwiftUI extension views inside a live `UIWindowScene`.
 

@@ -57,6 +57,18 @@ struct KeystrokeSynthesizerTests {
         #expect(recorded.allSatisfy { $0.flags == [] })
     }
 
+    @Test("a single key is posted down then up with no modifier, so a held ⌘ cannot turn Tab into ⌘Tab")
+    func whenSynthesizingAKey_thenPlainDownAndUp() throws {
+        let poster = RecordingPoster()
+
+        try KeystrokeSynthesizer(poster: poster).synthesizeKey(0x30)
+
+        let recorded = poster.recorded
+        #expect(recorded.map(\.keyCode) == [0x30, 0x30])
+        #expect(recorded.map(\.isKeyDown) == [true, false])
+        #expect(recorded.allSatisfy { $0.flags == [] })
+    }
+
     @Test("no arrows are posted for none, and never more than the cap, so a long text cannot flood the app")
     func whenCountIsOutOfRange_thenNothingOrTheCap() throws {
         let none = RecordingPoster()

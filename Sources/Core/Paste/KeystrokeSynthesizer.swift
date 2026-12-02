@@ -70,6 +70,20 @@ public struct KeystrokeSynthesizer: Sendable {
         Self.logger.debug("Paste tier 2: CGEvent Cmd+V posted to HID tap")
     }
 
+    /// Presses one key with no modifier: the advance key of a paste stack (ADR 0087).
+    public func synthesizeKey(_ keyCode: CGKeyCode) throws {
+        let source = CGEventSource(stateID: .privateState)
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else
+        {
+            throw Error.eventCreationFailed
+        }
+        down.flags = []
+        up.flags = []
+        poster.post(down)
+        poster.post(up)
+    }
+
     /// The most left arrows a paste posts to put the caret at `{{cursor}}`; a longer tail leaves the caret at the end.
     public static let maxCaretMoves = 400
     private static let leftArrowKeyCode: CGKeyCode = 0x7B

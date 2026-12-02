@@ -194,6 +194,19 @@ extension ClipboardCard {
             }
         }
 
+        if offers(.pasteSplit), let pasteSplit = actions.pasteSplit {
+            ForEach(StackSplit.offered(for: item), id: \.self) { split in
+                Button {
+                    pasteSplit(item, split)
+                } label: {
+                    switch split {
+                    case .lines: Label("Paste Lines One by One", systemImage: "list.bullet")
+                    case .cells: Label("Paste Cells One by One", systemImage: "tablecells")
+                    }
+                }
+            }
+        }
+
         if offers(.copyLinkPreview), item.type == .url, item.sensitivity == nil, !concealment.isConcealed {
             let hasTitle = item.ogTitle.map { !$0.isEmpty } ?? false
             let hasOGImage = urlOGImage != nil || (item.ogImageThumbnail?.isEmpty == false)

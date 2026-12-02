@@ -182,6 +182,7 @@ extension GridView {
             decodePopoverKeys: { appState.decodePopoverKeys = $0 },
             copyProtectedText: { appState.writeText($0, protected: true) },
             pasteAs: { selectItemWithTransform($0, transform: $1) },
+            pasteSplit: { pasteSplitOneByOne($0, by: $1) },
             copyTransformed: { copyItemWithTransform($0, transform: $1) },
             structuredTransforms: { item in
                 appState.isHistoryLockedNow() ? [] : StructuredPaste.offered(for: item)

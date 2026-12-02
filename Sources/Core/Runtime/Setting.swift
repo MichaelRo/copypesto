@@ -110,6 +110,8 @@ public enum Setting {
     // MARK: General
 
     public static let pinnedWindowAutoPaste = SettingKey("pinnedWindowAutoPaste", default: true)
+    /// The key pressed after each clip of a paste stack, a `StackAdvanceKey` raw value (ADR 0087).
+    public static let stackAdvanceKey = SettingKey("stackAdvanceKey", default: "none")
     public static let pictureSaveFolder = SettingKey("pictureSaveFolder", default: "")
     public static let soundEffects = SettingKey(SoundEffectPolicy.defaultsKey, default: false)
     public static let searchHistory = SettingKey("searchHistory", default: "")
@@ -208,7 +210,8 @@ public enum Setting {
         biometricLockEnabled.name,
         biometricLockTimeoutMinutes.name, historyLockSwitchedOnAt.name, lastManualBackup.name,
         authenticationGraceMinutes.name, linkPreviews.name,
-        appleIntelligenceEnabled.name, pinnedWindowAutoPaste.name, pictureSaveFolder.name, soundEffects.name,
+        appleIntelligenceEnabled.name, pinnedWindowAutoPaste.name, stackAdvanceKey.name, pictureSaveFolder.name,
+        soundEffects.name,
         searchHistory.name,
         hasOnboarded.name, showMenuBarIcon.name, shelfSuggestionsEnabled.name, pinnedAppChipBundleIDs.name,
         rememberFillIns.name,

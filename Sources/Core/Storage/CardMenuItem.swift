@@ -23,6 +23,7 @@ public enum CardMenuItem: CaseIterable, Sendable {
     case tag
     case copyTransformed
     case pasteTransformed
+    case pasteSplit
     case copyAsFile
     case pasteAsFile
     case entityActions

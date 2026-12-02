@@ -15,7 +15,11 @@ final class StackHUDViewModel {
     var pastesWithCommandV = true
     /// What to press, from `StackHint`: the person's ⌘V, or the key bound to Open the shelf.
     var hint = ""
+    /// The key pressed after each clip (ADR 0087); offered only when the person's own ⌘V pastes, which is when Pesto
+    /// may post keys.
+    var advanceKey: StackAdvanceKey = .none
     var onCancel: (() -> Void)?
+    var onChooseAdvanceKey: ((StackAdvanceKey) -> Void)?
 
     func update(stack: PasteStack) {
         totalCount = stack.count
@@ -68,10 +72,15 @@ struct StackHUDView: View {
 
             if model.progress != "Done" {
                 Spacer(minLength: 4)
-                Button("Cancel") { model.onCancel?() }
-                    .buttonStyle(.pestoLink)
-                    .scaledFont(size: 11, maxScale: 1.3)
-                    .accessibilityIdentifier(AccessibilityID.stackCancelButton)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if model.pastesWithCommandV {
+                        advanceKeyMenu
+                    }
+                    Button("Cancel") { model.onCancel?() }
+                        .buttonStyle(.pestoLink)
+                        .scaledFont(size: 11, maxScale: 1.3)
+                        .accessibilityIdentifier(AccessibilityID.stackCancelButton)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -85,6 +94,41 @@ struct StackHUDView: View {
         )
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
         .animation(Motion.animation(.pestoMove), value: model.progress)
+    }
+
+    private var advanceKeyMenu: some View {
+        Menu {
+            ForEach(StackAdvanceKey.allCases, id: \.self) { key in
+                Toggle(key.menuTitle, isOn: Binding(
+                    get: { model.advanceKey == key },
+                    set: { chosen in
+                        guard chosen else { return }
+                        model.advanceKey = key
+                        model.onChooseAdvanceKey?(key)
+                    }
+                ))
+            }
+        } label: {
+            Text("Then: \(model.advanceKey.menuTitle)")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.pestoLink)
+        .menuIndicator(.hidden)
+        .scaledFont(size: 11, maxScale: 1.3)
+        .fixedSize()
+        .help("The key Pesto presses after each clip, so the next ⌘V goes to the next field")
+        .accessibilityLabel("After each clip, press \(model.advanceKey.menuTitle)")
+        .accessibilityIdentifier(AccessibilityID.stackAdvanceKeyMenu)
+    }
+}
+
+extension StackAdvanceKey {
+    var menuTitle: String {
+        switch self {
+        case .none: String(localized: "Nothing")
+        case .tab: String(localized: "Tab")
+        case .return: String(localized: "Return")
+        }
     }
 }
 
@@ -109,6 +153,8 @@ final class StackHUDWindowController {
 
     func show(stack: PasteStack, pastesWithCommandV: Bool = false) {
         viewModel.pastesWithCommandV = pastesWithCommandV
+        viewModel.advanceKey = StackAdvanceKey(rawValue: AppDefaults.store.value(for: Setting.stackAdvanceKey)) ?? .none
+        viewModel.onChooseAdvanceKey = { AppDefaults.store.set($0.rawValue, for: Setting.stackAdvanceKey) }
         viewModel.hint = StackHint.text(
             pastesWithCommandV: pastesWithCommandV, openShelf: GlobalShortcut.openShelf.binding(in: AppDefaults.store)
         )

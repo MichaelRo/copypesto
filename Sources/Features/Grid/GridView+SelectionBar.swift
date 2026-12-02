@@ -99,6 +99,29 @@ extension GridView {
         }
     }
 
+    /// Paste Lines / Cells One by One (ADR 0087): one clip's parts become a stack, started like Paste One by One. A
+    /// secret's parts stay protected and are pasted without being shown.
+    func pasteSplitOneByOne(_ item: ClipboardItem, by split: StackSplit) {
+        guard !appState.isHistoryLockedNow(), !appState.isWithheldByCollectionLock(item) else { return }
+        guard let text = StackSplit.wholeText(of: item) else {
+            appState.showUserMessage("Couldn\u{2019}t paste this clip. Its saved data will not open.")
+            return
+        }
+        let (chosen, leftOut) = PasteStack.Item.parts(of: text, by: split, isProtected: item.sensitivityRaw != nil)
+        guard chosen.count > 1 else { return }
+        if leftOut > 0 {
+            appState.showUserMessage(
+                "Paste One by One takes \(CountText.clips(PasteStack.maxItems)) or 50 MB. The first ones are in it."
+            )
+        }
+        if !appState.isOverlayVisible {
+            appState.pasteCoordinator.focusRestoration.capture()
+        }
+        selection.clear()
+        appState.activeStack = PasteStack(items: chosen)
+        appState.close(.startStack)
+    }
+
     // MARK: - Pinboard cycling (⌘[ / ⌘])
 
     /// A press switches at once. Presses that follow within `ShelfMotion.cycleCoalesce` (a held key repeats every 30

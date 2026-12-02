@@ -93,6 +93,8 @@ public extension PasteStack.Item {
     /// stack will paste is captured when it is made.
     init(clip item: ClipboardItem) {
         let display = item.displayPreviewText
+        // The stack panel shows `previewText`; a secret shows its mask there as it does on its card (invariant 4).
+        let shown = item.localizedMaskedPreview ?? display
         let isText = item.type == .text || item.type == .code
         if let blob = item.blob, let plaintext = blob.decryptedData() {
             let rich = blob.decryptedRichPayload()
@@ -105,7 +107,7 @@ public extension PasteStack.Item {
                 .text(textString)
             }
             self.init(
-                previewText: display,
+                previewText: shown,
                 payloadKind: payloadKind,
                 pasteboardData: plaintext,
                 pasteboardType: blob.mimeType,
@@ -114,10 +116,24 @@ public extension PasteStack.Item {
             )
         } else {
             self.init(
-                previewText: display, payloadKind: isText ? .text(display) : .nonText,
+                previewText: shown, payloadKind: isText ? .text(display) : .nonText,
                 isProtected: item.sensitivityRaw != nil
             )
         }
+    }
+
+    /// One plain-text item per part of `text`, cut to the stack's limits by the parts' own sizes, and how many were
+    /// left out (ADR 0087). A secret's parts stay protected and show only a mask.
+    static func parts(
+        of text: String, by split: StackSplit, isProtected: Bool
+    )
+    -> (items: [PasteStack.Item], leftOut: Int) {
+        let mask = SensitiveContentDetector.localizedMask(for: .password)
+        let (kept, leftOut) = PasteStack.limited(StackSplit.parts(of: text, by: split), byteSize: { $0.utf8.count })
+        let items = kept.map { part in
+            PasteStack.Item(previewText: isProtected ? mask : part, payloadKind: .text(part), isProtected: isProtected)
+        }
+        return (items, leftOut)
     }
 }
 #endif

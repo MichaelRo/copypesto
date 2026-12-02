@@ -18,6 +18,7 @@ extension AppDelegate {
         stackHUDController.show(stack: updated, pastesWithCommandV: watches)
         guard watches else { return }
         stackSession.watch { [weak self] in self?.stackUserPasted() }
+        pressAdvanceKey(after: updated)
         prepareNextStackItem()
     }
 
@@ -34,6 +35,7 @@ extension AppDelegate {
             return
         }
         stackHUDController.show(stack: updated, pastesWithCommandV: true)
+        pressAdvanceKey(after: updated)
         prepareNextStackItem()
     }
 
@@ -47,6 +49,16 @@ extension AppDelegate {
         appState.activeStack = nil
         stackSession.stop()
         stackHUDController.update(stack: stack)
+    }
+
+    /// Tab or Return in the target app after a clip, so the next ⌘V lands in the next field (ADR 0087). Called only
+    /// while clips are left; the key goes before the next clip is written, and the app reads the keys in order.
+    private func pressAdvanceKey(after stack: PasteStack) {
+        let stored = AppDefaults.store.value(for: Setting.stackAdvanceKey)
+        let key = StackAdvanceKey(rawValue: stored) ?? .none
+        let trusted = AccessibilityAccess.isTrusted
+        guard key.shouldPress(isLastItem: stack.isComplete, canPostEvents: trusted) else { return }
+        stackSession.pressAfterCommandRelease(key)
     }
 
     private func prepareNextStackItem() {

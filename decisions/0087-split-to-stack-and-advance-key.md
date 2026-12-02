@@ -18,7 +18,7 @@ Return between pastes to reach the next field.
 - A secret's parts stay secrets: each part is protected (`.currentHostOnly`, concealed, cleared after 30 seconds like
   every pasted secret) and the stack's panel shows a mask, never the part. The panel now shows a stacked secret
   clip's mask too; before, it showed the clip's text.
-- The stack's panel has a *Then* menu: Nothing (the default), Tab or Return, kept in `Setting.stackAdvanceKey`. It
+- The stack's panel has a *Then* menu: Nothing (the default, shown as "Then: —"), Tab or Return, kept in `Setting.stackAdvanceKey`. It
   appears only when the person's own ⌘V pastes, which needs Accessibility. After each clip but the last, Pesto
   presses that key in the frontmost app. It waits until ⌘ is released, at most 1 second, so the key never arrives as
   ⌘Tab or ⌘Return; if ⌘ is still held, nothing is pressed. The key is posted from a private event source with no

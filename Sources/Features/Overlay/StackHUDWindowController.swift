@@ -109,7 +109,7 @@ struct StackHUDView: View {
                 ))
             }
         } label: {
-            Text("Then: \(model.advanceKey.menuTitle)")
+            Text("Then: \(model.advanceKey == .none ? "—" : model.advanceKey.menuTitle)")
         }
         .menuStyle(.button)
         .buttonStyle(.pestoLink)

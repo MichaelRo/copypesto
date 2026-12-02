@@ -118,6 +118,17 @@ struct GIFUpgradeTests {
         #expect(try onlyItem().metadata.pictureFingerprint == nil)
     }
 
+    @Test("a picture's signals are read when it is copied, and read again from the GIF that replaces it")
+    func whenUpgraded_thenTheSignalsDescribeTheGIF() async throws {
+        try await service.ingest(capture(source: nil))
+        let before = try onlyItem()
+        #expect(before.metadata.pictureSignals?.hasTransparency == true)
+
+        await service.upgrade(before.id, toGIF: animatedGIF())
+
+        #expect(try onlyItem().metadata.pictureSignals?.hasTransparency == false)
+    }
+
     @Test("an animation that arrives as another format is stored as a GIF with all its frames")
     func whenFetchedAnimationIsNotAGIF_thenItIsStoredAsGIF() async throws {
         let apng = try #require(animatedAPNG(), "this system cannot write an animated PNG")

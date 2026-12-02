@@ -28,12 +28,13 @@ public enum PictureFit: Equatable, Sendable {
         aspectRatio: Double,
         isAnimated: Bool = false,
         isScreenCapture: Bool = false,
+        isTransparent: Bool = false,
         cardAspect: Double = referenceCardAspect,
         pixelSize: CGSize? = nil,
         card: CGSize? = nil
     )
     -> PictureFit {
-        guard aspectRatio.isFinite, aspectRatio > 0 else { return .fit }
+        guard aspectRatio.isFinite, aspectRatio > 0, !isTransparent else { return .fit }
         let shape = cardAspect.isFinite && cardAspect > 0 ? cardAspect : referenceCardAspect
         if let pixelSize, let card, isSmall(pixelSize, on: card) { return .fit }
         let relative = aspectRatio / shape

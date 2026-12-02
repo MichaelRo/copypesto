@@ -70,6 +70,66 @@ struct ImageDownsamplerTests {
         return try #require(rep.representation(using: .png, properties: [:]))
     }
 
+    /// A logo on a clear ground; `noise` fills its opaque half with random pixels, which no PNG compresses.
+    private func transparentLogo(side: Int, noise: Bool = false) throws -> Data {
+        let rep = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        var generator = SystemRandomNumberGenerator()
+        for row in 0..<side {
+            for column in 0..<side / 2 {
+                let shade = noise ? CGFloat.random(in: 0...1, using: &generator) : 0.4
+                rep.setColor(NSColor(deviceRed: shade, green: 0.6, blue: 1 - shade, alpha: 1), atX: column, y: row)
+            }
+        }
+        return try #require(rep.representation(using: .png, properties: [:]))
+    }
+
+    private func alpha(of data: Data, atX x: Int, y: Int) throws -> CGFloat {
+        let rep = try #require(NSBitmapImageRep(data: data))
+        return try #require(rep.colorAt(x: x, y: y)).alphaComponent
+    }
+
+    @Test("a transparent picture keeps its clear parts in a snapshot thumbnail, within the byte bound (ADR 0088)")
+    func whenTransparent_thenThumbnailKeepsAlpha() throws {
+        let thumbnail = try #require(
+            ImageDownsampler.snapshotThumbnail(
+                from: transparentLogo(side: 800), maxPixel: 240, maxBytes: 24 * 1024, keepsTransparency: true
+            )
+        )
+
+        #expect(thumbnail.count <= 24 * 1024)
+        #expect(try size(of: thumbnail).width == 240)
+        #expect(try alpha(of: thumbnail, atX: 230, y: 10) == 0)
+        #expect(try alpha(of: thumbnail, atX: 10, y: 10) == 1)
+    }
+
+    @Test("a transparent picture too busy for the bound is shrunk until it fits, and stays clear")
+    func whenTransparentAndBusy_thenSmallerButStillClear() throws {
+        let thumbnail = try #require(
+            ImageDownsampler.snapshotThumbnail(
+                from: transparentLogo(side: 800, noise: true), maxPixel: 240, maxBytes: 24 * 1024,
+                keepsTransparency: true
+            )
+        )
+
+        #expect(thumbnail.count <= 24 * 1024)
+        let width = try size(of: thumbnail).width
+        #expect(width < 240)
+        #expect(try alpha(of: thumbnail, atX: width - 2, y: 2) == 0)
+    }
+
+    @Test("an opaque picture's snapshot thumbnail is the JPEG it always was")
+    func whenOpaque_thenJPEG() throws {
+        let logo = try transparentLogo(side: 800)
+        let thumbnail = try #require(
+            ImageDownsampler.snapshotThumbnail(from: logo, maxPixel: 240, maxBytes: 24 * 1024, keepsTransparency: false)
+        )
+
+        #expect(thumbnail == ImageDownsampler.thumbnailJPEG(from: logo, maxPixel: 240, maxBytes: 24 * 1024))
+    }
+
     @Test("bytes that are neither an image nor a PDF give no thumbnail")
     func whenGarbage_thenNil() {
         #expect(ImageDownsampler.thumbnailPNG(from: Data("not an image".utf8), maxPixel: 100) == nil)

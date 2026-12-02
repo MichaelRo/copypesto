@@ -19,17 +19,20 @@ public struct WidgetClip: Codable, Equatable, Identifiable, Sendable {
     public let source: String?
     public let date: Date
     public let isPinned: Bool
-    /// A JPEG at most `WidgetSnapshotPolicy.thumbnailMaxPixel` on its longer side.
+    /// A JPEG at most `WidgetSnapshotPolicy.thumbnailMaxPixel` on its longer side, or a PNG for a transparent picture.
     public let thumbnail: Data?
     /// The app it came from, a key of `WidgetSnapshot.appIcons` (ADR 0074).
     public let sourceBundleID: String?
     /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0068).
     public let sourceColorHex: String?
+    /// A screen capture or a transparent picture is placed as on the Mac and in the library (ADR 0088).
+    public let pictureSignals: PictureSignals?
 
     public init(
         id: UUID, kind: ClipboardType, text: String, fullText: String? = nil, linkHost: String? = nil,
         linkPath: String? = nil, colorHex: String? = nil, source: String? = nil, date: Date, isPinned: Bool = false,
-        thumbnail: Data? = nil, sourceBundleID: String? = nil, sourceColorHex: String? = nil
+        thumbnail: Data? = nil, sourceBundleID: String? = nil, sourceColorHex: String? = nil,
+        pictureSignals: PictureSignals? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -44,5 +47,6 @@ public struct WidgetClip: Codable, Equatable, Identifiable, Sendable {
         self.thumbnail = thumbnail
         self.sourceBundleID = sourceBundleID
         self.sourceColorHex = sourceColorHex
+        self.pictureSignals = pictureSignals
     }
 }

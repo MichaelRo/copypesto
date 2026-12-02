@@ -75,9 +75,10 @@ public enum WidgetSnapshotSelection {
             source: source,
             thumbnail: { item in
                 kept[item.id] ?? item.blob?.decryptedData().flatMap {
-                    ImageDownsampler.thumbnailJPEG(
+                    ImageDownsampler.snapshotThumbnail(
                         from: $0, maxPixel: WidgetSnapshotPolicy.thumbnailMaxPixel,
-                        maxBytes: WidgetSnapshotPolicy.maxThumbnailBytes
+                        maxBytes: WidgetSnapshotPolicy.maxThumbnailBytes,
+                        keepsTransparency: item.metadata.pictureSignals?.hasTransparency == true
                     )
                 }
             },
@@ -283,7 +284,8 @@ public enum WidgetSnapshotSelection {
             source: reader.source(item)
                 .flatMap { $0.isEmpty ? nil : cut($0, WidgetSnapshotPolicy.maxSourceCharacters) },
             date: item.timestamp, isPinned: item.isPinned, thumbnail: picture,
-            sourceBundleID: look.bundleID, sourceColorHex: look.colorHex
+            sourceBundleID: look.bundleID, sourceColorHex: look.colorHex,
+            pictureSignals: item.type == .image ? item.metadata.pictureSignals : nil
         )
     }
 

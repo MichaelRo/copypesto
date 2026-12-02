@@ -151,4 +151,46 @@ extension ClipboardCardTests {
             "light-mode picture header scrim should harmonize with the light card surface instead of a black fade"
         )
     }
+
+    // MARK: - ADR 0088
+
+    /// A logo on a clear ground: a ring and a bar, nothing behind them.
+    func sampleLogo(side: CGFloat) -> NSImage {
+        NSImage(size: CGSize(width: side, height: side), flipped: false) { rect in
+            NSColor.systemIndigo.setStroke()
+            let ring = NSBezierPath(ovalIn: rect.insetBy(dx: side * 0.18, dy: side * 0.18))
+            ring.lineWidth = side * 0.1
+            ring.stroke()
+            NSColor.systemPink.setFill()
+            NSBezierPath(rect: NSRect(x: side * 0.45, y: side * 0.2, width: side * 0.1, height: side * 0.6)).fill()
+            return true
+        }
+    }
+
+    func test_pictureCard_transparentLogoStandsOnTheCardsGround() throws {
+        defer { ThumbnailCache.shared.clear() }
+        let ctx = try makeContext()
+        let item = makeItem(in: ctx, type: .image, preview: "")
+        item.sourceAppName = "Figma"
+        item.byteSize = 12_288
+        item.pixelWidth = 512
+        item.pixelHeight = 512
+        item.updateMetadata { $0.pictureSignals = PictureSignals(hasTransparency: true) }
+        ThumbnailCache.shared.store(
+            .init(image: sampleLogo(side: 512), isAnimated: false, byteSize: item.byteSize), for: item.id
+        )
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 2))
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 2), named: "light", colorScheme: .light)
+    }
+
+    func test_pictureCard_screenshotFromAChatIsShownWholeByItsOwnMark() throws {
+        defer { ThumbnailCache.shared.clear() }
+        let ctx = try makeContext()
+        let item = pictureItem(
+            in: ctx, aspect: 1.0, source: "Messages", bundleID: "com.apple.MobileSMS",
+            pixels: CGSize(width: 1200, height: 1200)
+        )
+        item.updateMetadata { $0.pictureSignals = PictureSignals(kind: .screenCapture) }
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 4))
+    }
 }

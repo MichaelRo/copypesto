@@ -386,8 +386,9 @@ extension StorageService {
         ) as? [CFString: Any]
         let pixelWidth = props?[kCGImagePropertyPixelWidth] as? Int
         let pixelHeight = props?[kCGImagePropertyPixelHeight] as? Int
-        let (perceptualHash, fingerprint) = PictureFingerprint.withCoarseHash(imageData: payload)
-        guard let perceptualHash else { return nil }
+        let readings = PictureFingerprint.withCoarseHash(imageData: payload, readingSignals: false)
+        let fingerprint = readings.fingerprint
+        guard let perceptualHash = readings.hash else { return nil }
         if meta.mimeType == "com.compuserve.gif" {
             let imageType = ClipboardType.image.rawValue
             let sameFirstFrame = FetchDescriptor<ClipboardItem>(predicate: #Predicate {

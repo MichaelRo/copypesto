@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 /// The screenshot tools whose pictures are screen captures (ADR 0080): their words run to the edges, so they are
-/// cropped less. Matched by the source app's bundle identifier only; a capture pasted from elsewhere is a picture.
+/// cropped less. A capture pasted from elsewhere counts when its own file says it is a screenshot (ADR 0088).
 public enum ScreenCaptureApps {
     public static let bundleIDs: Set<String> = [
         "com.apple.screencaptureui",
@@ -10,7 +10,7 @@ public enum ScreenCaptureApps {
         "cc.ffitch.shottr"
     ]
 
-    public static func isCapture(sourceBundleID: String?) -> Bool {
-        sourceBundleID.map(bundleIDs.contains) ?? false
+    public static func isCapture(sourceBundleID: String?, signals: PictureSignals?) -> Bool {
+        signals?.kind == .screenCapture || (sourceBundleID.map(bundleIDs.contains) ?? false)
     }
 }

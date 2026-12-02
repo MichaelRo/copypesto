@@ -106,6 +106,7 @@ struct QuickInsertBatch4ATests {
         )
         imgItem.timestamp = Date(timeIntervalSince1970: 1_800_000_100)
         imgItem.customTitle = "Screenshot"
+        imgItem.updateMetadata { $0.pictureSignals = PictureSignals(kind: .screenCapture, hasTransparency: true) }
         context.insert(imgItem)
 
         let gifItem = ClipboardItem(
@@ -149,6 +150,8 @@ struct QuickInsertBatch4ATests {
         let imgEntry = try #require(set.entries.first { $0.id == imgItem.id })
         #expect(imgEntry.customTitle == "Screenshot")
         #expect(imgEntry.isAnimated == false)
+        #expect(imgEntry.pictureSignals == PictureSignals(kind: .screenCapture, hasTransparency: true))
+        #expect(gifEntry.pictureSignals == nil)
     }
 
     @Test("image items with secret OCR text are excluded; non-secret OCR text is included and searchable")

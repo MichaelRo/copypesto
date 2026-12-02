@@ -170,7 +170,10 @@ struct RecentClipsView: View {
             color
         } else if let single, single.kind == .image {
             ZStack {
-                WidgetPicture(data: single.thumbnail, sourceBundleID: single.sourceBundleID).privacySensitive()
+                WidgetPicture(
+                    data: single.thumbnail, sourceBundleID: single.sourceBundleID, signals: single.pictureSignals
+                )
+                .privacySensitive()
                 WidgetCardTile.scrim
             }
         } else if single != nil {

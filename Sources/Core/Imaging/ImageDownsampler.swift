@@ -65,6 +65,20 @@ public enum ImageDownsampler {
     /// down
     /// until it fits, and there is none when even the lowest does not. Transparency is lost, which a thumbnail on a
     /// widget does not need.
+    /// The thumbnail a widget or keyboard snapshot carries: a JPEG, or for a transparent picture (ADR 0088) a PNG that
+    /// keeps its clear parts, made smaller until it fits `maxBytes`. A JPEG has no alpha, and its clear parts would be
+    /// drawn black.
+    public static func snapshotThumbnail(from data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool)
+        -> Data?
+    {
+        guard keepsTransparency else { return thumbnailJPEG(from: data, maxPixel: maxPixel, maxBytes: maxBytes) }
+        for side in [maxPixel, maxPixel * 3 / 4, maxPixel / 2, maxPixel / 3] where side > 0 {
+            guard let png = thumbnailPNG(from: data, maxPixel: side) else { return nil }
+            if png.count <= maxBytes { return png }
+        }
+        return nil
+    }
+
     public static func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) -> Data? {
         guard let source = CGImageSourceCreateWithData(
             data as CFData,

@@ -33,6 +33,8 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public let sourceBundleID: String?
     /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0068).
     public let sourceColorHex: String?
+    /// A screen capture or a transparent picture is placed as in the library (ADR 0088).
+    public let pictureSignals: PictureSignals?
 
     public var hasRecognizedText: Bool {
         recognizedText?.isEmpty == false
@@ -43,7 +45,8 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         fromAnotherDevice: Bool = false, customTitle: String? = nil, ogTitle: String? = nil,
         date: Date = Date(timeIntervalSince1970: 0), source: String? = nil, sourceIsThisDevice: Bool = false,
         thumbnail: Data? = nil, recognizedText: String? = nil, isAnimated: Bool = false,
-        fieldMemory: [String: String]? = nil, sourceBundleID: String? = nil, sourceColorHex: String? = nil
+        fieldMemory: [String: String]? = nil, sourceBundleID: String? = nil, sourceColorHex: String? = nil,
+        pictureSignals: PictureSignals? = nil
     ) {
         self.id = id
         self.section = section
@@ -63,6 +66,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         self.fieldMemory = fieldMemory
         self.sourceBundleID = sourceBundleID
         self.sourceColorHex = sourceColorHex
+        self.pictureSignals = pictureSignals
     }
 
     public init(from decoder: any Decoder) throws {
@@ -85,5 +89,6 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         fieldMemory = try container.decodeIfPresent([String: String].self, forKey: .fieldMemory)
         sourceBundleID = try container.decodeIfPresent(String.self, forKey: .sourceBundleID)
         sourceColorHex = try container.decodeIfPresent(String.self, forKey: .sourceColorHex)
+        pictureSignals = try container.decodeIfPresent(PictureSignals.self, forKey: .pictureSignals)
     }
 }

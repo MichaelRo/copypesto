@@ -49,7 +49,10 @@ struct ClipCard: View {
             isSecret: item.sensitivityRaw != nil && !isCoveredForPrivacy,
             pictureAspect: pictureAspect,
             isAnimated: media.picture?.isAnimated ?? false,
-            isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: item.sourceBundleID),
+            isScreenCapture: ScreenCaptureApps.isCapture(
+                sourceBundleID: item.sourceBundleID, signals: item.metadata.pictureSignals
+            ),
+            hasTransparency: item.metadata.pictureSignals?.hasTransparency == true,
             pixelSize: item.pixelSize,
             cardSize: CGSize(width: width, height: width / CardGridLayout.aspectRatio),
             hasLinkPicture: media.linkPicture != nil,

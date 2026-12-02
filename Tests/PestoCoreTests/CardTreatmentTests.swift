@@ -75,6 +75,17 @@ struct CardTreatmentTests {
         #expect(CardTreatment.decide(input(.image, picture: onKeyboard)) == .fullBleedPicture(.fit, isAnimated: false))
     }
 
+    @Test("a transparent picture is shown whole over the card's own ground, whatever its shape (ADR 0088)")
+    func whenTransparent_thenFitOverTheCardsGround() {
+        let logo = CardTreatmentInput.Picture(aspectRatio: 1, isAnimated: false, hasTransparency: true)
+        let tall = CardTreatmentInput.Picture(aspectRatio: 0.3, isAnimated: false, hasTransparency: true)
+
+        #expect(CardTreatment.decide(input(.image, picture: logo)) == .fullBleedPicture(.fit, isAnimated: false))
+        #expect(CardTreatment.decide(input(.image, picture: tall)) == .fullBleedPicture(.fit, isAnimated: false))
+        #expect(logo.backdrop == .cardGround)
+        #expect(ordinary.backdrop == .blurredCopy)
+    }
+
     @Test("a picture still loading keeps the standard card, with its placeholder")
     func whenNoPictureYet_thenStandard() {
         #expect(CardTreatment.decide(input(.image)) == .standard)

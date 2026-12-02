@@ -96,6 +96,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0085](0085-settings-feedback-links.md) | Settings opens fixed feedback forms and a blank support email on request |
 | [0086](0086-macos-strict-content-filtering.md) | Strict on Mac combines verified admission with hiding previously flagged clips |
 | [0087](0087-split-to-stack-and-advance-key.md) | One clip split into a stack, and a key pressed after each clip |
+| [0088](0088-a-picture-says-what-it-is.md) | A picture says whether it is a screenshot, and whether it is transparent |
 
 ## Template
 

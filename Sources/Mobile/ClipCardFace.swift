@@ -51,6 +51,9 @@ struct ClipCardFace: View {
         case let .picture(fit, isAnimated):
             PictureCardFace(
                 image: media.picture?.image, fit: fit, pixelSize: item.pixelSize,
+                backdrop: PictureBackdrop.decide(
+                    hasTransparency: item.metadata.pictureSignals?.hasTransparency == true
+                ),
                 animation: playsAnimation ? media.picture?.animation : nil,
                 title: title
             ) {

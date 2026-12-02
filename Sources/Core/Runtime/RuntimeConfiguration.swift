@@ -9,7 +9,7 @@ public enum SeedProfile: String, Equatable, Sendable {
     case files
     /// Pesto-themed sample clips for the README, docs and website screenshots.
     case showcase
-    /// The website screenshots: Apple-app sources only, two collections and a snippet (`MarketingSeed`).
+    /// Marketing stills and App Store captures.
     case marketing
     /// The demo video's clips, collection, snippets and shortcuts (`LunchRushSeed`).
     case lunchRush

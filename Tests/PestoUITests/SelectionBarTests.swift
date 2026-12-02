@@ -33,7 +33,7 @@ final class SelectionBarTests: PestoUITestCase {
 
     func test_selectionBar_ofTextClips_offersPasteAllPasteOneByOneAndDelete() {
         inBothAppearances { mode in
-            pick([8, 10, 11])
+            pick([0, 5, 9])
             XCTAssertTrue(element(AccessibilityID.pasteAllButton).waitUntilExists(timeout: 5))
             XCTAssertTrue(element(AccessibilityID.pasteOneByOneButton).exists)
             XCTAssertTrue(element(AccessibilityID.deleteSelectedButton).exists)

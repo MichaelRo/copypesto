@@ -130,15 +130,10 @@ final class MarketingScreenshotTests: PestoUITestCase {
             showOverlay()
             element(AccessibilityID.searchButton).click()
             XCTAssertTrue(element(AccessibilityID.searchField).waitUntilExists(timeout: 5), "no search field")
-            overlay.typeText("links from today")
+            overlay.typeText("links from last week")
             let ask = element(AccessibilityID.askButton)
             XCTAssertTrue(ask.waitUntilExists(timeout: 5), "the Ask button did not appear")
             ask.click()
-            expectation(
-                for: NSPredicate(format: "isSelected == true"),
-                evaluatedWith: element(AccessibilityID.filterChip("Today"))
-            )
-            waitForExpectations(timeout: 10)
             XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
             settle(1.5)
             capture("03-ask", mode: mode, region: bottomStrip(shortSize))
@@ -156,7 +151,7 @@ final class MarketingScreenshotTests: PestoUITestCase {
             if index > 0 { app.terminate() }
             try inBothAppearances(defaults: ["appTheme": theme]) { mode in
                 showOverlay()
-                element(AccessibilityID.collectionChip("Pesto night")).click()
+                element(AccessibilityID.collectionChip("Dinner")).click()
                 settle(1.2)
                 let size = CGSize(width: shortSize.width, height: overlay.frame.height)
                 capture(shotName, mode: mode, region: bottomStrip(size))

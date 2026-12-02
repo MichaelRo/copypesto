@@ -12,6 +12,10 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Runtime/ShowcaseArt+Jar.swift",
         "Sources/Mobile/MobileSeed.swift",
         "Sources/Mobile/MobileSeedArt.swift",
+        "Sources/Core/Storage/MarketingSeed.swift",
+        "Sources/Core/Storage/MarketingSeed+Install.swift",
+        "Sources/Core/Storage/MarketingSourceApp.swift",
+        "Sources/Core/Storage/MarketingPicture.swift",
         "Sources/Mobile/UITestLayout.swift"
     ]
 

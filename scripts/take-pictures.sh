@@ -17,6 +17,7 @@ shots=".build/ui-screenshots/$run"
 raw=".build/pictures/$run"
 result="$raw/doc.xcresult"
 mkdir -p "$raw" "$shots"
+rm -f .build/marketing/SOURCE .build/app-store/raw/SOURCE
 
 xcodebuild_test() {
   xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug -destination 'platform=macOS' \
@@ -53,9 +54,10 @@ rm -rf "$raw/attachments"
 scripts/export-doc-images.sh "$shots"
 swift scripts/make-installer-image.swift
 
-# The marketing run is last so that export-marketing-images.sh finds it as the newest result.
-xcodebuild_test -only-testing:PestoUITests/MarketingScreenshotTests >"$raw/marketing.log" 2>&1 || status=$?
-scripts/export-marketing-images.sh
+marketing_result="$raw/marketing.xcresult"
+xcodebuild_test -only-testing:PestoUITests/MarketingScreenshotTests -resultBundlePath "$marketing_result" \
+  >"$raw/marketing.log" 2>&1 || status=$?
+scripts/export-marketing-images.sh "$marketing_result" complete || status=$?
 
 # The App Store pictures of the iPhone and iPad app go to .build/app-store (docs/pictures.md): they are not in the README
 # or the guide. A missing simulator or a failing run skips them, and the Mac pictures above stand.
@@ -122,8 +124,10 @@ iphone_sim="iPhone 18 Pro Max"
 if ! xcrun simctl list devices available | grep -qF "$iphone_sim ("; then
   iphone_sim="iPhone 17 Pro Max"
 fi
-store_pictures "$iphone_sim" iphone || status=$?
-store_pictures "iPad Pro 13-inch (M5)" ipad || status=$?
+mobile_status=0
+store_pictures "$iphone_sim" iphone || mobile_status=$?
+store_pictures "iPad Pro 13-inch (M5)" ipad || mobile_status=$?
+if [[ "$mobile_status" != 0 ]]; then status="$mobile_status"; fi
 if [[ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]]; then
   node scripts/frame-app-store-screenshots.mjs || status=$?
 fi
@@ -131,7 +135,12 @@ echo "App Store pictures in .build/app-store"
 
 stamp="commit $(git rev-parse HEAD)"
 [[ -z "$(git status --porcelain --untracked-files=no -- Sources Tests Pesto.yml)" ]] || stamp="$stamp dirty"
-echo "$stamp" > docs/images/SOURCE
-echo "$stamp" > .build/marketing/SOURCE
-echo "pictures taken from $stamp (logs in $raw)"
+if [[ "$status" == 0 ]]; then
+  echo "$stamp" > docs/images/SOURCE
+  echo "$stamp" > .build/marketing/SOURCE
+  echo "$stamp" > .build/app-store/raw/SOURCE
+  echo "pictures taken from $stamp (logs in $raw)"
+else
+  echo "picture run was incomplete (logs in $raw)" >&2
+fi
 exit "$status"

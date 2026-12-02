@@ -2,12 +2,8 @@
 #if os(macOS)
 import Foundation
 
-/// The clips behind the website screenshots. Newest first here, as the shelf shows them.
-/// In a Debug build (the one the screenshots are taken from) the film's first eight clips come first, as on the
-/// website's demo shelf (copypesto-website, src/lib/shelf-demo.ts); a Release build keeps only the earlier set.
-/// Every source is one of Apple's own apps, every address is example.com, and nothing is a real person, a real
-/// secret or a parcel number (the Track action would name a real carrier).
-public enum MarketingSeed {
+/// The earlier Mac samples retained for the Release fixture path.
+public enum LegacyMarketingSeed {
     private enum Clip {
         case text(String, app: String)
         case picture(Data)
@@ -61,19 +57,12 @@ public enum MarketingSeed {
 
     /// Oldest first, which is the order `SeedFixtures` ingests in.
     public static func captures() -> [PasteboardCapture] {
-        let earlier = newestFirst().reversed().map { clip in
+        newestFirst().reversed().map { clip in
             switch clip {
             case let .text(text, app): SeedFixtures.textCapture(text, app: app)
             case let .picture(data): SeedFixtures.pictureCapture(data)
             }
         }
-        #if DEBUG
-        // The film opens with the masked card, so the earlier set's own copy of that number is left out.
-        let kept = earlier.filter { $0.payloadString != LunchRushSeed.cardNumber }
-        return kept + LunchRushSeed.filmClips().reversed()
-        #else
-        return earlier
-        #endif
     }
 
     /// The icon and colour of each seeded collection, so the shelf's chips tell the two apart.

@@ -73,6 +73,7 @@ public struct HistoryRow: Sendable {
     let collectionID: UUID?
     public let collectionOrder: Int?
     let tagsLowercased: [String]
+    let mark: ClipMark?
     let languageLowercased: String?
 
     func hasSameFilterScope(as other: HistoryRow) -> Bool {
@@ -86,6 +87,7 @@ public struct HistoryRow: Sendable {
             && expiresAt == other.expiresAt
             && collectionID == other.collectionID
             && tagsLowercased == other.tagsLowercased
+            && mark == other.mark
     }
 
     /// The preview, title, note, tags and a link's page title and site name, each folded for case and accents and
@@ -110,6 +112,7 @@ public struct HistoryRow: Sendable {
         let metadata = item.metadata
         copiedAt = metadata.copiedAt ?? ts
         collectionOrder = metadata.collectionOrder
+        mark = metadata.mark
         let tags = metadata.tags
         let isTemplate = item.isTemplate
         self.isTemplate = isTemplate

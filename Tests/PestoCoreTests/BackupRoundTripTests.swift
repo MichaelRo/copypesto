@@ -385,6 +385,19 @@ struct BackupRoundTripTests {
         #expect(restored.collectionOrder == 3)
     }
 
+    @Test("a restore keeps a clip's color mark")
+    func whenRestored_thenMarkSurvives() async throws {
+        try await ingest("marked clip", minutesAgo: 5)
+        let context = ModelContext(source)
+        let clip = try #require(try context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        clip.mark = .purple
+        try context.save()
+
+        _ = try await targetService.restore(roundTrip(includeSensitive: false))
+
+        #expect(try items(in: target).first?.mark == .purple)
+    }
+
     @Test("a hand order is restored only for a clip that lands in a restored collection")
     func whenCollectionIsNotInTheBackup_thenNoStrayOrder() async throws {
         try await ingest("orphan", minutesAgo: 10)
@@ -408,6 +421,6 @@ struct BackupRoundTripTests {
         "plainHash":"x","tags":[],"isPinned":false,"isNSFW":false,"pasteCount":0}
         """.utf8)
         let meta = try JSONDecoder().decode(BackupItemMetadata.self, from: json)
-        #expect(meta.copiedAt == nil && meta.collectionOrder == nil)
+        #expect(meta.copiedAt == nil && meta.collectionOrder == nil && meta.mark == nil)
     }
 }

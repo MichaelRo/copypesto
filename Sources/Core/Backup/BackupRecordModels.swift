@@ -31,6 +31,8 @@ public struct BackupItemMetadata: Codable, Sendable, Equatable {
     /// When the clip was first copied, once a use had moved its `timestamp` on (ADR 0021). Absent in backups made
     /// before it existed and for a clip never used.
     public var copiedAt: Date?
+    /// The clip's color mark (ADR 0089). Absent in backups made before it existed.
+    public var mark: ClipMark?
 
     public init(
         id: UUID, timestamp: Date, typeRaw: String, mimeType: String, plainHash: String,
@@ -38,7 +40,7 @@ public struct BackupItemMetadata: Codable, Sendable, Equatable {
         userNote: String? = nil, tags: [String] = [], isPinned: Bool = false, collectionID: UUID? = nil,
         pinnedHotkeyIndex: Int? = nil, expiresAt: Date? = nil, isNSFW: Bool = false, pasteCount: Int = 0,
         sensitivityRaw: String? = nil, isRemote: Bool? = nil, shortcutLastUsedAt: Date? = nil,
-        collectionOrder: Int? = nil, copiedAt: Date? = nil
+        collectionOrder: Int? = nil, copiedAt: Date? = nil, mark: ClipMark? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -61,6 +63,7 @@ public struct BackupItemMetadata: Codable, Sendable, Equatable {
         self.shortcutLastUsedAt = shortcutLastUsedAt
         self.collectionOrder = collectionOrder
         self.copiedAt = copiedAt
+        self.mark = mark
     }
 }
 

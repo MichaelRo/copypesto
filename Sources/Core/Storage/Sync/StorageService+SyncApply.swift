@@ -102,6 +102,7 @@ extension StorageService {
         item.userNote = curation.userNote
         item.tags = curation.tags
         item.customSymbolName = curation.customSymbolName
+        item.mark = curation.mark
         item.collectionOrder = curation.collectionOrder
         item.collectionID = curation.collectionID
         item.isPinned = curation.isPinned
@@ -118,6 +119,7 @@ extension StorageService {
         curation.userNote = metadata.userNote
         curation.tags = metadata.tags
         curation.customSymbolName = metadata.customSymbolName
+        curation.mark = metadata.mark
         curation.collectionOrder = metadata.collectionOrder
         curation.collectionID = item.collectionID
         curation.isPinned = item.isPinned

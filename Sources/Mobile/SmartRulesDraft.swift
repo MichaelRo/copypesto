@@ -135,7 +135,8 @@ struct SmartRulesDraft: Equatable {
         case .contentShape: .string("text")
         case .sensitivity: .string(SensitivityCategory.allCases.first?.rawValue ?? "")
         case .timestamp: .int(SmartRuleWords.ageChoices[1].seconds)
-        case .isPinned, .isRemote: PredicateRule.Value.none
+        case .mark: .string(ClipMark.red.rawValue)
+        case .isPinned, .isRemote, .isMarked: PredicateRule.Value.none
         case .sourceBundleID, .sourceAppName, .previewText, .detectedLanguage, .tags: .string("")
         }
         return PredicateRule(field: field, op: op, value: value)

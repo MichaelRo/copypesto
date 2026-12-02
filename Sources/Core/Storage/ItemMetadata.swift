@@ -8,6 +8,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     public var userNote: String?
     public var tags: [String] = []
     public var customSymbolName: String?
+    /// The color the person marked the clip with (ADR 0089). Synced and backed up.
+    public var mark: ClipMark?
     public var collectionOrder: Int?
     public var ogTitle: String?
     public var ogSiteName: String?
@@ -35,7 +37,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
 
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
-        customSymbolName: String? = nil, collectionOrder: Int? = nil, ogTitle: String? = nil,
+        customSymbolName: String? = nil, mark: ClipMark? = nil, collectionOrder: Int? = nil, ogTitle: String? = nil,
         ogSiteName: String? = nil, linkPreviewFetched: Bool? = nil, fieldMemory: [String: String]? = nil,
         signature: [UInt32]? = nil,
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
@@ -46,6 +48,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.userNote = userNote
         self.tags = tags
         self.customSymbolName = customSymbolName
+        self.mark = mark
         self.collectionOrder = collectionOrder
         self.ogTitle = ogTitle
         self.ogSiteName = ogSiteName
@@ -61,7 +64,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     }
 
     public var isEmpty: Bool {
-        customTitle == nil && userNote == nil && tags.isEmpty && customSymbolName == nil
+        customTitle == nil && userNote == nil && tags.isEmpty && customSymbolName == nil && mark == nil
             && collectionOrder == nil && ogTitle == nil && ogSiteName == nil && linkPreviewFetched != true
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
             && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil

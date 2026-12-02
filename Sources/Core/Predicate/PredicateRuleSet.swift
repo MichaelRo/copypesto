@@ -79,16 +79,25 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
         case .tags:
             let val = rule.value.stringValue ?? ""
             return item.tags.contains { stringOp(rule.op, lhs: $0, rhs: val) }
-        case .isPinned:
-            return rule.op == .isTrue ? item.isPinned : !item.isPinned
-        case .isRemote:
-            return rule.op == .isTrue ? item.isRemote : !item.isRemote
+        case .isPinned, .isRemote, .isMarked:
+            return rule.op == .isTrue ? flag(rule.field, of: item) : !flag(rule.field, of: item)
+        case .mark:
+            let isSame = item.mark?.rawValue == rule.value.stringValue
+            return rule.op == .equals ? isSame : !isSame
         case .timestamp:
             let secs = Double(rule.value.intValue ?? 0)
             let cutoff = Date.now.addingTimeInterval(-secs)
             return rule.op == .olderThanSeconds ? item.timestamp < cutoff : item.timestamp >= cutoff
         case .contentShape:
             return stringOp(rule.op, lhs: contentShape(of: item), rhs: rule.value.stringValue ?? "")
+        }
+    }
+
+    private static func flag<T: PredicateEvaluatable>(_ field: PredicateRule.Field, of item: T) -> Bool {
+        switch field {
+        case .isPinned: item.isPinned
+        case .isRemote: item.isRemote
+        default: item.mark != nil
         }
     }
 

@@ -194,6 +194,7 @@ public extension StorageService {
         meta.curation.userNote = metadata.userNote
         meta.curation.tags = metadata.tags
         meta.curation.customSymbolName = metadata.customSymbolName
+        meta.curation.mark = metadata.mark
         meta.curation.collectionOrder = metadata.collectionOrder
         meta.curation.copiedAt = metadata.copiedAt
         meta.curation.collectionID = item.collectionID

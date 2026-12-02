@@ -239,12 +239,56 @@ struct RemotePredicateTests {
     }
 }
 
+@Suite("Smart collection by mark")
+struct PredicateRuleSetMarkTests {
+    private func ruleSet(_ rule: PredicateRule) -> PredicateRuleSet {
+        PredicateRuleSet(combinator: .and, groups: [PredicateRuleSet.Group(combinator: .and, rules: [rule])])
+    }
+
+    @Test("Mark is Red holds red clips only; Mark is not Red holds every other clip, unmarked ones too")
+    func whenMarkRule_thenMatchesByColor() {
+        let red = MockItem(mark: .red)
+        let blue = MockItem(mark: .blue)
+        let plain = MockItem()
+
+        let isRed = ruleSet(PredicateRule(field: .mark, op: .equals, value: .string("red")))
+        let notRed = ruleSet(PredicateRule(field: .mark, op: .notEquals, value: .string("red")))
+
+        #expect(isRed.matches(red) && !isRed.matches(blue) && !isRed.matches(plain))
+        #expect(!notRed.matches(red) && notRed.matches(blue) && notRed.matches(plain))
+    }
+
+    @Test("Has a Mark holds every marked clip, a mark from a later version too; No Mark the rest")
+    func whenIsMarkedRule_thenMatchesAnyMark() {
+        let marked = MockItem(mark: .green)
+        let later = MockItem(mark: ClipMark(rawValue: "teal"))
+        let plain = MockItem()
+
+        let hasMark = ruleSet(PredicateRule(field: .isMarked, op: .isTrue, value: .none))
+        let noMark = ruleSet(PredicateRule(field: .isMarked, op: .isFalse, value: .none))
+
+        #expect(hasMark.matches(marked) && hasMark.matches(later) && !hasMark.matches(plain))
+        #expect(noMark.matches(plain) && !noMark.matches(marked))
+    }
+
+    @Test("the mark fields keep their stored names and accept only their operators")
+    func storedNamesAndOperators() throws {
+        #expect(PredicateRule.Field.mark.rawValue == "mark")
+        #expect(PredicateRule.Field.isMarked.rawValue == "isMarked")
+        #expect(PredicateValidator.allowedOperators(for: .mark) == [.equals, .notEquals])
+        #expect(PredicateValidator.allowedOperators(for: .isMarked) == [.isTrue, .isFalse])
+        let rule = PredicateRule(field: .mark, op: .equals, value: .string("purple"))
+        #expect(try JSONDecoder().decode(PredicateRule.self, from: JSONEncoder().encode(rule)) == rule)
+    }
+}
+
 // MARK: - Test helper
 
 struct MockItem: PredicateEvaluatable {
     var typeRaw: String = "text"
     var isPinned: Bool = false
     var isRemote: Bool = false
+    var mark: ClipMark?
     var sourceBundleID: String?
     var sourceAppName: String?
     var previewText: String = ""

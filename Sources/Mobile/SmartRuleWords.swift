@@ -25,6 +25,7 @@ enum SmartRuleWords {
             ?? Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide))
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     static func title(of field: PredicateRule.Field) -> String {
         switch field {
         case .type: String(localized: "Kind")
@@ -38,6 +39,8 @@ enum SmartRuleWords {
         case .sensitivity: String(localized: "Hidden Clip")
         case .tags: String(localized: "Tag")
         case .contentShape: String(localized: "Shape")
+        case .mark: String(localized: "Mark")
+        case .isMarked: String(localized: "Marked")
         }
     }
 
@@ -50,21 +53,20 @@ enum SmartRuleWords {
         case .endsWith: String(localized: "ends with")
         case .olderThanSeconds: String(localized: "longer ago than")
         case .newerThanSeconds: String(localized: "more recently than")
-        case .isTrue: remoteOrPinned(
-                field,
-                remote: String(localized: "another device"),
-                pinned: String(localized: "is pinned")
-            )
-        case .isFalse:
-            remoteOrPinned(
-                field, remote: String(localized: "this device"),
-                pinned: String(localized: "is not pinned")
-            )
+        case .isTrue, .isFalse: yesOrNoTitle(isTrue: op == .isTrue, field: field)
         }
     }
 
-    private static func remoteOrPinned(_ field: PredicateRule.Field, remote: String, pinned: String) -> String {
-        if field == .isRemote { remote } else { pinned }
+    /// A yes/no rule finishes the sentence its field starts: "Copied on another device", "Marked with any color".
+    private static func yesOrNoTitle(isTrue: Bool, field: PredicateRule.Field) -> String {
+        switch (field, isTrue) {
+        case (.isRemote, true): String(localized: "another device")
+        case (.isRemote, false): String(localized: "this device")
+        case (.isMarked, true): String(localized: "with any color")
+        case (.isMarked, false): String(localized: "with no color")
+        case (_, true): String(localized: "is pinned")
+        case (_, false): String(localized: "is not pinned")
+        }
     }
 
     /// The raw value a rule stores, and what to call it.
@@ -85,6 +87,8 @@ enum SmartRuleWords {
             ]
         case .sensitivity:
             SensitivityCategory.allCases.map { ($0.rawValue, $0.badgeLabel) }
+        case .mark:
+            ClipMark.allCases.map { ($0.rawValue, $0.name ?? $0.rawValue) }
         default:
             nil
         }

@@ -128,7 +128,7 @@ private struct SmartRuleRow: View {
             }
             .labelsHidden()
             .accessibilityIdentifier(MobileAccessibilityID.smartRuleValue)
-        } else if rule.field != .isPinned, rule.field != .isRemote {
+        } else if ![.isPinned, .isRemote, .isMarked].contains(rule.field) {
             TextField(SmartRuleWords.placeholder(for: rule.field), text: stringBinding(default: ""))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

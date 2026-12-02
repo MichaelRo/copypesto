@@ -180,6 +180,7 @@ final class MobileAppState: ClipboardShortcutHandling {
             )
         )
         storageService = service
+        service.learnedRules.warmUp()
         if LaunchMode.current != .hostedTests {
             ShareFile.removeAll()
             Self.clearImportStaging()

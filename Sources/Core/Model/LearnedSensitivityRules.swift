@@ -69,7 +69,8 @@ public struct LearnedRuleChange: Sendable, Equatable {
 
 /// The rules as one immutable value, read once per copy: every question is a set lookup.
 public struct LearnedSensitivityRules: Sendable, Equatable, Codable {
-    /// Past this the oldest learned is forgotten; a match never writes, so the order is the order of learning.
+    /// Past this the oldest learned is forgotten, shown before hidden; a match never writes, so the order is the order
+    /// of learning.
     public static let maxCount = 500
     public static let empty = LearnedSensitivityRules()
 
@@ -82,11 +83,24 @@ public struct LearnedSensitivityRules: Sendable, Equatable, Codable {
         for rule in rules.sorted(by: { $0.learnedAt < $1.learnedAt }) {
             newest[rule.family] = rule
         }
-        let kept = newest.values
-            .sorted { ($0.learnedAt, $0.id) < ($1.learnedAt, $1.id) }
-            .suffix(Self.maxCount)
-        all = Array(kept)
+        let kept = Self.capped(newest.values.sorted { ($0.learnedAt, $0.id) < ($1.learnedAt, $1.id) })
+        all = kept
         keys = Dictionary(grouping: kept, by: \.kind).mapValues { Set($0.map(\.key)) }
+    }
+
+    /// Past the cap a rule that shows goes before one that hides, oldest first: forgetting a shown site or text only
+    /// lets the scan judge it again, while forgetting a hidden one would show it.
+    private static func capped(_ oldestFirst: [LearnedSensitivityRule]) -> [LearnedSensitivityRule] {
+        var excess = oldestFirst.count - maxCount
+        guard excess > 0 else { return oldestFirst }
+        var dropped: Set<String> = []
+        for pass in [false, true] where excess > 0 {
+            for rule in oldestFirst where rule.kind.hides == pass && excess > 0 {
+                dropped.insert(rule.id)
+                excess -= 1
+            }
+        }
+        return oldestFirst.filter { !dropped.contains($0.id) }
     }
 
     public var isEmpty: Bool {

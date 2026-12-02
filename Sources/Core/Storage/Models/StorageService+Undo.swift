@@ -101,7 +101,8 @@ extension StorageService {
         default:
             return false
         }
-        learnedRules.apply(undoing ? change.inverted : change)
+        // Undo always forgets what the choice taught; redo teaches it again only while learning is on.
+        if undoing { learnedRules.apply(change.inverted) } else if learnedRules.learns { learnedRules.apply(change) }
         return true
     }
 

@@ -8,12 +8,20 @@ import PestoCore
 extension MobileAppState {
     private static let secretChoiceLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "SecretChoice")
 
+    private static var stillSecretMessage: String {
+        String(localized: "This text still holds a card number, key or token, so Pesto keeps it hidden.")
+    }
+
     func treatAsSecret(_ item: ClipboardItem) async {
         secretReveal.hide(item.id)
         await applySecretChoice(.treatAsSecret, to: item)
     }
 
     func showAsNotSecret(_ item: ClipboardItem) async {
+        if let service = storageService, await (try? service.notASecretRefusal(id: item.id)) == .stillSecret {
+            tell(Self.stillSecretMessage, isProblem: true)
+            return
+        }
         guard await secretReveal.authenticate(reason: String(localized: "Show the hidden clip")) else { return }
         await applySecretChoice(.notASecret, to: item)
     }
@@ -21,7 +29,8 @@ extension MobileAppState {
     private func applySecretChoice(_ choice: SecretChoice, to item: ClipboardItem) async {
         guard let service = storageService, !isHistoryLockedNow() else { return }
         let mark = service.undoHistory.recordedCount
-        let before = TextArrival.drawnKey(of: item)
+        let twins = historyStore?.items.filter { $0.contentHash == item.contentHash } ?? [item]
+        let before = twins.map { ($0, TextArrival.drawnKey(of: $0)) }
         do {
             let outcome = switch choice {
             case .treatAsSecret: try await service.treatAsSecret(id: item.id)
@@ -29,13 +38,12 @@ extension MobileAppState {
             }
             switch outcome {
             case .saved:
-                await drawAgain(item, after: before)
+                for (clip, key) in before {
+                    await drawAgain(clip, after: key)
+                }
                 offerUndo(since: mark)
             case .stillSecret:
-                tell(
-                    String(localized: "This text still holds a card number, key or token, so Pesto keeps it hidden."),
-                    isProblem: true
-                )
+                tell(Self.stillSecretMessage, isProblem: true)
             case .unchanged, .notText, .missing:
                 break
             }

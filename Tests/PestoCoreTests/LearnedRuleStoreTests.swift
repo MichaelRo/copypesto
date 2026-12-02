@@ -35,6 +35,25 @@ struct LearnedRuleStoreTests {
         #expect(onDisk.range(of: Data("Safari".utf8)) == nil)
     }
 
+    @Test("choices made at once from many threads are all kept, in memory and on disk")
+    func whenChoicesArriveConcurrently_thenNoneIsLost() async {
+        let url = fileURL()
+        let store = LearnedRuleStore(fileURL: url, isEnabled: { true })
+
+        await withTaskGroup(of: Void.self) { group in
+            for index in 0..<40 {
+                group.addTask {
+                    store.apply(self.cover("site-\(index).example"))
+                    _ = store.all()
+                }
+            }
+        }
+        store.waitForWrites()
+
+        #expect(store.all().all.count == 40)
+        #expect(LearnedRuleStore(fileURL: url, isEnabled: { true }).all().all.count == 40)
+    }
+
     @Test("when the key cannot be read the file is kept, the rules read as none, and nothing is written over it")
     func whenTheKeyIsUnavailable_thenTheFileIsKeptAndNotOverwritten() throws {
         let url = fileURL()

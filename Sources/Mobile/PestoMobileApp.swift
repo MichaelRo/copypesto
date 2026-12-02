@@ -45,6 +45,7 @@ struct PestoMobileApp: App {
             case .background:
                 appState.didLeaveForeground()
                 appState.syncDidEnterBackground()
+                appState.storageService?.learnedRules.waitForWrites()
             default: break
             }
         }

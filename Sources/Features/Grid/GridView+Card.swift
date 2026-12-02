@@ -284,7 +284,7 @@ extension GridView {
                     isBlurred: blurred
                 )
                 // A new text is a new card: the main context's merge alone does not redraw it (ADR 0050).
-                .id(item.contentHash)
+                .id(TextArrival.drawnKey(of: item))
                     .id(item.id)
                     .transition(cardTransition)
             }

@@ -83,6 +83,12 @@ public final class LearnedRuleStore: Sendable {
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
+    /// Reads the file on the writer's queue at launch, so the first copy or menu that asks for the rules does not open
+    /// it on the storage actor or the main thread.
+    public func warmUp() {
+        writer.async { [self] in _ = all() }
+    }
+
     /// Returns once every write already asked for is on disk.
     public func waitForWrites() {
         writer.sync {}

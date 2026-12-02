@@ -80,9 +80,7 @@ public struct LinkPreviewLoader {
         var explicit = false
         let mode = nsfwMode()
         let learned = learnedRules()
-        if mode.detectsContent, !item.isNSFW,
-           !LearnedSensitivityJudge.isShownSite(item.displayPreviewText, rules: learned)
-        {
+        if mode.detectsContent, !item.isNSFW {
             explicit = LearnedSensitivityJudge.isExplicitLink(
                 item.displayPreviewText,
                 metadata: .init(title: result.title, description: nil, siteName: result.siteName),

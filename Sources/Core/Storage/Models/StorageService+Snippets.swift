@@ -122,14 +122,19 @@ public extension StorageService {
 
     private func applySnippetText(_ text: String, payload: Data, to item: ClipboardItem) throws {
         let classified = ContentClassifier.classify(text: text)
-        let sensitivity = SensitiveContentDetector.detect(in: text)
+        let contentHash = ContentHash.stored(payload.sha256Hex, key: try? encryption.loadOrCreateKey())
+        let keepsHidden = item.sensitivityRaw == SensitivityCategory.credential.rawValue
+            || item.sensitivityRaw == SensitivityCategory.markedSecret.rawValue
         item.typeRaw = (classified.type == .code ? ClipboardType.code : .text).rawValue
         item.detectedLanguage = classified.type == .code || classified.type == .text ? classified.detectedLanguage : nil
         item.byteSize = payload.count
         item.textLength = text.count
         item.embeddingData = nil
-        let digest = payload.sha256Hex
-        item.contentHash = ContentHash.stored(digest, key: try? encryption.loadOrCreateKey())
+        item.contentHash = contentHash
+        if keepsHidden { return }
+        let sensitivity = LearnedSensitivityJudge.secret(
+            in: text, contentHash: contentHash, rules: learnedRules.applied()
+        )
         item.sensitivityRaw = sensitivity?.category.rawValue
         item.sensitivityMaskedPreview = sensitivity?.maskedPreview
         if let sensitivity {

@@ -27,7 +27,7 @@ Status: Accepted (owner, 2026-12-02, backlog: adaptive sensitivity filtering, Is
   | Rule | Taught by | Key | Effect on a later copy |
   |---|---|---|---|
   | Cover this site | Mark as Sensitive on a link | the exact host | links and pictures from it are covered |
-  | Show this site | Mark as Not Sensitive on a link the address words flagged | the exact host | the address words no longer flag it |
+  | Show this site | Mark as Not Sensitive on a link the address words flagged | the exact host | the address and page words no longer flag it; its pictures are still screened |
   | Always hidden | Treat as Secret | the clip's keyed content hash | that exact text is masked |
   | Never hidden | Not a Secret on a heuristic mask | the clip's keyed content hash | the three heuristics skip that exact text |
 
@@ -63,6 +63,13 @@ Status: Accepted (owner, 2026-12-02, backlog: adaptive sensitivity filtering, Is
 - A build older than this one opening the same store does not know `markedSecret` and would show such a clip unmasked.
   Sparkle never installs an older build.
 - Turning the setting off stops both learning and applying; the list stays, so it can be reviewed and forgotten.
+  Undo still forgets what a choice taught, and redo teaches again only while learning is on.
+- A choice acts on every clip that holds the same text (ADR 0053) in one Undo step, because the rule it teaches is
+  keyed by that text.
+- Past 500 rules, the oldest rule that shows (a shown site, a Not a Secret text) goes first; a rule that hides goes
+  only when no rule that shows is left, because forgetting it would show what the person hid.
+- Not a Secret is offered for every `password` clip, and a password hash is one; Pesto checks before Touch ID and
+  says it keeps the text hidden instead of asking for nothing.
 - A site rule keys the host lowercased, without `www.` or a trailing dot, so `www.example.com` and `example.com` are
   one site; a subdomain is a site of its own.
 - A backup carries a Treat as Secret clip as hidden. A Not a Secret clip restored on another device is judged there

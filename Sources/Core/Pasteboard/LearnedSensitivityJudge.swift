@@ -23,7 +23,8 @@ public enum LearnedSensitivityJudge {
     }
 
     /// Whether a link (or the page a picture came from) is covered. The built-in list and host stems always win; a
-    /// covered site is covered; a shown site skips the address words; anything else is the detector's own answer.
+    /// covered site is covered; a shown site skips the address and page words (its pictures are still screened);
+    /// anything else is the detector's own answer.
     public static func isExplicitLink(
         _ urlString: String, metadata: NSFWURLDetector.LinkPreviewSignals? = nil, rules: LearnedSensitivityRules
     )
@@ -35,13 +36,6 @@ public enum LearnedSensitivityJudge {
         if rules.contains(.coverHost, host) { return true }
         if rules.contains(.showHost, host) { return false }
         return NSFWURLDetector.isExplicit(urlString: urlString, metadata: metadata)
-    }
-
-    /// A site the person showed: a link to it is not covered by its page's words or its page's picture either. A
-    /// picture copied from it is still shown to the on-device model.
-    public static func isShownSite(_ urlString: String, rules: LearnedSensitivityRules) -> Bool {
-        guard !rules.isEmpty, let host = host(of: urlString) else { return false }
-        return rules.contains(.showHost, host) && !NSFWURLDetector.isBuiltInExplicit(host: host)
     }
 
     /// The host a site rule is keyed by: lowercased, without a leading `www.` or a trailing dot.

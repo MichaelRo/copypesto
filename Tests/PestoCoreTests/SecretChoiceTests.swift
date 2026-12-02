@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 @testable import PestoCore
 
@@ -101,6 +102,91 @@ struct SecretChoiceTests {
         #expect(service.learnedRules.all().isEmpty)
     }
 
+    @Test("editing a snippet the person hid keeps it hidden")
+    func whenAHiddenSnippetIsEdited_thenItStaysHidden() async throws {
+        let (service, container) = try make()
+        let clip = try await copied("the vault code is under the mat", into: service, container)
+        _ = try await service.convertToSnippet(id: clip.id, title: "Vault", text: "the vault code is under the mat")
+        try await service.treatAsSecret(id: clip.id)
+
+        #expect(try await service.updateSnippet(id: clip.id, title: "Vault", text: "the vault code is in the drawer"))
+
+        let edited = try fresh(clip.id, container)
+        #expect(edited.sensitivity == .markedSecret)
+        #expect(edited.previewCiphertext == nil)
+    }
+
+    @Test("Treat as Secret hides every clip that holds the same text, and Undo shows them all again")
+    func whenTwinsHoldTheText_thenAllAreHiddenAndUndoneTogether() async throws {
+        let (service, container) = try make()
+        let first = try await copied("the vault code is under the mat", into: service, container)
+        try await service.ingest(capture("a different note"))
+        await service.waitForBackgroundWork()
+        let second = try #require(ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+            .first { $0.id != first.id })
+        _ = try await service.updateText(id: second.id, text: "the vault code is under the mat")
+
+        try await service.treatAsSecret(id: first.id)
+
+        #expect(try fresh(first.id, container).sensitivity == .markedSecret)
+        #expect(try fresh(second.id, container).sensitivity == .markedSecret)
+        try await service.undo()
+        #expect(try fresh(first.id, container).sensitivityRaw == nil)
+        #expect(try fresh(second.id, container).sensitivityRaw == nil)
+    }
+
+    @Test("a search vector that arrives after Treat as Secret is not stored")
+    func whenAVectorArrivesAfterHiding_thenItIsDropped() async throws {
+        let (service, container) = try make()
+        let clip = try await copied("the vault code is under the mat", into: service, container)
+        try await service.treatAsSecret(id: clip.id)
+
+        try await service.storeEmbedding(itemID: clip.id, contentHash: clip.contentHash, embeddingData: Data([1, 2, 3]))
+
+        #expect(try fresh(clip.id, container).embeddingData == nil)
+    }
+
+    @Test("a backup brings a hidden text back hidden on another device")
+    func whenRestoredElsewhere_thenATreatedSecretStaysHidden() async throws {
+        let (source, sourceContainer) = try make()
+        let (target, targetContainer) = try make()
+        let clip = try await copied("the vault code is under the mat", into: source, sourceContainer)
+        try await source.treatAsSecret(id: clip.id)
+        let export = try await source.backupRecords(includeSensitive: true)
+        let key = BackupKey.generate()
+        let file = try BackupFile.write(
+            records: export.records, origin: BackupOrigin(sequence: 1, deviceID: "test", createdAt: Date()),
+            key: key, passphrase: "correct horse battery staple", iterations: 1000
+        )
+
+        _ = try await target.restore(BackupFile.read(file, credential: .recoveryKey(key)))
+
+        let restored = try #require(ModelContext(targetContainer).fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(restored.sensitivity == .markedSecret)
+        #expect(restored.previewCiphertext == nil)
+    }
+
+    @Test("redo after learning was turned off hides the clip again but teaches nothing")
+    func whenRedoneWithLearningOff_thenNothingIsTaught() async throws {
+        let learns = Mutex(true)
+        let container = try ModelContainerSetup.makeInMemory()
+        let rules = LearnedRuleStore(
+            fileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("secret-choice-\(UUID().uuidString)").appendingPathComponent("rules.sealed"),
+            isEnabled: { learns.withLock { $0 } }
+        )
+        let service = StorageService(modelContainer: container, environment: .testing { $0.learnedRules = rules })
+        let clip = try await copied("the vault code is under the mat", into: service, container)
+        try await service.treatAsSecret(id: clip.id)
+        try await service.undo()
+        learns.withLock { $0 = false }
+
+        try await service.redo()
+
+        #expect(try fresh(clip.id, container).sensitivity == .markedSecret)
+        #expect(rules.all().isEmpty)
+    }
+
     // MARK: Not a Secret
 
     @Test("Not a Secret shows a heuristic mask, seals the preview, and teaches the heuristics to skip the text")
@@ -131,6 +217,7 @@ struct SecretChoiceTests {
         let clip = try await copied(text, into: service, container)
         let category = clip.sensitivity
 
+        #expect(try await service.notASecretRefusal(id: clip.id) == .stillSecret)
         #expect(try await service.showAsNotSecret(id: clip.id) == .stillSecret)
         #expect(try fresh(clip.id, container).sensitivity == category)
         #expect(service.learnedRules.all().isEmpty)

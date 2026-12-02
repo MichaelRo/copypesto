@@ -108,12 +108,14 @@ clip always pastes the real text.
 
 **Your own call.** Right-click a text clip and choose **Treat as Secret** to hide one Pesto missed: its whole preview
 becomes dots. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key, after Touch ID
-or your password. It is offered only for what Pesto guessed from the text's shape (`password:` lines, `name = secret`
-lines, long random strings); card numbers, keys with a known prefix, tokens, ID numbers, password hashes and a password
-manager's copies always stay hidden. **⌘Z** takes either back.
+or your password. It works only for what Pesto guessed from the text's shape (`password:` lines, `name = secret`
+lines, long random strings): card numbers, keys with a known prefix, tokens, ID numbers, password hashes and a password
+manager's copies always stay hidden, and Pesto says so. Both act on every clip that holds the same text, and **⌘Z**
+takes either back.
 
 Pesto remembers these choices, and **Mark as Sensitive** on a link, on this Mac only: copy the same text again and it
-is hidden or shown the same way; copy another link from a site you covered and it is covered too. What it learned is
+is hidden or shown the same way; copy another link from a site you covered and it is covered too. A site you showed is
+no longer flagged by its address or page title, but its pictures are still screened. What it learned is
 encrypted with your history, never synced or backed up, and never stops Pesto from keeping a copy. *Settings → Privacy →
 Learned from your choices* lists it (a site by its name; a text only as "A copied text", with the app and the date),
 and lets you forget one item or everything, or stop learning. *Clear Everything* forgets it too. To keep Pesto from

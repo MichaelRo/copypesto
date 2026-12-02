@@ -41,6 +41,22 @@ struct LearnedSensitivityRulesTests {
         #expect(rules.contains(.secretValue, "hash-\(LearnedSensitivityRules.maxCount)"))
     }
 
+    @Test("past the cap a rule that shows is forgotten before an older rule that hides")
+    func whenOverTheCap_thenRulesThatShowGoFirst() {
+        let hides = [rule(.secretValue, "kept-text", at: 0), rule(.coverHost, "kept.example", at: 1)]
+        let shows = (0..<LearnedSensitivityRules.maxCount).map {
+            rule(.notSecretValue, "shown-\($0)", at: TimeInterval($0 + 2))
+        }
+
+        let rules = LearnedSensitivityRules(hides + shows)
+
+        #expect(rules.all.count == LearnedSensitivityRules.maxCount)
+        #expect(rules.contains(.secretValue, "kept-text"))
+        #expect(rules.contains(.coverHost, "kept.example"))
+        #expect(!rules.contains(.notSecretValue, "shown-0"))
+        #expect(!rules.contains(.notSecretValue, "shown-1"))
+    }
+
     @Test("a change and its inverse leave the rules as they were")
     func whenAChangeIsInverted_thenTheRulesComeBack() {
         let before = LearnedSensitivityRules([rule(.showHost, "example.com")])

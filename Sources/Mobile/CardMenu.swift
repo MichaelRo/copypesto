@@ -163,7 +163,7 @@ struct MarkMenu: View {
         Menu("Mark", systemImage: "circle.fill") {
             ForEach(ClipMark.allCases, id: \.rawValue) { mark in
                 Button {
-                    appState.setMark(item.mark == mark ? nil : mark, on: [item])
+                    appState.setMark(ClipMark.choosing(mark, over: [item.mark]), on: [item])
                 } label: {
                     Label {
                         Text(mark.name ?? mark.rawValue)

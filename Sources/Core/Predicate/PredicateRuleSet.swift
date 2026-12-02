@@ -97,7 +97,8 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
         switch field {
         case .isPinned: item.isPinned
         case .isRemote: item.isRemote
-        default: item.mark != nil
+        case .isMarked: item.mark != nil
+        default: false
         }
     }
 

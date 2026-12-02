@@ -60,6 +60,15 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         var hash: String?
         var fingerprint: PictureFingerprint?
         var signals: PictureSignals?
+
+        var describesPicture: Bool {
+            fingerprint != nil || signals != nil
+        }
+
+        func store(in metadata: inout ItemMetadata) {
+            metadata.pictureFingerprint = fingerprint
+            metadata.pictureSignals = signals
+        }
     }
 
     static func withCoarseHash(imageData: Data, readingSignals: Bool = true) -> Readings {

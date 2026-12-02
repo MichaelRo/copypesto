@@ -351,11 +351,7 @@ public actor StorageService: ModelActor {
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
         item.takeOrigin(of: capture)
-        if readings.fingerprint != nil || readings.signals != nil {
-            item
-                .updateMetadata { ($0.pictureFingerprint, $0.pictureSignals) = (readings.fingerprint, readings.signals)
-                }
-        }
+        if readings.describesPicture { item.updateMetadata(readings.store) }
         if capture.isConcealed {
             item.expiresAt = Self.concealedExpiry(timestamp: capture.timestamp, allowanceEnd: capture.concealedUntil)
         }

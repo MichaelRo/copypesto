@@ -21,6 +21,12 @@ public struct ClipMark: RawRepresentable, Codable, Hashable, Sendable, CaseItera
     /// The marks this version offers and draws, in menu order. Stored names: never rename one.
     public static let allCases: [ClipMark] = [.red, .orange, .yellow, .green, .blue, .purple]
 
+    /// What choosing `chosen` in a Mark menu gives every clip it is for: the color, unless every one of them already
+    /// has it, which takes it off. A selection with one red clip among others is marked red, never cleared.
+    public static func choosing(_ chosen: ClipMark, over current: [ClipMark?]) -> ClipMark? {
+        !current.isEmpty && current.allSatisfy { $0 == chosen } ? nil : chosen
+    }
+
     public var isKnown: Bool {
         Self.allCases.contains(self)
     }

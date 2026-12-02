@@ -63,4 +63,14 @@ struct ClipMarkTests {
         #expect(ClipMark.allCases.compactMap(\.name) == ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"])
         #expect(ClipMark(rawValue: "teal").name == nil)
     }
+
+    @Test("choosing a color marks every clip with it, unless every clip already has it, which takes it off")
+    func whenAColorIsChosenForSeveralClips_thenItIsRemovedOnlyWhenAllHaveIt() {
+        #expect(ClipMark.choosing(.red, over: [.red, nil]) == .red)
+        #expect(ClipMark.choosing(.red, over: [.red, .blue]) == .red)
+        #expect(ClipMark.choosing(.red, over: [nil]) == .red)
+        #expect(ClipMark.choosing(.red, over: [.red]) == nil)
+        #expect(ClipMark.choosing(.red, over: [.red, .red]) == nil)
+        #expect(ClipMark.choosing(.red, over: []) == .red)
+    }
 }

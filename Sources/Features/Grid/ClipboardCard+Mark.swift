@@ -21,14 +21,14 @@ extension ClipboardCard {
         }
     }
 
-    /// Six colors with their own dots, a check on the clip's own, and Remove Mark when it has one. Choosing the
-    /// checked color again removes it.
+    /// Six colors with their own dots, a check on the clip's own, and Remove Mark when it has one. A color is sent as
+    /// chosen; `setMark` decides with the clips it is for whether that marks them or takes the mark off.
     func markMenu(_ setMark: @escaping @MainActor (ClipboardItem, ClipMark?) -> Void) -> some View {
         Menu {
             ForEach(ClipMark.allCases, id: \.rawValue) { mark in
                 Toggle(isOn: Binding(
                     get: { item.mark == mark },
-                    set: { isOn in setMark(item, isOn ? mark : nil) }
+                    set: { _ in setMark(item, mark) }
                 )) {
                     Label {
                         Text(mark.name ?? mark.rawValue)

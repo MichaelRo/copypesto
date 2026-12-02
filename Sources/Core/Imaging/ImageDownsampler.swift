@@ -61,10 +61,6 @@ public enum ImageDownsampler {
         return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 
-    /// A small JPEG of the first image, at most `maxPixel` on its longer side and `maxBytes` long: the quality steps
-    /// down
-    /// until it fits, and there is none when even the lowest does not. Transparency is lost, which a thumbnail on a
-    /// widget does not need.
     /// The thumbnail a widget or keyboard snapshot carries: a JPEG, or for a transparent picture (ADR 0088) a PNG that
     /// keeps its clear parts, made smaller until it fits `maxBytes`. A JPEG has no alpha, and its clear parts would be
     /// drawn black.
@@ -79,6 +75,8 @@ public enum ImageDownsampler {
         return nil
     }
 
+    /// A small JPEG of the first image, at most `maxPixel` on its longer side and `maxBytes` long: the quality steps
+    /// down until it fits, and there is none when even the lowest does not. Transparency is lost.
     public static func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) -> Data? {
         guard let source = CGImageSourceCreateWithData(
             data as CFData,

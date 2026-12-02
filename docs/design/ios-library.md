@@ -77,7 +77,7 @@ the accent's full strength).
 **The foot line** (`CardFootLine`, on Core's `CardMetaLine`): the app's name, or "Another device", or for a clip made on
 this device the device's symbol and how it came in (Pasted, Note, Shared, Dropped, Shortcut; ADR 0049), or the device's
 name for one made before that was kept; a synced clip without a name shows only its age; a title the person gave
-leads. Then the age, then the collection and pin marks. No ⌘ numbers, no size.
+leads. Then the age, then the color mark's dot (a shape under Differentiate Without Color), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
 
 ## What a person does
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
@@ -85,7 +85,7 @@ leads. Then the age, then the collection and pin marks. No ⌘ numbers, no size.
   a copy. Return copies the focused card.
 - **Long press**: a large preview and Copy, Copy As (the Mac's text transforms for text, code and links; a color's
   formats), Copy Recognized Text and Save to Photos (a picture; add-only Photos permission), Edit Details, Share, Pin or
-  Unpin, Add to Collection, Make Snippet… (a plain text clip, opens the editor, ADR 0075), Show (a hidden secret), Delete (last, destructive, Undo
+  Unpin, Add to Collection, Mark (six colors and Remove Mark, ADR 0089), Make Snippet… (a plain text clip, opens the editor, ADR 0075), Show (a hidden secret), Delete (last, destructive, Undo
   offered). A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
   button for `{{clipboard}}` (never a silent read); selection and app name stay empty on iOS. The same copy actions are
   in the detail's More menu. SwiftUI gives a grid no "tap the preview" hook, so Edit Details is

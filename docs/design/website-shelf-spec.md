@@ -38,7 +38,8 @@ pull request** (`CardSpecDriftTests` fails when the numbers in the first table s
 
 **No header band since ADR 0044 (2026-11-12):** the content starts 10 pt under the card's top edge and one line of
 facts sits at the foot (shortcut number, an 18 pt source tile, the app's name and the age; the size joins on focus or
-hover; then expiry, snippet, shortcut, pin and collection). On a picture every part of that line sits on
+hover; then the mark's dot, expiry, snippet, shortcut, pin and collection). A marked card also carries a 28 × 3 pt tab of
+the mark's color flush with its top edge, 12 pt from its leading corner (ADR 0089). On a picture every part of that line sits on
 the pill ground and there is no scrim; on a color it is the fill's own ink. The site's demo shelf was redrawn to this card (website PR 107); the sections below that still describe a
 header, a wash or a scrim are history, and the picture and color rows of the treatments table are current.
 

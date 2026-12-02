@@ -8,6 +8,7 @@ import SwiftData
 public extension StorageService {
     /// Hides a text or code clip with the whole preview masked, and teaches that this exact text is a secret. Every
     /// other clip that holds the same text (ADR 0053) is hidden with it, in the same Undo step.
+    @discardableResult
     func treatAsSecret(id: UUID) throws -> SecretChoiceOutcome {
         guard let item = try choosableClip(id: id) else { return .missing }
         guard SecretChoice.offered(for: item) != nil, item.blob != nil else { return .notText }
@@ -43,6 +44,7 @@ public extension StorageService {
     /// Shows a clip the scan's heuristics masked (or the person hid), and teaches the heuristics to skip this exact
     /// text; every other clip holding it that was hidden the same way is shown with it. Refused when an exact matcher
     /// still finds a secret in it: those are never relaxed.
+    @discardableResult
     func showAsNotSecret(id: UUID) throws -> SecretChoiceOutcome {
         guard let item = try choosableClip(id: id) else { return .missing }
         if let refusal = try notASecretRefusal(for: item) { return refusal }

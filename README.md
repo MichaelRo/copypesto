@@ -120,7 +120,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   double click pastes it.
 - **On iPhone and iPad**, reorder clips by dragging them within a manual collection.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
-- **Paste As and Copy As.** 37 transforms (case, lines, Base64, escaping, hashes and more), and two that appear only when a clip
+- **Paste As and Copy As.** 39 transforms (case, lines, broken-line repair, AI-formatting cleanup, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
   lists and tables from a web page or a document).
 - **Undo history.** The last 20 actions are kept in memory, encrypted, and forgotten when you lock, clear or quit.

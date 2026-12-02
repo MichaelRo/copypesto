@@ -44,6 +44,36 @@ struct ColorCopyFormatTests {
         )
     }
 
+    @Test("UIKit, CSS and Tailwind outputs of an opaque colour")
+    func whenOpaque_thenWebAndUIKitFormatsRead() throws {
+        let color = try #require(parsed("#2F7A49"))
+        #expect(ColorCopyFormat.uiColor
+            .string(for: color) == "UIColor(red: 0.184, green: 0.478, blue: 0.286, alpha: 1)")
+        #expect(ColorCopyFormat.cssVariable.string(for: color) == "--color-2f7a49: #2F7A49;")
+        #expect(ColorCopyFormat.tailwindClass.string(for: color) == "bg-[#2F7A49]")
+    }
+
+    @Test("UIKit, CSS and Tailwind outputs keep an alpha")
+    func whenAlpha_thenWebAndUIKitFormatsKeepIt() throws {
+        let color = try #require(parsed("#2F7A4980"))
+        #expect(ColorCopyFormat.uiColor.string(for: color).hasSuffix(", alpha: 0.5)"))
+        #expect(ColorCopyFormat.cssVariable.string(for: color) == "--color-2f7a4980: #2F7A4980;")
+        #expect(ColorCopyFormat.tailwindClass.string(for: color) == "bg-[#2F7A4980]")
+    }
+
+    @Test("a CSS variable or Tailwind class copied back is text, never a colour stored in the clear")
+    func whenWebFormatCopiedBack_thenNotAColorClip() throws {
+        let color = try #require(parsed("#2F7A49"))
+        for format in [ColorCopyFormat.cssVariable, .tailwindClass, .uiColor] {
+            #expect(ColorLiteralParser.color(fromWholeString: format.string(for: color)) == nil, "\(format)")
+        }
+    }
+
+    @Test("every format has a distinct title")
+    func whenListed_thenTitlesAreUnique() {
+        #expect(Set(ColorCopyFormat.allCases.map(\.title)).count == ColorCopyFormat.allCases.count)
+    }
+
     @Test("black, white and a grey have no hue to print")
     func whenGrey_thenHueIsZero() throws {
         #expect(try ColorCopyFormat.hsl.string(for: #require(parsed("#000000"))) == "hsl(0, 0%, 0%)")
@@ -65,6 +95,8 @@ struct ColorCopyFormatTests {
 
     @Test("the formats the menu offers are in a fixed order")
     func whenListed_thenFixedOrder() {
-        #expect(ColorCopyFormat.allCases == [.hex, .hexNoHash, .rgb, .hsl, .cmyk, .oklch, .swiftUI, .nsColor])
+        #expect(ColorCopyFormat.allCases == [
+            .hex, .hexNoHash, .rgb, .hsl, .cmyk, .oklch, .swiftUI, .nsColor, .uiColor, .cssVariable, .tailwindClass
+        ])
     }
 }

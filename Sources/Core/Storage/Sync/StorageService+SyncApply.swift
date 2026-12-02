@@ -97,7 +97,7 @@ extension StorageService {
         item.syncEmittedClock = stamp.encoded
     }
 
-    private func apply(_ curation: SyncCuration, to item: ClipboardItem) {
+    private func apply(_ curation: SyncCuration, to item: ClipboardItem) throws {
         item.customTitle = curation.customTitle
         item.userNote = curation.userNote
         item.tags = curation.tags
@@ -110,6 +110,29 @@ extension StorageService {
         if let isNSFW = curation.isNSFW {
             item.isNSFW = isNSFW
         }
+        try adoptCarriedSensitivity(curation.sensitivity, on: item)
+    }
+
+    /// A clip hidden on the sending device is hidden here (ADR 0092). This device's own verdict wins when it has one;
+    /// otherwise the carried category is taken, an unknown one as a secret the person hid. It only ever adds: a record
+    /// with no category never shows a clip, and only the person's Not a Secret does, behind authentication. Nothing
+    /// here teaches a rule, and a picture's recognized text goes with the reveal it would have been.
+    private func adoptCarriedSensitivity(_ carried: String?, on item: ClipboardItem) throws {
+        guard let carried, item.sensitivityRaw == nil else { return }
+        let parsed = SensitivityCategory(rawValue: carried)
+        let category = parsed.flatMap { $0 == .credential ? nil : $0 } ?? .markedSecret
+        let mask = category == .markedSecret
+            ? SensitiveContentDetector.markedSecret
+            : SensitiveContentDetector.Result(
+                category: category, maskedPreview: SensitiveContentDetector.localizedMask(for: category)
+            )
+        try applySensitivity(mask, preview: mask.maskedPreview, to: item)
+        item.embeddingData = nil
+        item.updateMetadata { $0.signature = nil }
+        recognizedTexts.delete(ids: [item.id])
+        similarity.remove(item.id)
+        lastItemStore.clear(ifItemID: item.id)
+        PreviewTextCache.shared.clear()
     }
 
     private func curation(of item: ClipboardItem) -> SyncCuration {
@@ -125,6 +148,7 @@ extension StorageService {
         curation.isPinned = item.isPinned
         curation.expiresAt = item.expiresAt
         curation.isNSFW = item.isNSFW
+        curation.sensitivity = item.syncSensitivity
         return curation
     }
 
@@ -253,7 +277,7 @@ extension StorageService {
             summary.ignored += 1
             return
         }
-        apply(meta.curation, to: same)
+        try apply(meta.curation, to: same)
         markApplied(same, stamp: stampR)
         try saveOrRollback()
         summary.updated += 1
@@ -275,7 +299,7 @@ extension StorageService {
             if wasFolded, meta.mimeType == "com.compuserve.gif" {
                 replacedStill = try replaceStillWithGIF(lookalike, data: payload)
             }
-            apply(meta.curation, to: lookalike)
+            try apply(meta.curation, to: lookalike)
             markApplied(lookalike, stamp: stampR)
         }
         if modelContext.hasChanges { try saveOrRollback() }
@@ -299,7 +323,7 @@ extension StorageService {
         }
         if meta.mimeType == "com.compuserve.gif", try replaceStillWithGIF(known, data: payload) {
             known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-            apply(meta.curation, to: known)
+            try apply(meta.curation, to: known)
             markApplied(known, stamp: stampR)
             try saveOrRollback()
             ThumbnailService.invalidate(id: known.id)
@@ -310,7 +334,7 @@ extension StorageService {
                 of: known, with: text, plainHash: meta.plainHash, key: try? encryption.loadOrCreateKey(),
                 mimeType: meta.mimeType
             ) { item in
-                apply(meta.curation, to: item)
+                try apply(meta.curation, to: item)
                 markApplied(item, stamp: stampR)
             }
         } else {
@@ -364,7 +388,7 @@ extension StorageService {
         inserted.sourceDominantColorHex = Self.adoptedSourceColor(
             current: inserted.sourceDominantColorHex, arrived: meta.sourceColorHex
         )
-        apply(meta.curation, to: inserted)
+        try apply(meta.curation, to: inserted)
         inserted.adoptFirstCopy(meta.curation.copiedAt)
         markApplied(inserted, stamp: stamp)
         try saveOrRollback()

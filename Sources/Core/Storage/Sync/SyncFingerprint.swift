@@ -22,6 +22,15 @@ extension ClipboardItem {
     }
 }
 
+extension ClipboardItem {
+    /// The category a sync record carries (ADR 0092). A credential is a password manager's copy kept under an
+    /// allowance: it never syncs, so it never names itself either.
+    var syncSensitivity: String? {
+        guard let raw = sensitivityRaw, raw != SensitivityCategory.credential.rawValue else { return nil }
+        return raw
+    }
+}
+
 extension Pinboard {
     func syncFingerprintValue() -> String {
         let parts: [String] = [

@@ -201,6 +201,7 @@ public extension StorageService {
         meta.curation.isPinned = item.isPinned
         meta.curation.expiresAt = item.expiresAt
         meta.curation.isNSFW = item.isNSFW
+        meta.curation.sensitivity = item.syncSensitivity
         var body = Data()
         var external: (name: String, data: Data)?
         if payload.count > Self.inlinePayloadLimit {

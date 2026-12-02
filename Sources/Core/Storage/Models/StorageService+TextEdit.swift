@@ -37,7 +37,7 @@ extension StorageService {
     /// colour, place in the history) stays.
     func replaceText(
         of item: ClipboardItem, with text: String, plainHash: String, key: SymmetricKey?,
-        mimeType arrivedMimeType: String? = nil, beforeSave: (ClipboardItem) -> Void = { _ in }
+        mimeType arrivedMimeType: String? = nil, beforeSave: (ClipboardItem) throws -> Void = { _ in }
     ) throws {
         let payload = Data(text.utf8)
         let classified = ContentClassifier.classify(text: text)
@@ -57,7 +57,7 @@ extension StorageService {
             try applyEditedText(text, classified: classified, contentHash: contentHash, to: item)
             item.contentHash = contentHash
             if wasLink { forgetLinkPreview(of: item) }
-            beforeSave(item)
+            try beforeSave(item)
             PreviewTextCache.shared.clear()
             try saveOrRollback()
         } catch {

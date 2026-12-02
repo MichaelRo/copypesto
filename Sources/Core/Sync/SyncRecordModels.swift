@@ -19,6 +19,10 @@ public struct SyncCuration: Codable, Equatable, Sendable {
     public var expiresAt: Date?
     /// Whether the clip is flagged as sensitive/NSFW (either by screening or manually). Optional for older logs.
     public var isNSFW: Bool?
+    /// The clip's secret verdict as the sending device holds it (`SensitivityCategory.rawValue`, ADR 0092), so a
+    /// choice no scan can reproduce stays hidden on the other device. Absent from records written before it existed
+    /// and for a clip that holds no secret; never `credential`. A build that predates it ignores it.
+    public var sensitivity: String?
 
     public init() {}
 }

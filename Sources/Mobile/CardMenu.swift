@@ -112,6 +112,26 @@ struct CardMenu: View {
                 card.appState.toggleSensitive(item)
             }
         }
+        if !card.isCoveredForPrivacy, let choice = SecretChoice.offered(for: item) {
+            secretChoiceButton(choice, item: item)
+        }
+    }
+
+    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0090).
+    @ViewBuilder
+    private func secretChoiceButton(_ choice: SecretChoice, item: ClipboardItem) -> some View {
+        switch choice {
+        case .treatAsSecret:
+            Button("Treat as Secret", systemImage: "lock") {
+                Task { await card.appState.treatAsSecret(item) }
+            }
+        case .notASecret:
+            if card.appState.secretReveal.canAuthenticate {
+                Button("Not a Secret", systemImage: "lock.open") {
+                    Task { await card.appState.showAsNotSecret(item) }
+                }
+            }
+        }
     }
 
     static func canPreview(item: ClipboardItem, isConcealed: Bool) -> Bool {

@@ -126,15 +126,20 @@ extension ClipboardCard {
 
     private func applyFetchedPreview(_ result: URLPreviewResult, stored: Data?, itemID: UUID) async {
         var explicit = false
+        let learned = LearnedRuleStore.shared.applied()
         if nsfwMode.detectsContent, !item.isNSFW {
             let signals = NSFWURLDetector.LinkPreviewSignals(
                 title: result.title,
                 description: nil,
                 siteName: result.siteName
             )
-            explicit = NSFWURLDetector.isExplicit(urlString: item.displayPreviewText, metadata: signals)
+            explicit = LearnedSensitivityJudge.isExplicitLink(
+                item.displayPreviewText, metadata: signals, rules: learned
+            )
         }
-        if nsfwMode.detectsContent, !item.isNSFW, !explicit, stored == nil, let data = result.ogImageData {
+        if nsfwMode.detectsContent, !item.isNSFW, !explicit, stored == nil,
+           let data = result.ogImageData
+        {
             explicit = await OnDeviceImageScreener().isSensitive(imageData: data)
         }
         derive(flagsContent: explicit) {

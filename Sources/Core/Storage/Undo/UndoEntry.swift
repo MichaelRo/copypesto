@@ -15,6 +15,8 @@ public enum UndoLabel: Equatable, Sendable {
     case editSnippet
     case makeSnippet
     case editText
+    case treatAsSecret
+    case notASecret
 }
 
 /// One thing that can be undone and done again.
@@ -29,6 +31,10 @@ public struct UndoEntry: Sendable {
         /// A clip made a snippet in place: its text and its pin go back together (ADR 0075).
         case snippetsMade([ClipReplacement])
         case textReplaced([ClipReplacement])
+        /// Mark as Sensitive or Not Sensitive, and the site rule it taught (ADR 0090): undo forgets the rule.
+        case sensitivityMarked([ClipEdit], LearnedRuleChange)
+        /// Treat as Secret (`hidden`) or Not a Secret, and the text rule it taught (ADR 0090).
+        case secretChosen([ClipReplacement], LearnedRuleChange, hidden: Bool)
     }
 
     public let kind: Kind
@@ -47,12 +53,15 @@ public struct UndoEntry: Sendable {
         case .snippetsReplaced: .editSnippet
         case .snippetsMade: .makeSnippet
         case .textReplaced: .editText
+        case .sensitivityMarked: .changeClip(.sensitive)
+        case let .secretChosen(_, _, hidden): hidden ? .treatAsSecret : .notASecret
         }
     }
 
     var replacedClipIDs: [UUID] {
         switch kind {
-        case let .snippetsReplaced(replacements), let .snippetsMade(replacements), let .textReplaced(replacements):
+        case let .snippetsReplaced(replacements), let .snippetsMade(replacements), let .textReplaced(replacements),
+             let .secretChosen(replacements, _, _):
             replacements.map(\.id)
         default: []
         }
@@ -62,10 +71,11 @@ public struct UndoEntry: Sendable {
         switch kind {
         case let .clipsDeleted(snapshots): snapshots.reduce(0) { $0 + $1.heldBytes }
         case let .collectionDeleted(snapshot): snapshot.heldBytes
-        case let .clipsEdited(edits): edits.reduce(0) { $0 + $1.heldBytes }
+        case let .clipsEdited(edits), let .sensitivityMarked(edits, _): edits.reduce(0) { $0 + $1.heldBytes }
         case let .collectionsChanged(_, changes): changes.reduce(0) { $0 + $1.heldBytes }
         case let .clipsAdded(added): added.heldBytes
-        case let .snippetsReplaced(replacements), let .snippetsMade(replacements), let .textReplaced(replacements):
+        case let .snippetsReplaced(replacements), let .snippetsMade(replacements), let .textReplaced(replacements),
+             let .secretChosen(replacements, _, _):
             replacements.reduce(0) { $0 + $1.heldBytes }
         }
     }

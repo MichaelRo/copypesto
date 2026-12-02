@@ -31,6 +31,7 @@ public enum CardMenuItem: CaseIterable, Sendable {
     case barcodeActions
     case aiActions
     case markSensitive
+    case secretChoice
     case setExpiry
     case assignShortcut
     case editText

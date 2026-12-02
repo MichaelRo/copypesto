@@ -83,7 +83,27 @@ extension StorageService {
             return try applyReplacements(replacements, undoing: undoing, kind: .made) ? entry : nil
         case let .textReplaced(replacements):
             return try applyReplacements(replacements, undoing: undoing, kind: .text) ? entry : nil
+        case .sensitivityMarked, .secretChosen:
+            return try applyChoice(entry, undoing: undoing) ? entry : nil
         }
+    }
+
+    /// A sensitivity choice goes back with what it taught (ADR 0090): undo forgets the rule, redo teaches it again.
+    private func applyChoice(_ entry: UndoEntry, undoing: Bool) throws -> Bool {
+        let change: LearnedRuleChange
+        switch entry.kind {
+        case let .sensitivityMarked(edits, taught):
+            guard try applyEdits(edits, undoing: undoing) else { return false }
+            change = taught
+        case let .secretChosen(replacements, taught, _):
+            guard try applyReplacements(replacements, undoing: undoing, kind: .text) else { return false }
+            change = taught
+        default:
+            return false
+        }
+        // Undo always forgets what the choice taught; redo teaches it again only while learning is on.
+        if undoing { learnedRules.apply(change.inverted) } else if learnedRules.learns { learnedRules.apply(change) }
+        return true
     }
 
     // MARK: Clips

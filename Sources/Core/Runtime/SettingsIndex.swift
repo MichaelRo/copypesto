@@ -255,6 +255,16 @@ public enum SettingsIndex {
             "ignore apps"
         ),
         entry(
+            "Learned from your choices",
+            "Privacy",
+            "Learned from your choices",
+            "treat as secret",
+            "not a secret",
+            "mark as sensitive",
+            "learn from my choices",
+            "forget"
+        ),
+        entry(
             "History lock (Touch ID)",
             "Privacy",
             "History lock",

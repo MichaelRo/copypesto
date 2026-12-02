@@ -307,7 +307,7 @@ struct ClipCard: View {
             timestamp = item.timestamp
             analysisPending = item.analysisPending
             isNSFW = item.isNSFW
-            content = item.contentHash
+            content = TextArrival.drawnKey(of: item)
             byteSize = item.byteSize
             metadata = item.metadataCiphertext
         }

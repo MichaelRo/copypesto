@@ -39,6 +39,8 @@ public struct StorageEnvironment: Sendable {
     public var pixelDigest: @Sendable (Data) -> Data? = { PerceptualHasher.pixelDigest(imageData: $0) }
     /// Names the app a bundle ID belongs to. iOS cannot look one up (`UnknownSourceApps`).
     public var sourceApps: any SourceAppResolving = SourceApps.resolver()
+    /// What the person taught on this device (ADR 0090). A test gets a file of its own.
+    public var learnedRules: LearnedRuleStore = .shared
 
     public init(
         lastItemStore: any LastItemStoring, linkPreviews: LinkPreviewImageStore,
@@ -142,6 +144,12 @@ public struct StorageEnvironment: Sendable {
             fileURL: FileManager.default.temporaryDirectory
                 .appendingPathComponent("pesto-test-link-previews-\(UUID().uuidString)")
                 .appendingPathComponent("metadata-cache.sealed")
+        )
+        environment.learnedRules = LearnedRuleStore(
+            fileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-test-learned-rules-\(UUID().uuidString)")
+                .appendingPathComponent("learned-sensitivity.sealed"),
+            isEnabled: { true }
         )
         configure(&environment)
         return environment

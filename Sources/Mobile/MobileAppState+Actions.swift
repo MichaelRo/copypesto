@@ -16,7 +16,7 @@ extension MobileAppState {
     func clipEditor(context: ModelContext) -> ClipEditor {
         ClipEditor(
             context: context, historyStore: historyStore, report: { [self] in report($0, $1) }, didEdit: {},
-            undoHistory: undoHistory
+            undoHistory: undoHistory, learnedRules: storageService?.learnedRules
         )
     }
 
@@ -161,8 +161,14 @@ extension MobileAppState {
     func undo() async {
         guard let service = storageService else { return }
         dismissUndoOffer()
+        // A clip whose text or secrecy the undo puts back is redrawn once the change reaches this context.
+        let replaced = service.undoHistory.undoReplacedClipIDs.compactMap { historyStore?.item(for: $0) }
+            .map { ($0, TextArrival.drawnKey(of: $0)) }
         await reportAsync("Couldn\u{2019}t undo.") {
             try await service.undo()
+        }
+        for (item, key) in replaced {
+            await drawAgain(item, after: key)
         }
     }
 
@@ -315,7 +321,7 @@ extension MobileAppState {
 
     func toggleSensitive(_ item: ClipboardItem) {
         guard let context = item.modelContext else { return }
-        clipEditor(context: context).edit(item) { $0.isNSFW.toggle() }
+        clipEditor(context: context).toggleSensitive(item)
     }
 
     func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {

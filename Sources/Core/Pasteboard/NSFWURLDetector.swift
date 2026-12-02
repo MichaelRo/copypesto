@@ -61,6 +61,11 @@ public enum NSFWURLDetector: Sendable {
         return blocklist.contains { h == $0 || h.hasSuffix("." + $0) }
     }
 
+    /// The two checks of a host that no learned rule overrides (ADR 0090).
+    public static func isBuiltInExplicit(host: String) -> Bool {
+        isBlocklisted(host: host) || hostContainsExplicitStem(host)
+    }
+
     /// Hosts often run words together ("namethatpornad.com"), which whole-word scoring cannot see. These stems are
     /// long or distinctive enough not to occur inside innocent words; "sex" and "xxx" are left out on purpose
     /// ("essex", "xxxl").

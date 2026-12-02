@@ -56,6 +56,7 @@ struct CardAccessibility {
         case .privateKey: "private key"
         case .password: "password"
         case .credential: "credential"
+        case .markedSecret: "secret"
         }
     }
 

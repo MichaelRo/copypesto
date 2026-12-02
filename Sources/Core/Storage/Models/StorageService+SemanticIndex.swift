@@ -61,6 +61,7 @@ public extension StorageService {
             predicate: #Predicate { ($0.typeRaw == imageRaw || $0.typeRaw == urlRaw) && $0.isNSFW == false }
         )
         let items = try modelContext.fetch(descriptor)
+        let learned = learnedRules.applied()
         var newlyFlagged = 0
         for item in items {
             if item.typeRaw == imageRaw {
@@ -74,7 +75,7 @@ public extension StorageService {
                 }
             } else if item.typeRaw == urlRaw {
                 let urlText = item.blob?.decryptedText() ?? item.displayPreviewText
-                if NSFWURLDetector.isExplicit(urlString: urlText) {
+                if LearnedSensitivityJudge.isExplicitLink(urlText, rules: learned) {
                     item.isNSFW = true
                     newlyFlagged += 1
                 }

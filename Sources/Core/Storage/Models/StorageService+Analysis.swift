@@ -18,6 +18,9 @@ struct IngestAnalysisInput {
     let screensContent: Bool
     var needsPerceptualHash = false
     var knownNSFW: Bool?
+    /// The clip's stored, keyed hash and what the person taught (ADR 0090), read once per copy.
+    var contentHash: String?
+    var learned = LearnedSensitivityRules.empty
 
     /// Text larger than this is scanned after it is saved: the scan took 430 ms for 5 MB.
     static let backgroundTextBytes = 100_000
@@ -63,7 +66,9 @@ extension StorageService {
             if let precomputedNSFW {
                 analysis.isNSFW = precomputedNSFW
             } else if input.screensContent {
-                if let source = input.sourceURL, NSFWURLDetector.isExplicit(urlString: source.absoluteString) {
+                if let source = input.sourceURL,
+                   LearnedSensitivityJudge.isExplicitLink(source.absoluteString, rules: input.learned)
+                {
                     analysis.isNSFW = true
                 } else {
                     analysis.isNSFW = await screener.isSensitive(imageData: image)
@@ -85,14 +90,18 @@ extension StorageService {
                 analysis.isNSFW = true
             }
         } else if input.clipType == .url, input.screensContent, let link = input.link {
-            analysis.isNSFW = NSFWURLDetector.isExplicit(urlString: link)
+            analysis.isNSFW = LearnedSensitivityJudge.isExplicitLink(link, rules: input.learned)
         }
         let text = input.text
         // Text found inside a picture is content too: a screenshot of a terminal can hold an API key.
+        let contentHash = input.contentHash
+        let learned = input.learned
         analysis.sensitivity = if text.utf8.count > IngestAnalysisInput.backgroundTextBytes {
-            await Task.detached(priority: .utility) { SensitiveContentDetector.detect(in: text) }.value
+            await Task.detached(priority: .utility) {
+                LearnedSensitivityJudge.secret(in: text, contentHash: contentHash, rules: learned)
+            }.value
         } else {
-            SensitiveContentDetector.detect(in: text)
+            LearnedSensitivityJudge.secret(in: text, contentHash: contentHash, rules: learned)
         }
         // The whole text is scanned, not the preview: what is kept for Copy Recognized Text must hold no secret.
         if analysis.sensitivity == nil, let ocr = analysis.recognizedText {
@@ -109,7 +118,7 @@ extension StorageService {
 
     func input(
         for clipType: ClipboardType, image: Data?, text: String, link: String?, sourceURL: URL? = nil,
-        needsPerceptualHash: Bool = false, knownNSFW: Bool? = nil
+        needsPerceptualHash: Bool = false, knownNSFW: Bool? = nil, contentHash: String? = nil
     )
     -> IngestAnalysisInput {
         IngestAnalysisInput(
@@ -117,7 +126,9 @@ extension StorageService {
             readsImages: Self.readsImages(in: RuntimeConfiguration.current),
             screensContent: knownNSFW == nil && nsfwModeProvider().detectsContent,
             needsPerceptualHash: needsPerceptualHash,
-            knownNSFW: knownNSFW
+            knownNSFW: knownNSFW,
+            contentHash: contentHash,
+            learned: learnedRules.applied()
         )
     }
 
@@ -137,7 +148,7 @@ extension StorageService {
             var precomputedNSFW: Bool? = input.knownNSFW
             if precomputedNSFW == nil, input.clipType == .image, input.screensContent, let imageData = input.image {
                 let explicitSource = input.sourceURL
-                    .map { NSFWURLDetector.isExplicit(urlString: $0.absoluteString) } ?? false
+                    .map { LearnedSensitivityJudge.isExplicitLink($0.absoluteString, rules: input.learned) } ?? false
                 let sensitive = explicitSource ? true : await screener.isSensitive(imageData: imageData)
                 precomputedNSFW = sensitive
                 if !Task.isCancelled {
@@ -270,7 +281,9 @@ extension StorageService {
             let text = isImage ? "" : String(bytes: data, encoding: .utf8) ?? ""
             startAnalysis(
                 of: item.id,
-                input: input(for: item.type, image: isImage ? data : nil, text: text, link: nil)
+                input: input(
+                    for: item.type, image: isImage ? data : nil, text: text, link: nil, contentHash: item.contentHash
+                )
             )
         }
         try? saveOrRollback()

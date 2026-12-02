@@ -10,6 +10,17 @@ public enum SensitivityCategory: String, Codable, Sendable, CaseIterable {
     case privateKey = "private_key"
     case password
     case credential
+    /// A text the person hid with Treat as Secret (ADR 0090): no matcher found it, so its mask says nothing of it.
+    case markedSecret = "marked_secret"
+
+    /// What the scan's heuristics can have found, and what the person may therefore show with Not a Secret
+    /// (ADR 0090). The rest is found by exact shapes (Luhn, prefixes, key armour) or by a password manager.
+    public var canBeShownByChoice: Bool {
+        switch self {
+        case .apiKey, .password, .markedSecret: true
+        case .creditCard, .ssn, .jwt, .oauthToken, .privateKey, .credential: false
+        }
+    }
 }
 
 public extension SensitivityCategory {
@@ -25,6 +36,7 @@ public extension SensitivityCategory {
         case .privateKey: String(localized: "Private key")
         case .password: String(localized: "Password")
         case .credential: String(localized: "Credential")
+        case .markedSecret: String(localized: "Secret")
         }
     }
 }
@@ -42,6 +54,7 @@ public extension SensitivityCategory {
         case .privateKey: "Private Key"
         case .password: "Password"
         case .credential: "Credential"
+        case .markedSecret: "Secret"
         }
     }
 }

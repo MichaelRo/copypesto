@@ -156,7 +156,9 @@ extension GridView {
             click: { handleClick($1, item: $0) },
             paste: { selectItem($0) },
             aiAction: { runAIAction($1, on: $0) },
-            toggleSensitive: { item in editor.edit(item) { $0.isNSFW.toggle() } },
+            toggleSensitive: { item in editor.toggleSensitive(item) },
+            treatAsSecret: { appState.treatAsSecret($0.id) },
+            notASecret: { appState.showAsNotSecret($0.id) },
             setExpiry: { item, date in
                 editor.edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = date }
             },
@@ -256,7 +258,8 @@ extension GridView {
             historyStore: appState.historyStore,
             report: { appState.attempt($0, $1) },
             didEdit: { filterEditGeneration += 1 },
-            undoHistory: appState.undoHistory
+            undoHistory: appState.undoHistory,
+            learnedRules: appState.storageService?.learnedRules
         )
     }
 
@@ -282,7 +285,7 @@ extension GridView {
                     isBlurred: blurred
                 )
                 // A new text is a new card: the main context's merge alone does not redraw it (ADR 0050).
-                .id(item.contentHash)
+                .id(TextArrival.drawnKey(of: item))
                     .id(item.id)
                     .transition(cardTransition)
             }

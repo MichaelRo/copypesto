@@ -253,6 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             storageService = service
             appState.storageService = service
             appState.startSimilarityWork()
+            service.learnedRules.warmUp()
             let store = StorageRetentionStore(service: service)
             let pruner = RetentionPruner(store: store) { RetentionPolicy.fromDefaults(AppDefaults.store) }
             retentionPruner = pruner
@@ -397,6 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watcherTask?.cancel()
         retentionTimer?.invalidate()
         appState.hotkeyController.unregister()
+        appState.storageService?.learnedRules.waitForWrites()
     }
 
     func toggleCapture() async {

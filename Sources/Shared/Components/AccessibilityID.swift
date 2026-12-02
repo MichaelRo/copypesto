@@ -217,6 +217,12 @@ enum AccessibilityID {
         "settings-remove-pinned-shortcut-\(slot)"
     }
 
+    static let forgetAllLearnedRules = "settings-forget-all-learned-rules"
+
+    static func forgetLearnedRule(_ id: String) -> String {
+        "settings-forget-learned-\(id)"
+    }
+
     static func removeExcludedApp(_ bundleID: String) -> String {
         "settings-remove-excluded-\(bundleID)"
     }

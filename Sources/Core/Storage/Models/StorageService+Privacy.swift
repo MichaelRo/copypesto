@@ -38,6 +38,7 @@ public extension StorageService {
         ExceptionRecorder.clear(in: AppPaths.supportDirectory)
         AppDefaults.store.removeObject(forKey: SearchHistory.defaultsKey)
         wipeSuggestionLedger?()
+        learnedRules.reset()
         do {
             try keyRotator()
         } catch {

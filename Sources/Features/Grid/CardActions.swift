@@ -22,6 +22,10 @@ struct CardActions: Equatable {
     var aiAction: (@MainActor (ClipboardItem, AIAction) -> Void)?
     /// Marks a clip sensitive or not.
     var toggleSensitive: (@MainActor (ClipboardItem) -> Void)?
+    /// Treat as Secret: hides a text clip with its whole preview masked, and learns its exact text (ADR 0090).
+    var treatAsSecret: (@MainActor (ClipboardItem) -> Void)?
+    /// Not a Secret: shows a text the scan's heuristics hid, after Touch ID or the password (ADR 0090).
+    var notASecret: (@MainActor (ClipboardItem) -> Void)?
     /// Sets or clears a clip's expiry; `nil` removes it.
     var setExpiry: (@MainActor (ClipboardItem, Date?) -> Void)?
     var quickLook: (@MainActor (ClipboardItem) -> Void)?

@@ -168,6 +168,8 @@ struct SettingsView: View {
                     .onChange(of: coversWhileCaptured) { _, on in appState.secretReveal.coversWhileCaptured = on }
                 Toggle("Hide clip contents now", isOn: hiddenByHand)
                     .accessibilityIdentifier(MobileAccessibilityID.hideContentsToggle)
+                NavigationLink("Learned from Your Choices", value: LibraryModel.SettingsDestination.learnedRules)
+                    .accessibilityIdentifier(MobileAccessibilityID.learnedRulesButton)
             } header: {
                 SettingsSectionHeader(title: "Privacy", symbol: "lock.shield")
             } footer: {
@@ -500,6 +502,7 @@ struct SettingsSheet: View {
                     case .sync: SyncSettingsView()
                     case .insights: MobileInsightsView()
                     case .backup: BackupSettingsView()
+                    case .learnedRules: LearnedRulesSettingsView()
                     }
                 }
         }

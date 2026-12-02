@@ -14,9 +14,17 @@ enum UndoOfferText {
         case .reorderCollections: String(localized: "Reordered the collections")
         case let .importCollection(name): String(localized: "Imported the collection \u{201C}\(name)\u{201D}")
         case let .addClips(_, count): String(localized: "Added \(CountText.clips(count))")
+        case .editSnippet, .makeSnippet, .editText, .treatAsSecret, .notASecret: contentAction(label)
+        }
+    }
+
+    private static func contentAction(_ label: UndoLabel) -> String {
+        switch label {
         case .editSnippet: String(localized: "Changed a snippet")
         case .makeSnippet: String(localized: "Made a snippet")
-        case .editText: String(localized: "Changed the text")
+        case .treatAsSecret: String(localized: "Hid the clip as a secret")
+        case .notASecret: String(localized: "Showed the clip")
+        default: String(localized: "Changed the text")
         }
     }
 }

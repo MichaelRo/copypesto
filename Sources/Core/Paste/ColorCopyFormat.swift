@@ -11,6 +11,9 @@ public enum ColorCopyFormat: CaseIterable, Sendable {
     case oklch
     case swiftUI
     case nsColor
+    case uiColor
+    case cssVariable
+    case tailwindClass
 
     public var title: String {
         switch self {
@@ -22,6 +25,9 @@ public enum ColorCopyFormat: CaseIterable, Sendable {
         case .oklch: "OKLCH"
         case .swiftUI: "SwiftUI Color"
         case .nsColor: "NSColor"
+        case .uiColor: "UIColor"
+        case .cssVariable: "CSS Variable"
+        case .tailwindClass: "Tailwind Class"
         }
     }
 
@@ -61,6 +67,15 @@ public enum ColorCopyFormat: CaseIterable, Sendable {
             let list = Self.components(color)
             return "NSColor(srgbRed: \(list.red), green: \(list.green), blue: \(list.blue), alpha: "
                 + (opaque ? "1" : Self.number(color.alpha, places: 2)) + ")"
+        case .uiColor:
+            let list = Self.components(color)
+            return "UIColor(red: \(list.red), green: \(list.green), blue: \(list.blue), alpha: "
+                + (opaque ? "1" : Self.number(color.alpha, places: 2)) + ")"
+        case .cssVariable:
+            let hex = Self.hex.string(for: color)
+            return "--color-\(hex.dropFirst().lowercased()): \(hex);"
+        case .tailwindClass:
+            return "bg-[\(Self.hex.string(for: color))]"
         }
     }
 

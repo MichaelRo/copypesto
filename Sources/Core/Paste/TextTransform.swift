@@ -6,12 +6,14 @@ import Foundation
 /// Each case maps 1-to-1 to an option in the "Paste as…" context-menu submenu.
 public enum TextTransform: String, CaseIterable, Sendable {
     case stripFormatting = "Plain Text"
+    case cleanAIFormatting = "Clean AI Formatting"
     case uppercase = "UPPERCASE"
     case lowercase
     case titleCase = "Title Case"
     case sentenceCase = "Sentence Case"
     case trimWhitespace = "Trim Whitespace"
     case unwrapLines = "Unwrap Lines"
+    case fixBrokenLines = "Fix Broken Lines"
     case removeDuplicateLines = "Remove Duplicate Lines"
     case sortLinesAZ = "Sort Lines A→Z"
     case sortLinesZA = "Sort Lines Z→A"
@@ -57,7 +59,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
         case .url:
             return [.urlMarkdownLink, .removeTrackingParams, .urlEncode, .urlDecode, .stripFormatting, .trimWhitespace]
         case .code:
-            return [.markdownCodeBlock] + general
+            return [.markdownCodeBlock] + general.filter { $0 != .fixBrokenLines }
         case .color:
             return []
         case .text:
@@ -91,11 +93,12 @@ public enum TextTransform: String, CaseIterable, Sendable {
 
     public var group: Group {
         switch self {
-        case .stripFormatting, .markdownCodeBlock, .urlMarkdownLink:
+        case .stripFormatting, .cleanAIFormatting, .markdownCodeBlock, .urlMarkdownLink:
             .plainText
         case .uppercase, .lowercase, .titleCase, .sentenceCase, .slugCase, .camelCase, .pascalCase:
             .caseAndNaming
-        case .trimWhitespace, .unwrapLines, .removeDuplicateLines, .sortLinesAZ, .sortLinesZA, .reverseLines:
+        case .trimWhitespace, .unwrapLines, .fixBrokenLines, .removeDuplicateLines, .sortLinesAZ, .sortLinesZA,
+             .reverseLines:
             .lines
         case .json, .jsonMinify, .stripHTML, .base64Encode, .base64Decode, .urlEncode, .urlDecode,
              .htmlEncode, .htmlDecode, .removeTrackingParams, .markdown:
@@ -118,12 +121,14 @@ public enum TextTransform: String, CaseIterable, Sendable {
     public var symbolName: String {
         switch self {
         case .stripFormatting: "textformat.alt"
+        case .cleanAIFormatting: "sparkles"
         case .uppercase: "textformat.size.larger"
         case .lowercase: "textformat.size.smaller"
         case .titleCase: "textformat"
         case .sentenceCase: "textformat.abc"
         case .trimWhitespace: "text.badge.minus"
         case .unwrapLines: "arrow.left.and.right"
+        case .fixBrokenLines: "text.justify.left"
         case .removeDuplicateLines: "line.3.horizontal.decrease"
         case .sortLinesAZ: "arrow.up.doc"
         case .sortLinesZA: "arrow.down.doc"
@@ -168,6 +173,10 @@ public enum TextTransform: String, CaseIterable, Sendable {
             applyWordCase(to: text)
         case .sha256Hash, .md5Hash:
             applyHash(to: text)
+        case .cleanAIFormatting:
+            AIFormattingCleaner.cleaned(text)
+        case .fixBrokenLines:
+            BrokenLineRepair.repaired(text)
         case .urlMarkdownLink:
             "[\(text)](\(text))"
         case .markdownCodeBlock:

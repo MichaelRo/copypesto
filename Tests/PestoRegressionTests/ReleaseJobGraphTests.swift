@@ -2,87 +2,77 @@
 import Foundation
 import Testing
 
-/// A notarization that Apple's service fails once used to rebuild the app on re-run. Build, notarize and publish are
-/// jobs that hand over files, and each secret lives only in the job that uses it.
+/// A release asks the maintainer once and holds every secret behind that approval: one `release` job in the protected
+/// environment. A notarization that Apple's service fails retries in place, and a re-run of the job resumes from the
+/// files an earlier attempt of the same run saved (the signed app, then the notarized DMG) instead of rebuilding.
 @Suite("Release job graph")
 struct ReleaseJobGraphTests {
     private func release() throws -> WorkflowJobs {
         try WorkflowJobs(file: "release.yml")
     }
 
-    @Test("the release is build, then notarize, then publish, each needing the one before")
-    func whenNotarizingFails_thenOnlyNotarizeAndPublishRerun() throws {
+    @Test("the release is the gate, then one release job that needs it")
+    func whenReleasing_thenOneApprovedJobFollowsTheGate() throws {
         let workflow = try release()
-        #expect(Set(workflow.jobs.keys) == ["verify-gate", "build", "notarize", "publish"])
-        #expect(try workflow.needs("build") == ["verify-gate"])
-        #expect(try workflow.needs("notarize") == ["build"])
-        #expect(try workflow.needs("publish") == ["build", "notarize"])
+        #expect(Set(workflow.jobs.keys) == ["verify-gate", "release"])
+        #expect(try workflow.needs("release") == ["verify-gate"])
     }
 
-    @Test("a skipped verify-gate lets the build run only when the maintainer asked to skip it")
-    func whenVerifyIsSkipped_thenOnlyAnExplicitSkipBuilds() throws {
+    @Test("a skipped verify-gate lets the release run only when the maintainer asked to skip it")
+    func whenVerifyIsSkipped_thenOnlyAnExplicitSkipReleases() throws {
         let workflow = try release()
-        let gate = try workflow.job("verify-gate")
-        #expect(gate.contains("inputs.skip_verify != true"))
-        let build = try workflow.job("build")
-        #expect(build.contains("if: always()"), "a skipped need would skip the build too")
-        #expect(build.contains("needs.verify-gate.result == 'success'"))
-        #expect(build.contains("needs.verify-gate.result == 'skipped'"))
-        #expect(build.contains("inputs.skip_verify == true"), "a skip that was not asked for builds nothing")
+        #expect(try workflow.job("verify-gate").contains("inputs.skip_verify != true"))
+        let job = try workflow.job("release")
+        #expect(job.contains("if: >-\n      ${{ always()"), "a skipped need would skip the release too")
+        #expect(job.contains("needs.verify-gate.result == 'success'"))
+        #expect(job.contains("needs.verify-gate.result == 'skipped'"))
+        #expect(job.contains("inputs.skip_verify == true"), "a skip that was not asked for releases nothing")
     }
 
-    @Test("each secret is named only in the job that needs it")
-    func secretsStayInTheirJob() throws {
+    @Test("every secret is behind the one approval: only the release job names one, in the protected environment")
+    func whenAnyJobNamesASecret_thenItIsTheApprovedReleaseJob() throws {
         let workflow = try release()
-        let placement: [String: Set<String>] = [
-            "APPLE_DEVELOPER_ID_P12": ["build", "notarize"],
-            "APPLE_DEVELOPER_ID_PASSWORD": ["build", "notarize"],
-            "APPLE_SYNC_PROFILE_B64": ["build"],
-            "APPLE_WIDGET_PROFILE_B64": ["build"],
-            "APPLE_TEAM_ID": ["build"],
-            "APP_STORE_CONNECT_KEY_ID": ["notarize"],
-            "APP_STORE_CONNECT_ISSUER_ID": ["notarize"],
-            "APP_STORE_CONNECT_PRIVATE_KEY": ["notarize"],
-            "SPARKLE_PRIVATE_KEY": ["publish"],
-            "RELEASE_DISPATCH_TOKEN": ["publish"]
-        ]
-        for (secret, owners) in placement {
-            let holders = Set(workflow.jobs.filter { $0.value.contains("secrets.\(secret)") }.keys)
-            #expect(holders == owners, "\(secret) is in \(holders), expected \(owners)")
+        let release = try workflow.job("release")
+        #expect(release.contains("    environment: release\n"))
+        for (name, body) in workflow.jobs where name != "release" {
+            #expect(!body.contains("secrets."), "\(name) holds a secret outside the approved job")
+            #expect(!body.contains("environment:"), "\(name) would ask for a second approval")
         }
-        let allowed = Set(placement.keys).union(["GITHUB_TOKEN"])
-        for (name, body) in workflow.jobs {
-            let used = body.matches(of: /secrets\.([A-Z0-9_]+)/).map { String($0.1) }
-            #expect(Set(used).isSubset(of: allowed), "\(name) reads an unlisted secret: \(used)")
+        for secret in [
+            "APPLE_DEVELOPER_ID_P12", "APPLE_DEVELOPER_ID_PASSWORD", "APP_STORE_CONNECT_PRIVATE_KEY",
+            "SPARKLE_PRIVATE_KEY", "RELEASE_DISPATCH_TOKEN"
+        ] {
+            #expect(release.contains("secrets.\(secret)"), "\(secret) is no longer used: drop it from this list")
         }
-        #expect(try !(workflow.job("verify-gate")).contains("secrets."), "the gate holds no secret")
     }
 
-    @Test("every job that holds a secret runs in the protected release environment")
-    func secretJobsAreProtected() throws {
-        let workflow = try release()
-        for name in ["build", "notarize", "publish"] {
-            #expect(try workflow.job(name).contains("environment: release"), "\(name) holds a secret unprotected")
+    @Test("a re-run resumes from the last saved step: the app is not rebuilt, a notarized DMG is not notarized again")
+    func whenTheJobIsRerun_thenItResumesFromItsCheckpoints() throws {
+        let job = try release().job("release")
+        for checkpoint in ["release-app", "release-dmg"] {
+            #expect(job.contains("name: \(checkpoint)"), "\(checkpoint) is saved and looked up")
         }
-        #expect(try !(workflow.job("verify-gate")).contains("environment:"))
+        #expect(job.matches(of: /continue-on-error: true/).count >= 2, "a first attempt has nothing to resume from")
+        #expect(job.contains("if: env.HAVE_APP != 'true'"), "the archive and export run only without a saved app")
+        #expect(job.contains("if: env.HAVE_DMG != 'true'"), "notarization runs only without a saved DMG")
+        #expect(job.matches(of: /overwrite: true/).count >= 2)
+        #expect(job.contains("ditto -c -k --keepParent"), "a zip made by ditto keeps links, modes and the signature")
+        #expect(job.contains("make export"))
+        #expect(!job.contains("make release"), "the stages run one by one, so each can be skipped")
     }
 
-    @Test("the signed app, the DMG and the Sparkle tool are handed over as artifacts, not rebuilt")
-    func jobsHandOverFiles() throws {
-        let workflow = try release()
-        let build = try workflow.job("build")
-        #expect(build.contains("actions/upload-artifact@"))
-        #expect(build.contains("ditto -c -k --keepParent"), "a zip made by ditto keeps links, modes and the signature")
-        #expect(!build.contains("make release"), "the build job stops at the export")
-        #expect(build.contains("make export"))
-        let notarize = try workflow.job("notarize")
-        #expect(notarize.contains("actions/download-artifact@"))
-        #expect(notarize.contains("actions/upload-artifact@"))
-        #expect(notarize.contains("make notarize-app dmg-package"), "no archive or export again")
-        let publish = try workflow.job("publish")
-        #expect(publish.contains("actions/download-artifact@"))
-        #expect(publish.contains("gh release create"))
-        #expect(!publish.contains("make "), "the publish job builds nothing")
+    @Test("Apple's notary service failing once is retried in place, not by a new approval")
+    func whenNotarizationFailsOnce_thenItRetries() throws {
+        let job = try release().job("release")
+        #expect(job.contains("scripts/retry.sh 3 60 make notarize-app"))
+        #expect(job.contains("scripts/retry.sh 3 60 make dmg-package"))
+    }
+
+    @Test("publishing twice does not fail: a release made by an earlier attempt is kept")
+    func whenTheReleaseAlreadyExists_thenPublishSkipsCreating() throws {
+        let job = try release().job("release")
+        #expect(job.contains("gh release view \"$TAG\""))
+        #expect(job.contains("gh release create"))
     }
 
     @Test("the Makefile's notarize and DMG steps run alone, and the full release still chains them")
@@ -97,14 +87,11 @@ struct ReleaseJobGraphTests {
         #expect(makefile.contains("\nrelease: dmg "))
     }
 
-    @Test("each job removes the credentials it created, even when it fails")
+    @Test("the release job removes the credentials it created, even when it fails")
     func credentialsAreCleanedUp() throws {
-        let workflow = try release()
-        for name in ["build", "notarize", "publish"] {
-            let job = try workflow.job(name)
-            #expect(job.contains("if: always()"), "\(name) leaves credentials behind on failure")
-        }
-        #expect(try workflow.job("notarize").contains("security delete-keychain"))
-        #expect(try workflow.job("build").contains("security delete-keychain"))
+        let job = try release().job("release")
+        #expect(job.contains("if: always()"))
+        #expect(job.contains("security delete-keychain"))
+        #expect(job.contains("sparkle.key"))
     }
 }

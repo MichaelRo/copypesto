@@ -138,7 +138,7 @@ The three parts run side by side and re-run alone. "Re-run failed jobs" repeats 
 
 CI caches one thing: SwiftPM's download store (`~/Library/Caches/org.swift.swiftpm`, the git clones of the pinned packages). The key is the hash of `Package.resolved`, `Pesto.resolved`, `Package.swift` and `Pesto.yml`, with no fallback key. The store holds no build product or test result, and SwiftPM checks out the revision a pin names. The cache saves cloning and cannot make a stale result pass. CI does not cache DerivedData or `.build`.
 
-The release workflow (`.github/workflows/release.yml`, `docs/release.md`) is split the same way. `verify-gate` runs first, then `build` (archive and export, signed), `notarize` (notarize and staple the app, then the DMG) and `publish` (Sparkle signature, GitHub release). Files pass between the jobs as artifacts: the app travels as a `ditto` zip, which keeps links, modes and the signature. Each secret is named only in the job that uses it. A notarization that fails re-runs without rebuilding.
+The release workflow (`.github/workflows/release.yml`, `docs/release.md`) asks for the maintainer's approval once. `verify-gate` runs first. Then one `release` job holds every secret. It saves the signed app and then the notarized DMG as artifacts of the run, so a re-run resumes from the last saved step without rebuilding. The app travels as a `ditto` zip, which keeps links, modes and the signature. Notarization retries in place through `scripts/retry.sh`.
 
 The UI tests and snapshot tests drive real windows, so they run locally (`scripts/verify.sh`, `docs/testing.md`).
 

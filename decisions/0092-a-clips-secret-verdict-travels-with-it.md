@@ -20,6 +20,11 @@ Status: Accepted (owner, 2026-12-03). Amends 0018 and 0090.
   It stores the mask sealed as any hidden clip is (ADR 0003), drops the clip's search vector and signature, and keeps
   no recognized text for a picture (ADR 0034). A record that lacks the category, or an older one, never shows a clip
   that is hidden here: only the person's own Not a Secret, behind authentication, does.
+- **The person's Not a Secret on this device outlasts a later record that still says hidden** (owner decision, review of
+  the stack). It is kept on the clip, sealed and local (`ItemMetadata.shownByChoice`, never synced or backed up), and
+  Treat as Secret clears it. It holds only for the categories that choice may relax (`canBeShownByChoice`: a secret
+  the person hid, a password, an API key found by the heuristics); a card number, a JWT or a key found by its shape is
+  adopted whatever was chosen. Without this, an edit on another device hid the clip again after every change.
 - **A received verdict teaches nothing.** It adds no learned rule (ADR 0090, `LearnedRuleTeachersTests`).
 - **No fingerprint change**: `sensitivityRaw` is already part of the sync fingerprint, so a clip with no category
   republishes nothing, and Treat as Secret or Not a Secret is itself a change that sends.

@@ -116,12 +116,19 @@ extension StorageService {
 
     /// A clip hidden on the sending device is hidden here (ADR 0092). This device's own verdict wins when it has one;
     /// otherwise the carried category is taken, an unknown one as a secret the person hid. It only ever adds: a record
-    /// with no category never shows a clip, and only the person's Not a Secret does, behind authentication. Nothing
-    /// here teaches a rule, and a picture's recognized text goes with the reveal it would have been.
+    /// with no category never shows a clip, and only the person's Not a Secret does, behind authentication. That
+    /// choice, made here, also outlasts a later record that still says hidden, for the categories it may relax; a card
+    /// number or a key found by its shape is taken whatever was chosen. Nothing here teaches a rule, and a picture's
+    /// recognized text goes with the reveal it would have been.
     private func adoptCarriedSensitivity(_ carried: String?, on item: ClipboardItem) throws {
         guard let carried, item.sensitivityRaw == nil else { return }
         let parsed = SensitivityCategory(rawValue: carried)
         let category = parsed.flatMap { $0 == .credential ? nil : $0 } ?? .markedSecret
+        if category.canBeShownByChoice, item.metadata.shownByChoice == true
+            || learnedRules.applied().contains(.notSecretValue, item.contentHash)
+        {
+            return
+        }
         let mask = category == .markedSecret
             ? SensitiveContentDetector.markedSecret
             : SensitiveContentDetector.Result(

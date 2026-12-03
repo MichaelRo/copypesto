@@ -139,6 +139,41 @@ struct SyncSecretCategoryTests {
         #expect(clip.sensitivityMaskedPreview == "••••")
     }
 
+    @Test("this device's Not a Secret wins over a later record from another device that still says hidden")
+    func whenThePersonShowedTheClipHere_thenASyncedHideDoesNotHideItAgain() async throws {
+        let world = try SyncWorld()
+        let b = world.macs[1]
+        let id = UUID()
+        let text = "lunch with the board"
+        try await world.apply([crafted(text, category: "marked_secret", id: id)], on: b)
+        let hidden = try #require(try world.clip(text, on: b))
+        #expect(try await b.service.showAsNotSecret(id: hidden.id) == .saved)
+        #expect(try world.clip(text, on: b)?.sensitivity == nil)
+
+        try await world.apply(
+            [crafted(text, category: "marked_secret", wall: 1_800_000_200_000, id: id, title: "newer")], on: b
+        )
+
+        let clip = try #require(try world.clip(text, on: b))
+        #expect(clip.customTitle == "newer", "the rest of the update still applies")
+        #expect(clip.sensitivity == nil)
+    }
+
+    @Test("a Not a Secret never relaxes a category found by its exact shape, such as a card number")
+    func whenTheCarriedCategoryIsAHardMatch_thenItIsAdoptedDespiteNotASecret() async throws {
+        let world = try SyncWorld()
+        let b = world.macs[1]
+        let id = UUID()
+        let text = "lunch with the board"
+        try await world.apply([crafted(text, category: "marked_secret", id: id)], on: b)
+        let hidden = try #require(try world.clip(text, on: b))
+        #expect(try await b.service.showAsNotSecret(id: hidden.id) == .saved)
+
+        try await world.apply([crafted(text, category: "credit_card", wall: 1_800_000_200_000, id: id)], on: b)
+
+        #expect(try world.clip(text, on: b)?.sensitivity == .creditCard)
+    }
+
     @Test("a category this version does not know is read as a hidden secret")
     func whenRecordCarriesUnknownCategory_thenTreatedAsMarkedSecret() async throws {
         let world = try SyncWorld()

@@ -20,7 +20,10 @@ public extension StorageService {
             for clip in clips {
                 try applySensitivity(mask, preview: mask.maskedPreview, to: clip)
                 clip.embeddingData = nil
-                clip.updateMetadata { $0.signature = nil }
+                clip.updateMetadata {
+                    $0.signature = nil
+                    $0.shownByChoice = nil
+                }
             }
             PreviewTextCache.shared.clear()
             try saveOrRollback()
@@ -55,6 +58,7 @@ public extension StorageService {
         do {
             for clip in clips {
                 try applySensitivity(nil, preview: String(text.prefix(500)), to: clip)
+                clip.updateMetadata { $0.shownByChoice = true }
             }
             PreviewTextCache.shared.clear()
             try saveOrRollback()

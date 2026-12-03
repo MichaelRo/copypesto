@@ -35,22 +35,18 @@ for argument in "$@"; do
     --no-ui) SKIP_UI=1 ;;
     --scoped) SCOPED=1 ;;
     --stage=core|--stage=app|--stage=mobile) STAGE="${argument#--stage=}" ;;
+    # Any other spelling (`--stage`, `--stage core`, `--stage=`) would otherwise plan the whole gate.
+    --stage*)
+      echo "verify.sh: --stage takes core, app or mobile, as --stage=core" >&2
+      exit 2
+      ;;
     *) ;;
   esac
 done
-case " $* " in
-  *" --stage="*)
-    if [[ -z "$STAGE" ]]; then
-      echo "verify.sh: --stage takes core, app or mobile" >&2
-      exit 2
-    fi
-    if [[ $FAST -eq 1 || $SCOPED -eq 1 ]]; then
-      echo "verify.sh: --stage cannot be combined with --fast or --scoped" >&2
-      exit 2
-    fi
-    ;;
-  *) ;;
-esac
+if [[ -n "$STAGE" && ($FAST -eq 1 || $SCOPED -eq 1) ]]; then
+  echo "verify.sh: --stage cannot be combined with --fast or --scoped" >&2
+  exit 2
+fi
 RUNS_SNAPSHOTS=0
 
 # The steps of the gate, in the order they run, and the stage each belongs to.
@@ -271,11 +267,15 @@ step_mobile() {
   if [[ -n "${CI:-}" ]]; then
     devices=("iPhone 17:phone"); extra+=(--phone-only); label="iOS unit tests (iPhone; iPad in the local gate)"
   fi
+  # Read whole before grep: `simctl | grep -q` under pipefail can end with simctl's SIGPIPE and miss a match.
+  local available
+  available="$(xcrun simctl list devices available 2>/dev/null || true)"
   for device in "${devices[@]}"; do
-    xcrun simctl list devices available 2>/dev/null | grep -qF "    ${device%:*} (" || missing+=("${device%:*}")
+    grep -qF "    ${device%:*} (" <<<"$available" || missing+=("${device%:*}")
   done
   if [[ ${#missing[@]} -gt 0 ]]; then
-    if [[ -n "${CI:-}" ]]; then
+    # The iOS part of CI exists to run these tests, so there a missing simulator fails rather than passing empty.
+    if [[ -n "${CI:-}" && "$STAGE" != "mobile" ]]; then
       record "$label" "SKIP" "no simulator on this runner: ${missing[*]}"
     else
       record "$label" "FAIL" "no simulator named ${missing[*]} (Xcode > Settings > Components, docs/development.md)"

@@ -13,15 +13,28 @@ struct VerifyStagesTests {
     }
 
     private func plan(_ arguments: [String]) throws -> Plan {
-        let script = try String(
-            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("scripts/verify.sh"), encoding: .utf8
-        )
-        // Without the plan switch this would start the real gate (an hour, real windows) from inside a test.
-        try #require(script.contains("VERIFY_PRINT_PLAN"), "verify.sh has no plan mode; refusing to run it")
+        // A copy in an empty folder, with every tool the gate runs replaced by one that fails loudly: if the plan
+        // switch stopped exiting, the copy would find no project and no tools instead of starting the real gate (an
+        // hour, real windows) from inside a test.
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appendingPathComponent("verify-plan-\(UUID().uuidString)")
+        defer { try? fileManager.removeItem(at: root) }
+        let scripts = root.appendingPathComponent("scripts")
+        let stubs = root.appendingPathComponent("stubs")
+        try fileManager.createDirectory(at: scripts, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: stubs, withIntermediateDirectories: true)
+        let copy = scripts.appendingPathComponent("verify.sh")
+        try fileManager.copyItem(at: SourceTree.repositoryRoot.appendingPathComponent("scripts/verify.sh"), to: copy)
+        for tool in ["make", "xcodebuild", "swift", "xcrun", "pgrep", "caffeinate", "python3", "swiftlint", "git"] {
+            let stub = stubs.appendingPathComponent(tool)
+            try Data("#!/bin/sh\necho \"gate-started: \(tool)\" >&2\nexit 99\n".utf8).write(to: stub)
+            try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        }
         let process = Process()
-        process.executableURL = SourceTree.repositoryRoot.appendingPathComponent("scripts/verify.sh")
+        process.executableURL = copy
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = stubs.path + ":/usr/bin:/bin"
         environment["VERIFY_PRINT_PLAN"] = "1"
         environment["VERIFY_CAFFEINATED"] = "1"
         process.environment = environment
@@ -32,6 +45,7 @@ struct VerifyStagesTests {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         let output = String(bytes: data, encoding: .utf8) ?? ""
+        #expect(!output.contains("gate-started"), "the plan switch ran the gate: \(output)")
         let steps = output.split(separator: " ").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         return Plan(code: process.terminationStatus, steps: process.terminationStatus == 0 ? steps : [], output: output)
     }
@@ -63,7 +77,10 @@ struct VerifyStagesTests {
 
     @Test("an unknown stage, or a stage with --fast or --scoped, is refused before anything runs")
     func whenTheStageIsWrong_thenItExitsWithUsage() throws {
-        for arguments in [["--stage=bogus"], ["--stage="], ["--stage=core", "--fast"], ["--stage=app", "--scoped"]] {
+        for arguments in [
+            ["--stage=bogus"], ["--stage="], ["--stage"], ["--stage", "core"], ["--stages=core"],
+            ["--stage=core", "--fast"], ["--stage=app", "--scoped"],
+        ] {
             let result = try plan(arguments)
             #expect(result.code == 2, "\(arguments): \(result.output)")
         }
@@ -78,5 +95,16 @@ struct VerifyStagesTests {
             #expect(script.components(separatedBy: "verify_judge.py \(kind) ").count == 2, "\(kind) is judged once")
         }
         #expect(!script.contains("PESTO_SKIP_MOBILE:-0}\" == \"1\" ]] && [["), "no floor was loosened")
+    }
+
+    @Test("the iOS part of CI fails without its simulator instead of passing having run nothing")
+    func whenTheMobileStageFindsNoSimulator_thenItFails() throws {
+        let script = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("scripts/verify.sh"), encoding: .utf8
+        )
+        #expect(script.contains("""
+            if [[ -n "${CI:-}" && "$STAGE" != "mobile" ]]; then
+              record "$label" "SKIP"
+        """), "a missing simulator may skip only outside the iOS part")
     }
 }

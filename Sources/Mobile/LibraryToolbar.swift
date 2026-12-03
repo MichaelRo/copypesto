@@ -34,7 +34,7 @@ struct LibraryToolbar: ToolbarContent {
     }
 
     private var everythingIsSelected: Bool {
-        !library.visibleResultIDs.isEmpty && library.selectedClipIDs.count == library.visibleResultIDs.count
+        library.selectsEveryVisibleResult
     }
 
     @ToolbarContentBuilder

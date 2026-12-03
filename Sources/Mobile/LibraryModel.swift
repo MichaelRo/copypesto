@@ -162,6 +162,12 @@ final class LibraryModel {
         }
     }
 
+    /// Deselect All shows only when every clip on screen is selected; a count would match a selection kept from before a
+    /// search that holds other clips.
+    var selectsEveryVisibleResult: Bool {
+        !visibleResultIDs.isEmpty && Set(visibleResultIDs).isSubset(of: selectedClipIDs)
+    }
+
     func selectAll(_ ids: [UUID]) {
         isSelecting = true
         selectedClipIDs = Set(ids)

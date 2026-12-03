@@ -43,7 +43,7 @@ jobs:
           # changes no code keeps this value, and so does a docs-only change on main, which is how `verify` knows it has
           # already passed on exactly this content; a code change on main changes it, so a re-run is never a stale pass.
           code_paths=(Sources Tests Package.swift Package.resolved Pesto.yml Pesto.resolved scripts Makefile
-            .github/workflows tool-versions.env)
+            .github/workflows tool-versions.env design localization)
           echo "tree=$(git ls-tree HEAD -- "${code_paths[@]}" | sha256sum | cut -d" " -f1)" >> "$GITHUB_OUTPUT"
 
           # On a push to main, always run verification.
@@ -73,7 +73,7 @@ jobs:
           fi
 
           # Check if any changed file matches code, test, project config, or CI scripts.
-          code_pattern='^(Sources/|Tests/|Package\.|Pesto\.yml|Pesto\.resolved|scripts/|Makefile|\.github/workflows/|tool-versions\.env)'
+          code_pattern='^(Sources/|Tests/|Package\.|Pesto\.yml|Pesto\.resolved|scripts/|Makefile|\.github/workflows/|tool-versions\.env|design/|localization/)'
           if echo "$diff_files" | grep -qE "$code_pattern"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else

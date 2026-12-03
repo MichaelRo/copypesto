@@ -107,3 +107,5 @@ in light, on the seeded `-UITestMode` library (`PESTO_UITEST_SEED=marketing`), w
 
 The extension captures (`keyboard`, `widget`, and `autofill`, light and dark) are rendered by `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) using the real SwiftUI extension views inside a live `UIWindowScene`.
 
+`make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) when Google Chrome is installed to render App Store Connect Creative Assets (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
+

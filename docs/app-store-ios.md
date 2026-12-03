@@ -133,6 +133,16 @@ ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KE
 ```
 Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata` to validate locally without network calls.
 
+### Creative Assets (Header and Search)
+
+`make pictures` and `.github/workflows/ios-app-store.yml` also run `make render-app-store-artwork` (`scripts/render-app-store-artwork.mjs`) to generate opaque 24-bit RGB PNGs in `.build/app-store/artwork/`:
+
+- `universal.png` (`5244 × 2950`, 16:9, Apple Art Safe Area `x=1921, y=660, w=1402, h=962`)
+- `header.png` (`3840 × 1646`, 21:9, Apple Art Safe Area `x=1097, y=493, w=1646, h=661`)
+- `search.png` (`3840 × 2560`, 3:2, Apple Art Safe Area `x=836, y=765, w=2168, h=1030`)
+
+Pass `DEBUG_GUIDES=1 make render-app-store-artwork` to also write safe-area and 10%-inset overlay PNGs into `.build/app-store/artwork/guides/`. Creative Assets are separate from `make upload-app-store-screenshots` and are uploaded in App Store Connect's Asset Library (or downloaded from the `app-store-creative-artwork` CI artifact).
+
 ## Hand checks before submitting
 
 The device-only checks in [ios-signing.md](ios-signing.md) ("What only a device can check"), on the build that will be

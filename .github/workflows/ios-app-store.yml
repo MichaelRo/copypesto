@@ -137,7 +137,9 @@ jobs:
             echo "::error::Google Chrome not found at /Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
             exit 1
           }
+          make test-scripts
           make frame-app-store-screenshots
+          make render-app-store-artwork
           make upload-app-store-screenshots DRY_RUN=1
 
       - name: Upload framed screenshots artifact
@@ -145,6 +147,13 @@ jobs:
         with:
           name: app-store-framed-screenshots
           path: .build/app-store/framed/
+          retention-days: 14
+
+      - name: Upload creative artwork artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-creative-artwork
+          path: .build/app-store/artwork/*.png
           retention-days: 14
 
   upload-screenshots:

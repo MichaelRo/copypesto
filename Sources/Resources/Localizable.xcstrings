@@ -2604,6 +2604,17 @@
         }
       }
     },
+    "Mark style": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark style"
+          }
+        }
+      }
+    },
     "Check for updates automatically": {
       "extractionState": "manual",
       "localizations": {

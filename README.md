@@ -49,8 +49,9 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
   **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
   A title shows above the clip's content (a link keeps its page title beneath it), and a hidden secret keeps its title.
-- **Mark** a clip Red, Orange, Yellow, Green, Blue or Purple from its menu. A marked card carries a short tab of the color on its
-  top edge and a dot in its line of facts, and a smart collection can gather the clips of one color.
+- **Mark** a clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from its menu.
+  A marked card carries a short tab of the color on its top edge and a dot in its line of facts. A text card also gets a light
+  wash of the color. *Settings → Appearance → Mark style* picks Tab, Tint or Both. A smart collection can gather the clips of one color.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.
 - **Secrets** such as card numbers and keys are masked on the shelf until you choose Show. **Treat as Secret** hides
   any other text, and **Not a Secret** shows one Pesto masked by mistake. **Mark as Sensitive** covers any clip,

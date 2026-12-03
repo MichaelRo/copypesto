@@ -89,7 +89,7 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   label). Below it: Preview or Open, Copy As (the Mac's text transforms for text, code and links; a color's formats;
   Recognized Text, Page Title and Preview Image where a clip has them), AI Actions and Save to Photos (a picture;
   add-only Photos permission); then Add to Collection (New Collection… last, which files the clip in what it creates as
-  one Undo step; smart collections are not offered), Mark (six colors and Remove Mark, ADR 0089), Edit Details, Edit Text…
+  one Undo step; smart collections are not offered), Mark (ten colors and Remove Mark, ADR 0089, ADR 0095), Edit Details, Edit Text…
   (text and code) and Select Clips; then Privacy (Mark as Sensitive, Treat as Secret, Hide Again). Make Snippet… (ADR
   0075) is in the detail. A text clip is the icon row and nine rows, which fit an iPhone 17 without scrolling. A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
   button for `{{clipboard}}` (never a silent read); selection and app name stay empty on iOS. The same copy actions are

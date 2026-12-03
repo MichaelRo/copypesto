@@ -97,7 +97,7 @@ struct NewCollectionUndoTests {
         editor().setSensitive(clips, to: true)
 
         #expect(history.recordedCount == before + 1)
-        #expect(clips.allSatisfy(\.isNSFW))
+        #expect(!clips.contains { !$0.isNSFW })
         _ = try await service.undo()
         #expect(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).allSatisfy { !$0.isNSFW })
     }

@@ -79,16 +79,12 @@ final class DocScreenshotTests: PestoUITestCase {
         capture("showcase-settings-collections", of: settingsWindow)
     }
 
-    /// On the smaller showcase seed: the marketing shelf is long enough that the card is off screen when it opens.
     func test_sensitiveCard() {
-        showShelf(mode: "dark", seed: "showcase")
-        let target = card(containing: "Shopping list")
-        XCTAssertTrue(target.waitUntilExists(timeout: 5))
-        target.rightClick()
-        chooseMenuItem("Privacy", "Mark as Sensitive")
-        XCTAssertTrue(cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'"))
-            .firstMatch.waitUntilExists(timeout: 5))
-        parkPointer()
+        showShelf(mode: "dark", seed: "basic")
+        let maskedCard = card(containing: "4242")
+        XCTAssertTrue(maskedCard.waitUntilExists(timeout: 5))
+        XCTAssertFalse((maskedCard.value as? String ?? "").contains("4242 4242 4242 4242"))
+        XCTAssertTrue(maskedCard.frame.intersects(overlay.frame))
         capture("showcase-sensitive")
     }
 

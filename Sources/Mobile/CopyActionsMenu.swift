@@ -5,6 +5,8 @@ import SwiftUI
 /// Copy As, Copy Recognized Text and Save to Photos, in a card's menu and the detail's More menu, for the clips that
 /// offer them (`CardCopyActions`). The transforms are the Mac's, grouped as its menu groups them.
 struct CopyActionsMenu: View {
+    static let copyAsSymbol = "doc.badge.gearshape"
+
     /// A card's menu draws the parts apart (Copy As in one group, Save to Photos in another, Decode JWT with the
     /// open actions); the detail's More menu draws them all.
     enum Part {
@@ -43,7 +45,7 @@ struct CopyActionsMenu: View {
         if !offer.structured.isEmpty || !offer.transforms.isEmpty || !offer.colorFormats.isEmpty
             || offer.offersRecognizedText || hasLinkParts
         {
-            Menu("Copy As", systemImage: "doc.on.doc.badge.gearshape") {
+            Menu("Copy As", systemImage: Self.copyAsSymbol) {
                 if !offer.structured.isEmpty {
                     rows(offer.structured)
                     Divider()
@@ -76,7 +78,7 @@ struct CopyActionsMenu: View {
     @ViewBuilder
     private func allCopyRows(_ offer: CardCopyActions.Offer) -> some View {
         if !offer.structured.isEmpty || !offer.transforms.isEmpty {
-            Menu("Copy As", systemImage: "doc.on.doc.badge.gearshape") {
+            Menu("Copy As", systemImage: Self.copyAsSymbol) {
                 if !offer.structured.isEmpty {
                     rows(offer.structured)
                     Divider()

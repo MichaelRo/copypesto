@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Testing
+import UIKit
 @testable import PestoMobile
 
 @Suite("The mobile bundle supports iOS 18")
@@ -29,5 +30,11 @@ struct MobileDeploymentTests {
     func whenOpenPestoControlRuns_thenItBringsTheAppToTheForeground() async throws {
         #expect(OpenPestoIntent.openAppWhenRun)
         _ = try await OpenPestoIntent().perform()
+    }
+
+    @Test("Copy As has a system glyph on the running OS")
+    @MainActor
+    func whenTheCopyAsMenuDraws_thenItsGlyphIsAvailable() {
+        #expect(UIImage(systemName: CopyActionsMenu.copyAsSymbol) != nil)
     }
 }

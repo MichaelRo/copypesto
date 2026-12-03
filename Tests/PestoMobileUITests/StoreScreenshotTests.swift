@@ -172,7 +172,7 @@ final class StoreScreenshotTests: XCTestCase {
         if searchKey.exists { searchKey.tap() }
         sleep(2)
         store(name)
-        app.buttons["close"].firstMatch.tap()
+        app.dismissLibrarySearch()
         return (field, searchKey)
     }
 
@@ -186,7 +186,7 @@ final class StoreScreenshotTests: XCTestCase {
         if searchKey.exists, searchKey.isEnabled { searchKey.tap() }
         sleep(1)
         store("ios-store-iphone-05-filter-chips")
-        app.buttons["close"].firstMatch.tap()
+        app.dismissLibrarySearch()
     }
 
     private func captureCopyAs(in app: XCUIApplication, name: String) {

@@ -74,6 +74,10 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 | `scenes/loop-*` | `MarketingLoopTests` (`make marketing-loops`) | scroll scenes |
 | `public/og.png` | `scripts/marketing/compose-social-card.swift` from the pictures above (website repo) | share card on every page |
 
+Review the website pictures at their published widths in light and dark. Open the privacy details on Features
+to check that the masked card and Show control stay in view after the zoom. In the iPhone handoff shot,
+read the source app and syncing device together before approving the capture.
+
 ## App Store (`.build/app-store`)
 
 The iPhone and iPad app's pictures. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) after the Mac

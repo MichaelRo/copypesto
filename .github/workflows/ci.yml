@@ -243,6 +243,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-verify-gate.sh
+          sparse-checkout-cone-mode: false
       - name: Every part succeeded, or was skipped for a reason
         id: gate
         env:
@@ -252,30 +257,7 @@ jobs:
           IOS_UNIT: ${{ needs.ios-unit.result }}
           IOS_CHANGED: ${{ needs.detect-changes.outputs.ios }}
           SEEN: ${{ needs.detect-changes.outputs.seen }}
-        run: |
-          fail=0
-          check() {
-            local name="$1" result="$2" skip_ok="$3"
-            if [ "$result" = "success" ] || { [ "$result" = "skipped" ] && [ "$skip_ok" = "yes" ]; }; then
-              echo "ok: $name $result"
-            else
-              echo "::error::$name: $result"
-              fail=1
-            fi
-          }
-          check detect-changes "$DETECT" no
-          if [ "$SEEN" = "true" ]; then
-            echo "This exact content already passed; every part was skipped."
-            check lint-core "$LINT_CORE" yes
-            check build-hosted "$BUILD_HOSTED" yes
-            check ios-unit "$IOS_UNIT" yes
-          else
-            check lint-core "$LINT_CORE" no
-            check build-hosted "$BUILD_HOSTED" no
-            # The iPhone part is skipped when nothing the iPhone and iPad app builds from changed.
-            if [ "$IOS_CHANGED" = "true" ]; then check ios-unit "$IOS_UNIT" no; else check ios-unit "$IOS_UNIT" yes; fi
-          fi
-          exit "$fail"
+        run: scripts/ci-verify-gate.sh
       - name: Remember that this content passed
         if: success() && needs.detect-changes.outputs.seen != 'true' && needs.detect-changes.outputs.tree != ''
         run: |

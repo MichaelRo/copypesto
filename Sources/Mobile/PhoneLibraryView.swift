@@ -9,6 +9,7 @@ struct PhoneLibraryView: View {
     let store: HistoryStore
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @State private var barMaxX: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var containerWidth: CGFloat = 0
@@ -21,7 +22,10 @@ struct PhoneLibraryView: View {
                 LibraryGrid(store: store, showsChipRow: true)
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { LibraryToolbar(showsSettings: true) }
+                    .toolbar { LibraryToolbar(showsSettings: true, barMaxX: barMaxX) }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX.rounded() } action: {
+                        barMaxX = $0
+                    }
             }
             .searchable(text: $library.query, isPresented: $library.isSearching, prompt: Text("Search or ask"))
             .autocorrectionDisabled(false)

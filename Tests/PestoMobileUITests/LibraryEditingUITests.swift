@@ -264,6 +264,7 @@ final class LibraryEditingUITests: MobileUITestCase {
         let collection: CGFloat
         let controlsMinX: CGFloat
         let titleMaxX: CGFloat
+        let width: CGFloat
     }
 
     private func collectionTitleMinX(
@@ -286,11 +287,15 @@ final class LibraryEditingUITests: MobileUITestCase {
         let named = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
         XCTAssertTrue(named.waitForExistence(timeout: timeout))
         capture("collection-title")
+        XCTAssertTrue(
+            element(MobileAccessibilityID.selectClipsButton, in: app).exists,
+            "the controls stay in the bar, not in its overflow menu"
+        )
         let controls = app.navigationBars.firstMatch.buttons.allElementsBoundByIndex
             .filter { $0.frame.minX > title.frame.minX + 40 }.map(\.frame.minX)
         return TitleMeasure(
             wordmark: wordmark, collection: title.frame.minX, controlsMinX: controls.min() ?? .infinity,
-            titleMaxX: title.frame.maxX
+            titleMaxX: title.frame.maxX, width: title.frame.width
         )
     }
 
@@ -298,11 +303,16 @@ final class LibraryEditingUITests: MobileUITestCase {
         let measured = collectionTitleMinX()
         XCTAssertEqual(measured.collection, measured.wordmark, accuracy: 1.0, "the name starts at the wordmark's edge")
         XCTAssertLessThanOrEqual(measured.titleMaxX, measured.controlsMinX + 1, "the name stops before the controls")
+        XCTAssertGreaterThan(
+            measured.width, (measured.controlsMinX - measured.collection) * 0.6,
+            "a long name uses the room up to the controls, not a sliver of it (December 3: \"U...\")"
+        )
     }
 
     func test_whenAShortCollectionNameIsOpen_thenItsTitleStartsWhereTheWordmarkStarts() {
         let measured = collectionTitleMinX(longName: false)
         XCTAssertEqual(measured.collection, measured.wordmark, accuracy: 1.0, "the name starts at the wordmark's edge")
+        XCTAssertGreaterThan(measured.width, 33, "\"Trip\" is 37 points wide; cut, it was 29")
     }
 
     func test_whenACollectionIsOpenWithPasteShown_thenItsTitleStillStartsAtTheWordmarksEdge() {

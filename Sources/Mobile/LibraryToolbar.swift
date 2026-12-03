@@ -5,6 +5,7 @@ import SwiftUI
 
 struct LibraryToolbar: ToolbarContent {
     let showsSettings: Bool
+    var barMaxX: CGFloat?
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.colorScheme) private var colorScheme
@@ -14,6 +15,12 @@ struct LibraryToolbar: ToolbarContent {
     @AppStorage(Setting.accentColorHex) private var accentColorHex: String
     @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
+    @State private var idealTitleWidth: CGFloat = 0
+    @State private var titleMinX: CGFloat?
+
+    private var showsPaste: Bool {
+        appState.hasSupportedPasteboardContent && !appState.isHistoryLocked
+    }
 
     private var resolvedAccentHex: String {
         MobileTheme.resolve(
@@ -105,7 +112,7 @@ struct LibraryToolbar: ToolbarContent {
                 .accessibilityIdentifier(MobileAccessibilityID.libraryTitle)
         }
         .sharedBackgroundVisibility(.hidden)
-        if appState.hasSupportedPasteboardContent, !appState.isHistoryLocked {
+        if showsPaste {
             ToolbarItem(placement: .primaryAction) {
                 PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
                     let viewed = targetCollectionID
@@ -173,7 +180,23 @@ struct LibraryToolbar: ToolbarContent {
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(
+                    width: LibraryTitleRoom.width(
+                        ideal: idealTitleWidth, titleMinX: titleMinX, barMaxX: barMaxX, showsPaste: showsPaste
+                    ),
+                    alignment: .leading
+                )
+                .background {
+                    Text(title)
+                        .font(.title3.weight(.bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { idealTitleWidth = ceil($0) }
+                }
+                // Whole points: the width depends on where the name starts, and at large text sizes the bar moved it by
+                // fractions of a point on every pass, which never settled (the app hung).
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX.rounded() } action: { titleMinX = $0 }
         }
     }
 }

@@ -507,7 +507,7 @@ struct ClipboardCard: View {
         case let .fullBleedPicture(fit, isAnimated): fullBleedPictureCard(fit: fit, isAnimated: isAnimated)
         case let .fullBleedColor(ink): fullBleedColorCard(ink: ink)
         case .standard where item.type == .url && urlOGImage != nil
-            && !concealment.isConcealed && !hidesItsContent && !isRenamingTitle:
+            && !concealment.isConcealed && !hidesItsContent:
             fullBleedLinkCard
         case .standard, .largeText, .hostFirstLink: classicCard(treatment)
         }

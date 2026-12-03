@@ -59,6 +59,13 @@ extension ClipboardCardTests {
         )
     }
 
+    func test_colorCard_renameModeKeepsTheFullBleedLayout() throws {
+        let ctx = try makeContext()
+        let item = makeItem(in: ctx, type: .color, preview: "#3F7D4E")
+        item.customTitle = "Basil green"
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 1, isRenamingTitle: true), named: "color-renaming")
+    }
+
     func test_plainLink_withAndWithoutTitle() throws {
         let ctx = try makeContext()
         let untitled = link(in: ctx, title: nil, page: nil)

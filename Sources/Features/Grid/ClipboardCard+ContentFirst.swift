@@ -70,7 +70,7 @@ extension ClipboardCard {
         return CardTreatment.decide(CardTreatmentInput(
             type: item.type,
             text: text,
-            isConcealed: concealment.isConcealed || hidesItsContent || isRenamingTitle,
+            isConcealed: concealment.isConcealed || hidesItsContent,
             picture: picture,
             linkPictureShown: urlOGImage != nil,
             hasLinkMetadata: trimmedOgTitle != nil || item.ogSiteName != nil || urlFavicon != nil,
@@ -199,7 +199,20 @@ extension ClipboardCard {
     private func contentFirstChrome(_ style: MetaLineStyle, title: String?, label: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            if style.onPicture, let title, let over = style.over {
+            if style.onPicture, isRenamingTitle, let over = style.over {
+                // Rename keeps the card's own layout: the field takes the pill's place (ADR 0094).
+                renameOverlay
+                    .foregroundStyle(over.ink)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        surface.opacity(PictureScrim.pillOpacity),
+                        in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    )
+                    .environment(\.colorScheme, over.scheme)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 4)
+            } else if style.onPicture, let title, let over = style.over {
                 renameableTitleChip {
                     Text(title)
                         .font(.caption.weight(.semibold))
@@ -222,7 +235,13 @@ extension ClipboardCard {
                 .padding(.bottom, 4)
             }
             if let label, let over = style.over {
-                if let title {
+                if isRenamingTitle {
+                    renameOverlay
+                        .foregroundStyle(over.ink)
+                        .environment(\.colorScheme, over.scheme)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 2)
+                } else if let title {
                     renameableTitleChip {
                         Text(title)
                             .font(.caption.weight(.semibold))

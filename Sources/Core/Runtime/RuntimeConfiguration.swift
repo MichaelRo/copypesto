@@ -34,6 +34,9 @@ public enum SeedProfile: String, Equatable, Sendable {
     /// A text clip and a photo of a bank card whose number is printed in two lines of two groups, read by the real text
     /// recognizer, so it becomes a hidden credit card (ADR 0091; `SeedFixtures`).
     case secretPicture
+    /// A link and a card number, which the harness gives a title of the person's own (and the link a page title), for
+    /// the two-title card of ADR 0094 (`SeedFixtures.titledLinkText`).
+    case titledClips
 }
 
 public enum AccessibilityStub: String, Equatable, Sendable {

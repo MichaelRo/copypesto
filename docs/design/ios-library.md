@@ -84,10 +84,14 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
   front, flashes an accent ring, plays the success haptic, says "Copied" in a small toast and to VoiceOver. No Undo on
   a copy. Return copies the focused card.
-- **Long press**: a large preview and Copy, Copy As (the Mac's text transforms for text, code and links; a color's
-  formats), Copy Recognized Text and Save to Photos (a picture; add-only Photos permission), Edit Details, Share, Pin or
-  Unpin, Add to Collection, Mark (six colors and Remove Mark, ADR 0089), Make Snippet… (a plain text clip, opens the editor, ADR 0075), Show (a hidden secret), Delete (last, destructive, Undo
-  offered). A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
+- **Long press** (one order, `CardMenuModel`, ADR 0097): a large preview and a top row of Copy, Share (Show on a hidden
+  clip), Pin or Unpin and Delete (destructive, Undo offered), drawn as a palette of four icons (each has its VoiceOver
+  label). Below it: Preview or Open, Copy As (the Mac's text transforms for text, code and links; a color's formats;
+  Recognized Text, Page Title and Preview Image where a clip has them), AI Actions and Save to Photos (a picture;
+  add-only Photos permission); then Add to Collection (New Collection… last, which files the clip in what it creates as
+  one Undo step; smart collections are not offered), Mark (six colors and Remove Mark, ADR 0089), Edit Details, Edit Text…
+  (text and code) and Select Clips; then Privacy (Mark as Sensitive, Treat as Secret, Hide Again). Make Snippet… (ADR
+  0075) is in the detail. A text clip is the icon row and nine rows, which fit an iPhone 17 without scrolling. A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
   button for `{{clipboard}}` (never a silent read); selection and app name stay empty on iOS. The same copy actions are
   in the detail's More menu. SwiftUI gives a grid no "tap the preview" hook, so Edit Details is
   the way into the detail.

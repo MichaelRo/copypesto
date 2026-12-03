@@ -103,6 +103,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0092](0092-a-clips-secret-verdict-travels-with-it.md) | A clip's secret verdict travels with it |
 | [0094](0094-your-title-sits-above-the-page-title.md) | A person's title sits above the page title, and a secret's title is shown |
 | [0096](0096-english-only-until-reviewed.md) | Pesto ships in English only until a native-reviewed language is ready |
+| [0097](0097-one-card-menu-order.md) | One card menu order on the Mac and the iPhone (Delete last on the Mac and in the iPhone's top row, a Privacy submenu), New Collection… in the collection menus and by dropping a clip on +, smart collections never targets, and Mark, Sensitive, Pin and Move apply to a whole selection; amends 0003, 0075 and 0089 |
 
 ## Template
 

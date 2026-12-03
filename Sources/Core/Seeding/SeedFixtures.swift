@@ -66,15 +66,13 @@ public enum SeedFixtures {
         case .suggestion: suggestionCaptures()
         }
         return captures.enumerated().map { index, capture in
-            let age = age(ofCapture: index, of: captures.count, in: profile)
-            return capture.with(timestamp: now.addingTimeInterval(-age))
+            capture.with(timestamp: timestamp(ofCapture: index, of: captures.count, in: profile, now: now))
         }
     }
 
     public static func pictureCapture(at index: Int, count: Int = 300, now: Date = .now) -> PasteboardCapture {
         let capture = MixedSeed.pictureCapture(at: index)
-        let age = age(ofCapture: index, of: count, in: .pictures)
-        return capture.with(timestamp: now.addingTimeInterval(-age))
+        return capture.with(timestamp: timestamp(ofCapture: index, of: count, in: .pictures, now: now))
     }
 
     /// The long histories: what the benches measure (`mixed`, `pictures`), and the everyday look (`everyday`).
@@ -93,10 +91,12 @@ public enum SeedFixtures {
         return LegacyMarketingSeed.captures()
     }
 
-    private static func age(ofCapture index: Int, of count: Int, in profile: SeedProfile) -> Double {
-        let minutes = Double(count - 1 - index) * 60
-        guard profile == .suggestion else { return minutes }
-        return lookalikeAges[index - (count - lookalikeAges.count)] ?? minutes
+    private static func timestamp(ofCapture index: Int, of count: Int, in profile: SeedProfile, now: Date) -> Date {
+        let fromNewest = count - 1 - index
+        if profile == .suggestion, fromNewest < lookalikeCount {
+            return lookalikeDate(daysAgo: fromNewest, now: now)
+        }
+        return now.addingTimeInterval(-Double(fromNewest) * 60)
     }
 
     public static func hash(of payload: Data) -> String {
@@ -108,10 +108,16 @@ public enum SeedFixtures {
     public static let suggestionClipID = UUID(uuid: (0x5E, 0x6E, 0x57, 0xED, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
     public static let suggestionPasteCount = 6
 
-    /// How long ago each look-alike message of the `suggestion` profile (its last three captures) was copied: over
-    /// three
-    /// days, so the family spans more than one.
-    private static let lookalikeAges: [Int: Double] = [0: 2 * 86_400, 1: 86_400, 2: 60]
+    /// The look-alike messages of the `suggestion` profile (its last three captures) were copied two days ago,
+    /// yesterday and a minute ago, each on a calendar day of its own: a minute ago is still today just after midnight,
+    /// and a day back is a calendar day, not 86,400 seconds, across a daylight-saving change.
+    private static let lookalikeCount = 3
+
+    private static func lookalikeDate(daysAgo: Int, now: Date, calendar: Calendar = .current) -> Date {
+        guard daysAgo > 0 else { return max(calendar.startOfDay(for: now), now.addingTimeInterval(-60)) }
+        return calendar.date(byAdding: .day, value: -daysAgo, to: now)
+            ?? now.addingTimeInterval(-Double(daysAgo) * 86_400)
+    }
 
     private static func suggestionCaptures() -> [PasteboardCapture] {
         [

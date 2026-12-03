@@ -45,14 +45,21 @@ struct RuntimeConfigurationTests {
         #expect(!parse([], ["PESTO_UITEST_SUGGESTIONS_LIVE": "1"]).suggestionsLive)
     }
 
-    @Test("the suggestion seed is three ordinary clips and a family of three look-alikes over three days")
-    func whenSuggestionSeed_thenOrdinaryClipsThenALookalikeFamily() {
-        let captures = SeedFixtures.captures(for: .suggestion)
+    @Test(
+        "the suggestion seed is three ordinary clips and a family of three look-alikes over three days, at any hour",
+        arguments: [0.0, 30, 59, 61, 3600, 86_399]
+    )
+    func whenSuggestionSeed_thenOrdinaryClipsThenALookalikeFamily(secondsIntoTheDay: Double) {
+        let calendar = Calendar.current
+        let now = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+            .addingTimeInterval(secondsIntoTheDay)
+        let captures = SeedFixtures.captures(for: .suggestion, now: now)
         #expect(captures.count == 6)
         let family = captures.suffix(3).compactMap(\.payloadString)
         #expect(family.allSatisfy { $0.contains("has shipped and should arrive on Friday") })
-        let days = Set(captures.suffix(3).map { Calendar.current.startOfDay(for: $0.timestamp) })
+        let days = Set(captures.suffix(3).map { calendar.startOfDay(for: $0.timestamp) })
         #expect(days.count == 3)
+        #expect(captures.allSatisfy { $0.timestamp <= now })
         #expect(SeedProfile(rawValue: "suggestion") == .suggestion)
     }
 

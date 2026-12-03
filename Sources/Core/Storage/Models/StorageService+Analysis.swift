@@ -144,37 +144,53 @@ extension StorageService {
                 ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
             }
         }
+        // A clip another device sent is judged here as part of applying it: the verdict is not an edit made here, so
+        // it must not take a newer stamp than a later change the sender makes (the browser's GIF) and win over it.
+        // A detached task does not inherit the task-local, so it is carried in.
+        let appliesRemote = SyncJournal.isApplyingRemote
         let task = Task.detached(priority: .utility) { [self] in
-            var precomputedNSFW: Bool? = input.knownNSFW
-            if precomputedNSFW == nil, input.clipType == .image, input.screensContent, let imageData = input.image {
-                let explicitSource = input.sourceURL
-                    .map { LearnedSensitivityJudge.isExplicitLink($0.absoluteString, rules: input.learned) } ?? false
-                let sensitive = explicitSource ? true : await screener.isSensitive(imageData: imageData)
-                precomputedNSFW = sensitive
-                if !Task.isCancelled {
-                    await finishNSFWCheck(of: itemID, isNSFW: sensitive)
-                }
+            await SyncJournal.$isApplyingRemote.withValue(appliesRemote) {
+                await judge(itemID, input: input, gifSource: gifSource, recognizer: recognizer, screener: screener)
             }
-            if let gifSource, !Task.isCancelled {
-                await startGIFUpgrade(
-                    of: itemID, from: gifSource, screens: input.screensContent && precomputedNSFW != true
-                )
-            }
-            await acquireAnalysisSlot()
-            if !Task.isCancelled {
-                let judging = PerfSignposts.copy.begin("analysis")
-                let analysis = await Self.analyze(
-                    input, recognizer: recognizer, screener: screener, precomputedNSFW: precomputedNSFW
-                )
-                if !Task.isCancelled {
-                    await finishAnalysis(of: itemID, input: input, analysis: analysis)
-                }
-                judging.end()
-            }
-            await releaseAnalysisSlot()
             await endAnalysis(taskID, for: itemID)
         }
         trackBackgroundTask(taskID, for: itemID, in: &pendingAnalyses, task: task)
+    }
+
+    private nonisolated func judge(
+        _ itemID: UUID,
+        input: IngestAnalysisInput,
+        gifSource: URL?,
+        recognizer: any TextRecognizing,
+        screener: any ImageSensitivityScreening
+    ) async {
+        var precomputedNSFW: Bool? = input.knownNSFW
+        if precomputedNSFW == nil, input.clipType == .image, input.screensContent, let imageData = input.image {
+            let explicitSource = input.sourceURL
+                .map { LearnedSensitivityJudge.isExplicitLink($0.absoluteString, rules: input.learned) } ?? false
+            let sensitive = explicitSource ? true : await screener.isSensitive(imageData: imageData)
+            precomputedNSFW = sensitive
+            if !Task.isCancelled {
+                await finishNSFWCheck(of: itemID, isNSFW: sensitive)
+            }
+        }
+        if let gifSource, !Task.isCancelled {
+            await startGIFUpgrade(
+                of: itemID, from: gifSource, screens: input.screensContent && precomputedNSFW != true
+            )
+        }
+        await acquireAnalysisSlot()
+        if !Task.isCancelled {
+            let judging = PerfSignposts.copy.begin("analysis")
+            let analysis = await Self.analyze(
+                input, recognizer: recognizer, screener: screener, precomputedNSFW: precomputedNSFW
+            )
+            if !Task.isCancelled {
+                await finishAnalysis(of: itemID, input: input, analysis: analysis)
+            }
+            judging.end()
+        }
+        await releaseAnalysisSlot()
     }
 
     /// Two clips are judged at a time: restoring a backup of a thousand pictures must not start a thousand readings

@@ -211,6 +211,28 @@ struct SyncDedupDeleteTests {
         #expect(try world.clips(on: mac).count == 1)
     }
 
+    @Test("a picture from another device is judged here without counting as an edit made here, so nothing echoes back")
+    func whenAReceivedPictureIsJudged_thenItIsNotStampedOrSentBack() async throws {
+        let world = try SyncWorld(["mac", "iphone"])
+        let mac = world.macs[0]
+        let iphone = world.macs[1]
+
+        world.tick()
+        try await mac.service.ingest(capture(makeImageData(format: .png), type: "public.png", at: world.time.now))
+        await mac.service.waitForBackgroundWork()
+        let initial = try await world.publish(from: mac)
+        let sent = try #require(initial.first)
+        try await world.apply(initial, on: iphone)
+        world.tick()
+        await iphone.service.waitForBackgroundWork()
+
+        let judged = try #require(world.clips(on: iphone).first)
+        #expect(!judged.analysisPending)
+        #expect(judged.changeClock == sent.stamp.encoded)
+        #expect(judged.syncDirty != true)
+        #expect(try await world.publish(from: iphone).isEmpty)
+    }
+
     @Test("a still already sent to a peer is updated when the browser GIF arrives")
     func whenPublishedStillUpgrades_thenThePeerReceivesTheGIF() async throws {
         let world = try SyncWorld(["mac", "iphone"])
@@ -229,8 +251,11 @@ struct SyncDedupDeleteTests {
 
         world.tick()
         await mac.service.upgrade(item.id, toGIF: gif)
+        #expect(try world.clips(on: mac).first?.blob?.decryptedData() == gif)
         let updated = try await world.publish(from: mac)
+        #expect(updated.count == 1)
         try await world.apply(updated, on: iphone)
+        #expect(try world.clips(on: iphone).first?.blob?.decryptedData() == gif)
         try await world.apply(initial, on: iphone)
 
         #expect(try world.clips(on: iphone).first?.id == item.id)

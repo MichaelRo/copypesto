@@ -346,6 +346,7 @@ targets:
       - path: Sources/MobileWidget
         excludes: ["Info.plist", "*.entitlements"]
       - path: Sources/Mobile/AddClipboardToPestoIntent.swift
+      - path: Sources/Mobile/OpenPestoIntent.swift
       - path: Sources/Mobile/ClipboardShortcutHandling.swift
       - path: Sources/Widget
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift

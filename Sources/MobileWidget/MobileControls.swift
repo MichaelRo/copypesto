@@ -1,19 +1,7 @@
 // SPDX-License-Identifier: MIT
-import AppIntents
 import PestoCore
 import SwiftUI
 import WidgetKit
-
-/// Opens Pesto without carrying or reading any clip.
-struct OpenPestoIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open Pesto"
-    static let openAppWhenRun = false
-
-    func perform() async throws -> some IntentResult & OpensIntent {
-        guard let url = URL(string: "pesto://open") else { throw CocoaError(.fileNoSuchFile) }
-        return .result(opensIntent: OpenURLIntent(url))
-    }
-}
 
 struct OpenPestoControl: ControlWidget {
     var body: some ControlWidgetConfiguration {

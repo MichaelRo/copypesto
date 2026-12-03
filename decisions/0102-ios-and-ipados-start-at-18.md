@@ -18,6 +18,8 @@ Foundation Models arrived later. The current Xcode SDK builds one app for both d
   arrived with iOS 26. The app uses Liquid Glass where available.
 - Keep the four Icon Composer sources. Xcode emits flat renditions for older iPhone and iPad releases and
   layered renditions for newer releases. The existing icon names also identify the fallback artwork.
+- The Open Pesto control uses an intent in both the app and widget targets. The system foregrounds the app when
+  it runs. The intent reads no clip.
 - AI actions still need iOS 26 plus Apple Intelligence. Describe Image and picture screening still need iOS 27.
   The bundle identities, app groups, storage and sync formats stay the same.
 

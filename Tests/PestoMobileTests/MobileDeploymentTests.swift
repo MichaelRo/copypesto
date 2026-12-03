@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Testing
+@testable import PestoMobile
 
 @Suite("The mobile bundle supports iOS 18")
 struct MobileDeploymentTests {
@@ -22,5 +23,11 @@ struct MobileDeploymentTests {
             let minimum = bundle.object(forInfoDictionaryKey: "MinimumOSVersion") as? String
             #expect(minimum == "18.0", "\(url.lastPathComponent)")
         }
+    }
+
+    @Test("The Control Center intent asks iOS to open Pesto directly")
+    func whenOpenPestoControlRuns_thenItBringsTheAppToTheForeground() async throws {
+        #expect(OpenPestoIntent.openAppWhenRun)
+        _ = try await OpenPestoIntent().perform()
     }
 }

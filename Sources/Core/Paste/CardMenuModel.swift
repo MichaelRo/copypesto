@@ -9,7 +9,7 @@ public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
     case show, quickLook, preview, openLink, showInFinder, openWith, saveImage, saveToPhotos, decodeJWT, barcode
     case aiActions, share
     // Organize
-    case pin, moveToCollection, mark, rename, editText, makeSnippet, editSnippet, showDetails, pasteShortcut
+    case pin, moveToCollection, mark, rename, editText, editSnippet, showDetails, pasteShortcut
     case setExpiry, selectClips
     /// The rest
     case privacy, delete
@@ -23,43 +23,6 @@ public enum CardPrivacyEntry: Hashable, Sendable {
 /// The key equivalents a Mac menu item shows. One case triggers one item.
 public enum CardMenuShortcut: Hashable, Sendable {
     case returnKey, shiftReturn, commandC, commandE, commandY, commandS, commandDelete
-}
-
-/// What the menu needs to know about one clip, as plain values: the type, whether it is covered, hidden or shown, and
-/// what it carries. A fact that depends on a closure only the host has (a copy-only floating window cannot paste) is
-/// passed in `unavailable`.
-public struct CardMenuFacts: Equatable, Sendable {
-    public enum Platform: Sendable { case mac, iOS }
-
-    /// Whether the clip is covered and can be shown, or shown and can be hidden again.
-    public enum Reveal: Sendable { case none, canShow, canHide }
-
-    public var platform: Platform
-    public var type: ClipboardType
-    /// Covered for a screen share or by Hide Clip Contents: only paste, copy, Show and Delete remain (ADR 0028).
-    public var isCovered = false
-    /// A mask or a content-filter blur hides the clip (`CardConcealment.isConcealed`).
-    public var isConcealed = false
-    /// A secret the scan or the person hid (`sensitivity != nil`).
-    public var isHiddenSecret = false
-    public var reveal = Reveal.none
-    public var isPending = false
-    public var hasRecognizedText = false
-    public var hasLinkPreview = false
-    public var hasOpenableLink = false
-    public var hasRevealableFile = false
-    public var hasEntityActions = false
-    public var hasPasteSplit = false
-    public var canEditText = false
-    public var canEditSnippet = false
-    public var canMakeSnippet = false
-    public var secretChoice: SecretChoice?
-    public var unavailable: Set<CardMenuEntry> = []
-
-    public init(platform: Platform, type: ClipboardType) {
-        self.platform = platform
-        self.type = type
-    }
 }
 
 /// The one order of a clip's menu on the Mac and on iOS (owner, 2026-12-03): use it, open it, organize it, privacy,
@@ -176,7 +139,6 @@ public enum CardMenuModel {
         var organize: [CardMenuEntry] = [.moveToCollection, .mark, .showDetails]
         if textEditable(facts), !facts.canEditSnippet { organize.append(.editText) }
         if facts.canEditSnippet { organize.append(.editSnippet) }
-        if facts.canMakeSnippet { organize.append(.makeSnippet) }
         organize.append(.selectClips)
         return organize
     }

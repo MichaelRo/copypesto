@@ -19,7 +19,6 @@ struct CardMenu: View {
             }()
         facts.canEditText = card.appState.canEditText(item)
         facts.canEditSnippet = card.appState.canEditSnippet(item)
-        facts.canMakeSnippet = card.appState.canMakeSnippet(item)
         facts.secretChoice = card.isCoveredForPrivacy ? nil : SecretChoice.offered(for: item).flatMap {
             $0 == .notASecret && !card.appState.secretReveal.canAuthenticate ? nil : $0
         }
@@ -95,6 +94,7 @@ struct CardMenu: View {
                 }
             }
         }
+        .controlGroupStyle(.palette)
     }
 
     @ViewBuilder
@@ -161,13 +161,6 @@ struct CardMenu: View {
                 Task {
                     guard let text = await loadPlainText(item) else { return }
                     card.library.beginSnippetEdit(of: item, text: text)
-                }
-            }
-        } else if entry == .makeSnippet {
-            Button("Make Snippet\u{2026}", systemImage: "text.badge.plus") {
-                Task {
-                    guard let text = await loadPlainText(item) else { return }
-                    card.library.beginMakeSnippet(of: item, text: text)
                 }
             }
         }

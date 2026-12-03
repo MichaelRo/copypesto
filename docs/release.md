@@ -171,4 +171,4 @@ xcrun stapler validate Pesto-<version>.dmg
 curl -sI https://copypesto.net/appcast.xml | head -1   # 200
 ```
 
-There is deliberately no release workflow in CI: the Developer ID identity and notary credentials stay on your Mac, so a compromised third-party action can never see them. `WorkflowSafetyTests` enforces it.
+`.github/workflows/release.yml` can build the release on a runner instead of your Mac. Its jobs hand files over: `verify-gate`, `build` (archive and export, signed with the Developer ID certificate), `notarize` (notarize and staple the app, then package, sign, notarize and staple the DMG) and `publish` (Sparkle signature, GitHub release, downstream dispatches). A job that holds a secret runs in the protected `release` environment, and each secret is named only in the job that uses it (`ReleaseJobGraphTests`). `WorkflowSafetyTests` keeps signing and tag triggers out of every other workflow. A notarization that fails re-runs alone ("Re-run failed jobs") without rebuilding. The environment's reviewer may have to approve each of the three jobs.

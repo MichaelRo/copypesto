@@ -12,20 +12,22 @@ struct CIVerifyRulesTests {
         )
     }
 
-    private func verifyJob(_ text: String) throws -> String {
-        let start = try #require(text.range(of: "\n  verify:\n"), "no verify job")
-        return String(text[start.lowerBound...])
+    /// What the three parts share: their run rule and the pass marker. `verify` itself only aggregates.
+    private func partJobs() throws -> [String] {
+        let jobs = try WorkflowJobs(file: "ci.yml")
+        return try ["lint-core", "build-hosted", "ios-unit"].map { try jobs.job($0) }
     }
 
     @Test("verify runs only for a pull request whose base is the default branch")
     func whenStacked_thenVerifyDoesNotRun() throws {
-        let job = try verifyJob(workflow())
-        #expect(job.contains("github.base_ref == github.event.repository.default_branch"))
-        #expect(job.contains("github.event_name != 'push'"))
-        #expect(
-            job.contains("github.event_name == 'workflow_dispatch' ||"),
-            "a manual run has no base_ref and must still run"
-        )
+        for job in try partJobs() {
+            #expect(job.contains("github.base_ref == github.event.repository.default_branch"))
+            #expect(job.contains("github.event_name != 'push'"))
+            #expect(
+                job.contains("github.event_name == 'workflow_dispatch' ||"),
+                "a manual run has no base_ref and must still run"
+            )
+        }
     }
 
     @Test("a stacked pull request retargeted to main runs verify again, so its earlier skip never lands it")
@@ -43,14 +45,19 @@ struct CIVerifyRulesTests {
         #expect(try !workflow().contains("edited"), "ci.yml itself never runs on an edit")
     }
 
-    @Test("a green run leaves a marker keyed by the pull request's tree, and a run that finds it skips the work")
-    func whenTheTreeAlreadyPassed_thenEveryStepIsSkipped() throws {
+    @Test("a green verify leaves a marker keyed by the pull request's tree, and a run that finds it skips every part")
+    func whenTheTreeAlreadyPassed_thenEveryPartIsSkipped() throws {
         let text = try workflow()
-        let job = try verifyJob(text)
+        let jobs = try WorkflowJobs(file: "ci.yml")
         let key = "verified-${{ needs.detect-changes.outputs.tree }}"
-        #expect(job.components(separatedBy: key).count - 1 == 2, "the marker is restored and saved under one key")
-        #expect(job.contains("actions/cache/restore@"))
-        #expect(job.contains("actions/cache/save@"))
+        let lookup = try jobs.job("detect-changes")
+        #expect(lookup.contains("actions/cache/restore@"))
+        #expect(lookup.contains("lookup-only: true"), "a Linux runner only asks; no Mac starts for a pass")
+        #expect(lookup.contains("key: verified-${{ steps.filter.outputs.tree }}"))
+        #expect(lookup.contains("seen: ${{ steps.seen.outputs.cache-hit }}"))
+        let verify = try jobs.job("verify")
+        #expect(verify.contains("actions/cache/save@"))
+        #expect(verify.contains(key))
         #expect(text.contains("git ls-tree HEAD -- \"${code_paths[@]}\""), "the key is the merge's code paths")
         #expect(
             !text.contains("^{tree}"),
@@ -59,12 +66,20 @@ struct CIVerifyRulesTests {
         for path in ["Sources", "Tests", "Pesto.resolved", "scripts", "Makefile", ".github/workflows"] {
             #expect(text.contains(path), "\(path) is part of what verify judges")
         }
-        let verifyStep = try #require(job.range(of: "scripts/verify.sh --no-ui"))
-        let before = String(job[..<verifyStep.lowerBound])
-        let step = try #require(before.components(separatedBy: "      - ").last)
-        #expect(step.contains("steps.seen.outputs.cache-hit != 'true'"), "the gate itself is skipped on a hit")
-        let save = try #require(job.range(of: "actions/cache/save@"))
-        let saveStep = String(job[..<save.lowerBound]).components(separatedBy: "      - ").last ?? ""
-        #expect(saveStep.contains("success()"), "only a passing run saves the marker")
+        for job in try partJobs() {
+            #expect(job.contains("needs.detect-changes.outputs.seen != 'true'"), "a part runs on a hit")
+        }
+        let save = try #require(verify.range(of: "actions/cache/save@"))
+        let saveStep = String(verify[..<save.lowerBound]).components(separatedBy: "      - ").last ?? ""
+        #expect(saveStep.contains("success()") || saveStep.contains("steps.gate.outcome == 'success'"))
+        #expect(verify.contains("outputs.tree != ''"), "an empty tree must never name a marker")
+    }
+
+    @Test("a manual run has a tree too, so the marker key is never empty and one pass cannot cover every later run")
+    func whenRunByHand_thenTheTreeIsStillHashed() throws {
+        let detect = try WorkflowJobs(file: "ci.yml").job("detect-changes")
+        let hash = try #require(detect.range(of: "git ls-tree HEAD"))
+        let early = try #require(detect.range(of: "!= \"pull_request\""))
+        #expect(hash.lowerBound < early.lowerBound, "the early exit for a push or a manual run came before the hash")
     }
 }

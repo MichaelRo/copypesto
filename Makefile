@@ -442,6 +442,10 @@ export: archive ## [Release] Export and sign the archive for Developer ID distri
 
 .PHONY: notarize
 notarize: export ## [Release] Notarize, wait for Apple's response, and staple the ticket
+	$(MAKE) notarize-app
+
+.PHONY: notarize-app
+notarize-app: ## [Release] The notarize step alone, on an app already exported to .build/xcode/export (release.yml's notarize job: no archive, no export)
 	ditto -c -k --keepParent $(EXPORT_PATH)/Pesto.app $(EXPORT_PATH)/Pesto.app.zip
 	xcrun notarytool submit $(EXPORT_PATH)/Pesto.app.zip \
 		--keychain-profile pesto-notarytool \
@@ -455,6 +459,10 @@ SIGN_ID ?= Developer ID Application
 
 .PHONY: dmg
 dmg: notarize ## [Release] Package the notarized app into a signed, notarized, stapled DMG (the file Sparkle serves)
+	$(MAKE) dmg-package
+
+.PHONY: dmg-package
+dmg-package: ## [Release] The DMG step alone, on an app already notarized and stapled in .build/xcode/export (release.yml's notarize job)
 	rm -f $(EXPORT_PATH)/Pesto-*.dmg $(EXPORT_PATH)/Pesto-*.dmg.sha256
 	scripts/make-dmg.sh $(EXPORT_PATH)/Pesto.app $(DMG)
 	codesign --force --sign "$(SIGN_ID)" --timestamp $(DMG)

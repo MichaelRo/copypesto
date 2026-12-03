@@ -114,7 +114,7 @@ To bring a language back:
 ## CI
 
 The gate is `scripts/verify.sh` (and the `.githooks/pre-push` hook). The GitHub Actions workflow runs the Linux analytics
-check on every push and pull request; the macOS `verify` job runs on a pull request that changes code, tests, scripts or project files and whose base is `main`
+check on every push and pull request; the macOS gate (three parts, summed up by the `verify` check) runs on a pull request that changes code, tests, scripts or project files and whose base is `main`
 (a stacked pull request runs it once retargeted; a docs-only one never), and by hand (Actions tab, CI, Run workflow), on the
 Xcode 27 runner image. A green run leaves a marker keyed by the pull request's tree, so a rebase or re-run that changed no
 file skips the twenty minutes and reports success. The branch ruleset does not require branches to be up to date, so a merge
@@ -124,9 +124,21 @@ pinned in `scripts/tool-versions.env`):
 
 | Job | What it checks |
 |---|---|
+| `detect-changes` | What changed (code, iOS), the hash of the merge's code paths, and whether a green `verify` already left a marker for it (`seen`) |
 | `no-analytics` | Grep for forbidden SDK imports (Sentry, Firebase, etc.) |
-| `verify` | `scripts/verify.sh --no-ui`: SwiftFormat + SwiftLint, every SPM test (Core and Regression), a Debug build with warnings as errors, and the hosted `PestoTests` |
+| `lint-core` | `scripts/verify.sh --no-ui --stage=core`: SwiftFormat + SwiftLint, then every SPM test (Core and Regression) |
+| `build-hosted` | `--stage=app`: a Debug build with warnings as errors, then the hosted `PestoTests` |
+| `ios-unit` | `--stage=mobile`: the iPhone app's unit tests, only when something the iPhone and iPad app builds from changed |
+| `verify` | The check `main` requires. A Linux job that needs the three parts and fails unless each one succeeded (a part may be skipped only when nothing it checks changed, or when `seen` says this content already passed). It also saves the marker |
 | `benchmarks` | `scripts/bench-ci.sh`: CPU, memory, and latency regression shield on pushes to `main` (`.github/workflows/benchmarks.yml`) |
+
+The three parts run side by side and re-run alone. "Re-run failed jobs" repeats only the part that failed, plus `verify`, which then turns green. The other parts keep their results.
+
+`scripts/verify.sh --stage=core|app|mobile` runs one part on a Mac the way CI does. The three stages together are exactly the steps of the whole gate, and with no `--stage` nothing changes. Each stage judges only its own tests, because `scripts/verify_judge.py` keeps one floor per kind of test run. A part cannot pass on another part's tests. Its logs are the `verify-logs-<part>` artifact. `detect-changes` looks up the marker from a Linux runner, so content that already passed starts no Mac at all.
+
+CI caches one thing: SwiftPM's download store (`~/Library/Caches/org.swift.swiftpm`, the git clones of the pinned packages). The key is the hash of `Package.resolved`, `Pesto.resolved`, `Package.swift` and `Pesto.yml`, with no fallback key. The store holds no build product or test result, and SwiftPM checks out the revision a pin names. The cache saves cloning and cannot make a stale result pass. CI does not cache DerivedData or `.build`.
+
+The release workflow (`.github/workflows/release.yml`, `docs/release.md`) is split the same way. `verify-gate` runs first, then `build` (archive and export, signed), `notarize` (notarize and staple the app, then the DMG) and `publish` (Sparkle signature, GitHub release). Files pass between the jobs as artifacts: the app travels as a `ditto` zip, which keeps links, modes and the signature. Each secret is named only in the job that uses it. A notarization that fails re-runs without rebuilding.
 
 The UI tests and snapshot tests drive real windows, so they run locally (`scripts/verify.sh`, `docs/testing.md`).
 

@@ -8,6 +8,11 @@
 #   scripts/verify.sh --fast    lint + Core tests + build only (no Release build, no hosted or UI tests)
 #   scripts/verify.sh --no-ui   everything except the UI tests (what CI runs; hosted PestoTests still run)
 #   scripts/verify.sh --scoped  changeset-scoped dev/PR run (lint + targeted Core/hosted/iOS tests from git diff)
+#   scripts/verify.sh --stage=core|app|mobile
+#                               one part of the gate, combinable with --no-ui (what each CI job runs, so a part
+#                               re-runs alone): core = lint + Core tests, app = Debug build, Release build check
+#                               and the hosted tests, mobile = the iPhone and iPad app's tests. The three stages are
+#                               the whole gate; with no --stage nothing changes.
 #
 # Screenshots of the app's own windows land in .build/ui-screenshots/<run>/<Test>/<step>.png.
 # One-time machine setup for the UI tests: docs/testing.md.
@@ -23,10 +28,62 @@ fi
 FAST=0
 SKIP_UI=0
 SCOPED=0
-[[ "${1:-}" == "--fast" ]] && FAST=1
-[[ "${1:-}" == "--no-ui" ]] && SKIP_UI=1
-[[ "${1:-}" == "--scoped" ]] && SCOPED=1
+STAGE=""
+for argument in "$@"; do
+  case "$argument" in
+    --fast) FAST=1 ;;
+    --no-ui) SKIP_UI=1 ;;
+    --scoped) SCOPED=1 ;;
+    --stage=core|--stage=app|--stage=mobile) STAGE="${argument#--stage=}" ;;
+    *) ;;
+  esac
+done
+case " $* " in
+  *" --stage="*)
+    if [[ -z "$STAGE" ]]; then
+      echo "verify.sh: --stage takes core, app or mobile" >&2
+      exit 2
+    fi
+    if [[ $FAST -eq 1 || $SCOPED -eq 1 ]]; then
+      echo "verify.sh: --stage cannot be combined with --fast or --scoped" >&2
+      exit 2
+    fi
+    ;;
+  *) ;;
+esac
 RUNS_SNAPSHOTS=0
+
+# The steps of the gate, in the order they run, and the stage each belongs to.
+stage_of() {
+  case "$1" in
+    lint | core) echo core ;;
+    mobile) echo mobile ;;
+    *) echo app ;;
+  esac
+}
+
+plan_steps() {
+  local steps="lint build"
+  [[ $FAST -eq 0 ]] && steps+=" release"
+  steps+=" core"
+  if [[ $FAST -eq 0 ]]; then
+    [[ $SKIP_UI -eq 0 ]] && steps+=" memory memory_pictures shelf_bench first_open"
+    steps+=" hosted mobile"
+  fi
+  [[ -z "$STAGE" ]] && { echo "$steps"; return; }
+  local step chosen=""
+  for step in $steps; do
+    [[ "$(stage_of "$step")" == "$STAGE" ]] && chosen+="${chosen:+ }$step"
+  done
+  echo "$chosen"
+}
+
+PLAN="$(plan_steps)"
+if [[ -n "${VERIFY_PRINT_PLAN:-}" ]]; then
+  echo "$PLAN"
+  exit 0
+fi
+wants() { [[ " $PLAN " == *" $1 "* ]]; }
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 # A running Pesto answers for the tests' windows and makes some of them skip, so the gate will not start next to one.
@@ -467,32 +524,34 @@ else
   make generate >"$LOGS/generate.log" 2>&1
   export PESTO_SKIP_GENERATE=1
 
-  RECORD_FILE="$LOGS/rec-lint" step_lint &
-  pid_lint=$!
-  RECORD_FILE="$LOGS/rec-build" step_build &
-  pid_build=$!
-  pid_release=""
-  if [[ $FAST -eq 0 ]]; then
+  parallel_pids=()
+  if wants lint; then
+    RECORD_FILE="$LOGS/rec-lint" step_lint &
+    parallel_pids+=($!)
+  fi
+  if wants build; then
+    RECORD_FILE="$LOGS/rec-build" step_build &
+    parallel_pids+=($!)
+  fi
+  if wants release; then
     RECORD_FILE="$LOGS/rec-release" step_release_build &
-    pid_release=$!
+    parallel_pids+=($!)
   fi
 
-  wait "$pid_lint" "$pid_build" ${pid_release:+"$pid_release"}
+  [[ ${#parallel_pids[@]} -gt 0 ]] && wait "${parallel_pids[@]}"
   # Run Core tests after xcodebuild finishes so Release -O compilation never starves sub-100ms timing checks.
-  RECORD_FILE="$LOGS/rec-core" step_core
+  wants core && RECORD_FILE="$LOGS/rec-core" step_core
   ingest_records "$LOGS/rec-lint" "$LOGS/rec-core" "$LOGS/rec-build" "$LOGS/rec-release"
 
-  if [[ $FAST -eq 0 ]]; then
-    if [[ $SKIP_UI -eq 0 ]]; then
-      step_memory
-      export PESTO_SKIP_PROFILE_BUILD=1
-      step_memory_pictures
-      step_shelf_bench
-      step_first_open
-    fi
-    step_hosted_and_ui
-    step_mobile
+  if wants memory; then step_memory; fi
+  if wants memory_pictures; then
+    export PESTO_SKIP_PROFILE_BUILD=1
+    step_memory_pictures
   fi
+  if wants shelf_bench; then step_shelf_bench; fi
+  if wants first_open; then step_first_open; fi
+  if wants hosted; then step_hosted_and_ui; fi
+  if wants mobile; then step_mobile; fi
 fi
 
 summarize() {
@@ -501,7 +560,9 @@ summarize() {
   for i in "${!NAMES[@]}"; do
     printf '%-4s  %-36s %s\n' "${STATUS[$i]}" "${NAMES[$i]}" "${DETAIL[$i]}"
   done
-  if [[ $FAST -eq 1 ]]; then
+  if [[ -n "$STAGE" ]]; then
+    echo "stage: $STAGE only ($PLAN); the other stages run in their own CI jobs, so this is not the whole gate"
+  elif [[ $FAST -eq 1 ]]; then
     echo "SKIP  hosted + UI tests                (--fast)"
   elif [[ -d "$SHOTS" ]]; then
     echo "screenshots: $SHOTS ($(find "$SHOTS" -name '*.png' | wc -l | tr -d ' ') PNGs)"
@@ -522,7 +583,7 @@ write_receipt() {
   local receipt=".build/verify-receipt.json"
   local meta="$LOGS/run-meta.json"
   local full_gate="false"
-  [[ $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 ]] && full_gate="true"
+  [[ $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 && -z "$STAGE" ]] && full_gate="true"
   local scoped_str="false"
   [[ $SCOPED -eq 1 ]] && scoped_str="true"
   local skip_ui_str="false"

@@ -157,7 +157,8 @@ struct ClipCard: View {
                         isOnScreen: isOnScreen,
                         isConcealed: concealment.isConcealed, reduceMotion: Motion.reduceMotion
                     ),
-                    inCollection: inCollection
+                    inCollection: inCollection,
+                    showsPersonTitle: concealment.showsPersonTitle
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
             }

@@ -25,6 +25,12 @@ enum MobileSeed {
         + "Toast the pine nuts first, crush the basil with sea salt and garlic in the mortar, "
         + "then fold in the cheese and the oil at the very end."
     static let collectionName = "Trip"
+    /// `PESTO_UITEST_LONG_COLLECTION=1` names the collection with this, for the title that must truncate.
+    static let longCollectionName = "Quarterly planning and travel arrangements for the whole team"
+    /// `PESTO_UITEST_TITLES=1` gives the filed link its own title beside its page title, and the secret a name.
+    static let linkTitle = "Guide notes"
+    static let linkPageTitle = "Pesto User Guide"
+    static let secretTitle = "Work token"
     static let pinnedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000001") ?? UUID()
     static let filedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000002") ?? UUID()
     static let cardPictureID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000015") ?? UUID()
@@ -130,7 +136,8 @@ enum MobileSeed {
         await state.togglePin(pinnedID)
         state.dismissAutoFillTip()
         AppDefaults.store.set(false, for: Setting.autoFillTipShown)
-        guard let board = state.addCollection(named: collectionName, existing: []),
+        let long = ProcessInfo.processInfo.environment["PESTO_UITEST_LONG_COLLECTION"] == "1"
+        guard let board = state.addCollection(named: long ? longCollectionName : collectionName, existing: []),
               let context = state.historyContainer?.mainContext else { return }
         let tripIDs = ProcessInfo.processInfo.environment["PESTO_UITEST_REORDER_COLLECTION"] == "1"
             ? [filedID, pinnedID] : [filedID]
@@ -145,7 +152,24 @@ enum MobileSeed {
                 }
             }
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_TITLES"] == "1" {
+            await titleSeededClips(state, context: context)
+        }
         state.historyStore?.refresh()
+    }
+
+    @MainActor
+    private static func titleSeededClips(_ state: MobileAppState, context: ModelContext) async {
+        guard let link = fetchItem(id: filedID, in: context) else { return }
+        let secret = (try? context.fetch(FetchDescriptor<ClipboardItem>()))?
+            .first { $0.type == .text && $0.sensitivityRaw != nil }
+        let editor = state.clipEditor(context: context)
+        editor.edit(link) {
+            $0.customTitle = linkTitle
+            $0.ogTitle = linkPageTitle
+            $0.ogSiteName = "copypesto.net"
+        }
+        if let secret { editor.edit(secret) { $0.customTitle = secretTitle } }
     }
 
     @MainActor

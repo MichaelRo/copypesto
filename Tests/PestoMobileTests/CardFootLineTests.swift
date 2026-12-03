@@ -148,6 +148,22 @@ struct CardFootLineTests {
         #expect(inCollection.texts == ["Notes \u{00B7} 2m ago", "2m ago"])
     }
 
+    @Test("under the screen-share cover the foot line carries no title at all")
+    @MainActor
+    func whenTitleHidden_thenFootLineHasNoTitle() {
+        let copied = Date(timeIntervalSince1970: 1_800_000_000)
+        let item = ClipboardItem(
+            timestamp: copied, type: .text, sourceAppName: "Notes", previewText: "body",
+            contentHash: "h", byteSize: 4, deviceID: "d", sequenceNumber: 1
+        )
+        item.customTitle = "Trip Plan"
+        let line = PestoMobile.CardFootLineView.line(
+            for: item, now: copied.addingTimeInterval(120), device: mobilePhone, hidesTitle: true
+        )
+        #expect(line.texts.allSatisfy { !$0.contains("Trip Plan") })
+        #expect(line.texts.first == "Notes \u{00B7} 2m ago")
+    }
+
     @Test("a synced clip with no app name shows its peer device name when known")
     @MainActor
     func whenSyncedWithPeerName_thenPeerDeviceLeads() {

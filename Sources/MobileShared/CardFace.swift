@@ -74,28 +74,24 @@ enum CardFace: Equatable {
         }
     }
 
-    /// Every non-concealed clip with a custom title shows it on its card face (`All`, `Pinned`, and collections);
-    /// a link without a custom title also shows its page title.
-    static func faceTitle(
+    /// What a card writes above its content: the person's title as a kicker, and for a link its page title beside it
+    /// (ADR 0094). A cover keeps the person's title (a name is not the secret) and hides the page title; the
+    /// screen-share cover and Hide Clip Contents (`showsPersonTitle` false) show neither.
+    static func faceTitles(
         type: ClipboardType,
-        inCollection _: Bool,
         isConcealed: Bool,
+        showsPersonTitle: Bool,
         customTitle: String?,
         ogTitle: String?
     )
-    -> String? {
-        guard !isConcealed else { return nil }
-        if let custom = trimmed(customTitle) { return custom }
-        if type == .url, let page = trimmed(ogTitle) { return page }
-        return nil
+    -> (kicker: String?, pageTitle: String?) {
+        let person = showsPersonTitle ? CardTitles.clean(customTitle) : nil
+        guard type == .url else { return (person, nil) }
+        let titles = CardTitles.link(custom: person, og: ogTitle, concealed: isConcealed)
+        return showsPersonTitle ? titles : (nil, nil)
     }
 
-    static func showsCustomTitleOnFace(inCollection _: Bool, isConcealed: Bool, customTitle: String?) -> Bool {
-        !isConcealed && trimmed(customTitle) != nil
-    }
-
-    private static func trimmed(_ raw: String?) -> String? {
-        guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        return value
+    static func showsCustomTitleOnFace(showsPersonTitle: Bool, customTitle: String?) -> Bool {
+        showsPersonTitle && CardTitles.clean(customTitle) != nil
     }
 }

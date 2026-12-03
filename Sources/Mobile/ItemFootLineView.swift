@@ -9,6 +9,7 @@ struct ItemFootLineView: View {
     var ink: Color?
     var showsGIF = false
     var showsTitleOnFace = false
+    var hidesTitle = false
     var trailingMark: String?
     @Environment(\.clipRevision) private var revision
     @Environment(\.cardClock) private var clock
@@ -22,7 +23,7 @@ struct ItemFootLineView: View {
         CardFootLineView(
             line: CardFootLineView.line(
                 for: item, now: clock ?? .now, device: CardFootLineView.device,
-                showsTitleOnFace: showsTitleOnFace, peerDeviceNames: peerDeviceNames
+                showsTitleOnFace: showsTitleOnFace, hidesTitle: hidesTitle, peerDeviceNames: peerDeviceNames
             ),
             isPinned: revision?.isPinned ?? item.isPinned,
             inCollection: (revision.map(\.collectionID) ?? item.collectionID) != nil,
@@ -59,12 +60,12 @@ extension ItemFootLineView {
 extension CardFootLineView {
     static func line(
         for item: ClipboardItem, now: Date, device: CardFootLine.Device, showsTitleOnFace: Bool = false,
-        peerDeviceNames: [String: String] = [:]
+        hidesTitle: Bool = false, peerDeviceNames: [String: String] = [:]
     )
     -> CardFootLine {
         CardFootLine.make(
             CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames),
-            title: item.customTitle,
+            title: hidesTitle ? nil : item.customTitle,
             age: CardAge.text(for: item, inCollection: false, now: now),
             device: device,
             showsTitleOnFace: showsTitleOnFace

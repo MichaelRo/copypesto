@@ -134,16 +134,12 @@ struct LibraryToolbar: ToolbarContent {
             let title = LibraryTitle.text(
                 for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible
             )
-            ViewThatFits(in: .horizontal) {
-                Text(title)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                Text(title)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(1)
-                    .frame(width: 145, alignment: .leading)
-            }
+            Text(title)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

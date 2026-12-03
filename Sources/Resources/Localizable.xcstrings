@@ -7342,6 +7342,16 @@
         }
       }
     },
+    "Save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
     "Save to Pesto": {
       "localizations": {
         "en": {

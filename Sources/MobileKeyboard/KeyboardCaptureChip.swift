@@ -18,7 +18,7 @@ struct KeyboardCaptureChip: View {
             HStack(spacing: 6) {
                 KeyboardPasteButton(target: controller)
                     .frame(width: 30, height: 30)
-                Text("Save to Pesto")
+                Text("Save")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .accessibilityHidden(true)

@@ -433,9 +433,9 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
   hold on `e` offers é, and sliding picks one; Shift once, a double tap locks caps. Add Korean: ㅎ ㅏ ㄴ types 한 and
   Delete leaves 하. Add Japanese: the field says it needs the system keyboard. Compare the keys side by side with
   Apple's keyboard (height, gaps, the callout).
-- **Return inserts** (ADR 0066): type `bas` in Notes and switch to Pesto: the first match is ringed and Return reads
-  Insert; it replaces `bas`. Without a word, Return types a new line.
-- **Settings inside the keyboard** (ADR 0074): the gear chip at the end of the chips (no word) opens them; Small,
+- **Save Selection** (ADR 0105): select a sentence in Notes and switch to Pesto: *Save Selection* leads the chips; a
+  tap says *Saved*, the clip leads All and the chip goes until another selection. Return always types a new line.
+- **Settings inside the keyboard** (ADR 0074): the gear chip at the end of the chips opens them; Small,
   Medium and Large resize the keyboard while your cards preview the size, two rows at Medium and Large upright; the
   Large preview fits without clipping the header; the ↗ button opens Pesto at Keyboard & AutoFill. Pesto's own
   Keyboard & AutoFill page shows the same preview framed as the keyboard and follows the size picker. The AutoFill

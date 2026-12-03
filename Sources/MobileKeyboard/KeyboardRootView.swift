@@ -42,14 +42,12 @@ struct KeyboardRootView: View {
     }
 
     var body: some View {
-        // Searched once per pass: every chip and card below reads the same matches.
-        let matches = word.map(model.menu.entries(matching:)) ?? []
         ZStack {
             Group {
                 if let pendingSnippet {
                     KeyboardSnippetFillPage(
                         entry: pendingSnippet.entry, plan: pendingSnippet.plan, cancel: closeSnippetFill,
-                        insert: { fills in finishSnippetFill(pendingSnippet, fills: fills, matches: matches) }
+                        insert: { fills in finishSnippetFill(pendingSnippet, fills: fills) }
                     )
                 } else if model.isSearching {
                     KeyboardSearchPage(
@@ -59,9 +57,7 @@ struct KeyboardRootView: View {
                             if entry.kind == .image {
                                 copyPicture(entry)
                             } else {
-                                // No matches on purpose: a clip found by the page's own query never deletes the app's
-                                // text.
-                                insert(entry, longPress: longPress, matches: [])
+                                insert(entry, longPress: longPress)
                             }
                         },
                         pickRecognizedText: { entry, text in
@@ -73,7 +69,7 @@ struct KeyboardRootView: View {
                 } else if showsSettings {
                     KeyboardSettingsPanel(
                         size: model.keyboardSize,
-                        sample: shown(matches),
+                        sample: shown,
                         chipTitles: model.menu.chips.map(\.title),
                         theme: model.menu.accent,
                         appIcons: model.menu.appIcons,
@@ -83,10 +79,10 @@ struct KeyboardRootView: View {
                     )
                 } else {
                     VStack(spacing: 6) {
-                        if model.menu.state == .ready, !showsPad { chipRow(matches: matches) }
-                        content(matches: matches)
+                        if model.menu.state == .ready, !showsPad { chipRow }
+                        content
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        bottomRow(matches: matches)
+                        bottomRow
                     }
                 }
             }
@@ -131,26 +127,19 @@ struct KeyboardRootView: View {
         .onChange(of: isScreenCaptured) { _, captured in if captured { closeSnippetFill() } }
     }
 
-    /// The word the person typed before switching, unless they took it off with its chip.
-    var word: String? {
-        guard let word = model.word, word != model.dismissedWord else { return nil }
-        return word
-    }
-
     private var selectedChip: KeyboardMenu.Chip? {
         let available = model.menu.chips.map(\.chip)
         if let chip, available.contains(chip) { return chip }
         return available.first
     }
 
-    private func shown(_ matches: [QuickInsertEntry]) -> [QuickInsertEntry] {
-        if !matches.isEmpty { return matches }
+    private var shown: [QuickInsertEntry] {
         guard let selectedChip else { return [] }
         return model.menu.entries(for: selectedChip)
     }
 
     @ViewBuilder
-    private func content(matches: [QuickInsertEntry]) -> some View {
+    private var content: some View {
         switch model.menu.state {
         case _ where model.isLoadingClips && !showsPad:
             ProgressView("Loading Clips")
@@ -195,7 +184,7 @@ struct KeyboardRootView: View {
                 }
             }
         case .ready:
-            shelf(matches: matches)
+            shelf
         }
     }
 
@@ -219,28 +208,24 @@ struct KeyboardRootView: View {
             .padding(.horizontal)
     }
 
-    private func chipRow(matches: [QuickInsertEntry]) -> some View {
+    private var chipRow: some View {
         HStack(spacing: 6) {
             KeyboardCaptureChip(model: model, controller: controller)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    if let word {
+                    if let selection = model.selection {
                         KeyboardChip(
-                            title: "\u{201C}\(word)\u{201D}", symbolName: "xmark", isSelected: !matches.isEmpty,
-                            isDimmed: matches.isEmpty
-                        ) { model.dismissedWord = word }
-                            .accessibilityLabel(Text("Matching \(word)"))
-                            .accessibilityHint(Text("Shows all clips again"))
+                            title: String(localized: "Save Selection"), symbolName: "plus", isSelected: false,
+                            isDimmed: false
+                        ) { keys.saveSelection?(selection) }
+                            .accessibilityHint(Text("Saves the selected text to Pesto"))
                     }
                     ForEach(model.menu.chips, id: \.chip) { label in
                         KeyboardChip(
                             title: label.title, symbolName: label.symbolName,
-                            isSelected: matches.isEmpty && label.chip == selectedChip, isDimmed: false,
+                            isSelected: label.chip == selectedChip, isDimmed: false,
                             tint: label.color.isEmpty ? nil : Color(hex: label.color)
-                        ) {
-                            if let word { model.dismissedWord = word }
-                            chip = label.chip
-                        }
+                        ) { chip = label.chip }
                     }
                     KeyboardChip(title: nil, symbolName: "gearshape", isSelected: false, isDimmed: false) {
                         showsSettings = true
@@ -272,7 +257,7 @@ struct KeyboardRootView: View {
         }
     }
 
-    private func shelf(matches: [QuickInsertEntry]) -> some View {
+    private var shelf: some View {
         let isRegular = sizeClass == .regular
         let isLandscape = verticalSizeClass == .compact
         let rowCount = KeyboardLayout.rows(
@@ -284,8 +269,8 @@ struct KeyboardRootView: View {
         let rows = Array(repeating: GridItem(.fixed(cardSize.height), spacing: 6), count: rowCount)
         return ScrollView(.horizontal, showsIndicators: false) {
             LazyHGrid(rows: rows, spacing: 6) {
-                ForEach(shown(matches)) { entry in
-                    cardView(entry: entry, cardSize: cardSize, matches: matches)
+                ForEach(shown) { entry in
+                    cardView(entry: entry, cardSize: cardSize)
                 }
             }
         }
@@ -295,23 +280,12 @@ struct KeyboardRootView: View {
     }
 
     @ViewBuilder
-    private func cardView(
-        entry: QuickInsertEntry, cardSize: CGSize, matches: [QuickInsertEntry]
-    )
-    -> some View {
+    private func cardView(entry: QuickInsertEntry, cardSize: CGSize) -> some View {
         let entryFeedback = feedback?.id == entry.id ? feedback?.kind : nil
         KeyboardClipKey(
             entry: entry, cardSize: cardSize, feedback: entryFeedback, theme: model.menu.accent,
             appIcon: model.menu.appIcon(for: entry)
         )
-        .overlay {
-            // Only the clip Return would insert is ringed: a picture is copied, never inserted (ADR 0066).
-            if entry.id == returnInserts(matches)?.id {
-                RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
-                    .strokeBorder(.tint, lineWidth: 2)
-                    .accessibilityHidden(true)
-            }
-        }
         .modifier(KeyboardCardActions(
             entry: entry,
             returnsAfterInsert: model.menu.returnsAfterInsert,
@@ -319,7 +293,7 @@ struct KeyboardRootView: View {
                 if entry.kind == .image {
                     copyPicture(entry)
                 } else {
-                    insert(entry, longPress: longPress, matches: matches)
+                    insert(entry, longPress: longPress)
                 }
             },
             useRecognizedText: { text in insertRecognizedText(text, for: entry) }
@@ -328,20 +302,19 @@ struct KeyboardRootView: View {
 
     /// A new chip or search starts the row at its first card.
     private var shownIdentity: String {
-        word.map { "word:\($0)" } ?? "\(String(describing: selectedChip))"
+        "\(String(describing: selectedChip))"
     }
 
     private func insertRecognizedText(_ text: String, for entry: QuickInsertEntry) {
         keys.insert(text)
-        finishInsert(entry: entry, longPress: false, inserted: text)
+        finishInsert(entry: entry, longPress: false)
     }
 
-    func finishInsert(entry: QuickInsertEntry, longPress: Bool, inserted: String) {
+    func finishInsert(entry: QuickInsertEntry, longPress: Bool) {
         if model.menu.returnsAfterInsert != longPress {
             keys.switchKeyboard()
             return
         }
-        model.noteInsert(inserted)
         showFeedback(.inserted, for: entry.id, duration: .milliseconds(600))
     }
 
@@ -372,14 +345,7 @@ struct KeyboardRootView: View {
         keys.relayout()
     }
 
-    /// The first match of the word before the caret, which Return inserts (ADR 0066); a picture is never one, since
-    /// it is copied rather than inserted.
-    private func returnInserts(_ matches: [QuickInsertEntry]) -> QuickInsertEntry? {
-        guard word != nil, !showsPad, let first = matches.first, first.kind != .image else { return nil }
-        return first
-    }
-
-    private func bottomRow(matches: [QuickInsertEntry]) -> some View {
+    private var bottomRow: some View {
         HStack(spacing: 6) {
             if model.menu.state != .restricted {
                 Button { showsPad.toggle() } label: {
@@ -402,19 +368,11 @@ struct KeyboardRootView: View {
             .buttonStyle(KeyboardKeyStyle(isFunction: true))
             .buttonRepeatBehavior(.enabled)
             .accessibilityLabel(Text("Delete"))
-            if let first = returnInserts(matches) {
-                Button { insert(first, longPress: false, matches: matches) } label: {
-                    Text("Insert").fontWeight(.semibold).frame(width: 88, height: 42)
-                }
-                .buttonStyle(KeyboardKeyStyle(isAccent: true))
-                .accessibilityHint(Text("Inserts the first match"))
-            } else {
-                Button { keys.insert("\n") } label: {
-                    Text("return").frame(width: 88, height: 42)
-                }
-                .buttonStyle(KeyboardKeyStyle(isFunction: true))
-                .accessibilityLabel(Text("Return"))
+            Button { keys.insert("\n") } label: {
+                Text("return").frame(width: 88, height: 42)
             }
+            .buttonStyle(KeyboardKeyStyle(isFunction: true))
+            .accessibilityLabel(Text("Return"))
         }
         .font(.body)
         .tint(.primary)

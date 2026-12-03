@@ -107,16 +107,17 @@ public struct KeyboardMenu: Equatable, Sendable {
     public func entries(for chip: Chip) -> [QuickInsertEntry] {
         switch chip {
         case .all:
+            // Newest first, as the shelf's All: a pinned clip keeps its pin on its card, not the head of the row.
             var seen = Set<UUID>()
-            let pinnedFirst = entries.filter {
-                ($0.section == .pinned || $0.section == .snippets) && seen.insert($0.id).inserted
-            }
             let byID = Dictionary(entries.map { ($0.id, $0) }) { first, _ in first }
             let collectionEntries = collections.flatMap { $0.entryIDs.compactMap { byID[$0] } }
-            let remaining = (entries + collectionEntries)
+            return (entries + collectionEntries)
                 .filter { seen.insert($0.id).inserted }
-                .sorted { $0.date > $1.date }
-            return pinnedFirst + remaining
+                .enumerated()
+                .sorted {
+                    $0.element.date != $1.element.date ? $0.element.date > $1.element.date : $0.offset < $1.offset
+                }
+                .map(\.element)
         case .pinned, .snippets:
             var seen = Set<UUID>()
             return entries.filter { Self.belongs($0, to: chip) && seen.insert($0.id).inserted }

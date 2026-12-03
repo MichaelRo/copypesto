@@ -248,7 +248,7 @@ Model the view state cleanly in a testable pure struct (similar to `QuickInsertM
 5. Update `SettingsView.swift` copy (and `ADR 0046` amendment ADR).
 
 ## 8. The keyboard after ADR 0066 (2026-11-25)
-Sections 5.1–5.3 describe the first version; ADRs 0062, 0063 and 0066 supersede them where they differ.
+Sections 5.1–5.3 describe the first version; ADRs 0062, 0063 and 0066 supersede them where they differ, and ADR 0105 removes the word search and Return's Insert: selected text offers *Save Selection*, and All is newest first.
 - **Shelf:** the library's chips with a round search key beside them; a gear chip at the end of the row (no word,
   ADR 0074) opens settings inside the keyboard (`KeyboardSettingsPanel`: back to Clips, Keyboard Settings, an Open
   Pesto button; the size, with the person's own cards previewed at it in as many rows as the keyboard will show,

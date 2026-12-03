@@ -203,3 +203,5 @@ With Full Access on, the keyboard can save what you copy while it is open. In Pe
 - **Off**: Pesto saves what you copied when you next open it.
 
 You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved. Copies from your Mac or other devices are kept only with *Keep copies from other devices* on, in Pesto's Privacy settings (on unless you turn it off).
+
+To save text you selected in an app, use *Save Selection*, the first chip while text is selected. The keyboard's All lists your clips newest first, pinned ones included.

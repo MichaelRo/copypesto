@@ -7362,6 +7362,26 @@
         }
       }
     },
+    "Saves the selected text to Pesto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves the selected text to Pesto"
+          }
+        }
+      }
+    },
+    "Save Selection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Selection"
+          }
+        }
+      }
+    },
     "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved.": {
       "localizations": {
         "en": {

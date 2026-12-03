@@ -107,7 +107,7 @@ struct KeyboardRenderingTests {
     /// Hosted in a real window of the app's scene: `ImageRenderer` draws the scroll views, the segmented filter and
     /// the Globe key as placeholders, because they are UIKit underneath.
     private func render(
-        _ menu: KeyboardMenu, width: CGFloat, regular: Bool, dark: Bool, word: String? = nil, search: String? = nil,
+        _ menu: KeyboardMenu, width: CGFloat, regular: Bool, dark: Bool, search: String? = nil,
         configure: (KeyboardModel) -> Void = { _ in }, inspect: (UIView) -> Void = { _ in }
     ) async throws
         -> UIImage
@@ -118,14 +118,13 @@ struct KeyboardRenderingTests {
         )
         let model = KeyboardModel()
         model.menu = menu
-        model.word = word
         if let search {
             model.openSearch()
             model.typeInSearch(search)
         }
         configure(model)
         let keys = KeyboardKeys(
-            insert: { _ in }, deleteBackward: {}, switchKeyboard: {}, contextBefore: { nil }, contextAfter: { nil },
+            insert: { _ in }, deleteBackward: {}, switchKeyboard: {},
             relayout: {}
         )
         let size = CGSize(
@@ -173,16 +172,18 @@ struct KeyboardRenderingTests {
         }
     }
 
-    @Test("the word typed before switching narrows the row and leads the chips")
-    func whenAWordWasTyped_thenTheRowShowsItsMatches() async throws {
+    @Test("selected text adds a Save Selection chip and leaves the row as it was, never narrowing it")
+    func whenTextIsSelected_thenASaveChipLeadsTheChips() async throws {
         let menu = Self.menus[3].1
-        #expect(menu.entries(matching: "basil").count == 2)
         for dark in [false, true] {
-            let image = try await render(menu, width: 402, regular: false, dark: dark, word: "basil")
-            let data = try RenderedImage.pixels(image)
+            let plain = try await render(menu, width: 402, regular: false, dark: dark)
+            let selected = try await render(
+                menu, width: 402, regular: false, dark: dark, configure: { $0.selection = "basil" }
+            )
+            #expect(try RenderedImage.pixels(plain) != RenderedImage.pixels(selected))
             RenderedImage.saveForReview(
-                image,
-                to: Self.output.appendingPathComponent("matching-iphone-\(dark ? "dark" : "light").png")
+                selected,
+                to: Self.output.appendingPathComponent("selection-iphone-\(dark ? "dark" : "light").png")
             )
         }
     }

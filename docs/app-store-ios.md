@@ -93,8 +93,9 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   pinned clips, snippets and recent text, a numbers-and-punctuation pad (typed input, available without Full Access),
 >   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the
 >   shared Keychain group to a keyboard with Full Access alone; it uses them to read one sealed file the app writes. It
->   makes no network requests, reads only the last word before the cursor (to find matching clips, in memory, never
->   kept), never reads the pasteboard, and sees nothing else typed on another keyboard. Without Full Access it still works
+>   makes no network requests, reads only the text you select (to offer saving it, kept only if you do), reads the
+>   clipboard only to save a copy when you chose to (with Apple's paste control, or automatically), and sees nothing else
+>   typed on another keyboard. Without Full Access it still works
 >   (the numbers-and-punctuation pad) and explains where settings live in Pesto. Its search-page letters type only into
 >   Pesto's own search field to find a clip, never into the host app; a keyboard that typed letters into apps would see
 >   everything the person writes, which Pesto chooses not to. With Full Access on, the keyboard's **Pesto** gear chip

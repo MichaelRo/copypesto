@@ -19,6 +19,8 @@ final class KeyboardViewController: UIInputViewController {
     private var openedSet: QuickInsertSet?
     /// What the keyboard saved that Pesto has not taken yet, and the set's key it is sealed under (ADR 0104).
     private var additions = KeyboardAdditions()
+    /// The selection just saved, so its chip does not come back for the same text.
+    private var savedSelection: String?
     private var setKey: SymmetricKey?
     private var noticeTask: Task<Void, Never>?
     private var isAppearing = false
@@ -34,8 +36,6 @@ final class KeyboardViewController: UIInputViewController {
             insert: { [weak self] text in self?.textDocumentProxy.insertText(text) },
             deleteBackward: { [weak self] in self?.textDocumentProxy.deleteBackward() },
             switchKeyboard: { [weak self] in self?.advanceToNextInputMode() },
-            contextBefore: { [weak self] in self?.textDocumentProxy.documentContextBeforeInput },
-            contextAfter: { [weak self] in self?.textDocumentProxy.documentContextAfterInput },
             relayout: { [weak self] in
                 guard let self else { return }
                 self.updateHeightIfNeeded()
@@ -57,7 +57,7 @@ final class KeyboardViewController: UIInputViewController {
                 guard let self else { return }
                 HostURLOpener.open(url, from: self)
             } : nil,
-            selectedText: { [weak self] in self?.textDocumentProxy.selectedText },
+            saveSelection: { [weak self] text in self?.saveSelection(text) },
             adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) },
             documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() }
         )
@@ -126,10 +126,9 @@ final class KeyboardViewController: UIInputViewController {
         // A keyboard process can stay warm in the background: keep no opened clips in it.
         model.menu = KeyboardMenu(hasFullAccess: false) { nil }
         model.keyboardSize = .medium
-        model.word = nil
-        model.dismissedWord = nil
+        model.selection = nil
+        savedSelection = nil
         model.closeSearch()
-        model.forgetInsert()
         KeyboardThumbnails.shared.removeAll()
         openedStamp = nil
         openedSet = nil
@@ -188,7 +187,7 @@ final class KeyboardViewController: UIInputViewController {
             capture.stop()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
             model.keyboardSize = .medium
-            model.adopt(query: nil, contextBefore: nil)
+            model.selection = nil
             KeyboardThumbnails.shared.removeAll()
             openedStamp = nil
             updateHeightIfNeeded()
@@ -248,16 +247,12 @@ final class KeyboardViewController: UIInputViewController {
             model.keyboardSize = resolvedSize
         }
         updateHeightIfNeeded()
-        // Selected text (or the last word before the caret) searches the clips; nothing of it is kept (ADR 0062).
-        let before = textDocumentProxy.documentContextBeforeInput
-        let query = model.menu.state == .ready
-            ? KeyboardWord.query(
-                selected: textDocumentProxy.selectedText,
-                before: before,
-                after: textDocumentProxy.documentContextAfterInput
-            )
-            : nil
-        model.adopt(query: query, contextBefore: before)
+        // Selected text is offered to save, read from the field each time; nothing of it is kept unless saved (ADR
+        // 0105).
+        let selection = KeyboardSelection.saveable(textDocumentProxy.selectedText)
+        if selection != savedSelection { savedSelection = nil }
+        let offered = selection == savedSelection ? nil : selection
+        if model.selection != offered { model.selection = offered }
     }
 
     private func setUpCapture() {
@@ -300,6 +295,14 @@ final class KeyboardViewController: UIInputViewController {
             guard !Task.isCancelled, let self, model.captureNotice == notice else { return }
             model.captureNotice = nil
         }
+    }
+
+    /// Saved once: the chip goes until the person selects something else.
+    private func saveSelection(_ text: String) {
+        guard hasFullAccess else { return }
+        savedSelection = text
+        model.selection = nil
+        capture.save(selection: text)
     }
 
     /// Shown at once and kept in the sealed additions file, so a switch to another keyboard and back still shows it.

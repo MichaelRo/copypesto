@@ -92,22 +92,43 @@ final class KeyboardClipboardCapture {
         }
     }
 
+    /// The text the person selected in the app and chose to save (ADR 0105). It never goes through the clipboard, so
+    /// it arrives in Pesto as a share does.
+    func save(selection text: String) {
+        guard let item = InboxItem.text(text) else {
+            finished(.notSaved)
+            return
+        }
+        deposit(item, isRemote: false)
+    }
+
     private func save(_ providers: [NSItemProvider], isRemote: Bool) async {
         do {
-            guard let item = try await InboxItemReader.item(from: providers, budget: .keyboard),
-                  let inbox = SharedInbox.current else
-            {
+            guard let item = try await InboxItemReader.item(from: providers, budget: .keyboard) else {
                 finished(.notSaved)
                 return
             }
-            let file = try inbox.deposit(item.from(.clipboard(isRemote: isRemote))).lastPathComponent
+            deposit(item.from(.clipboard(isRemote: isRemote)), isRemote: isRemote)
+        } catch {
+            Self.logger.error("Reading a copy failed: \(String(describing: error), privacy: .public)")
+            finished(.notSaved)
+        }
+    }
+
+    private func deposit(_ item: InboxItem, isRemote: Bool) {
+        do {
+            guard let inbox = SharedInbox.current else {
+                finished(.notSaved)
+                return
+            }
+            let file = try inbox.deposit(item).lastPathComponent
             finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
         } catch InboxError.noKey {
             finished(.needsPesto)
         } catch InboxError.full {
             finished(.full)
         } catch {
-            Self.logger.error("Saving a copy failed: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Saving to the inbox failed: \(String(describing: error), privacy: .public)")
             finished(.notSaved)
         }
     }

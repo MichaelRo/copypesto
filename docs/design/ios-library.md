@@ -159,8 +159,8 @@ clip. **When Chosen** still sets whether an eligible clip is copied, opens in Pe
 Optional, added in iOS Settings. No letter keys. A small shelf (ADR 0062): chips like the Mac shelf's (All, Pinned,
 Snippets, then the collections chosen in Settings → AutoFill and keyboard → Collections), and the clips as small Pesto
 cards in a row that scrolls sideways, two rows on iPhone and one on iPad, each with the kind's glyph and a laptop when
-it came from another device; snippets shown as they would insert. The word typed before switching is the search: it
-leads the chips in quotes, and picking a card replaces it. A "123" pad of numbers and punctuation; Space, Return and
+it came from another device; snippets shown as they would insert. Selected text adds a *Save Selection* chip at the
+front that saves it as a clip (ADR 0105); search is the search key's page. A "123" pad of numbers and punctuation; Space, Return and
 Delete, with the globe key when iOS asks for it. A tap inserts and returns to the person's keyboard, or stays, as
 "After inserting a clip" says; a long press does the other. Without Full Access the pad and one line on Full Access;
 with no set one line on turning on Insert from Pesto; with an empty one "No text clips yet." The magnifying glass opens

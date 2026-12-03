@@ -14,7 +14,7 @@ struct MobileTestLibrary {
     /// `storeURL` opens a file-backed store, as the app does; nil keeps the history in memory.
     init(
         reveal: SecretReveal? = nil, lock: MobileHistoryLock? = nil, clock: (@MainActor () -> Date)? = nil,
-        storeURL: URL? = nil
+        storeURL: URL? = nil, defaults: UserDefaults = AppDefaults.store
     ) async throws {
         state = MobileAppState(
             secretReveal: reveal ?? SecretReveal(
@@ -25,6 +25,7 @@ struct MobileTestLibrary {
                 authenticator: StubUserAuthenticator(available: true, grants: true), grace: AuthenticationGrace(),
                 isEnabled: { false }
             ),
+            defaults: defaults,
             clock: clock ?? { .now }
         )
         state.boot(

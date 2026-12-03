@@ -99,7 +99,7 @@ rather than silently creating a new key.
   pasted elsewhere does not slip in.
 
 ## Secrets
-![A clip whose text is blurred because it is marked sensitive.](../images/sensitive-card.png)
+![Two sensitive clips showing a masked token and card number.](../images/sensitive-card.png)
 
 Credit card numbers, API keys, tokens and similar are detected and **masked** on the cards. To read one, click the eye
 on the card (or right-click it and choose *Show*): after Touch ID or your password (asked inside the shelf, and not again

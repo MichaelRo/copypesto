@@ -83,7 +83,7 @@ final class DocScreenshotTests: PestoUITestCase {
         showShelf(mode: "dark", seed: "basic")
         let maskedCard = card(containing: "4242")
         XCTAssertTrue(maskedCard.waitUntilExists(timeout: 5))
-        XCTAssertFalse((maskedCard.value as? String ?? "").contains("4242 4242 4242 4242"))
+        XCTAssertFalse(maskedCard.label.contains("4242 4242 4242 4242"))
         XCTAssertTrue(maskedCard.frame.intersects(overlay.frame))
         capture("showcase-sensitive")
     }

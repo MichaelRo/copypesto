@@ -19,6 +19,11 @@ final class KeyboardModel {
     var appearanceIsDark: Bool?
 
     var showsGlobeKey = true
+    /// A copy made while the keyboard is open waits for Apple's Paste button (ADR 0104).
+    var copyWaiting = false
+    var captureNotice: KeyboardCaptureNotice?
+    /// Copies saved while the keyboard is open, shown first until Pesto adds them to the set itself.
+    var savedCopies: [KeyboardSavedCopy] = []
     var word: String?
     var wordIsSelection = false
     /// A word the person took off with its chip, or one already replaced, so it does not search again.

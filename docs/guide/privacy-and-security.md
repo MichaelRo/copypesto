@@ -102,6 +102,10 @@ rather than silently creating a new key.
   it marks as concealed meanwhile is kept hidden as a "Credential" and removed when the allowance ends (a day at the latest; pin a clip to keep it).
 - A copy made in an excluded app is dropped even after you switch away from it, so a password copied and then
   pasted elsewhere does not slip in.
+- On iPhone and iPad, the Pesto keyboard saves a copy made while it is open only as you chose under *Save copies* in Pesto's
+  *Keyboard & AutoFill* settings, and never one marked concealed or transient. Before it reads anything, it checks only
+  that the clipboard changed and what kinds of content it holds. What it saves is encrypted for the Pesto app alone
+  and waits for Pesto to open; the keyboard cannot read your history.
 
 ## Secrets
 ![A clip whose text is blurred because it is marked sensitive.](../images/sensitive-card.png)

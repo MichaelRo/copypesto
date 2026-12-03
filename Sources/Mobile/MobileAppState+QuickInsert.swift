@@ -181,9 +181,11 @@ extension MobileAppState {
         guard let target = quickInsert, target.isEnabled() else { return }
         do {
             let options = target.options()
-            let replacement: QuickInsertSet = historyLock.holdsOutsideSurfaces
-                ? .locked(accent: options.accent, keyboardSize: options.keyboardSize)
-                : .empty(accent: options.accent, keyboardSize: options.keyboardSize)
+            // Locked or emptied, the keyboard still saves copies as the person chose; it only shows none of them.
+            let replacement = (historyLock.holdsOutsideSurfaces
+                ? QuickInsertSet.locked(accent: options.accent, keyboardSize: options.keyboardSize)
+                : .empty(accent: options.accent, keyboardSize: options.keyboardSize))
+                .withCapture(options.keyboardCapture)
             try target.file.write(replacement, with: target.keys.loadOrCreate())
         } catch {
             Self.quickInsertLogger

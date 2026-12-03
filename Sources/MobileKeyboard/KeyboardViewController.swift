@@ -3,16 +3,20 @@ import os
 import PestoCore
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Pesto's optional keyboard (ADRs 0061-0063). It types numbers and punctuation into the app, and with Full Access
 /// inserts the clips of the sealed quick-insert set that AutoFill reads too; its search page's letters type only into
-/// its own field. It never opens the store, the history key or the inbox, never reads the general pasteboard and makes
-/// no network request.
+/// its own field. It never opens the store, the history key or the inbox's private key and makes no network request.
+/// Only `KeyboardClipboardCapture` reads the general pasteboard, and only what the person chose to save (ADR 0104).
 final class KeyboardViewController: UIInputViewController {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
 
     private let model = KeyboardModel()
     private var heightConstraint: NSLayoutConstraint?
+    private let capture = KeyboardClipboardCapture()
+    private var openedSet: QuickInsertSet?
+    private var noticeTask: Task<Void, Never>?
     private var isAppearing = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
@@ -66,6 +70,7 @@ final class KeyboardViewController: UIInputViewController {
         ])
         host.didMove(toParent: self)
         inputView?.allowsSelfSizing = true
+        setUpCapture()
 
         // Without an explicit height the hosted view reports none and the keyboard collapses to nothing.
         let height = view.heightAnchor.constraint(equalToConstant: currentHeight)
@@ -109,6 +114,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         isAppearing = false
         cancelLoad()
+        capture.stop()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -122,6 +128,10 @@ final class KeyboardViewController: UIInputViewController {
         model.forgetInsert()
         KeyboardThumbnails.shared.removeAll()
         openedStamp = nil
+        openedSet = nil
+        model.savedCopies = []
+        noticeTask?.cancel()
+        model.captureNotice = nil
     }
 
     override func selectionDidChange(_ textInput: (any UITextInput)?) {
@@ -170,6 +180,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         guard hasFullAccess else {
             cancelLoad()
+            capture.stop()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
             model.keyboardSize = .medium
             model.adopt(query: nil, contextBefore: nil)
@@ -202,9 +213,11 @@ final class KeyboardViewController: UIInputViewController {
                 return
             }
             openedStamp = .some(stamp)
-            model.menu = KeyboardMenu(hasFullAccess: true) { set }
+            openedSet = set
+            showSet()
             model.isLoadingClips = false
             applyMenu()
+            capture.start(settings: set?.capture ?? .off)
         }
     }
 
@@ -237,6 +250,52 @@ final class KeyboardViewController: UIInputViewController {
             )
             : nil
         model.adopt(query: query, contextBefore: before)
+    }
+
+    private func setUpCapture() {
+        pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [
+            UTType.plainText.identifier, UTType.utf8PlainText.identifier, UTType.url.identifier,
+            UTType.image.identifier
+        ])
+        capture.offers = { [weak self] waiting in
+            guard let self, model.copyWaiting != waiting else { return }
+            model.copyWaiting = waiting
+        }
+        capture.finished = { [weak self] outcome in self?.captureFinished(outcome) }
+    }
+
+    private func showSet() {
+        let shown = openedSet?.showing(model.savedCopies)
+        model.menu = KeyboardMenu(hasFullAccess: true) { shown }
+    }
+
+    /// Apple's Paste button was tapped: iOS hands over the copy without asking.
+    override func paste(itemProviders: [NSItemProvider]) {
+        capture.save(tapped: itemProviders)
+    }
+
+    private func captureFinished(_ outcome: KeyboardClipboardCapture.Outcome) {
+        let notice: KeyboardCaptureNotice
+        switch outcome {
+        case let .saved(copy):
+            notice = .saved
+            if let copy, isAppearing, openedSet != nil {
+                model.savedCopies.append(copy)
+                showSet()
+                applyMenu()
+            }
+        case .needsPesto: notice = .needsPesto
+        case .full: notice = .full
+        case .notSaved: notice = .notSaved
+        }
+        model.captureNotice = notice
+        UIAccessibility.post(notification: .announcement, argument: notice.announcement)
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(notice == .saved ? 1.5 : 4))
+            guard !Task.isCancelled, let self, model.captureNotice == notice else { return }
+            model.captureNotice = nil
+        }
     }
 
     private nonisolated static func open(_ file: QuickInsertFile) -> QuickInsertSet? {

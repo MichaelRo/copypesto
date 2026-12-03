@@ -18,13 +18,16 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
     public let expiresAt: Date?
     /// Each listed app's icon once, by bundle ID (ADR 0074): a PNG of at most `SourceAppIcons.maxIconBytes`.
     public let appIcons: [String: Data]
+    /// What the keyboard does with a copy made while it is open (ADR 0104); off in a set written before it.
+    public let capture: KeyboardCaptureSettings
 
     public init(
         createdAt: Date, entries: [QuickInsertEntry], collections: [QuickInsertCollection] = [],
         returnsAfterInsert: Bool = true, accent: WidgetSnapshot.Theme = .brand,
         keyboardSize: KeyboardSize = .medium,
         keyboardEnabled: Bool = true, autoFillEnabled: Bool = true,
-        isLocked: Bool = false, expiresAt: Date? = nil, appIcons: [String: Data] = [:]
+        isLocked: Bool = false, expiresAt: Date? = nil, appIcons: [String: Data] = [:],
+        capture: KeyboardCaptureSettings = .off
     ) {
         self.createdAt = createdAt
         self.entries = entries
@@ -37,6 +40,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         self.isLocked = isLocked
         self.expiresAt = expiresAt
         self.appIcons = appIcons
+        self.capture = capture
     }
 
     public init(from decoder: any Decoder) throws {
@@ -52,6 +56,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         isLocked = try container.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
         expiresAt = try container.decodeIfPresent(Date.self, forKey: .expiresAt)
         appIcons = try container.decodeIfPresent([String: Data].self, forKey: .appIcons) ?? [:]
+        capture = try container.decodeIfPresent(KeyboardCaptureSettings.self, forKey: .capture) ?? .off
     }
 
     public func withExpiresAt(_ expiresAt: Date?) -> QuickInsertSet {
@@ -59,7 +64,16 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
             createdAt: createdAt, entries: entries, collections: collections,
             returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
             keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
-            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons
+            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture
+        )
+    }
+
+    public func withCapture(_ capture: KeyboardCaptureSettings) -> QuickInsertSet {
+        QuickInsertSet(
+            createdAt: createdAt, entries: entries, collections: collections,
+            returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
+            keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
+            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture
         )
     }
 
@@ -77,7 +91,8 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
                     .map(\.sourceBundleID),
                 maxApps: QuickInsertPolicy.maxAppIcons,
                 maxBytes: QuickInsertPolicy.maxAppIconBytes, icon: icon
-            )
+            ),
+            capture: capture
         )
     }
 

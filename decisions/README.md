@@ -112,6 +112,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0101](0101-the-menu-bar-jar-is-hinted-for-18-pt-and-lifts-its-lid-on-a-capture.md) | The menu bar icon is the jar with its p, hand-hinted from the master for 18 pt and shown at 18 pt; the lid lifts when a clip is stored, once per 400 ms, never under Reduce Motion, a lock, hidden contents, paused capture or an open menu |
 | [0102](0102-dark-has-a-ground-per-theme-and-an-opaque-card.md) | In dark each theme has its own ground and a card on the solid shelf is opaque, its ground lifted one step; the dark foot glow is 15 percent with yellow and olive hues muted; amends 0013 and 0068 |
 | [0103](0103-the-mark-dot-steps-aside-where-tab-and-tint-show.md) | A marked card's dot steps aside where its tab and tint both show, and always shows under Differentiate Without Color; amends 0095 |
+| [0104](0104-the-keyboard-saves-copies-made-while-it-is-open.md) | The keyboard saves copies made while it is open, with Apple's Paste button or automatically, into the sealed inbox; amends 0061 and 0047 |
 
 ## Template
 

@@ -21,7 +21,11 @@ struct QuickInsertTarget {
             accent: MobileAppState.widgetTheme(),
             keyboardEnabled: AppDefaults.store.value(for: Setting.keyboardEnabled),
             autoFillEnabled: AppDefaults.store.value(for: Setting.autoFillEnabled),
-            rememberFillIns: AppDefaults.store.value(for: Setting.rememberFillIns)
+            rememberFillIns: AppDefaults.store.value(for: Setting.rememberFillIns),
+            capture: KeyboardCaptureSettings(
+                mode: KeyboardCaptureMode(stored: AppDefaults.store.value(for: Setting.keyboardCapture)),
+                keepsRemoteCopies: AppDefaults.store.value(for: Setting.keepsRemoteCopies)
+            )
         )
     }
 

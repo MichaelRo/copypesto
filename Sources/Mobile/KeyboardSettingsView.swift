@@ -14,6 +14,8 @@ struct KeyboardSettingsView: View {
     @AppStorage(Setting.hiddenMobileCollections) private var hiddenCollections: String
     @AppStorage(Setting.keyboardReturnsAfterInsert) private var keyboardReturns: Bool
     @AppStorage(Setting.keyboardSize) private var keyboardSize: String
+    @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
+    @AppStorage(Setting.keepsRemoteCopies) private var keepsRemoteCopies: Bool
     @State private var showsSetupGuide = false
     @State private var isAutoFillEnabled = false
     @State private var isKeyboardAdded = false
@@ -117,6 +119,8 @@ struct KeyboardSettingsView: View {
                 }
                 .onChange(of: keyboardReturns) { appState.writeQuickInsert() }
             }
+
+            captureSection
         }
         .tint(accent)
         .sheet(isPresented: $showsSetupGuide) {
@@ -136,6 +140,49 @@ struct KeyboardSettingsView: View {
             if phase == .active {
                 appState.reconcileKeyboardSize()
                 Task { await refreshStatus() }
+            }
+        }
+    }
+
+    private var captureMode: KeyboardCaptureMode {
+        KeyboardCaptureMode(stored: keyboardCapture)
+    }
+
+    /// Copies made while the keyboard is open (ADR 0104): never a password or anything an app marks private.
+    private var captureSection: some View {
+        Section {
+            Picker("Save copies", selection: $keyboardCapture) {
+                ForEach(KeyboardCaptureMode.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode.rawValue)
+                }
+            }
+            .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
+            if captureMode != .off {
+                Toggle("Include copies from other devices", isOn: $keepsRemoteCopies)
+                    .onChange(of: keepsRemoteCopies) { appState.writeQuickInsert() }
+            }
+            if captureMode == .automatic {
+                Button("Open iOS Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
+        } header: {
+            Text("Copies made while the keyboard is open")
+        } footer: {
+            switch captureMode {
+            case .off:
+                Text("Pesto saves what you copy when you open it.")
+            case .button:
+                Text(
+                    "After you copy something, the keyboard shows a Paste button that saves the copy to Pesto. " +
+                        "Passwords and anything an app marks private are never saved."
+                )
+            case .automatic:
+                Text(
+                    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; " +
+                        "otherwise the keyboard shows a Paste button. Passwords and anything an app marks private " +
+                        "are never saved."
+                )
             }
         }
     }

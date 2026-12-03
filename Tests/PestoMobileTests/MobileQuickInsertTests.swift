@@ -270,15 +270,16 @@ struct MobileQuickInsertTests {
         #expect(try fixture.read().keyboardSize == .large)
     }
 
-    @Test("Clear History keeps the user's accent and keyboardSize in the empty QuickInsertSet")
+    @Test("Clear History keeps the user's accent, keyboardSize and keyboard capture in the empty QuickInsertSet")
     func whenCleared_thenQuickInsertRetainsThemeAndSize() async throws {
         let library = try await MobileTestLibrary()
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         var target = fixture.target
         let theme = WidgetSnapshot.Theme.resolve(accent: "blue", theme: "parmesan", darkTheme: "")
+        let capture = KeyboardCaptureSettings(mode: .automatic, keepsRemoteCopies: true)
         target.options = {
-            QuickInsertSelection.Options(keyboardSize: .large, accent: theme)
+            QuickInsertSelection.Options(keyboardSize: .large, accent: theme, capture: capture)
         }
         library.state.quickInsert = target
         try await library.add("Clear me")
@@ -290,6 +291,29 @@ struct MobileQuickInsertTests {
         #expect(cleared.entries.isEmpty)
         #expect(cleared.keyboardSize == .large)
         #expect(cleared.accent == theme)
+        #expect(cleared.capture == capture)
+    }
+
+    @Test("the keyboard's capture setting is written into the set, and only while the keyboard is on")
+    func whenCaptureIsChosen_thenTheSetCarriesIt() async throws {
+        let library = try await MobileTestLibrary()
+        let fixture = try fixture(on: true)
+        defer { try? FileManager.default.removeItem(at: fixture.file.root) }
+        let capture = KeyboardCaptureSettings(mode: .button, keepsRemoteCopies: false)
+        var keyboardOn = true
+        var target = fixture.target
+        target.options = {
+            QuickInsertSelection.Options(returnsAfterInsert: true, keyboardEnabled: keyboardOn, capture: capture)
+        }
+        library.state.quickInsert = target
+        try await library.add("lunch at noon")
+
+        library.state.writeQuickInsert()
+        #expect(try fixture.read().capture == capture)
+
+        keyboardOn = false
+        library.state.writeQuickInsert()
+        #expect(try fixture.read().capture == .off)
     }
 
     @Test("default QuickInsert options read all non-hidden collections and skip hidden ones")

@@ -192,6 +192,29 @@ struct MobileHistoryLockTests {
         return Surfaces(quick: quick, widget: widget)
     }
 
+    @Test("locked, the set shows no clip but still tells the keyboard to save copies as the person chose")
+    func whenLockOn_thenTheLockedSetKeepsCapture() async throws {
+        let setting = LockSetting(false)
+        let library = try await library(setting)
+        let root = try temporaryFolder("lock-capture")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let capture = KeyboardCaptureSettings(mode: .automatic, keepsRemoteCopies: false)
+        var quick = QuickInsertTarget(
+            file: QuickInsertFile(root: root), keys: QuickInsertKeyStore(secrets: MemorySecrets()), isEnabled: { true }
+        )
+        quick.options = { QuickInsertSelection.Options(returnsAfterInsert: true, capture: capture) }
+        library.state.quickInsert = quick
+        try await library.add("a pinned address")
+
+        setting.isOn = true
+        library.state.historyLockSettingChanged()
+
+        let set = try quick.file.read(with: #require(try quick.keys.key()))
+        #expect(set.isLocked)
+        #expect(set.entries.isEmpty)
+        #expect(set.capture == capture)
+    }
+
     @Test("with the lock on, the widget says Locked and the AutoFill set is empty, from the moment it is on")
     func whenLockOn_thenOutsideSurfacesHoldNothing() async throws {
         let setting = LockSetting(false)

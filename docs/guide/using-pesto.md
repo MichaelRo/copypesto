@@ -195,3 +195,11 @@ last hour, today, or everything except pinned clips; each asks you to confirm), 
 
 In the iPhone and iPad keyboard, **System** matches Apple's native keyboard height (two rows of cards on upright iPhone) so switching keyboards does not shift the app.
 The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
+
+With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and choose *Save copies*:
+
+- **Paste Button** (the default): after you copy something, Apple's **Paste** button appears at the top of the keyboard. Tap it to save the copy to Pesto. iOS doesn't ask for permission, because you tapped it.
+- **Automatically**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the Paste button appears instead.
+- **Off**: Pesto saves what you copied when you next open it.
+
+A saved text appears first in the keyboard's All row until the keyboard closes. Pictures and links are saved too. Everything the keyboard saves reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved. Copies from your other devices are saved only with *Include copies from other devices* on.

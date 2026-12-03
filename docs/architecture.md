@@ -130,7 +130,7 @@ Pesto separates its per-device history encryption key from extension and sync ke
 - **Sealed memory Undo**: `UndoHistory` keeps at most 20 actions / 16 MB of sealed snapshots in memory only (never credentials, expiring clips, or >4 MB clips), cleared on lock, wipe, or quit (ADR 0008).
 - **App-group & Keychain isolation**:
   - `PestoShare` holds only the App Group entitlement (`group.net.copypesto.pesto`) and zero Keychain groups. It seals shared clips using the app's published X25519 public key (`inbox-key.pestokey`) via HPKE (`Curve25519_SHA256_ChachaPoly`) into `inbox/*.pestoinbox` (`InboxEnvelope`). Only `PestoMobile` holds `inboxKey` (`AppIdentity.inboxKeyAccount`) and drains them via `InboxDrain` into `StorageService.ingest`.
-  - `PestoAutoFill` and `PestoKeyboard` share only the `quick-insert` Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert`) and read `quick-insert.pestoquick` (`SealedFileFormat.quickInsert`, max 256 KB set / 2 MB file, AES-256-GCM with `header + purpose` AAD). Secrets, credentials, pending, flagged, and expiring clips are excluded; `PestoKeyboard` reads it only with Full Access and never reads `UIPasteboard` (ADRs 0061–0063).
+  - `PestoAutoFill` and `PestoKeyboard` share only the `quick-insert` Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert`) and read `quick-insert.pestoquick` (`SealedFileFormat.quickInsert`, max 256 KB set / 2 MB file, AES-256-GCM with `header + purpose` AAD). Secrets, credentials, pending, flagged, and expiring clips are excluded; `PestoKeyboard` reads it only with Full Access, and reads `UIPasteboard` only in `KeyboardClipboardCapture`, to save a copy made while it is open into the sealed inbox when the person chose to (ADRs 0061–0063, 0104).
   - `PestoWidget` (iOS) and signed `PestoControls` (macOS with `SYNC_PROFILE` + `WIDGET_PROFILE`, ADR 0059) share only the `widget` Keychain group (`net.copypesto.pesto.widget`) and read `widget-snapshot.pestowidget` (`SealedFileFormat.widgetSnapshot`, max 1.5 MB, AES-256-GCM). Locked/hidden states replace clips with placeholder snapshots (`WidgetSnapshotGate`).
 
 ```mermaid
@@ -157,7 +157,7 @@ flowchart LR
     subgraph Extensions["Sandboxed Extensions (No Store, No Network, No History Key)"]
         Share["PestoShare<br/>App Group only, zero Keychain groups"]
         AutoFill["PestoAutoFill<br/>quick-insert Keychain group only"]
-        Keyboard["PestoKeyboard<br/>quick-insert group, no UIPasteboard"]
+        Keyboard["PestoKeyboard<br/>quick-insert group, saves copies to the inbox"]
         Widget["PestoWidget / signed PestoControls<br/>widget Keychain group only"]
     end
 

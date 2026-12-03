@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+import os
+import PestoCore
+import UIKit
+
+/// The keyboard's one reader of the clipboard (ADR 0104). While the keyboard is open with Full Access it looks at the
+/// change count and the types of a new copy, which iOS gives without asking, and lets `KeyboardCapture` decide:
+/// offer Apple's Paste button, save at once (only when the person chose Automatically), or leave it alone. What it
+/// saves is sealed into the app's inbox, as the share sheet's items are; it never opens the store or the history key.
+@MainActor
+final class KeyboardClipboardCapture {
+    enum Outcome: Equatable {
+        case saved(KeyboardSavedCopy?)
+        /// Pesto has not opened on this device yet, so there is no inbox key to seal to.
+        case needsPesto
+        case full
+        case notSaved
+    }
+
+    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "KeyboardCapture")
+    private var timer: Timer?
+    private var handledChange = 0
+    private var settings = KeyboardCaptureSettings.off
+    /// Whether the copy the Paste button stands for came from another device; its providers may not say so.
+    private var offeredIsRemote = false
+    /// Whether a copy is waiting for the Paste button.
+    var offers: (Bool) -> Void = { _ in }
+    var finished: (Outcome) -> Void = { _ in }
+
+    /// A copy made before the keyboard opened is not this keyboard's to save: Pesto offers it when it opens. Starting
+    /// again with the same settings keeps the running watch and what it has handled.
+    func start(settings: KeyboardCaptureSettings) {
+        if timer != nil, settings == self.settings { return }
+        self.settings = settings
+        handledChange = AppPasteboard.general.changeCount
+        timer?.invalidate()
+        timer = nil
+        offers(false)
+        guard settings.mode != .off else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        offers(false)
+    }
+
+    /// What the Paste button handed over, after the person tapped it.
+    func save(tapped providers: [NSItemProvider]) {
+        offers(false)
+        let types = providers.flatMap(\.registeredTypeIdentifiers)
+        let isRemote = offeredIsRemote || KeyboardCapture.isFromAnotherDevice(types: types)
+        guard KeyboardCapture.keeps(types: types, keepsRemoteCopies: settings.keepsRemoteCopies),
+              settings.keepsRemoteCopies || !isRemote else
+        {
+            finished(.notSaved)
+            return
+        }
+        Task { await save(providers, isRemote: isRemote) }
+    }
+
+    private func poll() {
+        let board = AppPasteboard.general
+        let count = board.changeCount
+        guard count != handledChange else { return }
+        let types = board.types
+        let action = KeyboardCapture.decide(
+            settings: settings, types: types, changeCount: count, handledChangeCount: handledChange
+        )
+        handledChange = count
+        let isRemote = KeyboardCapture.isFromAnotherDevice(types: types)
+        switch action {
+        case .nothing:
+            offers(false)
+        case .offer:
+            offeredIsRemote = isRemote
+            offers(true)
+        case .save:
+            offers(false)
+            let providers = board.itemProviders
+            // Denied at iOS's prompt, the read gives nothing: the Paste button still works without asking.
+            guard !providers.isEmpty else {
+                offeredIsRemote = isRemote
+                offers(true)
+                return
+            }
+            Task { await save(providers, isRemote: isRemote) }
+        }
+    }
+
+    private func save(_ providers: [NSItemProvider], isRemote: Bool) async {
+        do {
+            guard let item = try await InboxItemReader.item(from: providers, budget: .keyboard),
+                  let inbox = SharedInbox.current else
+            {
+                finished(.notSaved)
+                return
+            }
+            try inbox.deposit(item.from(.clipboard(isRemote: isRemote)))
+            finished(.saved(item.text.map { KeyboardSavedCopy(text: $0, isRemote: isRemote, date: item.createdAt) }))
+        } catch InboxError.noKey {
+            finished(.needsPesto)
+        } catch InboxError.full {
+            finished(.full)
+        } catch {
+            Self.logger.error("Saving a copy failed: \(String(describing: error), privacy: .public)")
+            finished(.notSaved)
+        }
+    }
+}

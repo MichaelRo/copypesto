@@ -107,9 +107,11 @@ struct KeyboardRenderingTests {
     /// Hosted in a real window of the app's scene: `ImageRenderer` draws the scroll views, the segmented filter and
     /// the Globe key as placeholders, because they are UIKit underneath.
     private func render(
-        _ menu: KeyboardMenu, width: CGFloat, regular: Bool, dark: Bool, word: String? = nil, search: String? = nil
+        _ menu: KeyboardMenu, width: CGFloat, regular: Bool, dark: Bool, word: String? = nil, search: String? = nil,
+        configure: (KeyboardModel) -> Void = { _ in }, inspect: (UIView) -> Void = { _ in }
     ) async throws
-    -> UIImage {
+        -> UIImage
+    {
         let scene = try #require(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
             "the hosted test runs inside the app, which has a window scene"
@@ -121,6 +123,7 @@ struct KeyboardRenderingTests {
             model.openSearch()
             model.typeInSearch(search)
         }
+        configure(model)
         let keys = KeyboardKeys(
             insert: { _ in }, deleteBackward: {}, switchKeyboard: {}, contextBefore: { nil }, contextAfter: { nil },
             relayout: {}
@@ -146,6 +149,7 @@ struct KeyboardRenderingTests {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
         }
+        inspect(window)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
@@ -196,6 +200,34 @@ struct KeyboardRenderingTests {
                 )
             }
         }
+    }
+
+    private func pasteControls(in view: UIView) -> Int {
+        (view is UIPasteControl ? 1 : 0) + view.subviews.reduce(0) { $0 + pasteControls(in: $1) }
+    }
+
+    @Test("Apple's Paste button shows in the chip row only while a copy waits, and a notice takes its place")
+    func whenACopyWaits_thenThePasteButtonShows() async throws {
+        let menu = Self.menus[3].1
+        var counts: [String: Int] = [:]
+        var pictures: [String: Data] = [:]
+        let states: [(String, (KeyboardModel) -> Void)] = [
+            ("idle", { _ in }),
+            ("waiting", { $0.copyWaiting = true }),
+            ("saved", { $0.copyWaiting = true
+                $0.captureNotice = .saved
+            })
+        ]
+        for (name, configure) in states {
+            let image = try await render(
+                menu, width: 402, regular: false, dark: true, configure: configure,
+                inspect: { counts[name] = pasteControls(in: $0) }
+            )
+            pictures[name] = try RenderedImage.pixels(image)
+            RenderedImage.saveForReview(image, to: Self.output.appendingPathComponent("capture-\(name).png"))
+        }
+        #expect(counts == ["idle": 0, "waiting": 1, "saved": 0])
+        #expect(pictures["saved"] != pictures["idle"])
     }
 
     @Test("the clips replace the note once the set is ready")

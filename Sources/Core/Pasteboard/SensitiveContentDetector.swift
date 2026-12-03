@@ -145,8 +145,43 @@ public enum SensitiveContentDetector {
         for line in text.split(whereSeparator: \.isNewline) {
             if let found = detect(in: String(line)) { return found }
         }
-        for word in text.split(whereSeparator: \.isWhitespace) where word.count >= 8 {
+        let tokens = text.split(whereSeparator: \.isWhitespace)
+        for word in tokens where word.count >= 8 {
             if let found = detect(in: String(word)) { return found }
+        }
+        return splitCardMatch(in: tokens)
+    }
+
+    /// How a card number is grouped when printed: 4-4-4-4, an American Express 4-6-5, a 14-digit 4-6-4 and a 19-digit
+    /// 4-4-4-4-3.
+    private static let cardGroupings = [[4, 4, 4, 4], [4, 6, 4], [4, 6, 5], [4, 4, 4, 4, 3]]
+
+    /// A card whose groups text recognition put on separate lines (or two to a line), which no one-line pattern joins.
+    /// Only runs of consecutive all-digit tokens in a printed grouping count, a token with a letter ends a run, and the
+    /// digits still have to pass Luhn and start like an issuer's number, so a column of years is not a card (ADR 0091).
+    private static func splitCardMatch(in tokens: [Substring]) -> Result? {
+        var run: [Substring] = []
+        for token in tokens {
+            if token.utf8.count <= 6, token.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) {
+                run.append(token)
+            } else {
+                if let found = cardInRun(run) { return found }
+                run.removeAll(keepingCapacity: true)
+            }
+        }
+        return cardInRun(run)
+    }
+
+    private static func cardInRun(_ run: [Substring]) -> Result? {
+        guard run.count >= 3 else { return nil }
+        for start in run.indices {
+            for grouping in cardGroupings where start + grouping.count <= run.count {
+                let window = run[start..<(start + grouping.count)]
+                guard zip(window, grouping).allSatisfy({ $0.utf8.count == $1 }) else { continue }
+                let digits = window.joined()
+                guard luhnValid(digits), hasIssuerPrefix(digits) else { continue }
+                return Result(category: .creditCard, maskedPreview: "•••• •••• •••• \(digits.suffix(4))")
+            }
         }
         return nil
     }

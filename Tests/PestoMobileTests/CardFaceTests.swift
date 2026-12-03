@@ -32,6 +32,12 @@ struct CardFaceTests {
         #expect(face(.text, "•••• 4242", secret: true) == .shownSecret)
     }
 
+    @Test("a secret picture after Show is its own face, drawn from the stored picture")
+    func whenASecretPictureIsShown_thenItKeepsTheSecretPictureFace() {
+        #expect(face(.image, aspect: 1, secret: true) == .shownSecretPicture)
+        #expect(face(.image, aspect: 1, concealed: true, secret: true) == .covered(isSecret: true))
+    }
+
     @Test("a picture fills the card only near the card's shape (ADR 0041)", arguments: [0.8, 1.0, 1.11, 1.35])
     func whenPictureIsNearTheCardsShape_thenItFills(aspect: Double) {
         #expect(face(.image, aspect: aspect) == .picture(.fill, isAnimated: false))

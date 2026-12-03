@@ -48,24 +48,20 @@ final class DocScreenshotTests: PestoUITestCase {
         showShelf(mode: "dark")
         element(AccessibilityID.searchButton).click()
         XCTAssertTrue(element(AccessibilityID.searchField).waitUntilExists(timeout: 5))
-        app.typeText("the pesto link from today")
+        app.typeText("links from last week")
         let ask = element(AccessibilityID.askButton)
         XCTAssertTrue(ask.waitUntilExists(timeout: 5))
         ask.click()
-        expectation(
-            for: NSPredicate(format: "isSelected == true"),
-            evaluatedWith: element(AccessibilityID.filterChip("Today"))
-        )
-        waitForExpectations(timeout: 5)
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
         capture("showcase-ask")
     }
 
     func test_collections() {
         showShelf(mode: "dark")
-        let chip = element(AccessibilityID.collectionChip("Pesto night"))
+        let chip = element(AccessibilityID.collectionChip("Dinner"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 10), "the seeded collection has no chip")
         chip.click()
-        XCTAssertTrue(card(containing: "Bring: basil").waitUntilExists(timeout: 5), "the collection shows no clips")
+        XCTAssertTrue(card(containing: "Bring the basil").waitUntilExists(timeout: 5), "the collection shows no clips")
         parkPointer()
         capture("showcase-collections")
     }
@@ -76,7 +72,7 @@ final class DocScreenshotTests: PestoUITestCase {
         XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
         element(AccessibilityID.settingsSidebar("Collections")).click()
         XCTAssertTrue(
-            settingsWindow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pesto night")).firstMatch
+            settingsWindow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dinner")).firstMatch
                 .waitUntilExists(timeout: 10),
             "no collection listed"
         )

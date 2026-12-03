@@ -172,8 +172,21 @@ upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots v
 	node scripts/upload-app-store-screenshots.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
 .PHONY: upload-app-store-metadata
-upload-app-store-metadata: ## [Release] Upload App Store listing metadata, 13 localizations, age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)
+upload-app-store-metadata: ## [Release] Upload App Store listing metadata (en-US; ASC_LOCALES widens it), age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-metadata.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
+.PHONY: remove-app-store-locales
+remove-app-store-locales: ## [Release] List the App Store localizations outside ASC_LOCALES (default en-US); deletes them only with CONFIRM=1 (needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH)
+	node scripts/upload-app-store-metadata.mjs --remove-other-locales $(if $(filter 1 true,$(CONFIRM)),,--dry-run)
+
+.PHONY: park-locales
+park-locales: ## [Maintenance] Move non-English translations out of the String Catalogs (ADR 0096); RESTORE=1 merges them back
+	python3 scripts/park-locales.py $(if $(filter 1 true,$(RESTORE)),--restore,)
+
+.PHONY: test-scripts
+test-scripts: ## [Test] Run the script tests (park-locales, App Store locale filter)
+	python3 -m unittest scripts/test_park_locales.py
+	node --test scripts/app-store-locales.test.mjs
 
 .PHONY: teaser-frames
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first

@@ -113,6 +113,16 @@ struct RecognizedTextIngestTests {
         #expect(!RecognizedText.isOffered(for: item, store: store))
     }
 
+    @Test("a card whose groups sit on separate lines masks the picture and keeps no file (ADR 0091)")
+    func whenPictureTextHoldsSplitCard_thenClipIsCreditCardAndKeepsNoRecognizedTextFile() async throws {
+        let (_, item) = try await read(words(300) + "\nVISA\n4242\n4242\n4242\n4242\nJ SMITH\n" + words(50))
+
+        #expect(item.sensitivityRaw == SensitivityCategory.creditCard.rawValue)
+        #expect(item.sensitivityMaskedPreview?.hasSuffix("4242") == true)
+        #expect(!store.exists(for: item.id))
+        #expect(!RecognizedText.isOffered(for: item, store: store))
+    }
+
     @Test("a key beyond 50 KB into a long text is found too")
     func whenSecretIsFarIntoText_thenMasked() async throws {
         let key = "sk-ant-api03-EXAMPLEEXAMPLEEXAMPLEEXAMPLE1234567890abcdef"

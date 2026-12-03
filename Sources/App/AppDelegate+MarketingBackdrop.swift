@@ -38,12 +38,13 @@ extension AppDelegate {
 
     /// The marketing seed's two collections and its snippet, imported pinned like the first-run samples, with the
     /// snippet given the first pinned-clip shortcut so the screenshots show it.
-    func seedMarketingCollections() async {
+    func seedLegacyMarketingCollections() async {
         guard let container = appState.historyContainer else { return }
-        _ = try? await PasteMigrator(modelContainer: container).migrate(records: MarketingSeed.collectionRecords())
+        _ = try? await PasteMigrator(modelContainer: container)
+            .migrate(records: LegacyMarketingSeed.collectionRecords())
         let context = ModelContext(container)
         for board in (try? context.fetch(FetchDescriptor<Pinboard>())) ?? [] {
-            guard let style = MarketingSeed.collectionStyles[board.name] else { continue }
+            guard let style = LegacyMarketingSeed.collectionStyles[board.name] else { continue }
             board.symbolName = style.symbol
             board.colorHex = style.colorHex
         }

@@ -9,7 +9,7 @@ public enum SeedProfile: String, Equatable, Sendable {
     case files
     /// Pesto-themed sample clips for the README, docs and website screenshots.
     case showcase
-    /// The website screenshots: Apple-app sources only, two collections and a snippet (`MarketingSeed`).
+    /// Marketing stills and App Store captures.
     case marketing
     /// The demo video's clips, collection, snippets and shortcuts (`LunchRushSeed`).
     case lunchRush
@@ -31,6 +31,9 @@ public enum SeedProfile: String, Equatable, Sendable {
     case imported
     /// Three text clips, one of them pasted often enough for a shortcut offer (`SeedFixtures.suggestionClipID`).
     case suggestion
+    /// A text clip and a photo of a bank card whose number is printed in two lines of two groups, read by the real text
+    /// recognizer, so it becomes a hidden credit card (ADR 0091; `SeedFixtures`).
+    case secretPicture
 }
 
 public enum AccessibilityStub: String, Equatable, Sendable {

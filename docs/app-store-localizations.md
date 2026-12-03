@@ -1,5 +1,7 @@
 # App Store Metadata Localizations (iPhone and iPad)
 
+> **Parked (ADR 0096).** Pesto ships in English only, so `scripts/upload-app-store-metadata.mjs` uploads only the locales in `ASC_LOCALES` (default `en-US`). This copy is kept for when a language comes back: have a native speaker review it first, then add the code to `ASC_LOCALES`.
+
 Localized App Store Connect listing copy for [app-store-ios.md](app-store-ios.md), native-transcreated in Pesto's calm, direct voice and respecting App Store Connect character limits (Name 30, Subtitle 30, Promotional text 170, Keywords 100).
 
 ---

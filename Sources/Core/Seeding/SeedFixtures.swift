@@ -64,6 +64,7 @@ public enum SeedFixtures {
         case .remote: remoteCaptures()
         case .latency: LatencySeed.captures()
         case .suggestion: suggestionCaptures()
+        case .secretPicture: secretPictureCaptures()
         }
         return captures.enumerated().map { index, capture in
             let age = age(ofCapture: index, of: captures.count, in: profile)
@@ -90,7 +91,7 @@ public enum SeedFixtures {
         #if DEBUG
         if profile == .lunchRush { return LunchRushSeed.captures() }
         #endif
-        return MarketingSeed.captures()
+        return LegacyMarketingSeed.captures()
     }
 
     private static func age(ofCapture index: Int, of count: Int, in profile: SeedProfile) -> Double {
@@ -258,6 +259,30 @@ public enum SeedFixtures {
             textCapture("Toast the pine nuts 3 min, not 4.", app: "com.apple.Notes"),
             animatedFileCapture(gif),
             textCapture("https://example.com/gifs/pesto-link-dance", app: "com.google.Chrome")
+        ]
+    }
+
+    private static func secretPictureCaptures() -> [PasteboardCapture] {
+        let side = CGSize(width: 720, height: 480)
+        let image = NSImage(size: side, flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedSystemFont(ofSize: 72, weight: .semibold), .foregroundColor: NSColor.black
+            ]
+            for (row, line) in ["4242 4242", "4242 4242"].enumerated() {
+                line.draw(at: CGPoint(x: 48, y: 300 - CGFloat(row) * 150), withAttributes: attributes)
+            }
+            return true
+        }
+        let png = NSBitmapImageRep(data: image.tiffRepresentation ?? Data())?
+            .representation(using: .png, properties: [:]) ?? Data()
+        return [
+            textCapture("Team lunch is at 12:30 on Thursday, booked under Alex.", app: "com.apple.iChat"),
+            PasteboardCapture(
+                typeIdentifier: "public.png", payload: png, frontmostBundleID: "com.apple.Preview",
+                contentHash: hash(of: png)
+            )
         ]
     }
 

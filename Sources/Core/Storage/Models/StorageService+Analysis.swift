@@ -112,8 +112,9 @@ extension StorageService {
 
     /// A UI-test launch skips text recognition (it is slow and judges nothing), except for the film's seed, whose
     /// boarding pass must be findable by the words inside it, and a launch that asks (`readsPictureText`).
-    nonisolated static func readsImages(in configuration: RuntimeConfiguration) -> Bool {
-        configuration.mode != .uiTest || configuration.seed == .lunchRush || configuration.readsPictureText
+    public nonisolated static func readsImages(in configuration: RuntimeConfiguration) -> Bool {
+        configuration.mode != .uiTest || configuration.seed == .lunchRush || configuration.seed == .secretPicture
+            || configuration.readsPictureText
     }
 
     func input(
@@ -200,13 +201,13 @@ extension StorageService {
         untrackBackgroundTask(id, for: itemID)
     }
 
-    /// Uncovers an image as soon as its NSFW check finishes so OCR and hashing do not keep the card covered.
+    /// Stores the screener's flag as soon as it answers, so a flagged picture is blurred while its text is read. The
+    /// picture stays pending: its verdict also holds the secret scan, which `finishAnalysis` ends (ADR 0091).
     func finishNSFWCheck(of itemID: UUID, isNSFW: Bool) {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first, item.analysisPending else { return }
         item.isNSFW = isNSFW
-        item.analysisPending = false
         try? saveOrRollback()
     }
 

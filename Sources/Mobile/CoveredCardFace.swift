@@ -31,9 +31,16 @@ struct CoveredCardFace: View {
     private var secretBody: some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
-            Text(item.gridPreview)
-                .font(.callout.monospaced())
-                .lineLimit(3)
+            VStack(alignment: .leading, spacing: 2) {
+                if item.type == .image {
+                    Label("Picture", systemImage: "photo")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                Text(item.gridPreview)
+                    .font(.callout.monospaced())
+                    .lineLimit(3)
+            }
             Spacer(minLength: 4)
             if appState.secretReveal.canAuthenticate {
                 Button("Show", systemImage: "eye") { show() }

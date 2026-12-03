@@ -34,7 +34,7 @@ struct ClipSummary: Equatable {
             : (item.knownSourceAppName ?? origin.deviceName)
         if covered {
             let masked = item.sensitivityRaw != nil && !coveredForPrivacy
-            let title = masked ? item.gridPreview : coveredTitle(for: type, item: item)
+            let title = masked ? maskedTitle(item) : coveredTitle(for: type, item: item)
             return ClipSummary(
                 title: title, detail: masked ? item.sensitivity?.badgeLabel : nil,
                 source: coveredForPrivacy ? nil : source,
@@ -79,6 +79,13 @@ struct ClipSummary: Equatable {
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false
             )
         }
+    }
+
+    /// A secret's mask, and for a picture its kind and what it holds, since a picture has no text to mask (ADR 0091).
+    private static func maskedTitle(_ item: ClipboardItem) -> String {
+        guard item.type == .image else { return item.gridPreview }
+        let kind = coveredTitle(for: .image, item: item)
+        return item.sensitivity.map { "\(kind), \($0.badgeLabel)" } ?? kind
     }
 
     private static func coveredTitle(for type: ClipboardType, item: ClipboardItem) -> String {

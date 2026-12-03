@@ -120,7 +120,7 @@ struct QuickInsertCardFace: View {
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 PlainTextBody(text: displayBody, isCode: true, metrics: metrics, hasTitle: title != nil)
             }
-        case .text, .covered, .shownSecret, .linkPicture, .file:
+        case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 PlainTextBody(text: displayBody, isCode: false, metrics: metrics, hasTitle: title != nil)
             }

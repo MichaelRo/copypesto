@@ -279,6 +279,7 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 **Privacy**
 - Copy from 1Password or Apple Passwords (spot-check live apps after OS/app updates; `ExclusionRulesTests` and `BundleIDDriftTests` cover the bundle IDs). Pass: it is not captured.
 - Real Touch ID hardware prompt & password fallback (`ShelfAuthenticationTests` and `BiometricLockOverlayUITests` cover the grace timer and UI-test flow; spot-check real Touch ID sensor once per release). Pass: Touch ID unlocks, password fallback works, and the grace window is shared across protected actions.
+- A photo of a real card (iPhone camera, AirDropped) and a screenshot of a card number, both copied (ADR 0091; `SplitCardDetectionTests` and `RecognizedTextIngestTests` cover the scan, `SecretPictureUITests` the cover with a drawn card). Pass: both are covered before any thumbnail appears (lock, "Picture" label, dots and a Card badge, with the content filter on and set to Show), Show asks for Touch ID and then draws the picture, Hide covers it again, and a paste still writes the picture.
 - Live Google Meet screen share in Chrome (whole screen and single window, `ScreenShareDetector` logic is unit-tested). Pass: cards cover within 3 s when sharing starts.
 
 **Look and feel**

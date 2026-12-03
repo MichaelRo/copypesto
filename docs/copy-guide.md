@@ -64,6 +64,6 @@ spelling. Search keywords may list both spellings ("colour", "sanitise") so eith
   catalog holds only the plural sentences: the project does not extract the other literals (`SWIFT_EMIT_LOC_STRINGS` is
   off, checked on 2026-10-22: a build writes no `.stringsdata` for Swift files), so the first translation starts by
   turning extraction on and reviewing what it adds. Strings built in code (AppKit alerts, menu titles in `AppDelegate`) need
-  `String(localized:)`. The catalog has English only so far. In a right-to-left layout the arrow keys and the collection slide follow
+  `String(localized:)`. The catalogs are English only (ADR 0096): the translations are parked in `localization/parked/`. In a right-to-left layout the arrow keys and the collection slide follow
   the row (D-08); the rest of right-to-left needs its own pass when there is a translation (the shelf scrolls
   horizontally).

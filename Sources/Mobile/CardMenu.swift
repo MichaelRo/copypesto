@@ -74,8 +74,9 @@ struct CardMenu: View {
         }
     }
 
-    /// Copy, Share (Show on a hidden clip), Pin and Delete, one row of buttons above the menu. Delete is red and asks
-    /// as it always did.
+    /// Copy, Share (Show on a hidden clip), Pin and Delete, one row of buttons above the menu, as Mail draws it. Delete
+    /// is red and asks as it always did. Not `.palette`: a palette keeps the menu open after a tap, because it is meant
+    /// for picking a state, so Copy and Pin left the menu up and the next tap only closed it.
     private func topRow(_ entries: [CardMenuEntry]) -> some View {
         ControlGroup {
             ForEach(entries, id: \.self) { entry in
@@ -92,23 +93,13 @@ struct CardMenu: View {
                         systemImage: card.item.isPinned ? "pin.slash" : "pin"
                     ) { card.togglePin() }
                 case .delete:
-                    Button(role: .destructive) { card.delete() } label: {
-                        Label { Text("Delete") } icon: { Image(uiImage: Self.deleteIcon) }
-                    }
+                    Button("Delete", systemImage: "trash", role: .destructive) { card.delete() }
                 default:
                     EmptyView()
                 }
             }
         }
-        .controlGroupStyle(.palette)
     }
-
-    /// The palette row draws every icon in the tint and drops the destructive red, so Delete's icon carries its own red
-    /// (`alwaysOriginal` keeps it through UIKit's menu rendering).
-    private static let deleteIcon: UIImage = {
-        guard let trash = UIImage(systemName: "trash") else { return UIImage() }
-        return trash.withTintColor(.systemRed, renderingMode: .alwaysOriginal)
-    }()
 
     @ViewBuilder
     private func row(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {

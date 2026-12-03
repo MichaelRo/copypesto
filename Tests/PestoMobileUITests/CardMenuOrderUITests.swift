@@ -25,6 +25,18 @@ final class CardMenuOrderUITests: MobileUITestCase {
         capture("iphone-card-menu-top-row")
     }
 
+    func test_whenPinIsChosenFromTheTopRow_thenTheMenuCloses() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        chooseContextMenuItem("Pin", on: target, in: app)
+        XCTAssertTrue(
+            app.buttons["Add to Collection"].firstMatch.waitForNonExistence(timeout: timeout),
+            "a palette row kept the menu open after Pin, and the next tap only closed it"
+        )
+        XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
+    }
+
     func test_whenChoosingNewCollectionInAddToCollection_thenTheCollectionIsCreatedWithTheClip() {
         let app = launch()
         let target = card(containing: "Packing list", in: app)

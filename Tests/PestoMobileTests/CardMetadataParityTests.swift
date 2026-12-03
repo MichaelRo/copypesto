@@ -71,6 +71,17 @@ struct CardMetadataParityTests {
         )
         #expect(Array(facts.prefix(2)) == ["Notes", "Synced from Work Mac"])
 
+        let covered = ClipSummary.make(
+            clip, concealment: CardConcealment(screenShareBlur: false, sensitiveBlur: true),
+            peerDeviceNames: device, sourceApp: entry
+        )
+        #expect(covered.source == nil)
+        let hiddenFacts = ClipFacts.factStrings(
+            for: clip, collectionName: nil, isShown: false, peerDeviceNames: device, sourceApp: entry
+        )
+        #expect(!hiddenFacts.contains("Notes"))
+        #expect(!hiddenFacts.contains("Synced from Work Mac"))
+
         clip.isRemote = true
         #expect(PestoMobile.CardFootLine.origin(of: clip, peerDeviceNames: device, sourceApp: entry).appName == nil)
         #expect(ClipSummary.make(

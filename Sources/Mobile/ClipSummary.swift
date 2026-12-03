@@ -40,7 +40,7 @@ struct ClipSummary: Equatable {
             let title = named.map { "\($0), \(kind)" } ?? kind
             return ClipSummary(
                 title: title, detail: masked ? item.sensitivity?.badgeLabel : nil,
-                source: coveredForPrivacy ? nil : source,
+                source: masked ? source : nil,
                 visual: .symbol(masked ? "lock" : "eye.slash"), isPinned: item.isPinned,
                 isCovered: true
             )

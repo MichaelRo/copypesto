@@ -56,7 +56,7 @@ enum ClipFacts {
         var parts = facts(for: item, collectionName: collectionName, isShown: isShown)
             .map { text(for: $0, locale: locale) }
             .filter { !$0.isEmpty }
-        if !item.isRemote {
+        if isShown, !item.isRemote {
             let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp)
             if let peer = origin.deviceName?.trimmingCharacters(in: .whitespacesAndNewlines), !peer.isEmpty {
                 parts.insert(String(localized: "Synced from \(peer)"), at: 0)

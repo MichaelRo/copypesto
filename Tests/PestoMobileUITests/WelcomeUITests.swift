@@ -195,6 +195,10 @@ final class WelcomeUITests: MobileUITestCase {
     func test_whenADotIsTapped_thenReachedStepsJumpAndLaterOnesDoNothing() {
         let app = launchWelcome()
         XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
+        XCTAssertEqual(
+            element(MobileAccessibilityID.welcomeDots, in: app).frame.width, 3 * 44, accuracy: 1,
+            "three whole 44-point targets: overlapping ones gave a tap near an edge to the neighbor"
+        )
 
         tapDot(3, in: app)
         XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "step three is not reached")

@@ -115,10 +115,10 @@ struct WelcomeView: View {
         Text(title).frame(maxWidth: .infinity, minHeight: 28)
     }
 
-    /// One adjustable element for VoiceOver; for touch each dot is a 44-point target that overlaps its neighbors' empty
-    /// margins, so the capsules keep their look and spacing.
+    /// One adjustable element for VoiceOver; for touch each dot is a whole 44-point target of its own, side by side, so
+    /// a tap near a capsule's end never goes to its neighbor.
     private var dots: some View {
-        HStack(spacing: -8) {
+        HStack(spacing: 0) {
             ForEach(WelcomeStep.allCases, id: \.self) { step in
                 Button { jump(to: step) } label: {
                     Capsule()

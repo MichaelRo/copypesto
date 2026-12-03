@@ -42,8 +42,9 @@ public enum LearnedSensitivityJudge {
     public static func siteKey(from typed: String) -> String? {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(" ") else { return nil }
-        let typedHost = trimmed.contains("://") ? host(of: trimmed) : URLComponents(string: "//" + trimmed)?.host
-        return typedHost.flatMap { $0.contains(".") ? $0.lowercased() : nil }
+        // One normalizer for both, so a typed `www.site.example` is keyed as a link from it is compared.
+        let address = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        return host(of: address).flatMap { $0.contains(".") ? $0 : nil }
     }
 
     /// The host a site rule is keyed by: lowercased, without a leading `www.` or a trailing dot.

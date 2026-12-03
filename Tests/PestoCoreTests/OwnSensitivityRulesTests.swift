@@ -200,6 +200,22 @@ struct OwnSensitivityRulesTests {
         #expect(LearnedRuleRow.rows(of: rules.all()).contains { $0.isAboutApp && $0.subject == "com.example.chat" })
     }
 
+    @Test("a site typed as a bare host is keyed like a link's host, so www. and a trailing dot still match")
+    func whenABareHostIsTypedWithWWW_thenLinksFromThatSiteAreCovered() throws {
+        #expect(LearnedSensitivityJudge.siteKey(from: "www.News.Example.") == "news.example")
+        #expect(LearnedSensitivityJudge.siteKey(from: "news.example/today") == "news.example")
+        #expect(LearnedSensitivityJudge.siteKey(from: "localhost") == nil)
+
+        let (service, _) = try make()
+        #expect(service.learnedRules.coverSite("www.news.example"))
+        #expect(LearnedSensitivityJudge.isExplicitLink(
+            "https://news.example/story", rules: service.learnedRules.all()
+        ))
+        #expect(LearnedSensitivityJudge.isExplicitLink(
+            "https://www.news.example/story", rules: service.learnedRules.all()
+        ))
+    }
+
     // MARK: Sync
 
     private func markOnReceiver(_ world: SyncWorld, _ b: SyncWorld.Mac) throws {

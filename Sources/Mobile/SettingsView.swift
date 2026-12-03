@@ -536,12 +536,11 @@ extension SettingsView {
                     Task { await appState.writeWidget() }
                 }
             Picker("Appearance", selection: $appearance) {
-                ForEach(AppearanceMode.allCases, id: \.rawValue) { mode in
-                    Text(mode.label).tag(mode.rawValue)
-                }
+                ForEach(AppearanceMode.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
             }
             .tint(accent)
             .id(resolvedAccentHex)
+            MarkStylePicker(accent: accent).id(resolvedAccentHex)
             MobileAccentPicker(selection: $accentColorHex, theme: theme, darkTheme: darkTheme)
                 .onChange(of: accentColorHex) {
                     appState.writeQuickInsert()

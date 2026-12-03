@@ -283,7 +283,7 @@ struct AddToCollectionMenu: View {
     }
 }
 
-/// Six colors with their own dots and a check on the clip's own; choosing it again, or Remove Mark, takes it off.
+/// Ten colors with their own dots and a check on the clip's own; choosing it again, or Remove Mark, takes it off.
 struct MarkMenu: View {
     let item: ClipboardItem
     @Environment(MobileAppState.self) private var appState

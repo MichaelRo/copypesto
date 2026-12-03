@@ -20,6 +20,8 @@ struct GlassCardModifier: ViewModifier {
     /// card.
     var glowColorHex: String?
     var showsGlow = false
+    /// The wash of a mark's color over a text card's fill (ADR 0095); nil when the card takes none.
+    var markTint: Color?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.shelfDrawsGlass) private var shelfDrawsGlass
     @AppStorage(Setting.appTheme) private var themeRaw: String
@@ -55,6 +57,11 @@ struct GlassCardModifier: ViewModifier {
                 // The shadow belongs to this fill alone: cast by the whole card it re-blurred the text and pictures
                 // on top of it each frame.
                 RoundedRectangle(cornerRadius: cornerRadius).adaptiveCardFill()
+                    .overlay {
+                        if let markTint {
+                            RoundedRectangle(cornerRadius: cornerRadius).fill(markTint)
+                        }
+                    }
                     .overlay { CardGlowView(glow: glow).clipShape(RoundedRectangle(cornerRadius: cornerRadius)) }
                     .shadow(
                         color: .black.opacity(isLifted ? 0.28 : 0.10),

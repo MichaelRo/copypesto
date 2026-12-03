@@ -74,6 +74,28 @@ final class CardMenuOrderUITests: MobileUITestCase {
         let marked = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'red'"))
         XCTAssertGreaterThanOrEqual(marked.count, 2, "both clips carry the mark")
     }
+
+    func test_whenOpeningTheMarkMenu_thenItListsTenColors() {
+        let app = launch()
+        waitForSeededClips(in: app)
+        element(MobileAccessibilityID.selectClipsButton, in: app).tap()
+        XCTAssertTrue(app.staticTexts["0 clips selected"].waitForExistence(timeout: timeout))
+        cards(in: app).element(boundBy: 0).tap()
+        let mark = element(MobileAccessibilityID.markSelectedMenu, in: app)
+        XCTAssertTrue(mark.waitForExistence(timeout: timeout), "the selection bar offers Mark")
+        let colors = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Teal", "Brown", "Graphite"]
+        withoutIdleAnimationWait(in: app) {
+            mark.tap()
+            for color in colors {
+                XCTAssertTrue(
+                    app.buttons[color].firstMatch.waitForExistence(timeout: timeout), "the Mark menu lists \(color)"
+                )
+            }
+            app.buttons["Teal"].firstMatch.tap()
+        }
+        let marked = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'teal'"))
+        XCTAssertGreaterThanOrEqual(marked.count, 1, "the clip carries the Teal mark")
+    }
 }
 
 private extension XCUIElement {

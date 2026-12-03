@@ -49,6 +49,7 @@ struct ClipboardCard: View {
 
     @AppStorage(Setting.cardSize) var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) var cardWidth: Int
+    @AppStorage(Setting.markStyle) var markStyleRaw: String
 
     var cardDimensions: CGSize {
         CardSize.dimensions(sizeRaw: cardSizeRaw, customWidth: cardWidth)
@@ -380,7 +381,7 @@ struct ClipboardCard: View {
                 isLifted: isLifted,
                 isSuggested: isSuggested,
                 cornerRadius: Self.cardCornerRadius,
-                glowColorHex: footGlowColorHex, showsGlow: showsFootGlow
+                glowColorHex: footGlowColorHex, showsGlow: showsFootGlow, markTint: markTint
             ))
             .overlay(alignment: .topTrailing) {
                 if isSelected {
@@ -545,7 +546,7 @@ struct ClipboardCard: View {
     }
 
     /// Pictures, colours and link pictures fill the space between header and footer; text keeps its own margins.
-    private var hasFullWidthBody: Bool {
+    var hasFullWidthBody: Bool {
         (item.type == .image && item.sensitivity == nil) || item.type == .color
             || (item.type == .url && urlOGImage != nil)
             || (item.isSVGSource && shownThumbnail != nil) || isGlyphCard

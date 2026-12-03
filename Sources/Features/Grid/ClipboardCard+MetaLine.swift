@@ -149,7 +149,11 @@ extension ClipboardCard {
 
     /// The ground a mark's dot is ringed in: the card's own, or on a color the fill's ink.
     private func markRing(_ style: MetaLineStyle) -> Color {
-        guard let over = style.over, !style.onPicture else { return surface }
+        guard let over = style.over, !style.onPicture else {
+            guard let markDisplay, markStyle.showsTint else { return surface }
+            let dark = colorScheme == .dark
+            return surface.mix(with: markDisplay.fill(dark: dark), by: MarkStyle.tintAlpha(dark: dark))
+        }
         return over.ink
     }
 

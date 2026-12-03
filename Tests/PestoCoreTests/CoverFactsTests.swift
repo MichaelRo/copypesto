@@ -121,7 +121,7 @@ struct CoverFactsTests {
         let marked = try makeItem(.text, preview: "launch codes")
         marked.mark = .red
         let unknown = try makeItem(.text, preview: "launch codes")
-        unknown.mark = ClipMark(rawValue: "teal")
+        unknown.mark = ClipMark(rawValue: "ultraviolet")
 
         let facts = CoverFacts(item: marked, number: 4, inCollection: false, now: now)
         let silent = CoverFacts(item: unknown, number: 4, inCollection: false, now: now)

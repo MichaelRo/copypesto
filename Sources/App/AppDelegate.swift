@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(Self.baseActivationPolicy)
         guard mode.bootsAppServices else { return }
         if mode.usesSystemIntegrations, offerToMoveToApplicationsIfNeeded() { return }
+        refreshBundleRegistrationIfNewVersion()
         QuickLookPreviewController.sweepStaleTempFiles()
         if mode.usesSystemIntegrations {
             _ = updaterController

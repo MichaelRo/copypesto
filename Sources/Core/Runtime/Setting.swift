@@ -166,6 +166,9 @@ public enum Setting {
     public static let dismissedSnippetHint = SettingKey("dismissedSnippetHint", default: false)
     /// Comma-separated IDs of dismissed offline `AppAnnouncement` banners.
     public static let dismissedAnnouncementIDs = SettingKey("dismissedAnnouncementIDs", default: "")
+    /// macOS: the version and build whose bundle Launch Services was last asked to read again
+    /// (`BundleRegistrationRefresh`).
+    public static let bundleRegistrationStamp = SettingKey("bundleRegistrationStamp", default: "")
     public static let installPromptSuppressed = SettingKey("installLocationPromptSuppressed", default: false)
     public static let previewEncryptionVersion = SettingKey("previewEncryptionVersion", default: 0)
     public static let metadataSealingVersion = SettingKey("metadataSealingVersion", default: 0)
@@ -234,7 +237,7 @@ public enum Setting {
         dismissedCollectionSuggestions.name,
         dismissedSnippetHint.name,
         dismissedAnnouncementIDs.name,
-        installPromptSuppressed.name,
+        installPromptSuppressed.name, bundleRegistrationStamp.name,
         previewEncryptionVersion.name, metadataSealingVersion.name, embeddingSealingVersion.name,
         ciphertextBindingVersion.name, classifierVersion.name, clipRepairVersion.name, secretMaskVersion.name,
         authenticationWindowMigrated.name, spotlightIndexRemoved.name,

@@ -20,7 +20,7 @@ final class SearchImprovementsTests: PestoUITestCase {
         let target = card(containing: "Quarterly report draft")
         XCTAssertTrue(target.waitUntilExists(timeout: 5))
         target.rightClick()
-        app.menuItems["Mark as Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
         let sensitive = cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'"))
         XCTAssertTrue(sensitive.firstMatch.waitUntilExists(timeout: 5))
         let total = cards.count

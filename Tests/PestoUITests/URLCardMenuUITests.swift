@@ -31,13 +31,13 @@ final class URLCardMenuUITests: PestoUITestCase {
 
         let copyItem = app.menuItems["Copy"]
         XCTAssertTrue(copyItem.waitUntilExists(timeout: 5), "Copy menu item missing")
-        let linkPreviewMenu = app.menuItems["Link Preview"]
-        XCTAssertTrue(linkPreviewMenu.waitUntilExists(timeout: 5), "Link Preview submenu missing")
-        linkPreviewMenu.hover()
+        let copyAsMenu = app.menuItems["Copy As\u{2026}"]
+        XCTAssertTrue(copyAsMenu.waitUntilExists(timeout: 5), "Copy As submenu missing")
+        copyAsMenu.hover()
 
-        let copyTitleItem = app.menuItems["Copy Page Title"]
-        let copyImageItem = app.menuItems["Copy Preview Image"]
-        XCTAssertTrue(copyTitleItem.waitUntilExists(timeout: 5), "Copy Page Title missing")
-        XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5), "Copy Preview Image missing")
+        let copyTitleItem = app.menuItems["Page Title"]
+        let copyImageItem = app.menuItems["Preview Image"]
+        XCTAssertTrue(copyTitleItem.waitUntilExists(timeout: 5), "Page Title missing")
+        XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5), "Preview Image missing")
     }
 }

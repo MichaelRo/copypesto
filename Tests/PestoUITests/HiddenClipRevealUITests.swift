@@ -32,7 +32,7 @@ final class HiddenClipRevealUITests: PestoUITestCase {
         capture("hidden-clip-revealed")
 
         maskedCard.rightClick()
-        app.menuItems["Hide"].click()
+        chooseMenuItem("Privacy", "Hide Again")
         let hidden = NSPredicate { _, _ in !(self.maskedCard.value as? String ?? "").contains(self.secret) }
         wait(for: [XCTNSPredicateExpectation(predicate: hidden, object: nil)], timeout: 5)
     }

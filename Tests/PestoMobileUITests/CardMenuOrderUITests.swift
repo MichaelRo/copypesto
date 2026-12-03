@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MIT
+import UIKit
+import XCTest
+
+/// The long-press menu's order (Delete in the top row, never at the bottom), New Collection… in Add to Collection and
+/// the Mark action on a selection.
+@MainActor
+final class CardMenuOrderUITests: MobileUITestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
+    }
+
+    func test_whenLongPressingACard_thenDeleteIsInTheTopRowAndNotAtTheBottom() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        pressForContextMenu(target, in: app)
+        let delete = app.buttons["Delete"].firstMatch
+        let organize = app.buttons["Add to Collection"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: timeout), "Delete is in the menu")
+        XCTAssertTrue(organize.waitForExistence(timeout: timeout))
+        XCTAssertEqual(app.buttons.matching(identifier: "Delete").count, 1, "Delete appears once")
+        XCTAssertLessThan(delete.frame.minY, organize.frame.minY, "Delete is in the top row, above the rows")
+        capture("iphone-card-menu-top-row")
+    }
+
+    func test_whenChoosingNewCollectionInAddToCollection_thenTheCollectionIsCreatedWithTheClip() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        chooseContextMenuItem("Add to Collection", on: target, in: app)
+        let create = app.buttons["New Collection\u{2026}"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: timeout), "New Collection\u{2026} closes the submenu")
+        withoutIdleAnimationWait(in: app) { create.tap() }
+        let name = element(MobileAccessibilityID.collectionNameField, in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: timeout))
+        name.tap()
+        name.typeText("Errands")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(
+            app.buttons["Errands"].firstMatch.waitForExistence(timeout: timeout),
+            "the collection chip exists"
+        )
+        let chip = app.buttons["Errands"].firstMatch
+        for _ in 0..<2 where app.buttons["All"].firstMatch.isSelected {
+            chip.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+            RunLoop.current.run(until: Date.now.addingTimeInterval(1))
+        }
+        XCTAssertTrue(
+            app.buttons["All"].firstMatch.waitForNonSelected(timeout: timeout), "the Errands chip filters the library"
+        )
+        XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
+        XCTAssertFalse(visibleCard(containing: "#3F7D4E", in: app), "only that clip moved")
+    }
+
+    func test_whenSeveralClipsAreSelected_thenMarkAppliesToAllOfThem() {
+        let app = launch()
+        waitForSeededClips(in: app)
+        element(MobileAccessibilityID.selectClipsButton, in: app).tap()
+        XCTAssertTrue(app.staticTexts["0 clips selected"].waitForExistence(timeout: timeout))
+        cards(in: app).element(boundBy: 0).tap()
+        cards(in: app).element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["2 clips selected"].waitForExistence(timeout: timeout))
+        let mark = element(MobileAccessibilityID.markSelectedMenu, in: app)
+        XCTAssertTrue(mark.waitForExistence(timeout: timeout), "the selection bar offers Mark")
+        withoutIdleAnimationWait(in: app) {
+            mark.tap()
+            let red = app.buttons["Red"].firstMatch
+            XCTAssertTrue(red.waitForExistence(timeout: timeout))
+            red.tap()
+        }
+        XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")
+        let marked = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'red'"))
+        XCTAssertGreaterThanOrEqual(marked.count, 2, "both clips carry the mark")
+    }
+}
+
+private extension XCUIElement {
+    func waitForNonSelected(timeout: TimeInterval) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while isSelected, Date.now < deadline {
+            RunLoop.current.run(until: Date.now.addingTimeInterval(0.2))
+        }
+        return !isSelected
+    }
+}

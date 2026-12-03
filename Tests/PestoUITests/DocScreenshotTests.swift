@@ -85,7 +85,7 @@ final class DocScreenshotTests: PestoUITestCase {
         let target = card(containing: "Shopping list")
         XCTAssertTrue(target.waitUntilExists(timeout: 5))
         target.rightClick()
-        app.menuItems["Mark as Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
         XCTAssertTrue(cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'"))
             .firstMatch.waitUntilExists(timeout: 5))
         parkPointer()

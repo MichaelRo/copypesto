@@ -33,7 +33,7 @@ final class SecretPictureUITests: PestoUITestCase {
         capture("secret-picture-shown")
 
         coveredPicture.rightClick()
-        app.menuItems["Hide"].click()
+        chooseMenuItem("Privacy", "Hide Again")
         let hidden = NSPredicate { _, _ in !self.shownPicture.exists }
         wait(for: [XCTNSPredicateExpectation(predicate: hidden, object: nil)], timeout: 5)
     }

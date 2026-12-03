@@ -106,6 +106,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0095](0095-ten-mark-colors-and-an-optional-tint.md) | Ten mark colors, one circle (shapes only under Differentiate Without Color), and a Mark style setting: Tab, Tint or Both; amends 0089 |
 | [0096](0096-english-only-until-reviewed.md) | Pesto ships in English only until a native-reviewed language is ready |
 | [0097](0097-one-card-menu-order.md) | One card menu order on the Mac and the iPhone (Delete last on the Mac and in the iPhone's top row, a Privacy submenu), New Collection… in the collection menus and by dropping a clip on +, smart collections never targets, and Mark, Sensitive, Pin and Move apply to a whole selection; amends 0003, 0075 and 0089 |
+| [0098](0098-onboarding-steps-move-by-swipe-and-dots.md) | The welcome and the setup window move by swipe (iPhone and iPad) and by their dots, to a step already reached |
 
 ## Template
 

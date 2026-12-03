@@ -182,7 +182,7 @@ Allow. A locked history (Face ID) adds nothing until you unlock.
   New Blank Automation → add "Add Clipboard to Pesto". Copy in Safari, close it, and the clip is waiting.
 
 ## The welcome (ADR 0057)
-Three steps once over the library (iPhone full screen, iPad form sheet; Skip on every step; Settings → Show Welcome Again), then a one-time AutoFill tip after the first pin or snippet. `-UITest` launches skip it unless `uitestShowsWelcome` / `uitestShowsAutoFillTip` is set.
+Three steps once over the library (iPhone full screen, iPad form sheet; Skip on every step; Settings → Show Welcome Again). Continue, a swipe left or right, or a tap on a dot for a step already reached moves between them (ADR 0098); VoiceOver adjusts the dots as one control, then a one-time AutoFill tip after the first pin or snippet. `-UITest` launches skip it unless `uitestShowsWelcome` / `uitestShowsAutoFillTip` is set.
 
 ## What pass 3 brought over (ADR 0058)
 - **Decode JWT**: in the menu of a hidden token, after the same Face ID question as Show; a sheet with the header, the payload, the times and "Not verified"; Copy Payload copies it as a secret.

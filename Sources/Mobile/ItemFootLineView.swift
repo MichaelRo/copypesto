@@ -19,10 +19,11 @@ struct ItemFootLineView: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let sourceApp = sourceApps?.entry(for: item.sourceAppLook.bundleID)
         CardFootLineView(
             line: CardFootLineView.line(
                 for: item, now: clock ?? .now, device: CardFootLineView.device,
-                showsTitleOnFace: showsTitleOnFace, peerDeviceNames: peerDeviceNames
+                showsTitleOnFace: showsTitleOnFace, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp
             ),
             isPinned: revision?.isPinned ?? item.isPinned,
             inCollection: (revision.map(\.collectionID) ?? item.collectionID) != nil,
@@ -30,7 +31,7 @@ struct ItemFootLineView: View {
             ink: ink,
             showsGIF: showsGIF,
             trailingMark: trailingMark,
-            appIcon: item.isRemote ? nil : sourceApps?.entry(for: item.sourceBundleID).flatMap(Self.icon),
+            appIcon: sourceApp.flatMap(Self.icon),
             mark: CardMarkDisplay(
                 mark: item.mark,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
@@ -59,11 +60,11 @@ extension ItemFootLineView {
 extension CardFootLineView {
     static func line(
         for item: ClipboardItem, now: Date, device: CardFootLine.Device, showsTitleOnFace: Bool = false,
-        peerDeviceNames: [String: String] = [:]
+        peerDeviceNames: [String: String] = [:], sourceApp: SyncAppCatalog.Entry? = nil
     )
     -> CardFootLine {
         CardFootLine.make(
-            CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames),
+            CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp),
             title: item.customTitle,
             age: CardAge.text(for: item, inCollection: false, now: now),
             device: device,

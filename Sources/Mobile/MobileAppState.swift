@@ -37,6 +37,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     let sourceApps = SourceAppCatalogStore()
     var peerDeviceNames: [String: String] {
         guard !isHistoryLocked else { return [:] }
+        #if DEBUG
+        if MobileSeed.showsMarketingHandoff { return [MarketingSeed.handoffDeviceID: "Mac"] }
+        #endif
         return sync?.peerDeviceNames ?? [:]
     }
 

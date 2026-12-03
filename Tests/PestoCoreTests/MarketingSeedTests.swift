@@ -32,7 +32,7 @@ struct MarketingSeedTests {
         #expect(Set(collections.map(\.id)).count == 5)
         #expect(Set(collections.map(\.symbol)).count == 5)
         #expect(Set(collections.map(\.colorHex)).count == 5)
-        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [4, 7, 1, 3, 5])
+        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [4, 6, 2, 3, 5])
     }
 
     @Test("every clip source has a synthetic identifier, an explicit color, and a decodable bounded icon")

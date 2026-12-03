@@ -163,10 +163,20 @@ final class MarketingScreenshotTests: PestoUITestCase {
         try inBothAppearances { mode in
             showOverlay()
             parkPointer()
-            overlay.scroll(byDeltaX: -760, deltaY: 0)
+            for _ in 0..<8 {
+                overlay.typeKey(.rightArrow, modifierFlags: [])
+            }
+            let secret = card(containing: "card number")
+            XCTAssertTrue(secret.waitUntilExists(timeout: 5))
+            XCTAssertTrue(secret.label.contains("hidden"))
             parkPointer()
             settle(1.4)
-            capture("05-secrets", mode: mode, region: bottomStrip(shortSize))
+            let backdrop = backdropWindow.frame
+            let size = CGSize(width: min(770, backdrop.width), height: shortSize.height)
+            let origin = min(max(0, secret.frame.midX - backdrop.minX - size.width / 2), backdrop.width - size.width)
+            let crop = bottomStrip(size, originX: origin)
+            XCTAssertTrue(crop.contains(secret.frame))
+            capture("05-secrets", mode: mode, region: crop)
         }
     }
 

@@ -223,7 +223,8 @@ struct ClipCard: View {
         increaseContrast: Bool, isSelected: Bool
     )
     -> CardGlow? {
-        let hex = item.isRemote ? nil : item.sourceDominantColorHex ?? apps?.entry(for: item.sourceBundleID)?.colorHex
+        let look = item.sourceAppLook
+        let hex = look.colorHex ?? apps?.entry(for: look.bundleID)?.colorHex
         return CardGlow.decide(
             colorHex: hex, themeAccentHex: themeAccentHex, isDark: isDark, isGlass: false,
             increaseContrast: increaseContrast, isSelected: isSelected

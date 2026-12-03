@@ -283,6 +283,7 @@ enum AccessibilityID {
     static let onboardingSkipAccessibilityButton = "onboarding-skip-accessibility"
     static let onboardingGetStartedButton = "onboarding-get-started"
     static let onboardingBackButton = "onboarding-back"
+    static let onboardingDots = "onboarding-dots"
 
     /// Shelf suggestions
     static let shelfSuggestionBanner = "shelf-suggestion-banner"

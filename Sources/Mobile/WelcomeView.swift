@@ -2,8 +2,8 @@
 import PestoCore
 import SwiftUI
 
-/// The first-run welcome (ADR 0057): three steps moved by their buttons, with Skip on every step. It asks iOS for no
-/// permission and fetches nothing while it is open.
+/// The first-run welcome (ADR 0057): three steps moved by Continue, a swipe or a dot, with Skip on every step. It
+/// asks iOS for no permission and fetches nothing while it is open.
 struct WelcomeView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoSurface) private var ground
@@ -16,7 +16,7 @@ struct WelcomeView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 pages
-                    .simultaneousGesture(swipeBack)
+                    .simultaneousGesture(swipe)
                     .accessibilityAction(named: Text("Back")) { model.goToPreviousStep() }
                 footer
             }
@@ -115,27 +115,48 @@ struct WelcomeView: View {
         Text(title).frame(maxWidth: .infinity, minHeight: 28)
     }
 
+    /// One adjustable element for VoiceOver; for touch each dot is a 44-point target that overlaps its neighbors' empty
+    /// margins, so the capsules keep their look and spacing.
     private var dots: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: -8) {
             ForEach(WelcomeStep.allCases, id: \.self) { step in
-                Capsule()
-                    .fill(step.rawValue <= model.step.rawValue ? accent : Color.primary.opacity(0.25))
-                    .frame(width: 28, height: 4)
+                Button { jump(to: step) } label: {
+                    Capsule()
+                        .fill(step.rawValue <= model.step.rawValue ? accent : Color.primary.opacity(0.25))
+                        .frame(width: 28, height: 4)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
+        .frame(height: 44)
+        .padding(.vertical, -8)
         .animation(Motion.animation(.pestoQuick), value: model.step)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Steps"))
+        .accessibilityValue(Text(model.stepValue))
+        .accessibilityIdentifier(MobileAccessibilityID.welcomeDots)
+        .accessibilityAdjustableAction { direction in
+            model.adjust(direction == .increment ? .increment : .decrement)
+        }
+    }
+
+    private func jump(to step: WelcomeStep) {
+        model.jump(to: step)
     }
 
     private func advance() {
         model.goToNextStep()
     }
 
-    private var swipeBack: some Gesture {
+    private var swipe: some Gesture {
         DragGesture(minimumDistance: 24).onEnded { drag in
-            let toward = layoutDirection == .rightToLeft ? -drag.translation.width : drag.translation.width
-            guard toward > 80, abs(drag.translation.height) < 60 else { return }
-            model.goToPreviousStep()
+            guard let swipe = StepSwipe(
+                width: drag.translation.width, height: drag.translation.height,
+                rightToLeft: layoutDirection == .rightToLeft
+            ) else { return }
+            model.swipe(swipe)
         }
     }
 }

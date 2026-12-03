@@ -197,7 +197,10 @@ public struct RuntimeConfiguration: Equatable, Sendable {
     -> RuntimeConfiguration {
         let mode = LaunchMode.detect(arguments: arguments, environment: environment, allowsTestHooks: allowsTestHooks)
         guard mode == .uiTest else {
-            return RuntimeConfiguration(mode: mode, session: defaultSession, seed: .basic, accessibility: .trusted)
+            return RuntimeConfiguration(
+                mode: mode, session: mode == .hostedTests ? hostedSession(environment) : defaultSession,
+                seed: .basic, accessibility: .trusted
+            )
         }
         let session = environment["PESTO_UITEST_SESSION"].flatMap { $0.isEmpty ? nil : $0 } ?? defaultSession
         return RuntimeConfiguration(
@@ -237,6 +240,14 @@ public struct RuntimeConfiguration: Equatable, Sendable {
         guard candidate.lastPathComponent.hasPrefix("pesto-"),
               !candidate.path.contains("/Library/Application Support/") else { return nil }
         return URL(fileURLWithPath: path)
+    }
+
+    /// One per hosted test run: a shared `default` folder kept one run's store for the next, and let the app's and the
+    /// snapshot tests' hosts read each other's clips.
+    private static func hostedSession(_ environment: [String: String]) -> String {
+        let run = environment["XCTestSessionIdentifier"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? "pid-\(ProcessInfo.processInfo.processIdentifier)"
+        return "hosted-\(run)"
     }
 
     private static func parseOverrides(_ environment: [String: String]) -> [String: DefaultsValue] {

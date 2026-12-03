@@ -27,6 +27,11 @@ enum ShelfPrewarm {
         }
     }
 
+    /// A picture that holds a secret, or is still waiting for its scan, is decoded only when shown (ADR 0091).
+    static func prewarmsPicture(_ item: ClipboardItem) -> Bool {
+        item.type == .image && item.sensitivityRaw == nil && !item.analysisPending
+    }
+
     static func run(appState: AppState, layoutShelf: @MainActor () -> Void) async {
         guard isEnabled else { return }
         try? await Task.sleep(for: delay)
@@ -42,7 +47,7 @@ enum ShelfPrewarm {
             _ = item.displayPreviewText
             _ = item.metadata
             _ = SourceIconCache.shared.image(forBundleID: item.sourceBundleID)
-            if item.type == .image, ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize) == nil {
+            if prewarmsPicture(item), ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize) == nil {
                 let service = await ThumbnailServices.shared.service(for: container)
                 if let result = await service.thumbnail(for: item.id, maxPixel: 480),
                    let image = await PreparedImage.image(from: result.data, animated: result.isAnimated)

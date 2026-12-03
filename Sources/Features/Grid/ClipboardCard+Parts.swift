@@ -22,33 +22,34 @@ extension ClipboardCard {
         }
     }
 
+    /// The person's title when this card may show it: a cover shows it, except the screen-share cover and Hide Clip
+    /// Contents (ADR 0094).
+    var personTitle: String? {
+        CardTitles.person(item.customTitle, concealment: concealment)
+    }
+
+    /// The title drawn as a label; none while the rename field is open in its place.
     var trimmedCustomTitle: String? {
-        guard !isRenamingTitle, !concealment.isConcealed,
-              let raw = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return nil }
-        return raw
+        isRenamingTitle ? nil : personTitle
     }
 
     var trimmedOgTitle: String? {
-        guard !concealment.isConcealed,
-              item.type == .url,
-              let raw = item.ogTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return nil }
-        return raw
+        guard item.type == .url else { return nil }
+        return CardTitles.link(custom: nil, og: item.ogTitle, concealed: concealment.isConcealed).pageTitle
     }
 
+    /// A link's own page title. The person's title is a kicker above it and never replaces it (ADR 0094).
     var faceLinkTitle: String? {
-        guard item.type == .url else { return nil }
-        return trimmedCustomTitle ?? trimmedOgTitle
+        trimmedOgTitle
     }
 
     var showsTitleOnCardFace: Bool {
-        trimmedCustomTitle != nil
+        personTitle != nil
     }
 
     var showsTopTitleKicker: Bool {
         guard showsTitleOnCardFace else { return false }
-        if item.type == .url, urlOGImage != nil || usesRichURLBody { return false }
+        if item.type == .url, urlOGImage != nil { return false }
         if case .fullBleedPicture = treatment { return false }
         if case .fullBleedColor = treatment { return false }
         return true
@@ -156,7 +157,18 @@ extension ClipboardCard {
         isRenamingTitle = false
     }
 
+    /// The field takes the place of the resting title and has the same line height: a hidden title line reserves it and
+    /// the field is laid over it, so the Remove button's taller hit target moves nothing (ADR 0094).
     var renameOverlay: some View {
+        Text(" ")
+            .scaledFont(size: bodySize(12), weight: .semibold, maxScale: 1.2)
+            .lineLimit(1)
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) { renameField }
+    }
+
+    private var renameField: some View {
         HStack(spacing: 6) {
             TextField("Title", text: $renameText)
                 .focused($renameFieldFocused)
@@ -199,7 +211,31 @@ extension ClipboardCard {
         }
     }
 
+    /// Top to bottom: favicon and host, the page title, then the path. Under the person's kicker (drawn by
+    /// `classicTitleSlot`) the page title has two lines and without one three; when space runs out the path goes first,
+    /// then the page title's second line. The host never goes (ADR 0094).
     var urlRichBody: some View {
+        let hasKicker = hasTopTitleSlot
+        let budget = CardLayout.textHeightBudget(for: cardDimensions, hasTitle: hasKicker)
+        let fullLines = hasKicker ? 2 : 3
+        let hasPath = !(LinkDisplay.parse(item.displayPreviewText)?.rest.isEmpty ?? true)
+        var variants = [
+            RichLinkVariant(pageLines: fullLines, showsPath: false),
+            RichLinkVariant(pageLines: 1, showsPath: false)
+        ]
+        if hasPath { variants.insert(RichLinkVariant(pageLines: fullLines, showsPath: true), at: 0) }
+        return ViewThatFits(in: .vertical) {
+            ForEach(variants, id: \.self) { richLinkRows($0) }
+        }
+        .frame(maxHeight: budget, alignment: .topLeading)
+    }
+
+    struct RichLinkVariant: Hashable {
+        let pageLines: Int
+        let showsPath: Bool
+    }
+
+    private func richLinkRows(_ variant: RichLinkVariant) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 5) {
                 if let favicon = urlFavicon {
@@ -218,14 +254,20 @@ extension ClipboardCard {
                     .lineLimit(1)
             }
             if let title = faceLinkTitle {
-                renameableTitleChip(enabled: inCollection ? trimmedCustomTitle != nil : trimmedOgTitle == nil) {
-                    Text(title)
-                        .scaledFont(size: bodySize(13), weight: .semibold, maxScale: 1.3)
-                        .lineLimit(3)
-                        .foregroundStyle(.primary.opacity(0.9))
-                }
+                Text(title)
+                    .scaledFont(size: bodySize(13), weight: .semibold, maxScale: 1.3)
+                    .lineLimit(variant.pageLines)
+                    .foregroundStyle(.primary.opacity(0.9))
+            }
+            if variant.showsPath, let rest = LinkDisplay.parse(item.displayPreviewText)?.rest {
+                Text(rest)
+                    .scaledFont(size: bodySize(11), maxScale: 1.0)
+                    .pestoQuiet()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder

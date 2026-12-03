@@ -368,6 +368,7 @@ struct ClipboardCard: View {
                         cornerRadius: Self.cardCornerRadius,
                         ringColor: isFocused || isSelected || isSuggested ? accent : nil,
                         note: String(localized: "Sensitive content"),
+                        title: personTitle,
                         show: reveal
                     )
                 }

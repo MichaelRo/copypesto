@@ -27,6 +27,15 @@ struct CardAccessibilityTests {
         #expect(card(type: .color, source: nil, preview: "#529D6E").label == "color: #529D6E")
     }
 
+    @Test("a link with its own title says the page's title as well, after the person's")
+    func value_namesBothTitlesOfALink() {
+        var link = card(type: .url, preview: "https://example.com", title: "My notes")
+        link.pageTitle = "Example Domain"
+        #expect(link.value.hasPrefix("named My notes, page Example Domain"))
+        link.title = nil
+        #expect(link.value.hasPrefix("page Example Domain"))
+    }
+
     @Test("a hidden card says so and never reads its text")
     func label_hiddenNeverExposesText() {
         let spoken = card(preview: "4242 4242 4242 4242", hidden: true)

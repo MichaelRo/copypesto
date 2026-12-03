@@ -27,7 +27,7 @@ extension ClipboardCard {
 
     var metaFacts: CardMetaLine.Facts {
         CardMetaLine.Facts(
-            title: item.customTitle,
+            title: personTitle,
             source: item.isRemote ? String(localized: "Another device") : item.knownSourceAppName,
             age: timeAgo,
             measure: [footerDetail(withLines: true), footerDetail(withLines: false)].compactMap(\.self),

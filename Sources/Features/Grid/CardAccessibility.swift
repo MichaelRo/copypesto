@@ -21,6 +21,8 @@ struct CardAccessibility {
     let isSelected: Bool
     /// The name the person gave the clip, if any.
     var title: String?
+    /// A link's own page title, beside the person's (ADR 0094).
+    var pageTitle: String?
     /// Set for a clip masked as a secret: VoiceOver says what kind it is, and the mask without the dots.
     var secretCategory: SensitivityCategory?
     /// "marked red", for a clip the person marked (ADR 0089).
@@ -63,6 +65,7 @@ struct CardAccessibility {
     var value: String {
         var parts: [String] = []
         if let title = title?.trimmingCharacters(in: .whitespaces), !title.isEmpty { parts.append("named \(title)") }
+        if let page = pageTitle?.trimmingCharacters(in: .whitespaces), !page.isEmpty { parts.append("page \(page)") }
         if let mark { parts.append(mark) }
         if isPinned { parts.append("pinned") }
         if let hotkeySlot { parts.append("control \(hotkeySlot)") }

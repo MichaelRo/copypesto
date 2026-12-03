@@ -25,7 +25,8 @@ extension ClipboardCard {
             isRemote: item.isRemote,
             age: CardAge.interval(for: item, inCollection: showsFirstCopyTime),
             isSelected: isSelected,
-            title: item.customTitle,
+            title: personTitle,
+            pageTitle: faceLinkTitle,
             secretCategory: item.sensitivity,
             mark: markDisplay?.spoken
         )

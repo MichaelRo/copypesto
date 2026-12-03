@@ -100,8 +100,10 @@ extension ClipboardCard {
         }
     }
 
+    /// A link's picture card draws the person's title and the page title together on its gradient (`urlImageBody`), so
+    /// the line of facts carries no chip of its own (ADR 0094).
     var fullBleedLinkChromeTitle: String? {
-        trimmedCustomTitle
+        nil
     }
 
     var fullBleedLinkCard: some View {

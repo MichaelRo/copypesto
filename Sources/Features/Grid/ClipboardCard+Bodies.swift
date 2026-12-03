@@ -72,9 +72,18 @@ extension ClipboardCard {
                 startPoint: .bottom,
                 endPoint: .top
             )
-            .frame(height: 84)
+            .frame(height: trimmedCustomTitle == nil ? 84 : 112)
             .frame(maxHeight: .infinity, alignment: .bottom)
             VStack(alignment: .leading, spacing: 2) {
+                if let kicker = trimmedCustomTitle {
+                    renameableTitleChip {
+                        Text(kicker)
+                            .scaledFont(size: 12, weight: .semibold, maxScale: 1.3)
+                            .foregroundStyle(over.ink)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
                 if let title = faceLinkTitle {
                     Text(title)
                         // Text size capped: fills a fixed-size card's image scrim.

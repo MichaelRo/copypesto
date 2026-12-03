@@ -45,6 +45,24 @@ struct ReleaseJobGraphTests {
         #expect(releaseFetch.lowerBound < archive.lowerBound)
     }
 
+    @Test("a resumed checkpoint is checked before it is used, and the saved DMG does not outlive the run's re-runs")
+    func whenResumingFromACheckpoint_thenItIsVerifiedFirst() throws {
+        let job = try release().job("release")
+        #expect(job.contains("shasum -a 256 -c Pesto-*.dmg.sha256"), "a resumed DMG must match its checksum")
+        #expect(job.contains("codesign --verify --strict --deep .build/xcode/export/Pesto.app"),
+                "a resumed app must still carry a valid signature")
+        let dmgUpload = try #require(job.components(separatedBy: "name: release-dmg\n").last)
+        #expect(dmgUpload.prefix(400).contains("retention-days:"), "a pre-release DMG stays downloadable for 90 days")
+    }
+
+    @Test("a GitHub release an earlier attempt made is kept only when it holds this run's DMG")
+    func whenTheReleaseExists_thenItsAssetsAreCheckedAgainstThisRun() throws {
+        let job = try release().job("release")
+        #expect(job.contains("gh release view \"$TAG\" --json assets"), "existence alone says nothing of its files")
+        #expect(job.contains("gh release upload \"$TAG\""), "a release missing an asset gets it")
+        #expect(job.contains("does not match this run"), "a different DMG fails instead of being kept")
+    }
+
     @Test("every secret is behind the one approval: only the release job names one, in the protected environment")
     func whenAnyJobNamesASecret_thenItIsTheApprovedReleaseJob() throws {
         let workflow = try release()

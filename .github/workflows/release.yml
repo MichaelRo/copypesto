@@ -122,12 +122,14 @@ jobs:
           if compgen -G "${RUNNER_TEMP}/release-dmg/Pesto-*.dmg" >/dev/null; then
             echo "HAVE_DMG=true" >> "$GITHUB_ENV"
             cp "${RUNNER_TEMP}"/release-dmg/Pesto-*.dmg "${RUNNER_TEMP}"/release-dmg/Pesto-*.dmg.sha256 .build/xcode/export/
+            (cd .build/xcode/export && shasum -a 256 -c Pesto-*.dmg.sha256)
             echo "Resuming with the notarized DMG of an earlier attempt."
           fi
           if [[ -f "${RUNNER_TEMP}/release-app/Pesto.app.zip" ]]; then
             echo "HAVE_APP=true" >> "$GITHUB_ENV"
             ditto -x -k "${RUNNER_TEMP}/release-app/Pesto.app.zip" .build/xcode/export
             test -d .build/xcode/export/Pesto.app
+            codesign --verify --strict --deep .build/xcode/export/Pesto.app
             echo "Resuming with the signed app of an earlier attempt."
           fi
 
@@ -249,6 +251,7 @@ jobs:
             .build/xcode/export/Pesto-${{ env.VERSION }}.dmg.sha256
           overwrite: true
           if-no-files-found: error
+          retention-days: 3
 
       - name: Sign DMG with Sparkle EdDSA key
         env:
@@ -275,13 +278,26 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${VERSION}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists (an earlier attempt made it); keeping it."
-            exit 0
-          fi
           DMG=".build/xcode/export/Pesto-${VERSION}.dmg"
           SHA=".build/xcode/export/Pesto-${VERSION}.dmg.sha256"
           SHA_VAL="$(awk '{print $1}' "$SHA")"
+          if assets="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null)"; then
+            # An earlier attempt made the release. Keep it only with this run's DMG: add what it lacks, and stop on a
+            # DMG that differs rather than publish two builds under one version.
+            if grep -qx "Pesto-${VERSION}.dmg.sha256" <<<"$assets"; then
+              published="$(gh release download "$TAG" --pattern "Pesto-${VERSION}.dmg.sha256" --output - | awk '{print $1}')"
+              if [[ "$published" != "$SHA_VAL" ]]; then
+                echo "::error::Release $TAG holds a DMG ($published) that does not match this run ($SHA_VAL)."
+                exit 1
+              fi
+            fi
+            missing=()
+            grep -qx "Pesto-${VERSION}.dmg" <<<"$assets" || missing+=("$DMG")
+            grep -qx "Pesto-${VERSION}.dmg.sha256" <<<"$assets" || missing+=("$SHA")
+            if (( ${#missing[@]} > 0 )); then gh release upload "$TAG" "${missing[@]}"; fi
+            echo "Release $TAG already exists with this run's DMG; keeping it."
+            exit 0
+          fi
           NOTES=$(cat <<EOF
           Pesto ${VERSION}
 

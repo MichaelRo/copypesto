@@ -35,6 +35,9 @@ public struct UndoEntry: Sendable {
         case sensitivityMarked([ClipEdit], LearnedRuleChange)
         /// Treat as Secret (`hidden`) or Not a Secret, and the text rule it taught (ADR 0090).
         case secretChosen([ClipReplacement], LearnedRuleChange, hidden: Bool)
+        /// Several changes made by one action (a new collection and the clips moved into it). Undo takes them back
+        /// in reverse order, redo does them again in order.
+        case group([UndoEntry])
     }
 
     public let kind: Kind
@@ -55,6 +58,7 @@ public struct UndoEntry: Sendable {
         case .textReplaced: .editText
         case .sensitivityMarked: .changeClip(.sensitive)
         case let .secretChosen(_, _, hidden): hidden ? .treatAsSecret : .notASecret
+        case let .group(entries): entries.first?.label ?? .reorderCollections
         }
     }
 
@@ -63,6 +67,7 @@ public struct UndoEntry: Sendable {
         case let .snippetsReplaced(replacements), let .snippetsMade(replacements), let .textReplaced(replacements),
              let .secretChosen(replacements, _, _):
             replacements.map(\.id)
+        case let .group(entries): entries.flatMap(\.replacedClipIDs)
         default: []
         }
     }
@@ -77,6 +82,7 @@ public struct UndoEntry: Sendable {
         case let .snippetsReplaced(replacements), let .snippetsMade(replacements), let .textReplaced(replacements),
              let .secretChosen(replacements, _, _):
             replacements.reduce(0) { $0 + $1.heldBytes }
+        case let .group(entries): entries.reduce(0) { $0 + $1.heldBytes }
         }
     }
 

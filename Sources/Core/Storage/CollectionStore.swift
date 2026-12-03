@@ -33,6 +33,25 @@ public struct CollectionStore {
         record(kind, boards.map { CollectionChange(id: $0.id, before: nil, after: PinboardSnapshot($0)) })
     }
 
+    /// Creates a collection and moves clips into it, remembered as one action: one Undo takes the clips back out and
+    /// removes the collection. A smart collection takes no clips (`CollectionTargets`).
+    public func create(_ board: Pinboard, moving items: [ClipboardItem]) throws {
+        let moving = CollectionTargets.accepts(board) ? items : []
+        let before = moving.map { ClipFieldState($0) }
+        context.insert(board)
+        for item in moving {
+            item.collectionID = board.id
+            item.collectionOrder = nil
+        }
+        try context.saveOrRollback()
+        guard let undoHistory else { return }
+        let created = UndoEntry(.collectionsChanged(
+            .create, [CollectionChange(id: board.id, before: nil, after: PinboardSnapshot(board))]
+        ))
+        let edits = zip(moving, before).compactMap { ClipEdit(id: $0.id, before: $1, after: ClipFieldState($0)) }
+        undoHistory.record(edits.isEmpty ? created : UndoEntry(.group([created, UndoEntry(.clipsEdited(edits))])))
+    }
+
     private func record(_ kind: CollectionChangeKind, _ changes: [CollectionChange]) {
         guard let undoHistory, !changes.isEmpty else { return }
         undoHistory.record(UndoEntry(.collectionsChanged(kind, changes)))

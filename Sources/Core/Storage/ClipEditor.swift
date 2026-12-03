@@ -125,6 +125,34 @@ public struct ClipEditor: Equatable {
         didEdit()
     }
 
+    /// Mark as Sensitive or Not Sensitive on several clips: one save and one Undo step, with the site rules the links
+    /// among them teach going back together (ADR 0090). A clip already in the wanted state is left alone.
+    public func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
+        let changing = items.filter { $0.isNSFW != sensitive }
+        guard !changing.isEmpty else { return }
+        let before = changing.map { ClipFieldState($0) }
+        changing.forEach { $0.isNSFW = sensitive }
+        var saved = false
+        report("Couldn\u{2019}t save the change") {
+            try context.saveOrRollback()
+            saved = true
+        }
+        if saved {
+            var learned = LearnedRuleChange.none
+            for item in changing {
+                let change = lesson(markingSensitive: sensitive, item)
+                guard learnedRules?.apply(change) == true else { continue }
+                learned.added += change.added
+                learned.removed += change.removed
+            }
+            let edits = zip(changing, before).compactMap { ClipEdit(id: $0.id, before: $1, after: ClipFieldState($0)) }
+            if !edits.isEmpty { undoHistory?.record(UndoEntry(.sensitivityMarked(edits, learned))) }
+            Self.forgetOutsideIfLocked(changing)
+        }
+        changing.forEach { historyStore?.refreshRow(for: $0) }
+        didEdit()
+    }
+
     private func lesson(markingSensitive sensitive: Bool, _ item: ClipboardItem) -> LearnedRuleChange {
         guard let learnedRules, learnedRules.learns, item.type == .url else { return .none }
         return LearnedSensitivityJudge.change(
@@ -141,6 +169,12 @@ public struct ClipEditor: Equatable {
         for item in items where ShortcutClipSearch.isInLockedCollection(item, locked: locked) {
             LastItemStore.clear(ifItemID: item.id)
         }
+    }
+
+    /// For clips already changed and saved by the caller (a new collection's clips moved into it).
+    public func refresh(_ items: [ClipboardItem]) {
+        items.forEach { historyStore?.refreshRow(for: $0) }
+        didEdit()
     }
 
     /// For an edit that was already saved by the caller (a tag added, a note typed in a popover that saves itself).

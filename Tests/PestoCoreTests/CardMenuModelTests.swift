@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import Testing
+@testable import PestoCore
+
+@Suite("The clip menu's order, on the Mac and on iOS")
+struct CardMenuModelTests {
+    private func facts(
+        _ platform: CardMenuFacts.Platform, _ type: ClipboardType = .text, edit: Bool = true
+    )
+    -> CardMenuFacts {
+        var facts = CardMenuFacts(platform: platform, type: type)
+        facts.canEditText = edit
+        return facts
+    }
+
+    /// Every combination of what changes a menu: type, cover, mask, reveal and pending.
+    private func everyState(_ platform: CardMenuFacts.Platform) -> [CardMenuFacts] {
+        var all: [CardMenuFacts] = []
+        for type in ClipboardType.allCases {
+            for covered in [false, true] {
+                for concealed in [false, true] {
+                    for secret in [false, true] {
+                        for reveal in [CardMenuFacts.Reveal.none, .canShow, .canHide] {
+                            for pending in [false, true] {
+                                var state = facts(platform, type)
+                                state.isCovered = covered
+                                state.isConcealed = concealed
+                                state.isHiddenSecret = secret
+                                state.reveal = reveal
+                                state.isPending = pending
+                                state.hasLinkPreview = true
+                                state.hasOpenableLink = true
+                                state.hasRecognizedText = true
+                                state.hasEntityActions = true
+                                state.secretChoice = secret ? .notASecret : .treatAsSecret
+                                all.append(state)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return all
+    }
+
+    @Test("a text clip on the Mac reads use, open, organize, privacy, delete")
+    func whenTextOnMac_thenGroupsAreInTheAgreedOrder() {
+        let layout = CardMenuModel.layout(for: facts(.mac))
+
+        #expect(layout.groups == [
+            [.paste, .pastePlain, .copy, .pasteAs, .copyAs],
+            [.quickLook, .aiActions],
+            [.pin, .moveToCollection, .mark, .rename, .editText, .showDetails, .pasteShortcut, .setExpiry],
+            [.privacy],
+            [.delete],
+        ])
+    }
+
+    @Test("Delete is last and alone on the Mac, in every state")
+    func whenAnyState_thenMacDeleteIsLastAndAlone() {
+        for state in everyState(.mac) {
+            let layout = CardMenuModel.layout(for: state)
+            #expect(layout.groups.last == [.delete], "\(state)")
+            #expect(layout.all.filter { $0 == .delete }.count == 1)
+        }
+    }
+
+    @Test("a menu has at most five groups, and a text clip at most 17 rows on the Mac")
+    func whenAnyState_thenAtMostFiveGroups() {
+        for platform in [CardMenuFacts.Platform.mac, .iOS] {
+            for state in everyState(platform) {
+                #expect(CardMenuModel.layout(for: state).groups.count <= 5)
+            }
+        }
+        var text = facts(.mac)
+        text.secretChoice = .treatAsSecret
+        #expect(CardMenuModel.layout(for: text).groups.flatMap { $0 }.count <= 17)
+    }
+
+    @Test("no two visible items share a key equivalent, whatever state the clip is in")
+    func whenAnyState_thenKeyEquivalentsAreUnique() {
+        for state in everyState(.mac) {
+            let layout = CardMenuModel.layout(for: state)
+            var shown = layout.all.compactMap { CardMenuModel.shortcut(of: $0, in: state) }
+            if layout.all.contains(.privacy), CardMenuModel.privacyEntries(state).contains(.hideAgain),
+               let key = CardMenuModel.hideAgainShortcut(in: state)
+            {
+                shown.append(key)
+            }
+            #expect(Set(shown).count == shown.count, "\(state) shows \(shown)")
+        }
+    }
+
+    @Test("Show comes with a hidden clip and Hide Again with a shown one, and each has the one command-E")
+    func whenRevealState_thenOneItemTakesCommandE() {
+        var hidden = facts(.mac)
+        hidden.isHiddenSecret = true
+        hidden.isConcealed = true
+        hidden.reveal = .canShow
+        let hiddenLayout = CardMenuModel.layout(for: hidden)
+        #expect(hiddenLayout.all.contains(.show))
+        #expect(CardMenuModel.shortcut(of: .show, in: hidden) == .commandE)
+        #expect(!CardMenuModel.privacyEntries(hidden).contains(.hideAgain))
+
+        var shown = hidden
+        shown.isConcealed = false
+        shown.reveal = .canHide
+        #expect(!CardMenuModel.layout(for: shown).all.contains(.show))
+        #expect(CardMenuModel.privacyEntries(shown).contains(.hideAgain))
+    }
+
+    @Test("Edit Text is offered for text and code only")
+    func whenOtherTypes_thenNoEditText() {
+        for platform in [CardMenuFacts.Platform.mac, .iOS] {
+            for type in ClipboardType.allCases {
+                let offered = CardMenuModel.layout(for: facts(platform, type)).all.contains(.editText)
+                #expect(offered == (type == .text || type == .code), "\(platform) \(type)")
+            }
+        }
+    }
+
+    @Test("Save to Photos is for a picture only, on iOS")
+    func whenNotAPicture_thenNoSaveToPhotos() {
+        for type in ClipboardType.allCases {
+            let offered = CardMenuModel.layout(for: facts(.iOS, type)).all.contains(.saveToPhotos)
+            #expect(offered == (type == .image), "\(type)")
+        }
+    }
+
+    @Test("iOS puts Copy, Share, Pin and Delete in the top row and no Delete below")
+    func whenTextOniOS_thenTopRowHoldsFourAndDeleteIsNotInTheMenu() {
+        var text = facts(.iOS)
+        text.secretChoice = .treatAsSecret
+        let layout = CardMenuModel.layout(for: text)
+
+        #expect(layout.topRow == [.copy, .share, .pin, .delete])
+        #expect(layout.topRow.last == .delete)
+        #expect(!layout.groups.flatMap { $0 }.contains(.delete))
+        #expect(layout.groups == [
+            [.preview, .copyAs, .aiActions],
+            [.moveToCollection, .mark, .showDetails, .editText, .selectClips],
+            [.privacy],
+        ])
+    }
+
+    @Test("a hidden clip on iOS swaps Share for Show in the top row")
+    func whenHiddenOniOS_thenShowReplacesShare() {
+        var state = facts(.iOS)
+        state.isHiddenSecret = true
+        state.isConcealed = true
+        state.reveal = .canShow
+
+        #expect(CardMenuModel.layout(for: state).topRow == [.copy, .show, .pin, .delete])
+    }
+
+    @Test("a text clip on iOS shows an icon row and at most nine rows")
+    func whenTextOniOS_thenAtMostNineRows() {
+        var text = facts(.iOS)
+        text.secretChoice = .treatAsSecret
+        #expect(CardMenuModel.layout(for: text).groups.flatMap { $0 }.count <= 9)
+    }
+
+    @Test("a covered clip offers paste, copy, Show and Delete and nothing that names its content")
+    func whenCovered_thenOnlyTheCoveredSet() {
+        var state = facts(.mac)
+        state.isCovered = true
+        state.isConcealed = true
+        state.reveal = .canShow
+
+        let all = CardMenuModel.layout(for: state).all
+
+        #expect(Set(all) == [.paste, .pastePlain, .copy, .show, .delete])
+    }
+
+    @Test("a host that cannot paste leaves Paste out and keeps Delete")
+    func whenPasteUnavailable_thenNoPaste() {
+        var state = facts(.mac)
+        state.unavailable = [.paste, .delete]
+
+        let all = CardMenuModel.layout(for: state).all
+
+        #expect(!all.contains(.paste))
+        #expect(all.last == .delete)
+    }
+
+    @Test("Mark as Sensitive is not offered on a covered clip or a hidden secret, and on iOS only on pictures and links")
+    func whenMarkingSensitive_thenRuleByState() {
+        #expect(!CardMenuModel.canMarkSensitive(
+            platform: .mac, type: .text, isHiddenSecret: true, isCovered: false, isConcealed: false
+        ))
+        #expect(!CardMenuModel.canMarkSensitive(
+            platform: .mac, type: .text, isHiddenSecret: false, isCovered: true, isConcealed: false
+        ))
+        #expect(CardMenuModel.canMarkSensitive(
+            platform: .mac, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
+        ))
+        #expect(!CardMenuModel.canMarkSensitive(
+            platform: .iOS, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: false
+        ))
+        #expect(CardMenuModel.canMarkSensitive(
+            platform: .iOS, type: .image, isHiddenSecret: false, isCovered: false, isConcealed: false
+        ))
+    }
+}

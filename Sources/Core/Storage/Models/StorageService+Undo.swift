@@ -85,6 +85,18 @@ extension StorageService {
             return try applyReplacements(replacements, undoing: undoing, kind: .text) ? entry : nil
         case .sensitivityMarked, .secretChosen:
             return try applyChoice(entry, undoing: undoing) ? entry : nil
+        case let .group(entries):
+            var applied = false
+            var kept: [UndoEntry] = []
+            for member in undoing ? entries.reversed() : entries {
+                if let result = try apply(member, undoing: undoing) {
+                    applied = true
+                    kept.append(result)
+                } else {
+                    kept.append(member)
+                }
+            }
+            return applied ? UndoEntry(.group(undoing ? kept.reversed() : kept)) : nil
         }
     }
 

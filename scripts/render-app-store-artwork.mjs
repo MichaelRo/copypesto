@@ -18,17 +18,18 @@ export const ARTWORK_SPECS = [
     height: 2950,
     safeArea: { x: 1921, y: 660, width: 1402, height: 962 },
     stackCenterPct: { x: 50, y: 38.7 },
-    cards: {
-      width: 540,
-      height: 562,
-      back: { cx: 2390, cy: 1135, rotateDeg: -5.5 },
-      front: { cx: 2850, cy: 1150, rotateDeg: 4 },
-    },
-    pin: { cx: 2565, cy: 852, size: 72 },
     echoes: [
       { x: -180, y: 2040, width: 620, height: 645, rotateDeg: -11, opacity: 0.22 },
       { x: 4780, y: 180, width: 620, height: 645, rotateDeg: 9, opacity: 0.22 },
     ],
+    cards: [
+      { kind: "code", cx: 2406, cy: 922, width: 384, height: 300, rotateDeg: -2.5, zIndex: 1 },
+      { kind: "secret", cx: 2838, cy: 926, width: 384, height: 300, rotateDeg: 2.0, zIndex: 2 },
+      { kind: "swatch", cx: 2406, cy: 1242, width: 384, height: 300, rotateDeg: 1.8, zIndex: 3 },
+      { kind: "jar", cx: 2838, cy: 1242, width: 384, height: 300, rotateDeg: -2.2, zIndex: 4 },
+    ],
+    pill: { cx: 2622, cy: 1454, width: 650, height: 76, zIndex: 5 },
+    pin: { cx: 3012, cy: 1102, size: 58, zIndex: 6 },
   },
   {
     id: "header",
@@ -37,17 +38,18 @@ export const ARTWORK_SPECS = [
     height: 1646,
     safeArea: { x: 1097, y: 493, width: 1646, height: 661 },
     stackCenterPct: { x: 50, y: 50 },
-    cards: {
-      width: 424,
-      height: 440,
-      back: { cx: 1710, cy: 820, rotateDeg: -4.5 },
-      front: { cx: 2130, cy: 830, rotateDeg: 3.5 },
-    },
-    pin: { cx: 1912, cy: 598, size: 58 },
     echoes: [
       { x: -140, y: 620, width: 460, height: 478, rotateDeg: -9, opacity: 0.18 },
       { x: 3520, y: 540, width: 460, height: 478, rotateDeg: 8, opacity: 0.18 },
     ],
+    cards: [
+      { kind: "swatch", cx: 1464, cy: 778, width: 284, height: 356, rotateDeg: -2.5, zIndex: 1 },
+      { kind: "secret", cx: 1768, cy: 766, width: 284, height: 356, rotateDeg: 1.5, zIndex: 2 },
+      { kind: "code", cx: 2072, cy: 778, width: 284, height: 356, rotateDeg: -1.5, zIndex: 3 },
+      { kind: "jar", cx: 2376, cy: 768, width: 284, height: 356, rotateDeg: 2.5, zIndex: 4 },
+    ],
+    pill: { cx: 1920, cy: 1026, width: 560, height: 68, zIndex: 5 },
+    pin: { cx: 2504, cy: 616, size: 50, zIndex: 6 },
   },
   {
     id: "search",
@@ -56,14 +58,15 @@ export const ARTWORK_SPECS = [
     height: 2560,
     safeArea: { x: 836, y: 765, width: 2168, height: 1030 },
     stackCenterPct: { x: 50, y: 50 },
-    cards: {
-      width: 580,
-      height: 604,
-      back: { cx: 1665, cy: 1270, rotateDeg: -6 },
-      front: { cx: 2175, cy: 1295, rotateDeg: 4.5 },
-    },
-    pin: { cx: 1876, cy: 974, size: 80 },
     echoes: [],
+    cards: [
+      { kind: "swatch", cx: 1311, cy: 1208, width: 376, height: 520, rotateDeg: -2.5, zIndex: 1 },
+      { kind: "secret", cx: 1717, cy: 1192, width: 376, height: 520, rotateDeg: 1.5, zIndex: 2 },
+      { kind: "code", cx: 2123, cy: 1206, width: 376, height: 520, rotateDeg: -1.5, zIndex: 3 },
+      { kind: "jar", cx: 2529, cy: 1194, width: 376, height: 520, rotateDeg: 2.5, zIndex: 4 },
+    ],
+    pill: { cx: 1920, cy: 1580, width: 760, height: 96, zIndex: 5 },
+    pin: { cx: 2694, cy: 968, size: 68, zIndex: 6 },
   },
 ];
 
@@ -78,47 +81,133 @@ export function insetRect(rect, ratio = 0.1) {
   };
 }
 
-function buildBarcodeSvg() {
-  const pattern = [
-    2, 2, 4, 2, 1.5, 3, 2, 1.5, 4.5, 2, 2, 3, 1.5, 2, 4, 1.5, 3, 2, 1.5, 4.5,
-    2, 3, 1.5, 2, 2, 4, 1.5, 3, 2, 1.5, 4, 2, 3, 1.5, 2, 4.5, 2, 2,
-  ];
-  let x = 0;
-  const rects = [];
-  for (let i = 0; i < pattern.length; i++) {
-    const w = pattern[i];
-    if (i % 2 === 0) {
-      rects.push(`<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="22" fill="#1E211E"/>`);
-    }
-    x += w + 1.8;
+function buildCardHtml(card) {
+  const left = (card.cx - card.width / 2).toFixed(1);
+  const top = (card.cy - card.height / 2).toFixed(1);
+  const radius = (card.width * 0.095).toFixed(1);
+  const border = Math.max(1.5, Number((card.width * 0.0045).toFixed(2)));
+  const padTop = (card.width * 0.075).toFixed(1);
+  const padSide = (card.width * 0.075).toFixed(1);
+  const padBot = (card.width * 0.065).toFixed(1);
+  const baseStyle = `left:${left}px;top:${top}px;width:${card.width}px;height:${card.height}px;border-radius:${radius}px;border:${border}px solid rgb(43 47 42 / 0.14);transform:rotate(${card.rotateDeg}deg);z-index:${card.zIndex};`;
+
+  if (card.kind === "swatch") {
+    return `<div class="card card-swatch" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;border-color:rgb(25 56 33 / 0.18);">
+      <div class="swatch-bottom">
+        <div class="swatch-hex">#3F7D4E</div>
+        <div class="card-footer swatch-footer">
+          <span>Figma &middot; 3m ago</span>
+          <svg class="footer-icon swatch-icon" viewBox="0 0 20 16" aria-hidden="true">
+            <path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h4.17a1.5 1.5 0 0 1 1.06.44L10 2.7h6.5A1.5 1.5 0 0 1 18 4.2v8.3A1.5 1.5 0 0 1 16.5 14h-13A1.5 1.5 0 0 1 2 12.5v-10Z"/>
+          </svg>
+        </div>
+      </div>
+    </div>`;
   }
-  const totalW = Math.ceil(x);
-  return `<svg class="barcode" viewBox="0 0 ${totalW} 22" preserveAspectRatio="none" shape-rendering="crispEdges">${rects.join("")}</svg>`;
+
+  if (card.kind === "secret") {
+    return `<div class="card card-cream card-secret" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;">
+      <div class="secret-top">
+        <div class="secret-body">
+          <svg class="secret-lock" viewBox="0 0 14 18" aria-hidden="true">
+            <path d="M3.5 7V5a3.5 3.5 0 1 1 7 0v2h.75A1.75 1.75 0 0 1 13 8.75v6.5A1.75 1.75 0 0 1 11.25 17h-8.5A1.75 1.75 0 0 1 1 15.25v-6.5A1.75 1.75 0 0 1 2.75 7h.75Zm1.5 0h4V5a2 2 0 1 0-4 0v2Z"/>
+          </svg>
+          <div class="secret-mono">ghp_&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;<br>GitHub PAT</div>
+        </div>
+        <svg class="secret-eye" viewBox="0 0 24 16" fill="none" aria-hidden="true">
+          <path d="M1.5 8C3.8 4 7.6 2 12 2s8.2 2 10.5 6c-2.3 4-6.1 6-10.5 6S3.8 12 1.5 8Z" stroke="#8A8F88" stroke-width="2"/>
+          <circle cx="12" cy="8" r="2.75" fill="#8A8F88"/>
+        </svg>
+      </div>
+      <div class="card-footer">
+        <span>7m ago</span>
+        <span class="footer-icons">
+          <span>Token</span>
+          <svg class="footer-icon" viewBox="0 0 20 16" aria-hidden="true">
+            <path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h4.17a1.5 1.5 0 0 1 1.06.44L10 2.7h6.5A1.5 1.5 0 0 1 18 4.2v8.3A1.5 1.5 0 0 1 16.5 14h-13A1.5 1.5 0 0 1 2 12.5v-10Z"/>
+          </svg>
+        </span>
+      </div>
+    </div>`;
+  }
+
+  if (card.kind === "code") {
+    return `<div class="card card-cream card-code" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;">
+      <pre class="code-body">func crush(_ basil: [Leaf]) -&gt; Pesto {
+  // Toast the pine nuts first.</pre>
+      <div class="card-footer">
+        <span>Xcode &middot; 58m ago</span>
+        <svg class="footer-icon" viewBox="0 0 20 16" aria-hidden="true">
+          <path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h4.17a1.5 1.5 0 0 1 1.06.44L10 2.7h6.5A1.5 1.5 0 0 1 18 4.2v8.3A1.5 1.5 0 0 1 16.5 14h-13A1.5 1.5 0 0 1 2 12.5v-10Z"/>
+        </svg>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="card card-jar" style="${baseStyle}">
+    <svg class="jar-scene" viewBox="0 0 360 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="360" height="360" fill="#EFE7D8"/>
+      <rect x="0" y="264" width="360" height="96" fill="#C67F5E"/>
+      <rect x="0" y="264" width="360" height="4" fill="#D69577"/>
+      <g transform="translate(232 146) rotate(22)">
+        <path d="M0 32C6 10 28 -4 52 2C44 26 24 40 0 32Z" fill="#346B43"/>
+        <path d="M4 30Q26 17 48 4" stroke="#234C2E" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(234 188) rotate(48)">
+        <path d="M0 28C8 8 30 -2 54 6C42 28 22 38 0 28Z" fill="#428052"/>
+        <path d="M4 26Q26 16 49 8" stroke="#2C5E39" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </g>
+      <rect x="108" y="96" width="144" height="202" rx="30" fill="#3B7549"/>
+      <rect x="108" y="96" width="144" height="202" rx="30" fill="none" stroke="#2D5D39" stroke-width="3"/>
+      <rect x="118" y="114" width="10" height="164" rx="5" fill="#FFFFFF" fill-opacity="0.16"/>
+      <circle cx="136" cy="118" r="3" fill="#254E2F"/>
+      <circle cx="164" cy="114" r="2.5" fill="#599667"/>
+      <circle cx="206" cy="118" r="3.5" fill="#254E2F"/>
+      <circle cx="232" cy="132" r="2.5" fill="#6AA878"/>
+      <circle cx="128" cy="150" r="2.8" fill="#599667"/>
+      <circle cx="228" cy="162" r="3" fill="#254E2F"/>
+      <circle cx="134" cy="238" r="3.2" fill="#254E2F"/>
+      <circle cx="160" cy="258" r="2.8" fill="#6AA878"/>
+      <circle cx="198" cy="248" r="3.5" fill="#254E2F"/>
+      <circle cx="224" cy="266" r="2.6" fill="#599667"/>
+      <circle cx="144" cy="276" r="2.5" fill="#599667"/>
+      <circle cx="184" cy="280" r="3" fill="#254E2F"/>
+      <rect x="130" y="84" width="100" height="16" rx="4" fill="#32663F"/>
+      <rect x="122" y="60" width="116" height="28" rx="8" fill="#C9A875"/>
+      <rect x="122" y="60" width="116" height="7" rx="4" fill="#D8BA8B"/>
+      <rect x="122" y="82" width="116" height="6" rx="3" fill="#AD8C5B"/>
+      <rect x="124" y="148" width="112" height="76" rx="10" fill="#F4F0E6" stroke="#D8D1C2" stroke-width="2"/>
+      <text x="180" y="176" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#666C65">GENOA</text>
+      <text x="180" y="203" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="19" font-weight="700" letter-spacing="0.4" fill="#1E211E">BASILICO</text>
+    </svg>
+    <div class="jar-pills">
+      <div class="jar-pill">
+        <svg class="jar-phone-icon" viewBox="0 0 12 18" aria-hidden="true">
+          <path d="M2.5.75h7A1.75 1.75 0 0 1 11.25 2.5v13a1.75 1.75 0 0 1-1.75 1.75h-7A1.75 1.75 0 0 1 .75 15.5v-13A1.75 1.75 0 0 1 2.5.75Zm0 1.5a.25.25 0 0 0-.25.25v13c0 .14.11.25.25.25h7a.25.25 0 0 0 .25-.25v-13a.25.25 0 0 0-.25-.25h-7Z"/>
+        </svg>
+        <span>Shared &middot; 28m ago</span>
+      </div>
+      <div class="jar-pill jar-pill-folder">
+        <svg class="jar-folder-icon" viewBox="0 0 20 16" aria-hidden="true">
+          <path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h4.17a1.5 1.5 0 0 1 1.06.44L10 2.7h6.5A1.5 1.5 0 0 1 18 4.2v8.3A1.5 1.5 0 0 1 16.5 14h-13A1.5 1.5 0 0 1 2 12.5v-10Z"/>
+        </svg>
+      </div>
+    </div>
+  </div>`;
 }
 
 export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
-  const { width, height, safeArea, stackCenterPct, cards, pin, echoes } = spec;
+  const { width, height, safeArea, stackCenterPct, echoes, cards, pill, pin } = spec;
   const inner = insetRect(safeArea, 0.1);
-  const backLeft = cards.back.cx - cards.width / 2;
-  const backTop = cards.back.cy - cards.height / 2;
-  const frontLeft = cards.front.cx - cards.width / 2;
-  const frontTop = cards.front.cy - cards.height / 2;
   const pinLeft = pin.cx - pin.size / 2;
   const pinTop = pin.cy - pin.size / 2;
-  const borderWidth = Math.max(1.5, Number((cards.width * 0.0045).toFixed(2)));
-  const cardRadius = Number((cards.width * 0.095).toFixed(1));
-  const backPadTop = Number((cards.width * 0.075).toFixed(1));
-  const backPadSide = Number((cards.width * 0.075).toFixed(1));
-  const backPadBottom = Number((cards.width * 0.065).toFixed(1));
   const pinRim = Math.max(2, Number((pin.size * 0.045).toFixed(2)));
-
   const echoesHtml = echoes
     .map(
       (e) =>
         `<div class="echo" style="left:${e.x}px;top:${e.y}px;width:${e.width}px;height:${e.height}px;opacity:${e.opacity};transform:rotate(${e.rotateDeg}deg);"></div>`
     )
     .join("\n    ");
-
   const guidesHtml = debugGuides
     ? `
     <div class="guide-overlay" data-debug-guides="true">
@@ -130,7 +219,6 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
       </div>
     </div>`
     : "";
-
   const noiseSvg = encodeURIComponent(
     `<svg viewBox='0 0 180 180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`
   );
@@ -182,209 +270,149 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
   }
   .card {
     position: absolute;
-    width: ${cards.width}px;
-    height: ${cards.height}px;
     container-type: inline-size;
-    border-radius: ${cardRadius}px;
-    border: ${borderWidth}px solid rgb(43 47 42 / 0.11);
     overflow: hidden;
     display: flex;
     flex-direction: column;
-  }
-  .card-back {
-    left: ${backLeft}px;
-    top: ${backTop}px;
-    transform: rotate(${cards.back.rotateDeg}deg);
-    z-index: 1;
-    background: linear-gradient(180deg, #FDFCF8 54%, #EEF2EE 100%);
-    padding: ${backPadTop}px ${backPadSide}px ${backPadBottom}px;
-    justify-content: space-between;
     box-shadow:
-      0 2px 6px rgb(43 47 42 / 0.06),
-      0 18px 40px -8px rgb(43 47 42 / 0.16);
+      0 4px 10px rgb(43 47 42 / 0.08),
+      0 26px 56px -12px rgb(43 47 42 / 0.22);
   }
-  .clip-title {
-    color: #1E211E;
-    font-size: 11.2cqw;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+  .card-cream {
+    background: linear-gradient(180deg, #FDFCF8 66%, #EEF2EE 100%);
+    justify-content: space-between;
   }
   .card-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
     color: #666C65;
-    font-size: 5.8cqw;
+    font-size: 5.5cqw;
     font-weight: 500;
   }
   .footer-icons {
     display: inline-flex;
     align-items: center;
-    gap: 3.2cqw;
+    gap: 2.2cqw;
   }
   .footer-icon {
-    height: 5.8cqw;
+    height: 5.4cqw;
     width: auto;
     fill: #666C65;
   }
-  .card-front {
-    left: ${frontLeft}px;
-    top: ${frontTop}px;
-    transform: rotate(${cards.front.rotateDeg}deg);
-    z-index: 2;
-    background: linear-gradient(180deg, #FDFCF8 74%, #EEF1EC 100%);
-    box-shadow:
-      0 4px 10px rgb(43 47 42 / 0.08),
-      0 30px 64px -12px rgb(43 47 42 / 0.24);
+  .card-swatch {
+    background: #3F7D4E;
+    justify-content: flex-end;
   }
-  .bp-header {
-    height: 21.5cqw;
-    background: linear-gradient(135deg, #2D5D3B 0%, #2F7A49 100%);
-    padding: 0 7cqw;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-  }
-  .bp-eyebrow {
-    font-size: 4.6cqw;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    color: rgb(255 255 255 / 0.8);
-    text-transform: uppercase;
-    margin-bottom: 0.8cqw;
-  }
-  .bp-flight {
-    font-size: 8.2cqw;
-    font-weight: 700;
-    letter-spacing: -0.015em;
+  .swatch-bottom { display: flex; flex-direction: column; gap: 3.5cqw; }
+  .swatch-hex {
     color: #FFFFFF;
-    line-height: 1.05;
-  }
-  .bp-plane {
-    width: 11cqw;
-    height: 11cqw;
-    fill: #FFFFFF;
-    flex-shrink: 0;
-  }
-  .bp-route {
-    padding: 6.5cqw 7cqw 4.5cqw;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4cqw;
-  }
-  .bp-airport {
-    display: flex;
-    flex-direction: column;
-  }
-  .bp-airport-right {
-    align-items: flex-end;
-    text-align: right;
-  }
-  .bp-code {
-    font-size: 10.6cqw;
+    font-size: 11.2cqw;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: #1E211E;
-    line-height: 1;
+    line-height: 1.05;
   }
-  .bp-city {
-    font-size: 4.8cqw;
-    font-weight: 500;
-    color: #666C65;
-    margin-top: 1.4cqw;
-  }
-  .bp-connector {
-    flex: 1;
+  .swatch-footer { color: rgb(255 255 255 / 0.84); }
+  .swatch-icon { height: 5.4cqw; width: auto; fill: rgb(255 255 255 / 0.90); }
+  .secret-top {
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 3cqw;
+  }
+  .secret-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 2.8cqw;
     min-width: 0;
   }
-  .bp-connector svg {
-    width: 100%;
-    height: 4cqw;
-    overflow: visible;
+  .secret-lock {
+    width: 5.6cqw;
+    height: auto;
+    fill: #5D635C;
+    margin-top: 1cqw;
+    flex-shrink: 0;
   }
-  .bp-divider {
-    width: 86cqw;
-    margin: 0 auto;
-    border-top: 1.5px dashed rgb(43 47 42 / 0.14);
+  .secret-mono {
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: 8cqw;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #1E211E;
+    letter-spacing: -0.02em;
   }
-  .bp-meta {
-    padding: 4.5cqw 7cqw 4cqw;
+  .secret-eye {
+    width: 10.2cqw;
+    height: auto;
+    flex-shrink: 0;
+    margin-top: 0.4cqw;
+  }
+  .code-body {
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: 6.9cqw;
+    font-weight: 500;
+    line-height: 1.36;
+    color: #1E211E;
+    white-space: pre-wrap;
+    word-break: break-word;
+    letter-spacing: -0.02em;
+  }
+  .card-jar { position: absolute; padding: 0; background: #EFE7D8; }
+  .jar-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .jar-pills {
+    position: relative;
+    z-index: 1;
+    margin-top: auto;
+    padding: 0 5.5cqw 5.5cqw;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
+    gap: 2.5cqw;
   }
-  .bp-label {
-    font-size: 4.2cqw;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    color: #666C65;
-    text-transform: uppercase;
-    margin-bottom: 1.6cqw;
-  }
-  .bp-gate-pill {
-    display: inline-block;
-    background: #E8EFE9;
-    border-radius: 3cqw;
-    padding: 1.8cqw 4.2cqw;
-    font-size: 7.2cqw;
-    font-weight: 700;
-    color: #1E211E;
-    line-height: 1.05;
-  }
-  .bp-seat-group {
-    text-align: right;
-  }
-  .bp-seat-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: flex-end;
-    gap: 2.2cqw;
-  }
-  .bp-seat-val {
-    font-size: 7.2cqw;
-    font-weight: 700;
-    color: #1E211E;
-    line-height: 1.05;
-  }
-  .bp-extra {
-    font-size: 4.1cqw;
-    font-weight: 600;
-    color: #2F7A49;
-  }
-  .bp-barcode-wrap {
-    width: 86cqw;
-    margin: 2cqw auto 0;
-  }
-  .barcode {
-    display: block;
-    width: 100%;
-    height: 9.5cqw;
-  }
-  .bp-pill {
-    margin: auto 7cqw 5.5cqw;
-    align-self: flex-start;
+  .jar-pill {
     display: inline-flex;
     align-items: center;
-    gap: 2.2cqw;
-    padding: 1.8cqw 4.2cqw;
+    gap: 2cqw;
+    padding: 1.8cqw 3.8cqw;
     border-radius: 999px;
     background: rgb(255 255 255 / 0.88);
     border: 1.5px solid rgb(43 47 42 / 0.14);
-    font-size: 5.1cqw;
+    font-size: 4.9cqw;
     font-weight: 500;
     color: #2B2F2A;
     line-height: 1.1;
+    white-space: nowrap;
   }
-  .bp-phone-icon {
-    height: 5cqw;
+  .jar-pill-folder { padding: 1.8cqw 3.2cqw; }
+  .jar-phone-icon { height: 4.8cqw; width: auto; fill: #2B2F2A; }
+  .jar-folder-icon { height: 4.6cqw; width: auto; fill: #2B2F2A; }
+  .search-pill {
+    position: absolute;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: ${Math.round(pill.height * 0.26)}px;
+    padding: 0 ${Math.round(pill.height * 0.45)}px;
+    background: rgb(255 253 249 / 0.86);
+    backdrop-filter: blur(20px);
+    border: 2px solid rgb(43 47 42 / 0.12);
+    box-shadow:
+      0 12px 32px rgb(43 47 42 / 0.14),
+      inset 0 1.5px 0 rgb(255 255 255 / 0.78);
+  }
+  .search-icon {
+    height: 44%;
     width: auto;
-    fill: #2B2F2A;
+    flex-shrink: 0;
+  }
+  .search-text {
+    font-size: ${Math.round(pill.height * 0.44)}px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: #4A5049;
+    line-height: 1;
+    white-space: nowrap;
   }
   .pin-badge {
     position: absolute;
@@ -393,7 +421,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
     width: ${pin.size}px;
     height: ${pin.size}px;
     border-radius: 999px;
-    z-index: 3;
+    z-index: ${pin.zIndex};
     display: flex;
     align-items: center;
     justify-content: center;
@@ -446,58 +474,14 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
 <body>
   <div class="canvas">
     ${echoesHtml}
-    <div class="card card-back">
-      <div class="clip-title">Gate B7</div>
-      <div class="card-footer">
-        <span>Mac &middot; just now</span>
-      </div>
+    ${cards.map(buildCardHtml).join("\n    ")}
+    <div class="search-pill" style="left:${pill.cx - pill.width / 2}px;top:${pill.cy - pill.height / 2}px;width:${pill.width}px;height:${pill.height}px;z-index:${pill.zIndex};">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="7" stroke="#1E211E" stroke-width="2.6"/>
+        <path d="M15.8 15.8L21 21" stroke="#1E211E" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <span class="search-text">Search or ask</span>
     </div>
-
-    <div class="card card-front">
-      <div class="bp-header">
-        <div>
-          <div class="bp-eyebrow">BOARDING PASS</div>
-          <div class="bp-flight">Flight PS 404</div>
-        </div>
-        <svg class="bp-plane" viewBox="0 0 24 24"><path d="M21.4 2.6a1 1 0 0 0-1.05-.22L2.8 9.4a1 1 0 0 0-.04 1.84l7.1 3.04 3.04 7.1a1 1 0 0 0 .92.62h.04a1 1 0 0 0 .9-.68l7.02-17.55a1 1 0 0 0-.38-1.17Z"/></svg>
-      </div>
-      <div class="bp-route">
-        <div class="bp-airport">
-          <span class="bp-code">TLV</span>
-          <span class="bp-city">Tel Aviv</span>
-        </div>
-        <div class="bp-connector">
-          <svg viewBox="0 0 100 12" preserveAspectRatio="none">
-            <line x1="2" y1="6" x2="98" y2="6" stroke="rgb(43 47 42 / 0.24)" stroke-width="2" stroke-dasharray="4 4"/>
-            <circle cx="50" cy="6" r="4" fill="#D96B43"/>
-          </svg>
-        </div>
-        <div class="bp-airport bp-airport-right">
-          <span class="bp-code">GOA</span>
-          <span class="bp-city">Genoa</span>
-        </div>
-      </div>
-      <div class="bp-divider"></div>
-      <div class="bp-meta">
-        <div>
-          <div class="bp-label">GATE</div>
-          <span class="bp-gate-pill">Gate B7</span>
-        </div>
-        <div class="bp-seat-group">
-          <div class="bp-label">SEAT</div>
-          <div class="bp-seat-row">
-            <span class="bp-seat-val">14A</span>
-            <span class="bp-extra">Extra basil</span>
-          </div>
-        </div>
-      </div>
-      <div class="bp-barcode-wrap">${buildBarcodeSvg()}</div>
-      <div class="bp-pill">
-        <svg class="bp-phone-icon" viewBox="0 0 12 18"><path d="M2.5.75h7A1.75 1.75 0 0 1 11.25 2.5v13a1.75 1.75 0 0 1-1.75 1.75h-7A1.75 1.75 0 0 1 .75 15.5v-13A1.75 1.75 0 0 1 2.5.75Zm0 1.5a.25.25 0 0 0-.25.25v13c0 .14.11.25.25.25h7a.25.25 0 0 0 .25-.25v-13a.25.25 0 0 0-.25-.25h-7Z"/></svg>
-        <span>Pasted &middot; 1m ago</span>
-      </div>
-    </div>
-
     <div class="pin-badge">
       <svg viewBox="0 0 16 20"><path d="M4.5 1.5h7a1 1 0 0 1 .7 1.7L11 4.4v4.1l1.9 2.2a1 1 0 0 1-.75 1.65H8.9V18a.9.9 0 0 1-1.8 0v-5.65H3.85a1 1 0 0 1-.75-1.65L5 8.5V4.4L3.8 3.2a1 1 0 0 1 .7-1.7Z"/></svg>
     </div>

@@ -171,9 +171,14 @@ frame-app-store-screenshots: ## [Release] Composite raw/manual iOS & iPadOS App 
 render-app-store-artwork: ## [Release] Render App Store Connect Creative Assets (5244x2950 universal, 3840x1646 header, 3840x2560 search; pass DEBUG_GUIDES=1 for safe-area overlays)
 	node scripts/render-app-store-artwork.mjs $(if $(filter 1 true,$(DEBUG_GUIDES)),--debug-guides,)
 
+.PHONY: upload-app-store-artwork
+upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-artwork.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
 .PHONY: test-scripts
-test-scripts: ## [Test] Run the script tests (App Store artwork)
+test-scripts: ## [Test] Run the script tests (App Store artwork & uploader)
 	node --test scripts/render-app-store-artwork.test.mjs
+	node --test scripts/upload-app-store-artwork.test.mjs
 
 .PHONY: upload-app-store-screenshots
 upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)

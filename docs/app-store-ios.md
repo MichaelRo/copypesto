@@ -141,7 +141,13 @@ Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata
 - `header.png` (`3840 × 1646`, 21:9, Apple Art Safe Area `x=1097, y=493, w=1646, h=661`)
 - `search.png` (`3840 × 2560`, 3:2, Apple Art Safe Area `x=836, y=765, w=2168, h=1030`)
 
-Pass `DEBUG_GUIDES=1 make render-app-store-artwork` to also write safe-area and 10%-inset overlay PNGs into `.build/app-store/artwork/guides/`. Creative Assets are separate from `make upload-app-store-screenshots` and are uploaded in App Store Connect's Asset Library (or downloaded from the `app-store-creative-artwork` CI artifact).
+Pass `DEBUG_GUIDES=1 make render-app-store-artwork` to also write safe-area and 10%-inset overlay PNGs into `.build/app-store/artwork/guides/`. To upload Creative Assets to App Store Connect's Asset Library via the ASC API (or run the `upload_artwork` job in `.github/workflows/ios-app-store.yml`):
+
+```bash
+ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-artwork
+```
+
+Pass `DRY_RUN=1` to validate locally without network calls.
 
 ## Hand checks before submitting
 

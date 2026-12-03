@@ -93,9 +93,9 @@ test("ARTWORK_SPECS defines Apple's exact universal, header, and search dimensio
   );
 });
 
-test("every spec's safeArea and 10% inset rectangle sit strictly inside the canvas and contain both cards and pin", () => {
+test("every spec's safeArea and 10% inset rectangle sit strictly inside the canvas and contain all cards, pill, and pin", () => {
   for (const spec of ARTWORK_SPECS) {
-    const { safeArea, cards, pin, width, height } = spec;
+    const { safeArea, cards, pill, pin, width, height } = spec;
     assert.ok(safeArea.x >= 0 && safeArea.y >= 0);
     assert.ok(safeArea.x + safeArea.width <= width);
     assert.ok(safeArea.y + safeArea.height <= height);
@@ -104,37 +104,22 @@ test("every spec's safeArea and 10% inset rectangle sit strictly inside the canv
     assert.ok(inner.x > safeArea.x && inner.y > safeArea.y);
     assert.ok(inner.width > 0 && inner.height > 0);
 
-    // Check card bounding boxes (including worst-case rotation) fit inside the 10% inset safe rect.
-    for (const card of [cards.back, cards.front]) {
+    for (const card of cards) {
       const rad = (Math.abs(card.rotateDeg) * Math.PI) / 180;
-      const rotW = cards.width * Math.cos(rad) + cards.height * Math.sin(rad);
-      const rotH = cards.width * Math.sin(rad) + cards.height * Math.cos(rad);
-      const left = card.cx - rotW / 2;
-      const right = card.cx + rotW / 2;
-      const top = card.cy - rotH / 2;
-      const bottom = card.cy + rotH / 2;
-      assert.ok(left >= inner.x, `${spec.id} card left ${left} < ${inner.x}`);
-      assert.ok(right <= inner.x + inner.width, `${spec.id} card right ${right} > ${inner.x + inner.width}`);
-      assert.ok(top >= inner.y, `${spec.id} card top ${top} < ${inner.y}`);
-      assert.ok(bottom <= inner.y + inner.height, `${spec.id} card bottom ${bottom} > ${inner.y + inner.height}`);
+      const rotW = card.width * Math.cos(rad) + card.height * Math.sin(rad);
+      const rotH = card.width * Math.sin(rad) + card.height * Math.cos(rad);
+      assert.ok(card.cx - rotW / 2 >= inner.x, `${spec.id} ${card.kind} left out of inner safe`);
+      assert.ok(card.cx + rotW / 2 <= inner.x + inner.width, `${spec.id} ${card.kind} right out of inner safe`);
+      assert.ok(card.cy - rotH / 2 >= inner.y, `${spec.id} ${card.kind} top out of inner safe`);
+      assert.ok(card.cy + rotH / 2 <= inner.y + inner.height, `${spec.id} ${card.kind} bottom out of inner safe`);
     }
+
+    assert.ok(pill.cx - pill.width / 2 >= inner.x && pill.cx + pill.width / 2 <= inner.x + inner.width);
+    assert.ok(pill.cy - pill.height / 2 >= inner.y && pill.cy + pill.height / 2 <= inner.y + inner.height);
 
     const r = pin.size / 2;
     assert.ok(pin.cx - r >= inner.x && pin.cx + r <= inner.x + inner.width, `${spec.id} pin X out of inner safe`);
     assert.ok(pin.cy - r >= inner.y && pin.cy + r <= inner.y + inner.height, `${spec.id} pin Y out of inner safe`);
-
-    // Verify pin circle does not overlap the front card's .bp-header text box (starting at 7% from left, 4% from top).
-    const rad = (cards.front.rotateDeg * Math.PI) / 180;
-    const dx = pin.cx - cards.front.cx;
-    const dy = pin.cy - cards.front.cy;
-    const localX = dx * Math.cos(-rad) - dy * Math.sin(-rad) + cards.width / 2;
-    const localY = dx * Math.sin(-rad) + dy * Math.cos(-rad) + cards.height / 2;
-    const textLeft = cards.width * 0.07;
-    const textTop = cards.width * 0.035;
-    assert.ok(
-      localX + r <= textLeft || localY + r <= textTop,
-      `${spec.id} pin overlaps .bp-header text box (localX+r=${(localX + r).toFixed(1)} vs ${textLeft.toFixed(1)}, localY+r=${(localY + r).toFixed(1)} vs ${textTop.toFixed(1)})`
-    );
   }
 });
 
@@ -146,7 +131,7 @@ test("parseArgs validates flag values and supports --help", () => {
   assert.deepEqual(parseArgs(["--only", "header,search", "--debug-guides"]).debugGuides, true);
 });
 
-test("buildArtworkHtml produces self-contained HTML with Pesto palette and optional debug guides", () => {
+test("buildArtworkHtml produces self-contained Pesto HTML with optional debug guides", () => {
   for (const spec of ARTWORK_SPECS) {
     const cleanHtml = buildArtworkHtml(spec, { debugGuides: false });
     assert.match(cleanHtml, new RegExp(`width:\\s*${spec.width}px`));
@@ -154,10 +139,12 @@ test("buildArtworkHtml produces self-contained HTML with Pesto palette and optio
     assert.ok(!/https?:\/\//i.test(cleanHtml), `${spec.id} HTML must not reference external URLs`);
     assert.ok(!/@font-face/i.test(cleanHtml), `${spec.id} HTML must not embed external @font-face`);
     assert.ok(cleanHtml.includes("#FAF7EE"), "uses warm garlic background");
-    assert.ok(cleanHtml.includes("#2F7A49"), "uses basil accent");
+    assert.ok(cleanHtml.includes("#3F7D4E"), "uses #3F7D4E basil swatch");
     assert.ok(cleanHtml.includes("#C9A227"), "uses olive-gold pin");
-    assert.ok(cleanHtml.includes("Gate B7"), "uses Gate B7 text clip");
-    assert.ok(cleanHtml.includes("Flight PS 404"), "uses Flight PS 404 boarding pass");
+    assert.ok(cleanHtml.includes("ghp_"), "uses masked GitHub PAT secret");
+    assert.ok(cleanHtml.includes("func crush"), "uses func crush code clip");
+    assert.ok(cleanHtml.includes("BASILICO"), "uses BASILICO jar");
+    assert.ok(cleanHtml.includes("Search or ask"), "uses Search or ask pill");
     assert.ok(!cleanHtml.includes('data-debug-guides="true"'), "clean HTML omits debug guides");
 
     const guideHtml = buildArtworkHtml(spec, { debugGuides: true });

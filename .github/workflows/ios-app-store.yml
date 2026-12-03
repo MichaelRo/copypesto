@@ -17,6 +17,11 @@ on:
         type: boolean
         required: false
         default: false
+      upload_artwork:
+        description: "Upload Creative Assets (Header/Search/Universal) to ASC Asset Library"
+        type: boolean
+        required: false
+        default: false
       upload_metadata:
         description: "Sync 13-locale listing metadata, categories, age rating & review notes"
         type: boolean
@@ -141,6 +146,7 @@ jobs:
           make frame-app-store-screenshots
           make render-app-store-artwork
           make upload-app-store-screenshots DRY_RUN=1
+          make upload-app-store-artwork DRY_RUN=1
 
       - name: Upload framed screenshots artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -196,6 +202,49 @@ jobs:
           ASC_VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: make upload-app-store-screenshots
+
+      - name: Clean up ephemeral ASC key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}"/AuthKey_*.p8
+
+  upload-artwork:
+    name: Upload Creative Assets to ASC Asset Library
+    needs: [screenshots]
+    if: inputs.upload_artwork
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Download creative artwork artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-store-creative-artwork
+          path: .build/app-store/artwork
+
+      - name: Materialize ASC API key
+        if: ${{ !inputs.dry_run }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY_RAW: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          key_path="${RUNNER_TEMP}/AuthKey_${ASC_KEY_ID}.p8"
+          scripts/write-asc-key.sh "$key_path"
+          echo "ASC_PRIVATE_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      - name: Upload Creative Assets to ASC Asset Library
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: make upload-app-store-artwork
 
       - name: Clean up ephemeral ASC key
         if: always()

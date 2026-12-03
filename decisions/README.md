@@ -101,6 +101,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0090](0090-learned-sensitivity-rules.md) | Pesto learns from a person's sensitivity choices, on this device only |
 | [0091](0091-a-picture-can-hold-a-secret.md) | A picture can hold a secret: the secret cover, a verdict that waits for the text, and Show draws the picture |
 | [0092](0092-a-clips-secret-verdict-travels-with-it.md) | A clip's secret verdict travels with it |
+| [0094](0094-your-title-sits-above-the-page-title.md) | A person's title sits above the page title, and a secret's title is shown |
 | [0096](0096-english-only-until-reviewed.md) | Pesto ships in English only until a native-reviewed language is ready |
 
 ## Template

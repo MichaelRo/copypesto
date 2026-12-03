@@ -48,6 +48,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.
 - **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
   **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
+  A title shows above the clip's content (a link keeps its page title beneath it), and a hidden secret keeps its title.
 - **Mark** a clip Red, Orange, Yellow, Green, Blue or Purple from its menu. A marked card carries a short tab of the color on its
   top edge and a dot in its line of facts, and a smart collection can gather the clips of one color.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.

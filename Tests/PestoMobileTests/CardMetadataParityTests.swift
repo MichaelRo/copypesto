@@ -69,7 +69,7 @@ struct CardMetadataParityTests {
             peerDeviceNames: device,
             sourceApp: entry
         )
-        #expect(Array(facts.prefix(2)) == ["Notes", "Work Mac"])
+        #expect(Array(facts.prefix(2)) == ["Notes", "Synced from Work Mac"])
 
         clip.isRemote = true
         #expect(PestoMobile.CardFootLine.origin(of: clip, peerDeviceNames: device, sourceApp: entry).appName == nil)
@@ -103,6 +103,6 @@ struct CardMetadataParityTests {
         let peerStrings = ClipFacts.factStrings(
             for: syncedNoApp, collectionName: nil, isShown: true, peerDeviceNames: ["peer-1": "Work Mac"]
         )
-        #expect(peerStrings.first == "Work Mac")
+        #expect(peerStrings.first == "Synced from Work Mac")
     }
 }

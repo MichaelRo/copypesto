@@ -160,7 +160,8 @@ final class StoreScreenshotTests: XCTestCase {
 
         let handoff = launchReady(appearance: appearance, showsHandoff: true)
         openDetail(of: card(containing: "Gate B7", in: handoff), in: handoff)
-        let origin = handoff.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Notes · Mac")).firstMatch
+        let origin = handoff.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Notes · Synced from Mac"))
+            .firstMatch
         XCTAssertTrue(origin.waitForExistence(timeout: timeout), "the original app and sync device are both visible")
         store("ios-store-iphone-08-handoff-\(suffix)")
     }

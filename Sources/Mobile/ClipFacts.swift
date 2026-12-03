@@ -58,13 +58,10 @@ enum ClipFacts {
             .filter { !$0.isEmpty }
         if !item.isRemote {
             let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp)
-            let source: [String] = [origin.appName, origin.deviceName].compactMap {
-                guard let name = $0?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
-                    return nil
-                }
-                return name
+            if let peer = origin.deviceName?.trimmingCharacters(in: .whitespacesAndNewlines), !peer.isEmpty {
+                parts.insert(String(localized: "Synced from \(peer)"), at: 0)
             }
-            parts.insert(contentsOf: source, at: 0)
+            if let app = origin.appName { parts.insert(app, at: 0) }
         }
         return parts
     }

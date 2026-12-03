@@ -9,6 +9,14 @@ public struct LearnedRuleRow: Identifiable, Sendable, Equatable {
     public let effect: String
     public let detail: String
     public let isAboutSite: Bool
+    public let isAboutApp: Bool
+    /// The keyed content hash of a text rule, which Show looks up in the live history (ADR 0093); nil for a site or an
+    /// app.
+    public let textHash: String?
+
+    public var symbolName: String {
+        isAboutSite ? "globe" : isAboutApp ? "app.badge" : "text.alignleft"
+    }
 
     public var accessibilityLabel: String {
         "\(subject), \(effect), \(detail)"
@@ -25,11 +33,19 @@ public struct LearnedRuleRow: Identifiable, Sendable, Equatable {
     static func row(for rule: LearnedSensitivityRule, now: Date, calendar: Calendar) -> LearnedRuleRow {
         LearnedRuleRow(
             id: rule.id,
-            subject: rule.kind.isAboutSite ? rule.key : String(localized: "A copied text"),
+            subject: subject(of: rule),
             effect: effect(of: rule.kind),
             detail: detail(of: rule, now: now, calendar: calendar),
-            isAboutSite: rule.kind.isAboutSite
+            isAboutSite: rule.kind.isAboutSite,
+            isAboutApp: rule.kind.isAboutApp,
+            textHash: rule.kind.isAboutSite || rule.kind.isAboutApp ? nil : rule.key
         )
+    }
+
+    private static func subject(of rule: LearnedSensitivityRule) -> String {
+        if rule.kind.isAboutSite { return rule.key }
+        if rule.kind.isAboutApp { return rule.sourceAppName.flatMap { $0.isEmpty ? nil : $0 } ?? rule.key }
+        return String(localized: "A copied text")
     }
 
     private static func effect(of kind: LearnedSensitivityRule.Kind) -> String {
@@ -38,6 +54,7 @@ public struct LearnedRuleRow: Identifiable, Sendable, Equatable {
         case .showHost: String(localized: "Shown")
         case .secretValue: String(localized: "Always hidden")
         case .notSecretValue: String(localized: "Never hidden")
+        case .coverApp: String(localized: "Always covered")
         }
     }
 
@@ -48,7 +65,8 @@ public struct LearnedRuleRow: Identifiable, Sendable, Equatable {
         let style = calendar.isDate(rule.learnedAt, equalTo: now, toGranularity: .year)
             ? base.month(.abbreviated).day() : base.month(.abbreviated).day().year()
         let date = rule.learnedAt.formatted(style)
-        guard let app = rule.sourceAppName, !app.isEmpty else { return String(localized: "Learned \(date)") }
+        guard !rule.kind.isAboutApp, let app = rule.sourceAppName,
+              !app.isEmpty else { return String(localized: "Learned \(date)") }
         return String(localized: "Learned \(date) from \(app)")
     }
 }

@@ -43,6 +43,40 @@ struct LearnedRuleRowTests {
         #expect(row.isAboutSite)
     }
 
+    @Test("an app rule names the app, and only a text rule carries its hash, for Show")
+    func whenAnAppRule_thenItNamesTheApp() {
+        let named = LearnedSensitivityRule(
+            kind: .coverApp, key: "com.example.chat", learnedAt: date(2026, 12, 2), sourceAppName: "Chat"
+        )
+        let unnamed = LearnedSensitivityRule(kind: .coverApp, key: "com.example.chat", learnedAt: date(2026, 12, 2))
+        let text = LearnedSensitivityRule(kind: .secretValue, key: "a1b2", learnedAt: date(2026, 12, 2))
+
+        let row = LearnedRuleRow.row(for: named, now: date(2026, 12, 3), calendar: calendar)
+
+        #expect(row.subject == "Chat")
+        #expect(row.effect == "Always covered")
+        #expect(row.detail == "Learned Dec 2")
+        #expect(row.isAboutApp && !row.isAboutSite && row.textHash == nil)
+        #expect(LearnedRuleRow.row(for: unnamed, now: date(2026, 12, 3), calendar: calendar).subject
+            == "com.example.chat")
+        #expect(LearnedRuleRow.row(for: text, now: date(2026, 12, 3), calendar: calendar).textHash == "a1b2")
+    }
+
+    @Test("an app, a site and a text with the same key are three rules, and an app rule hides")
+    func whenSameKeyAcrossFamilies_thenRulesDoNotCollide() {
+        let rules = LearnedSensitivityRules([
+            LearnedSensitivityRule(kind: .coverApp, key: "same", learnedAt: date(2026, 1, 1)),
+            LearnedSensitivityRule(kind: .coverHost, key: "same", learnedAt: date(2026, 1, 2)),
+            LearnedSensitivityRule(kind: .secretValue, key: "same", learnedAt: date(2026, 1, 3))
+        ])
+
+        #expect(rules.all.count == 3)
+        #expect(LearnedSensitivityRule.Kind.coverApp.hides)
+        #expect(rules.rules(aboutApp: "same").count == 1)
+        #expect(rules.rules(about: "same", sites: true).count == 1)
+        #expect(rules.rules(about: "same", sites: false).count == 1)
+    }
+
     @Test("rows are listed newest first")
     func whenSeveralRules_thenNewestFirst() {
         let rules = LearnedSensitivityRules([

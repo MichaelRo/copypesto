@@ -103,11 +103,13 @@ public struct ClipEditor: Equatable {
     }
 
     /// Mark as Sensitive or Mark as Not Sensitive (ADR 0090). On a link it also teaches a site rule once the change is
-    /// saved; the rule rides with the Undo step, so undoing the mark forgets it.
-    public func toggleSensitive(_ item: ClipboardItem) {
+    /// saved; the rule rides with the Undo step, so undoing the mark forgets it. A clip the person marks is covered in
+    /// every content-filter mode (ADR 0093): `mode` is the one the person sees, so a clip the filter flagged but a
+    /// Show mode left uncovered is offered, and takes, Mark as Sensitive.
+    public func toggleSensitive(_ item: ClipboardItem, in mode: NSFWMode = NSFWMode.current()) {
         let before = ClipFieldState(item)
-        let sensitive = !item.isNSFW
-        item.isNSFW = sensitive
+        let sensitive = !item.isCoveredByContentFilter(in: mode)
+        write(sensitive: sensitive, to: item)
         var saved = false
         report("Couldn\u{2019}t save the change") {
             try context.saveOrRollback()
@@ -119,7 +121,7 @@ public struct ClipEditor: Equatable {
             if let edit = ClipEdit(id: item.id, before: before, after: ClipFieldState(item)) {
                 undoHistory?.record(UndoEntry(.sensitivityMarked([edit], learned)))
             }
-            Self.forgetOutsideIfLocked([item])
+            Self.forgetOutsideIfCovered([item])
         }
         historyStore?.refreshRow(for: item)
         didEdit()
@@ -128,10 +130,10 @@ public struct ClipEditor: Equatable {
     /// Mark as Sensitive or Not Sensitive on several clips: one save and one Undo step, with the site rules the links
     /// among them teach going back together (ADR 0090). A clip already in the wanted state is left alone.
     public func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
-        let changing = items.filter { $0.isNSFW != sensitive }
+        let changing = items.filter { sensitive ? !$0.isAlwaysCovered : $0.isNSFW }
         guard !changing.isEmpty else { return }
         let before = changing.map { ClipFieldState($0) }
-        changing.forEach { $0.isNSFW = sensitive }
+        changing.forEach { write(sensitive: sensitive, to: $0) }
         var saved = false
         report("Couldn\u{2019}t save the change") {
             try context.saveOrRollback()
@@ -147,10 +149,40 @@ public struct ClipEditor: Equatable {
             }
             let edits = zip(changing, before).compactMap { ClipEdit(id: $0.id, before: $1, after: ClipFieldState($0)) }
             if !edits.isEmpty { undoHistory?.record(UndoEntry(.sensitivityMarked(edits, learned))) }
-            Self.forgetOutsideIfLocked(changing)
+            Self.forgetOutsideIfCovered(changing)
         }
         changing.forEach { historyStore?.refreshRow(for: $0) }
         didEdit()
+    }
+
+    /// Always Cover Clips from an App (ADR 0093): teaches the app rule, covers this clip with it, and keeps both in one
+    /// Undo step. The one place a cover-app rule is taught from a clip, and only by that menu command. Nothing happens
+    /// for a clip with no known app, or while learning is off.
+    public func alwaysCoverClips(fromAppOf item: ClipboardItem) {
+        guard let bundleID = item.sourceBundleID, !item.isRemote, let learnedRules, learnedRules.learns else { return }
+        let before = ClipFieldState(item)
+        write(sensitive: true, to: item)
+        var saved = false
+        report("Couldn\u{2019}t save the change") {
+            try context.saveOrRollback()
+            saved = true
+        }
+        if saved {
+            let learned = learnedRules.coverApp(bundleID: bundleID, name: item.sourceAppName) ?? .none
+            let edits = ClipEdit(id: item.id, before: before, after: ClipFieldState(item)).map { [$0] } ?? []
+            if !edits.isEmpty || !learned.isEmpty {
+                undoHistory?.record(UndoEntry(.sensitivityMarked(edits, learned)))
+            }
+            Self.forgetOutsideIfCovered([item])
+        }
+        historyStore?.refreshRow(for: item)
+        didEdit()
+    }
+
+    /// The flag and the person's own mark go together: marking covers in every mode, unmarking lifts both.
+    private func write(sensitive: Bool, to item: ClipboardItem) {
+        item.isNSFW = sensitive
+        item.updateMetadata { $0.alwaysCovered = sensitive ? true : nil }
     }
 
     private func lesson(markingSensitive sensitive: Bool, _ item: ClipboardItem) -> LearnedRuleChange {
@@ -167,6 +199,14 @@ public struct ClipEditor: Equatable {
         let locked = LockedCollections.current()
         guard !locked.isEmpty else { return }
         for item in items where ShortcutClipSearch.isInLockedCollection(item, locked: locked) {
+            LastItemStore.clear(ifItemID: item.id)
+        }
+    }
+
+    /// A clip the person covered leaves the last-item file too, which `pesto` and AppleScript read without asking.
+    private static func forgetOutsideIfCovered(_ items: [ClipboardItem]) {
+        forgetOutsideIfLocked(items)
+        for item in items where item.isAlwaysCovered {
             LastItemStore.clear(ifItemID: item.id)
         }
     }

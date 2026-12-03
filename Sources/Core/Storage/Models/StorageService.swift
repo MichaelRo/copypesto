@@ -352,6 +352,7 @@ public actor StorageService: ModelActor {
         item.detectedLanguage = classifiedLanguage
         item.textLength = clipType == .text || clipType == .code ? payloadString.count : 0
         item.isNSFW = detectedNSFW
+        coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: knownNSFW)
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
         item.takeOrigin(of: capture)
@@ -406,7 +407,7 @@ public actor StorageService: ModelActor {
     func mirrorToLastItemFile(_ item: ClipboardItem) {
         if AppDefaults.store.value(for: Setting.biometricLockEnabled) {
             lastItemStore.clear()
-        } else if ShortcutClipSearch.isInLockedCollection(item, locked: LockedCollections.current()) {
+        } else if keepsOutOfLastItemFile(item) {
             lastItemStore.clear(ifItemID: item.id)
         } else if item.sensitivityRaw == nil {
             lastItemStore.write(

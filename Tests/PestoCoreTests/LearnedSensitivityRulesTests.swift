@@ -71,7 +71,7 @@ struct LearnedSensitivityRulesTests {
 
     @Test("a rule of a kind a later version added is dropped, and the rest of the file still reads")
     func whenAFileHoldsAnUnknownKind_thenTheOthersStillRead() throws {
-        let json = #"{"rules":[{"kind":"coverApp","key":"com.x","learnedAt":0},"#
+        let json = #"{"rules":[{"kind":"coverFuture","key":"com.x","learnedAt":0},"#
             + #"{"kind":"coverHost","key":"example.com","learnedAt":0}]}"#
         let rules = try JSONDecoder().decode(LearnedSensitivityRules.self, from: Data(json.utf8))
         #expect(rules.all.map(\.key) == ["example.com"])

@@ -67,6 +67,33 @@ public final class LearnedRuleStore: Sendable {
         return update { $0.applying(change) }
     }
 
+    /// Cover this site, added by hand in Settings (ADR 0093). False when learning is off or the text is no site.
+    @discardableResult
+    public func coverSite(_ typed: String) -> Bool {
+        guard learns, LearnedSensitivityJudge.siteKey(from: typed) != nil else { return false }
+        return apply(LearnedSensitivityJudge.change(coveringSite: typed, rules: all(), at: clock()))
+    }
+
+    /// Always cover clips from this app, from the menu command or added by hand in Settings (ADR 0093). Returns the
+    /// change so the menu command can keep it with its Undo step; nil when learning is off or nothing was written.
+    @discardableResult
+    public func coverApp(bundleID: String, name: String?) -> LearnedRuleChange? {
+        guard learns else { return nil }
+        let change = LearnedSensitivityJudge.change(
+            coveringAppWithBundleID: bundleID, appName: name, rules: all(), at: clock()
+        )
+        return apply(change) ? change : nil
+    }
+
+    /// What Always Cover Clips from … names for a copy from this app, or nil when the command is not offered: no known
+    /// app, a copy from another device, a rule for the app already, or learning off (ADR 0093).
+    public func coverAppOffer(bundleID: String?, appName: String?, isRemote: Bool) -> String? {
+        guard learns, !isRemote, let bundleID, !bundleID.isEmpty, !all().contains(.coverApp, bundleID) else {
+            return nil
+        }
+        return appName.flatMap { $0.isEmpty ? nil : $0 } ?? bundleID
+    }
+
     @discardableResult
     public func forget(ids: Set<String>) -> Bool {
         guard !ids.isEmpty else { return true }

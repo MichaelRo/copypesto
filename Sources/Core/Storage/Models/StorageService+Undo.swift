@@ -110,7 +110,8 @@ extension StorageService {
         let change: LearnedRuleChange
         switch entry.kind {
         case let .sensitivityMarked(edits, taught):
-            guard try applyEdits(edits, undoing: undoing) else { return false }
+            // A rule taught on a clip that was already covered has no edit: undoing still forgets the rule (ADR 0093).
+            guard try applyEdits(edits, undoing: undoing) || (edits.isEmpty && !taught.isEmpty) else { return false }
             change = taught
         case let .secretChosen(replacements, taught, _):
             guard try applyReplacements(replacements, undoing: undoing, kind: .text) else { return false }
@@ -353,7 +354,7 @@ extension StorageService {
     }
 
     private func writeMetadata(_ state: ClipFieldState, fields: Set<ClipField>, to item: ClipboardItem) {
-        guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order, .mark]) else { return }
+        guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order, .mark, .sensitive]) else { return }
         item.updateMetadata { metadata in
             if fields.contains(.title) { metadata.customTitle = state.customTitle }
             if fields.contains(.note) { metadata.userNote = state.userNote }
@@ -361,6 +362,7 @@ extension StorageService {
             if fields.contains(.icon) { metadata.customSymbolName = state.customSymbolName }
             if fields.contains(.order) { metadata.collectionOrder = state.collectionOrder }
             if fields.contains(.mark) { metadata.mark = state.mark }
+            if fields.contains(.sensitive) { metadata.alwaysCovered = state.alwaysCovered ? true : nil }
         }
     }
 

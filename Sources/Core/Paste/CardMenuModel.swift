@@ -17,7 +17,7 @@ public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
 
 /// What the Privacy submenu holds.
 public enum CardPrivacyEntry: Hashable, Sendable {
-    case markSensitive, secretChoice, hideAgain
+    case markSensitive, coverApp, secretChoice, hideAgain
 }
 
 /// The key equivalents a Mac menu item shows. One case triggers one item.
@@ -150,18 +150,18 @@ public enum CardMenuModel {
         (facts.type == .text || facts.type == .code) && facts.canEditText && !facts.isConcealed
     }
 
-    /// Mark as Sensitive and Mark as Not Sensitive set the content filter's flag. A covered clip, a clip hidden as a
-    /// secret (it has Treat as Secret and Not a Secret) and, on iOS, anything but an uncovered picture or link do not
-    /// offer it.
+    /// Mark as Sensitive and Mark as Not Sensitive cover a clip in every filter mode (ADR 0093). A covered clip and a
+    /// clip hidden as a secret (it has Treat as Secret and Not a Secret) do not offer it; on iOS a concealed one does
+    /// not either. Every clip type can be marked.
     public static func canMarkSensitive(
-        platform: CardMenuFacts.Platform, type: ClipboardType, isHiddenSecret: Bool, isCovered: Bool,
+        platform: CardMenuFacts.Platform, type _: ClipboardType, isHiddenSecret: Bool, isCovered: Bool,
         isConcealed: Bool
     )
     -> Bool {
         guard !isCovered, !isHiddenSecret else { return false }
         switch platform {
         case .mac: return true
-        case .iOS: return !isConcealed && (type == .image || type == .url)
+        case .iOS: return !isConcealed
         }
     }
 
@@ -173,6 +173,7 @@ public enum CardMenuModel {
         ) {
             entries.append(.markSensitive)
         }
+        if facts.coverAppName != nil, !facts.isCovered { entries.append(.coverApp) }
         if facts.secretChoice != nil, !facts.isCovered { entries.append(.secretChoice) }
         if facts.reveal == .canHide { entries.append(.hideAgain) }
         return entries

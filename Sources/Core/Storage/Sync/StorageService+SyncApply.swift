@@ -108,7 +108,8 @@ extension StorageService {
         item.isPinned = curation.isPinned
         item.expiresAt = curation.expiresAt
         if let isNSFW = curation.isNSFW {
-            item.isNSFW = isNSFW
+            // A record may cover a clip here, never uncover one the person covered on this device (ADR 0093).
+            item.isNSFW = isNSFW || item.isAlwaysCovered
         }
         try adoptCarriedSensitivity(curation.sensitivity, on: item)
     }

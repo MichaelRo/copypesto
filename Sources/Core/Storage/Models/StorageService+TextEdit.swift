@@ -108,7 +108,8 @@ extension StorageService {
         item.textLength = classified.type == .text || classified.type == .code ? text.count : 0
         item.embeddingData = nil
         item.updateMetadata { $0.signature = nil }
-        item.isNSFW = classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned)
+        item.isNSFW = item.isAlwaysCovered
+            || (classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned))
         if keepsHidden { return }
         let sensitivity = LearnedSensitivityJudge.secret(in: text, contentHash: contentHash, rules: learned)
         item.sensitivityRaw = sensitivity?.category.rawValue

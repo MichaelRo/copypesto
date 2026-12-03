@@ -18,6 +18,7 @@ public struct ClipFieldState: Equatable, Sendable {
     public var isPinned: Bool
     public var pinnedHotkeyIndex: Int?
     public var isNSFW: Bool
+    public var alwaysCovered: Bool
     public var expiresAt: Date?
 
     public init(_ item: ClipboardItem) {
@@ -32,6 +33,7 @@ public struct ClipFieldState: Equatable, Sendable {
         isPinned = item.isPinned
         pinnedHotkeyIndex = item.pinnedHotkeyIndex
         isNSFW = item.isNSFW
+        alwaysCovered = metadata.alwaysCovered == true
         expiresAt = item.expiresAt
     }
 
@@ -44,7 +46,7 @@ public struct ClipFieldState: Equatable, Sendable {
         if collectionID != other.collectionID { fields.insert(.collection) }
         if isPinned != other.isPinned { fields.insert(.pinned) }
         if pinnedHotkeyIndex != other.pinnedHotkeyIndex { fields.insert(.shortcut) }
-        if isNSFW != other.isNSFW { fields.insert(.sensitive) }
+        if isNSFW != other.isNSFW || alwaysCovered != other.alwaysCovered { fields.insert(.sensitive) }
         if expiresAt != other.expiresAt { fields.insert(.expiry) }
         if collectionOrder != other.collectionOrder { fields.insert(.order) }
         if mark != other.mark { fields.insert(.mark) }

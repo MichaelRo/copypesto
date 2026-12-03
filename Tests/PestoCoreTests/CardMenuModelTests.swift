@@ -185,7 +185,7 @@ struct CardMenuModelTests {
     }
 
     @Test(
-        "Mark as Sensitive is not offered on a covered clip or a hidden secret, and on iOS only on pictures and links"
+        "Mark as Sensitive is not offered on a covered clip or a hidden secret, and on iOS it is offered on every type"
     )
     func whenMarkingSensitive_thenRuleByState() {
         #expect(!CardMenuModel.canMarkSensitive(
@@ -197,11 +197,26 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.canMarkSensitive(
             platform: .mac, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
         ))
+        for type in ClipboardType.allCases {
+            #expect(CardMenuModel.canMarkSensitive(
+                platform: .iOS, type: type, isHiddenSecret: false, isCovered: false, isConcealed: false
+            ), "iOS offers Mark as Sensitive on \(type)")
+        }
         #expect(!CardMenuModel.canMarkSensitive(
-            platform: .iOS, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: false
+            platform: .iOS, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
         ))
-        #expect(CardMenuModel.canMarkSensitive(
-            platform: .iOS, type: .image, isHiddenSecret: false, isCovered: false, isConcealed: false
-        ))
+    }
+
+    @Test("Always Cover Clips from an App sits in the Privacy submenu, on both platforms, only when offered")
+    func whenCoverAppIsOffered_thenPrivacyHoldsIt() {
+        for platform in [CardMenuFacts.Platform.mac, .iOS] {
+            var state = facts(platform)
+            #expect(!CardMenuModel.privacyEntries(state).contains(.coverApp))
+            state.coverAppName = "Chat"
+            #expect(CardMenuModel.privacyEntries(state).contains(.coverApp))
+            #expect(CardMenuModel.layout(for: state).all.contains(.privacy))
+            state.isCovered = true
+            #expect(!CardMenuModel.privacyEntries(state).contains(.coverApp), "never on a covered clip")
+        }
     }
 }

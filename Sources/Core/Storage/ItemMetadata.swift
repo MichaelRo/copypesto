@@ -31,6 +31,10 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// Whether the picture is a screen capture or a photo, and whether it has real transparency (ADR 0088). Read from
     /// the stored bytes on this device: never synced or backed up, since sync and a restore copy the picture again.
     public var pictureSignals: PictureSignals?
+    /// The person marked the clip Sensitive, or an Always Cover rule took it in: it is covered in every content-filter
+    /// mode, Show included (ADR 0093). Local to this device, never synced or backed up, so a carried record can never
+    /// clear it.
+    public var alwaysCovered: Bool?
     /// Other devices' clip IDs folded into this clip during sync (exact-hash twins or perceptual lookalikes). Never
     /// synced or backed up; used so deleting this clip tombstones its folded peer IDs too.
     public var foldedSyncIDs: [UUID]?
@@ -42,7 +46,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         signature: [UInt32]? = nil,
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
-        foldedSyncIDs: [UUID]? = nil
+        foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil
     ) {
         self.customTitle = customTitle
         self.userNote = userNote
@@ -61,6 +65,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.pictureFingerprint = pictureFingerprint
         self.pictureSignals = pictureSignals
         self.foldedSyncIDs = foldedSyncIDs
+        self.alwaysCovered = alwaysCovered
     }
 
     public var isEmpty: Bool {
@@ -69,7 +74,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
             && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil
             && pictureSignals == nil
-            && (foldedSyncIDs ?? []).isEmpty
+            && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true
     }
 
     public static let pasteDayWindow = 30

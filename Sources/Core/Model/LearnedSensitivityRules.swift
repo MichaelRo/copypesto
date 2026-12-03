@@ -13,29 +13,37 @@ public struct LearnedSensitivityRule: Codable, Sendable, Hashable, Identifiable 
         case secretValue
         /// The scan's three heuristics skip this exact text.
         case notSecretValue
+        /// New copies from this app (keyed by bundle ID) arrive covered as Sensitive, in every filter mode (ADR 0093).
+        case coverApp
 
         public var isAboutSite: Bool {
             self == .coverHost || self == .showHost
         }
 
+        public var isAboutApp: Bool {
+            self == .coverApp
+        }
+
         public var hides: Bool {
-            self == .coverHost || self == .secretValue
+            self == .coverHost || self == .secretValue || self == .coverApp
         }
     }
 
     public let kind: Kind
     public let key: String
     public let learnedAt: Date
-    /// The app the teaching clip came from, shown in Settings so a text rule can be recognised without its content.
+    /// The app the teaching clip came from, shown in Settings so a text rule can be recognised without its content. For
+    /// an app rule, the app's own name.
     public let sourceAppName: String?
 
     public var id: String {
         "\(kind.rawValue):\(key)"
     }
 
-    /// A site and a text share no key, and the two rules about one key contradict each other: the newer one stands.
+    /// A site, an app and a text share no key, and the two rules about one key contradict each other: the newer one
+    /// stands.
     var family: String {
-        (kind.isAboutSite ? "site:" : "text:") + key
+        (kind.isAboutSite ? "site:" : kind.isAboutApp ? "app:" : "text:") + key
     }
 
     public init(kind: Kind, key: String, learnedAt: Date, sourceAppName: String? = nil) {
@@ -112,7 +120,11 @@ public struct LearnedSensitivityRules: Sendable, Equatable, Codable {
     }
 
     public func rules(about key: String, sites: Bool) -> [LearnedSensitivityRule] {
-        all.filter { $0.key == key && $0.kind.isAboutSite == sites }
+        all.filter { $0.key == key && $0.kind.isAboutSite == sites && !$0.kind.isAboutApp }
+    }
+
+    public func rules(aboutApp bundleID: String) -> [LearnedSensitivityRule] {
+        all.filter { $0.key == bundleID && $0.kind.isAboutApp }
     }
 
     public func applying(_ change: LearnedRuleChange) -> LearnedSensitivityRules {

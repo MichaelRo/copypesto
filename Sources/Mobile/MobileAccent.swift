@@ -22,6 +22,7 @@ struct MobileAccent: ViewModifier {
             .environment(\.pestoAccent, accentColor)
             .environment(\.pestoAccentLabel, Color(hex: ContrastRatio.labelHex(onFill: resolved.accentHex)) ?? .white)
             .environment(\.pestoSurface, Color(hex: resolved.groundHex) ?? .opaqueSurface)
+            .environment(\.pestoCardFill, resolved.cardHex.flatMap { Color(hex: $0) })
             .modifier(MobileAppearanceBridge())
             .onAppear { applyTint(accentColor) }
             .onChange(of: resolved.accentHex) { _, newHex in applyTint(Color(hex: newHex) ?? .green) }

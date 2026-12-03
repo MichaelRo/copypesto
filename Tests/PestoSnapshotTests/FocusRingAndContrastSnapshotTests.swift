@@ -111,10 +111,11 @@ final class FocusRingAndContrastSnapshotTests: XCTestCase {
                             .frame(width: 200, height: 180)
                     }
                     .frame(width: size.width, height: size.height)
-                    .defaultAppStorage(AppDefaults.store)
                     .shelfSurfaceEnvironment()
                     .environment(\.pestoAccent, accent)
                     .environment(\.reduceTransparencyOverride, true)
+                    // Outermost, as `SafeHostingView(pesto:)` sets it: the surface environment reads the theme too.
+                    .defaultAppStorage(AppDefaults.store)
                     .preferredColorScheme(dark ? .dark : .light)
                     let controller = NSHostingController(rootView: root)
                     controller.view.appearance = NSAppearance(

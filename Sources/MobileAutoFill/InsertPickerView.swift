@@ -49,6 +49,7 @@ struct InsertPickerView: View {
         .environment(\.pestoAccent, resolvedAccent)
         .environment(\.pestoAccentLabel, resolvedAccentLabel)
         .environment(\.pestoSurface, ground)
+        .environment(\.pestoCardFill, colorScheme == .dark ? Color(hex: theme.card(dark: true)) : nil)
         .sheet(item: $pendingFill) { fill in
             AutoFillSnippetSheet(fill: fill) { expanded in
                 pendingFill = nil

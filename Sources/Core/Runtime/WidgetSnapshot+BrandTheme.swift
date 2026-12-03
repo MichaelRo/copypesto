@@ -22,6 +22,11 @@ public extension WidgetSnapshot.Theme {
         return (accent, ground)
     }
 
+    /// A card's opaque fill on this theme's ground (ADR 0102): white in light, the dark ground lifted one step in dark.
+    func card(dark: Bool) -> String {
+        dark ? AppTheme.cardHex(onDarkGround: ground(dark: true)) : "FFFFFF"
+    }
+
     /// Both appearances, for a widget that cannot read the app's settings.
     static func resolve(accent: String, theme: String, darkTheme: String) -> WidgetSnapshot.Theme {
         let light = colors(accent: accent, theme: theme, darkTheme: darkTheme, isDark: false)

@@ -256,5 +256,9 @@ height. CSS draws it directly in OKLCH:
 - No glow on a picture, a color card or a covered card, nor under `prefers-contrast: more`.
 - Take each demo app's hue from its icon's main color (convert to OKLCH); do not guess one.
 
+Dark (ADR 0102) gives each theme its own ground: `1C211E` Basil, `26231D` Parmesan, `28221C` Pine nut, `0C1012` Mortar.
+A card on it is opaque: `303331`, `383632`, `393531`, `1E2122`. A dark glow with a hue from 40° to 110° keeps at most
+0.06 chroma. The website's demo shelf follows in the website phase.
+
 **Check:** screenshots of the demo shelf with Find open and a question typed, light and dark, next to
 `Tests/PestoSnapshotTests/__Snapshots__/AskOfferSnapshotTests/` and `FilterBarWidthSnapshotTests/`.

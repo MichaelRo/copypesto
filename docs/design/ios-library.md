@@ -33,7 +33,7 @@ and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
 - **Grid** (`CardGridLayout`): `LazyVGrid`, 12 pt gaps and 16 pt margins, columns of at least 190 pt: two on an iPhone
   in portrait, three in landscape, four or five on an iPad, one at an accessibility text size. Cards keep the Mac
   card's 10 by 9 shape and 12 pt continuous corners, a 0.75 pt hairline (0.45 under Increase Contrast), a soft shadow (4 pt, 8% in light, 24% in dark),
-  white on a light ground and white at 10 percent on a dark one, on the theme's solid ground.
+  white on a light ground and, on a dark one, the theme's ground lifted one step (`AppTheme.cardHex`, ADR 0102).
 - **Order while looking** (`GridOrder`): a copy moves the clip to the front of the history at once, but the grid keeps
   the order it had until the app returns to the front, a pull to refresh, or a change of scope or search; a clip new to
   the grid (a capture, a sync, one that left the scope and came back) is placed by the history's order: after the

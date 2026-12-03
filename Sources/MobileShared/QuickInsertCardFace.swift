@@ -22,6 +22,7 @@ struct QuickInsertCardFace: View {
     @Environment(\.layoutDirection) private var environmentDirection
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.pestoCardFill) private var themeCardFill
 
     static let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
 
@@ -61,7 +62,7 @@ struct QuickInsertCardFace: View {
         .environment(\.layoutDirection, cardDirection)
         .background {
             ZStack {
-                colorScheme == .dark ? Color.white.opacity(0.10) : .white
+                themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
                 if CardGlowLayer.shows(on: face) { CardGlowLayer(glow: glow, reach: glowReach) }
             }
             .clipShape(Self.shape)

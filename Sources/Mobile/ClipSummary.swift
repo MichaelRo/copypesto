@@ -30,7 +30,7 @@ struct ClipSummary: Equatable {
         let type = item.type
         let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp)
         let source = item.isRemote
-            ? (origin.deviceName ?? String(localized: "Another device"))
+            ? String(localized: "Another device")
             : (origin.appName ?? origin.deviceName)
         if covered {
             let masked = item.sensitivityRaw != nil && !coveredForPrivacy

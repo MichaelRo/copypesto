@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Clips from your synced devices arrive through sync either way, and the same copy arriving both ways is one clip. This also keeps copies from your other Apple devices, like a work Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clips from your synced devices arrive through sync either way, and the same copy arriving both ways is one clip. This also keeps copies from your other Apple devices, like a work Mac."
+          }
+        }
+      }
+    },
+    "Extensions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensions"
+          }
+        }
+      }
+    },
     "New Line": {
       "extractionState": "manual",
       "localizations": {
@@ -19,6 +39,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change Keyboard Language"
+          }
+        }
+      }
+    },
+    "Other Devices": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Devices"
           }
         }
       }
@@ -1434,6 +1464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pin with %@"
+          }
+        }
+      }
+    },
+    "What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this device."
           }
         }
       }
@@ -6939,16 +6979,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Data"
-          }
-        }
-      }
-    },
-    "Extensions & Sync": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extensions & Sync"
           }
         }
       }

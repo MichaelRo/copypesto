@@ -23,7 +23,6 @@ struct SettingsView: View {
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
     @AppStorage(Setting.defaultPasteCollectionID) private var defaultPasteCollectionID: String
     @AppStorage(Setting.showsClipsOutsideWhileLocked) private var showsClipsOutsideWhileLocked: Bool
-    @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
     @AppStorage(Setting.widgetsEnabled) private var widgetsEnabled: Bool
     @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
@@ -133,7 +132,6 @@ struct SettingsView: View {
                     .tint(accent)
                     .id(resolvedAccentHex)
                 }
-                KeepRemoteCopiesToggle()
                 Toggle("Load link previews", isOn: $linkPreviews)
                     .accessibilityIdentifier(MobileAccessibilityID.linkPreviewsToggle)
                 Picker("Explicit pictures and links", selection: explicitContentChoice) {
@@ -179,6 +177,7 @@ struct SettingsView: View {
                         "contact a link\u{2019}s site."
                 )
             }
+            OtherDevicesSection()
             AppleIntelligenceSection()
             extensionsSection
             hiddenCollectionsSection
@@ -583,16 +582,8 @@ extension SettingsView {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            NavigationLink {
-                SyncSettingsView()
-            } label: {
-                LabeledContent(
-                    "Sync",
-                    value: syncEnabled ? String(localized: "On") : String(localized: "Off")
-                )
-            }
         } header: {
-            SettingsSectionHeader(title: "Extensions & Sync", symbol: "puzzlepiece.extension")
+            SettingsSectionHeader(title: "Extensions", symbol: "puzzlepiece.extension")
         } footer: {
             Text("Secrets and explicit clips never appear in widgets. Edit a widget to choose what it shows.")
         }

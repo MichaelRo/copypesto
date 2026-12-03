@@ -14,6 +14,11 @@ import subprocess
 import sys
 import tempfile
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The master (design/source/make-master.swift) holds the p of the jar and the wordmark as font outlines, so nothing
+# here draws a letter by hand and no font is needed to run this script.
+GEO = json.load(open(os.path.join(HERE, "..", "master", "pesto-jar-geometry.json")))
+
 C = dict(basil="#2F7A49", basilL="#6DBE85", tint="#529D6E", garlic="#FAF7EE", parm="#F6EFD9", pine="#EBD9B4",
          gold="#C9A227", mortar="#2B2F2A", near="#1F2320", shade="#1F5A36", lift="#3E9160")
 FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif"
@@ -48,9 +53,10 @@ renderVals() {{ return {{}}; }}
 </html>
 """
 
-PATH_P = "M324,272 H446 A108,108 0 0 1 446,488 H412 V592 H324 Z M412,342 H446 A38,38 0 0 1 446,418 H412 Z"
+# The jar's lowercase p (ADR 0100) in 1024-canvas units: the outer contour and its counter, filled even-odd.
+PATH_P = GEO["p"]["outerPath"] + " " + GEO["p"]["counterPath"]
 LEAF = "M340,524 A190,190 0 0 1 524,340 A190,190 0 0 1 340,524 Z"
-# The jar (design board, 2026-11-25, "C1"), the same geometry as icon-layers.swift: lid, a gap, body, the P.
+# The jar (design board, 2026-11-25, "C1"), the same geometry as icon-layers.swift: lid, a gap, body, the p.
 RRW = lambda x, y, w, h, r: (f"M{x+r},{y} H{x+w-r} A{r},{r} 0 0 1 {x+w},{y+r} V{y+h-r} A{r},{r} 0 0 1 {x+w-r},{y+h} "
                              f"H{x+r} A{r},{r} 0 0 1 {x},{y+h-r} V{y+r} A{r},{r} 0 0 1 {x+r},{y} Z")
 JAR = ("M389,341 H635 A184,184 0 0 1 819,525 V763 A98,98 0 0 1 721,861 H303 A98,98 0 0 1 205,763 V525 "
@@ -82,7 +88,7 @@ def icon(pid, g1, g2, front, mid, back, mark, kind="P", mark2=None, extra="", gl
 <path d="{RRW(291, 162, 442, 113, 56.5)}" fill="{front}" filter="url(#{p}b)"/>
 <path d="{JAR}" fill="{front}" filter="url(#{p}s)"/>
 <path d="{JAR}" fill="url(#{p}h)"/>
-<g transform="translate(80 179)"><path d="{markpath}" fill="{mark}" {markattr}/></g>
+<path d="{markpath}" fill="{mark}" {markattr}/>
 {vein}
 </g>
 </svg>"""
@@ -96,7 +102,7 @@ VEIN = ('<g fill="none" stroke="#8C8676" stroke-linecap="round">'
         '<path d="M215,885 C330,760 425,825 560,700 S800,640 905,560" stroke-width="2.5" opacity="0.2"/></g>')
 CHARCOAL = dict(g1="#3A3F37", g2=C['near'], front=C['garlic'], mid=(C['garlic'], 0.5), back=(C['garlic'], 0.28))
 
-# One rule for every icon: the ground carries the theme, the cards stay garlic glass, the P is the theme's light accent.
+# One rule for every icon: the ground carries the theme, the jar stays garlic, the p is the theme's deep accent.
 # Variant "A" is charcoal Parmesan and marble Mortar; "B" is cream Parmesan and charcoal Mortar (ADR 0013).
 VARIANT = "A"
 ICONS = {
@@ -169,49 +175,21 @@ slot = lambda x, y, w, h: (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="
                            f'stroke-width="2" stroke-dasharray="5 5" opacity="0.55"/>')
 
 def basil_icon(x, y, size):
-    o, card, step, rad = 162, 540, 80, 150
     ground = f'<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>'
-    cards = (f'<path d="{RR(o + 2 * step, o + 2 * step, card, rad)}" fill="{C["parm"]}" fill-opacity="0.32"/>'
-             f'<path d="{RR(o + step, o + step, card, rad)}" fill="{C["parm"]}" fill-opacity="0.6"/>'
-             f'<path d="{RR(o, o, card, rad)}" fill="{C["garlic"]}"/><path d="{PATH_P}" fill="{C["basil"]}" fill-rule="evenodd"/>')
+    jar_mark = (f'<path d="{RRW(291, 162, 442, 113, 56.5)}" fill="{C["garlic"]}"/><path d="{JAR}" fill="{C["garlic"]}"/>'
+                f'<path d="{PATH_P}" fill="{C["basil"]}" fill-rule="evenodd"/>')
     scale = size / 824
     return (f'<defs><linearGradient id="bg" x1="0.2" y1="0" x2="0.75" y2="1"><stop offset="0" stop-color="{C["lift"]}"/>'
             f'<stop offset="1" stop-color="{C["shade"]}"/></linearGradient></defs>'
             f'<g transform="translate({x} {y}) scale({scale}) translate(-100 -100)">{ground}'
-            f'<g transform="translate(100 100) scale(0.8046)">{cards}</g></g>')
+            f'<g transform="translate(100 100) scale(0.8046)">{jar_mark}</g></g>')
 
 def wordmark_svg(color="#000000"):
-    return (
-        '<svg viewBox="0 0 91 32" width="91" height="32" xmlns="http://www.w3.org/2000/svg">'
-        f'<g fill="{color}" fill-rule="evenodd">'
-        '<path d="M3.5,8.0 C4.5,8.0 5.3,8.6 5.4,9.5 C6.9,8.2 8.9,7.6 11.1,7.6 C15.9,7.6 19.3,11.1 19.3,16.0 '
-        'C19.3,20.9 15.9,24.4 11.1,24.4 C8.9,24.4 6.9,23.6 5.6,22.2 V28.6 C5.6,29.7 4.7,30.5 3.6,30.5 '
-        'C2.5,30.5 1.7,29.7 1.7,28.6 V9.8 C1.7,8.7 2.5,8.0 3.5,8.0 Z '
-        'M10.7,11.0 C7.8,11.0 5.6,13.1 5.6,16.0 C5.6,18.9 7.8,21.0 10.7,21.0 '
-        'C13.6,21.0 15.5,18.9 15.5,16.0 C15.5,13.1 13.6,11.0 10.7,11.0 Z"/>'
-        '<path d="M29.8,7.6 C34.6,7.6 37.8,10.9 37.8,15.5 C37.8,16.6 37.2,17.2 36.0,17.2 H25.5 '
-        'C25.9,19.6 27.8,21.1 30.4,21.1 C32.2,21.1 33.4,20.5 34.5,19.6 C35.2,19.0 36.2,19.0 36.9,19.7 '
-        'C37.6,20.4 37.5,21.4 36.7,22.1 C35.0,23.6 32.8,24.4 30.2,24.4 C25.2,24.4 21.6,21.0 21.6,16.0 '
-        'C21.6,11.1 25.0,7.6 29.8,7.6 Z '
-        'M29.8,10.7 C27.5,10.7 25.9,12.2 25.5,14.4 H34.0 C33.8,12.1 32.2,10.7 29.8,10.7 Z"/>'
-        '<path d="M47.4,7.6 C50.3,7.6 52.6,8.6 53.9,10.1 C54.5,10.8 54.4,11.8 53.7,12.4 '
-        'C53.0,13.0 52.0,12.9 51.3,12.2 C50.4,11.2 49.1,10.7 47.4,10.7 C45.6,10.7 44.4,11.4 44.4,12.4 '
-        'C44.4,13.4 45.4,13.9 47.8,14.4 L49.3,14.7 C53.0,15.4 54.8,17.0 54.8,19.5 '
-        'C54.8,22.5 52.0,24.4 47.8,24.4 C44.5,24.4 41.9,23.2 40.5,21.5 C39.9,20.8 40.0,19.8 40.7,19.2 '
-        'C41.4,18.6 42.4,18.7 43.1,19.5 C44.1,20.7 45.7,21.3 47.8,21.3 C49.9,21.3 51.1,20.6 51.1,19.5 '
-        'C51.1,18.5 50.1,18.0 47.8,17.5 L46.2,17.2 C42.6,16.5 40.8,14.9 40.8,12.5 '
-        'C40.8,9.6 43.4,7.6 47.4,7.6 Z"/>'
-        '<path d="M62.3,3.6 C63.4,3.6 64.2,4.4 64.2,5.5 V8.2 H67.3 C68.3,8.2 69.0,8.9 69.0,9.8 '
-        'C69.0,10.7 68.3,11.4 67.3,11.4 H64.2 V18.7 C64.2,20.3 65.0,21.0 66.6,21.0 '
-        'C67.0,21.0 67.4,21.0 67.8,20.9 C68.7,20.7 69.5,21.3 69.6,22.2 C69.7,23.1 69.1,23.9 68.1,24.1 '
-        'C67.4,24.3 66.7,24.4 66.0,24.4 C62.3,24.4 60.4,22.6 60.4,19.0 V11.4 H58.3 '
-        'C57.3,11.4 56.6,10.7 56.6,9.8 C56.6,8.9 57.3,8.2 58.3,8.2 H60.4 V5.5 C60.4,4.4 61.2,3.6 62.3,3.6 Z"/>'
-        '<path d="M80.1,7.6 C85.1,7.6 88.8,11.1 88.8,16.0 C88.8,20.9 85.1,24.4 80.1,24.4 '
-        'C75.1,24.4 71.4,20.9 71.4,16.0 C71.4,11.1 75.1,7.6 80.1,7.6 Z '
-        'M80.1,11.0 C77.1,11.0 75.2,13.1 75.2,16.0 C75.2,18.9 77.1,21.0 80.1,21.0 '
-        'C83.1,21.0 85.0,18.9 85.0,16.0 C85.0,13.1 83.1,11.0 80.1,11.0 Z"/>'
-        '</g></svg>'
-    )
+    """The wordmark: "pesto" in Nunito Bold, one path, one fill, from the master's geometry (ADR 0100)."""
+    mark = GEO["wordmark"]
+    width, height = f"{mark['width']:g}", f"{mark['height']:g}"
+    return (f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" xmlns="http://www.w3.org/2000/svg">'
+            f'<path fill="{color}" d="{mark["path"]}"/></svg>')
 
 
 MOBILE_ART = {

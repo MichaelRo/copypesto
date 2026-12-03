@@ -30,14 +30,18 @@ website repository.
    accent (`ThemeShelfMiniature`). `AppThemeTests` requires every theme to read (4.5:1 accent, 7:1 text) and every pair
    of themes to differ (ground and accent distance of at least 20, CIE76) in light and dark; a theme that cannot pass both
    is removed, not tuned until it squeaks by.
-   Each theme has one icon, named after it: the ground carries the theme, the cards stay garlic glass and the P is the
-   theme's accent, a deep color that reads on the card (ADR 0013, `design/source/brand-art.py`).
+   Each theme has one icon, named after it: the ground carries the theme, the jar stays garlic and the p is the
+   theme's accent, a deep color that reads on the jar (ADR 0013, `design/source/brand-art.py`).
 5. **Words:** American English, Title Case for buttons and menu items, sentence case for labels, headers and captions
    (`docs/copy-guide.md`). No emoji, no exclamation marks.
 6. **The hover card is content on card material, not glass** (ADR 0009): 320 pt, radius 16, a hairline, one footer line of
    facts and no buttons.
 7. **Motion** goes through `Motion.animation`, one idea per moment, off under Reduce Motion. Humor lives in pictures
    (the leaf, the jar), never in controls.
+
+8. **Two letterforms, both Nunito (ADR 0100).** The jar's letter is a lowercase p in Nunito Black and the wordmark is
+   `pesto` in Nunito Bold, one color and no leaf. Both are font outlines held once in `design/master`; nothing draws a
+   letter by hand and the app ships no font.
 
 ## Where things are
 | What | File |

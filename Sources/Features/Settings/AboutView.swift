@@ -49,7 +49,7 @@ struct AboutView: View {
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 36)
+                    .frame(height: 32)
                     .foregroundStyle(accent)
                     .accessibilityLabel(Text("Pesto"))
                     .accessibilityAddTraits(.isHeader)

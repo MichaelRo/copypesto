@@ -7,7 +7,7 @@ struct LibrarySidebar: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoAccent) private var accent
-    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = 28
+    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     var body: some View {
@@ -28,13 +28,12 @@ struct LibrarySidebar: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                let height = min(wordmarkHeight, 34)
-                let width = (height * 91 / 32).rounded()
+                let size = WordmarkMetrics.size(scaledHeight: wordmarkHeight)
                 Image("PestoWordmark")
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: width, height: height)
+                    .frame(width: size.width, height: size.height)
                     .fixedSize()
                     .padding(.leading, 21)
                     .foregroundStyle(accent)

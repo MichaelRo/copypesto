@@ -1,7 +1,8 @@
 <h1 align="center">
+  <img alt="" src="Sources/Resources/Assets.xcassets/AppIconBasil.imageset/AppIconBasil.png" height="60" align="absmiddle">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg">
-    <img alt="Pesto" src="docs/images/wordmark-light.svg" height="44">
+    <img alt="Pesto" src="docs/images/wordmark-light.svg" height="40" align="absmiddle">
   </picture>
 </h1>
 
@@ -53,7 +54,8 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
   A marked card carries a short tab of the color on its top edge and a dot in its line of facts. A text card also gets a light
   wash of the color. *Settings → Appearance → Mark style* picks Tab, Tint or Both. A smart collection can gather the clips of one color.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.
-- **Secrets** such as card numbers and keys are masked on the shelf until you choose Show. **Treat as Secret** hides
+- **Secrets** such as card numbers and keys are masked on the shelf until you choose Show; so is a picture whose text
+  holds one, such as a photo of a card, which shows its picture only after Touch ID or your password. **Treat as Secret** hides
   any other text, and **Not a Secret** shows one Pesto masked by mistake. **Mark as Sensitive** covers any clip,
   whatever the content filter is set to, and **Always Cover Clips from** an app covers each new copy from it. Pesto
   remembers those choices on that Mac, and Settings shows the text behind a remembered one after Touch ID.
@@ -127,7 +129,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   double click pastes it.
 - **On iPhone and iPad**, reorder clips by dragging them within a manual collection.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
-- **Paste As and Copy As.** 39 transforms (case, lines, broken-line repair, AI-formatting cleanup, Base64, escaping, hashes and more), and two that appear only when a clip
+- **Paste As and Copy As.** 39 transforms (case, lines, broken-line repair, Clean AI Formatting, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
   lists and tables from a web page or a document).
 - **Undo history.** The last 20 actions are kept in memory, encrypted, and forgotten when you lock, clear or quit.
@@ -228,5 +230,5 @@ The early history was condensed before the repository went public; `CHANGELOG.md
 ## License and name
 
 The code is [MIT](LICENSE). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The MIT license
-covers the code; it does not cover the Pesto name, the logo and app icon (the P mark and the jar) or the artwork. You are
+covers the code; it does not cover the Pesto name, the logo and app icon (the jar with its lowercase p, and the wordmark) or the artwork. You are
 welcome to use them to say that you use, review or write about Pesto; see [TRADEMARKS.md](TRADEMARKS.md) if you plan to fork.

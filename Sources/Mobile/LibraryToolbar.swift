@@ -12,7 +12,7 @@ struct LibraryToolbar: ToolbarContent {
     @AppStorage(Setting.appTheme) private var theme: String
     @AppStorage(Setting.appThemeDark) private var darkTheme: String
     @AppStorage(Setting.accentColorHex) private var accentColorHex: String
-    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = 28
+    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     private var resolvedAccentHex: String {
@@ -155,13 +155,12 @@ struct LibraryToolbar: ToolbarContent {
     private var titleView: some View {
         let sidebarVisible = !showsSettings
         if LibraryTitle.showsWordmark(for: library.filter.scope, sidebarVisible: sidebarVisible) {
-            let height = min(wordmarkHeight, 34)
-            let width = (height * 91 / 32).rounded()
+            let size = WordmarkMetrics.size(scaledHeight: wordmarkHeight)
             Image("PestoWordmark")
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: width, height: height)
+                .frame(width: size.width, height: size.height)
                 .fixedSize()
                 .foregroundStyle(accent)
                 .accessibilityLabel(Text("Pesto"))

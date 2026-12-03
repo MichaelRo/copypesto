@@ -108,6 +108,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0097](0097-one-card-menu-order.md) | One card menu order on the Mac and the iPhone (Delete last on the Mac and in the iPhone's top row, a Privacy submenu), New Collection… in the collection menus and by dropping a clip on +, smart collections never targets, and Mark, Sensitive, Pin and Move apply to a whole selection; amends 0003, 0075 and 0089 |
 | [0098](0098-onboarding-steps-move-by-swipe-and-dots.md) | The welcome and the setup window move by swipe (iPhone and iPad) and by their dots, to a step already reached |
 | [0099](0099-core-is-one-framework-shared-by-the-ios-app-and-its-extensions.md) | Core is one dynamic framework embedded once in the iOS app and linked by its extensions, instead of five static copies; networking stays app-only; amends 0046 |
+| [0100](0100-the-jars-letter-is-a-lowercase-p-and-the-wordmark-is-set-in-nunito.md) | The jar's letter is a lowercase p in Nunito Black and the wordmark is `pesto` in Nunito Bold, both from one committed master of outlines; supersedes 0069 for the letter only |
 
 ## Template
 

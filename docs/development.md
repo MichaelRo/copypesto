@@ -41,7 +41,7 @@ Sources/
 └── Shared/         — extensions and utilities, compiled into the Mac app and the iOS targets
 ```
 
-SwiftPM (`Package.swift`) exposes `PestoCore` (`Sources/Core`), `PestoCoreExtension` (extension-safe alias of `PestoCore` with zero network symbols), and `PestoCoreNetworking` (`Sources/CoreNetworking`). `PestoCore` is tested without a built app by `make test-core`, including the SwiftData storage layer (`Core/Storage/Models`). SwiftData's macros need Xcode's toolchain, which every supported build uses. `PestoCore` builds for macOS 15 and iOS 26 (ADR 0046): what only a Mac can run is inside `#if os(macOS)`, and `xcodebuild build -scheme PestoCore -destination 'generic/platform=iOS Simulator'` checks the iOS side. `PestoMobile` embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`; `Pesto` embeds `PestoControls` (and compiles `Sources/Widget` when signed with both `SYNC_PROFILE` and `WIDGET_PROFILE`, ADR 0059). The hosted tests (`PestoTests`) are the ones that need the Mac app itself: its state, windows and launch. `AppDelegate`, `ClipboardCard` and `GridView` are split into `+Something.swift` extension files; preferences are typed `Setting` keys (ADR 0012); `AppState` is `@Observable` and the shelf's history is one `HistoryStore` (ADR 0007). The app build uses an `xcodegen`-generated project (`Pesto.yml`).
+SwiftPM (`Package.swift`) exposes `PestoCore` (`Sources/Core`), `PestoCoreExtension` (extension-safe alias of `PestoCore` with zero network symbols), and `PestoCoreNetworking` (`Sources/CoreNetworking`). `PestoCore` is tested without a built app by `make test-core`, including the SwiftData storage layer (`Core/Storage/Models`). SwiftData's macros need Xcode's toolchain, which every supported build uses. `PestoCore` builds for macOS 15 and iOS 26 (ADR 0046): what only a Mac can run is inside `#if os(macOS)`, and `xcodebuild build -scheme PestoCore -destination 'generic/platform=iOS Simulator'` checks the iOS side. On iOS, Core is built once as the dynamic framework `PestoCoreFramework` (same sources, module `PestoCore`; ADR 0099): `PestoMobile` embeds it in `Frameworks`, and its extensions link it without embedding, so no extension carries a copy; `PestoCoreNetworkingLibrary` is app-only. `PestoMobile` embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`; `Pesto` embeds `PestoControls` (and compiles `Sources/Widget` when signed with both `SYNC_PROFILE` and `WIDGET_PROFILE`, ADR 0059). The hosted tests (`PestoTests`) are the ones that need the Mac app itself: its state, windows and launch. `AppDelegate`, `ClipboardCard` and `GridView` are split into `+Something.swift` extension files; preferences are typed `Setting` keys (ADR 0012); `AppState` is `@Observable` and the shelf's history is one `HistoryStore` (ADR 0007). The app build uses an `xcodegen`-generated project (`Pesto.yml`).
 
 ## Tech stack
 
@@ -74,6 +74,7 @@ make run        # build + sign with stable cert + open Pesto.app
 make test-core  # swift test on PestoCore — fast, no Xcode project needed
 make test       # xcodebuild hosted tests (snapshot + UITests skipped)
 make build-mobile  # the iPhone and iPad app, for the simulator
+make check-mobile-size  # archive the iOS app unsigned and check its size budget and that Core is one shared framework
 make test-mobile   # its tests on an iPhone and an iPad simulator (needs an iOS simulator runtime)
 make build-mobile-device DEVICE="My iPhone"  # signed for a connected device (or DEVICE_ID=<udid>; docs/ios-signing.md)
 make test-mobile-ui  # its UI smoke tests, iPhone then iPad
@@ -92,6 +93,10 @@ Git hooks (`pre-commit`, `pre-push`) run SwiftFormat, SwiftLint, and the Core te
 git config core.hooksPath .githooks
 make setup-merge-drivers   # String Catalogs merge entry by entry (see "Merging")
 ```
+
+## iOS app size
+
+The iOS app is one dynamic `PestoCore.framework` (ADR 0099) plus the app and four small extensions; the rest is mostly the four app icons (about 4.5 MB each in `Assets.car`, six 1024-pixel bitmaps: iPhone and iPad, each in the default, dark and tinted looks). `make check-mobile-size` archives the app unsigned (Release, a generic device, so the binaries are stripped as in a real archive) into `.build/size` and prints the size of the bundle, `Frameworks`, each extension and `Assets.car` (`scripts/check-ios-size.sh`). It fails when the bundle is over its budget (`IOS_SIZE_BUDGET_MB`, 32), when `PestoCore.framework` is not in the bundle exactly once, when an extension defines a `PestoCore` symbol of its own, or when the framework carries a network symbol. The figures are the sum of the file sizes, before App Thinning: the App Store's iPhone download leaves out the iPad half of the icons (about 9 MB). The App Thinning Size Report needs a signed export (`docs/ios-signing.md`); read the App Store size on a TestFlight build to check it. There are no separate iPhone and iPad builds: App Store thinning already does that. The check is not in the required CI.
 
 ## Languages
 

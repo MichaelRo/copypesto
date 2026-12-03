@@ -9,8 +9,8 @@ This document maps Pesto's module structure, trust and encryption boundaries, ca
 Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) consumed by an `xcodegen`-generated Xcode project (`Pesto.yml`) for macOS 15+ and iOS/iPadOS 26+.
 
 - **`PestoCore` (`Sources/Core`)** holds the UI-free engine (models, CryptoKit encryption, pasteboard watching, SwiftData storage, search, sync, backup, and runtime seams). It never imports `SwiftUI` (`ModuleBoundaryTests`) and builds for both macOS and iOS (`PlatformFenceTests`).
-- **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols. Every app extension (`PestoControls`, `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, `PestoWidget`) links `PestoCoreExtension` and never `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).
-- **`PestoCoreNetworking` (`Sources/CoreNetworking`)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`) and test targets link network code (ADR 0005).
+- **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols; the Mac's `PestoControls` links it. On iOS, Core is one dynamic framework, `PestoCoreFramework` (the same `Sources/Core`, module `PestoCore`, ADR 0099), embedded once in `PestoMobile` and linked without embedding by `PestoShare`, `PestoAutoFill`, `PestoKeyboard` and `PestoWidget`. No extension links `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).
+- **`PestoCoreNetworking` (`Sources/CoreNetworking`; on iOS the static `PestoCoreNetworkingLibrary`)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`) and test targets link network code (ADR 0005).
 - **Host apps, shared UI, and extensions**: `Pesto` (`Sources/App`, `Sources/Features`, `Sources/Shared`) embeds `PestoControls`; `PestoMobile` (`Sources/Mobile`, `Sources/MobileShared`, `Sources/Shared`) embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`. `Sources/MobileShared` provides iOS card and grid layout views compiled into `PestoMobile`, `PestoKeyboard`, and `PestoMobileTests`. `Sources/Widget` provides `RecentClipsWidget` views, timeline provider, and `WidgetSnapshotReader`, compiled into `PestoWidget`, `PestoControls`, and `PestoMobileTests`.
 - **Internal `PestoCore` DAG**: `CoreDirectoryCycleTests` enforces `allowedEdges` so directories under `Sources/Core/` form a strict directed acyclic graph with `Model` as a dependency-free leaf.
 
@@ -41,6 +41,11 @@ flowchart TB
         PestoCore["PestoCore<br/>Sources/Core (no SwiftUI)"]
         PestoCoreExtension["PestoCoreExtension<br/>alias of PestoCore, no networking"]
         PestoCoreNetworking["PestoCoreNetworking<br/>Sources/CoreNetworking"]
+    end
+
+    subgraph IOSCore["iOS Core (Pesto.yml, ADR 0099)"]
+        PestoCoreFramework["PestoCoreFramework<br/>Sources/Core as one dynamic framework"]
+        PestoCoreNetworkingLibrary["PestoCoreNetworkingLibrary<br/>static, app only"]
     end
 
     subgraph CoreDAG["PestoCore Directory DAG (CoreDirectoryCycleTests.allowedEdges)"]
@@ -89,24 +94,25 @@ flowchart TB
     PestoTests --> Pesto
 
     PestoMobile --> MobileSharedSrc
-    PestoMobile --> PestoCore
-    PestoMobile --> PestoCoreNetworking
+    PestoMobile -. "embeds" .-> PestoCoreFramework
+    PestoMobile --> PestoCoreNetworkingLibrary
     PestoMobile -. "embeds" .-> PestoShare
     PestoMobile -. "embeds" .-> PestoAutoFill
     PestoMobile -. "embeds" .-> PestoKeyboard
     PestoMobile -. "embeds" .-> PestoWidget
-    PestoShare --> PestoCoreExtension
-    PestoAutoFill --> PestoCoreExtension
+    PestoShare --> PestoCoreFramework
+    PestoAutoFill --> PestoCoreFramework
     PestoKeyboard --> MobileSharedSrc
-    PestoKeyboard --> PestoCoreExtension
+    PestoKeyboard --> PestoCoreFramework
     PestoWidget --> WidgetSrc
-    PestoWidget --> PestoCoreExtension
+    PestoWidget --> PestoCoreFramework
     PestoMobileTests --> PestoMobile
     PestoMobileTests --> WidgetSrc
     PestoMobileTests --> MobileSharedSrc
     PestoMobileTests --> PestoCoreNetworking
 
     PestoCoreNetworking --> PestoCore
+    PestoCoreNetworkingLibrary --> PestoCoreFramework
     PestoCore --> Import
     PestoCore --> Security
     PestoCore --> Seeding

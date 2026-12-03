@@ -56,20 +56,9 @@ struct CollectionChipStrip<Chip: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             let scroller = ScrollView(.horizontal) {
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(chips, id: \.self) { chip in
-                            chipView(chip)
-                                .overlay { dropOverlay(for: chip) }
-                                .id(chip)
-                                .onGeometryChange(for: CGRect.self) { proxy in
-                                    proxy.frame(in: .named(viewport))
-                                } action: { geometry.frames[chip] = $0 }
-                        }
-                    }
-                }
-                .padding(.horizontal, CardGridLayout.margin)
-                .padding(.vertical, 2)
+                chipRow
+                    .padding(.horizontal, CardGridLayout.margin)
+                    .padding(.vertical, 2)
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -133,6 +122,29 @@ struct CollectionChipStrip<Chip: View>: View {
                     }
             } else {
                 scroller
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var chipRow: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: 8) { chipStack }
+        } else {
+            chipStack
+        }
+    }
+
+    private var chipStack: some View {
+        let space = viewport
+        return HStack(spacing: 8) {
+            ForEach(chips, id: \.self) { chip in
+                chipView(chip)
+                    .overlay { dropOverlay(for: chip) }
+                    .id(chip)
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .named(space))
+                    } action: { geometry.frames[chip] = $0 }
             }
         }
     }

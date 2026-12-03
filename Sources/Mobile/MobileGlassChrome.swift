@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// Liquid Glass chrome for iOS floating banners and sticky chrome bars, falling back to an opaque surface under
-/// Reduce Transparency.
+/// Liquid Glass or adaptive material for floating chrome, with an opaque surface under Reduce Transparency.
 extension View {
     func mobileGlassChrome(in shape: some Shape, interactive: Bool = false) -> some View {
         modifier(MobileGlassChromeModifier(shape: AnyShape(shape), interactive: interactive))
@@ -22,8 +21,10 @@ private struct MobileGlassChromeModifier: ViewModifier {
     func body(content: Content) -> some View {
         if reduceTransparency {
             content.background(Color.opaqueSurface, in: shape)
-        } else {
+        } else if #available(iOS 26, *) {
             content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            content.adaptiveMaterialBackground(in: shape)
         }
     }
 }

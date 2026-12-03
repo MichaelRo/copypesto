@@ -4,7 +4,7 @@ options:
   bundleIdPrefix: net.copypesto
   deploymentTarget:
     macOS: "15.0"
-    iOS: "26.0"
+    iOS: "18.0"
   developmentLanguage: en
   groupSortPosition: top
   createIntermediateGroups: true
@@ -144,7 +144,6 @@ targets:
   PestoMobile:
     type: application
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/Mobile
         excludes: ["**/CLAUDE.md"]
@@ -208,7 +207,6 @@ targets:
   PestoCoreFramework:
     type: framework
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/Core
         excludes: ["**/CLAUDE.md"]
@@ -232,7 +230,6 @@ targets:
   PestoCoreNetworkingLibrary:
     type: library.static
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/CoreNetworking
     dependencies:
@@ -251,7 +248,6 @@ targets:
   PestoShare:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileShare
         excludes: ["Info.plist", "*.entitlements"]
@@ -277,7 +273,6 @@ targets:
   PestoAutoFill:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileAutoFill
         excludes: ["Info.plist", "*.entitlements"]
@@ -313,7 +308,6 @@ targets:
   PestoKeyboard:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileKeyboard
         excludes: ["Info.plist", "*.entitlements"]
@@ -348,7 +342,6 @@ targets:
   PestoWidget:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileWidget
         excludes: ["Info.plist", "*.entitlements"]
@@ -378,7 +371,6 @@ targets:
   PestoMobileTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - Tests/PestoMobileTests
       # The sync and crypto suites of Core, compiled again here so the wire format is proven on iOS too.
@@ -418,7 +410,6 @@ targets:
   PestoMobileUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - Tests/PestoMobileUITests
       # The identifiers the app and its UI tests share.

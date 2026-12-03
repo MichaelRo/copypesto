@@ -4,6 +4,8 @@ The iPhone and iPad app and its extensions (`Sources/Mobile*`, and `Sources/Widg
 
 ## Key invariants
 
+- The app, its extensions and their shared framework support iOS 18 and later (ADR 0102). Use native material on iOS 18 and guard Liquid Glass and its toolbar and scrolling APIs at iOS 26. Xcode generates flat icons from the four layered sources.
+
 - `Sources/Mobile` is the iPhone and iPad app (target and scheme `PestoMobile`, module `PestoMobile`, product Pesto, the Mac app's bundle identifier; ADR 0046). It imports `Core/` and `Shared/`, never `Features/` or `App/`, and the Mac app never compiles it. `Shared/` is compiled into both apps: a helper that needs AppKit is wrapped whole in `#if os(macOS)`, one both use keeps its platform calls inside `#if`.
 - Core on iOS is one dynamic framework (`PestoCoreFramework`, module `PestoCore`; ADR 0099), embedded once in the app and linked, never embedded, by every extension; a new iOS target depends on it, never on the package product, and `make check-mobile-size` fails on a copy of Core in an extension.
 - Its share extension is `Sources/MobileShare` (target `PestoShare`, `net.copypesto.pesto.share`, embedded in the app; ADR 0047): it links `PestoCore` but never opens the store or reads a key, and only seals what is shared into the app group's inbox (`SharedInbox`), which the app drains through `StorageService.ingest` when it becomes active.

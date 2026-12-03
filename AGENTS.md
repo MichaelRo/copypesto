@@ -14,7 +14,7 @@ change or remove something a person can see. An ADR carries `## Docs affected`. 
 
 A native macOS clipboard manager. Menu-bar utility + global hotkey (`⇧⌘V`) opens a bottom shelf of recent clips as a horizontal grid. History is local to the Mac unless the person turns sync on. One encrypted backup file per Mac in a chosen folder (iCloud Drive suggested; set up in Settings → Data, off until then, kept up to date automatically unless turned off) and restore from any backup file are built (`decisions/0010-backup.md`), and so is multi-device sync through encrypted per-Mac logs in a folder (Settings → Data, off until turned on, per Mac; `decisions/0018-multi-device-sync.md`). Distribution: 1.0.0 shipped self-signed; later releases are signed with a Developer ID and notarized (README, `docs/guide/troubleshooting.md`) — **not** Mac App Store, so no sandboxing.
 
-Target platform: macOS 15+. `PestoCore` also builds for iOS 26 (ADR 0046): the iPhone and iPad app is a sync device built on the same Core. Bundle ID: `net.copypesto.pesto` (was `io.pesto.app`; `LegacyIdentityMigration` moves an old install). Website and Sparkle feed: `copypesto.net`.
+Target platform: macOS 15+. `PestoCore` also builds for iOS 18 and later (ADRs 0046, 0102): the iPhone and iPad app is a sync device built on the same Core. Bundle ID: `net.copypesto.pesto` (was `io.pesto.app`; `LegacyIdentityMigration` moves an old install). Website and Sparkle feed: `copypesto.net`.
 
 ---
 

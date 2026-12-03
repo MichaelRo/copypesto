@@ -12,6 +12,8 @@
 Pesto is a native clipboard manager for the Mac. It remembers the text, code, links, pictures, files and colors you copy, and brings them back with one shortcut. Free and open source under the MIT license, for macOS 15 and later. The history is encrypted on disk and in backups; a program running as you can still ask for it, which [Privacy and security](docs/guide/privacy-and-security.md) spells out.
 </p>
 
+<p align="center">The iPhone and iPad app requires iOS 18 or iPadOS 18 or later.</p>
+
 <p align="center">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2F7A49">
   <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-2F7A49">

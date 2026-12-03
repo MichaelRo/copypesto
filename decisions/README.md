@@ -110,6 +110,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0099](0099-core-is-one-framework-shared-by-the-ios-app-and-its-extensions.md) | Core is one dynamic framework embedded once in the iOS app and linked by its extensions, instead of five static copies; networking stays app-only; amends 0046 |
 | [0100](0100-the-jars-letter-is-a-lowercase-p-and-the-wordmark-is-set-in-nunito.md) | The jar's letter is a lowercase p in Nunito Black and the wordmark is `pesto` in Nunito Bold, both from one committed master of outlines; supersedes 0069 for the letter only |
 | [0101](0101-the-menu-bar-jar-is-hinted-for-18-pt-and-lifts-its-lid-on-a-capture.md) | The menu bar icon is the jar with its p, hand-hinted from the master for 18 pt and shown at 18 pt; the lid lifts when a clip is stored, once per 400 ms, never under Reduce Motion, a lock, hidden contents, paused capture or an open menu |
+| [0102](0102-ios-and-ipados-start-at-18.md) | The iPhone and iPad app, its extensions and shared Core support iOS and iPadOS 18, with native materials and Xcode-generated icons on older releases |
 
 ## Template
 

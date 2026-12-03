@@ -6,7 +6,7 @@ This document maps Pesto's module structure, trust and encryption boundaries, ca
 
 ## 1. Target & Module Dependency Graph
 
-Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) consumed by an `xcodegen`-generated Xcode project (`Pesto.yml`) for macOS 15+ and iOS/iPadOS 26+.
+Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) consumed by an `xcodegen`-generated Xcode project (`Pesto.yml`) for macOS 15+ and iOS/iPadOS 18+.
 
 - **`PestoCore` (`Sources/Core`)** holds the UI-free engine (models, CryptoKit encryption, pasteboard watching, SwiftData storage, search, sync, backup, and runtime seams). It never imports `SwiftUI` (`ModuleBoundaryTests`) and builds for both macOS and iOS (`PlatformFenceTests`).
 - **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols; the Mac's `PestoControls` links it. On iOS, Core is one dynamic framework, `PestoCoreFramework` (the same `Sources/Core`, module `PestoCore`, ADR 0099), embedded once in `PestoMobile` and linked without embedding by `PestoShare`, `PestoAutoFill`, `PestoKeyboard` and `PestoWidget`. No extension links `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).

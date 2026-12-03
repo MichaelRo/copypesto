@@ -16,6 +16,12 @@ copy. Choose *Don't ask again* to keep it where it is.
 
 ![Pesto's first-run setup window on its second step, Allow pasting, with a three-part progress bar.](../images/onboarding.png)
 
+## Install on iPhone and iPad
+
+Pesto requires iOS 18 or iPadOS 18 or later. On iOS and iPadOS 18, floating controls use standard materials.
+AI actions require iOS or iPadOS 26 or later and a device with Apple Intelligence. Describe Image and picture
+screening require iOS or iPadOS 27 or later.
+
 ## First launch
 A short setup window appears with three steps. It takes about a minute:
 

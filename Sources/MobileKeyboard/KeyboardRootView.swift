@@ -247,7 +247,7 @@ struct KeyboardRootView: View {
                     .accessibilityLabel(Text("Keyboard Settings"))
                 }
             }
-            .scrollEdgeEffectHidden(true, for: .all)
+            .keyboardScrollEdgesHidden()
 
             Button { setSearching(true) } label: {
                 Image(systemName: "magnifyingglass")
@@ -288,7 +288,7 @@ struct KeyboardRootView: View {
                 }
             }
         }
-        .scrollEdgeEffectHidden(true, for: .all)
+        .keyboardScrollEdgesHidden()
         .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
         .id(shownIdentity)
     }
@@ -427,6 +427,17 @@ struct KeyboardRootView: View {
         } else {
             Text(verbatim: "123")
                 .accessibilityLabel(Text("Numbers"))
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func keyboardScrollEdgesHidden() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            self
         }
     }
 }

@@ -104,7 +104,7 @@ struct LibraryToolbar: ToolbarContent {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(MobileAccessibilityID.libraryTitle)
         }
-        .sharedBackgroundVisibility(.hidden)
+        .libraryTitleBackgroundHidden()
         if appState.hasSupportedPasteboardContent, !appState.isHistoryLocked {
             ToolbarItem(placement: .primaryAction) {
                 PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
@@ -124,7 +124,9 @@ struct LibraryToolbar: ToolbarContent {
                 .accessibilityLabel(Text("Paste"))
                 .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
             }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
+            if #available(iOS 26, *) {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
         }
         ToolbarItem(placement: .primaryAction) {
             Button("Select Clips", systemImage: "checklist.checked") {
@@ -132,7 +134,9 @@ struct LibraryToolbar: ToolbarContent {
             }
             .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
+        if #available(iOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("New Note", systemImage: "note.text") {
@@ -188,6 +192,17 @@ enum LibraryTitle {
         case .all: sidebarVisible ? scope.title : "Pesto"
         case .pinned: scope.title
         case let .collection(id): collections.first { $0.id == id }?.name ?? scope.title
+        }
+    }
+}
+
+extension ToolbarContent {
+    @ToolbarContentBuilder
+    func libraryTitleBackgroundHidden() -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }

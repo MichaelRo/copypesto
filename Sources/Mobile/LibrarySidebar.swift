@@ -40,7 +40,7 @@ struct LibrarySidebar: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel(Text("Pesto"))
             }
-            .sharedBackgroundVisibility(.hidden)
+            .libraryTitleBackgroundHidden()
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Keyboard & AutoFill", systemImage: "keyboard") {

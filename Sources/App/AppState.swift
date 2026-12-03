@@ -88,6 +88,8 @@ final class AppState {
     }
 
     var selectedCollectionID: UUID?
+    /// A clip the shelf should focus once it shows it: Show in History from a learned rule (ADR 0093).
+    var pendingFocusClipID: UUID?
     /// Locked collections opened with Touch ID or the password since the shelf last closed (ADR 0081).
     var openedLockedCollections: Set<UUID> = []
     var hasAccessibilityPermission = false
@@ -387,6 +389,8 @@ final class AppState {
     @ObservationIgnored var resumeCapturing: (@MainActor () -> Void)?
     /// Opens the About window; set by the app delegate. Settings' General pane has the button for it.
     @ObservationIgnored var openAbout: (@MainActor () -> Void)?
+    /// Opens the shelf on one clip, with no search or filter in the way (set by the app delegate).
+    @ObservationIgnored var showClipInShelf: (@MainActor (UUID) -> Void)?
     @ObservationIgnored var showWelcome: (@MainActor () -> Void)?
     /// Asks Sparkle to check now; nil where there is no updater (tests, a build without one).
     @ObservationIgnored var checkForUpdates: (@MainActor () -> Void)?

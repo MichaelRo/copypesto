@@ -325,6 +325,11 @@ extension MobileAppState {
         clipEditor(context: context).setSensitive(items, to: sensitive)
     }
 
+    func alwaysCoverClips(fromAppOf item: ClipboardItem) {
+        guard let context = item.modelContext else { return }
+        clipEditor(context: context).alwaysCoverClips(fromAppOf: item)
+    }
+
     func toggleSensitive(_ item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).toggleSensitive(item)

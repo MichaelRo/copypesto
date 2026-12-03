@@ -199,7 +199,8 @@ struct MobileSelectionBar: View {
         let plan = ShelfBulk.sensitivityPlan(
             selected.map {
                 ShelfBulk.SensitivityCandidate(
-                    id: $0.id, type: $0.type, isNSFW: $0.isNSFW, isHiddenSecret: $0.sensitivityRaw != nil,
+                    id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: .current()),
+                    isHiddenSecret: $0.sensitivityRaw != nil,
                     isCovered: appState.secretReveal.isCoveredForPrivacy($0.id),
                     isConcealed: appState.secretReveal.concealment(for: $0).isConcealed
                 )

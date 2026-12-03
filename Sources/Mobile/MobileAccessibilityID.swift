@@ -57,6 +57,19 @@ enum MobileAccessibilityID {
     static let learnedRulesButton = "settings-learned-rules"
     static let learnsFromChoicesToggle = "settings-learns-from-choices"
     static let forgetAllLearnedRules = "settings-forget-all-learned-rules"
+    static let addLearnedRule = "settings-add-learned-rule"
+    static let learnedRuleSite = "settings-learned-rule-site"
+    static let learnedRuleBundleID = "settings-learned-rule-bundle-id"
+    static let learnedRuleAddConfirm = "settings-learned-rule-add"
+
+    static func showLearnedRule(_ id: String) -> String {
+        "settings-show-learned-\(id)"
+    }
+
+    static func learnedRuleText(_ id: String) -> String {
+        "settings-learned-text-\(id)"
+    }
+
     static let lockScreen = "lock-screen"
     static let unlockButton = "unlock-button"
     static let showUnderCoverButton = "show-under-cover"

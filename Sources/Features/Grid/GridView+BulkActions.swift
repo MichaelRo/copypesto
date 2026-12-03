@@ -77,7 +77,8 @@ extension GridView {
         return ShelfBulk.sensitivityPlan(
             clips(ids).map {
                 ShelfBulk.SensitivityCandidate(
-                    id: $0.id, type: $0.type, isNSFW: $0.isNSFW, isHiddenSecret: $0.sensitivityRaw != nil,
+                    id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: nsfwMode),
+                    isHiddenSecret: $0.sensitivityRaw != nil,
                     isCovered: coveredByCover && !revealedIDs.contains($0.id), isConcealed: false
                 )
             },

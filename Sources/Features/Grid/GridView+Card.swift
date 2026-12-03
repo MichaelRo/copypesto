@@ -157,6 +157,12 @@ extension GridView {
             paste: { selectItem($0) },
             aiAction: { runAIAction($1, on: $0) },
             toggleSensitive: { toggleSensitive(ofCard: $0.id) },
+            alwaysCoverApp: { editor.alwaysCoverClips(fromAppOf: $0) },
+            coverAppOffer: { item in
+                appState.storageService?.learnedRules.coverAppOffer(
+                    bundleID: item.sourceBundleID, appName: item.sourceAppName, isRemote: item.isRemote
+                )
+            },
             treatAsSecret: { appState.treatAsSecret($0.id) },
             notASecret: { appState.showAsNotSecret($0.id) },
             setExpiry: { item, date in

@@ -4,18 +4,31 @@ import PestoCore
 import SwiftUI
 
 /// Settings → Privacy → Learned from your choices (ADR 0090): the switch, what Treat as Secret, Not a Secret and Mark
-/// as Sensitive taught on this Mac, Forget per rule and Forget All. A text is never shown, only the app it came from.
+/// as Sensitive taught on this Mac, Forget per rule and Forget All, and a site or an app added by hand (ADR 0093). A
+/// text rule shows only the app it came from; Show reads the text from the live history after Touch ID or the
+/// password, and Hide, or closing Settings, puts it away.
 struct LearnedRulesSettings: View {
     @Environment(AppState.self) private var appState: AppState
     @AppStorage(Setting.learnsFromChoices) private var learnsFromChoices: Bool
     @State private var rows: [LearnedRuleRow] = []
     @State private var confirmsForgettingAll = false
+    @State private var peeked: [String: Peeked] = [:]
+    @State private var addsRule = false
     @Environment(\.colorSchemeContrast) private var contrast
 
     /// A snapshot names its own store, calendar and day; the app uses the storage service's.
     var storeOverride: LearnedRuleStore?
     var calendar: Calendar = .current
     var now: @MainActor () -> Date = { Date() }
+
+    private enum Peeked: Equatable {
+        case text(String, clipID: UUID)
+        case notInHistory
+    }
+
+    private var peek: LearnedRulePeek? {
+        appState.storageService?.learnedRulePeek()
+    }
 
     private var store: LearnedRuleStore {
         storeOverride ?? appState.storageService?.learnedRules ?? .shared
@@ -24,6 +37,10 @@ struct LearnedRulesSettings: View {
     var body: some View {
         Section {
             Toggle("Learn from my choices", isOn: $learnsFromChoices)
+            Button("Add Rule\u{2026}") { addsRule = true }
+                .controlSize(.small)
+                .disabled(!learnsFromChoices)
+                .accessibilityIdentifier(AccessibilityID.addLearnedRule)
             if rows.isEmpty {
                 Text("Nothing learned yet.").pestoCaption()
             } else {
@@ -35,7 +52,7 @@ struct LearnedRulesSettings: View {
                     }
                     .padding(.vertical, 2)
                 }
-                .frame(height: min(CGFloat(rows.count) * 42, 140))
+                .frame(height: peeked.isEmpty ? min(CGFloat(rows.count) * 42, 140) : 240)
                 if !learnsFromChoices {
                     Text("Kept, but not used while learning is off.").pestoCaption()
                 }
@@ -67,7 +84,14 @@ struct LearnedRulesSettings: View {
         } message: {
             Text("Clips keep how they look now. New copies are judged by the scan and the filter alone.")
         }
+        .sheet(isPresented: $addsRule) {
+            LearnedRuleAddSheet(store: store) { reload() }
+        }
         .onAppear(perform: reload)
+        .onDisappear { peeked = [:] }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { peeked = [:] }
+        }
         .onReceive(learnedRulesChanged) { _ in reload() }
     }
 
@@ -79,25 +103,80 @@ struct LearnedRulesSettings: View {
     }
 
     private func ruleRow(_ row: LearnedRuleRow) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: row.isAboutSite ? "globe" : "text.alignleft")
-                .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                .frame(width: 16)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("\(row.subject) \u{00B7} \(row.effect)").lineLimit(1).truncationMode(.middle)
-                Text(row.detail).pestoCaption().lineLimit(1)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: row.symbolName)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(row.subject) \u{00B7} \(row.effect)").lineLimit(1).truncationMode(.middle)
+                    Text(row.detail).pestoCaption().lineLimit(1)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.accessibilityLabel)
+                Spacer()
+                if row.textHash != nil, let peek, peek.canAuthenticate { showButton(row) }
+                Button("Forget") {
+                    store.forget(ids: [row.id])
+                    peeked[row.id] = nil
+                    reload()
+                }
+                .controlSize(.small)
+                .accessibilityLabel(String(localized: "Forget \(row.subject), \(row.effect)"))
+                .accessibilityIdentifier(AccessibilityID.forgetLearnedRule(row.id))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.accessibilityLabel)
-            Spacer()
-            Button("Forget") {
-                store.forget(ids: [row.id])
-                reload()
+            if let result = peeked[row.id] { peekedBody(result, row: row) }
+        }
+    }
+
+    @ViewBuilder
+    private func showButton(_ row: LearnedRuleRow) -> some View {
+        if peeked[row.id] == nil {
+            Button("Show") { show(row) }
+                .controlSize(.small)
+                .accessibilityLabel(String(localized: "Show the text behind \(row.subject), \(row.effect)"))
+                .accessibilityIdentifier(AccessibilityID.showLearnedRule(row.id))
+        } else {
+            Button("Hide") { peeked[row.id] = nil }
+                .controlSize(.small)
+                .accessibilityIdentifier(AccessibilityID.showLearnedRule(row.id))
+        }
+    }
+
+    @ViewBuilder
+    private func peekedBody(_ result: Peeked, row: LearnedRuleRow) -> some View {
+        switch result {
+        case let .text(text, clipID):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text)
+                    .font(.callout.monospaced())
+                    .lineLimit(6)
+                    .textSelection(.disabled)
+                    .accessibilityIdentifier(AccessibilityID.learnedRuleText(row.id))
+                Button("Show in History") { appState.showClipInShelf?(clipID) }
+                    .controlSize(.small)
+                    .accessibilityIdentifier(AccessibilityID.showLearnedRuleInHistory(row.id))
             }
-            .controlSize(.small)
-            .accessibilityLabel(String(localized: "Forget \(row.subject), \(row.effect)"))
-            .accessibilityIdentifier(AccessibilityID.forgetLearnedRule(row.id))
+            .padding(.leading, 24)
+        case .notInHistory:
+            Text("Not in your history now.")
+                .pestoCaption()
+                .padding(.leading, 24)
+                .accessibilityIdentifier(AccessibilityID.learnedRuleText(row.id))
+        }
+    }
+
+    /// Touch ID or the password first, through the one authentication window (ADR 0003); the text is read from the live
+    /// history, never from the rule.
+    private func show(_ row: LearnedRuleRow) {
+        guard let hash = row.textHash, let peek, !appState.isHistoryLockedNow() else { return }
+        Task {
+            switch await peek.show(contentHash: hash) {
+            case let .text(text, clipID): peeked[row.id] = .text(text, clipID: clipID)
+            case .notInHistory: peeked[row.id] = .notInHistory
+            case .notAuthenticated: break
+            }
         }
     }
 
@@ -106,14 +185,17 @@ struct LearnedRulesSettings: View {
             localized: """
             Mark as Sensitive on a link covers that site from then on; Mark as Not Sensitive shows it again, \
             unless the site is on Pesto\u{2019}s own list. Treat as Secret hides that exact text whenever you copy \
-            it again, and Not a Secret shows it. Card numbers, keys, tokens and passwords from a password manager \
-            are always hidden. Nothing learned stops Pesto from keeping a copy, and nothing leaves this Mac: it \
-            is not synced or backed up. Clear Everything forgets it too.
+            it again, and Not a Secret shows it. Always Cover Clips from an App covers each new copy from that app, \
+            and Add Rule lets you type a site or choose an app. Card numbers, keys, tokens and passwords from a \
+            password manager are always hidden. Nothing learned stops Pesto from keeping a copy, and nothing leaves \
+            this Mac: it is not synced or backed up. Clear Everything forgets it too.
             """
         )
     }
 
     private func reload() {
         rows = LearnedRuleRow.rows(of: store.all(), now: now(), calendar: calendar)
+        let live = Set(rows.map(\.id))
+        peeked = peeked.filter { live.contains($0.key) }
     }
 }

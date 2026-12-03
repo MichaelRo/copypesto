@@ -426,7 +426,7 @@ struct ClipboardCard: View {
             if isCoveredForPrivacy { reveal() } else { hideAgain() }
         } else if isBlurredAsSensitive {
             reveal()
-        } else if item.isNSFW, nsfwMode.blursCards {
+        } else if item.isCoveredByContentFilter(in: nsfwMode) {
             hideAgain()
         } else if item.sensitivity != nil, canRevealHidden {
             toggleReveal()

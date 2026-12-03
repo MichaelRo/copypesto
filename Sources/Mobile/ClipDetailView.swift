@@ -98,7 +98,7 @@ struct ClipDetailView: View {
                 } else {
                     detailBodySection(item, concealment: concealment)
                 }
-                if item.sensitivityRaw != nil || (item.isNSFW && NSFWMode.current() != .show),
+                if item.sensitivityRaw != nil || item.isCoveredByContentFilter(in: NSFWMode.current()),
                    !appState.secretReveal.isCoveredForPrivacy(item.id)
                 {
                     revealControl(item, concealment: concealment)
@@ -340,7 +340,7 @@ struct ClipDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-        } else if item.isNSFW, NSFWMode.current() != .show {
+        } else if item.isCoveredByContentFilter(in: NSFWMode.current()) {
             if !concealment.isNSFWBlurred, appState.secretReveal.isNSFWShown(item.id) {
                 Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hideNSFW(item.id) }
             } else {
@@ -393,10 +393,11 @@ struct ClipDetailView: View {
                 CopyActionsMenu(item: item)
                 BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
                 AIActionsMenu(item: item)
-                if !concealment.isConcealed, item.sensitivityRaw == nil, item.type == .image || item.type == .url {
+                if !concealment.isConcealed, item.sensitivityRaw == nil {
+                    let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
                     Button(
-                        item.isNSFW ? "Mark as Not Sensitive" : "Mark as Sensitive",
-                        systemImage: item.isNSFW ? "eye" : "eye.slash"
+                        covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
+                        systemImage: covered ? "eye" : "eye.slash"
                     ) {
                         appState.secretReveal.hideNSFW(item.id)
                         appState.toggleSensitive(item)

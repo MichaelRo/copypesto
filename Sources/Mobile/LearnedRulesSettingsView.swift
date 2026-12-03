@@ -11,6 +11,18 @@ struct LearnedRulesSettingsView: View {
     @AppStorage(Setting.learnsFromChoices) private var learnsFromChoices: Bool
     @State private var rows: [LearnedRuleRow] = []
     @State private var confirmsForgettingAll = false
+    @State private var peeked: [String: Peeked] = [:]
+    @State private var addsRule = false
+    @Environment(LibraryModel.self) private var library
+
+    private enum Peeked: Equatable {
+        case text(String, clipID: UUID)
+        case notInHistory
+    }
+
+    private var peek: LearnedRulePeek? {
+        appState.storageService?.learnedRulePeek()
+    }
 
     private var store: LearnedRuleStore {
         appState.storageService?.learnedRules ?? .shared
@@ -21,10 +33,14 @@ struct LearnedRulesSettingsView: View {
             Section {
                 Toggle("Learn from my choices", isOn: $learnsFromChoices)
                     .accessibilityIdentifier(MobileAccessibilityID.learnsFromChoicesToggle)
+                Button("Add Rule\u{2026}") { addsRule = true }
+                    .disabled(!learnsFromChoices)
+                    .accessibilityIdentifier(MobileAccessibilityID.addLearnedRule)
             } footer: {
                 Text(
-                    "Treat as Secret, Not a Secret and Mark as Sensitive teach Pesto about that text or site, on " +
-                        "this device only. Card numbers, keys and tokens are always hidden."
+                    "Treat as Secret, Not a Secret and Mark as Sensitive teach Pesto about that text or site, and " +
+                        "Always Cover Clips from an App covers each new copy from it, on this device only. Card " +
+                        "numbers, keys and tokens are always hidden."
                 )
             }
             Section {
@@ -64,7 +80,11 @@ struct LearnedRulesSettingsView: View {
         } message: {
             Text("Clips keep how they look now. New copies are judged by the scan and the filter alone.")
         }
+        .sheet(isPresented: $addsRule) {
+            LearnedRuleAddSheet(store: store) { reload() }
+        }
         .onAppear(perform: reload)
+        .onDisappear { peeked = [:] }
         .onReceive(learnedRulesChanged) { _ in reload() }
     }
 
@@ -76,28 +96,82 @@ struct LearnedRulesSettingsView: View {
     }
 
     private func ruleRow(_ row: LearnedRuleRow) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: row.isAboutSite ? "globe" : "text.alignleft")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: row.symbolName)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(row.subject) \u{00B7} \(row.effect)").lineLimit(1).truncationMode(.middle)
+                    Text(row.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.accessibilityLabel)
+                Spacer()
+                if row.textHash != nil, let peek, peek.canAuthenticate {
+                    Button(peeked[row.id] == nil ? "Show" : "Hide") {
+                        if peeked[row.id] == nil { show(row) } else { peeked[row.id] = nil }
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier(MobileAccessibilityID.showLearnedRule(row.id))
+                }
+                Button("Forget") {
+                    store.forget(ids: [row.id])
+                    peeked[row.id] = nil
+                    reload()
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(String(localized: "Forget \(row.subject), \(row.effect)"))
+            }
+            if let result = peeked[row.id] { peekedBody(result, row: row) }
+        }
+    }
+
+    @ViewBuilder
+    private func peekedBody(_ result: Peeked, row: LearnedRuleRow) -> some View {
+        switch result {
+        case let .text(text, clipID):
+            VStack(alignment: .leading, spacing: 6) {
+                Text(text)
+                    .font(.callout.monospaced())
+                    .lineLimit(8)
+                    .textSelection(.disabled)
+                    .accessibilityIdentifier(MobileAccessibilityID.learnedRuleText(row.id))
+                Button("Show in History") {
+                    peeked = [:]
+                    library.settingsDestination = nil
+                    library.showsSettings = false
+                    library.open(clipID)
+                }
+                .buttonStyle(.borderless)
+            }
+            .padding(.leading, 34)
+        case .notInHistory:
+            Text("Not in your history now.")
+                .font(.footnote)
                 .foregroundStyle(.secondary)
-                .frame(width: 22)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(row.subject) \u{00B7} \(row.effect)").lineLimit(1).truncationMode(.middle)
-                Text(row.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.leading, 34)
+                .accessibilityIdentifier(MobileAccessibilityID.learnedRuleText(row.id))
+        }
+    }
+
+    /// Face ID, Touch ID or the passcode first, through the one authentication window (ADR 0003); the text is read from
+    /// the live history, never from the rule.
+    private func show(_ row: LearnedRuleRow) {
+        guard let hash = row.textHash, let peek, !appState.isHistoryLockedNow() else { return }
+        Task {
+            switch await peek.show(contentHash: hash) {
+            case let .text(text, clipID): peeked[row.id] = .text(text, clipID: clipID)
+            case .notInHistory: peeked[row.id] = .notInHistory
+            case .notAuthenticated: break
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.accessibilityLabel)
-            Spacer()
-            Button("Forget") {
-                store.forget(ids: [row.id])
-                reload()
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(String(localized: "Forget \(row.subject), \(row.effect)"))
         }
     }
 
     private func reload() {
         rows = LearnedRuleRow.rows(of: store.all())
+        let live = Set(rows.map(\.id))
+        peeked = peeked.filter { live.contains($0.key) }
     }
 }

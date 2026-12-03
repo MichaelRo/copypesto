@@ -343,6 +343,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         appState.openAbout = { [weak self] in self?.openAboutWindow() }
         appState.showWelcome = { [weak self] in self?.showOnboarding() }
+        appState.showClipInShelf = { [weak self] id in
+            self?.appState.prepareToShowClip(id)
+            self?.showOverlay()
+        }
         appState.exportCollection = { [weak self] id in self?.requestCollectionExportAfterAsking(id: id) }
         appState.importCollection = { [weak self] in self?.requestCollectionImport() }
         appState.openFloatingWindowFromOverlay = { [weak self] in

@@ -23,6 +23,9 @@ struct CardMenu: View {
         facts.secretChoice = card.isCoveredForPrivacy ? nil : SecretChoice.offered(for: item).flatMap {
             $0 == .notASecret && !card.appState.secretReveal.canAuthenticate ? nil : $0
         }
+        facts.coverAppName = card.isCoveredForPrivacy ? nil : card.appState.storageService?.learnedRules.coverAppOffer(
+            bundleID: item.sourceBundleID, appName: item.sourceAppName, isRemote: item.isRemote
+        )
         facts.reveal = reveal
         if !(offer.offersSaveToPhotos) { facts.unavailable.insert(.saveToPhotos) }
         if !offer.offersDecodeJWT { facts.unavailable.insert(.decodeJWT) }
@@ -195,12 +198,20 @@ struct CardMenu: View {
             ForEach(CardMenuModel.privacyEntries(facts), id: \.self) { entry in
                 switch entry {
                 case .markSensitive:
+                    let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
                     Button(
-                        item.isNSFW ? "Mark as Not Sensitive" : "Mark as Sensitive",
-                        systemImage: item.isNSFW ? "eye" : "eye.slash"
+                        covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
+                        systemImage: covered ? "eye" : "eye.slash"
                     ) {
                         card.appState.secretReveal.hideNSFW(item.id)
                         card.appState.toggleSensitive(item)
+                    }
+                case .coverApp:
+                    if let name = facts.coverAppName {
+                        Button("Always Cover Clips from \(name)", systemImage: "eye.slash.circle") {
+                            card.appState.secretReveal.hideNSFW(item.id)
+                            card.appState.alwaysCoverClips(fromAppOf: item)
+                        }
                     }
                 case .secretChoice:
                     if let choice = SecretChoice.offered(for: item) { secretChoiceButton(choice, item: item) }

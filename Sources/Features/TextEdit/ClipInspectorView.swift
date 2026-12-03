@@ -58,7 +58,7 @@ struct ClipInspectorView: View {
     private func showsPreview(_ item: ClipboardItem) -> Bool {
         CardConcealment(
             screenShareBlur: false,
-            nsfwBlurred: item.isNSFW && (NSFWMode(rawValue: nsfwModeRaw) ?? .blur).blursCards,
+            nsfwBlurred: item.isCoveredByContentFilter(in: NSFWMode(rawValue: nsfwModeRaw) ?? .blur),
             maskedSecret: item.sensitivity != nil, secretShown: model.isEditable,
             pendingAnalysis: item.analysisPending && item.type != .image
         ).allowsHoverDetail

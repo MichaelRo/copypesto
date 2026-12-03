@@ -228,6 +228,25 @@ enum AccessibilityID {
         "settings-forget-learned-\(id)"
     }
 
+    static func showLearnedRule(_ id: String) -> String {
+        "settings-show-learned-\(id)"
+    }
+
+    static func learnedRuleText(_ id: String) -> String {
+        "settings-learned-text-\(id)"
+    }
+
+    static func showLearnedRuleInHistory(_ id: String) -> String {
+        "settings-learned-in-history-\(id)"
+    }
+
+    static let addLearnedRule = "settings-add-learned-rule"
+    static let learnedRuleKind = "settings-learned-rule-kind"
+    static let learnedRuleSite = "settings-learned-rule-site"
+    static let learnedRuleApp = "settings-learned-rule-app"
+    static let learnedRuleBundleID = "settings-learned-rule-bundle-id"
+    static let learnedRuleAddConfirm = "settings-learned-rule-add"
+
     static func removeExcludedApp(_ bundleID: String) -> String {
         "settings-remove-excluded-\(bundleID)"
     }

@@ -16,7 +16,7 @@ extension ClipboardCard {
         }
         if isPrivacyBlurred { return .canHide }
         if isBlurredAsSensitive { return .canShow }
-        if item.isNSFW, nsfwMode.blursCards, isNSFWRevealed || revealedFromOutside { return .canHide }
+        if item.isCoveredByContentFilter(in: nsfwMode), isNSFWRevealed || revealedFromOutside { return .canHide }
         return .none
     }
 
@@ -37,6 +37,7 @@ extension ClipboardCard {
         facts.isPending = item.analysisPending
         facts.canEditText = offersTextEdit
         facts.secretChoice = SecretChoice.offered(for: item)
+        facts.coverAppName = actions.alwaysCoverApp == nil ? nil : actions.coverAppOffer?(item)
         facts.hasPasteSplit = actions.pasteSplit != nil && !StackSplit.offered(for: item).isEmpty
         facts.hasRecognizedText = item.type == .image && actions.copyRecognizedText != nil
             && actions.recognizedTextOffered?(item) == true
@@ -80,7 +81,11 @@ extension ClipboardCard {
         drop(.showDetails, if: actions.showDetails == nil)
         drop(.pasteShortcut, if: actions.assignHotkey == nil)
         drop(.setExpiry, if: actions.setExpiry == nil)
-        drop(.privacy, if: actions.toggleSensitive == nil && actions.treatAsSecret == nil && actions.notASecret == nil)
+        drop(
+            .privacy,
+            if: actions.toggleSensitive == nil && actions.treatAsSecret == nil && actions.notASecret == nil
+                && actions.alwaysCoverApp == nil
+        )
         return gone
     }
 
@@ -293,6 +298,15 @@ extension ClipboardCard {
                                 plan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive",
                                 systemImage: plan.makeSensitive ? "eye.slash" : "eye"
                             )
+                        }
+                    }
+                case .coverApp:
+                    if let name = facts.coverAppName, let alwaysCoverApp = actions.alwaysCoverApp {
+                        Button {
+                            hideAgain()
+                            alwaysCoverApp(item)
+                        } label: {
+                            Label("Always Cover Clips from \(name)", systemImage: "eye.slash.circle")
                         }
                     }
                 case .secretChoice:

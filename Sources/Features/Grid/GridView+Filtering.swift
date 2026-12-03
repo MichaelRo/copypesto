@@ -76,6 +76,7 @@ extension GridView {
     /// Puts a new result on the shelf, animating when the change is one that animates, and keeps the focus ring and the
     /// selection on clips that are still there.
     func applyFiltered(_ filtered: Filtered, isUpdate: Bool) {
+        defer { focusPendingClip() }
         let sliced = Array(filtered.items.prefix(displayLimit))
         if isUpdate, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
             withAnimation(Motion.animation(.pestoMove)) {

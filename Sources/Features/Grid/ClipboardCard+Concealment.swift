@@ -51,6 +51,6 @@ extension ClipboardCard {
     }
 
     var isBlurredAsSensitive: Bool {
-        item.isNSFW && nsfwMode.blursCards && !(isNSFWRevealed || revealedFromOutside)
+        item.isCoveredByContentFilter(in: nsfwMode) && !(isNSFWRevealed || revealedFromOutside)
     }
 }

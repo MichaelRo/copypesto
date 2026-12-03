@@ -22,6 +22,10 @@ struct CardActions: Equatable {
     var aiAction: (@MainActor (ClipboardItem, AIAction) -> Void)?
     /// Marks a clip sensitive or not.
     var toggleSensitive: (@MainActor (ClipboardItem) -> Void)?
+    /// Always Cover Clips from the app this clip came from (ADR 0093).
+    var alwaysCoverApp: (@MainActor (ClipboardItem) -> Void)?
+    /// What that command names, asked when the menu opens; nil offers nothing.
+    var coverAppOffer: (@MainActor (ClipboardItem) -> String?)?
     /// Treat as Secret: hides a text clip with its whole preview masked, and learns its exact text (ADR 0090).
     var treatAsSecret: (@MainActor (ClipboardItem) -> Void)?
     /// Not a Secret: shows a text the scan's heuristics hid, after Touch ID or the password (ADR 0090).

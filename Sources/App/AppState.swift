@@ -164,6 +164,17 @@ final class AppState {
     /// collection when its name is confirmed. Emptied when the creator closes.
     var pendingNewCollectionClipIDs: [UUID] = []
 
+    /// A clip dropped on the + button opens the creator holding it; any drop ends the drag, or the shelf would keep
+    /// treating a click outside as part of one.
+    func takeDroppedClipForNewCollection() -> Bool {
+        defer { isDragging = false }
+        guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
+        draggingItemID = nil
+        pendingNewCollectionClipIDs = [itemID]
+        isCreatingCollection = true
+        return true
+    }
+
     /// Mirrors `PasteboardWatcher.isPaused`. Toggled via the menu bar; the menu bar reads
     /// this to show the current state without crossing an actor boundary on every render.
     var isCapturingPaused = false

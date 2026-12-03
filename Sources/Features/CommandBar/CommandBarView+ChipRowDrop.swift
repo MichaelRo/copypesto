@@ -40,9 +40,9 @@ extension CommandBarView {
             if clipIDs.isEmpty {
                 try store.insert(.create, [new])
             } else {
-                let items = (try? modelContext.fetch(FetchDescriptor<ClipboardItem>(
+                let items = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
                     predicate: #Predicate { clipIDs.contains($0.id) }
-                ))) ?? []
+                ))
                 try store.create(new, moving: items)
                 appState.clipEditor(context: modelContext).refresh(items)
             }
@@ -51,10 +51,6 @@ extension CommandBarView {
 
     /// A clip dropped on the + button opens the creator; its name confirms, and the clip goes into the collection.
     func dropOnNewCollection() -> Bool {
-        guard let itemID = appState.draggingItemID, !appState.isHistoryLockedNow() else { return false }
-        appState.draggingItemID = nil
-        appState.pendingNewCollectionClipIDs = [itemID]
-        withAnimation(Motion.animation()) { appState.isCreatingCollection = true }
-        return true
+        withAnimation(Motion.animation()) { appState.takeDroppedClipForNewCollection() }
     }
 }

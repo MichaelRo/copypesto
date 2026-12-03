@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import UIKit
 
 struct CardMenu: View {
     let card: ClipCard
@@ -88,7 +89,9 @@ struct CardMenu: View {
                         systemImage: card.item.isPinned ? "pin.slash" : "pin"
                     ) { card.togglePin() }
                 case .delete:
-                    Button("Delete", systemImage: "trash", role: .destructive) { card.delete() }
+                    Button(role: .destructive) { card.delete() } label: {
+                        Label { Text("Delete") } icon: { Image(uiImage: Self.deleteIcon) }
+                    }
                 default:
                     EmptyView()
                 }
@@ -96,6 +99,13 @@ struct CardMenu: View {
         }
         .controlGroupStyle(.palette)
     }
+
+    /// The palette row draws every icon in the tint and drops the destructive red, so Delete's icon carries its own red
+    /// (`alwaysOriginal` keeps it through UIKit's menu rendering).
+    private static let deleteIcon: UIImage = {
+        guard let trash = UIImage(systemName: "trash") else { return UIImage() }
+        return trash.withTintColor(.systemRed, renderingMode: .alwaysOriginal)
+    }()
 
     @ViewBuilder
     private func row(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {

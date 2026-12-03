@@ -96,19 +96,24 @@ public struct LearnedSensitivityRules: Sendable, Equatable, Codable {
         keys = Dictionary(grouping: kept, by: \.kind).mapValues { Set($0.map(\.key)) }
     }
 
-    /// Past the cap a rule that shows goes before one that hides, oldest first: forgetting a shown site or text only
-    /// lets the scan judge it again, while forgetting a hidden one would show it.
+    /// Past the cap a rule that shows goes first, then one that hides, oldest first: forgetting a shown site or text
+    /// only lets the scan judge it again, while forgetting a hidden one would show it. An app cover goes last: only an
+    /// explicit command makes one, and nothing would teach it again (ADR 0093).
     private static func capped(_ oldestFirst: [LearnedSensitivityRule]) -> [LearnedSensitivityRule] {
         var excess = oldestFirst.count - maxCount
         guard excess > 0 else { return oldestFirst }
         var dropped: Set<String> = []
-        for pass in [false, true] where excess > 0 {
-            for rule in oldestFirst where rule.kind.hides == pass && excess > 0 {
+        for pass in 0...2 where excess > 0 {
+            for rule in oldestFirst where evictionPass(rule.kind) == pass && excess > 0 {
                 dropped.insert(rule.id)
                 excess -= 1
             }
         }
         return oldestFirst.filter { !dropped.contains($0.id) }
+    }
+
+    private static func evictionPass(_ kind: LearnedSensitivityRule.Kind) -> Int {
+        kind == .coverApp ? 2 : kind.hides ? 1 : 0
     }
 
     public var isEmpty: Bool {

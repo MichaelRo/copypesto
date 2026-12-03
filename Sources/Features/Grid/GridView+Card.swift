@@ -156,7 +156,7 @@ extension GridView {
             click: { handleClick($1, item: $0) },
             paste: { selectItem($0) },
             aiAction: { runAIAction($1, on: $0) },
-            toggleSensitive: { item in editor.toggleSensitive(item) },
+            toggleSensitive: { toggleSensitive(ofCard: $0.id) },
             treatAsSecret: { appState.treatAsSecret($0.id) },
             notASecret: { appState.showAsNotSecret($0.id) },
             setExpiry: { item, date in
@@ -216,7 +216,7 @@ extension GridView {
                 }
             },
             assignHotkey: { assignShortcut($1, toClip: $0.id) },
-            togglePin: { togglePin(ofClip: $0.id) },
+            togglePin: { togglePin(ofCard: $0.id) },
             editText: { appState.openTextEditor?($0, true) },
             copy: { copyToPasteboard($0) },
             recognizedTextOffered: { !appState.isHistoryLockedNow() && RecognizedText.isOffered(for: $0) },
@@ -233,7 +233,7 @@ extension GridView {
                 return item.blob?.decryptedData()
             },
             openURL: { url in LinkOpener.perform(.openInBrowser(url)) },
-            moveToCollection: { item, targetID in editor.edit(item) { $0.collectionID = targetID } },
+            moveToCollection: { moveClips(ofCard: $0.id, to: $1) },
             delete: { requestDelete(ofCard: $0.id) },
             revealChanged: { item, shown in
                 if shown { revealedIDs.insert(item.id) } else { revealedIDs.remove(item.id) }
@@ -241,6 +241,9 @@ extension GridView {
         )
         actions.copyAsFile = { copyAsFile($0) }
         actions.setMark = { setMark($1, forCard: $0.id) }
+        actions.newCollection = { beginNewCollection(withCard: $0.id) }
+        actions.willPin = { willPin(forCard: $0.id) }
+        actions.sensitivityPlan = { sensitivityPlan(forCard: $0.id) }
         actions.showDetails = { showDetails(of: $0) }
         if copyOnly {
             actions.paste = nil
@@ -271,7 +274,9 @@ extension GridView {
     var cardRow: some View {
         let actions = cardActions
         let editor = clipEditor
-        let collections = pinboards.map { CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName) }
+        let collections = pinboards.map {
+            CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName, isSmart: $0.isSmart)
+        }
         let showsFirstCopy = isStaticCollectionSelected
         let blurred = isPrivacyBlurred
         return LazyHStack(spacing: 8) {

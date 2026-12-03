@@ -53,7 +53,7 @@ struct CardMenuModelTests {
             [.quickLook, .aiActions],
             [.pin, .moveToCollection, .mark, .rename, .editText, .showDetails, .pasteShortcut, .setExpiry],
             [.privacy],
-            [.delete],
+            [.delete]
         ])
     }
 
@@ -62,7 +62,7 @@ struct CardMenuModelTests {
         for state in everyState(.mac) {
             let layout = CardMenuModel.layout(for: state)
             #expect(layout.groups.last == [.delete], "\(state)")
-            #expect(layout.all.filter { $0 == .delete }.count == 1)
+            #expect(layout.all.count(where: { $0 == .delete }) == 1)
         }
     }
 
@@ -75,7 +75,7 @@ struct CardMenuModelTests {
         }
         var text = facts(.mac)
         text.secretChoice = .treatAsSecret
-        #expect(CardMenuModel.layout(for: text).groups.flatMap { $0 }.count <= 17)
+        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 17)
     }
 
     @Test("no two visible items share a key equivalent, whatever state the clip is in")
@@ -136,11 +136,11 @@ struct CardMenuModelTests {
 
         #expect(layout.topRow == [.copy, .share, .pin, .delete])
         #expect(layout.topRow.last == .delete)
-        #expect(!layout.groups.flatMap { $0 }.contains(.delete))
+        #expect(!layout.groups.flatMap(\.self).contains(.delete))
         #expect(layout.groups == [
             [.preview, .copyAs, .aiActions],
             [.moveToCollection, .mark, .showDetails, .editText, .selectClips],
-            [.privacy],
+            [.privacy]
         ])
     }
 
@@ -158,7 +158,7 @@ struct CardMenuModelTests {
     func whenTextOniOS_thenAtMostNineRows() {
         var text = facts(.iOS)
         text.secretChoice = .treatAsSecret
-        #expect(CardMenuModel.layout(for: text).groups.flatMap { $0 }.count <= 9)
+        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 9)
     }
 
     @Test("a covered clip offers paste, copy, Show and Delete and nothing that names its content")
@@ -184,7 +184,9 @@ struct CardMenuModelTests {
         #expect(all.last == .delete)
     }
 
-    @Test("Mark as Sensitive is not offered on a covered clip or a hidden secret, and on iOS only on pictures and links")
+    @Test(
+        "Mark as Sensitive is not offered on a covered clip or a hidden secret, and on iOS only on pictures and links"
+    )
     func whenMarkingSensitive_thenRuleByState() {
         #expect(!CardMenuModel.canMarkSensitive(
             platform: .mac, type: .text, isHiddenSecret: true, isCovered: false, isConcealed: false

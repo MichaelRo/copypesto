@@ -146,7 +146,13 @@ final class AppState {
 
     /// Set to open the inline collection creator. Lives here (not as `@State` in
     /// CommandBarView) so ⌘N from the grid's key coordinator can trigger it too.
-    var isCreatingCollection = false
+    var isCreatingCollection = false {
+        didSet { if !isCreatingCollection { pendingNewCollectionClipIDs = [] } }
+    }
+
+    /// The clips a New Collection from a card's menu, or a clip dropped on the + button, will move into the new
+    /// collection when its name is confirmed. Emptied when the creator closes.
+    var pendingNewCollectionClipIDs: [UUID] = []
 
     /// Mirrors `PasteboardWatcher.isPaused`. Toggled via the menu bar; the menu bar reads
     /// this to show the current state without crossing an actor boundary on every render.

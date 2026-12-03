@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
+import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -26,5 +27,34 @@ extension CommandBarView {
         withAnimation(Motion.animation(.pestoMove)) {
             persistPinboardOrder(order, moved: sourceID)
         }
+    }
+}
+
+extension CommandBarView {
+    /// Saves a new collection from the inline creator. When a card's New Collection… or a drop on the + button named
+    /// clips, they go into it as part of the same Undo step.
+    func addCollection(_ new: Pinboard) {
+        let clipIDs = appState.pendingNewCollectionClipIDs
+        appState.attempt("Couldn\u{2019}t add the collection") {
+            let store = appState.collectionStore(context: modelContext)
+            if clipIDs.isEmpty {
+                try store.insert(.create, [new])
+            } else {
+                let items = (try? modelContext.fetch(FetchDescriptor<ClipboardItem>(
+                    predicate: #Predicate { clipIDs.contains($0.id) }
+                ))) ?? []
+                try store.create(new, moving: items)
+                appState.clipEditor(context: modelContext).refresh(items)
+            }
+        }
+    }
+
+    /// A clip dropped on the + button opens the creator; its name confirms, and the clip goes into the collection.
+    func dropOnNewCollection() -> Bool {
+        guard let itemID = appState.draggingItemID, !appState.isHistoryLockedNow() else { return false }
+        appState.draggingItemID = nil
+        appState.pendingNewCollectionClipIDs = [itemID]
+        withAnimation(Motion.animation()) { appState.isCreatingCollection = true }
+        return true
     }
 }

@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT
+import PestoCore
+import SwiftData
+import SwiftUI
+
+/// What a card's menu and the selection bar do to a selection: the same functions, so a menu on one of several
+/// selected cards and the bar agree. Each is one Undo step (ADR 0008).
+extension GridView {
+    var orderedSelection: [UUID] {
+        selection.ordered(in: cachedFilteredIDs)
+    }
+
+    func clips(_ ids: [UUID]) -> [ClipboardItem] {
+        let wanted = Set(ids)
+        return cachedFilteredItems.filter { wanted.contains($0.id) }
+    }
+
+    func targets(ofCard id: UUID) -> [UUID] {
+        ShelfBulk.targets(selection: orderedSelection, requestedFor: id)
+    }
+
+    // MARK: Move
+
+    /// Moves clips into a collection, or out of all of them with nil. A smart collection takes none.
+    func moveClips(_ ids: [UUID], to collectionID: UUID?) {
+        guard !appState.isHistoryLockedNow() else { return }
+        if let collectionID, pinboards.first(where: { $0.id == collectionID })
+            .map(CollectionTargets.accepts) != true { return }
+        let items = clips(ids).filter { $0.collectionID != collectionID }
+        guard !items.isEmpty else { return }
+        clipEditor.edit(items) { $0.collectionID = collectionID }
+    }
+
+    func moveClips(ofCard id: UUID, to collectionID: UUID?) {
+        moveClips(targets(ofCard: id), to: collectionID)
+    }
+
+    /// New Collection…: the inline creator in the chip bar opens, and its Add files these clips in the new collection.
+    func beginNewCollection(_ ids: [UUID]) {
+        guard !appState.isHistoryLockedNow(), !ids.isEmpty else { return }
+        appState.pendingNewCollectionClipIDs = ids
+        withAnimation(Motion.animation()) { appState.isCreatingCollection = true }
+    }
+
+    func beginNewCollection(withCard id: UUID) {
+        beginNewCollection(targets(ofCard: id))
+    }
+
+    // MARK: Pin
+
+    func willPin(_ ids: [UUID]) -> Bool {
+        ShelfBulk.shouldPin(isPinned: clips(ids).map(\.isPinned))
+    }
+
+    func willPin(forCard id: UUID) -> Bool {
+        willPin(targets(ofCard: id))
+    }
+
+    func togglePin(_ ids: [UUID]) {
+        guard !appState.isHistoryLockedNow(), !ids.isEmpty else { return }
+        let pinned = willPin(ids)
+        Task {
+            await appState.attempt("Couldn\u{2019}t pin the clips") {
+                try await appState.storageService?.setPinned(ids: ids, pinned: pinned)
+            }
+        }
+    }
+
+    func togglePin(ofCard id: UUID) {
+        togglePin(targets(ofCard: id))
+    }
+
+    // MARK: Sensitive
+
+    func sensitivityPlan(_ ids: [UUID]) -> ShelfBulk.SensitivityPlan {
+        let coveredByCover = isPrivacyBlurred
+        return ShelfBulk.sensitivityPlan(
+            clips(ids).map {
+                ShelfBulk.SensitivityCandidate(
+                    id: $0.id, type: $0.type, isNSFW: $0.isNSFW, isHiddenSecret: $0.sensitivityRaw != nil,
+                    isCovered: coveredByCover && !revealedIDs.contains($0.id), isConcealed: false
+                )
+            },
+            platform: .mac
+        )
+    }
+
+    func sensitivityPlan(forCard id: UUID) -> ShelfBulk.SensitivityPlan {
+        sensitivityPlan(targets(ofCard: id))
+    }
+
+    /// Mark as Sensitive or Not Sensitive on clips; the ones that cannot be marked are left alone, and the person is
+    /// told how many (a hidden secret changes with Show and Not a Secret, where Touch ID is asked).
+    func markSensitive(_ ids: [UUID]) {
+        guard !appState.isHistoryLockedNow() else { return }
+        let plan = sensitivityPlan(ids)
+        guard !plan.targets.isEmpty else { return }
+        clipEditor.setSensitive(clips(plan.targets), to: plan.makeSensitive)
+        if plan.skipped > 0 {
+            appState.showUserMessage(
+                String(
+                    localized: "\(CountText.clips(plan.skipped)) left out. Hidden clips change one at a time."
+                )
+            )
+        }
+    }
+
+    func toggleSensitive(ofCard id: UUID) {
+        markSensitive(targets(ofCard: id))
+    }
+
+    // MARK: Mark
+
+    func setMark(_ chosen: ClipMark?, on ids: [UUID]) {
+        let items = clips(ids)
+        guard !items.isEmpty, !appState.isHistoryLockedNow() else { return }
+        let mark = chosen.flatMap { ClipMark.choosing($0, over: items.map(\.mark)) }
+        clipEditor.edit(items) { $0.mark = mark }
+    }
+}

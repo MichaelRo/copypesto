@@ -21,7 +21,17 @@ extension GridView {
             canPasteAll: canPasteAll,
             onPasteAll: pasteAllSelected,
             onPasteOneByOne: pasteSelectedOneByOne,
-            onDelete: { pendingDelete = selectedItems.map(\.id) }
+            onDelete: { pendingDelete = selectedItems.map(\.id) },
+            pinPins: willPin(orderedSelection),
+            sensitivityPlan: sensitivityPlan(orderedSelection),
+            collections: pinboards.filter(CollectionTargets.accepts).map {
+                CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName)
+            },
+            onPin: { togglePin(orderedSelection) },
+            onSensitive: { markSensitive(orderedSelection) },
+            onMark: { setMark($0, on: orderedSelection) },
+            onMove: { moveClips(orderedSelection, to: $0) },
+            onNewCollection: { beginNewCollection(orderedSelection) }
         )
     }
 
@@ -46,11 +56,7 @@ extension GridView {
     /// A card's Mark menu: the selection when the card is part of one, otherwise that card, as one Undo step. A chosen
     /// color marks them all unless all have it (`ClipMark.choosing`); nil is Remove Mark.
     func setMark(_ chosen: ClipMark?, forCard id: UUID) {
-        let wanted = Set(ShelfDeletion.targets(selection: selection.ordered(in: cachedFilteredIDs), requestedFor: id))
-        let items = cachedFilteredItems.filter { wanted.contains($0.id) }
-        guard !items.isEmpty, !appState.isHistoryLockedNow() else { return }
-        let mark = chosen.flatMap { ClipMark.choosing($0, over: items.map(\.mark)) }
-        clipEditor.edit(items) { $0.mark = mark }
+        setMark(chosen, on: targets(ofCard: id))
     }
 
     /// How many of these clips ⌘Z can bring back: excludes large, expiring, credential, or pending items.

@@ -56,6 +56,8 @@ final class LibraryModel {
     var pendingSnippetAfterComposing: SnippetEditorTarget?
     var picksSyncFolder = false
     var isNamingCollection = false
+    /// The clips New Collection… from a menu, or a clip dropped on the + chip, files in the collection it creates.
+    var pendingCollectionClipIDs: [UUID] = []
     var isImportingCollection = false
     var editingCollection: Pinboard?
     var pendingDelete: UUID?
@@ -239,12 +241,19 @@ final class LibraryModel {
         pendingSnippetAfterComposing = nil
         picksSyncFolder = false
         isNamingCollection = false
+        pendingCollectionClipIDs = []
         isImportingCollection = false
         editingCollection = nil
         pendingDelete = nil
         sharing = nil
         cancelAsk()
         endSelection()
+    }
+
+    /// New Collection…: the editor opens, and the clips go into the collection it makes.
+    func beginNewCollection(with ids: [UUID]) {
+        pendingCollectionClipIDs = ids
+        isNamingCollection = true
     }
 
     func didCopy(_ id: UUID) {

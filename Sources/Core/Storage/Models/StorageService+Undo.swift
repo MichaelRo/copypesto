@@ -86,18 +86,23 @@ extension StorageService {
         case .sensitivityMarked, .secretChosen:
             return try applyChoice(entry, undoing: undoing) ? entry : nil
         case let .group(entries):
-            var applied = false
-            var kept: [UndoEntry] = []
-            for member in undoing ? entries.reversed() : entries {
-                if let result = try apply(member, undoing: undoing) {
-                    applied = true
-                    kept.append(result)
-                } else {
-                    kept.append(member)
-                }
-            }
-            return applied ? UndoEntry(.group(undoing ? kept.reversed() : kept)) : nil
+            return try applyGroup(entries, undoing: undoing)
         }
+    }
+
+    /// The members of one action, taken back in reverse order and done again in order.
+    private func applyGroup(_ entries: [UndoEntry], undoing: Bool) throws -> UndoEntry? {
+        var applied = false
+        var kept: [UndoEntry] = []
+        for member in undoing ? entries.reversed() : entries {
+            if let result = try apply(member, undoing: undoing) {
+                applied = true
+                kept.append(result)
+            } else {
+                kept.append(member)
+            }
+        }
+        return applied ? UndoEntry(.group(undoing ? kept.reversed() : kept)) : nil
     }
 
     /// A sensitivity choice goes back with what it taught (ADR 0090): undo forgets the rule, redo teaches it again.

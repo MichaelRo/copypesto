@@ -3,7 +3,7 @@
 /// One command of a clip's menu. The Mac's context menu and the iOS long-press menu both draw their rows from the
 /// order `CardMenuModel` returns; a view maps each case to its own control.
 public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
-    // Use
+    /// Use
     case paste, pastePlain, copy, pasteAs, copyAs
     // Open
     case show, quickLook, preview, openLink, showInFinder, openWith, saveImage, saveToPhotos, decodeJWT, barcode
@@ -11,7 +11,7 @@ public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
     // Organize
     case pin, moveToCollection, mark, rename, editText, makeSnippet, editSnippet, showDetails, pasteShortcut
     case setExpiry, selectClips
-    // The rest
+    /// The rest
     case privacy, delete
 }
 
@@ -72,7 +72,7 @@ public enum CardMenuModel {
 
         /// Every entry in reading order.
         public var all: [CardMenuEntry] {
-            topRow + groups.flatMap { $0 }
+            topRow + groups.flatMap(\.self)
         }
     }
 
@@ -86,36 +86,49 @@ public enum CardMenuModel {
     // MARK: Mac
 
     private static func macLayout(_ facts: CardMenuFacts) -> Layout {
+        let hasPrivacy = !privacyEntries(facts).isEmpty
+        var groups: [[CardMenuEntry]]
+        if facts.isCovered {
+            let privacy: [CardMenuEntry] = privacyEntries(facts).contains(.hideAgain) ? [.privacy] : []
+            groups = [macUse(facts, covered: true), facts.reveal == .canShow ? [.show] : [], [], privacy]
+        } else {
+            groups = [
+                macUse(facts, covered: false), macOpen(facts), macOrganize(facts), hasPrivacy ? [.privacy] : []
+            ]
+        }
+        groups.append([.delete])
+        let kept = groups.map { $0.filter { !facts.unavailable.contains($0) || $0 == .delete } }
+        return Layout(topRow: [], groups: kept.filter { !$0.isEmpty })
+    }
+
+    private static func macUse(_ facts: CardMenuFacts, covered: Bool) -> [CardMenuEntry] {
         var use: [CardMenuEntry] = [.paste]
         if ShelfKeyGate.plainPasteAllowed(for: facts.type) { use.append(.pastePlain) }
         use.append(.copy)
+        if !covered, hasPasteAs(facts) { use.append(.pasteAs) }
+        if !covered, hasCopyAs(facts) { use.append(.copyAs) }
+        return use
+    }
+
+    private static func macOpen(_ facts: CardMenuFacts) -> [CardMenuEntry] {
         var open: [CardMenuEntry] = []
-        var organize: [CardMenuEntry] = []
-        var rest: [CardMenuEntry] = []
-        if facts.isCovered {
-            if facts.reveal == .canShow { open.append(.show) }
-            if privacyEntries(facts).contains(.hideAgain) { rest.append(.privacy) }
-        } else {
-            if hasPasteAs(facts) { use.append(.pasteAs) }
-            if hasCopyAs(facts) { use.append(.copyAs) }
-            if facts.reveal == .canShow { open.append(.show) }
-            if !facts.isConcealed, !facts.isHiddenSecret, !facts.isPending { open.append(.quickLook) }
-            if facts.type == .url, facts.hasOpenableLink { open.append(.openLink) }
-            if facts.type == .file, facts.hasRevealableFile, !facts.isConcealed { open.append(.showInFinder) }
-            if facts.hasEntityActions, facts.type == .text || facts.type == .code { open.append(.openWith) }
-            if facts.type == .image, !facts.isConcealed { open.append(.saveImage) }
-            if facts.type == .image, !facts.isConcealed, !facts.isHiddenSecret, !facts.isPending { open.append(.barcode) }
-            if facts.isHiddenSecret { open.append(.decodeJWT) }
-            if !facts.isConcealed { open.append(.aiActions) }
-            organize = [.pin, .moveToCollection, .mark, .rename]
-            if textEditable(facts) { organize.append(.editText) }
-            organize += [.showDetails, .pasteShortcut, .setExpiry]
-            if !privacyEntries(facts).isEmpty { rest.append(.privacy) }
-        }
-        let groups = [use, open, organize, rest, [.delete]].map { group in
-            group.filter { !facts.unavailable.contains($0) || $0 == .delete }
-        }
-        return Layout(topRow: [], groups: groups.filter { !$0.isEmpty })
+        let readable = !facts.isConcealed
+        if facts.reveal == .canShow { open.append(.show) }
+        if readable, !facts.isHiddenSecret, !facts.isPending { open.append(.quickLook) }
+        if facts.type == .url, facts.hasOpenableLink { open.append(.openLink) }
+        if facts.type == .file, facts.hasRevealableFile, readable { open.append(.showInFinder) }
+        if facts.hasEntityActions, facts.type == .text || facts.type == .code { open.append(.openWith) }
+        if facts.type == .image, readable { open.append(.saveImage) }
+        if facts.type == .image, readable, !facts.isHiddenSecret, !facts.isPending { open.append(.barcode) }
+        if facts.isHiddenSecret { open.append(.decodeJWT) }
+        if readable { open.append(.aiActions) }
+        return open
+    }
+
+    private static func macOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
+        var organize: [CardMenuEntry] = [.pin, .moveToCollection, .mark, .rename]
+        if textEditable(facts) { organize.append(.editText) }
+        return organize + [.showDetails, .pasteShortcut, .setExpiry]
     }
 
     // MARK: iOS
@@ -130,31 +143,42 @@ public enum CardMenuModel {
         if !facts.isCovered { top.append(.pin) }
         top.append(.delete)
 
-        var open: [CardMenuEntry] = []
-        var organize: [CardMenuEntry] = []
-        var rest: [CardMenuEntry] = []
-        if facts.isCovered {
-            organize = [.selectClips]
-            if privacyEntries(facts).contains(.hideAgain) { rest.append(.privacy) }
+        let privacy: [CardMenuEntry] = if facts.isCovered {
+            privacyEntries(facts).contains(.hideAgain) ? [.privacy] : []
         } else {
-            if !facts.isHiddenSecret, !facts.isConcealed { open.append(.preview) }
-            if facts.type == .url, facts.hasOpenableLink, !facts.isConcealed { open.append(.openLink) }
-            if facts.type == .image, !facts.isConcealed, !facts.isHiddenSecret { open.append(.barcode) }
-            if hasCopyAs(facts) { open.append(.copyAs) }
-            if !facts.isConcealed { open.append(.aiActions) }
-            if facts.type == .image, !facts.isConcealed { open.append(.saveToPhotos) }
-            organize = [.moveToCollection, .mark, .showDetails]
-            if textEditable(facts), !facts.canEditSnippet { organize.append(.editText) }
-            if facts.canEditSnippet { organize.append(.editSnippet) }
-            if facts.canMakeSnippet { organize.append(.makeSnippet) }
-            organize.append(.selectClips)
-            if !privacyEntries(facts).isEmpty { rest.append(.privacy) }
+            privacyEntries(facts).isEmpty ? [] : [.privacy]
         }
-        let groups = [open, organize, rest].map { group in group.filter { !facts.unavailable.contains($0) } }
+        let groups = [iOSOpen(facts), iOSOrganize(facts), privacy].map { group in
+            group.filter { !facts.unavailable.contains($0) }
+        }
         return Layout(
             topRow: top.filter { !facts.unavailable.contains($0) || $0 == .delete },
             groups: groups.filter { !$0.isEmpty }
         )
+    }
+
+    private static func iOSOpen(_ facts: CardMenuFacts) -> [CardMenuEntry] {
+        guard !facts.isCovered else { return [] }
+        var open: [CardMenuEntry] = []
+        let readable = !facts.isConcealed
+        if !facts.isHiddenSecret, readable { open.append(.preview) }
+        if facts.type == .url, facts.hasOpenableLink, readable { open.append(.openLink) }
+        if facts.type == .image, readable, !facts.isHiddenSecret { open.append(.barcode) }
+        if hasCopyAs(facts) { open.append(.copyAs) }
+        if facts.isHiddenSecret { open.append(.decodeJWT) }
+        if readable { open.append(.aiActions) }
+        if facts.type == .image, readable { open.append(.saveToPhotos) }
+        return open
+    }
+
+    private static func iOSOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
+        guard !facts.isCovered else { return [.selectClips] }
+        var organize: [CardMenuEntry] = [.moveToCollection, .mark, .showDetails]
+        if textEditable(facts), !facts.canEditSnippet { organize.append(.editText) }
+        if facts.canEditSnippet { organize.append(.editSnippet) }
+        if facts.canMakeSnippet { organize.append(.makeSnippet) }
+        organize.append(.selectClips)
+        return organize
     }
 
     // MARK: Rules shared by both
@@ -204,7 +228,8 @@ public enum CardMenuModel {
     }
 
     private static func canUseAsFile(_ facts: CardMenuFacts) -> Bool {
-        facts.type != .file && !facts.isHiddenSecret && !facts.isConcealed && !facts.isPending
+        facts.platform == .mac && facts.type != .file && !facts.isHiddenSecret && !facts.isConcealed
+            && !facts.isPending
     }
 
     /// The key equivalent an entry shows, if any. At most one visible entry has each, whatever the clip's state:

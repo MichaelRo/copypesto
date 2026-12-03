@@ -11,6 +11,14 @@ struct SelectionActionBar: View {
     let onPasteAll: () -> Void
     let onPasteOneByOne: () -> Void
     let onDelete: () -> Void
+    let pinPins: Bool
+    let sensitivityPlan: ShelfBulk.SensitivityPlan
+    let collections: [CollectionRef]
+    let onPin: () -> Void
+    let onSensitive: () -> Void
+    let onMark: (ClipMark?) -> Void
+    let onMove: (UUID?) -> Void
+    let onNewCollection: () -> Void
 
     /// The capsule is 30 pt tall in the 46 pt band under the cards (half the lift room and the bottom slot), which
     /// leaves 8 pt above it and below it.
@@ -117,6 +125,7 @@ struct SelectionActionBar: View {
                 iconOnly: iconOnly, action: onPasteOneByOne
             )
             .accessibilityIdentifier(AccessibilityID.pasteOneByOneButton)
+            organizeActions
             actionButton(
                 BarAction(title: "Delete", icon: "trash", role: .destructive, help: "Delete the selected clips"),
                 iconOnly: iconOnly, action: onDelete
@@ -124,6 +133,64 @@ struct SelectionActionBar: View {
             .accessibilityIdentifier(AccessibilityID.deleteSelectedButton)
         }
         .animation(Motion.animation(.pestoQuick), value: canPasteAll)
+    }
+
+    /// Pin, Move to Collection, Mark and Mark as Sensitive act on the whole selection, icon only to keep the bar short.
+    @ViewBuilder
+    private var organizeActions: some View {
+        iconButton(
+            pinPins ? "Pin" : "Unpin", icon: pinPins ? "pin" : "pin.slash", id: AccessibilityID.pinSelectedButton,
+            action: onPin
+        )
+        Menu {
+            Button("All (Remove from Collection)", systemImage: "tray.full") { onMove(nil) }
+            Divider()
+            ForEach(collections) { collection in
+                Button(collection.name, systemImage: collection.symbolName) { onMove(collection.id) }
+            }
+            Divider()
+            Button("New Collection\u{2026}", systemImage: "plus") { onNewCollection() }
+        } label: {
+            Label("Move to Collection", systemImage: "folder").labelStyle(.iconOnly)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.pestoCapsule(.secondary))
+        .menuIndicator(.hidden)
+        .help("Move the selected clips to a collection")
+        .accessibilityIdentifier(AccessibilityID.moveSelectedMenu)
+        Menu {
+            ForEach(ClipMark.allCases, id: \.rawValue) { mark in
+                Button { onMark(mark) } label: {
+                    Label { Text(mark.name ?? mark.rawValue) } icon: { Image(nsImage: MarkMenuImage.make(mark)) }
+                }
+            }
+            Divider()
+            Button("Remove Mark") { onMark(nil) }
+        } label: {
+            Label("Mark", systemImage: "circle.fill").labelStyle(.iconOnly)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.pestoCapsule(.secondary))
+        .menuIndicator(.hidden)
+        .help("Mark the selected clips with a color")
+        .accessibilityIdentifier(AccessibilityID.markSelectedMenu)
+        if !sensitivityPlan.targets.isEmpty {
+            iconButton(
+                sensitivityPlan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive",
+                icon: sensitivityPlan.makeSensitive ? "eye.slash" : "eye",
+                id: AccessibilityID.sensitiveSelectedButton, action: onSensitive
+            )
+        }
+    }
+
+    private func iconButton(_ title: LocalizedStringKey, icon: String, id: String, action: @escaping () -> Void)
+    -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).labelStyle(.iconOnly)
+        }
+        .buttonStyle(.pestoCapsule(.secondary))
+        .help(title)
+        .accessibilityIdentifier(id)
     }
 
     private func actionButton(_ spec: BarAction, iconOnly: Bool, action: @escaping () -> Void) -> some View {

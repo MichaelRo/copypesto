@@ -417,14 +417,6 @@ extension GridView {
         }
     }
 
-    func togglePin(ofClip id: UUID) {
-        Task {
-            await appState.attempt("Couldn’t pin the clip") {
-                _ = try await appState.storageService?.togglePinned(id: id)
-            }
-        }
-    }
-
     /// ⌘Return: Show or Hide the focused clip when it is covered.
     func showFocusedHidden() {
         guard displayedItems.indices.contains(focusedIndex) else { return }

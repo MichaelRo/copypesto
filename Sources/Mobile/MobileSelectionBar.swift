@@ -132,7 +132,7 @@ struct MobileSelectionBar: View {
         .accessibilityLabel(String(localized: "Move to Collection"))
     }
 
-    /// Six colors and Remove Mark on every selected clip, as one Undo step (ADR 0089).
+    /// Every mark color and Remove Mark on every selected clip, as one Undo step (ADRs 0089, 0095).
     private func markMenu(_ selected: [ClipboardItem]) -> some View {
         Menu {
             ForEach(ClipMark.allCases, id: \.rawValue) { mark in

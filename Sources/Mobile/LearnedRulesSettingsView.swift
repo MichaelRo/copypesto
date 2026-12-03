@@ -4,21 +4,18 @@ import PestoCore
 import SwiftUI
 
 /// Settings → Privacy → Learned from Your Choices (ADR 0090): the switch, what Treat as Secret, Not a Secret and Mark
-/// as Sensitive taught on this device, Forget per rule (swipe or the button) and Forget All. A text is never shown,
-/// only the app it came from.
+/// as Sensitive taught on this device, Forget per rule (swipe or the button) and Forget All. A text rule's text is
+/// shown only through Show, after Face ID, Touch ID or the passcode, read from the live history and dropped by the
+/// History Lock (ADR 0093).
 struct LearnedRulesSettingsView: View {
     @Environment(MobileAppState.self) private var appState
     @AppStorage(Setting.learnsFromChoices) private var learnsFromChoices: Bool
     @State private var rows: [LearnedRuleRow] = []
     @State private var confirmsForgettingAll = false
-    @State private var peeked: [String: Peeked] = [:]
+    @State private var peeked = LearnedRulePeeks()
     @State private var addsRule = false
     @Environment(LibraryModel.self) private var library
 
-    private enum Peeked: Equatable {
-        case text(String, clipID: UUID)
-        case notInHistory
-    }
 
     private var peek: LearnedRulePeek? {
         appState.storageService?.learnedRulePeek()
@@ -84,7 +81,10 @@ struct LearnedRulesSettingsView: View {
             LearnedRuleAddSheet(store: store) { reload() }
         }
         .onAppear(perform: reload)
-        .onDisappear { peeked = [:] }
+        .onDisappear { peeked.hideAll() }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { peeked.hideAll() }
+        }
         .onReceive(learnedRulesChanged) { _ in reload() }
     }
 
@@ -111,14 +111,14 @@ struct LearnedRulesSettingsView: View {
                 Spacer()
                 if row.textHash != nil, let peek, peek.canAuthenticate {
                     Button(peeked[row.id] == nil ? "Show" : "Hide") {
-                        if peeked[row.id] == nil { show(row) } else { peeked[row.id] = nil }
+                        if peeked[row.id] == nil { show(row) } else { peeked.hide(row.id) }
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier(MobileAccessibilityID.showLearnedRule(row.id))
                 }
                 Button("Forget") {
                     store.forget(ids: [row.id])
-                    peeked[row.id] = nil
+                    peeked.hide(row.id)
                     reload()
                 }
                 .buttonStyle(.borderless)
@@ -129,7 +129,7 @@ struct LearnedRulesSettingsView: View {
     }
 
     @ViewBuilder
-    private func peekedBody(_ result: Peeked, row: LearnedRuleRow) -> some View {
+    private func peekedBody(_ result: LearnedRulePeeks.Peeked, row: LearnedRuleRow) -> some View {
         switch result {
         case let .text(text, clipID):
             VStack(alignment: .leading, spacing: 6) {
@@ -139,7 +139,7 @@ struct LearnedRulesSettingsView: View {
                     .textSelection(.disabled)
                     .accessibilityIdentifier(MobileAccessibilityID.learnedRuleText(row.id))
                 Button("Show in History") {
-                    peeked = [:]
+                    peeked.hideAll()
                     library.settingsDestination = nil
                     library.showsSettings = false
                     library.open(clipID)
@@ -161,17 +161,14 @@ struct LearnedRulesSettingsView: View {
     private func show(_ row: LearnedRuleRow) {
         guard let hash = row.textHash, let peek, !appState.isHistoryLockedNow() else { return }
         Task {
-            switch await peek.show(contentHash: hash) {
-            case let .text(text, clipID): peeked[row.id] = .text(text, clipID: clipID)
-            case .notInHistory: peeked[row.id] = .notInHistory
-            case .notAuthenticated: break
-            }
+            let outcome = await peek.show(contentHash: hash)
+            peeked.record(outcome, for: row.id, historyLocked: appState.isHistoryLocked)
         }
     }
 
     private func reload() {
         rows = LearnedRuleRow.rows(of: store.all())
         let live = Set(rows.map(\.id))
-        peeked = peeked.filter { live.contains($0.key) }
+        peeked.keep(only: live)
     }
 }

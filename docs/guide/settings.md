@@ -70,10 +70,12 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
   kept is hidden on the shelf as a "Credential" (it may be a username or a password) until you click the eye or choose
   *Show*. It is removed when the allowance ends, and at the latest a day after you copied it; whatever is still kept
   when Pesto starts is removed then. Pin a clip to keep it.
-- **Learned from your choices:** what *Treat as Secret*, *Not a Secret* and *Mark as Sensitive* on a link taught Pesto
-  on this Mac: a site by its name, a text only as "A copied text" with the app it came from and the date. *Forget*
-  removes one, *Forget All…* removes everything, and *Learn from my choices* turns learning off (what was learned stays
-  listed but is not used).
+- **Learned from your choices:** what *Treat as Secret*, *Not a Secret*, *Mark as Sensitive* on a link and *Always
+  Cover Clips from* an app taught Pesto on this Mac: a site or an app by its name, a text as "A copied text" with the
+  app it came from and the date. *Show* on a text rule asks for Touch ID or your password and then shows up to 500
+  characters of that text from your history, until you choose *Hide* or leave the pane; once the clip is gone it says
+  "Not in your history now." *Add Rule…* adds a site or an app by hand. *Forget* removes one, *Forget All…* removes
+  everything, and *Learn from my choices* turns learning off (what was learned stays listed but is not used).
 - **Other devices:** whether copies from your iPhone, iPad or another Mac signed in to the same Apple Account (they reach
   your Mac through Universal Clipboard) are kept in your history. On from setup on a new install; a Mac that finished setup earlier keeps it off until you turn it on. On, those clips get a phone icon and
   the **Other Devices** chip in the search filter bar shows only them. The chip stays in search while any such clip is in

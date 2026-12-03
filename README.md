@@ -53,7 +53,9 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
   top edge and a dot in its line of facts, and a smart collection can gather the clips of one color.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.
 - **Secrets** such as card numbers and keys are masked on the shelf until you choose Show. **Treat as Secret** hides
-  any other text, and **Not a Secret** shows one Pesto masked by mistake. Pesto remembers those choices on that Mac.
+  any other text, and **Not a Secret** shows one Pesto masked by mistake. **Mark as Sensitive** covers any clip,
+  whatever the content filter is set to, and **Always Cover Clips from** an app covers each new copy from it. Pesto
+  remembers those choices on that Mac, and Settings shows the text behind a remembered one after Touch ID.
 - **Copy Recognized Text** copies all the text Pesto read in a screenshot, from the menu or the hover card. The text becomes a clip of its own and the picture stays where it is.
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 

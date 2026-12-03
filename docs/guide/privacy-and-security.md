@@ -119,12 +119,25 @@ lines, long random strings): card numbers, keys with a known prefix, tokens, ID 
 manager's copies always stay hidden, and Pesto says so. Both act on every clip that holds the same text, and **⌘Z**
 takes either back.
 
+**A password has no type of its own.** Pesto does not sort clips into a Password kind, and it is not a password
+manager. Choose **Treat as Secret** for a password you copied: its preview becomes dots, the real text shows only after
+Touch ID or your password, and a paste still writes it. A password manager's own copies are hidden for you already.
+
+**Cover anything.** **Privacy ▸ Mark as Sensitive** works on every clip, on the Mac and on iPhone and iPad, and the
+cover stays on whatever the content filter is set to: you chose it. It is a blur, so *Show* needs no Touch ID, unlike a
+secret. **Privacy ▸ Always Cover Clips from** *the app* covers every later copy from that app the same way, and Pesto
+still keeps the copy. Pesto never guesses an app: only that command, or *Add Rule…* in Settings, sets one. **⌘Z** takes
+the command back.
+
 Pesto remembers these choices, and **Mark as Sensitive** on a link, on this Mac only: copy the same text again and it
 is hidden or shown the same way; copy another link from a site you covered and it is covered too. A site you showed is
 no longer flagged by its address or page title, but its pictures are still screened. What it learned is
 encrypted with your history, never synced or backed up, and never stops Pesto from keeping a copy. *Settings → Privacy →
-Learned from your choices* lists it (a site by its name; a text only as "A copied text", with the app and the date),
-and lets you forget one item or everything, or stop learning. *Clear Everything* forgets it too. To keep Pesto from
+Learned from your choices* lists it (a site or an app by its name; a text as "A copied text", with the app and the
+date), and lets you forget one item or everything, or stop learning. *Show* on a text lets you see what it is about
+after Touch ID or your password: Pesto looks the text up in your history, up to 500 characters, and shows it until you
+choose *Hide* or leave the pane. The rule never holds the text, so once the clip is gone it says "Not in your history
+now." *Add Rule…* adds a site or an app by hand. *Clear Everything* forgets it too. To keep Pesto from
 saving anything copied in an app, use *App exclusions* instead.
 
 **Decode JWT.** A masked JWT (a login token) also has *Decode JWT* in its menu, under *Show*. It asks for Touch ID or your password the same way, then opens a popover on the card with the token's header and payload as readable JSON, its issue and expiry times as dates and whether it has expired. It never shows the signature and never checks it: the popover says *Not verified*. *Copy Payload* (or Return) copies the payload as a concealed copy, and Escape, hiding, closing the shelf, locking the history or covering the clips closes it. Nothing decoded is stored or sent anywhere, and the AI never sees it.

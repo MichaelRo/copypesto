@@ -163,6 +163,7 @@ struct ClipCard: View {
                     showsPersonTitle: concealment.showsPersonTitle
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
+                .environment(\.cardShowsMarkDot, markStyle(face: face).showsDot)
             }
             .clipShape(shape)
             .background {
@@ -216,7 +217,10 @@ struct ClipCard: View {
         }
         return MarkStyle.decide(
             choice: MarkStyleChoice(stored: markStyleRaw), kind: kind, isSelected: isSelected, isCovered: covered,
-            increaseContrast: contrast == .increased
+            accessibility: .init(
+                increaseContrast: contrast == .increased,
+                differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor
+            )
         )
     }
 

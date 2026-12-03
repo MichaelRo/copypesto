@@ -81,7 +81,7 @@ extension ClipboardCard {
             }
             sourceLabel(text: text, style: style)
             Spacer(minLength: 4)
-            if showsMark, let markDisplay {
+            if showsMark, markStyle.showsDot, let markDisplay {
                 CardMarkDot(display: markDisplay, ring: markRing(style))
                     .metaGround(style, surface: surface)
             }

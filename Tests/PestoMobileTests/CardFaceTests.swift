@@ -194,6 +194,59 @@ struct CardFaceTests {
         }
     }
 
+    @Test("a card whose tab and tint both show its mark draws no dot in its foot line; any other card draws it")
+    @MainActor
+    func whenTheDotStepsAside_thenTheFootLineDrawsNoMark() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let item = ClipboardItem(
+            type: .text, sourceAppName: "Notes", previewText: "Marked clip",
+            contentHash: "dot", byteSize: 11, deviceID: "d", sequenceNumber: 1
+        )
+        context.insert(item)
+        let unmarked = try await renderFaceInWindow(item, showsMarkDot: true)
+        item.mark = .red
+        #expect(item.mark == .red)
+        let withDot = try await renderFaceInWindow(item, showsMarkDot: true)
+        let withoutDot = try await renderFaceInWindow(item, showsMarkDot: false)
+        #expect(withDot != unmarked)
+        #expect(withoutDot == unmarked)
+    }
+
+    /// Hosted in a real window of the app's scene: outside one, the face's foot line is never laid out.
+    @MainActor
+    private func renderFaceInWindow(_ item: ClipboardItem, showsMarkDot: Bool) async throws -> Data {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
+            "the hosted test runs inside the app, which has a window scene"
+        )
+        let size = CGSize(width: 179, height: CardGridLayout.cardHeight(forWidth: 179))
+        let view = ClipCardFace(
+            item: item, face: .text, media: CardMediaState(), width: size.width,
+            revision: ClipCard.Revision(item), inCollection: false
+        )
+        .frame(width: size.width, height: size.height)
+        .background(Color.white)
+        .environment(\.pestoSurface, .white)
+        .environment(\.cardClock, Date(timeIntervalSince1970: 1_800_000_000))
+        .environment(\.cardShowsMarkDot, showsMarkDot)
+        let host = UIHostingController(rootView: view)
+        host.overrideUserInterfaceStyle = .light
+        host.safeAreaRegions = []
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0..<5 {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return UIGraphicsImageRenderer(size: size).pngData { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
+
     @Test("rendering ClipCardFace in a collection draws titles across text, links, pictures, and colors")
     @MainActor
     func whenClipCardFaceRenderedInCollection_thenTitleAppearsAcrossAllKinds() throws {

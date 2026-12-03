@@ -83,11 +83,12 @@ Collections keep related clips together.
 ## Marking
 Right-click a clip and choose **Mark** to give it one of ten colors: Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown or Graphite. The
 colors mean what you want them to mean. A marked card carries a short tab of its color on its top edge, so you can find it
-along the shelf, and a dot of the color in its line of facts. On a text card it also takes a light wash of the color. *Settings →
+along the shelf. On a text card it also takes a light wash of the color, and a card without the wash shows a dot of the color in
+its line of facts instead. *Settings →
 Appearance → Mark style* (on iPhone and iPad, *Settings → Appearance*) chooses **Tab**, **Tint** or **Both**. Both is the
 default. Pictures and colors always show the tab, and a selected card shows its tab and sets the wash aside. With
-*Differentiate Without Color* on (*System Settings → Accessibility → Display*) the dot becomes a shape: a circle, triangle,
-square, diamond, hexagon, star, heart, drop, cross or crescent.
+*Differentiate Without Color* on (*System Settings → Accessibility → Display*) every marked card shows the dot, as a shape: a
+circle, triangle, square, diamond, hexagon, star, heart, drop, cross or crescent.
 
 Marking several
 selected clips marks them all, **⌘Z** takes a mark back, and *Remove Mark* clears it. A smart collection can gather the

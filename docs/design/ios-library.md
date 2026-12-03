@@ -78,7 +78,7 @@ the accent's full strength).
 **The foot line** (`CardFootLine`, on Core's `CardMetaLine`): the app's name, or "Another device", or for a clip made on
 this device the device's symbol and how it came in (Pasted, Note, Shared, Dropped, Shortcut; ADR 0049), or the device's
 name for one made before that was kept; a synced clip without a name shows only its age; a title the person gave
-is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0094). Then the age, then the color mark's dot (a shape under Differentiate Without Color), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
+is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0094). Then the age, then the color mark's dot (none where the tab and the tint both show; always, as a shape, under Differentiate Without Color; ADR 0103), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
 
 ## What a person does
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the

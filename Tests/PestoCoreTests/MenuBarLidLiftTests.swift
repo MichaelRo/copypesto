@@ -46,8 +46,8 @@ struct MenuBarLidLiftTests {
     @Test("a stored clip with nothing in the way starts a lift")
     func whenClipIsStoredAndAllowed_thenLifts() {
         var lift = MenuBarLidLift()
-        let r1 = lift.clipStored(at: at(0), conditions: .init())
-        #expect(r1 == MenuBarLidLift.steps)
+        let firstLift = lift.clipStored(at: at(0), conditions: .init())
+        #expect(firstLift == MenuBarLidLift.steps)
         #expect(lift.phase == .lifting)
     }
 
@@ -61,26 +61,26 @@ struct MenuBarLidLiftTests {
     ])
     func whenAConditionForbids_thenNoLift(conditions: MenuBarLidLift.Conditions) {
         var lift = MenuBarLidLift()
-        let r2 = lift.clipStored(at: at(0), conditions: conditions)
-        #expect(r2 == nil)
+        let refused = lift.clipStored(at: at(0), conditions: conditions)
+        #expect(refused == nil)
         #expect(lift.phase == .idle)
     }
 
     @Test("a refused signal does not open a coalescing window")
     func whenSignalIsRefused_thenTheNextAllowedOneLifts() {
         var lift = MenuBarLidLift()
-        let r3 = lift.clipStored(at: at(0), conditions: .init(menuOpen: true))
-        #expect(r3 == nil)
-        let r4 = lift.clipStored(at: at(10), conditions: .init())
-        #expect(r4 != nil)
+        let refusedWithMenuOpen = lift.clipStored(at: at(0), conditions: .init(menuOpen: true))
+        #expect(refusedWithMenuOpen == nil)
+        let liftAfterRefusal = lift.clipStored(at: at(10), conditions: .init())
+        #expect(liftAfterRefusal != nil)
     }
 
     @Test("a copy while the lid is moving is part of the same lift")
     func whenClipIsStoredMidLift_thenNoSecondLift() {
         var lift = MenuBarLidLift()
         _ = lift.clipStored(at: at(0), conditions: .init())
-        let r5 = lift.clipStored(at: at(100), conditions: .init())
-        #expect(r5 == nil)
+        let coalesced = lift.clipStored(at: at(100), conditions: .init())
+        #expect(coalesced == nil)
         #expect(lift.phase == .lifting)
     }
 
@@ -90,30 +90,30 @@ struct MenuBarLidLiftTests {
         _ = lift.clipStored(at: at(0), conditions: .init())
         lift.finish()
         #expect(lift.phase == .idle)
-        let r6 = lift.clipStored(at: at(399), conditions: .init())
-        #expect(r6 == nil)
-        let r7 = lift.clipStored(at: at(400), conditions: .init())
-        #expect(r7 != nil)
+        let justInsideWindow = lift.clipStored(at: at(399), conditions: .init())
+        #expect(justInsideWindow == nil)
+        let atWindowEnd = lift.clipStored(at: at(400), conditions: .init())
+        #expect(atWindowEnd != nil)
     }
 
     @Test("a lift cancelled by a state change says to restore the image")
     func whenCancelledMidLift_thenRestoreIsRequested() {
         var lift = MenuBarLidLift()
         _ = lift.clipStored(at: at(0), conditions: .init())
-        let r8 = lift.cancel()
-        #expect(r8)
+        let cancelledWhileLifting = lift.cancel()
+        #expect(cancelledWhileLifting)
         #expect(lift.phase == .idle)
     }
 
     @Test("cancelling when nothing is moving asks for nothing")
     func whenCancelledWhileIdle_thenNothingToRestore() {
         var lift = MenuBarLidLift()
-        let r9 = lift.cancel()
-        #expect(!r9)
+        let cancelledWhileIdle = lift.cancel()
+        #expect(!cancelledWhileIdle)
         _ = lift.clipStored(at: at(0), conditions: .init())
         lift.finish()
-        let r10 = lift.cancel()
-        #expect(!r10)
+        let cancelledAgain = lift.cancel()
+        #expect(!cancelledAgain)
     }
 
     @Test("a cancelled lift still holds its 400 ms window")
@@ -121,10 +121,10 @@ struct MenuBarLidLiftTests {
         var lift = MenuBarLidLift()
         _ = lift.clipStored(at: at(0), conditions: .init())
         _ = lift.cancel()
-        let r11 = lift.clipStored(at: at(200), conditions: .init())
-        #expect(r11 == nil)
-        let r12 = lift.clipStored(at: at(400), conditions: .init())
-        #expect(r12 != nil)
+        let insideKeptWindow = lift.clipStored(at: at(200), conditions: .init())
+        #expect(insideKeptWindow == nil)
+        let afterKeptWindow = lift.clipStored(at: at(400), conditions: .init())
+        #expect(afterKeptWindow != nil)
     }
 
     @Test("a finish that arrives after a cancel changes nothing")
@@ -134,7 +134,7 @@ struct MenuBarLidLiftTests {
         _ = lift.cancel()
         lift.finish()
         #expect(lift.phase == .idle)
-        let r13 = lift.clipStored(at: at(500), conditions: .init())
-        #expect(r13 != nil)
+        let nextLift = lift.clipStored(at: at(500), conditions: .init())
+        #expect(nextLift != nil)
     }
 }

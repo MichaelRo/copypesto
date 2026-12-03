@@ -205,6 +205,8 @@ struct OwnSensitivityRulesTests {
         #expect(LearnedSensitivityJudge.siteKey(from: "www.News.Example.") == "news.example")
         #expect(LearnedSensitivityJudge.siteKey(from: "news.example/today") == "news.example")
         #expect(LearnedSensitivityJudge.siteKey(from: "localhost") == nil)
+        #expect(LearnedSensitivityJudge.siteKey(from: "news.example:8080") == "news.example")
+        #expect(LearnedSensitivityJudge.siteKey(from: "https://www.news.example/today") == "news.example")
 
         let (service, _) = try make()
         #expect(service.learnedRules.coverSite("www.news.example"))

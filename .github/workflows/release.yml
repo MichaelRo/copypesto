@@ -48,6 +48,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The full gate (UI tests included) runs only on the maintainer's Mac; its receipt is a git note on the
+      # released commit (`git push origin refs/notes/verify`). Checked first, so a missing one fails in seconds.
+      - name: Fetch the full gate's receipt
+        run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
+      - name: The released commit passed the full gate
+        run: scripts/check-verify-receipt.sh
       - name: Select the newest Xcode
         run: scripts/select-xcode.sh
       - name: Install pinned tools (SwiftFormat, SwiftLint, XcodeGen; checksummed)
@@ -80,6 +86,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Fetch the full gate's receipt, which make archive checks
+        run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
 
       - name: Configure ephemeral credential paths
         run: |

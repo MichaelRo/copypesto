@@ -23,12 +23,14 @@ struct ItemFootLineView: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let sourceApp = covered ? nil : sourceApps?.entry(for: item.sourceAppLook.bundleID)
         CardFootLineView(
             line: covered
                 ? CardFootLineView.coveredLine(for: item, now: clock ?? .now)
                 : CardFootLineView.line(
                     for: item, now: clock ?? .now, device: CardFootLineView.device,
-                    showsTitleOnFace: showsTitleOnFace, hidesTitle: hidesTitle, peerDeviceNames: peerDeviceNames
+                    showsTitleOnFace: showsTitleOnFace, hidesTitle: hidesTitle,
+                    peerDeviceNames: peerDeviceNames, sourceApp: sourceApp
                 ),
             isPinned: !covered && (revision?.isPinned ?? item.isPinned),
             inCollection: !covered && (revision.map(\.collectionID) ?? item.collectionID) != nil,
@@ -36,7 +38,7 @@ struct ItemFootLineView: View {
             ink: ink,
             showsGIF: showsGIF,
             trailingMark: trailingMark,
-            appIcon: item.isRemote || covered ? nil : sourceApps?.entry(for: item.sourceBundleID).flatMap(Self.icon),
+            appIcon: sourceApp.flatMap(Self.icon),
             mark: CardMarkDisplay(
                 mark: item.mark,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
@@ -71,11 +73,11 @@ extension CardFootLineView {
 
     static func line(
         for item: ClipboardItem, now: Date, device: CardFootLine.Device, showsTitleOnFace: Bool = false,
-        hidesTitle: Bool = false, peerDeviceNames: [String: String] = [:]
+        hidesTitle: Bool = false, peerDeviceNames: [String: String] = [:], sourceApp: SyncAppCatalog.Entry? = nil
     )
     -> CardFootLine {
         CardFootLine.make(
-            CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames),
+            CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp),
             title: hidesTitle ? nil : item.customTitle,
             age: CardAge.text(for: item, inCollection: false, now: now),
             device: device,

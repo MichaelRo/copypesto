@@ -14,8 +14,13 @@ public extension MarketingSeed {
         }
     }
 
+    static let handoffDeviceID = "marketing-mac"
+
     @MainActor
-    static func install(opening: Opening, container: ModelContainer, service: StorageService) async throws -> Int {
+    static func install(
+        opening: Opening, container: ModelContainer, service: StorageService, showsHandoff: Bool = false
+    ) async throws
+    -> Int {
         let context = ModelContext(container)
         let entries = captures(opening: opening)
         let existingBoards = try Set(context.fetch(FetchDescriptor<Pinboard>()).map(\.id))
@@ -62,6 +67,7 @@ public extension MarketingSeed {
             $0.ogSiteName = "copypesto.net"
         }
         items[Clip.gate.id]?.isPinned = true
+        if showsHandoff { items[Clip.gate.id]?.syncOrigin = handoffDeviceID }
         if let snippet = items[Clip.snippet.id] {
             // Keep the template in Dinner without asking the app to create an extra smart collection.
             snippet.customTitle = snippetTitle

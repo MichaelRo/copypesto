@@ -139,10 +139,9 @@ struct MarketingBackdropView: View {
                 ForEach(0..<3, id: \.self) { _ in Circle().fill(Color.brand("C9C3B3")).frame(width: 11, height: 11) }
             }
             Text("Friday").font(.system(size: 22, weight: .semibold))
-            Text("Pesto night at Dana's, 7:00 pm.")
             Text("Bring: basil, pine nuts, a hard cheese.")
             HStack(spacing: 4) {
-                Text("Recipe:")
+                Text("Invitation:")
                 Rectangle().fill(accent).frame(width: 2, height: 20)
             }
         }

@@ -65,6 +65,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 
 On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the + to file it in a new collection. A card's menu ends *Move to Collection* with *New Collection…*, and with several clips selected Mark, Mark as Sensitive, Pin and Move to Collection act on all of them. The iPad sidebar accepts the same drop.
+Synced clips can show their source app on the card and the sending device in clip details.
 
 ## Type to find it
 

@@ -34,7 +34,10 @@ extension AppDelegate {
             let state = appState
             let pipeline = CapturePipeline(
                 storage: service, appendMode: appendCoordinator,
-                didStore: { await SoundEffects.play(.copy) },
+                didStore: {
+                    await SoundEffects.play(.copy)
+                    await state.clipWasStored()
+                },
                 didRefuse: { await state.showUserMessage($0, lasting: .seconds(120)) }
             )
             Task { await watcher.onCapture { await pipeline.handle($0) } }

@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Cancellable safety timer used in openSettingsWindow(). Cancelled when the window
     /// actually becomes key so the timer doesn't revert activation policy prematurely.
     var statusItem: NSStatusItem?
+    var lidLiftDriver: StatusLidLiftDriver?
     /// The Edit menu's Undo and Redo, which the main menu keeps only a target to.
     var editMenuUndo: EditMenuUndo?
     /// Retains the manually-created Settings NSWindow so it is not deallocated after

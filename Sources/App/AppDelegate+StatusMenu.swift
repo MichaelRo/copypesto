@@ -171,36 +171,28 @@ extension AppDelegate: NSMenuDelegate {
 
     @MainActor
     private func defaultStatusItemImage() -> NSImage? {
-        statusItemImage(named: "MenuBarIcon", fallbackSymbol: "doc.on.clipboard", description: "Pesto")
+        statusItemImage(named: StatusItemGlyph.standing, fallbackSymbol: "doc.on.clipboard", description: "Pesto")
     }
 
     @MainActor
     private func hiddenStatusItemImage() -> NSImage? {
-        statusItemImage(named: "MenuBarIconHidden", fallbackSymbol: "eye.slash", description: "Clip contents hidden")
+        statusItemImage(named: StatusItemGlyph.hidden, fallbackSymbol: "eye.slash", description: "Clip contents hidden")
     }
 
     @MainActor
     private func lockedStatusItemImage() -> NSImage? {
-        statusItemImage(named: "MenuBarIconLocked", fallbackSymbol: "lock.fill", description: "History locked")
+        statusItemImage(named: StatusItemGlyph.locked, fallbackSymbol: "lock.fill", description: "History locked")
     }
 
     @MainActor
     private func pausedStatusItemImage() -> NSImage? {
-        statusItemImage(named: "MenuBarIconPaused", fallbackSymbol: "pause.fill", description: "Capturing paused")
+        statusItemImage(named: StatusItemGlyph.paused, fallbackSymbol: "pause.fill", description: "Capturing paused")
     }
 
     /// The standing glyph with a badge (`design/source/menubar-glyphs.swift`), or a system symbol if it is missing.
     @MainActor
     private func statusItemImage(named name: String, fallbackSymbol: String, description: String) -> NSImage? {
-        let image: NSImage?
-        if let glyph = NSImage(named: name)?.copy() as? NSImage {
-            glyph.size = NSSize(width: 20, height: 20)
-            image = glyph
-        } else {
-            image = NSImage(systemSymbolName: fallbackSymbol, accessibilityDescription: description)
-        }
-        image?.isTemplate = true
-        return image
+        StatusItemGlyph.image(named: name, fallbackSymbol: fallbackSymbol, description: description)
     }
 
     @MainActor
@@ -214,7 +206,28 @@ extension AppDelegate: NSMenuDelegate {
         statusItem = item
         applyStatusItemAppearance()
         applyStatusItemVisibility()
+        if LaunchMode.current.usesSystemIntegrations { startLidLift() }
         trackStatusItemState()
+    }
+
+    /// The lid lifts when a clip is stored (ADR 0101), unless the lift's conditions say to stay still.
+    private func startLidLift() {
+        let state = appState
+        lidLiftDriver = StatusLidLiftDriver(
+            button: { [weak self] in self?.statusItem?.button },
+            conditions: { [weak self] in
+                MenuBarLidLift.Conditions(
+                    reduceMotion: Motion.reduceMotion,
+                    historyLocked: state.isHistoryLocked,
+                    contentHidden: state.isContentHiddenManually,
+                    capturePaused: state.isCapturingPaused,
+                    menuOpen: self?.statusItem?.button?.isHighlighted == true,
+                    iconOnScreen: self?.menuBarIconIsOnScreen == true
+                )
+            },
+            restore: { [weak self] in self?.applyStatusItemState() }
+        )
+        appState.onClipStored = { [weak self] in self?.lidLiftDriver?.clipStored() }
     }
 
     /// The menu-bar icon can be hidden in Settings → General. Pesto is then reached with the shelf shortcut, and
@@ -240,7 +253,8 @@ extension AppDelegate: NSMenuDelegate {
 
     /// The glyph carries a pause badge while capture is paused and says so to VoiceOver, which otherwise learns it only
     /// by opening the
-    /// menu. State in the menu bar is instant on purpose: nobody asked for movement there.
+    /// menu. State in the menu bar is instant on purpose: nobody asked for movement there. A stored clip is an event,
+    /// not a state, and the only thing that moves (`StatusLidLiftDriver`, ADR 0101); a state change cuts it short.
     private func trackStatusItemState() {
         applyStatusItemState()
         withObservationTracking {
@@ -254,6 +268,7 @@ extension AppDelegate: NSMenuDelegate {
 
     private func applyStatusItemState() {
         guard let button = statusItem?.button else { return }
+        lidLiftDriver?.cancel()
         button.setAccessibilityLabel(String(localized: "Pesto"))
         button.toolTip = String(localized: "Pesto")
         if appState.isHistoryLocked {

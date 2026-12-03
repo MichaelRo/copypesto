@@ -31,6 +31,14 @@ final class AppState {
     /// closed (`ShelfExit`): a chosen clip is pasted, a dismissal pastes nothing.
     @ObservationIgnored var onOverlayHidden: (() -> Void)?
 
+    /// Called when a copy has been stored, the moment its sound plays. Wired by AppDelegate for the menu bar's lid
+    /// lift.
+    @ObservationIgnored var onClipStored: (() -> Void)?
+
+    func clipWasStored() {
+        onClipStored?()
+    }
+
     /// Restores key focus to the shelf panel (e.g. after Quick Look closes).
     @ObservationIgnored var onRestoreKeyFocus: (() -> Void)?
     private(set) var lastUserError: String?

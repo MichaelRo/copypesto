@@ -4,6 +4,7 @@ The complete, detailed feature list (the [README](../README.md) has the short to
 
 ### Capture
 - **Clipboard history** — captures text, code, pictures, files, URLs, colors
+- **Menu bar jar** — the menu bar icon is the Pesto jar with its p, with a small badge while History is locked, clip contents are hidden or capturing is paused. When a copy is stored its lid lifts a pixel and settles (once per 400 ms; not with Reduce Motion on, in those three states, while the menu is open or when the icon is off screen)
 - **Source app tracking** — captures which app you copied from, with icon and accent color
 - **On-device OCR** — pictures are scanned so text inside screenshots is searchable and copyable (Copy Recognized Text: the menu, VoiceOver and a Copy Text button on the hover card)
 - **Smart deduplication** — full-history keyed content hash (HMAC-SHA256 under a key derived from the install key) (30-second in-memory fast path + DB fetch) + perceptual hash (Hamming ≤ 5) for near-identical pictures; re-copying an existing clip moves it to the top without creating a duplicate

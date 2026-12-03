@@ -179,6 +179,8 @@ extension MobileAppState {
         quickInsertRewrite = nil
         quickInsertGeneration &+= 1
         guard let target = quickInsert, target.isEnabled() else { return }
+        // What the keyboard saved and still shows is history too: cleared with it, and hidden under the lock.
+        target.additions.remove()
         do {
             let options = target.options()
             // Locked or emptied, the keyboard still saves copies as the person chose; it only shows none of them.
@@ -200,6 +202,7 @@ extension MobileAppState {
         quickInsertGeneration &+= 1
         guard let target = quickInsert else { return }
         target.file.remove()
+        target.additions.remove()
         target.keys.remove()
     }
 }

@@ -15,7 +15,6 @@ struct KeyboardSettingsView: View {
     @AppStorage(Setting.keyboardReturnsAfterInsert) private var keyboardReturns: Bool
     @AppStorage(Setting.keyboardSize) private var keyboardSize: String
     @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
-    @AppStorage(Setting.keepsRemoteCopies) private var keepsRemoteCopies: Bool
     @State private var showsSetupGuide = false
     @State private var isAutoFillEnabled = false
     @State private var isKeyboardAdded = false
@@ -157,10 +156,6 @@ struct KeyboardSettingsView: View {
                 }
             }
             .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
-            if captureMode != .off {
-                Toggle("Include copies from other devices", isOn: $keepsRemoteCopies)
-                    .onChange(of: keepsRemoteCopies) { appState.writeQuickInsert() }
-            }
             if captureMode == .automatic {
                 Button("Open iOS Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -174,14 +169,14 @@ struct KeyboardSettingsView: View {
                 Text("Pesto saves what you copy when you open it.")
             case .button:
                 Text(
-                    "After you copy something, the keyboard shows a Paste button that saves the copy to Pesto. " +
+                    "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. " +
                         "Passwords and anything an app marks private are never saved."
                 )
             case .automatic:
                 Text(
                     "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; " +
-                        "otherwise the keyboard shows a Paste button. Passwords and anything an app marks private " +
-                        "are never saved."
+                        "otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks " +
+                        "private are never saved."
                 )
             }
         }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import CryptoKit
 import os
 import PestoCore
 import SwiftUI
@@ -10,12 +11,15 @@ import UniformTypeIdentifiers
 /// its own field. It never opens the store, the history key or the inbox's private key and makes no network request.
 /// Only `KeyboardClipboardCapture` reads the general pasteboard, and only what the person chose to save (ADR 0104).
 final class KeyboardViewController: UIInputViewController {
-    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
+    private nonisolated static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
 
     private let model = KeyboardModel()
     private var heightConstraint: NSLayoutConstraint?
     private let capture = KeyboardClipboardCapture()
     private var openedSet: QuickInsertSet?
+    /// What the keyboard saved that Pesto has not taken yet, and the set's key it is sealed under (ADR 0104).
+    private var additions = KeyboardAdditions()
+    private var setKey: SymmetricKey?
     private var noticeTask: Task<Void, Never>?
     private var isAppearing = false
     private var loadingStamp: Date??
@@ -129,7 +133,8 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardThumbnails.shared.removeAll()
         openedStamp = nil
         openedSet = nil
-        model.savedCopies = []
+        additions = KeyboardAdditions()
+        setKey = nil
         noticeTask?.cancel()
         model.captureNotice = nil
     }
@@ -204,7 +209,8 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardThumbnails.shared.removeAll()
         loadingStamp = .some(stamp)
         loadTask = Task { [weak self] in
-            let set = await Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }.value
+            let opened = await Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }.value
+            let set = opened?.set
             guard !Task.isCancelled, let self else { return }
             loadingStamp = nil
             loadTask = nil
@@ -214,6 +220,8 @@ final class KeyboardViewController: UIInputViewController {
             }
             openedStamp = .some(stamp)
             openedSet = set
+            additions = opened?.additions ?? KeyboardAdditions()
+            setKey = opened?.key
             showSet()
             model.isLoadingClips = false
             applyMenu()
@@ -265,7 +273,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func showSet() {
-        let shown = openedSet?.showing(model.savedCopies)
+        let shown = openedSet?.showing(additions.items)
         model.menu = KeyboardMenu(hasFullAccess: true) { shown }
     }
 
@@ -279,11 +287,7 @@ final class KeyboardViewController: UIInputViewController {
         switch outcome {
         case let .saved(copy):
             notice = .saved
-            if let copy, isAppearing, openedSet != nil {
-                model.savedCopies.append(copy)
-                showSet()
-                applyMenu()
-            }
+            if let copy { add(copy) }
         case .needsPesto: notice = .needsPesto
         case .full: notice = .full
         case .notSaved: notice = .notSaved
@@ -298,9 +302,52 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private nonisolated static func open(_ file: QuickInsertFile) -> QuickInsertSet? {
+    /// Shown at once and kept in the sealed additions file, so a switch to another keyboard and back still shows it.
+    /// Under the History Lock the keyboard saves into the inbox but keeps and shows nothing.
+    private func add(_ addition: KeyboardAddition) {
+        guard isAppearing, let openedSet, !openedSet.isLocked, let setKey else { return }
+        additions = additions.adding(addition)
+        showSet()
+        applyMenu()
+        let snapshot = additions
+        Task.detached(priority: .utility) {
+            do {
+                try KeyboardAdditionsFile.current?.write(snapshot, setKey: setKey)
+            } catch {
+                Self.logger.error("Keeping a saved copy failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    private struct Opened {
+        let set: QuickInsertSet?
+        let additions: KeyboardAdditions
+        let key: SymmetricKey?
+    }
+
+    private nonisolated static func open(_ file: QuickInsertFile) -> Opened? {
         do {
-            return try file.openSet(keys: .shared())
+            guard let key = try QuickInsertKeyStore.shared().key() else { return Opened(
+                set: nil,
+                additions: .init(),
+                key: nil
+            ) }
+            let set: QuickInsertSet?
+            do {
+                set = try file.read(with: key)
+            } catch QuickInsertError.missing {
+                set = nil
+            }
+            let pending = Set(SharedInbox.current?.pendingFiles().map(\.lastPathComponent) ?? [])
+            let additions: KeyboardAdditions
+            do {
+                additions = try KeyboardAdditionsFile.current?.read(setKey: key)
+                    .current(pendingInboxFiles: pending, setCreatedAt: set?.createdAt) ?? KeyboardAdditions()
+            } catch {
+                logger.error("The keyboard's additions did not open: \(String(describing: error), privacy: .public)")
+                additions = KeyboardAdditions()
+            }
+            return Opened(set: set, additions: additions, key: key)
         } catch {
             logger.error("The keyboard's set did not open: \(String(describing: error), privacy: .public)")
             return nil

@@ -205,9 +205,19 @@ struct MobileHistoryLockTests {
         quick.options = { QuickInsertSelection.Options(returnsAfterInsert: true, capture: capture) }
         library.state.quickInsert = quick
         try await library.add("a pinned address")
+        library.state.writeQuickInsert()
+        let key = try #require(try quick.keys.key())
+        let saved = try #require(KeyboardAddition.text(
+            "saved in the keyboard",
+            isRemote: false,
+            date: .now,
+            inboxFile: "x"
+        ))
+        try quick.additions.write(KeyboardAdditions(items: [saved]), setKey: key)
 
         setting.isOn = true
         library.state.historyLockSettingChanged()
+        #expect(try quick.additions.read(setKey: key).items.isEmpty)
 
         let set = try quick.file.read(with: #require(try quick.keys.key()))
         #expect(set.isLocked)

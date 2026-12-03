@@ -2,6 +2,7 @@
 import os
 import PestoCore
 import UIKit
+import UniformTypeIdentifiers
 
 /// The keyboard's one reader of the clipboard (ADR 0104). While the keyboard is open with Full Access it looks at the
 /// change count and the types of a new copy, which iOS gives without asking, and lets `KeyboardCapture` decide:
@@ -10,7 +11,7 @@ import UIKit
 @MainActor
 final class KeyboardClipboardCapture {
     enum Outcome: Equatable {
-        case saved(KeyboardSavedCopy?)
+        case saved(KeyboardAddition?)
         /// Pesto has not opened on this device yet, so there is no inbox key to seal to.
         case needsPesto
         case full
@@ -99,8 +100,8 @@ final class KeyboardClipboardCapture {
                 finished(.notSaved)
                 return
             }
-            try inbox.deposit(item.from(.clipboard(isRemote: isRemote)))
-            finished(.saved(item.text.map { KeyboardSavedCopy(text: $0, isRemote: isRemote, date: item.createdAt) }))
+            let file = try inbox.deposit(item.from(.clipboard(isRemote: isRemote))).lastPathComponent
+            finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
         } catch InboxError.noKey {
             finished(.needsPesto)
         } catch InboxError.full {
@@ -108,6 +109,23 @@ final class KeyboardClipboardCapture {
         } catch {
             Self.logger.error("Saving a copy failed: \(String(describing: error), privacy: .public)")
             finished(.notSaved)
+        }
+    }
+
+    /// The card the keyboard shows until Pesto has the clip: the text, or a thumbnail as the set carries one.
+    private static func addition(for item: InboxItem, isRemote: Bool, inboxFile: String) -> KeyboardAddition? {
+        if let text = item.text {
+            return KeyboardAddition.text(text, isRemote: isRemote, date: item.createdAt, inboxFile: inboxFile)
+        }
+        let thumbnail = ImageDownsampler.snapshotThumbnail(
+            from: item.payload, maxPixel: QuickInsertPolicy.thumbnailMaxPixel,
+            maxBytes: QuickInsertPolicy.maxThumbnailBytes, keepsTransparency: false
+        )
+        return thumbnail.flatMap {
+            KeyboardAddition.picture(
+                thumbnail: $0, isRemote: isRemote, date: item.createdAt, inboxFile: inboxFile,
+                isAnimated: item.typeIdentifier == UTType.gif.identifier
+            )
         }
     }
 }

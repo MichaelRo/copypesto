@@ -47,7 +47,14 @@ public enum Setting {
     public static let nsfwMode = SettingKey("nsfwMode", default: "blur")
     /// Pesto learns from Mark as Sensitive, Treat as Secret and Not a Secret on this device (ADR 0090).
     public static let learnsFromChoices = SettingKey("learnsFromSensitivityChoices", default: true)
-    public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: false)
+    /// Universal Clipboard copies. Off on a Mac until its welcome turns it on; on for iPhone and iPad, which kept a
+    /// Mac's copy before the setting reached them (ADR 0104).
+    public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: remoteCopiesKeptByDefault)
+    #if os(iOS)
+    private static let remoteCopiesKeptByDefault = true
+    #else
+    private static let remoteCopiesKeptByDefault = false
+    #endif
     /// Sync (ADR 0018): off until the person turns it on, per Mac, and never carried by the settings backup or export.
     public static let syncEnabled = SettingKey("syncEnabled", default: false)
     public static let syncIncludesSecrets = SettingKey("syncIncludesSecrets", default: false)

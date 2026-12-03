@@ -14,7 +14,7 @@ public enum KeyboardCaptureMode: String, Codable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .off: String(localized: "Off")
-        case .button: String(localized: "Paste Button")
+        case .button: String(localized: "Save Button")
         case .automatic: String(localized: "Automatically")
         }
     }

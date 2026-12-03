@@ -284,8 +284,18 @@ struct MobileQuickInsertTests {
         library.state.quickInsert = target
         try await library.add("Clear me")
         library.state.writeQuickInsert()
+        let key = try #require(try target.keys.key())
+        let saved = try #require(KeyboardAddition.text(
+            "saved in the keyboard",
+            isRemote: false,
+            date: .now,
+            inboxFile: "x"
+        ))
+        try target.additions.write(KeyboardAdditions(items: [saved]), setKey: key)
 
         await library.state.clearHistory()
+
+        #expect(try target.additions.read(setKey: key).items.isEmpty)
 
         let cleared = try fixture.read()
         #expect(cleared.entries.isEmpty)
@@ -314,6 +324,31 @@ struct MobileQuickInsertTests {
         keyboardOn = false
         library.state.writeQuickInsert()
         #expect(try fixture.read().capture == .off)
+    }
+
+    @Test("turning the keyboard and AutoFill off removes what the keyboard saved, with the set and the key")
+    func whenTurnedOff_thenTheKeyboardsAdditionsGo() async throws {
+        let library = try await MobileTestLibrary()
+        let fixture = try fixture(on: true)
+        defer { try? FileManager.default.removeItem(at: fixture.file.root) }
+        library.state.quickInsert = fixture.target
+        try await library.add("lunch at noon")
+        library.state.writeQuickInsert()
+        let key = try #require(try fixture.target.keys.key())
+        let saved = try #require(KeyboardAddition.text(
+            "saved in the keyboard",
+            isRemote: false,
+            date: .now,
+            inboxFile: "x"
+        ))
+        try fixture.target.additions.write(KeyboardAdditions(items: [saved]), setKey: key)
+
+        fixture.setting.isOn = false
+        library.state.quickInsertSettingChanged()
+
+        #expect(!FileManager.default.fileExists(
+            atPath: fixture.file.root.appendingPathComponent(AppIdentity.keyboardAdditionsFileName).path
+        ))
     }
 
     @Test("default QuickInsert options read all non-hidden collections and skip hidden ones")

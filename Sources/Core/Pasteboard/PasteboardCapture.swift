@@ -101,4 +101,22 @@ public struct PasteboardCapture: Sendable {
         copy.captureMethod = captureMethod
         return copy
     }
+
+    public func with(isRemote remote: Bool) -> PasteboardCapture {
+        var copy = PasteboardCapture(
+            typeIdentifier: typeIdentifier,
+            payload: payload,
+            payloadString: payloadString,
+            frontmostBundleID: frontmostBundleID,
+            timestamp: self.timestamp,
+            contentHash: contentHash,
+            isRemote: remote,
+            isConcealed: isConcealed,
+            concealedUntil: concealedUntil,
+            sourceImageURL: sourceImageURL,
+            richPayload: richPayload
+        )
+        copy.captureMethod = captureMethod
+        return copy
+    }
 }

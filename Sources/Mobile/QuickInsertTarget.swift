@@ -9,6 +9,12 @@ struct QuickInsertTarget {
     let file: QuickInsertFile
     let keys: QuickInsertKeyStore
     let isEnabled: @MainActor () -> Bool
+
+    /// The keyboard's own clips beside the set (ADR 0104), which the app only ever removes.
+    var additions: KeyboardAdditionsFile {
+        KeyboardAdditionsFile(root: file.root)
+    }
+
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0062).
     var options: @MainActor () -> QuickInsertSelection.Options = {
         QuickInsertSelection.Options(

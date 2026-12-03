@@ -221,19 +221,7 @@ struct KeyboardRootView: View {
 
     private func chipRow(matches: [QuickInsertEntry]) -> some View {
         HStack(spacing: 6) {
-            if let notice = model.captureNotice {
-                KeyboardChip(
-                    title: notice.title,
-                    symbolName: notice.symbolName,
-                    isSelected: notice == .saved,
-                    isDimmed: false
-                ) { model.captureNotice = nil }
-                    .transition(.opacity)
-            } else if model.copyWaiting {
-                KeyboardPasteButton(target: controller)
-                    .frame(width: 92, height: 30)
-                    .transition(.opacity)
-            }
+            KeyboardCaptureChip(model: model, controller: controller)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     if let word {

@@ -198,8 +198,8 @@ The keyboard can grow to make room for the controls. Its settings keep the size 
 
 With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and choose *Save copies*:
 
-- **Paste Button** (the default): after you copy something, Apple's **Paste** button appears at the top of the keyboard. Tap it to save the copy to Pesto. iOS doesn't ask for permission, because you tapped it.
-- **Automatically**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the Paste button appears instead.
+- **Save Button** (the default): after you copy something, Apple's paste icon appears at the top of the keyboard with *Save to Pesto* beside it. Use it to save the copy to Pesto. iOS doesn't ask for permission, because you chose it.
+- **Automatically**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the save button appears instead.
 - **Off**: Pesto saves what you copied when you next open it.
 
-A saved text appears first in the keyboard's All row until the keyboard closes. Pictures and links are saved too. Everything the keyboard saves reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved. Copies from your other devices are saved only with *Include copies from other devices* on.
+You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved. Copies from your Mac or other devices are kept only with *Keep copies from other devices* on, in Pesto's Privacy settings (on unless you turn it off).

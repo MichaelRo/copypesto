@@ -7322,26 +7322,6 @@
         }
       }
     },
-    "Include copies from other devices": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Include copies from other devices"
-          }
-        }
-      }
-    },
-    "Paste Button": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paste Button"
-          }
-        }
-      }
-    },
     "Automatically": {
       "localizations": {
         "en": {
@@ -7352,22 +7332,52 @@
         }
       }
     },
-    "After you copy something, the keyboard shows a Paste button that saves the copy to Pesto. Passwords and anything an app marks private are never saved.": {
+    "Save Button": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After you copy something, the keyboard shows a Paste button that saves the copy to Pesto. Passwords and anything an app marks private are never saved."
+            "value": "Save Button"
           }
         }
       }
     },
-    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Paste button. Passwords and anything an app marks private are never saved.": {
+    "Save to Pesto": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Paste button. Passwords and anything an app marks private are never saved."
+            "value": "Save to Pesto"
+          }
+        }
+      }
+    },
+    "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved."
+          }
+        }
+      }
+    },
+    "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. With Save Button, nothing else is needed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. With Save Button, nothing else is needed."
+          }
+        }
+      }
+    },
+    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved."
           }
         }
       }

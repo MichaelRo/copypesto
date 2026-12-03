@@ -81,7 +81,7 @@ When the user enables **Allow Full Access** in iOS Settings (requiring `Requests
 
 **Pasteboard behavior (`UIPasteboard.general`) even with Full Access:**
 - On iOS 16+, reading `UIPasteboard.general` programmatically triggers the system **"PestoKeyboard would like to paste from..."** permission dialog unless the user manually sets **Settings > Apps > Pesto > Paste from Other Apps** to **Allow** or interacts with a `UIPasteControl`.
-- **Design rule (ADR 0104):** only `KeyboardClipboardCapture` touches the pasteboard. It reads the change count and the types, which never prompt, and reads a copy's contents only after a tap on Apple's Paste button (`UIPasteControl`, no prompt) or, with *Save copies* set to Automatically, at once; under Ask that read prompts, and a declined read falls back to the button. Switching keyboards never prompts.
+- **Design rule (ADR 0104):** only `KeyboardClipboardCapture` touches the pasteboard. It reads the change count and the types, which never prompt, and reads a copy's contents only after a tap on Apple's paste control (`UIPasteControl`, icon only, with Pesto's "Save to Pesto" caption beside it; no prompt) or, with *Save copies* set to Automatically, at once; under Ask that read prompts, and a declined read falls back to the button. Switching keyboards never prompts. What it saved shows among its recent clips from `keyboard-additions.pestoquick`, sealed under a key derived from the quick-insert key, until Pesto has drained it.
 
 ---
 

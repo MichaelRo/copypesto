@@ -28,11 +28,14 @@ extension MobileAppState {
         if !hasContent || clipboardOfferCount != count {
             clipboardOfferCount = nil
         }
+        let isRemote = KeyboardCapture.isFromAnotherDevice(types: pasteboard.types)
         let decision = ClipboardOffer.decide(
             changeCount: count,
             lastSeen: lastSeen,
             hasContent: hasContent,
-            addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen)
+            addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen),
+            isFromAnotherDevice: isRemote,
+            keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies)
         )
         switch decision {
         case .nothing:
@@ -59,7 +62,7 @@ extension MobileAppState {
             }
             guard let capture else { return }
             _ = await add(
-                capture.with(captureMethod: .paste),
+                capture.with(captureMethod: .paste).with(isRemote: isRemote),
                 into: resolvedDefaultPasteCollectionID(defaults: defaults),
                 assignCollectionOnlyIfUnfiled: true,
                 reportEmpty: false
@@ -78,6 +81,7 @@ extension MobileAppState {
         await add(
             from: providers,
             method: .paste,
+            pasteboardTypes: AppPasteboard.general.types,
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
             assignCollectionOnlyIfUnfiled: true
         )

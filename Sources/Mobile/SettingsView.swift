@@ -133,6 +133,7 @@ struct SettingsView: View {
                     .tint(accent)
                     .id(resolvedAccentHex)
                 }
+                KeepRemoteCopiesToggle()
                 Toggle("Load link previews", isOn: $linkPreviews)
                     .accessibilityIdentifier(MobileAccessibilityID.linkPreviewsToggle)
                 Picker("Explicit pictures and links", selection: explicitContentChoice) {

@@ -11,6 +11,7 @@ struct KeyboardCaptureTests {
     private let link = ["public.url", "public.utf8-plain-text"]
     private let remoteMarker = "com.apple.is-remote-clipboard"
     private let xcodeMarker = "com.apple.coredevice.dtpasteboardd.sync"
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func decide(
         _ mode: KeyboardCaptureMode, keepsRemote: Bool = false, types: [String], change: Int = 5, handled: Int = 4
@@ -112,56 +113,18 @@ struct KeyboardCaptureTests {
         #expect(try QuickInsertSelection.set(in: context, now: now, options: off).capture == .off)
     }
 
-    // MARK: Shown first while the keyboard is open
-
-    private let now = Date(timeIntervalSince1970: 1_800_000_000)
-
-    private func pinnedSet(locked: Bool = false) -> QuickInsertSet {
-        let pinned = QuickInsertEntry(
-            id: UUID(), section: .pinned, kind: .text, title: "Address", text: "1 Infinite Loop",
-            expandsOnInsert: false,
-            date: now.addingTimeInterval(-3600)
-        )
-        let recent = QuickInsertEntry(
-            id: UUID(), section: .recent, kind: .text, title: "lunch", text: "lunch at noon", expandsOnInsert: false,
-            date: now.addingTimeInterval(-60)
-        )
-        let set = QuickInsertSet(createdAt: now.addingTimeInterval(-60), entries: [pinned, recent])
-        return locked ? .locked() : set
-    }
-
-    @Test("a saved copy shows first among the recent clips, newest first, after the pinned ones")
-    func whenCopiesWereSaved_thenTheyShowFirstAmongRecent() throws {
-        let first = KeyboardSavedCopy(text: "first copy", isRemote: false, date: now.addingTimeInterval(-5))
-        let second = KeyboardSavedCopy(text: "https://example.com/menu", isRemote: true, date: now)
-        let shown = pinnedSet().showing([first, second])
-        let all = KeyboardMenu(hasFullAccess: true, now: now) { shown }.entries(for: .all).map(\.text)
-        #expect(all == ["1 Infinite Loop", "https://example.com/menu", "first copy", "lunch at noon"])
-        let link = try #require(shown.entries.first { $0.text == "https://example.com/menu" })
-        #expect(link.kind == .url)
-        #expect(link.fromAnotherDevice)
-        #expect(link.section == .recent)
-        #expect(shown.entries.first { $0.text == "first copy" }?.title == "first copy")
-    }
-
-    @Test("a secret, a blank copy, a copy too long for the set and one already there are never added")
-    func whenACopyMayNotBeShown_thenItIsLeftOut() {
-        let copies = [
-            KeyboardSavedCopy(text: "4111 1111 1111 1111", isRemote: false, date: now),
-            KeyboardSavedCopy(text: "   \n ", isRemote: false, date: now),
-            KeyboardSavedCopy(
-                text: String(repeating: "a", count: QuickInsertPolicy.maxEntryBytes + 1), isRemote: false, date: now
-            ),
-            KeyboardSavedCopy(text: "lunch at noon", isRemote: false, date: now)
-        ]
-        #expect(pinnedSet().showing(copies).entries.map(\.text) == ["1 Infinite Loop", "lunch at noon"])
-    }
-
-    @Test("a locked set shows no saved copy")
-    func whenTheSetIsLocked_thenNothingIsShown() {
-        let copy = KeyboardSavedCopy(text: "copied while locked", isRemote: false, date: now)
-        let shown = pinnedSet(locked: true).showing([copy])
-        #expect(shown.entries.isEmpty)
-        #expect(KeyboardMenu(hasFullAccess: true, now: now) { shown }.state == .locked)
+    @Test("a copy marked as from another device keeps everything else and names no Mac app as its source")
+    func whenACaptureIsMarkedRemote_thenOnlyItsOriginChanges() {
+        let local = PasteboardCapture.text("from the iPhone", frontmostBundleID: "com.apple.Notes")
+            .with(timestamp: now).with(captureMethod: .share)
+        let remote = local.with(isRemote: true)
+        #expect(remote.isRemote)
+        #expect(remote.sourceBundleID == nil)
+        #expect(remote.payloadString == local.payloadString)
+        #expect(remote.contentHash == local.contentHash)
+        #expect(remote.timestamp == now)
+        #expect(remote.captureMethod == .share)
+        #expect(!remote.with(isRemote: false).isRemote)
+        #expect(remote.with(isRemote: false).sourceBundleID == "com.apple.Notes")
     }
 }

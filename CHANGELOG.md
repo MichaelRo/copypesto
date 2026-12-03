@@ -6,6 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## [Unreleased]
+### Changed
+- **English only.** The app, its extensions and the App Store listing are in English while the translations get a native review. The translations are kept, not deleted. ([ADR 0096](decisions/0096-english-only-until-reviewed.md))
 
 ## [1.9.0] - 2026-11-30
 ### Added

@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-// Sync App Store Connect listing metadata, categories, 4+ age rating, 13 localizations,
-// and reviewer notes from docs/app-store-ios.md and docs/app-store-localizations.md.
+// Sync App Store Connect listing metadata, categories, 4+ age rating, localizations and reviewer notes from
+// docs/app-store-ios.md (and docs/app-store-localizations.md, parked: ADR 0096). Only the locales in ASC_LOCALES upload
+// (default en-US). `--remove-other-locales` deletes the listing's other localizations from the editable version and app info.
 // Requires ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (pass --dry-run to validate locally).
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { allowedLocales, filterLocales, localesToRemove } from "./app-store-locales.mjs";
 
 const BUNDLE_ID = process.env.ASC_BUNDLE_ID || "net.copypesto.pesto";
 const VERSION_STRING = process.env.ASC_VERSION || "";
 const COPYRIGHT = process.env.ASC_COPYRIGHT || "";
 const PRIVACY_URL = "https://copypesto.net/privacy/#ios";
 const DRY_RUN = process.argv.includes("--dry-run");
+const REMOVE_OTHER_LOCALES = process.argv.includes("--remove-other-locales");
+const ALLOWED_LOCALES = allowedLocales(process.env.ASC_LOCALES);
 
 function fail(message) {
   console.error(`error: ${message}`);
@@ -120,6 +124,34 @@ async function asc(method, apiPath, token, body) {
   return text ? JSON.parse(text) : null;
 }
 
+async function removeOtherLocales(app, editable, token) {
+  const infos = await asc("GET", `/v1/apps/${app.id}/appInfos`, token);
+  const appInfo = infos.data?.[0];
+  if (!appInfo) fail("No app info found.");
+  const infoLocs = await asc("GET", `/v1/appInfos/${appInfo.id}/appInfoLocalizations?limit=50`, token);
+  const verLocs = await asc(
+    "GET",
+    `/v1/appStoreVersions/${editable.id}/appStoreVersionLocalizations?limit=50`,
+    token
+  );
+  const targets = [
+    ...localesToRemove(infoLocs.data.map(x => ({ locale: x.attributes.locale, id: x.id })), ALLOWED_LOCALES)
+      .map(x => ({ ...x, path: `/v1/appInfoLocalizations/${x.id}`, kind: "app info" })),
+    ...localesToRemove(verLocs.data.map(x => ({ locale: x.attributes.locale, id: x.id })), ALLOWED_LOCALES)
+      .map(x => ({ ...x, path: `/v1/appStoreVersionLocalizations/${x.id}`, kind: "version" }))
+  ];
+  console.log(`Keeping ${ALLOWED_LOCALES.join(", ")} on version ${editable.attributes.versionString}.`);
+  if (targets.length === 0) {
+    console.log("No other localizations to remove.");
+    return;
+  }
+  for (const target of targets) {
+    console.log(`${DRY_RUN ? "Would delete" : "Deleting"} ${target.kind} localization ${target.locale} (${target.id})`);
+    if (!DRY_RUN) await asc("DELETE", target.path, token);
+  }
+  if (DRY_RUN) console.log("Dry run complete (nothing deleted).");
+}
+
 async function main() {
   const root = process.cwd();
   const en = parseEnglishDoc(path.join(root, "docs/app-store-ios.md"));
@@ -128,12 +160,13 @@ async function main() {
     en.supportUrl,
     en.marketingUrl
   );
-  const allLocales = validateAll(en, localized);
+  const allLocales = filterLocales(validateAll(en, localized), ALLOWED_LOCALES);
+  if (!allLocales["en-US"] && ALLOWED_LOCALES.includes("en-US")) fail("en-US is missing from the listing.");
   const codes = Object.keys(allLocales);
   console.log(`Validated ${codes.length} App Store localizations (${codes.join(", ")})`);
   console.log(`Validated reviewer notes (${en.reviewNotes.length}/4000 chars)`);
 
-  if (DRY_RUN) {
+  if (DRY_RUN && !REMOVE_OTHER_LOCALES) {
     console.log("Dry run complete (no network requests made).");
     return;
   }
@@ -142,7 +175,11 @@ async function main() {
   const issuerId = process.env.ASC_ISSUER_ID;
   const keyPath = process.env.ASC_PRIVATE_KEY_PATH;
   if (!keyId || !issuerId || !keyPath) {
-    fail("Set ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (or pass --dry-run).");
+    fail(
+      REMOVE_OTHER_LOCALES
+        ? "Set ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH: listing what to remove reads App Store Connect."
+        : "Set ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (or pass --dry-run)."
+    );
   }
   const token = makeJWT(keyId, issuerId, fs.readFileSync(keyPath, "utf8"));
 
@@ -150,9 +187,11 @@ async function main() {
   const app = apps.data?.[0];
   if (!app) fail(`No App Store Connect app found for ${BUNDLE_ID}`);
 
-  await asc("PATCH", `/v1/apps/${app.id}`, token, {
-    data: { type: "apps", id: app.id, attributes: { contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT" } }
-  });
+  if (!REMOVE_OTHER_LOCALES) {
+    await asc("PATCH", `/v1/apps/${app.id}`, token, {
+      data: { type: "apps", id: app.id, attributes: { contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT" } }
+    });
+  }
 
   const versions = await asc(
     "GET",
@@ -176,6 +215,11 @@ async function main() {
       const states = (versions.data || []).map(v => `${v.attributes.versionString}:${v.attributes.appStoreState}`).join(", ");
       fail(`No editable iOS App Store version found (available: ${states || "none"}).`);
     }
+  }
+
+  if (REMOVE_OTHER_LOCALES) {
+    await removeOtherLocales(app, editable, token);
+    return;
   }
 
   const versionAttrs = {};

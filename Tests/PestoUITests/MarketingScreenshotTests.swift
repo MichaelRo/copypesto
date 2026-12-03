@@ -163,11 +163,12 @@ final class MarketingScreenshotTests: PestoUITestCase {
         try inBothAppearances { mode in
             showOverlay()
             parkPointer()
-            overlay.scroll(byDeltaX: -1100, deltaY: 0)
-            let secret = cards.matching(NSPredicate(format: "label CONTAINS %@", "sensitive content, hidden"))
-                .firstMatch
+            for _ in 0..<8 {
+                overlay.typeKey(.rightArrow, modifierFlags: [])
+            }
+            let secret = card(containing: "card number")
             XCTAssertTrue(secret.waitUntilExists(timeout: 5))
-            secret.click()
+            XCTAssertTrue(secret.label.contains("hidden"))
             parkPointer()
             settle(1.4)
             let backdrop = backdropWindow.frame

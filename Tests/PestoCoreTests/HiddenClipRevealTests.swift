@@ -57,4 +57,15 @@ struct HiddenClipRevealTests {
         #expect(HiddenClipReveal.revealed(type: .text, payload: Data("sk_live_abc".utf8)) == .text("sk_live_abc"))
         #expect(HiddenClipReveal.revealed(type: .text, payload: Data([0xFF, 0xFE])) == nil)
     }
+
+    @Test("Show on a hidden picture never opens the picture's bytes: the card draws it from the store")
+    func whenHiddenClipIsAStoredPicture_thenRevealDoesNotDecryptIt() {
+        let item = ClipboardItem(
+            type: .image, sourceAppName: "Preview", previewText: "", contentHash: "picture",
+            byteSize: 20_000_000, deviceID: "test-device", sequenceNumber: 1
+        )
+        #expect(HiddenClipReveal.revealed(item) == nil)
+        item.blob = ClipboardBlob(encryptedData: Data("not a ciphertext".utf8), nonceData: Data(count: 12), mimeType: "image/png")
+        #expect(HiddenClipReveal.revealed(item) == .picture)
+    }
 }

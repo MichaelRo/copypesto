@@ -18,7 +18,7 @@ struct CoveredMenuWiringTests {
             facts.isCovered = true
             facts.isConcealed = true
             facts.reveal = .canShow
-            let drawn = Set(CardMenuModel.layout(for: facts).groups.flatMap { $0 })
+            let drawn = Set(CardMenuModel.layout(for: facts).groups.joined())
             #expect(drawn.isSubset(of: allowed), "a covered \(type) card offers \(drawn.subtracting(allowed))")
         }
         for item in [CardMenuItem.paste, .pastePlain, .copy, .delete] {
@@ -99,7 +99,9 @@ struct CoveredMenuWiringTests {
         let files = try SourceTree.files(in: "Features", minimum: 100)
         let allowed: Set = [
             "CardActions.swift", "GridView+Card.swift", "GridView+Actions.swift", "ClipboardCard+ContextMenu.swift",
-            "ClipboardCard+ContextMenuRows.swift", "ClipboardCard.swift", "ClipboardCard+HoverCard.swift", "CardMoreActions.swift", "CardDetailPopover.swift",
+            "ClipboardCard+ContextMenuRows.swift", "ClipboardCard.swift", "ClipboardCard+HoverCard.swift",
+            "CardMoreActions.swift",
+            "CardDetailPopover.swift",
             "HoverCardCopyButton.swift", "HoverCardDetail.swift"
         ]
         for file in files where !allowed.contains(file.lastPathComponent) {

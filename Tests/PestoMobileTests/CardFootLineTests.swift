@@ -181,4 +181,24 @@ struct CardFootLineTests {
         #expect(line.texts.first == "Alex's Mac \u{00B7} 2m ago")
         #expect(line.symbol == nil)
     }
+
+    @Test("a clip covered for privacy draws only the facts a cover may draw: no app, no title, only its age")
+    @MainActor
+    func whenIOSClipIsCoveredForPrivacy_thenFootLineNamesNoApp() {
+        let copied = Date(timeIntervalSince1970: 1_800_000_000)
+        let item = ClipboardItem(
+            timestamp: copied, type: .text, sourceBundleID: "com.apple.Safari", sourceAppName: "Safari",
+            previewText: "body", contentHash: "h", byteSize: 4, deviceID: "d", sequenceNumber: 1
+        )
+        item.customTitle = "Trip Plan"
+        let now = copied.addingTimeInterval(120)
+
+        let line = PestoMobile.CardFootLineView.coveredLine(for: item, now: now)
+
+        let facts = CoverFacts(item: item, number: nil, inCollection: false, now: now)
+        #expect(line.texts == [facts.age])
+        #expect(line.symbol == nil)
+        #expect(!line.texts.joined().contains("Safari"))
+        #expect(!line.texts.joined().contains("Trip Plan"))
+    }
 }

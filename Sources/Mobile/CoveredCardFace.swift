@@ -16,7 +16,10 @@ struct CoveredCardFace: View {
     var body: some View {
         if waitsAsAPicture {
             PictureCardFace(image: nil, fit: .fill, title: title) {
-                ItemFootLineView(item: item, onPicture: true, showsTitleOnFace: title != nil, hidesTitle: hidesTitle)
+                ItemFootLineView(
+                    item: item, onPicture: true, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
+                    covered: !isSecret
+                )
             }
         } else {
             VStack(alignment: .leading, spacing: CardMetrics.footGap) {
@@ -33,7 +36,7 @@ struct CoveredCardFace: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 ItemFootLineView(
                     item: item, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
-                    trailingMark: isSecret ? item.sensitivity?.badgeLabel : nil
+                    trailingMark: isSecret ? item.sensitivity?.badgeLabel : nil, covered: !isSecret
                 )
             }
             .padding(CardMetrics.inset)

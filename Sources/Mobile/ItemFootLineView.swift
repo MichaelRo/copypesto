@@ -11,6 +11,9 @@ struct ItemFootLineView: View {
     var showsTitleOnFace = false
     var hidesTitle = false
     var trailingMark: String?
+    /// A covered card (screen share, Hide Clip Contents, the content filter's blur) draws only what `CoverFacts`
+    /// allows: its age, never the app's name or tile (ADR 0028).
+    var covered = false
     @Environment(\.clipRevision) private var revision
     @Environment(\.cardClock) private var clock
     @Environment(\.peerDeviceNames) private var peerDeviceNames
@@ -21,17 +24,19 @@ struct ItemFootLineView: View {
 
     var body: some View {
         CardFootLineView(
-            line: CardFootLineView.line(
-                for: item, now: clock ?? .now, device: CardFootLineView.device,
-                showsTitleOnFace: showsTitleOnFace, hidesTitle: hidesTitle, peerDeviceNames: peerDeviceNames
-            ),
-            isPinned: revision?.isPinned ?? item.isPinned,
-            inCollection: (revision.map(\.collectionID) ?? item.collectionID) != nil,
+            line: covered
+                ? CardFootLineView.coveredLine(for: item, now: clock ?? .now)
+                : CardFootLineView.line(
+                    for: item, now: clock ?? .now, device: CardFootLineView.device,
+                    showsTitleOnFace: showsTitleOnFace, hidesTitle: hidesTitle, peerDeviceNames: peerDeviceNames
+                ),
+            isPinned: !covered && (revision?.isPinned ?? item.isPinned),
+            inCollection: !covered && (revision.map(\.collectionID) ?? item.collectionID) != nil,
             onPicture: onPicture,
             ink: ink,
             showsGIF: showsGIF,
             trailingMark: trailingMark,
-            appIcon: item.isRemote ? nil : sourceApps?.entry(for: item.sourceBundleID).flatMap(Self.icon),
+            appIcon: item.isRemote || covered ? nil : sourceApps?.entry(for: item.sourceBundleID).flatMap(Self.icon),
             mark: CardMarkDisplay(
                 mark: item.mark,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
@@ -58,6 +63,12 @@ extension ItemFootLineView {
 }
 
 extension CardFootLineView {
+    /// The foot of a covered card: the age from `CoverFacts` and nothing else (ADR 0028). No app, no device, no title.
+    static func coveredLine(for item: ClipboardItem, now: Date) -> CardFootLine {
+        let facts = CoverFacts(item: item, number: nil, inCollection: false, now: now)
+        return CardFootLine(symbol: nil, texts: [facts.age])
+    }
+
     static func line(
         for item: ClipboardItem, now: Date, device: CardFootLine.Device, showsTitleOnFace: Bool = false,
         hidesTitle: Bool = false, peerDeviceNames: [String: String] = [:]

@@ -60,6 +60,15 @@ elif [ ! -d "$APP/Frameworks/PestoCore.framework" ]; then
     failed=1
 fi
 
+# App Store Connect asks every bundle whose binary calls a required-reason API for its own privacy manifest.
+for bundle in "$APP" "$APP"/PlugIns/*.appex "$APP"/Frameworks/*.framework; do
+    [ -d "$bundle" ] || continue
+    if [ ! -f "$bundle/PrivacyInfo.xcprivacy" ]; then
+        echo "error: $(basename "$bundle") has no PrivacyInfo.xcprivacy" >&2
+        failed=1
+    fi
+done
+
 framework_binary="$APP/Frameworks/PestoCore.framework/PestoCore"
 if [ -f "$framework_binary" ] && nm "$framework_binary" 2>/dev/null | grep -Eq 'URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession'; then
     echo "error: PestoCore.framework carries network symbols; link previews belong in PestoCoreNetworking (app only)" >&2

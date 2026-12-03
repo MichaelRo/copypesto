@@ -12,8 +12,24 @@ struct MobileSubmissionTests {
         "Sources/MobileShare",
         "Sources/MobileAutoFill",
         "Sources/MobileKeyboard",
-        "Sources/MobileWidget"
+        "Sources/MobileWidget",
+        "Sources/MobileCoreFramework"
     ]
+
+    /// Every bundle the iOS app ships, with the code in its own binary: the shared Core framework too (ADR 0099), whose
+    /// binary is where most preferences and file-date calls now live.
+    static let bundleTargets = [
+        "PestoMobile", "PestoShare", "PestoAutoFill", "PestoKeyboard", "PestoWidget", "PestoCoreFramework"
+    ]
+
+    private func targetBlock(_ name: String) throws -> Substring {
+        let spec = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("Pesto.yml"), encoding: .utf8
+        )
+        let start = try #require(spec.range(of: "\n  \(name):\n"), "the \(name) target")
+        let rest = spec[start.upperBound...]
+        return rest.range(of: "\n  [A-Za-z]+:\n", options: .regularExpression).map { rest[..<$0.lowerBound] } ?? rest
+    }
 
     private func manifest(in folder: String) throws -> [String: Any] {
         let url = SourceTree.repositoryRoot.appendingPathComponent(folder)
@@ -44,15 +60,15 @@ struct MobileSubmissionTests {
         #expect(reasons["NSPrivacyAccessedAPICategoryFileTimestamp"]?.contains("C617.1") == true)
     }
 
+    @Test("each iOS bundle target compiles a folder that holds its privacy manifest", arguments: bundleTargets)
+    func manifestInBundle(target: String) throws {
+        let block = try targetBlock(target)
+        let folders = Self.bundleFolders.filter { block.contains("- path: \($0)\n") }
+        #expect(folders.count == 1, "\(target) lists one folder with a PrivacyInfo.xcprivacy among its sources")
+    }
+
     @Test("the app says why it asks for Face ID")
     func faceIDPurpose() throws {
-        let spec = try String(
-            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("Pesto.yml"), encoding: .utf8
-        )
-        let mobile = try #require(spec.range(of: "\n  PestoMobile:\n"), "the PestoMobile target")
-        let rest = spec[mobile.upperBound...]
-        let target = rest.range(of: "\n  [A-Za-z]+:\n", options: .regularExpression)
-            .map { rest[..<$0.lowerBound] } ?? rest
-        #expect(target.contains("INFOPLIST_KEY_NSFaceIDUsageDescription:"))
+        #expect(try targetBlock("PestoMobile").contains("INFOPLIST_KEY_NSFaceIDUsageDescription:"))
     }
 }

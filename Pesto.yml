@@ -212,6 +212,7 @@ targets:
     sources:
       - path: Sources/Core
         excludes: ["**/CLAUDE.md"]
+      - path: Sources/MobileCoreFramework
     settings:
       base:
         PRODUCT_NAME: PestoCore

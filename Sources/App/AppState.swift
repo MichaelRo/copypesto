@@ -375,6 +375,7 @@ final class AppState {
         cancelAsk()
         shelfDidClose()
         openedLockedCollections = []
+        pendingFocusClipID = nil
         pendingExit = exit
         isOverlayVisible = false
     }

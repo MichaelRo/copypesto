@@ -32,18 +32,31 @@ struct SyncMarkTests {
         #expect(try world.clip("hello", on: b)?.mark == nil)
     }
 
+    @Test("a mark added in ten-color builds, teal, arrives on the other device unchanged")
+    func whenMarkedTeal_thenItTravelsUnchanged() async throws {
+        let world = try SyncWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("hello", on: a)
+
+        try mark("hello", .teal, on: a, world: world)
+        try await world.apply(world.publish(from: a), on: b)
+
+        #expect(try world.clip("hello", on: b)?.mark == .teal)
+        #expect(try world.clip("hello", on: b)?.mark?.rawValue == "teal")
+    }
+
     @Test("a mark this version does not know survives an edit made here and goes back unchanged")
     func whenMarkIsUnknown_thenItSurvivesALocalEdit() async throws {
         let world = try SyncWorld()
         let (a, b) = (world.macs[0], world.macs[1])
         try await world.copy("hello", on: a)
-        try mark("hello", ClipMark(rawValue: "teal"), on: a, world: world)
+        try mark("hello", ClipMark(rawValue: "ultraviolet"), on: a, world: world)
         try await world.apply(world.publish(from: a), on: b)
 
         try world.setTitle("Edited on B", of: "hello", on: b)
         try await world.apply(world.publish(from: b), on: a)
 
-        #expect(try world.clip("hello", on: a)?.mark?.rawValue == "teal")
+        #expect(try world.clip("hello", on: a)?.mark?.rawValue == "ultraviolet")
         #expect(try world.clip("hello", on: a)?.customTitle == "Edited on B")
     }
 

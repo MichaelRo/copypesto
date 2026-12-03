@@ -258,4 +258,79 @@ final class LibraryEditingUITests: MobileUITestCase {
             "the leading wordmark keeps its full size even when Paste is shown"
         )
     }
+
+    private struct TitleMeasure {
+        let wordmark: CGFloat
+        let collection: CGFloat
+        let controlsMinX: CGFloat
+        let titleMaxX: CGFloat
+    }
+
+    private func collectionTitleMinX(
+        environment: [String: String] = [:], arguments: [String] = [], longName: Bool = true
+    )
+    -> TitleMeasure {
+        var env = environment
+        if longName { env["PESTO_UITEST_LONG_COLLECTION"] = "1" }
+        let prefix = longName ? "Quarterly" : "Trip"
+        let app = launch(environment: env, arguments: arguments)
+        waitForSeededClips(in: app)
+        let title = element(MobileAccessibilityID.libraryTitle, in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: timeout))
+        let wordmark = title.frame.minX
+        let chipRow = element(MobileAccessibilityID.chipRow, in: app)
+        let chip = chipRow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        if !chip.exists { chipRow.swipeLeft() }
+        XCTAssertTrue(chip.waitForExistence(timeout: timeout))
+        chip.tap()
+        let named = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: timeout))
+        capture("collection-title")
+        let controls = app.navigationBars.firstMatch.buttons.allElementsBoundByIndex
+            .filter { $0.frame.minX > title.frame.minX + 40 }.map(\.frame.minX)
+        return TitleMeasure(
+            wordmark: wordmark, collection: title.frame.minX, controlsMinX: controls.min() ?? .infinity,
+            titleMaxX: title.frame.maxX
+        )
+    }
+
+    func test_whenACollectionWithALongNameIsOpen_thenItsTitleStartsWhereTheWordmarkStarts() {
+        let measured = collectionTitleMinX()
+        XCTAssertEqual(measured.collection, measured.wordmark, accuracy: 1.0, "the name starts at the wordmark's edge")
+        XCTAssertLessThanOrEqual(measured.titleMaxX, measured.controlsMinX + 1, "the name stops before the controls")
+    }
+
+    func test_whenAShortCollectionNameIsOpen_thenItsTitleStartsWhereTheWordmarkStarts() {
+        let measured = collectionTitleMinX(longName: false)
+        XCTAssertEqual(measured.collection, measured.wordmark, accuracy: 1.0, "the name starts at the wordmark's edge")
+    }
+
+    func test_whenACollectionIsOpenWithPasteShown_thenItsTitleStillStartsAtTheWordmarksEdge() {
+        let measured = collectionTitleMinX(environment: ["PESTO_UITEST_CLIPBOARD": "Copied elsewhere"])
+        XCTAssertEqual(measured.collection, measured.wordmark, accuracy: 1.0)
+        XCTAssertLessThanOrEqual(measured.titleMaxX, measured.controlsMinX + 1)
+    }
+
+    func test_whenACollectionIsOpenAtAX3_thenItsTitleStillStartsAtTheWordmarksEdge() {
+        let measured = collectionTitleMinX(
+            arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        )
+        XCTAssertEqual(measured.collection, measured.wordmark, accuracy: 1.0)
+    }
+
+    func test_whenALinkHasATitleAndAPageTitle_thenItsCardSaysBoth() {
+        let app = launch(environment: ["PESTO_UITEST_TITLES": "1"])
+        waitForSeededClips(in: app)
+        let link = card(containing: "Guide notes", in: app)
+        XCTAssertTrue(link.waitForExistence(timeout: timeout), "the person's title is on the card")
+        XCTAssertTrue(link.label.contains("Pesto User Guide"), "and so is the page title: \(link.label)")
+    }
+
+    func test_whenAHiddenSecretHasATitle_thenItsCardSaysTheTitleAndNotTheValue() {
+        let app = launch(environment: ["PESTO_UITEST_TITLES": "1"])
+        waitForSeededClips(in: app)
+        let secret = card(containing: "Work token", in: app)
+        XCTAssertTrue(secret.waitForExistence(timeout: timeout), "a secret's title is not hidden")
+        XCTAssertFalse(secret.label.contains("ghp_8fK2"), "the value is: \(secret.label)")
+    }
 }

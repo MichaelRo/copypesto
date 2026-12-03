@@ -3,6 +3,7 @@ import AppKit
 import CoreGraphics
 import os
 import PestoCore
+import SwiftData
 
 extension AppDelegate {
     /// A UI-test app is a regular app so XCUITest can see and drive its windows; Pesto proper is a
@@ -115,17 +116,41 @@ extension AppDelegate {
         // Pictures are judged after they are saved; a test must not start while a card is still covered.
         await service.waitForBackgroundWork()
         if profile == .marketing { await seedLegacyMarketingCollections() }
+        if profile == .titledClips { titleSeededClips() }
         #if DEBUG
         if profile == .lunchRush { await seedLunchRush() }
         #endif
-        if profile == .suggestion {
-            for daysAgo in (0..<SeedFixtures.suggestionPasteCount).reversed() {
-                _ = try? await service.notePasted(
-                    id: SeedFixtures.suggestionClipID, at: Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
-                )
+        if profile == .suggestion { await notePastesForSuggestion(service) }
+        return seeded
+    }
+
+    private func notePastesForSuggestion(_ service: StorageService) async {
+        for daysAgo in (0..<SeedFixtures.suggestionPasteCount).reversed() {
+            _ = try? await service.notePasted(
+                id: SeedFixtures.suggestionClipID, at: Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
+            )
+        }
+    }
+
+    /// ADR 0094: the link gets a title of the person's own beside its page title, and the card number a name.
+    private func titleSeededClips() {
+        guard let context = appState.historyContainer?.mainContext,
+              let items = try? context.fetch(FetchDescriptor<ClipboardItem>()) else { return }
+        let editor = appState.clipEditor(context: context)
+        for item in items {
+            switch item.displayPreviewText {
+            case SeedFixtures.titledLinkText:
+                editor.edit(item) {
+                    $0.customTitle = SeedFixtures.personTitleOfLink
+                    $0.ogTitle = SeedFixtures.pageTitleOfLink
+                    $0.ogSiteName = "Apple Developer"
+                    $0.linkPreviewFetched = true
+                }
+            case _ where item.sensitivityRaw != nil:
+                editor.edit(item) { $0.customTitle = SeedFixtures.personTitleOfSecret }
+            default: break
             }
         }
-        return seeded
     }
 
     /// Polls the command queue the runner writes into the shared working directory.

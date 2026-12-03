@@ -27,6 +27,12 @@ enum MobileSeed {
     static let collectionName = "Trip"
     static let pinnedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000001") ?? UUID()
     static let filedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000002") ?? UUID()
+    static var showsMarketingHandoff: Bool {
+        let launch = RuntimeConfiguration.current
+        return launch.mode == .uiTest && launch.seed == .marketing
+            && ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_HANDOFF"] == "1"
+    }
+
     @MainActor
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
         guard configuration.mode == .uiTest, configuration.seed != .empty,
@@ -105,7 +111,9 @@ enum MobileSeed {
                     icon: $0.iconData
                 )
             })
-            let count = try await MarketingSeed.install(opening: opening, container: container, service: service)
+            let count = try await MarketingSeed.install(
+                opening: opening, container: container, service: service, showsHandoff: showsMarketingHandoff
+            )
             AppDefaults.store.set(true, for: Setting.linkPreviews)
             state.dismissAutoFillTip()
             AppDefaults.store.set(false, for: Setting.autoFillTipShown)

@@ -9,7 +9,20 @@ enum MarketingPicture {
     }
 
     static let guidePreview = ShowcaseArt.render(width: 480, height: 240) { context in
-        drawJar(in: context, width: 480, height: 240)
+        context.setFillColor(ShowcaseArt.color(hex: "EBDDAD"))
+        context.fill(CGRect(x: 0, y: 0, width: 480, height: 240))
+        context.setFillColor(ShowcaseArt.color(hex: "FBF7EC"))
+        context.fill(CGRect(x: 64, y: 32, width: 352, height: 176))
+        context.setFillColor(ShowcaseArt.color(hex: "2F7A49"))
+        context.fill(CGRect(x: 64, y: 171, width: 352, height: 37))
+        context.setFillColor(ShowcaseArt.color(hex: "D5E2D1"))
+        for y in [137, 113, 89] {
+            context.fill(CGRect(x: 94, y: y, width: 170, height: 8))
+        }
+        for (index, hex) in ["C98A43", "518D60", "738C9B"].enumerated() {
+            context.setFillColor(ShowcaseArt.color(hex: hex))
+            context.fill(CGRect(x: 294, y: 78 + index * 24, width: 78, height: 15))
+        }
     }
 
     private static func drawJar(in context: CGContext, width: CGFloat, height: CGFloat) {

@@ -81,8 +81,8 @@ private extension MarketingSeed.Clip {
     var collectionID: UUID {
         let index = switch self {
         case .gate, .guide, .packing, .pass: 0
-        case .jar, .snippet, .recipeFile, .groceries, .invitation, .leaves, .method: 1
-        case .standup: 2
+        case .jar, .snippet, .groceries, .invitation, .leaves, .method: 1
+        case .standup, .recipeFile: 2
         case .basil, .clay, .designFile: 3
         case .secret, .swift, .git, .swiftDocs, .json: 4
         }

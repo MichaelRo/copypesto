@@ -74,13 +74,16 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 | `scenes/loop-*` | `MarketingLoopTests` (`make marketing-loops`) | scroll scenes |
 | `public/og.png` | `scripts/marketing/compose-social-card.swift` from the pictures above (website repo) | share card on every page |
 
+Review the website pictures at their published widths in light and dark. Open the privacy details on Features
+to check that the masked card and Show control stay in view after the zoom. In the iPhone handoff shot,
+read the source app and syncing device together before approving the capture.
+
 ## App Store (`.build/app-store`)
 
 The iPhone and iPad app's pictures. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) after the Mac
 pictures, on an iPhone 18 Pro Max (or iPhone 17 Pro Max) and an iPad Pro 13-inch (M5) simulator (found by name; one is made when it is missing),
-with the status bar set to 9:41, full battery and full bars. The Mac and mobile web pictures open on the same
-20 clips in five collections, with generic source icons and per-app colors. App Store pictures use those same clips
-with the trip cards first (`PESTO_UITEST_MARKETING_OPENING=appStore`). The raw attachments (both `StoreScreenshotTests` and `StoreExtensionScreenshotTests` for keyboard, widget, and AutoFill) are exported to `.build/app-store/raw`, then `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) composites them into opaque 24-bit RGB frames in `.build/app-store/framed/` ready for `make upload-app-store-screenshots`. Run one device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a `-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
+with the status bar set to 9:41, full battery and full bars. The Mac, iPhone, and iPad pictures use the same 20 clips in five collections, with generic source icons and per-app
+colors. The iPhone website and App Store pictures open with the trip cards first (`PESTO_UITEST_MARKETING_OPENING=appStore`). The raw attachments (both `StoreScreenshotTests` and `StoreExtensionScreenshotTests` for keyboard, widget, and AutoFill) are exported to `.build/app-store/raw`, then `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) composites them into opaque 24-bit RGB frames in `.build/app-store/framed/` ready for `make upload-app-store-screenshots`. Run one device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a `-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
 
 | File | Screen | Used for |
 |---|---|---|
@@ -95,6 +98,7 @@ with the trip cards first (`PESTO_UITEST_MARKETING_OPENING=appStore`). The raw a
 | `ios-store-iphone-06-copy-as-web-light.png`, `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-07-snippet-fill.png` | A snippet's fill-in sheet | App Store, iPhone |
 | `ios-store-iphone-07-snippet-fill-web-light.png`, `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet, light and dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-08-handoff-web-light.png`, `ios-store-iphone-08-handoff-dark.png` | Gate B7 showing the source app and Mac in clip details | Website sync section |
 | `ios-store-ipad-01-library.png` | The library with the sidebar, landscape | App Store, iPad 13-inch |
 | `ios-store-ipad-01-library-web-light.png`, `ios-store-ipad-01-library-dark.png` | The library with the sidebar, light and dark, landscape | Website (home, `/iphone-and-ipad/`, `/features/#mobile`) |
 | `ios-store-ipad-02-collection.png` | A collection selected | App Store, iPad |

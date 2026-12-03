@@ -41,7 +41,8 @@ struct CardAccessibility: ViewModifier {
             item,
             concealment: concealment,
             coveredForPrivacy: card.isCoveredForPrivacy,
-            peerDeviceNames: card.appState.peerDeviceNames
+            peerDeviceNames: card.appState.peerDeviceNames,
+            sourceApp: card.appState.sourceApps.entry(for: item.sourceAppLook.bundleID)
         )
         let age = CardAge.spoken(interval: CardAge.interval(for: item, inCollection: false))
         content

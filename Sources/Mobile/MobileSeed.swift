@@ -73,7 +73,7 @@ enum MobileSeed {
         for number in 0..<extraClipCount {
             let text = "Filler clip \(number): a line to make the grid scroll"
             guard let capture = ClipCapture.text(text, at: .now) else { continue }
-            try? await service.ingest(capture)
+            try? await service.ingest(capture, preferredItemID: fillerID(number))
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_JWT"] == "1",
            let capture = ClipCapture.text(jwtText, at: .now)
@@ -103,6 +103,15 @@ enum MobileSeed {
     /// `PESTO_UITEST_EXTRA_CLIPS=<n>` adds n plain notes, so a UI test can scroll the grid.
     private static var extraClipCount: Int {
         ProcessInfo.processInfo.environment["PESTO_UITEST_EXTRA_CLIPS"].flatMap(Int.init) ?? 0
+    }
+
+    /// `PESTO_UITEST_FILL_COLLECTION=1` files those notes in the collection too, beside its link.
+    private static var fillsCollection: Bool {
+        ProcessInfo.processInfo.environment["PESTO_UITEST_FILL_COLLECTION"] == "1"
+    }
+
+    private static func fillerID(_ number: Int) -> UUID? {
+        UUID(uuidString: String(format: "F1110000-0000-0000-0000-%012d", number))
     }
 
     @MainActor
@@ -141,7 +150,8 @@ enum MobileSeed {
               let context = state.historyContainer?.mainContext else { return }
         let tripIDs = ProcessInfo.processInfo.environment["PESTO_UITEST_REORDER_COLLECTION"] == "1"
             ? [filedID, pinnedID] : [filedID]
-        for id in tripIDs {
+        let fillerIDs = fillsCollection ? (0..<extraClipCount).compactMap(fillerID) : []
+        for id in tripIDs + fillerIDs {
             if let item = fetchItem(id: id, in: context) { state.moveToCollection(item, collectionID: board.id) }
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_SCROLL_COLLECTIONS"] == "1" {

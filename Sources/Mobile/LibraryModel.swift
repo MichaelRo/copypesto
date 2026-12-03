@@ -71,6 +71,7 @@ final class LibraryModel {
     private(set) var lastAppliedAskKeywords: String?
     private(set) var askGeneration = 0
     @ObservationIgnored var visibleResultCount = 0
+    var visibleResultIDs: [UUID] = []
     @ObservationIgnored private var askTask: Task<Void, Never>?
     @ObservationIgnored private var cachedAppsRevision = -1
     @ObservationIgnored private var cachedAppsList: [SourceApp] = []

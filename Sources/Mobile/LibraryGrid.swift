@@ -219,6 +219,7 @@ struct LibraryGrid: View {
             LibraryListing.list(key, in: store, order: library.order, smartRule: smartRule)
         }
         library.visibleResultCount = listing.ids.count
+        library.visibleResultIDs = listing.ids
         hasListed = true
         guard !hasRestoredPosition else { return }
         hasRestoredPosition = true

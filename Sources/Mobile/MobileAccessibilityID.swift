@@ -75,6 +75,7 @@ enum MobileAccessibilityID {
     static let showUnderCoverButton = "show-under-cover"
     static let showSensitiveButton = "show-sensitive"
     static let selectClipsButton = "select-clips"
+    static let selectAllButton = "select-all-clips"
     static let privacyCover = "privacy-cover"
     static let welcomeKeepStep = "welcome-step-keep"
     static let welcomeChoicesStep = "welcome-step-choices"

@@ -9,7 +9,6 @@ struct MobileSelectionBar: View {
     let listing: LibraryListing.Result
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isConfirmingBulkDelete = false
 
     private var count: Int {
@@ -28,43 +27,12 @@ struct MobileSelectionBar: View {
         let selected = orderedSelectedItems(in: appState.historyStore)
         let textual = selected.filter { $0.type == .text || $0.type == .code }
         let anyUnpinned = selected.contains { !$0.isPinned }
-        let allVisibleCount = listing.ids.count
-        let selectAllButton = Button(
-            count == allVisibleCount && allVisibleCount > 0 ? "Deselect" : "Select All"
-        ) {
-            if count == allVisibleCount {
-                library.selectedClipIDs = []
-            } else {
-                library.selectAll(listing.ids)
-            }
-        }
-        .font(.subheadline)
-        .disabled(allVisibleCount == 0)
+        let actions = actionButtons(selected: selected, textual: textual, anyUnpinned: anyUnpinned)
 
-        let countText = Text("\(count) clips selected")
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
-            .lineLimit(1)
-
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: 6) {
-                    HStack(spacing: 8) {
-                        selectAllButton
-                        Spacer(minLength: 4)
-                        countText
-                    }
-                    HStack(spacing: 12) {
-                        actionButtons(selected: selected, textual: textual, anyUnpinned: anyUnpinned)
-                    }
-                }
-            } else {
-                HStack(spacing: 10) {
-                    selectAllButton
-                    countText
-                    Spacer(minLength: 4)
-                    actionButtons(selected: selected, textual: textual, anyUnpinned: anyUnpinned)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { actions }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { actions }
             }
         }
         .padding(.horizontal, 16)
@@ -95,7 +63,7 @@ struct MobileSelectionBar: View {
                 }
             } label: {
                 Image(systemName: "doc.on.doc")
-                    .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                    .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
             }
             .accessibilityLabel(String(localized: "Copy All"))
             .accessibilityIdentifier(MobileAccessibilityID.copyAllButton)
@@ -115,7 +83,7 @@ struct MobileSelectionBar: View {
             }
         } label: {
             Image(systemName: anyUnpinned ? "pin" : "pin.slash")
-                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
         .disabled(library.selectedClipIDs.isEmpty)
         .accessibilityLabel(String(localized: anyUnpinned ? "Pin" : "Unpin"))
@@ -128,7 +96,7 @@ struct MobileSelectionBar: View {
             }
         } label: {
             Image(systemName: "trash")
-                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
         .disabled(library.selectedClipIDs.isEmpty)
         .accessibilityLabel(String(localized: "Delete"))
@@ -158,7 +126,7 @@ struct MobileSelectionBar: View {
             .accessibilityIdentifier(MobileAccessibilityID.newCollectionMenuItem)
         } label: {
             Image(systemName: "folder.badge.plus")
-                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
         .disabled(library.selectedClipIDs.isEmpty)
         .accessibilityLabel(String(localized: "Move to Collection"))
@@ -186,7 +154,7 @@ struct MobileSelectionBar: View {
             }
         } label: {
             Image(systemName: "circle.fill")
-                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
         .disabled(library.selectedClipIDs.isEmpty)
         .accessibilityLabel(String(localized: "Mark"))
@@ -221,7 +189,7 @@ struct MobileSelectionBar: View {
                 library.endSelection()
             } label: {
                 Image(systemName: plan.makeSensitive ? "eye.slash" : "eye")
-                    .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                    .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
             }
             .accessibilityLabel(String(localized: plan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive"))
             .accessibilityIdentifier(MobileAccessibilityID.sensitiveSelectedButton)

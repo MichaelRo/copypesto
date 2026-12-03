@@ -104,6 +104,11 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   Share and More (Pin, Delete) in the toolbar. A text, code, link or color clip has Edit Text above its content, one press from the editor: an
   editor with Cancel and Save, saved through Core's `updateText` (ADR 0048) with the Undo banner in the sheet; a hidden
   clip only after Show.
+- **Selection mode** follows Mail and Files: the top bar holds Select All (Deselect All once everything listed is
+  selected) on the left, the count ("2 clips selected") as the title and Done on the right. The bottom bar holds action
+  icons only (Copy All, Move to Collection, Mark, Mark as Sensitive, Pin, Delete), evenly spaced, each a labeled
+  44 pt target. If the icons ever outgrow the width, the bar scrolls sideways rather than truncating; six fit at the
+  largest accessibility size on the narrowest iPhone (`SelectionLayoutUITests`).
 - **Keyboard** (iPad): ⌘N new note, ⌘F search, ⌘I details of the focused card, ⌘C copy selected textual clips (outside search/detail/editors), ⇧⌘C copy, ⇧⌘P pin (⌘P is Print), ⌘⌫ delete with a
   confirmation, ⌘Return Ask Pesto (while searching), all in the menu a held ⌘ shows.
 - **VoiceOver**: a card is one element ("Link, copypesto.net, Safari, 4 minutes ago, Pinned"); activating copies (or toggles selection during multi-select);

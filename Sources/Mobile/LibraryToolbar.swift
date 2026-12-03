@@ -33,7 +33,49 @@ struct LibraryToolbar: ToolbarContent {
         return false
     }
 
+    private var everythingIsSelected: Bool {
+        !library.visibleResultIDs.isEmpty && library.selectedClipIDs.count == library.visibleResultIDs.count
+    }
+
+    @ToolbarContentBuilder
+    private var selectionItems: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(everythingIsSelected ? "Deselect All" : "Select All") {
+                if everythingIsSelected {
+                    library.selectedClipIDs = []
+                } else {
+                    library.selectAll(library.visibleResultIDs)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .disabled(library.visibleResultIDs.isEmpty)
+            .accessibilityIdentifier(MobileAccessibilityID.selectAllButton)
+        }
+        ToolbarItem(placement: .principal) {
+            Text("\(library.selectedClipIDs.count) clips selected")
+                .font(.headline)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Done") { library.endSelection() }
+                .bold()
+        }
+    }
+
     var body: some ToolbarContent {
+        if library.isSelecting {
+            selectionItems
+        } else {
+            browsingItems
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var browsingItems: some ToolbarContent {
         if showsSettings {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
@@ -63,56 +105,49 @@ struct LibraryToolbar: ToolbarContent {
                 .accessibilityIdentifier(MobileAccessibilityID.libraryTitle)
         }
         .sharedBackgroundVisibility(.hidden)
-        if library.isSelecting {
+        if appState.hasSupportedPasteboardContent, !appState.isHistoryLocked {
             ToolbarItem(placement: .primaryAction) {
-                Button("Done") { library.endSelection() }
-                    .bold()
-            }
-        } else {
-            if appState.hasSupportedPasteboardContent, !appState.isHistoryLocked {
-                ToolbarItem(placement: .primaryAction) {
-                    PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
-                        let viewed = targetCollectionID
-                        let destination = viewed ?? appState.resolvedDefaultPasteCollectionID()
-                        Task {
-                            await appState.add(
-                                from: providers, method: .paste, into: destination,
-                                assignCollectionOnlyIfUnfiled: viewed == nil
-                            )
-                        }
+                PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
+                    let viewed = targetCollectionID
+                    let destination = viewed ?? appState.resolvedDefaultPasteCollectionID()
+                    Task {
+                        await appState.add(
+                            from: providers, method: .paste, into: destination,
+                            assignCollectionOnlyIfUnfiled: viewed == nil
+                        )
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonBorderShape(.circle)
-                    .tint(accent)
-                    .id(resolvedAccentHex)
-                    .accessibilityLabel(Text("Paste"))
-                    .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
                 }
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Select Clips", systemImage: "checklist.checked") {
-                    library.beginSelection()
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.circle)
+                .tint(accent)
+                .id(resolvedAccentHex)
+                .accessibilityLabel(Text("Paste"))
+                .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
             }
             ToolbarSpacer(.fixed, placement: .primaryAction)
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("New Note", systemImage: "note.text") {
-                        library.noteSavesToAll = createsSnippet
-                        library.isComposing = true
-                    }
-                    Button("New Snippet", systemImage: "curlybraces") {
-                        library.beginNewSnippet()
-                    }
-                } label: {
-                    Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")
-                } primaryAction: {
-                    if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Select Clips", systemImage: "checklist.checked") {
+                library.beginSelection()
             }
+            .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button("New Note", systemImage: "note.text") {
+                    library.noteSavesToAll = createsSnippet
+                    library.isComposing = true
+                }
+                Button("New Snippet", systemImage: "curlybraces") {
+                    library.beginNewSnippet()
+                }
+            } label: {
+                Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")
+            } primaryAction: {
+                if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
+            }
+            .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
         }
     }
 

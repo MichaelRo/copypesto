@@ -73,6 +73,10 @@ struct CardMetadataParityTests {
 
         clip.isRemote = true
         #expect(PestoMobile.CardFootLine.origin(of: clip, peerDeviceNames: device, sourceApp: entry).appName == nil)
+        #expect(ClipSummary.make(
+            clip, concealment: CardConcealment(screenShareBlur: false, sensitiveBlur: false),
+            peerDeviceNames: device, sourceApp: entry
+        ).source == "Another device")
         #expect(ClipCard.glow(
             for: clip,
             apps: catalog,

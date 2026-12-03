@@ -170,8 +170,8 @@ final class MarketingScreenshotTests: PestoUITestCase {
             secret.click()
             parkPointer()
             settle(1.4)
-            let size = CGSize(width: 770, height: shortSize.height)
             let backdrop = backdropWindow.frame
+            let size = CGSize(width: min(770, backdrop.width), height: shortSize.height)
             let origin = min(max(0, secret.frame.midX - backdrop.minX - size.width / 2), backdrop.width - size.width)
             let crop = bottomStrip(size, originX: origin)
             XCTAssertTrue(crop.contains(secret.frame))

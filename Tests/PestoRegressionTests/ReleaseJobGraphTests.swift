@@ -29,7 +29,9 @@ struct ReleaseJobGraphTests {
         #expect(job.contains("inputs.skip_verify == true"), "a skip that was not asked for releases nothing")
     }
 
-    @Test("the full gate's receipt, a git note pushed from the Mac that ran it, is fetched and checked before the CI gate")
+    @Test(
+        "the full gate's receipt, a git note pushed from the Mac that ran it, is fetched and checked before the CI gate"
+    )
     func whenReleasingWithoutSkip_thenTheFullGateReceiptIsCheckedFirst() throws {
         let workflow = try release()
         let fetch = "git fetch --no-tags origin refs/notes/verify:refs/notes/verify"
@@ -37,8 +39,10 @@ struct ReleaseJobGraphTests {
         let fetched = try #require(gate.range(of: fetch), "verify-gate never fetches the receipt")
         let checked = try #require(gate.range(of: "run: scripts/check-verify-receipt.sh"))
         let ran = try #require(gate.range(of: "run: scripts/verify.sh --no-ui"))
-        #expect(fetched.lowerBound < checked.lowerBound && checked.lowerBound < ran.lowerBound,
-                "a missing receipt must fail before the hour-long gate, not after it")
+        #expect(
+            fetched.lowerBound < checked.lowerBound && checked.lowerBound < ran.lowerBound,
+            "a missing receipt must fail before the hour-long gate, not after it"
+        )
         let job = try workflow.job("release")
         let releaseFetch = try #require(job.range(of: fetch), "make archive checks a receipt the runner never fetched")
         let archive = try #require(job.range(of: "- name: Archive and export, signed"))
@@ -49,8 +53,10 @@ struct ReleaseJobGraphTests {
     func whenResumingFromACheckpoint_thenItIsVerifiedFirst() throws {
         let job = try release().job("release")
         #expect(job.contains("shasum -a 256 -c Pesto-*.dmg.sha256"), "a resumed DMG must match its checksum")
-        #expect(job.contains("codesign --verify --strict --deep .build/xcode/export/Pesto.app"),
-                "a resumed app must still carry a valid signature")
+        #expect(
+            job.contains("codesign --verify --strict --deep .build/xcode/export/Pesto.app"),
+            "a resumed app must still carry a valid signature"
+        )
         let dmgUpload = try #require(job.components(separatedBy: "name: release-dmg\n").last)
         #expect(dmgUpload.prefix(400).contains("retention-days:"), "a pre-release DMG stays downloadable for 90 days")
     }

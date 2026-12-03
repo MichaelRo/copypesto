@@ -8,13 +8,19 @@ import Testing
 struct IOSSizeScriptTests {
     private struct Fixture {
         let root: URL
-        var app: URL { root.appendingPathComponent("Pesto.app") }
-        var bin: URL { root.appendingPathComponent("bin") }
+        var app: URL {
+            root.appendingPathComponent("Pesto.app")
+        }
+
+        var bin: URL {
+            root.appendingPathComponent("bin")
+        }
     }
 
     private func makeFixture(nmPrintsNetworkSymbol: Bool) throws -> Fixture {
         let fileManager = FileManager.default
-        let fixture = Fixture(root: fileManager.temporaryDirectory.appendingPathComponent("ios-size-\(UUID().uuidString)"))
+        let fixture = Fixture(root: fileManager.temporaryDirectory
+            .appendingPathComponent("ios-size-\(UUID().uuidString)"))
         let framework = fixture.app.appendingPathComponent("Frameworks/PestoCore.framework")
         try fileManager.createDirectory(at: framework, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: fixture.bin, withIntermediateDirectories: true)

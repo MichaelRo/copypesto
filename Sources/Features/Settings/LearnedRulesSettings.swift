@@ -21,7 +21,6 @@ struct LearnedRulesSettings: View {
     var calendar: Calendar = .current
     var now: @MainActor () -> Date = { Date() }
 
-
     private var peek: LearnedRulePeek? {
         appState.storageService?.learnedRulePeek()
     }

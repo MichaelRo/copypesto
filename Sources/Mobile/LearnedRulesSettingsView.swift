@@ -16,7 +16,6 @@ struct LearnedRulesSettingsView: View {
     @State private var addsRule = false
     @Environment(LibraryModel.self) private var library
 
-
     private var peek: LearnedRulePeek? {
         appState.storageService?.learnedRulePeek()
     }

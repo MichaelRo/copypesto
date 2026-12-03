@@ -18,11 +18,18 @@ struct CIJobGraphTests {
         let verify = try workflow.job("verify")
         #expect(try workflow.needs("verify") == Set(Self.parts + ["detect-changes"]))
         let condition = try #require(verify.components(separatedBy: "runs-on:").first)
-        #expect(condition.contains("if: >-\n      always() && (needs.detect-changes.result != 'success'\n"),
-                "a failed or cancelled part, or a failed detect-changes, must still reach the check")
+        #expect(
+            condition.contains("if: >-\n      always() && (needs.detect-changes.result != 'success'\n"),
+            "a failed or cancelled part, or a failed detect-changes, must still reach the check"
+        )
         for part in Self.parts {
-            #expect(verify.contains("\(part.replacingOccurrences(of: "-", with: "_").uppercased()): ${{ needs.\(part).result }}"),
-                    "\(part)'s result is never read")
+            #expect(
+                verify
+                    .contains(
+                        "\(part.replacingOccurrences(of: "-", with: "_").uppercased()): ${{ needs.\(part).result }}"
+                    ),
+                "\(part)'s result is never read"
+            )
         }
         #expect(verify.contains("DETECT: ${{ needs.detect-changes.result }}"))
         #expect(!verify.contains("scripts/verify.sh"), "the aggregate runs no tests itself")
@@ -33,10 +40,14 @@ struct CIJobGraphTests {
     func whenAPartIsSkipped_thenOnlyAnExpectedSkipPasses() throws {
         let verify = try ci().job("verify")
         #expect(verify.contains("run: scripts/ci-verify-gate.sh"), "CIVerifyGateScriptTests tests the verdict")
-        #expect(verify.contains("IOS_CHANGED: ${{ needs.detect-changes.outputs.ios }}"),
-                "the iOS part skips when nothing it builds changed")
-        #expect(verify.contains("SEEN: ${{ needs.detect-changes.outputs.seen }}"),
-                "every part skips when this content already passed")
+        #expect(
+            verify.contains("IOS_CHANGED: ${{ needs.detect-changes.outputs.ios }}"),
+            "the iOS part skips when nothing it builds changed"
+        )
+        #expect(
+            verify.contains("SEEN: ${{ needs.detect-changes.outputs.seen }}"),
+            "every part skips when this content already passed"
+        )
     }
 
     @Test("no part is called verify, so a re-run of one part adds no second verify check")

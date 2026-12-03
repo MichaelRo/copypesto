@@ -79,7 +79,7 @@ struct VerifyStagesTests {
     func whenTheStageIsWrong_thenItExitsWithUsage() throws {
         for arguments in [
             ["--stage=bogus"], ["--stage="], ["--stage"], ["--stage", "core"], ["--stages=core"],
-            ["--stage=core", "--fast"], ["--stage=app", "--scoped"],
+            ["--stage=core", "--fast"], ["--stage=app", "--scoped"]
         ] {
             let result = try plan(arguments)
             #expect(result.code == 2, "\(arguments): \(result.output)")

@@ -65,7 +65,9 @@ struct RuntimeConfigurationTests {
         #expect(config.accessibility == .trusted)
     }
 
-    @Test("each hosted test run gets its own support folder, so no store outlives the run or is shared with another host")
+    @Test(
+        "each hosted test run gets its own support folder, so no store outlives the run or is shared with another host"
+    )
     func whenHostedTestRuns_thenItsSessionIsItsOwn() {
         let first = parse([], ["XCTestSessionIdentifier": "AAAA-1"])
         let second = parse([], ["XCTestSessionIdentifier": "BBBB-2"])

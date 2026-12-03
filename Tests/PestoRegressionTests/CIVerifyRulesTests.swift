@@ -91,7 +91,10 @@ struct CIVerifyRulesTests {
         let pattern = try #require(text.components(separatedBy: "code_pattern='").dropFirst().first?
             .components(separatedBy: "'").first)
         for folder in ["design", "localization"] {
-            #expect(paths.split(whereSeparator: \.isWhitespace).contains(Substring(folder)), "\(folder) is not in the key")
+            #expect(
+                paths.split(whereSeparator: \.isWhitespace).contains(Substring(folder)),
+                "\(folder) is not in the key"
+            )
             #expect(pattern.contains("\(folder)/"), "a change to \(folder) alone skips verify")
         }
     }

@@ -65,7 +65,11 @@ struct HiddenClipRevealTests {
             byteSize: 20_000_000, deviceID: "test-device", sequenceNumber: 1
         )
         #expect(HiddenClipReveal.revealed(item) == nil)
-        item.blob = ClipboardBlob(encryptedData: Data("not a ciphertext".utf8), nonceData: Data(count: 12), mimeType: "image/png")
+        item.blob = ClipboardBlob(
+            encryptedData: Data("not a ciphertext".utf8),
+            nonceData: Data(count: 12),
+            mimeType: "image/png"
+        )
         #expect(HiddenClipReveal.revealed(item) == .picture)
     }
 }

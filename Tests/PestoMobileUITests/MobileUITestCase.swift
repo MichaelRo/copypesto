@@ -117,6 +117,6 @@ class MobileUITestCase: XCTestCase {
 extension XCUIApplication {
     @MainActor
     func dismissLibrarySearch() {
-        buttons.matching(NSPredicate(format: "identifier IN %@", ["close", "Cancel"])).firstMatch.tap()
+        buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "close", "Cancel")).firstMatch.tap()
     }
 }

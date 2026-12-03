@@ -1,6 +1,8 @@
 # Using Pesto: the shelf, search and collections
 
 On iPhone and iPad, drag a clip before or after another in an unlocked manual collection to change its order.
+
+A clip can show its source app when Pesto has that information. Open its details to see the device that synced it when Pesto knows the device name.
 VoiceOver offers **Move Earlier** and **Move Later** on the clip. You can undo a move.
 On iPhone and iPad, tap the Paste icon to bring in the current copy. Tap an active collection or Pinned chip again
 to return to All. Tap an active search filter to clear it, or use its arrow to choose another date or source app.

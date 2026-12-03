@@ -33,8 +33,12 @@ final class StoreScreenshotTests: XCTestCase {
         return app
     }
 
-    private func launchReady(opening: String = "appStore", appearance: String = "light") -> XCUIApplication {
-        let app = launch(opening: opening, appearance: appearance)
+    private func launchReady(
+        opening: String = "appStore", appearance: String = "light", showsHandoff: Bool = false
+    )
+    -> XCUIApplication {
+        let environment = showsHandoff ? ["PESTO_UITEST_MARKETING_HANDOFF": "1"] : [:]
+        let app = launch(opening: opening, appearance: appearance, environment: environment)
         let pinnedGate = cards(in: app).matching(NSPredicate(
             format: "label CONTAINS %@ AND label ENDSWITH %@",
             "Gate B7",
@@ -145,13 +149,20 @@ final class StoreScreenshotTests: XCTestCase {
     }
 
     private func captureIPhoneWebsitePictures(appearance: String, suffix: String) {
-        let app = launchReady(opening: "web", appearance: appearance)
-        XCTAssertTrue(card(containing: "Friday at 7:00 pm", in: app).isHittable)
+        let app = launchReady(appearance: appearance)
+        XCTAssertTrue(card(containing: "Gate B7", in: app).isHittable)
         store("ios-store-iphone-01-library-\(suffix)")
 
         _ = captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures-\(suffix)")
         captureCopyAs(in: app, name: "ios-store-iphone-06-copy-as-\(suffix)")
         captureSnippetFill(in: app, name: "ios-store-iphone-07-snippet-fill-\(suffix)")
+        app.terminate()
+
+        let handoff = launchReady(appearance: appearance, showsHandoff: true)
+        openDetail(of: card(containing: "Gate B7", in: handoff), in: handoff)
+        let origin = handoff.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Notes · Mac")).firstMatch
+        XCTAssertTrue(origin.waitForExistence(timeout: timeout), "the original app and sync device are both visible")
+        store("ios-store-iphone-08-handoff-\(suffix)")
     }
 
     private func captureSearchInPictures(in app: XCUIApplication, name: String) -> (XCUIElement, XCUIElement) {

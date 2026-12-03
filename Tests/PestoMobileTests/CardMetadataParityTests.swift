@@ -30,6 +30,58 @@ struct CardMetadataParityTests {
         }
     }
 
+    @Test("a late source catalog identifies a synced clip and supplies its icon and color")
+    func whenCatalogArrives_thenAppNameAndLookTakePriorityOverThePeer() throws {
+        let app = try #require(MarketingSeed.sourceApps.first { $0.displayName == "Notes" })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let catalog = SourceAppCatalogStore(directory: directory)
+        let clip = ClipboardItem(
+            type: .text, sourceBundleID: app.bundleID, sourceAppName: SourceAppRecord.unknownDisplayName,
+            sourceDominantColorHex: "#888888", previewText: "Gate B7", contentHash: "gate",
+            byteSize: 7, deviceID: "mac", sequenceNumber: 1
+        )
+        clip.syncOrigin = "mac"
+        let device = ["mac": "Work Mac"]
+        #expect(PestoMobile.CardFootLine.origin(of: clip, peerDeviceNames: device, sourceApp: nil).appName == nil)
+
+        catalog.merge([.init(
+            bundleID: app.bundleID,
+            name: app.displayName,
+            colorHex: app.dominantColorHex,
+            icon: app.iconData
+        )])
+        let entry = catalog.entry(for: clip.sourceAppLook.bundleID)
+        #expect(PestoMobile.CardFootLine.origin(of: clip, peerDeviceNames: device, sourceApp: entry).appName == "Notes")
+        #expect(entry.flatMap(ItemFootLineView.icon) != nil)
+        let glow = ClipCard.glow(for: clip, apps: catalog, isDark: false, increaseContrast: false, isSelected: false)
+        #expect(glow == CardGlow.decide(
+            colorHex: app.dominantColorHex,
+            isDark: false,
+            isGlass: false,
+            increaseContrast: false,
+            isSelected: false
+        ))
+        let facts = ClipFacts.factStrings(
+            for: clip,
+            collectionName: nil,
+            isShown: true,
+            peerDeviceNames: device,
+            sourceApp: entry
+        )
+        #expect(Array(facts.prefix(2)) == ["Notes", "Work Mac"])
+
+        clip.isRemote = true
+        #expect(PestoMobile.CardFootLine.origin(of: clip, peerDeviceNames: device, sourceApp: entry).appName == nil)
+        #expect(ClipCard.glow(
+            for: clip,
+            apps: catalog,
+            isDark: false,
+            increaseContrast: false,
+            isSelected: false
+        ) == nil)
+    }
+
     @Test("detail facts surface sourceAppName or peer device name for synced clips")
     func whenSourceAppOrPeerDeviceKnown_thenFactsIncludeOrigin() {
         let copied = Date(timeIntervalSince1970: 1_800_000_000)

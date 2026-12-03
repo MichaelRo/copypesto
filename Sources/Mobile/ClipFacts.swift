@@ -32,12 +32,13 @@ enum ClipFacts {
         collectionName: String?,
         isShown: Bool,
         peerDeviceNames: [String: String] = [:],
+        sourceApp: SyncAppCatalog.Entry? = nil,
         locale: Locale = .current
     )
     -> String {
         factStrings(
             for: item, collectionName: collectionName, isShown: isShown,
-            peerDeviceNames: peerDeviceNames, locale: locale
+            peerDeviceNames: peerDeviceNames, sourceApp: sourceApp, locale: locale
         )
         .joined(separator: " \u{00B7} ")
     }
@@ -48,25 +49,24 @@ enum ClipFacts {
         collectionName: String?,
         isShown: Bool,
         peerDeviceNames: [String: String] = [:],
+        sourceApp: SyncAppCatalog.Entry? = nil,
         locale: Locale = .current
     )
     -> [String] {
         var parts = facts(for: item, collectionName: collectionName, isShown: isShown)
             .map { text(for: $0, locale: locale) }
             .filter { !$0.isEmpty }
-        if let origin = originName(for: item, peerDeviceNames: peerDeviceNames) {
-            parts.insert(origin, at: 0)
+        if !item.isRemote {
+            let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp)
+            let source: [String] = [origin.appName, origin.deviceName].compactMap {
+                guard let name = $0?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+                    return nil
+                }
+                return name
+            }
+            parts.insert(contentsOf: source, at: 0)
         }
         return parts
-    }
-
-    @MainActor
-    static func originName(for item: ClipboardItem, peerDeviceNames: [String: String] = [:]) -> String? {
-        guard !item.isRemote else { return nil }
-        if let appName = item.knownSourceAppName { return appName }
-        guard let origin = item.syncOrigin, let peer = peerDeviceNames[origin] else { return nil }
-        let trimmed = peer.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 
     static func rgb(of text: String) -> DetailPopoverContent.RGB? {

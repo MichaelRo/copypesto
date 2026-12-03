@@ -163,10 +163,19 @@ final class MarketingScreenshotTests: PestoUITestCase {
         try inBothAppearances { mode in
             showOverlay()
             parkPointer()
-            overlay.scroll(byDeltaX: -760, deltaY: 0)
+            overlay.scroll(byDeltaX: -1100, deltaY: 0)
+            let secret = cards.matching(NSPredicate(format: "label CONTAINS %@", "sensitive content, hidden"))
+                .firstMatch
+            XCTAssertTrue(secret.waitUntilExists(timeout: 5))
+            secret.click()
             parkPointer()
             settle(1.4)
-            capture("05-secrets", mode: mode, region: bottomStrip(shortSize))
+            let size = CGSize(width: 770, height: shortSize.height)
+            let backdrop = backdropWindow.frame
+            let origin = min(max(0, secret.frame.midX - backdrop.minX - size.width / 2), backdrop.width - size.width)
+            let crop = bottomStrip(size, originX: origin)
+            XCTAssertTrue(crop.contains(secret.frame))
+            capture("05-secrets", mode: mode, region: crop)
         }
     }
 

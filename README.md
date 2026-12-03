@@ -57,6 +57,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 
 On iPhone and iPad, drag a clip onto a collection chip to file it. The iPad sidebar accepts the same drop.
+Synced clips can show their source app on the card and the sending device in clip details.
 
 ## Type to find it
 

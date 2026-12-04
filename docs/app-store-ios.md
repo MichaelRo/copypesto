@@ -53,7 +53,7 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **Keywords (100):** copy,paste,pasteboard,history,snippets,templates,sync,ocr,autofill,keyboard,widget,icloud,lock,vault
 
-Localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is in [app-store-localizations.md](app-store-localizations.md).
+Parked since ADR 0096 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 
 ## App Privacy (the "nutrition label")
 

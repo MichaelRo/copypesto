@@ -15,20 +15,20 @@ struct SyncCopyTests {
     }
 
     @Test(
-        "Reset Sync: other Macs join again alone only with iCloud Keychain, otherwise they need the new key"
+        "Reset Sync: other devices join again alone only with iCloud Keychain, otherwise they need the new key"
     )
     func resetMessage() {
         let shared = SyncCopy.resetMessage(.iCloudKeychain)
-        #expect(shared.contains("join again on their next launch"))
+        #expect(shared.contains("join again the next time Pesto opens on them"))
         let local = SyncCopy.resetMessage(.thisDevice)
-        #expect(!local.contains("join again on their next launch"))
+        #expect(!local.contains("join again the next time"))
         #expect(local.contains("new recovery key"))
         for mode in [SyncKeyMode.iCloudKeychain, .thisDevice] {
             #expect(SyncCopy.resetMessage(mode).contains("keeps everything it has"))
         }
     }
 
-    @Test("one word for the idea: Macs are kept matching, never alike")
+    @Test("one word for the idea: devices are kept matching, never alike")
     func vocabulary() {
         let all = [
             SyncCopy.intro, SyncCopy.offDetail, SyncCopy.keyLine(.iCloudKeychain), SyncCopy.keyLine(.thisDevice),
@@ -45,63 +45,49 @@ struct SyncCopyTests {
     func keySheets() {
         #expect(SyncCopy.recoveryKeyLead(.iCloudKeychain).contains("iCloud Keychain is unavailable"))
         #expect(!SyncCopy.recoveryKeyLead(.thisDevice).contains("iCloud Keychain"))
-        #expect(SyncCopy.recoveryKeyLead(.thisDevice).contains("another Mac"))
+        #expect(SyncCopy.recoveryKeyLead(.thisDevice).contains("another device"))
         #expect(SyncCopy.needsKeyLead(.iCloudKeychain).contains("iCloud Keychain"))
         #expect(!SyncCopy.needsKeyLead(.thisDevice).contains("iCloud Keychain"))
     }
 
-    @Test("a Mac reads exactly the sentences it always had")
-    func whenTheDeviceIsAMac_thenTheWordingIsUnchanged() {
-        #expect(SyncCopy.intro == "Pesto keeps your clips matching on the Macs where you turn this on.")
-        #expect(SyncCopy.offDetail == "Turn it on to keep your Macs matching.")
+    @Test("a Mac names itself and calls the others devices, because an iPhone or iPad syncs with it too")
+    func whenTheDeviceIsAMac_thenTheOthersAreDevices() {
+        #expect(SyncCopy.intro == "Pesto keeps your clips matching on the devices where you turn this on.")
+        #expect(SyncCopy.offDetail == "Turn it on to keep your devices matching.")
         #expect(
-            SyncCopy.keychainOffLead
-                == "Sync needs iCloud Keychain to share its key between your Macs. Nothing has been written."
-        )
-        #expect(
-            SyncCopy.keyLine(.iCloudKeychain) == "The key lives in iCloud Keychain, so a new Mac needs nothing typed."
-        )
-        #expect(
-            SyncCopy.keyLine(.thisDevice) == "The key stays on this Mac. A new Mac joins with the recovery key, "
+            SyncCopy.keyLine(.thisDevice) == "The key stays on this Mac. A new device joins with the recovery key, "
                 + "or you approve it here after checking the words."
         )
         #expect(
-            SyncCopy.resetMessage(.thisDevice) == "Every Mac gets a new key. A Mac you removed from your Apple Account "
-                + "stops receiving clips. This Mac keeps everything it has. Each other Mac needs the new recovery key, "
-                + "or your approval, to join again."
-        )
-        #expect(
-            SyncCopy.resetMessage(.iCloudKeychain).hasSuffix("Your other Macs join again on their next launch.")
-        )
-        #expect(
-            SyncCopy.recoveryKeyLead(.thisDevice) == "This key opens your sync folder on another Mac. "
-                + "Keep it in your password manager. Pesto cannot recover it for you."
+            SyncCopy.resetMessage(.thisDevice) == "Every device gets a new key. A device you removed from your Apple "
+                + "Account stops receiving clips. This Mac keeps everything it has. Each other device needs the new "
+                + "recovery key, or your approval, to join again."
         )
         #expect(
             SyncCopy.needsKeyLead(.thisDevice)
-                == "This Mac does not have the key, so another Mac has to hand it over, or you enter it."
-        )
-        #expect(
-            SyncCopy.needsKeyLead(.iCloudKeychain)
-                == "This Mac cannot get the key from iCloud Keychain, so another Mac has to hand it over."
+                == "This Mac does not have the key, so another device has to hand it over, or you enter it."
         )
         #expect(
             SyncCopy.noOtherDevice()
-                == "No other Mac has announced itself in this folder yet. Open Pesto on the other Mac first."
+                == "No other device has announced itself in this folder yet. Open Pesto on the other device first."
         )
-        #expect(SyncCopy.grantDidNotOpen() == "The key from the other Mac did not open. Ask again.")
         #expect(
             SyncCopy.couldNotLeave() == "Pesto could not remove this Mac's files from the folder, so sync is still on. "
         )
         #expect(SyncCopy.keychainLocked() == "The Keychain is locked. Unlock the Mac and try again.")
         #expect(
-            SyncCopy.refusal(.badSignature)
-                == "A file from another Mac did not match its signature. Nothing was changed."
-        )
-        #expect(
             SyncCopy.refusal(.otherGroup) == "This folder holds a different sync from the one this Mac joined. "
                 + "Nothing was changed. To use it, choose Leave Sync here first."
         )
+    }
+
+    @Test("no device calls the others Macs", arguments: SyncDeviceKind.allCases)
+    func whenAnyDeviceReads_thenTheOthersAreNeverMacs(_ device: SyncDeviceKind) {
+        for line in Self.everySentence(device) {
+            for word in ["other Mac", "another Mac", "new Mac", "your Macs", "the Macs", "Every Mac", "A Mac "] {
+                #expect(!line.contains(word), "\(line)")
+            }
+        }
     }
 
     private static func everySentence(_ device: SyncDeviceKind) -> [String] {

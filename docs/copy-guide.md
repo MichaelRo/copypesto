@@ -52,8 +52,10 @@ spelling. Search keywords may list both spellings ("colour", "sanitise") so eith
   System Settings capitalizes section headers; the HIG leaves the choice to each app, so Pesto's headers follow this
   guide, and a header that breaks it is a bug. The title of a sheet or window is Title Case too ("Set Up Backup",
   "Restore from Backup", "New Snippet").
-- Never promise what is not there. There is no sync in v1, so no string may mention synced devices; the sensitive-image
-  filter is best-effort, so it says so.
+- Never promise what is not there: the sensitive-image filter is best-effort, so it says so.
+- Sync joins a Mac with other Macs, iPhones and iPads, so a sync sentence calls the others *devices* ("Sync with my other
+  devices", "Ask Another Device…") and names only itself ("this Mac"). A backup is per Mac, so backup sentences keep
+  "another Mac" (`SyncWordingTests`).
 - Errors say what failed and what to do next: "Couldn't delete the clip." plus a next step when there is one.
 - Numbers with units and plurals go through the localization system, never string concatenation.
 

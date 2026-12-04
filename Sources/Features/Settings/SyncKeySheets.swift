@@ -26,12 +26,12 @@ struct SyncNeedsKeySheet: View {
     var body: some View {
         SyncSheetFrame(title: "This Mac needs the key") {
             Text(verbatim: SyncCopy.needsKeyLead(controller.keyMode))
-            option("Ask another Mac", "It shows a request, and you check that the words on both Macs match.")
+            option("Ask another device", "It shows a request, and you check that the words on both screens match.")
             option("Enter a recovery key", "The key you saved when sync was turned on.")
         } actions: {
             Button("Cancel", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)
             Button("Enter Recovery Key\u{2026}") { controller.beginRecoveryKeyEntry() }
-            Button("Ask Another Mac\u{2026}") { controller.askAnotherMac() }
+            Button("Ask Another Device\u{2026}") { controller.askAnotherMac() }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.pestoProminent)
                 .accessibilityIdentifier(AccessibilityID.syncAskAnotherMacButton)

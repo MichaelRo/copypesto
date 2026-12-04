@@ -120,11 +120,11 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   iPad, *Back Up Now…* saves the same kind of file through Files, and *Restore from Backup…* opens one from any device.
   Pesto has no server that receives the file. Exporting text history as JSON on iPhone or iPad asks for fresh device
   authentication when the History Lock is on. On Mac, Pesto checks the lock after you choose the export destination.
-- **Sync between your Macs.** *Sync with my other Macs* is off until you turn it on, and per Mac. Each Mac writes its
-  own encrypted files into a folder in iCloud Drive and merges the others', with a key separate from the one that
-  protects your history, no list of Macs to manage, *Reset Sync* if one is lost, and secrets staying on the Mac that
-  copied them unless you choose. Deleting a clip on one Mac deletes it on all, so it is not a backup. Pesto has no
-  server that receives the files.
+- **Sync between your devices.** *Sync with my other devices* is off until you turn it on, and per device: Macs,
+  iPhones and iPads. Each device writes its own encrypted files into a folder in iCloud Drive and merges the others',
+  with a key separate from the one that protects your history, no list of devices to manage, *Reset Sync* if one is
+  lost, and secrets staying on the device that copied them unless you choose. Deleting a clip on one device deletes it
+  on all, so it is not a backup. Pesto has no server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
 - **On iPhone and iPad**, reorder clips by dragging them within a manual collection.

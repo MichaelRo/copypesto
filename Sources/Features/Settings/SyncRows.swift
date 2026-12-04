@@ -15,12 +15,12 @@ struct SyncRows: View {
         Group {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Toggle("Sync with my other Macs", isOn: Binding(
+                    Toggle("Sync with my other devices", isOn: Binding(
                         get: { controller.isEnabled },
                         set: { on in if on { controller.beginSetUp() } else { controller.pause() } }
                     ))
                     .accessibilityIdentifier(AccessibilityID.syncSwitch)
-                    .settingsRow("Sync with my other Macs")
+                    .settingsRow("Sync with my other devices")
                     Spacer()
                     if !controller.isEnabled {
                         Button("Set Up Sync\u{2026}") { controller.beginSetUp() }
@@ -50,8 +50,8 @@ struct SyncRows: View {
             Button("Leave Sync", role: .destructive) { controller.leave() }
         } message: {
             Text(
-                "This Mac stops syncing and removes its own files from the folder. Your other Macs keep everything. " +
-                    "Clips already on this Mac stay."
+                "This Mac stops syncing and removes its own files from the folder. " +
+                    "Your other devices keep everything. Clips already on this Mac stay."
             )
         }
     }

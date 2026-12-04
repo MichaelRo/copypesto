@@ -23,7 +23,7 @@ struct DataPaneCardsTests {
 
     @Test("the sync card leads with the delete consequence and keeps \"not a backup\" in its caption")
     func syncCopy_leadsWithTheConsequence() {
-        #expect(DataCardCopy.syncLead == "Deleting a clip on one Mac deletes it on all.")
+        #expect(DataCardCopy.syncLead == "Deleting a clip on one device deletes it on all.")
         #expect(DataCardCopy.syncCaption.contains("not a backup"))
     }
 

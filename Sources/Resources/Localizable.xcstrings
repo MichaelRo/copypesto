@@ -3909,13 +3909,13 @@
         }
       }
     },
-    "Pesto found sync from your other Macs in %@.": {
+    "Pesto found sync from your other devices in %@.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pesto found sync from your other Macs in %@."
+            "value": "Pesto found sync from your other devices in %@."
           }
         }
       }
@@ -4855,13 +4855,13 @@
         }
       }
     },
-    "Waiting for the other Mac to allow it…": {
+    "Waiting for the other device to allow it…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the other Mac to allow it…"
+            "value": "Waiting for the other device to allow it…"
           }
         }
       }

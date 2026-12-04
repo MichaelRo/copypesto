@@ -12,7 +12,7 @@ extension SyncStatus {
         case .off: "Sync is off"
         case .paused: "Paused"
         case .upToDate: "Up to date"
-        case .receiving: "Receiving from your other Macs"
+        case .receiving: "Receiving from your other devices"
         case .waitingForFolder: "Waiting for the Folder"
         case .folderMissing: "Folder Missing"
         case let .nothingNew(since): "Nothing New Since \(time(since))"
@@ -31,8 +31,8 @@ extension SyncStatus {
         case let .receiving(done, total): String(localized: "\(done) of \(total) files. The shelf stays usable.")
         case .waitingForFolder: String(localized: "iCloud Drive has not finished downloading it.")
         case .folderMissing: String(localized: "The Pesto Sync folder was moved or deleted.")
-        case .nothingNew: String(localized: "Your other Macs may be asleep, or iCloud Drive is paused.")
-        case .needsKey: String(localized: "Sync was reset on another Mac. Enter its new recovery key.")
+        case .nothingNew: String(localized: "Your other devices may be asleep, or iCloud Drive is paused.")
+        case .needsKey: String(localized: "Sync was reset on another device. Enter its new recovery key.")
         case .storageFull: String(localized: "New clips wait on this Mac until space is free.")
         case let .refused(reason): reason
         }

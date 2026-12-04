@@ -27,7 +27,7 @@ The only network requests Pesto makes are:
 - **Links you open**: Maps for an address, a carrier's tracking page, or a link inside a clip. The support buttons open GitHub forms in your browser or start an email. Pesto includes no clip content, logs or device details in these links.
 - **Automatic backup**, if you switch it on: an encrypted file written to iCloud Drive or a folder you choose (see
   below). If you choose iCloud Drive, macOS uploads that encrypted file to Apple; Pesto itself sends it nowhere.
-- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from the other Macs
+- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from your other devices
   (see below). macOS and iCloud move the files; Pesto itself makes no request and has no server.
 
 ## Undo

@@ -2,9 +2,9 @@
 import Foundation
 import Testing
 
-/// Sync is only ever your own Macs. "Group" reads as people and sharing, so no sentence a person can read calls
-/// what the Macs keep matching a "group" (it is "sync", and "your other Macs"). Code names such as `SyncGroup` and
-/// comments are internal and stay.
+/// Sync is only ever your own devices. "Group" reads as people and sharing, so no sentence a person can read calls
+/// what the devices keep matching a "group" (it is "sync", and "your other devices"). Code names such as `SyncGroup`
+/// and comments are internal and stay.
 @Suite("Sync wording")
 struct SyncWordingTests {
     private static let banned = try? NSRegularExpression(
@@ -31,6 +31,33 @@ struct SyncWordingTests {
                         {
                             offenders.append("\(file.lastPathComponent):\(number + 1) \(spoken)")
                         }
+                    }
+                }
+            }
+        }
+        #expect(offenders.isEmpty, "\(offenders.joined(separator: "; "))")
+    }
+
+    private static let otherMacs = try? NSRegularExpression(
+        pattern: #"\b(?:other|another|one|new|both|the|your|every|each) Macs?\b|\bMacs\b"#,
+        options: .caseInsensitive
+    )
+
+    @Test("the Mac's sync screens call the others devices, because an iPhone or iPad syncs with a Mac too")
+    func whenTheMacTalksAboutSync_thenTheOthersAreDevices() throws {
+        let files = try SourceTree.swiftFiles(in: "Features", minimum: 50)
+            .filter { $0.lastPathComponent.hasPrefix("Sync") }
+        #expect(files.count >= 5)
+        var offenders: [String] = []
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for (number, line) in text.components(separatedBy: "\n").enumerated() {
+                if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
+                for match in Self.literal?.matches(in: line, range: NSRange(line.startIndex..., in: line)) ?? [] {
+                    guard let found = Range(match.range, in: line) else { continue }
+                    let spoken = String(line[found])
+                    if Self.otherMacs?.firstMatch(in: spoken, range: NSRange(spoken.startIndex..., in: spoken)) != nil {
+                        offenders.append("\(file.lastPathComponent):\(number + 1) \(spoken)")
                     }
                 }
             }

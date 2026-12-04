@@ -14,7 +14,7 @@ struct SyncPairingSheet: View {
             SyncWords(words: words)
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Waiting for the other Mac to allow it\u{2026}").pestoCaption()
+                Text("Waiting for the other device to allow it\u{2026}").pestoCaption()
             }
         } actions: {
             Button("Cancel", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)

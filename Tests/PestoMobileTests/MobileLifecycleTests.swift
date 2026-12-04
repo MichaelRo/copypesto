@@ -14,7 +14,9 @@ struct MobileLifecycleTests {
             throw Failure()
         }
 
-        func deleteItems(ids _: [UUID]) async throws {}
+        func applyRetention(at _: Date, choosing _: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int {
+            throw Failure()
+        }
     }
 
     private func lockCapable() -> MobileHistoryLock {

@@ -14,7 +14,7 @@ public struct StorageRetentionStore: RetentionStore {
         try await service.retentionSnapshot(expiringBefore: expiringBefore)
     }
 
-    public func deleteItems(ids: [UUID]) async throws {
-        try await service.deleteItems(ids: ids, reason: .retention)
+    public func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int {
+        try await service.applyRetention(at: now, choosing: choosing)
     }
 }

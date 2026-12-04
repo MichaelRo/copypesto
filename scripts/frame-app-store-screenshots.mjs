@@ -43,8 +43,8 @@ const iphoneSpecs = [
   {
     id: "04-widget",
     source: resolveShot("iphone-widget.png", "ios-store-iphone-04-widget.png"),
-    headline: "One-tap Home Screen widgets",
-    subtitle: "Copy recent clips right from your Home Screen.",
+    headline: "Clips on your Home Screen",
+    subtitle: "Copy recent and pinned clips with one tap.",
   },
   {
     id: "05-snippet-fill",
@@ -68,7 +68,7 @@ const iphoneSpecs = [
     id: "08-sync",
     source: path.join(rawDir, "ios-store-iphone-04-welcome-sync.png"),
     headline: "Encrypted sync. No server.",
-    subtitle: "iPhone, iPad, and Mac, through iCloud Drive or a folder you choose.",
+    subtitle: "Mac, iPhone and iPad, through iCloud Drive or another shared folder.",
   },
 ];
 
@@ -135,7 +135,7 @@ function brandGround(width, height) {
     <defs><linearGradient id="garlic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAF7EE"/><stop offset="1" stop-color="#F6EFD9"/></linearGradient></defs>
     <rect width="${width}" height="${height}" fill="url(#garlic)"/>
     <circle cx="${40 * u}" cy="${height - 20 * u}" r="${170 * u}" fill="#2F7A49" fill-opacity="0.055"/>
-    <circle cx="${width - 30 * u}" cy="${40 * u}" r="${140 * u}" fill="#C9A227" fill-opacity="0.09"/>
+    <circle cx="${width + 20 * u}" cy="${-20 * u}" r="${140 * u}" fill="#C9A227" fill-opacity="0.09"/>
     ${sprig(28 * leafScale, false)}${sprig(width - 28 * leafScale, true)}
   </svg>`;
 }
@@ -185,14 +185,17 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
     flex-direction: column;
     align-items: center;
     gap: 16px;
+    /* Room for two lines of each, so the device sits at the same height in every frame. */
+    min-height: ${Math.ceil(fontSize * 1.06 * 2 + 16 + subSize * 1.24 * 2)}px;
   }
   h1 {
     color: #2B2F2A;
     font-size: ${fontSize}px;
     font-weight: 700;
     line-height: 1.06;
-    letter-spacing: -0.028em;
+    letter-spacing: -0.012em;
     text-align: center;
+    text-wrap: balance;
     max-width: ${isPad ? 2200 : 1120}px;
   }
   p.sub {
@@ -202,6 +205,7 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
     line-height: 1.24;
     letter-spacing: -0.01em;
     text-align: center;
+    text-wrap: balance;
     max-width: ${isPad ? 2000 : 1040}px;
   }
   .stage {

@@ -52,7 +52,7 @@ public struct AppAnnouncement: Identifiable, Sendable, Equatable {
     public static let catalog: [AppAnnouncement] = [iPhoneLaunch]
 
     /// The iPhone and iPad app, told once to each Mac person with a history worth taking along (ADR 0106).
-    static let iPhoneLaunch = AppAnnouncement(
+    public static let iPhoneLaunch = AppAnnouncement(
         id: "ios-launch",
         symbol: "iphone",
         message: String(localized: "Pesto is now on iPhone and iPad."),

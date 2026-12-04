@@ -3,9 +3,9 @@
 Bring your clipboard history, pinned clips or snippets into Pesto from other apps.
 
 ## Before you switch
-- **Pesto keeps your devices in step through iCloud Drive** (*Settings → Data → Sync with my other devices*, off until you
-  turn it on), Macs and the Pesto app on iPhone and iPad alike, but Paste's shared pinboards do not carry over: share a
-  collection as a `.pesto` file instead. You can also keep one encrypted backup file per Mac and restore it by hand.
+- **Paste's shared pinboards do not carry over.** Share a collection as a `.pesto` file instead. Pesto keeps your own
+  devices in step through iCloud Drive, Macs and the Pesto app on iPhone and iPad alike (*Settings → Data → Sync with my
+  other devices*, off until you turn it on). You can also keep one encrypted backup file per Mac and restore it by hand.
 - **⇧⌘V may collide with your old app.** Paste also uses it. Quit the old app first, or record another shortcut in
   *Settings → Shortcuts*; the second app to start loses the key. Maccy's default is ⇧⌘C. Some apps use ⇧⌘V for "paste
   without formatting".

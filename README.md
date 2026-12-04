@@ -179,7 +179,7 @@ The shelf in each theme: Basil, Parmesan, Pine nut and Mortar.
   [copypesto.net/download](https://copypesto.net/download), check the SHA-256 shown there, open the disk image and drag
   Pesto to Applications.
 - **iPhone and iPad.** Get [Pesto on the App Store](https://apps.apple.com/app/id6836985597) (iOS 26 or iPadOS 26
-  and later). It is free, with every feature, and syncs with your Macs through the same iCloud Drive folder when you
+  or later). It is free, with every feature, and syncs with your Macs through the same iCloud Drive folder when you
   turn sync on.
 - **Source.** Build it yourself; see For developers below. The `pesto` command-line tool is in the source tree and is
   not part of the download yet (`make build-cli`).

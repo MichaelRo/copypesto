@@ -12,9 +12,9 @@ Press **⇧⌘V** to open Pesto's shelf along the bottom of the screen. Scroll t
 
 The default shortcut is **⇧⌘V** (Shift-Command-V). Change it to any key combination in *Settings → Shortcuts*.
 
-## Does it sync between my Macs, iPhone and iPad?
+## Does it sync between my Mac, iPhone and iPad?
 
-Yes, if you turn it on, per device (*Settings → Data → Sync with my other devices* on a Mac). It is off until you do. Pesto keeps encrypted files in a folder in iCloud Drive and merges them on each device, so there is no Pesto server and iCloud sees only encrypted bytes. Deleting a clip on one device deletes it on all, so sync is not a backup; keep the backup on too. Clips that hold secrets stay on the device that copied them unless you choose *Also sync clips with secrets* (they arrive hidden); clips over 10 MB and a password manager's copy kept under an allowance never sync. Your settings, shortcuts and ignored apps stay per Mac. See [Settings](settings.md#data) and [Privacy and security](privacy-and-security.md).
+Yes, if you turn it on, on each device (*Settings → Data → Sync with my other devices* on a Mac, *Settings → Sync* on an iPhone or iPad). It is off until you do. Pesto keeps encrypted files in a folder in iCloud Drive and merges them on each device, so there is no Pesto server and iCloud sees only encrypted bytes. Deleting a clip on one device deletes it on all, so sync is not a backup; keep the backup on too. Clips that hold secrets stay on the device that copied them unless you choose *Also sync clips with secrets* (they arrive hidden); clips over 10 MB and a password manager's copy kept under an allowance never sync. Your settings, shortcuts and ignored apps stay on each device. See [Settings](settings.md#data) and [Privacy and security](privacy-and-security.md).
 
 ## How does a second device get the key?
 

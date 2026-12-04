@@ -14,6 +14,7 @@ struct LibraryChipRow: View {
     @AppStorage(Setting.lockedCollections) private var lockedStored: String
     @State private var showsCustomDateRange = false
     @State private var draggingCollectionID: UUID?
+    @State private var viewportWidth: CGFloat = 360
 
     private var visibleCollections: [Pinboard] {
         let hidden = HiddenCollections.ids(from: hiddenStored)
@@ -40,6 +41,7 @@ struct LibraryChipRow: View {
                 chipScrollRow(rowChips, apps: apps)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(MobileAccessibilityID.chipRow)
         .sheet(isPresented: $showsCustomDateRange) {
@@ -101,6 +103,14 @@ struct LibraryChipRow: View {
                 }
                 .contextMenu {
                     CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
+                } preview: {
+                    Text(board.name)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(20)
+                        .frame(maxWidth: min(viewportWidth - 32, 360))
+                        .accessibilityIdentifier(MobileAccessibilityID.collectionNamePreview)
                 }
             }
         case .newCollection:
@@ -115,7 +125,9 @@ struct LibraryChipRow: View {
                     }
                 }
         case .scopeDivider, .filterDivider:
-            Divider().frame(height: 20)
+            Rectangle().fill(.separator)
+                .frame(width: 1, height: 20)
+                .accessibilityHidden(true)
         default:
             EmptyView()
         }
@@ -295,6 +307,7 @@ struct LibraryChipRow: View {
                     }
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
+                .fixedSize(horizontal: true, vertical: false)
             }
             .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
             .accessibilityLabel(active ? Text(menu.changes) : Text(value))
@@ -313,7 +326,10 @@ struct LibraryChipRow: View {
                     Image(systemName: "checkmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
                 }
                 CollectionIcon(symbol: symbol).accessibilityHidden(true)
-                Text(label).lineLimit(1)
+                Text(label)
+                    .lineLimit(1)
+                    .frame(maxWidth: max(100, viewportWidth - 100))
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
         .buttonStyle(MobileChipStyle(isActive: active, tint: tint, usesGlass: true))

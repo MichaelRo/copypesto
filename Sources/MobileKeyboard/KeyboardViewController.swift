@@ -103,15 +103,18 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func followHostAppearance() {
-        let style = KeyboardAppearanceStyle.style(for: textDocumentProxy.keyboardAppearance)
+        let requested = textDocumentProxy.keyboardAppearance
+        let style = KeyboardAppearanceStyle.style(for: requested)
         if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
-        let effective = style == .unspecified ? view.traitCollection.userInterfaceStyle : style
-        let isDark: Bool? = switch effective {
-        case .dark: true
-        case .light: false
-        default: nil
-        }
+        let system = view.window?.screen.traitCollection.userInterfaceStyle
+        let isDark = KeyboardAppearanceStyle.isDark(requested: requested, system: system)
+            ?? KeyboardAppearanceStyle.isDark(requested: nil, system: view.traitCollection.userInterfaceStyle)
         if model.appearanceIsDark != isDark { model.appearanceIsDark = isDark }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        followHostAppearance()
     }
 
     override func viewWillDisappear(_ animated: Bool) {

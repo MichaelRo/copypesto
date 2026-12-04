@@ -66,6 +66,15 @@ step and the summary. Reading the logs is what costs time and tokens, so don't.
 Logs are in `.build/verify/<run>/`. Screenshots are in `.build/ui-screenshots/<run>/<Test>/<step>.png`; a failing
 step also leaves `<step>.txt` (the accessibility tree) next to them.
 
+### iPhone simulator timing on GitHub Actions
+
+On December 4, 2026, [six jobs on the standard Xcode runner](https://github.com/MichaelRo/copypesto/actions/runs/47335557625)
+each passed 770 iPhone tests. The existing `xcodebuild test` runs took 1,004, 1,031 and 1,031 seconds after the job
+started. Starting the simulator during `build-for-testing` and using `test-without-building` with simulator
+parallelization disabled took 1,388, 1,514 and 1,411 seconds. Boot finished before the build in all three trial runs,
+but the median verification time increased from 17 minutes 11 seconds to 23 minutes 31 seconds. Keep the existing
+invocation. Measure queue time separately. One of the baseline jobs waited about 28 minutes for a runner.
+
 ## Latency and memory on a real target app (`make bench-latency`)
 
 `make bench-latency [paste|copy|open|hover|memory|both|all] [runs]` builds a signed Profile copy of Pesto, runs it in UI-test mode with

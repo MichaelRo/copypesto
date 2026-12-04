@@ -67,8 +67,8 @@ const iphoneSpecs = [
   {
     id: "08-sync",
     source: path.join(rawDir, "ios-store-iphone-04-welcome-sync.png"),
-    headline: "Encrypted Mac sync. No server.",
-    subtitle: "Sync through iCloud Drive or any folder you choose.",
+    headline: "Encrypted sync. No server.",
+    subtitle: "iPhone, iPad, and Mac, through iCloud Drive or a folder you choose.",
   },
 ];
 
@@ -109,6 +109,37 @@ function escapeHtml(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/** A basil leaf from its stem at the origin to its tip at (length, 0), with its vein (scripts/make-dmg-background.swift). */
+function leaf(x, y, angleRadians, length, width, alpha) {
+  const d = `M0 0C${length * 0.25} ${-width * 1.25} ${length * 0.8} ${-width * 0.8} ${length} 0C${length * 0.8} ${width * 0.8} ${length * 0.25} ${width * 1.25} 0 0Z`;
+  const turn = (angleRadians * 180) / Math.PI;
+  return `<g transform="translate(${x} ${y}) rotate(${turn})"><path d="${d}" fill="#2F7A49" fill-opacity="${alpha}"/>` +
+    `<path d="M${length * 0.08} 0H${length * 0.86}" stroke="#FAF7EE" stroke-opacity="${0.55 * alpha}" stroke-width="${length / 38}" stroke-linecap="round"/></g>`;
+}
+
+/**
+ * The ground every piece of release art shares with the installer window and the QR code (docs/design/release-art.md):
+ * garlic cream from top to bottom, a soft basil round low on the left, a gold one high on the right, and two sprigs of
+ * pale basil in the lower corners. Sizes follow the canvas width, so the iPhone and iPad frames read as one family.
+ */
+function brandGround(width, height) {
+  const u = width / 660;
+  const leafScale = Math.min(u, 2.6);
+  const sprig = (x, mirrored) => {
+    const flip = mirrored ? Math.PI : 0;
+    const side = mirrored ? -1 : 1;
+    return leaf(x, height - 28 * leafScale, flip - side * 0.9, 62 * leafScale, 17 * leafScale, 0.28) +
+      leaf(x + side * 24 * leafScale, height - 20 * leafScale, flip - side * 0.35, 48 * leafScale, 13 * leafScale, 0.2);
+  };
+  return `<svg class="ground" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
+    <defs><linearGradient id="garlic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAF7EE"/><stop offset="1" stop-color="#F6EFD9"/></linearGradient></defs>
+    <rect width="${width}" height="${height}" fill="url(#garlic)"/>
+    <circle cx="${40 * u}" cy="${height - 20 * u}" r="${170 * u}" fill="#2F7A49" fill-opacity="0.055"/>
+    <circle cx="${width - 30 * u}" cy="${40 * u}" r="${140 * u}" fill="#C9A227" fill-opacity="0.09"/>
+    ${sprig(28 * leafScale, false)}${sprig(width - 28 * leafScale, true)}
+  </svg>`;
+}
+
 function buildHtml({ dataUri, headline, subtitle, isPad }) {
   const width = isPad ? 2752 : 1320;
   const height = isPad ? 2064 : 2868;
@@ -145,12 +176,10 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
     align-items: center;
     padding: ${padTop}px ${padSide}px ${stagePadBottom}px;
     gap: ${gap}px;
-    background:
-      radial-gradient(ellipse 90% 45% at 50% 0%, rgba(63, 125, 78, 0.16), transparent 72%),
-      radial-gradient(ellipse 65% 40% at 50% 35%, rgba(212, 160, 62, 0.10), transparent 70%),
-      radial-gradient(ellipse 80% 35% at 50% 100%, rgba(63, 125, 78, 0.08), transparent 70%),
-      #FAF7EE;
+    position: relative;
   }
+  .ground { position: absolute; inset: 0; }
+  .canvas > :not(.ground) { position: relative; }
   .header {
     display: flex;
     flex-direction: column;
@@ -158,7 +187,7 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
     gap: 16px;
   }
   h1 {
-    color: #1F2320;
+    color: #2B2F2A;
     font-size: ${fontSize}px;
     font-weight: 700;
     line-height: 1.06;
@@ -167,7 +196,7 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
     max-width: ${isPad ? 2200 : 1120}px;
   }
   p.sub {
-    color: #4E5B52;
+    color: rgba(43, 47, 42, 0.68);
     font-size: ${subSize}px;
     font-weight: 500;
     line-height: 1.24;
@@ -220,6 +249,7 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
 </head>
 <body>
   <div class="canvas">
+    ${brandGround(width, height)}
     <div class="header">
       <h1>${escapeHtml(headline)}</h1>
       <p class="sub">${escapeHtml(subtitle)}</p>

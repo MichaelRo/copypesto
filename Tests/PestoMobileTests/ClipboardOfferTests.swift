@@ -102,6 +102,21 @@ extension MobilePasteboardGlobals {
             #expect(library.state.clipboardOfferCount == board.changeCount)
         }
 
+        @Test("a Files-only clipboard URL does not leave an empty Paste item in the toolbar")
+        func whenOnlyAFileURLIsOnTheClipboard_thenPasteIsHidden() async throws {
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("paste-fixture.pdf")
+            board.items = [["public.file-url": scratch.absoluteString]]
+            #expect(board.hasURLs)
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+
+            #expect(!library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == nil)
+        }
+
         @Test("a foreground change is offered even with automatic capture on open enabled")
         func whenTheClipboardChangesWhileActive_thenAutomaticCaptureDoesNotReadIt() async throws {
             let library = try await MobileTestLibrary()

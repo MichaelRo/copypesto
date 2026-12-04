@@ -143,6 +143,8 @@ enum MobileAccessibilityID {
     static let announcementBanner = "announcement-banner"
     static let announcementPrimaryButton = "announcement-primary"
     static let announcementDismissButton = "announcement-dismiss"
+    static let supportMacDownloadLink = "support-mac-download"
+    static let syncMacDownloadLink = "sync-mac-download"
 
     static func accentChoice(_ id: String) -> String {
         "accent-\(id)"

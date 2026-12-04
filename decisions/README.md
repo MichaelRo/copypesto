@@ -114,6 +114,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0103](0103-the-mark-dot-steps-aside-where-tab-and-tint-show.md) | A marked card's dot steps aside where its tab and tint both show, and always shows under Differentiate Without Color; amends 0095 |
 | [0104](0104-the-keyboard-saves-copies-made-while-it-is-open.md) | The keyboard saves copies made while it is open, with Apple's paste icon or automatically, into the sealed inbox, and shows them until Pesto has them; amends 0061 and 0047 |
 | [0105](0105-selected-text-saves-to-pesto-and-all-is-newest-first.md) | Selected text saves to Pesto from the keyboard, the word search goes, and the keyboard's All is newest first; supersedes 0062's word search and 0066's Insert |
+| [0106](0106-the-iphone-app-is-announced-once-on-the-mac.md) | The iPhone app is announced once on the Mac with a QR code, each app links to the other, and `apps.apple.com` is a host a person opens |
 
 ## Template
 

@@ -184,6 +184,10 @@ struct SettingsView: View {
             dataSection
             Section {
                 FeedbackLinks()
+                Link(destination: CompanionApps.macDownload) {
+                    Label("Pesto for Mac", systemImage: "laptopcomputer")
+                }
+                .accessibilityIdentifier(MobileAccessibilityID.supportMacDownloadLink)
             } header: {
                 SettingsSectionHeader(title: "Support", symbol: "questionmark.circle")
             }

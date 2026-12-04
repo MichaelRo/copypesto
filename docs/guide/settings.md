@@ -209,7 +209,7 @@ Three tiles at the top: how many clips, how much disk they take and the oldest c
 ## About Pesto
 ![The About window: Pesto's version, links and copy of the diagnostics.](../images/about.png)
 
-The version and build, the website, the release notes and the privacy page, *Check for Updates…* and *Show Welcome Screen*. Open it from the
+The version and build, the website, the release notes and the privacy page, *Pesto for iPhone and iPad* (its App Store page), *Check for Updates…* and *Show Welcome Screen*. Open it from the
 menu bar or from the header of the General pane.
 
 Esc closes the Settings window, except while a field, a sheet or the shortcut recorder is using it.

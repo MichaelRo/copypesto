@@ -3,10 +3,10 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// About Pesto: the icon on the brand backdrop, the name, the version, the site's one line, three links and the
-/// copyright. The backdrop sits behind the picture only, never behind text.
+/// About Pesto: the icon on the brand backdrop, the name, the version, the site's one line, three links, the iPhone app
+/// and the copyright. The backdrop sits behind the picture only, never behind text.
 struct AboutView: View {
-    static let windowSize = CGSize(width: 380, height: 548)
+    static let windowSize = CGSize(width: 380, height: 572)
 
     @Environment(\.shelfActions) private var shelfActions: ShelfActionDispatcher
     @Environment(\.pestoAccent) private var accent
@@ -72,6 +72,13 @@ struct AboutView: View {
             }
             .buttonStyle(.bordered)
             .padding(.top, 20)
+
+            Link(destination: CompanionApps.iPhoneAppStore) {
+                Label("Pesto for iPhone and iPad", systemImage: "iphone")
+            }
+            .buttonStyle(.pestoLink)
+            .padding(.top, 10)
+            .accessibilityIdentifier(AccessibilityID.aboutCompanionLink)
 
             if let check = shelfActions.checkForUpdates {
                 Button("Check for Updates\u{2026}", action: check)

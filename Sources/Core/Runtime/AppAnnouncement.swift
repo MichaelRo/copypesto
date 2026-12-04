@@ -19,6 +19,8 @@ public struct AppAnnouncement: Identifiable, Sendable, Equatable {
     public let window: DateInterval?
     public let minimumInstallAge: TimeInterval?
     public let minimumClipCount: Int
+    /// The primary button shows a QR code of `actionURL` beside a button that opens it, for a link meant for a phone.
+    public let showsQRCode: Bool
 
     public init(
         id: String,
@@ -30,7 +32,8 @@ public struct AppAnnouncement: Identifiable, Sendable, Equatable {
         platforms: Set<Platform> = [.macOS, .iOS],
         window: DateInterval? = nil,
         minimumInstallAge: TimeInterval? = nil,
-        minimumClipCount: Int = 0
+        minimumClipCount: Int = 0,
+        showsQRCode: Bool = false
     ) {
         self.id = id
         self.symbol = symbol
@@ -42,10 +45,23 @@ public struct AppAnnouncement: Identifiable, Sendable, Equatable {
         self.window = window
         self.minimumInstallAge = minimumInstallAge
         self.minimumClipCount = minimumClipCount
+        self.showsQRCode = showsQRCode
     }
 
-    /// Compiled-in announcement catalog. Empty by default; add timed entries when shipping an announcement.
-    public static let catalog: [AppAnnouncement] = []
+    /// Compiled-in announcement catalog: timed or gated entries that ship with a release.
+    public static let catalog: [AppAnnouncement] = [iPhoneLaunch]
+
+    /// The iPhone and iPad app, told once to each Mac person with a history worth taking along (ADR 0106).
+    static let iPhoneLaunch = AppAnnouncement(
+        id: "ios-launch",
+        symbol: "iphone",
+        message: String(localized: "Pesto is now on iPhone and iPad."),
+        primaryTitle: String(localized: "Get the App"),
+        actionURL: CompanionApps.iPhoneAppStore,
+        platforms: [.macOS],
+        minimumClipCount: 30,
+        showsQRCode: true
+    )
 }
 
 public enum AnnouncementPolicy {

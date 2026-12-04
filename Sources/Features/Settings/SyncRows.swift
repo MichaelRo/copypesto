@@ -30,6 +30,13 @@ struct SyncRows: View {
                     }
                 }
                 warning
+                Link(destination: CompanionApps.iPhoneAppStore) {
+                    Label("Pesto for iPhone and iPad syncs through the same folder", systemImage: "iphone")
+                }
+                .buttonStyle(.pestoLink)
+                .font(.caption)
+                .padding(.leading, 24)
+                .accessibilityIdentifier(AccessibilityID.syncCompanionLink)
                 if controller.isEnabled { statusLine }
             }
             if controller.isEnabled { details }

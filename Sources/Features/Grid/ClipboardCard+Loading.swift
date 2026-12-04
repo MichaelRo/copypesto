@@ -112,15 +112,21 @@ extension ClipboardCard {
         // The fetch ends in a save and a rebuild of the history index; it starts when the shelf is still, not
         // mid-scroll.
         await ActivityGate.shared.waitUntilQuiet()
-        guard !Task.isCancelled, allowsLinkPreview(for: url) else { return }
+        guard !Task.isCancelled, mayFetchPreview(), allowsLinkPreview(for: url) else { return }
         let fetching = PerfSignposts.shelf.begin("linkFetch")
-        let fetchResult = try? await URLMetadataFetcher.shared.fetch(url: url)
+        let fetchResult: Result<URLPreviewResult, any Error>
+        do {
+            fetchResult = try await .success(URLMetadataFetcher.shared.fetch(url: url, mayContinue: mayFetchPreview))
+        } catch {
+            fetchResult = .failure(error)
+        }
         fetching.end()
+        guard !Task.isCancelled, mayFetchPreview() else { return }
+        if case let .failure(error) = fetchResult, error is CancellationError { return }
         let saving = PerfSignposts.shelf.begin("metadataSave")
         derive { $0.linkPreviewFetched = true }
         saving.end()
-        guard let result = fetchResult else { return }
-        guard !Task.isCancelled else { return }
+        guard case let .success(result) = fetchResult else { return }
         await applyFetchedPreview(result, stored: stored, itemID: itemID)
     }
 
@@ -146,6 +152,7 @@ extension ClipboardCard {
         {
             explicit = await OnDeviceImageScreener().isSensitive(imageData: data)
         }
+        guard !Task.isCancelled, mayFetchPreview() else { return }
         derive(flagsContent: explicit) {
             storeFetched(result, storedImage: stored, itemID: itemID)
             if explicit { $0.isNSFW = true }

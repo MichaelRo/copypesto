@@ -74,9 +74,12 @@ public final class URLMetadataFetcher {
         self.loader = loader
     }
 
-    public func fetch(url: URL) async throws -> URLPreviewResult {
+    public func fetch(url: URL, mayContinue: @escaping @MainActor @Sendable () -> Bool = { true }) async throws
+        -> URLPreviewResult
+    {
         // This is the one place that goes to the network, so it checks the person's switch itself.
         guard isEnabled() else { throw URLError(.dataNotAllowed) }
+        guard mayContinue(), !Task.isCancelled else { throw CancellationError() }
         guard let unwrapped = LinkPreviewEligibility.fetchTarget(for: url) else { throw URLError(.unsupportedURL) }
 
         if let synth = SearchEnginePreviewSynthesizer.synthesize(unwrapped) {
@@ -91,38 +94,44 @@ public final class URLMetadataFetcher {
             return result
         }
 
-        if let cached = cache[url] ?? cache[unwrapped] { return cached }
-
-        if let entry = linkPreviewCache?.entry(for: unwrapped) {
-            if entry.isNegative {
-                let empty = URLPreviewResult(title: nil, ogImageData: nil, faviconData: nil, siteName: nil)
-                remember(empty, for: url)
-                return empty
-            }
-            let result = URLPreviewResult(
-                title: entry.title,
-                ogImageData: entry.ogImageData,
-                faviconData: entry.faviconData,
-                siteName: entry.siteName
-            )
-            remember(result, for: url)
-            if unwrapped != url { remember(result, for: unwrapped) }
-            return result
-        }
+        if let cached = cachedPreview(for: url, unwrapped: unwrapped) { return cached }
 
         // The same link asked for twice at once (a card scrolled off and back) is one request.
-        if let pending = inFlight[url] ?? inFlight[unwrapped] { return try await pending.value }
-        let task = Task { try await fetchLimited(url: unwrapped, originalURL: url) }
+        if let pending = inFlight[url] ?? inFlight[unwrapped] {
+            let result = try await pending.value
+            guard mayContinue(), !Task.isCancelled else { throw CancellationError() }
+            return result
+        }
+        let task = Task { try await fetchLimited(url: unwrapped, originalURL: url, mayContinue: mayContinue) }
         inFlight[url] = task
         if unwrapped != url { inFlight[unwrapped] = task }
         defer {
             inFlight[url] = nil
             if unwrapped != url { inFlight[unwrapped] = nil }
         }
-        return try await task.value
+        let result = try await task.value
+        guard mayContinue(), !Task.isCancelled else { throw CancellationError() }
+        return result
     }
 
-    private func fetchDirectGIFOrPage(at url: URL) async throws -> URLPreviewResult {
+    private func cachedPreview(for url: URL, unwrapped: URL) -> URLPreviewResult? {
+        if let cached = cache[url] ?? cache[unwrapped] { return cached }
+        guard let entry = linkPreviewCache?.entry(for: unwrapped) else { return nil }
+        if entry.isNegative {
+            let empty = URLPreviewResult(title: nil, ogImageData: nil, faviconData: nil, siteName: nil)
+            remember(empty, for: url)
+            return empty
+        }
+        let result = URLPreviewResult(
+            title: entry.title, ogImageData: entry.ogImageData, faviconData: entry.faviconData, siteName: entry.siteName
+        )
+        remember(result, for: url)
+        if unwrapped != url { remember(result, for: unwrapped) }
+        return result
+    }
+
+    private func fetchDirectGIFOrPage(at url: URL, authorize: @Sendable (URL) async -> Bool) async throws
+    -> URLPreviewResult {
         guard let data = await Self.downloadPicture(
             from: url, accept: "image/gif,image/webp,image/*;q=0.8,text/html;q=0.7", session: session
         ) else { throw URLError(.cannotDecodeContentData) }
@@ -139,9 +148,7 @@ public final class URLMetadataFetcher {
         {
             throw URLError(.cannotDecodeContentData)
         }
-        let page = await Self.scrapePageHead(
-            html, pageURL: url, session: session, authorize: authorizeSecondaryRequest
-        )
+        let page = await Self.scrapePageHead(html, pageURL: url, session: session, authorize: authorize)
         guard page.title != nil || page.ogImageData != nil else { throw URLError(.cannotDecodeContentData) }
         return URLPreviewResult(title: page.title, ogImageData: page.ogImageData, faviconData: nil, siteName: url.host)
     }
@@ -176,25 +183,33 @@ public final class URLMetadataFetcher {
         if unwrapped != originalURL { linkPreviewCache?.store(entry, for: originalURL) }
     }
 
-    private func fetchLimited(url: URL, originalURL: URL) async throws -> URLPreviewResult {
+    private func fetchLimited(
+        url: URL, originalURL: URL, mayContinue: @escaping @MainActor @Sendable () -> Bool
+    ) async throws
+    -> URLPreviewResult {
         guard await acquireSlot() else { throw CancellationError() }
         defer { releaseSlot() }
 
         try await throttleHostIfNeeded(url.host?.lowercased() ?? "")
 
-        guard isEnabled() else { throw URLError(.dataNotAllowed) }
+        guard isEnabled(), mayContinue(), !Task.isCancelled else { throw CancellationError() }
+        let authorize: @Sendable (URL) async -> Bool = {
+            await self.authorizeSecondaryRequest($0, mayContinue: mayContinue)
+        }
 
         do {
             let result = if Self.isDirectGIFLink(url) {
-                try await fetchDirectGIFOrPage(at: url)
+                try await fetchDirectGIFOrPage(at: url, authorize: authorize)
             } else if let loader {
-                try await addingPageGIF(to: loader(url), for: url)
+                try await addingPageGIF(to: loader(url), for: url, authorize: authorize)
             } else {
-                try await Self.loadFromNetwork(url: url, authorize: authorizeSecondaryRequest)
+                try await Self.loadFromNetwork(url: url, authorize: authorize)
             }
+            guard isEnabled(), mayContinue(), !Task.isCancelled else { throw CancellationError() }
             cachePreview(result, originalURL: originalURL, unwrapped: url, isNegative: false)
             return result
         } catch {
+            guard isEnabled(), mayContinue(), !Task.isCancelled else { throw CancellationError() }
             let negative = URLPreviewResult(title: nil, ogImageData: nil, faviconData: nil, siteName: nil)
             cachePreview(negative, originalURL: originalURL, unwrapped: url, isNegative: true)
             throw error
@@ -236,9 +251,12 @@ public final class URLMetadataFetcher {
 
     /// A page named for a GIF (a Tenor or Giphy link) has one as its picture, which LinkPresentation hands over as a
     /// still. Only such a page is read once more, for the address of that picture; any other link costs nothing extra.
-    private func addingPageGIF(to result: URLPreviewResult, for url: URL) async -> URLPreviewResult {
+    private func addingPageGIF(
+        to result: URLPreviewResult, for url: URL, authorize: @Sendable (URL) async -> Bool
+    ) async
+    -> URLPreviewResult {
         guard result.ogImageData?.isGIF != true, Self.pageNamesAGIF(url) else { return result }
-        let scraped = await Self.scrapePageHead(from: url, session: session, authorize: authorizeSecondaryRequest)
+        let scraped = await Self.scrapePageHead(from: url, session: session, authorize: authorize)
         guard let gif = scraped.ogImageData, gif.isGIF else { return result }
         return URLPreviewResult(
             title: result.title ?? scraped.title, ogImageData: gif, faviconData: result.faviconData,
@@ -427,56 +445,13 @@ extension URLMetadataFetcher {
     nonisolated static func scrapeOGImage(from url: URL, session: URLSession = .shared) async -> Data? {
         await scrapePageHead(from: url, session: session).ogImageData
     }
-
-    /// Decides how raw og:image bytes should be persisted: an animated picture stays animated (as a GIF), anything else
-    /// is re-encoded by `thumbnail()`.
-    /// Pure function — exposed for unit testing.
-    nonisolated static func processOGImageData(_ raw: Data) -> Data? {
-        // Scaled and frame-capped, so a card never has to decode a huge animation. A GIF already smaller than its
-        // copy is kept as it came; a WebP or PNG animation (what GIPHY sends) is always turned into a GIF.
-        if let small = ImageDownsampler.animatedGIF(from: raw, maxPixel: 600, maxFrames: 60),
-           !raw.isGIF || small.count <= raw.count
-        {
-            return small
-        }
-        if raw.isGIF, raw.count <= maxAnimatedGIFBytes { return raw }
-        return URLMetadataFetcher.thumbnail(from: raw, maxBytes: 49_152)
-    }
-
-    /// Scales the image down with ImageIO (thread-safe) and compresses as JPEG. Returns nil
-    /// if the image can't be decoded or compressed below `maxBytes` at minimum quality.
-    nonisolated static func thumbnail(from data: Data, maxBytes: Int) -> Data? {
-        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
-
-        let thumbOptions = [
-            kCGImageSourceThumbnailMaxPixelSize: 600,
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true
-        ] as CFDictionary
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions) else { return nil }
-
-        for quality in [0.75, 0.55, 0.35] as [Double] {
-            let dest = NSMutableData()
-            guard let sink = CGImageDestinationCreateWithData(
-                dest as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil
-            ) else { continue }
-            CGImageDestinationAddImage(
-                sink, cgImage,
-                [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
-            )
-            guard CGImageDestinationFinalize(sink) else { continue }
-            if dest.length <= maxBytes { return dest as Data }
-        }
-        return nil
-    }
 }
 
 extension URLMetadataFetcher {
-    private func authorizeSecondaryRequest(_ url: URL) async -> Bool {
-        guard isEnabled(), !Task.isCancelled else { return false }
+    private func authorizeSecondaryRequest(_ url: URL, mayContinue: @MainActor () -> Bool) async -> Bool {
+        guard isEnabled(), mayContinue(), !Task.isCancelled else { return false }
         do { try await throttleHostIfNeeded(url.host?.lowercased() ?? "") } catch { return false }
-        return isEnabled() && !Task.isCancelled
+        return isEnabled() && mayContinue() && !Task.isCancelled
     }
 
     private struct RemotePictureRequest {

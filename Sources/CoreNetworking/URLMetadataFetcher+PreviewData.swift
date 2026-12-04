@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import ImageIO
+import PestoCore
+import UniformTypeIdentifiers
 
 public extension URLMetadataFetcher {
     /// Decodes common HTML entities found in scraped tags and attributes.
@@ -69,6 +72,49 @@ public extension URLMetadataFetcher {
                     return candidate
                 }
             }
+        }
+        return nil
+    }
+
+    /// Decides how raw og:image bytes should be persisted: an animated picture stays animated (as a GIF), anything else
+    /// is re-encoded by `thumbnail()`.
+    /// Pure function — exposed for unit testing.
+    nonisolated static func processOGImageData(_ raw: Data) -> Data? {
+        // Scaled and frame-capped, so a card never has to decode a huge animation. A GIF already smaller than its
+        // copy is kept as it came; a WebP or PNG animation (what GIPHY sends) is always turned into a GIF.
+        if let small = ImageDownsampler.animatedGIF(from: raw, maxPixel: 600, maxFrames: 60),
+           !raw.isGIF || small.count <= raw.count
+        {
+            return small
+        }
+        if raw.isGIF, raw.count <= maxAnimatedGIFBytes { return raw }
+        return URLMetadataFetcher.thumbnail(from: raw, maxBytes: 49_152)
+    }
+
+    /// Scales the image down with ImageIO (thread-safe) and compresses as JPEG. Returns nil
+    /// if the image can't be decoded or compressed below `maxBytes` at minimum quality.
+    nonisolated static func thumbnail(from data: Data, maxBytes: Int) -> Data? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+
+        let thumbOptions = [
+            kCGImageSourceThumbnailMaxPixelSize: 600,
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true
+        ] as CFDictionary
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions) else { return nil }
+
+        for quality in [0.75, 0.55, 0.35] as [Double] {
+            let dest = NSMutableData()
+            guard let sink = CGImageDestinationCreateWithData(
+                dest as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil
+            ) else { continue }
+            CGImageDestinationAddImage(
+                sink, cgImage,
+                [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+            )
+            guard CGImageDestinationFinalize(sink) else { continue }
+            if dest.length <= maxBytes { return dest as Data }
         }
         return nil
     }

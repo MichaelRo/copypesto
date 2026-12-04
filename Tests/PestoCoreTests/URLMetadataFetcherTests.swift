@@ -325,6 +325,25 @@ struct DirectGIFLinkTests {
         #expect(StubURLProtocol.requests.withLock { $0 } == 1)
     }
 
+    @MainActor
+    @Test("locking while the landing page loads skips its image and leaves the preview eligible after unlock")
+    func whenTheHistoryLocksAfterReadingThePage_thenItsImageIsNotRequested() async throws {
+        let address = try #require(URL(string: "https://example.com/cat.gif/view"))
+        let html = """
+        <html><head><title>Kitten gallery</title>
+        <meta property="og:image" content="https://media.example.com/cat.gif"></head></html>
+        """
+        StubURLProtocol.response = .init(headers: ["Content-Type": "text/html"], body: Data(html.utf8))
+        StubURLProtocol.requests.withLock { $0 = 0 }
+        let fetcher = URLMetadataFetcher(isEnabled: { true }, linkPreviewCache: nil, session: session)
+        await #expect(throws: CancellationError.self) {
+            try await fetcher.fetch(url: address, mayContinue: { StubURLProtocol.requests.withLock { $0 == 0 } })
+        }
+        #expect(StubURLProtocol.requests.withLock { $0 } == 1)
+        #expect(try await fetcher.fetch(url: address).title == "Kitten gallery")
+        #expect(StubURLProtocol.requests.withLock { $0 } == 3)
+    }
+
     @Test("extractTitle finds og:title or html title tag")
     func whenHTMLWithTitle_thenExtracted() {
         let ogHTML = "<html><head><meta property=\"og:title\" content=\"My Article\"></head></html>"

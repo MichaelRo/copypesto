@@ -308,6 +308,23 @@ struct DirectGIFLinkTests {
         #expect(StubURLProtocol.requests.withLock { $0 } == 1)
     }
 
+    @MainActor
+    @Test("switching link previews off after a GIF landing page skips the image request")
+    func whenPreviewsTurnOffAfterReadingThePage_thenItsImageIsNotRequested() async throws {
+        let address = try #require(URL(string: "https://example.com/cat.gif/view"))
+        let html = """
+        <html><head><title>Kitten gallery</title>
+        <meta property="og:image" content="https://media.example.com/cat.gif"></head></html>
+        """
+        StubURLProtocol.response = .init(headers: ["Content-Type": "text/html"], body: Data(html.utf8))
+        StubURLProtocol.requests.withLock { $0 = 0 }
+        let fetcher = URLMetadataFetcher(
+            isEnabled: { StubURLProtocol.requests.withLock { $0 == 0 } }, linkPreviewCache: nil, session: session
+        )
+        _ = try? await fetcher.fetch(url: address)
+        #expect(StubURLProtocol.requests.withLock { $0 } == 1)
+    }
+
     @Test("extractTitle finds og:title or html title tag")
     func whenHTMLWithTitle_thenExtracted() {
         let ogHTML = "<html><head><meta property=\"og:title\" content=\"My Article\"></head></html>"

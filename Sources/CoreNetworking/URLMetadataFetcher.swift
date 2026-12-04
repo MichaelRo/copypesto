@@ -48,26 +48,24 @@ public final class URLMetadataFetcher {
     private var cache: [URL: URLPreviewResult] = [:]
     private var cacheOrder: [URL] = []
     private var inFlight: [URL: Task<URLPreviewResult, any Error>] = [:]
-    private var remoteInFlight: [URL: Task<Data?, Never>] = [:]
+    private var remoteInFlight: [URL: RemotePictureRequest] = [:]
     private var remoteOutcomes: [URL: (data: Data?, until: ContinuousClock.Instant)] = [:]
     private var remoteExpiryTask: Task<Void, Never>?
     private var lastHostFetchTime: [String: ContinuousClock.Instant] = [:]
     private var running = 0
-    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var waiting: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
     private let isEnabled: @MainActor () -> Bool
     private let linkPreviewCache: LinkPreviewCache?
     private let session: URLSession
     private let hostInterval: Duration
-    private let loader: @Sendable (URL) async throws -> URLPreviewResult
+    private let loader: (@Sendable (URL) async throws -> URLPreviewResult)?
 
     public init(
         isEnabled: @escaping @MainActor () -> Bool = { LinkPreviewPolicy.isEnabled() },
         linkPreviewCache: LinkPreviewCache? = LinkPreviewCache.shared,
         session: URLSession = .shared,
         hostInterval: Duration = .seconds(1),
-        loader: @escaping @Sendable (URL) async throws -> URLPreviewResult = {
-            try await URLMetadataFetcher.loadFromNetwork(url: $0)
-        }
+        loader: (@Sendable (URL) async throws -> URLPreviewResult)? = nil
     ) {
         self.isEnabled = isEnabled
         self.linkPreviewCache = linkPreviewCache
@@ -141,7 +139,9 @@ public final class URLMetadataFetcher {
         {
             throw URLError(.cannotDecodeContentData)
         }
-        let page = await Self.scrapePageHead(html, pageURL: url, session: session)
+        let page = await Self.scrapePageHead(
+            html, pageURL: url, session: session, authorize: authorizeSecondaryRequest
+        )
         guard page.title != nil || page.ogImageData != nil else { throw URLError(.cannotDecodeContentData) }
         return URLPreviewResult(title: page.title, ogImageData: page.ogImageData, faviconData: nil, siteName: url.host)
     }
@@ -177,7 +177,7 @@ public final class URLMetadataFetcher {
     }
 
     private func fetchLimited(url: URL, originalURL: URL) async throws -> URLPreviewResult {
-        await acquireSlot()
+        guard await acquireSlot() else { throw CancellationError() }
         defer { releaseSlot() }
 
         try await throttleHostIfNeeded(url.host?.lowercased() ?? "")
@@ -187,8 +187,10 @@ public final class URLMetadataFetcher {
         do {
             let result = if Self.isDirectGIFLink(url) {
                 try await fetchDirectGIFOrPage(at: url)
-            } else {
+            } else if let loader {
                 try await addingPageGIF(to: loader(url), for: url)
+            } else {
+                try await Self.loadFromNetwork(url: url, authorize: authorizeSecondaryRequest)
             }
             cachePreview(result, originalURL: originalURL, unwrapped: url, isNegative: false)
             return result
@@ -207,19 +209,28 @@ public final class URLMetadataFetcher {
         }
     }
 
-    private func acquireSlot() async {
+    private func acquireSlot() async -> Bool {
+        guard !Task.isCancelled else { return false }
         if running < Self.maxConcurrentFetches {
             running += 1
-            return
+            return true
         }
-        await withCheckedContinuation { waiting.append($0) }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting.append((id, $0)) }
+        } onCancel: {
+            Task { @MainActor in
+                guard let index = self.waiting.firstIndex(where: { $0.id == id }) else { return }
+                self.waiting.remove(at: index).continuation.resume(returning: false)
+            }
+        }
     }
 
     private func releaseSlot() {
         if waiting.isEmpty {
             running -= 1
         } else {
-            waiting.removeFirst().resume()
+            waiting.removeFirst().continuation.resume(returning: true)
         }
     }
 
@@ -227,7 +238,7 @@ public final class URLMetadataFetcher {
     /// still. Only such a page is read once more, for the address of that picture; any other link costs nothing extra.
     private func addingPageGIF(to result: URLPreviewResult, for url: URL) async -> URLPreviewResult {
         guard result.ogImageData?.isGIF != true, Self.pageNamesAGIF(url) else { return result }
-        let scraped = await Self.scrapePageHead(from: url, session: session)
+        let scraped = await Self.scrapePageHead(from: url, session: session, authorize: authorizeSecondaryRequest)
         guard let gif = scraped.ogImageData, gif.isGIF else { return result }
         return URLPreviewResult(
             title: result.title ?? scraped.title, ogImageData: gif, faviconData: result.faviconData,
@@ -283,7 +294,10 @@ public final class URLMetadataFetcher {
 
     /// nonisolated so LPLinkMetadata (non-Sendable in macOS 15 SDK) never crosses an
     /// isolation boundary — it is created and consumed entirely within this function.
-    public nonisolated static func loadFromNetwork(url: URL) async throws -> URLPreviewResult {
+    private nonisolated static func loadFromNetwork(
+        url: URL, authorize: @Sendable (URL) async -> Bool
+    ) async throws
+    -> URLPreviewResult {
         let host = url.host?.lowercased() ?? ""
         let isExplicitHost = NSFWURLDetector.isBlocklisted(host: host) || NSFWURLDetector.hostContainsExplicitStem(host)
 
@@ -330,9 +344,10 @@ public final class URLMetadataFetcher {
         }
 
         var finalOGImageData = ogImageData
-        if finalOGImageData == nil || title == nil {
-            let scraped = await scrapePageHead(from: url)
-            if finalOGImageData == nil {
+        let needsAnimation = pageNamesAGIF(url) && finalOGImageData?.isGIF != true
+        if finalOGImageData == nil || title == nil || needsAnimation {
+            let scraped = await scrapePageHead(from: url, session: .shared, authorize: authorize)
+            if finalOGImageData == nil || (needsAnimation && scraped.ogImageData?.isGIF == true) {
                 finalOGImageData = scraped.ogImageData
             }
             if title == nil {
@@ -351,83 +366,22 @@ public final class URLMetadataFetcher {
             siteName: siteName ?? url.host
         )
     }
+}
 
-    /// Decodes common HTML entities found in scraped tags and attributes.
-    public nonisolated static func decodeHTMLEntities(_ string: String) -> String {
-        string
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&apos;", with: "'")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&amp;", with: "&")
-    }
-
-    /// Extracts an image URL from HTML `<meta>` tags (og:image, og:image:secure_url, twitter:image).
-    /// Pure function — exposed for unit testing.
-    public nonisolated static func extractOGImageURL(from html: String) -> URL? {
-        let patterns = [
-            #"<meta\s+[^>]*property=["']og:image(?::secure_url)?["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*property=["']og:image(?::secure_url)?["']"#,
-            #"<meta\s+[^>]*name=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*name=["']twitter:image(?::src)?["']"#
-        ]
-        for pattern in patterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
-            let range = NSRange(html.startIndex..., in: html)
-            if let match = regex.firstMatch(in: html, range: range),
-               let matchRange = Range(match.range(at: 1), in: html)
-            {
-                let raw = String(html[matchRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                let urlString = decodeHTMLEntities(raw)
-                if let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                    return url
-                }
-            }
-        }
-        return nil
-    }
-
-    public struct ScrapedPageHead: Sendable {
-        public let title: String?
-        public let ogImageData: Data?
-
-        public init(title: String?, ogImageData: Data?) {
-            self.title = title
-            self.ogImageData = ogImageData
-        }
-    }
-
-    public nonisolated static func extractTitle(from html: String) -> String? {
-        let patterns = [
-            #"<meta\s+[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*property=["']og:title["']"#,
-            #"<title\b[^>]*>(.*?)</title>"#
-        ]
-        for pattern in patterns {
-            guard let regex = try? NSRegularExpression(
-                pattern: pattern,
-                options: [.caseInsensitive, .dotMatchesLineSeparators]
-            ) else { continue }
-            let range = NSRange(html.startIndex..., in: html)
-            if let match = regex.firstMatch(in: html, range: range),
-               let matchRange = Range(match.range(at: 1), in: html)
-            {
-                let raw = String(html[matchRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                let candidate = decodeHTMLEntities(raw)
-                if !candidate.isEmpty {
-                    return candidate
-                }
-            }
-        }
-        return nil
-    }
-
-    public nonisolated static func scrapePageHead(
+extension URLMetadataFetcher {
+    nonisolated static func scrapePageHead(
         from url: URL,
         session: URLSession = .shared
     ) async
     -> ScrapedPageHead {
+        await scrapePageHead(from: url, session: session, authorize: { _ in !Task.isCancelled })
+    }
+
+    private nonisolated static func scrapePageHead(
+        from url: URL, session: URLSession, authorize: @Sendable (URL) async -> Bool
+    ) async
+    -> ScrapedPageHead {
+        guard await authorize(url) else { return ScrapedPageHead(title: nil, ogImageData: nil) }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
@@ -441,10 +395,12 @@ public final class URLMetadataFetcher {
             return ScrapedPageHead(title: nil, ogImageData: nil)
         }
 
-        return await scrapePageHead(html, pageURL: url, session: session)
+        return await scrapePageHead(html, pageURL: url, session: session, authorize: authorize)
     }
 
-    private nonisolated static func scrapePageHead(_ html: String, pageURL: URL, session: URLSession) async
+    private nonisolated static func scrapePageHead(
+        _ html: String, pageURL: URL, session: URLSession, authorize: @Sendable (URL) async -> Bool
+    ) async
     -> ScrapedPageHead {
         let title = extractTitle(from: html)
         guard let imageURL = extractOGImageURL(from: html), imageURL != pageURL else {
@@ -452,7 +408,7 @@ public final class URLMetadataFetcher {
         }
 
         // The address came out of a page we do not control: it is vetted like the page's own (R-03, S-19).
-        guard LinkPreviewEligibility.isEligible(imageURL) else {
+        guard LinkPreviewEligibility.isEligible(imageURL), await authorize(imageURL) else {
             return ScrapedPageHead(title: title, ogImageData: nil)
         }
         var imgRequest = URLRequest(url: imageURL, timeoutInterval: 10)
@@ -466,9 +422,7 @@ public final class URLMetadataFetcher {
         }
         return ScrapedPageHead(title: title, ogImageData: processOGImageData(imgData))
     }
-}
 
-public extension URLMetadataFetcher {
     /// Fetches the head of the page HTML at `url` and attempts to scrape the OpenGraph / Twitter preview image.
     nonisolated static func scrapeOGImage(from url: URL, session: URLSession = .shared) async -> Data? {
         await scrapePageHead(from: url, session: session).ogImageData
@@ -519,14 +473,26 @@ public extension URLMetadataFetcher {
 }
 
 extension URLMetadataFetcher {
+    private func authorizeSecondaryRequest(_ url: URL) async -> Bool {
+        guard isEnabled(), !Task.isCancelled else { return false }
+        do { try await throttleHostIfNeeded(url.host?.lowercased() ?? "") } catch { return false }
+        return isEnabled() && !Task.isCancelled
+    }
+
+    private struct RemotePictureRequest {
+        let id: UUID
+        let task: Task<Void, Never>
+        var waiters: [UUID: CheckedContinuation<Data?, Never>]
+    }
+
     func fetchRemotePicture(
         from address: URL, mayFetch: @escaping @Sendable () async -> Bool,
         download: @escaping @Sendable (URL) async -> Data?
     ) async
     -> Data? {
-        guard LinkPreviewEligibility.isEligible(address),
-              var parts = URLComponents(url: address, resolvingAgainstBaseURL: false),
-              await mayFetch(), !Task.isCancelled else { return nil }
+        guard !Task.isCancelled, var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
         parts.scheme = parts.scheme?.lowercased()
         parts.host = parts.host?.lowercased()
         parts.fragment = nil
@@ -535,33 +501,53 @@ extension URLMetadataFetcher {
         remoteOutcomes = remoteOutcomes.filter { $0.value.until > .now }
         if let recent = remoteOutcomes[url] { return recent.data }
 
-        let task: Task<Data?, Never>
-        if let pending = remoteInFlight[url] {
-            task = pending
-        } else {
-            guard remoteInFlight.count < 12 else { return nil }
-            task = Task {
-                defer { remoteInFlight[url] = nil }
-                return await fetchRemotePictureLimited(from: url, mayFetch: mayFetch, download: download)
+        let waiter = UUID()
+        let result: Data? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if remoteInFlight[url] != nil {
+                    remoteInFlight[url]?.waiters[waiter] = continuation
+                    return
+                }
+                guard remoteInFlight.count < 12 else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                let task = Task {
+                    let data = await fetchRemotePictureLimited(from: url, mayFetch: mayFetch, download: download)
+                    guard remoteInFlight[url]?.id == waiter,
+                          let request = remoteInFlight.removeValue(forKey: url) else { return }
+                    for listener in request.waiters.values {
+                        listener.resume(returning: data)
+                    }
+                }
+                remoteInFlight[url] = RemotePictureRequest(id: waiter, task: task, waiters: [waiter: continuation])
             }
-            remoteInFlight[url] = task
+        } onCancel: {
+            Task { @MainActor in self.cancelRemoteWaiter(waiter, for: url) }
         }
-        let result = await task.value
         guard await mayFetch(), !Task.isCancelled else { return nil }
         return result
+    }
+
+    private func cancelRemoteWaiter(_ id: UUID, for url: URL) {
+        guard let listener = remoteInFlight[url]?.waiters.removeValue(forKey: id) else { return }
+        if remoteInFlight[url]?.waiters.isEmpty == true {
+            remoteInFlight.removeValue(forKey: url)?.task.cancel()
+        }
+        listener.resume(returning: nil)
     }
 
     private func fetchRemotePictureLimited(
         from url: URL, mayFetch: @Sendable () async -> Bool, download: @Sendable (URL) async -> Data?
     ) async
     -> Data? {
-        await acquireSlot()
+        guard await acquireSlot() else { return nil }
         defer { releaseSlot() }
-        guard await mayFetch() else { return nil }
+        guard await mayFetch(), !Task.isCancelled else { return nil }
         do { try await throttleHostIfNeeded(url.host ?? "") } catch { return nil }
-        guard await mayFetch() else { return nil }
+        guard await mayFetch(), !Task.isCancelled else { return nil }
         let data = await download(url)
-        guard await mayFetch() else { return nil }
+        guard await mayFetch(), !Task.isCancelled else { return nil }
         // Keep only recent outcomes in memory. The history still owns the saved image bytes.
         remoteOutcomes[url] = (data, .now + .seconds(30))
         while remoteOutcomes.count > 12

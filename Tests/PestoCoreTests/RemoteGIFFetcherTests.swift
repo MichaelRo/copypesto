@@ -134,4 +134,53 @@ struct RemoteGIFFetcherTests {
         #expect(await waiting == nil)
         #expect(await downloads.value == 1)
     }
+
+    @MainActor
+    @Test("canceling the only copy waiting for a host skips the request")
+    func whenTheLastCopyIsCanceled_thenItsQueuedDownloadNeverStarts() async throws {
+        let downloads = Counter()
+        let checks = Counter()
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .milliseconds(500))
+        let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
+            await checks.bump()
+            return false
+        }, isEnabled: { true }, requestBudget: budget, download: { _ in await downloads.download() })
+        let warm = try #require(URL(string: "https://cancel.example.com/warm.gif"))
+        let next = try #require(URL(string: "https://cancel.example.com/next.gif"))
+        #expect(await fetch(warm) != nil)
+        let before = await checks.value
+        let waiting = Task { await fetch(next) }
+        for _ in 0..<150 where await checks.value < before + 2 {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        waiting.cancel()
+        #expect(await waiting.value == nil)
+        try await Task.sleep(for: .milliseconds(550))
+        #expect(await downloads.value == 1)
+    }
+
+    @MainActor
+    @Test("canceling one copy leaves a shared download available to the other copy")
+    func whenOneOfTwoCopiesIsCanceled_thenTheOtherReceivesTheDownload() async throws {
+        let downloads = Counter()
+        let checks = Counter()
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .milliseconds(500))
+        let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
+            await checks.bump()
+            return false
+        }, isEnabled: { true }, requestBudget: budget, download: { _ in await downloads.download() })
+        let warm = try #require(URL(string: "https://share.example.com/warm.gif"))
+        let next = try #require(URL(string: "https://share.example.com/next.gif"))
+        #expect(await fetch(warm) != nil)
+        let before = await checks.value
+        let first = Task { await fetch(next) }
+        let second = Task { await fetch(next) }
+        for _ in 0..<150 where await checks.value < before + 3 {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        first.cancel()
+        #expect(await first.value == nil)
+        #expect(await second.value != nil)
+        #expect(await downloads.value == 2)
+    }
 }

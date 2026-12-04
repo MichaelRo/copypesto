@@ -14,15 +14,17 @@ public enum RemoteGIFFetcher {
         -> @Sendable (URL) async -> Data?
     {
         { address in
+            let mayFetch: @Sendable () async -> Bool = {
+                let locked = await isHistoryLocked()
+                return LinkPreviewPolicy.mayFetchGIF(isEnabled: isEnabled(), isEligible: true, isHistoryLocked: locked)
+            }
+            guard LinkPreviewEligibility.isEligible(address), await mayFetch(), !Task.isCancelled else { return nil }
             let budget: URLMetadataFetcher = if let requestBudget {
                 requestBudget
             } else {
                 await URLMetadataFetcher.shared
             }
-            return await budget.fetchRemotePicture(from: address, mayFetch: {
-                let locked = await isHistoryLocked()
-                return LinkPreviewPolicy.mayFetchGIF(isEnabled: isEnabled(), isEligible: true, isHistoryLocked: locked)
-            }, download: download)
+            return await budget.fetchRemotePicture(from: address, mayFetch: mayFetch, download: download)
         }
     }
 }

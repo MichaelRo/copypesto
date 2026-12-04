@@ -11,13 +11,15 @@ enum ClipboardOffer: Equatable {
     case addNow
 
     /// A copy from another device (Universal Clipboard, or Xcode's device pasteboard) is left alone unless the person
-    /// keeps those, as on the Mac (`Setting.keepsRemoteCopies`); its types say so without reading it.
+    /// keeps those, as on the Mac (`Setting.keepsRemoteCopies`); its types say so without reading it. A copy an app
+    /// marks private (a password manager's concealed marker) is never offered: the capture path would drop it anyway.
     static func decide(
         changeCount: Int, lastSeen: Int, hasContent: Bool, addsAutomatically: Bool,
-        isFromAnotherDevice: Bool = false, keepsRemoteCopies: Bool = true
+        isFromAnotherDevice: Bool = false, keepsRemoteCopies: Bool = true, isConcealed: Bool = false
     )
     -> ClipboardOffer {
-        guard changeCount != lastSeen, hasContent, keepsRemoteCopies || !isFromAnotherDevice else { return .nothing }
+        guard changeCount != lastSeen, hasContent, !isConcealed,
+              keepsRemoteCopies || !isFromAnotherDevice else { return .nothing }
         return addsAutomatically ? .addNow : .offer
     }
 }

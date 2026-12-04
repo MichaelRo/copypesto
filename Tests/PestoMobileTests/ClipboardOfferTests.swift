@@ -116,6 +116,26 @@ extension MobilePasteboardGlobals {
                 .contains { $0.displayPreviewText == "added on open" && $0.captureMethod == .paste })
         }
 
+        @Test("a copy an app marks private (a password manager's) is never offered, whatever the setting")
+        func whenTheCopyIsConcealed_thenNothingIsOffered() async throws {
+            for adds in [false, true] {
+                #expect(ClipboardOffer.decide(
+                    changeCount: 5, lastSeen: 4, hasContent: true, addsAutomatically: adds, isConcealed: true
+                ) == .nothing)
+            }
+
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            board.setItems([[
+                "public.utf8-plain-text": "hunter2", "org.nspasteboard.ConcealedType": Data()
+            ]])
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+
+            #expect(library.state.clipboardOfferCount == nil)
+        }
+
         @Test("a copy from another device is offered or added only when the person keeps those, and is marked remote")
         func whenTheCopyCameFromAnotherDevice_thenTheSettingDecides() async throws {
             #expect(ClipboardOffer.decide(

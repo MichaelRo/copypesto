@@ -28,14 +28,16 @@ extension MobileAppState {
         if !hasContent || clipboardOfferCount != count {
             clipboardOfferCount = nil
         }
-        let isRemote = KeyboardCapture.isFromAnotherDevice(types: pasteboard.types)
+        let types = pasteboard.types
+        let isRemote = KeyboardCapture.isFromAnotherDevice(types: types)
         let decision = ClipboardOffer.decide(
             changeCount: count,
             lastSeen: lastSeen,
             hasContent: hasContent,
             addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen),
             isFromAnotherDevice: isRemote,
-            keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies)
+            keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies),
+            isConcealed: types.contains(where: ExclusionRules.concealedTypeMarkers.contains)
         )
         switch decision {
         case .nothing:
@@ -47,7 +49,6 @@ extension MobileAppState {
             defaults.set(count, for: Setting.lastSeenPasteboardChange)
             clipboardOfferCount = nil
             let providers = pasteboard.itemProviders
-            let types = pasteboard.types
             guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
             guard !providers.isEmpty else {
                 recordAutomaticCapture(.blocked(clock()), defaults: defaults)

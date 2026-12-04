@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import Synchronization
 import Testing
 @testable import PestoCore
 @testable import PestoCoreNetworking
@@ -8,9 +9,20 @@ import Testing
 struct RemoteGIFFetcherTests {
     private actor Counter {
         private(set) var value = 0
+        private(set) var peak = 0
+        private var active = 0
 
         func bump() {
             value += 1
+        }
+
+        func download() async -> Data {
+            active += 1
+            peak = max(peak, active)
+            value += 1
+            try? await Task.sleep(for: .milliseconds(20))
+            active -= 1
+            return Data("GIF89a".utf8)
         }
     }
 
@@ -45,5 +57,81 @@ struct RemoteGIFFetcherTests {
             nil)
         #expect(try await fetch("http://192.168.1.2/a.gif", enabled: true, locked: false, counter: counter) == nil)
         #expect(await counter.value == 0)
+    }
+
+    @Test("simultaneous requests and a re-copy reuse one download for the same image address")
+    func whenTheSameBrowserPictureIsCopiedRepeatedly_thenItDownloadsOnce() async throws {
+        let counter = Counter()
+        let address = try #require(URL(string: "https://coalescing.example.com/\(UUID()).gif"))
+        let fetch = RemoteGIFFetcher.make(isHistoryLocked: { false }, isEnabled: { true }, download: { _ in
+            await counter.bump()
+            try? await Task.sleep(for: .milliseconds(30))
+            return Data("GIF89a".utf8)
+        })
+        async let first = fetch(address)
+        async let second = fetch(address)
+        let results = await [first, second, fetch(address)]
+        #expect(results.allSatisfy { $0 == Data("GIF89a".utf8) })
+        #expect(await counter.value == 1)
+    }
+
+    @Test("a failed browser image download cools down before another copy can try it again")
+    func whenTheImageRequestFails_thenRepeatingTheCopyDoesNotRetry() async throws {
+        let counter = Counter()
+        let address = try #require(URL(string: "https://cooldown.example.com/\(UUID()).gif"))
+        let fetch = RemoteGIFFetcher.make(isHistoryLocked: { false }, isEnabled: { true }, download: { _ in
+            await counter.bump()
+            return nil
+        })
+        #expect(await fetch(address) == nil)
+        #expect(await fetch(address) == nil)
+        #expect(await counter.value == 1)
+    }
+
+    @MainActor
+    @Test("browser pictures share the preview concurrency limit across different hosts")
+    func whenManyImagesAreRequested_thenOnlyThreeRunAtOnce() async throws {
+        let counter = Counter()
+        let budget = URLMetadataFetcher(linkPreviewCache: nil)
+        let fetch = RemoteGIFFetcher.make(
+            isHistoryLocked: { false }, isEnabled: { true }, requestBudget: budget,
+            download: { _ in await counter.download() }
+        )
+        let addresses = try (0..<8).map { try #require(URL(string: "https://host\($0).example.com/picture.gif")) }
+        await withTaskGroup(of: Data?.self) { group in
+            for url in addresses {
+                group.addTask { await fetch(url) }
+            }
+            for await result in group {
+                #expect(result != nil)
+            }
+        }
+        #expect(await counter.value == addresses.count)
+        #expect(await counter.peak == URLMetadataFetcher.maxConcurrentFetches)
+    }
+
+    @MainActor
+    @Test("a browser picture waiting behind another request to the same host stops if history locks")
+    func whenTheHistoryLocksWhileAnImageWaits_thenTheRequestNeverStarts() async throws {
+        let downloads = Counter()
+        let checks = Counter()
+        let locked = Mutex(false)
+        let budget = URLMetadataFetcher(linkPreviewCache: nil)
+        let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
+            await checks.bump()
+            return locked.withLock { $0 }
+        }, isEnabled: { true }, requestBudget: budget, download: { _ in await downloads.download() })
+        let host = "https://same-host.example.com"
+        let first = try #require(URL(string: "\(host)/first.gif"))
+        let second = try #require(URL(string: "\(host)/second.gif"))
+        #expect(await fetch(first) != nil)
+        let before = await checks.value
+        async let waiting = fetch(second)
+        for _ in 0..<150 where await checks.value < before + 2 {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        locked.withLock { $0 = true }
+        #expect(await waiting == nil)
+        #expect(await downloads.value == 1)
     }
 }

@@ -48,18 +48,23 @@ public final class URLMetadataFetcher {
     private var cache: [URL: URLPreviewResult] = [:]
     private var cacheOrder: [URL] = []
     private var inFlight: [URL: Task<URLPreviewResult, any Error>] = [:]
+    private var remoteInFlight: [URL: Task<Data?, Never>] = [:]
+    private var remoteOutcomes: [URL: (data: Data?, until: ContinuousClock.Instant)] = [:]
+    private var remoteExpiryTask: Task<Void, Never>?
     private var lastHostFetchTime: [String: ContinuousClock.Instant] = [:]
     private var running = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private let isEnabled: @MainActor () -> Bool
     private let linkPreviewCache: LinkPreviewCache?
     private let session: URLSession
+    private let hostInterval: Duration
     private let loader: @Sendable (URL) async throws -> URLPreviewResult
 
     public init(
         isEnabled: @escaping @MainActor () -> Bool = { LinkPreviewPolicy.isEnabled() },
         linkPreviewCache: LinkPreviewCache? = LinkPreviewCache.shared,
         session: URLSession = .shared,
+        hostInterval: Duration = .seconds(1),
         loader: @escaping @Sendable (URL) async throws -> URLPreviewResult = {
             try await URLMetadataFetcher.loadFromNetwork(url: $0)
         }
@@ -67,6 +72,7 @@ public final class URLMetadataFetcher {
         self.isEnabled = isEnabled
         self.linkPreviewCache = linkPreviewCache
         self.session = session
+        self.hostInterval = hostInterval
         self.loader = loader
     }
 
@@ -118,18 +124,26 @@ public final class URLMetadataFetcher {
         return try await task.value
     }
 
-    private func fetchDirectGIF(url: URL, originalURL: URL) async -> URLPreviewResult? {
-        guard Self.isDirectGIFLink(url),
-              let gif = await Self.downloadGIF(from: url, session: session),
-              let card = Self.processOGImageData(gif) else { return nil }
-        let withGIF = URLPreviewResult(
-            title: url.lastPathComponent,
-            ogImageData: card,
-            faviconData: nil,
-            siteName: url.host
-        )
-        cachePreview(withGIF, originalURL: originalURL, unwrapped: url, isNegative: false)
-        return withGIF
+    private func fetchDirectGIFOrPage(at url: URL) async throws -> URLPreviewResult {
+        guard let data = await Self.downloadPicture(
+            from: url, accept: "image/gif,image/webp,image/*;q=0.8,text/html;q=0.7", session: session
+        ) else { throw URLError(.cannotDecodeContentData) }
+        if let gif = Self.animatedGIFData(from: data), let card = Self.processOGImageData(gif) {
+            return URLPreviewResult(
+                title: url.lastPathComponent,
+                ogImageData: card,
+                faviconData: nil,
+                siteName: url.host
+            )
+        }
+        guard let html = String(bytes: data.prefix(64 * 1024), encoding: .utf8),
+              html.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") else
+        {
+            throw URLError(.cannotDecodeContentData)
+        }
+        let page = await Self.scrapePageHead(html, pageURL: url, session: session)
+        guard page.title != nil || page.ogImageData != nil else { throw URLError(.cannotDecodeContentData) }
+        return URLPreviewResult(title: page.title, ogImageData: page.ogImageData, faviconData: nil, siteName: url.host)
     }
 
     private func throttleHostIfNeeded(_ host: String) async throws {
@@ -137,10 +151,10 @@ public final class URLMetadataFetcher {
         let now = ContinuousClock.now
         if let nextAllowed = lastHostFetchTime[host], nextAllowed > now {
             let sleepTime = now.duration(to: nextAllowed)
-            lastHostFetchTime[host] = nextAllowed + Duration.seconds(1)
+            lastHostFetchTime[host] = nextAllowed + hostInterval
             try await Task.sleep(for: sleepTime)
         } else {
-            lastHostFetchTime[host] = now + Duration.seconds(1)
+            lastHostFetchTime[host] = now + hostInterval
         }
         if lastHostFetchTime.count > 100 {
             let current = ContinuousClock.now
@@ -168,21 +182,16 @@ public final class URLMetadataFetcher {
 
         try await throttleHostIfNeeded(url.host?.lowercased() ?? "")
 
-        if let directGIF = await fetchDirectGIF(url: url, originalURL: originalURL) {
-            return directGIF
-        }
-
-        if Self.isDirectGIFLink(url), await !Self.servesHTMLPage(at: url, session: session) {
-            let negative = URLPreviewResult(title: nil, ogImageData: nil, faviconData: nil, siteName: nil)
-            cachePreview(negative, originalURL: originalURL, unwrapped: url, isNegative: true)
-            throw URLError(.cannotDecodeContentData)
-        }
+        guard isEnabled() else { throw URLError(.dataNotAllowed) }
 
         do {
-            let result = try await loader(url)
-            let withGIF = await addingPageGIF(to: addingDirectGIF(to: result, for: url), for: url)
-            cachePreview(withGIF, originalURL: originalURL, unwrapped: url, isNegative: false)
-            return withGIF
+            let result = if Self.isDirectGIFLink(url) {
+                try await fetchDirectGIFOrPage(at: url)
+            } else {
+                try await addingPageGIF(to: loader(url), for: url)
+            }
+            cachePreview(result, originalURL: originalURL, unwrapped: url, isNegative: false)
+            return result
         } catch {
             let negative = URLPreviewResult(title: nil, ogImageData: nil, faviconData: nil, siteName: nil)
             cachePreview(negative, originalURL: originalURL, unwrapped: url, isNegative: true)
@@ -230,41 +239,12 @@ public final class URLMetadataFetcher {
         url.path.lowercased().contains("gif")
     }
 
-    /// LinkPresentation returns no picture for a link straight to a GIF, and re-encodes page pictures as still images.
-    private func addingDirectGIF(to result: URLPreviewResult, for url: URL) async -> URLPreviewResult {
-        guard result.ogImageData == nil, Self.isDirectGIFLink(url),
-              let gif = await Self.downloadGIF(from: url, session: session),
-              let card = Self.processOGImageData(gif) else { return result }
-        return URLPreviewResult(
-            title: result.title, ogImageData: card, faviconData: result.faviconData, siteName: result.siteName
-        )
-    }
-
     public nonisolated static let maxDownloadBytes = 16 * 1024 * 1024
 
     public nonisolated static func isDirectGIFLink(_ url: URL) -> Bool {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
         let path = url.path.lowercased()
         return url.pathExtension.lowercased() == "gif" || path.hasSuffix(".gif") || path.contains(".gif/")
-    }
-
-    private nonisolated static func servesHTMLPage(at url: URL, session: URLSession) async -> Bool {
-        var request = URLRequest(url: url, timeoutInterval: 10)
-        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
-        let owned = URLSession(configuration: session.configuration)
-        defer { owned.finishTasksAndInvalidate() }
-        guard let (data, response) = try? await owned.data(for: request),
-              let http = response as? HTTPURLResponse,
-              (200...299).contains(http.statusCode) else
-        {
-            return false
-        }
-        let mime = (http.mimeType ?? "").lowercased()
-        if mime.contains("html") { return true }
-        guard let text = String(data: data.prefix(64), encoding: .utf8) else { return false }
-        let prefix = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return prefix.hasPrefix("<!doctype") || prefix.hasPrefix("<html") || prefix.hasPrefix("<meta")
     }
 
     /// The GIF at `url` (transcoding animated WebP/APNG when needed), or nil for an error status, non-animated body,
@@ -275,6 +255,10 @@ public final class URLMetadataFetcher {
         ) else {
             return nil
         }
+        return animatedGIFData(from: data)
+    }
+
+    private nonisolated static func animatedGIFData(from data: Data) -> Data? {
         if data.isGIF { return data }
         return ImageDownsampler.animatedGIF(from: data, maxPixel: 480, maxFrames: 60)
     }
@@ -289,7 +273,10 @@ public final class URLMetadataFetcher {
         request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(accept, forHTTPHeaderField: "Accept")
         let download = BoundedDownload(limit: maxDownloadBytes)
-        let owned = URLSession(configuration: session.configuration, delegate: download, delegateQueue: nil)
+        let configuration = session.configuration
+        configuration.timeoutIntervalForResource = 15
+        configuration.urlCache = nil
+        let owned = URLSession(configuration: configuration, delegate: download, delegateQueue: nil)
         defer { owned.finishTasksAndInvalidate() }
         return await download.run(owned.dataTask(with: request))
     }
@@ -454,8 +441,13 @@ public final class URLMetadataFetcher {
             return ScrapedPageHead(title: nil, ogImageData: nil)
         }
 
+        return await scrapePageHead(html, pageURL: url, session: session)
+    }
+
+    private nonisolated static func scrapePageHead(_ html: String, pageURL: URL, session: URLSession) async
+    -> ScrapedPageHead {
         let title = extractTitle(from: html)
-        guard let imageURL = extractOGImageURL(from: html) else {
+        guard let imageURL = extractOGImageURL(from: html), imageURL != pageURL else {
             return ScrapedPageHead(title: title, ogImageData: nil)
         }
 
@@ -523,5 +515,73 @@ public extension URLMetadataFetcher {
             if dest.length <= maxBytes { return dest as Data }
         }
         return nil
+    }
+}
+
+extension URLMetadataFetcher {
+    func fetchRemotePicture(
+        from address: URL, mayFetch: @escaping @Sendable () async -> Bool,
+        download: @escaping @Sendable (URL) async -> Data?
+    ) async
+    -> Data? {
+        guard LinkPreviewEligibility.isEligible(address),
+              var parts = URLComponents(url: address, resolvingAgainstBaseURL: false),
+              await mayFetch(), !Task.isCancelled else { return nil }
+        parts.scheme = parts.scheme?.lowercased()
+        parts.host = parts.host?.lowercased()
+        parts.fragment = nil
+        guard let url = parts.url else { return nil }
+
+        remoteOutcomes = remoteOutcomes.filter { $0.value.until > .now }
+        if let recent = remoteOutcomes[url] { return recent.data }
+
+        let task: Task<Data?, Never>
+        if let pending = remoteInFlight[url] {
+            task = pending
+        } else {
+            guard remoteInFlight.count < 12 else { return nil }
+            task = Task {
+                defer { remoteInFlight[url] = nil }
+                return await fetchRemotePictureLimited(from: url, mayFetch: mayFetch, download: download)
+            }
+            remoteInFlight[url] = task
+        }
+        let result = await task.value
+        guard await mayFetch(), !Task.isCancelled else { return nil }
+        return result
+    }
+
+    private func fetchRemotePictureLimited(
+        from url: URL, mayFetch: @Sendable () async -> Bool, download: @Sendable (URL) async -> Data?
+    ) async
+    -> Data? {
+        await acquireSlot()
+        defer { releaseSlot() }
+        guard await mayFetch() else { return nil }
+        do { try await throttleHostIfNeeded(url.host ?? "") } catch { return nil }
+        guard await mayFetch() else { return nil }
+        let data = await download(url)
+        guard await mayFetch() else { return nil }
+        // Keep only recent outcomes in memory. The history still owns the saved image bytes.
+        remoteOutcomes[url] = (data, .now + .seconds(30))
+        while remoteOutcomes.count > 12
+            || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxDownloadBytes
+        {
+            guard let oldest = remoteOutcomes.min(by: { $0.value.until < $1.value.until })?.key else { break }
+            remoteOutcomes[oldest] = nil
+        }
+        scheduleRemoteOutcomeExpiry()
+        return data
+    }
+
+    private func scheduleRemoteOutcomeExpiry() {
+        remoteExpiryTask?.cancel()
+        guard let next = remoteOutcomes.values.map(\.until).min() else { return }
+        remoteExpiryTask = Task { [weak self] in
+            do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
+            guard let self else { return }
+            remoteOutcomes = remoteOutcomes.filter { $0.value.until > .now }
+            scheduleRemoteOutcomeExpiry()
+        }
     }
 }

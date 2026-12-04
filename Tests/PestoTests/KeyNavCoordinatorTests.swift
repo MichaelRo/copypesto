@@ -291,7 +291,7 @@ struct KeyNavCoordinatorTests {
 
         #expect(try coordinator.handle(keyEvent(keyCode: 36)) == nil)
         let tab = try keyEvent(keyCode: 48)
-        #expect(try coordinator.handle(tab) === tab, "Tab must reach the Try Again and Use Password buttons")
+        #expect(coordinator.handle(tab) === tab, "Tab must reach the Try Again and Use Password buttons")
 
         #expect(unlocked == 1)
     }
@@ -319,8 +319,8 @@ struct KeyNavCoordinatorTests {
         let returnKey = try keyEvent(keyCode: 36, in: target)
         let space = try keyEvent(keyCode: 49, in: target)
 
-        #expect(try coordinator.handle(returnKey) === returnKey)
-        #expect(try coordinator.handle(space) === space)
+        #expect(coordinator.handle(returnKey) === returnKey)
+        #expect(coordinator.handle(space) === space)
         #expect(!unlocked, "the focused button does the unlocking, not the shortcut")
     }
 
@@ -338,8 +338,8 @@ struct KeyNavCoordinatorTests {
         let returnKey = try keyEvent(keyCode: 36, in: target)
         let space = try keyEvent(keyCode: 49, in: target)
 
-        #expect(try coordinator.handle(returnKey) === returnKey)
-        #expect(try coordinator.handle(space) === space)
+        #expect(coordinator.handle(returnKey) === returnKey)
+        #expect(coordinator.handle(space) === space)
         #expect(fired.isEmpty)
     }
 

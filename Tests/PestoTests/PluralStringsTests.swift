@@ -58,6 +58,7 @@ struct PluralStringsTests {
     }
 
     @Test("settings and shelf sentences agree with their count")
+    @MainActor
     func settingsSentences_agree() {
         #expect(AuthenticationGracePicker.title(1) == "1 minute")
         #expect(AuthenticationGracePicker.title(5) == "5 minutes")

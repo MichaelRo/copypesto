@@ -22,12 +22,12 @@ extension ClipboardCardTests {
         return item
     }
 
-    private func eachSizeAndScheme(_ body: (CGSize, String, ColorScheme) throws -> Void) rethrows {
+    private func eachSizeAndScheme(_ body: (CGSize, String, ColorScheme) -> Void) {
         for (width, label) in [(200, "large"), (160, "small")] {
-            try withCardWidth(width) {
+            withCardWidth(width) {
                 let size = CardMetrics.dimensions(width: width)
-                try body(size, label, .dark)
-                try body(size, label + "-light", .light)
+                body(size, label, .dark)
+                body(size, label + "-light", .light)
             }
         }
     }
@@ -37,7 +37,7 @@ extension ClipboardCardTests {
         let favicon = samplePicture(size: CGSize(width: 32, height: 32))
         let untitled = link(in: ctx, title: nil)
         let titled = link(in: ctx, title: "SwiftUI accessibility notes")
-        try eachSizeAndScheme { size, label, scheme in
+        eachSizeAndScheme { size, label, scheme in
             snapshotCard(
                 ClipboardCard(item: untitled, shortcutNumber: 1, urlFavicon: favicon),
                 named: "untitled-\(label)", colorScheme: scheme, cardSize: size
@@ -70,7 +70,7 @@ extension ClipboardCardTests {
         let ctx = try makeContext()
         let untitled = link(in: ctx, title: nil, page: nil)
         let titled = link(in: ctx, title: "SwiftUI accessibility notes", page: nil)
-        try eachSizeAndScheme { size, label, scheme in
+        eachSizeAndScheme { size, label, scheme in
             snapshotCard(
                 ClipboardCard(item: untitled, shortcutNumber: 1),
                 named: "untitled-\(label)", colorScheme: scheme, cardSize: size
@@ -88,7 +88,7 @@ extension ClipboardCardTests {
         let favicon = samplePicture(size: CGSize(width: 32, height: 32))
         let untitled = link(in: ctx, title: nil)
         let titled = link(in: ctx, title: "SwiftUI accessibility notes")
-        try eachSizeAndScheme { size, label, scheme in
+        eachSizeAndScheme { size, label, scheme in
             snapshotCard(
                 ClipboardCard(item: untitled, shortcutNumber: 1, urlOGImage: picture, urlFavicon: favicon),
                 named: "untitled-\(label)", colorScheme: scheme, cardSize: size
@@ -108,7 +108,7 @@ extension ClipboardCardTests {
         )
         item.sourceAppName = "1Password"
         item.customTitle = "Work Visa"
-        try eachSizeAndScheme { size, label, scheme in
+        eachSizeAndScheme { size, label, scheme in
             snapshotCard(
                 ClipboardCard(item: item, shortcutNumber: 1),
                 named: label,

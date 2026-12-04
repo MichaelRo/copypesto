@@ -10,11 +10,11 @@ import XCTest
 /// selected card sets its tint aside; and the ten dots are shapes under Differentiate Without Color.
 @MainActor
 extension ClipboardCardTests {
-    func withMarkStyle(_ choice: MarkStyleChoice, _ body: () throws -> Void) rethrows {
+    func withMarkStyle(_ choice: MarkStyleChoice, _ body: () -> Void) {
         let previous = AppDefaults.store.value(for: Setting.markStyle)
         AppDefaults.store.set(choice.rawValue, for: Setting.markStyle)
         defer { AppDefaults.store.set(previous, for: Setting.markStyle) }
-        try body()
+        body()
     }
 
     private func markedText(in ctx: ModelContext, _ mark: ClipMark) -> ClipboardItem {
@@ -28,7 +28,7 @@ extension ClipboardCardTests {
         let ctx = try makeContext()
         let item = markedText(in: ctx, .teal)
         for choice in MarkStyleChoice.allCases {
-            try withMarkStyle(choice) {
+            withMarkStyle(choice) {
                 snapshotCard(ClipboardCard(item: item, shortcutNumber: 2), named: "\(choice.rawValue)-dark")
                 snapshotCard(
                     ClipboardCard(item: item, shortcutNumber: 2), named: "\(choice.rawValue)-light",
@@ -44,7 +44,7 @@ extension ClipboardCardTests {
         let item = pictureItem(in: ctx, aspect: 1.5, source: "Preview")
         item.mark = .orange
         for choice in MarkStyleChoice.allCases {
-            try withMarkStyle(choice) {
+            withMarkStyle(choice) {
                 snapshotCard(ClipboardCard(item: item, shortcutNumber: 1), named: "\(choice.rawValue)-dark")
                 snapshotCard(
                     ClipboardCard(item: item, shortcutNumber: 1), named: "\(choice.rawValue)-light",
@@ -57,7 +57,7 @@ extension ClipboardCardTests {
     func test_selectedTintedCard_setsItsTintAsideAndShowsTheTab() throws {
         let ctx = try makeContext()
         let item = markedText(in: ctx, .pink)
-        try withMarkStyle(.tint) {
+        withMarkStyle(.tint) {
             snapshotCard(ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "tint-selected-dark")
             snapshotCard(
                 ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "tint-selected-light",

@@ -15,7 +15,7 @@ extension ClipboardCardTests {
         let item = makeItem(in: ctx, type: .text, preview: "Send the Q4 invoice before Friday", isPinned: true)
         item.sourceAppName = "Mail"
         item.mark = .red
-        try withMarkStyle(.tab) {
+        withMarkStyle(.tab) {
             snapshotCard(ClipboardCard(item: item, shortcutNumber: 2))
             snapshotCard(ClipboardCard(item: item, shortcutNumber: 2), named: "light", colorScheme: .light)
         }

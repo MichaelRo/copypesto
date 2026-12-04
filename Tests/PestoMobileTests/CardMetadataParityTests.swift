@@ -31,15 +31,19 @@ struct CardMetadataParityTests {
         }
     }
 
-    @Test("a late source catalog identifies a synced clip and supplies its icon and color")
-    func whenCatalogArrives_thenAppNameAndLookTakePriorityOverThePeer() {
+    private func notesRecord() -> SourceAppRecord {
         let icon = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).pngData { context in
             UIColor.systemYellow.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 12, height: 12))
         }
-        let app = SourceAppRecord(
+        return SourceAppRecord(
             bundleID: "com.apple.Notes", displayName: "Notes", iconData: icon, dominantColorHex: "#A57832"
         )
+    }
+
+    @Test("a late source catalog identifies a synced clip and supplies its icon and color")
+    func whenCatalogArrives_thenAppNameAndLookTakePriorityOverThePeer() {
+        let app = notesRecord()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let catalog = SourceAppCatalogStore(directory: directory)

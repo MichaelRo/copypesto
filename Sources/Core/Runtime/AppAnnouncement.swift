@@ -56,7 +56,7 @@ public struct AppAnnouncement: Identifiable, Sendable, Equatable {
         id: "ios-launch",
         symbol: "iphone",
         message: String(localized: "Pesto is now on iPhone and iPad."),
-        primaryTitle: String(localized: "Get the App"),
+        primaryTitle: String(localized: "Get Pesto for iPhone"),
         actionURL: CompanionApps.iPhoneAppStore,
         platforms: [.macOS],
         minimumClipCount: 30,

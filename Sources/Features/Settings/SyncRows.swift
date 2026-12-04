@@ -31,7 +31,7 @@ struct SyncRows: View {
                 }
                 warning
                 Link(destination: CompanionApps.iPhoneAppStore) {
-                    Label("Pesto for iPhone and iPad syncs through the same folder", systemImage: "iphone")
+                    Label("Get Pesto for iPhone and iPad", systemImage: "iphone")
                 }
                 .buttonStyle(.pestoLink)
                 .font(.caption)

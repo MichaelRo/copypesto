@@ -61,7 +61,7 @@ struct SyncJoinSheet: View {
     let group: Int
 
     var body: some View {
-        SyncSheetFrame(title: "Join sync on your other devices") {
+        SyncSheetFrame(title: "Join Sync from Your Other Devices") {
             Text("Pesto found sync from your other devices in \(controller.folderDisplayName).")
             HStack(spacing: 12) {
                 count(thisMac, "clips on this Mac")
@@ -94,7 +94,7 @@ struct SyncFailedSheet: View {
     let message: String
 
     var body: some View {
-        SyncSheetFrame(title: "Sync could not continue") {
+        SyncSheetFrame(title: "Sync Could Not Continue") {
             Text(message)
         } actions: {
             Button("Close") { controller.cancelFlow() }.keyboardShortcut(.defaultAction)

@@ -5053,13 +5053,13 @@
         }
       }
     },
-    "Your recovery key": {
+    "Your Recovery Key": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your recovery key"
+            "value": "Your Recovery Key"
           }
         }
       }

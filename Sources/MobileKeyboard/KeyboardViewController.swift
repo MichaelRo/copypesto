@@ -212,7 +212,10 @@ final class KeyboardViewController: UIInputViewController {
         model.menu = KeyboardMenu(hasFullAccess: true) { nil }
         KeyboardThumbnails.shared.removeAll()
         loadingStamp = .some(stamp)
+        // A reload reads the additions file, so it waits for a write still in flight or the next add overwrites it.
+        let pendingWrite = additionsWrite
         loadTask = Task { [weak self] in
+            await pendingWrite?.value
             let opened = await Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }.value
             let set = opened?.set
             guard !Task.isCancelled, let self else { return }

@@ -19,7 +19,10 @@ extension MobileAppState {
         let count = pasteboard.changeCount
         let hasContent = pasteboard.hasStrings || pasteboard.hasURLs || pasteboard.hasImages
         let lastSeen = defaults.value(for: Setting.lastSeenPasteboardChange)
-        hasSupportedPasteboardContent = hasContent
+        // `types` names only the first item's types; a marker on any item makes the whole copy private.
+        let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
+        let isConcealed = types.contains(where: ExclusionRules.concealedTypeMarkers.contains)
+        hasSupportedPasteboardContent = hasContent && !isConcealed
         if hasContent, MobileClipboard.isOwnWrite(on: pasteboard) {
             if count != lastSeen { defaults.set(count, for: Setting.lastSeenPasteboardChange) }
             clipboardOfferCount = nil
@@ -28,7 +31,6 @@ extension MobileAppState {
         if !hasContent || clipboardOfferCount != count {
             clipboardOfferCount = nil
         }
-        let types = pasteboard.types
         let isRemote = KeyboardCapture.isFromAnotherDevice(types: types)
         let decision = ClipboardOffer.decide(
             changeCount: count,
@@ -37,7 +39,7 @@ extension MobileAppState {
             addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen),
             isFromAnotherDevice: isRemote,
             keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies),
-            isConcealed: types.contains(where: ExclusionRules.concealedTypeMarkers.contains)
+            isConcealed: isConcealed
         )
         switch decision {
         case .nothing:

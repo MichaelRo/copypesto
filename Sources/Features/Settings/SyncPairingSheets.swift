@@ -9,7 +9,7 @@ struct SyncPairingSheet: View {
     let approver: String
 
     var body: some View {
-        SyncSheetFrame(title: "Check these words") {
+        SyncSheetFrame(title: "Check These Words") {
             Text("\(approver) shows a request from this Mac. Confirm both screens show the same words.")
             SyncWords(words: words)
             HStack(spacing: 8) {
@@ -28,7 +28,7 @@ struct SyncApproveSheet: View {
     let pending: SyncPendingJoin
 
     var body: some View {
-        SyncSheetFrame(title: "\u{201C}\(pending.request.name)\u{201D} wants to join") {
+        SyncSheetFrame(title: "\u{201C}\(pending.request.name)\u{201D} Wants to Join") {
             Text("Allow it only if this Mac shows the same words. It will be able to read your synced clips.")
             SyncWords(words: pending.words)
         } actions: {
@@ -50,7 +50,7 @@ struct SyncRecoveryKeySheet: View {
     let key: String
 
     var body: some View {
-        SyncSheetFrame(title: "Your recovery key") {
+        SyncSheetFrame(title: "Your Recovery Key") {
             Text(verbatim: SyncCopy.recoveryKeyLead(controller.keyMode))
             Text(key)
                 .font(.system(.body, design: .monospaced))

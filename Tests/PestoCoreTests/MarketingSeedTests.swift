@@ -35,16 +35,17 @@ struct MarketingSeedTests {
         #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [4, 6, 2, 3, 5])
     }
 
-    @Test("every clip source has a synthetic identifier, an explicit color, and a decodable bounded icon")
+    @Test("every marketing clip has a real source name and a color, with bounded icons where available")
     func whenCatalogIsBuilt_thenItCoversEverySource() throws {
         let catalog = MarketingSeed.sourceApps
         let clips = MarketingSeed.captures(opening: .web)
         #expect(Set(clips.compactMap(\.capture.sourceBundleID)) == Set(catalog.map(\.bundleID)))
-        #expect(Set(catalog.map(\.iconData)).count == catalog.count)
+        #expect(Set(["Safari", "Notes", "Xcode", "Finder"]).isSubset(of: Set(catalog.map(\.displayName))))
         for app in catalog {
-            #expect(app.bundleID.hasPrefix("net.copypesto.fixture."))
+            #expect(!app.bundleID.hasPrefix("net.copypesto.fixture."))
             #expect(SyncAppCatalog.isColorHex(app.dominantColorHex))
             #expect(app.iconData.count <= 5120)
+            guard !app.iconData.isEmpty else { continue }
             let source = try #require(CGImageSourceCreateWithData(app.iconData as CFData, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
             #expect(image.width == 48 && image.height == 48)

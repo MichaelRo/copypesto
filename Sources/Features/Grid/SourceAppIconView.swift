@@ -17,7 +17,7 @@ struct SourceAppIconView: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(width: size, height: size)
-            } else {
+            } else if !usesNameOnlyFixture {
                 Image(systemName: "doc.on.clipboard")
                     .font(.caption)
                     .frame(width: size, height: size)
@@ -25,5 +25,13 @@ struct SourceAppIconView: View {
             }
         }
         .help(appName ?? SourceAppRecord.unknownDisplayName)
+    }
+
+    private var usesNameOnlyFixture: Bool {
+        #if DEBUG
+        SourceIconCache.shared.isNameOnlyFixture(forBundleID: bundleID)
+        #else
+        false
+        #endif
     }
 }

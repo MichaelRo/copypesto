@@ -15,11 +15,22 @@ public final class SourceIconCache {
     public init() {}
 
     #if DEBUG
+    private var nameOnlyFixtures: Set<String> = []
+
     public func installFixtureRecords(_ fixtureRecords: [SourceAppRecord]) {
         for record in fixtureRecords {
             records[record.bundleID] = record
             images[record.bundleID] = nil
+            if record.iconData.isEmpty {
+                nameOnlyFixtures.insert(record.bundleID)
+            } else {
+                nameOnlyFixtures.remove(record.bundleID)
+            }
         }
+    }
+
+    public func isNameOnlyFixture(forBundleID bundleID: String?) -> Bool {
+        bundleID.map(nameOnlyFixtures.contains) ?? false
     }
     #endif
 

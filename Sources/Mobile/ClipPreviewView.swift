@@ -20,7 +20,7 @@ struct ClipPreviewView: View {
             Group {
                 if appState.isHistoryLocked {
                     ContentUnavailableView("History Locked", systemImage: "lock")
-                } else if let item = store.item(for: itemID) {
+                } else if let item = store.item(for: itemID), appState.canUseBeforeExpiry(item) {
                     preview(for: item)
                 } else {
                     ContentUnavailableView("Clip Deleted", systemImage: "trash")
@@ -90,7 +90,7 @@ struct ClipPreviewView: View {
 
     private func canPublish(_ key: LoadKey) -> Bool {
         guard !Task.isCancelled, !appState.isHistoryLockedNow(),
-              let item = store.item(for: key.id) else { return false }
+              let item = store.item(for: key.id), appState.canUseBeforeExpiry(item) else { return false }
         let allowed = item.sensitivityRaw == nil && !appState.secretReveal.concealment(for: item).isConcealed
         return key == LoadKey(item: item, allowed: allowed, linkPreviews: linkPreviews)
     }

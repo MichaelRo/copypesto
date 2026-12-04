@@ -21,6 +21,22 @@ private final class SpyLastItemStore: LastItemStoring {
     }
 }
 
+private struct PinningRetentionStore: RetentionStore {
+    let service: StorageService
+    let itemID: UUID
+
+    func retentionSnapshot(expiringBefore now: Date) async throws -> RetentionSnapshot {
+        let snapshot = try await service.retentionSnapshot(expiringBefore: now)
+        _ = try await service.togglePinned(id: itemID)
+        return snapshot
+    }
+
+    func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int {
+        _ = try await service.togglePinned(id: itemID)
+        return try await service.applyRetention(at: now, choosing: choosing)
+    }
+}
+
 @Suite("Retention against a real store")
 struct RetentionStoreIntegrationTests {
     private func makeItem(
@@ -82,6 +98,38 @@ struct RetentionStoreIntegrationTests {
         #expect(snapshot.candidates.isEmpty)
     }
 
+    @Test("a pin arriving before the retention sweep deletes anything protects a due clip")
+    func whenPinnedDuringRetention_thenTheDueClipSurvives() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let now = Date.now
+        let due = makeItem(pinned: false, expiresAt: now - 60, sequence: 1)
+        let id = due.id
+        context.insert(due)
+        try context.save()
+
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let pruner = RetentionPruner(store: PinningRetentionStore(service: service, itemID: id))
+        #expect(try await pruner.sweep(now: now) == 0)
+        let items = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+        #expect(items.first { $0.id == id }?.isPinned == true)
+    }
+
+    @Test("a routine retention sweep leaves a clip marked to burn after paste")
+    func whenTheBurnMarkerIsStored_thenTheTimedSweepLeavesIt() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let burn = makeItem(pinned: false, expiresAt: .distantPast, sequence: 1)
+        let due = makeItem(pinned: false, expiresAt: .now - 60, sequence: 2)
+        context.insert(burn)
+        context.insert(due)
+        try context.save()
+
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let snapshot = try await service.retentionSnapshot(expiringBefore: .now)
+        #expect(snapshot.expired == [due.id])
+    }
+
     @Test("deleting an item removes its blob row too")
     func whenItemDeleted_thenBlobCascades() async throws {
         let container = try ModelContainerSetup.makeInMemory()
@@ -90,8 +138,9 @@ struct RetentionStoreIntegrationTests {
         context.insert(item)
         try context.save()
 
-        try await StorageRetentionStore(service: StorageService(modelContainer: container))
-            .deleteItems(ids: [item.id])
+        let id = item.id
+        _ = try await StorageRetentionStore(service: StorageService(modelContainer: container))
+            .applyRetention(at: .now) { _ in [id] }
 
         let remaining = try ModelContext(container).fetchCount(FetchDescriptor<ClipboardBlob>())
         #expect(remaining == 0)

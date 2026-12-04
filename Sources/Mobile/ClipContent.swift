@@ -25,7 +25,7 @@ enum ClipContent: Equatable {
 
     @MainActor
     static func of(_ item: ClipboardItem) -> ClipContent? {
-        guard let payload = item.blob?.decryptedData() else { return nil }
+        guard item.timedExpiry.map({ $0 > .now }) != false, let payload = item.blob?.decryptedData() else { return nil }
         return make(type: item.type, payload: payload, mimeType: item.mimeType)
     }
 
@@ -33,6 +33,7 @@ enum ClipContent: Equatable {
     @concurrent
     static func load(itemID: UUID, container: ModelContainer) async -> ClipContent? {
         guard let item = clip(itemID, in: ModelContext(container)),
+              item.timedExpiry.map({ $0 > .now }) != false,
               let payload = item.blob?.decryptedData() else { return nil }
         return make(type: item.type, payload: payload, mimeType: item.mimeType)
     }
@@ -40,7 +41,9 @@ enum ClipContent: Equatable {
     /// The clip's decrypted bytes, for the text a shown secret reveals.
     @concurrent
     static func payload(itemID: UUID, container: ModelContainer) async -> Data? {
-        clip(itemID, in: ModelContext(container))?.blob?.decryptedData()
+        guard let item = clip(itemID, in: ModelContext(container)),
+              item.timedExpiry.map({ $0 > .now }) != false else { return nil }
+        return item.blob?.decryptedData()
     }
 
     private nonisolated static func clip(_ id: UUID, in context: ModelContext) -> ClipboardItem? {

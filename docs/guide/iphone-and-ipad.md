@@ -59,7 +59,7 @@ Pesto's own search field, never into the app behind it. It makes no network requ
 
 ## Widgets
 Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one
-collection. A Lock Screen widget shows a placeholder until you edit it and turn on *Show Clips on Lock Screen*.
+collection. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
 Secrets and explicit clips never appear in a widget. *Clips in widgets* under
 *Extensions* in Pesto's settings turns them off.
 
@@ -70,6 +70,13 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* under
 - **Backup.** Open *Backup* under *Data* in Settings and choose *Back Up Now…* or *Restore from Backup…*. Files saves
   the backup, encrypted with a passphrase or your recovery key. It opens on any iPhone, iPad or Mac, and settings stay
   on each device. Pesto never backs up in the background on iPhone and iPad.
+
+## Expire a clip
+
+Touch and hold a clip, then choose **Set Expiry**. Choose one hour, 24 hours or one week. **Clear Expiry** removes
+the deadline. A pinned clip stays until you unpin it. The deadline syncs with the clip, and a device removes the clip
+when Pesto is active. Clips with deadlines stay out of AutoFill, the keyboard and widgets. A secret or a clip marked
+Burn After Paste on the Mac keeps its existing handling.
 
 ## Locking and privacy
 - **The History Lock.** Turn on *Lock history with Face ID* (or Touch ID, or your passcode) under *Privacy* in Settings.

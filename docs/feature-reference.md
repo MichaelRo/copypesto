@@ -66,7 +66,7 @@ The complete, detailed feature list (the [README](../README.md) has the short to
 - **Floating window** (the menu-bar icon can be hidden in Settings → General) — always-on-top resizable floating panel toggled from the menu bar; a click or Return on a clip pastes it into the previously focused app (turn off *Paste from the floating window* in Settings → General → Floating window if you prefer copy-only staging; the shelf itself pastes with Return or a double click). Position persists between sessions.
 - **Settings in the backup** — the encrypted backup carries your preferences; Restore from Backup offers *Restore settings too*, and settings that would delete history or keep less of it wait for *Apply These Too*. Settings → Data → Backup.
 - **Retention policy** — how long to keep clips and how many (Settings → Data → History); pinned clips are exempt
-- **Expiry per clip** — from the clip menu (Set Expiry): burn after paste, or expire in 1 hour, 24 hours or 1 week
+- **Expiry per clip** — from the clip menu (Set Expiry): expire in 1 hour, 24 hours or 1 week on Mac, iPhone and iPad. The Mac also offers Burn After Paste.
 - **Automatic ingest rules** — strip URL tracking parameters, normalize line endings, trim whitespace, collapse duplicate spaces; configurable per rule in Settings → Data → Clean up copied text
 - **Auto-update** — Sparkle 2.x feed; Pesto checks for updates automatically (a request to the appcast host only) and installs only with your approval
 

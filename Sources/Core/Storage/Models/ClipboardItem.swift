@@ -57,6 +57,12 @@ public final class ClipboardItem {
 
     /// v2: per-item TTL. Schema-ready, retention pruner respects when set.
     public var expiresAt: Date?
+
+    public var timedExpiry: Date? {
+        guard !isPinned, expiresAt != .distantPast else { return nil }
+        return expiresAt
+    }
+
     /// 1–9: maps to the Ctrl+N global hotkey for instant paste. nil = none.
     public var pinnedHotkeyIndex: Int?
     /// The day a ⌃1–9 shortcut was last used to paste this clip. Plain Date at day resolution. nil when no shortcut is

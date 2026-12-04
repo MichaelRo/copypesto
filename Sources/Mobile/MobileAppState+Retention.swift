@@ -28,6 +28,46 @@ struct RetentionSchedule: Equatable {
 extension MobileAppState {
     private static let retentionLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileRetention")
 
+    func canUseBeforeExpiry(_ item: ClipboardItem) -> Bool {
+        !item.isDeleted && item.modelContext != nil && (item.timedExpiry.map { $0 > clock() } ?? true)
+    }
+
+    func canSetTimedExpiry(of item: ClipboardItem) -> Bool {
+        canUseBeforeExpiry(item) && item.expiresAt != .distantPast && item.sensitivityRaw == nil
+    }
+
+    func setTimedExpiry(of item: ClipboardItem, after interval: TimeInterval?) {
+        guard !isHistoryLockedNow(), canSetTimedExpiry(of: item), let context = item.modelContext else { return }
+        let deadline = interval.map { clock().addingTimeInterval($0) }
+        guard deadline != item.expiresAt else { return }
+        let mark = undoHistory?.recordedCount
+        clipEditor(context: context).edit(item) { $0.expiresAt = deadline }
+        guard item.expiresAt == deadline else { return }
+        if let mark { offerUndo(since: mark) }
+        writeQuickInsert()
+        Task { await writeWidget() }
+    }
+
+    func waitForTimedExpirations() async {
+        guard let service = storageService else { return }
+        while !Task.isCancelled {
+            let delay: TimeInterval
+            do {
+                guard let next = try await service.pruneTimedExpirations(at: clock()) else { return }
+                delay = max(0, next.timeIntervalSince(clock()))
+            } catch {
+                Self.retentionLogger
+                    .error("The clip expiry sweep failed: \(error.localizedDescription, privacy: .public)")
+                delay = 5
+            }
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+        }
+    }
+
     func pruneHistory(force: Bool = false) async {
         guard let service = storageService else { return }
         let policy = retentionPolicy()

@@ -88,8 +88,8 @@ public struct RetentionSnapshot: Sendable {
 public protocol RetentionStore: Sendable {
     func retentionSnapshot(expiringBefore: Date) async throws -> RetentionSnapshot
 
-    /// Remove the items with these IDs from storage. Implementations cascade-delete the blob.
-    func deleteItems(ids: [UUID]) async throws
+    /// Take the snapshot and apply its deletions without letting another store operation interleave.
+    func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int
 }
 
 public actor RetentionPruner {
@@ -138,15 +138,11 @@ public actor RetentionPruner {
         let sweeping = PerfSignposts.shelf.begin("retentionSweep")
         defer { sweeping.end() }
         let policy = policyProvider()
-        let snapshot = try await store.retentionSnapshot(expiringBefore: now)
-        // Policy-based evictions (maxAge / maxItemCount / maxTotalBytes), then the per-item TTL.
-        let evictions = Self.computeEvictions(candidates: snapshot.candidates, policy: policy, now: now)
-        var seen = Set(evictions)
-        let ids = evictions + snapshot.expired.filter { seen.insert($0).inserted }
-        if !ids.isEmpty {
-            try await store.deleteItems(ids: ids)
+        return try await store.applyRetention(at: now) { snapshot in
+            let evictions = Self.computeEvictions(candidates: snapshot.candidates, policy: policy, now: now)
+            var seen = Set(evictions)
+            return evictions + snapshot.expired.filter { seen.insert($0).inserted }
         }
-        return ids.count
     }
 }
 

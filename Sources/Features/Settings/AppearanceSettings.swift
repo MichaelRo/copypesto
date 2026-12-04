@@ -13,6 +13,7 @@ struct AppearanceSettings: View {
     @AppStorage(Setting.cardWidth) private var cardWidth: Int
     @AppStorage(Setting.shelfPosition) private var shelfPositionRaw: String
     @AppStorage(Setting.shelfSurface) private var shelfSurfaceRaw: String
+    @AppStorage(Setting.markStyle) private var markStyleRaw: String
     @State private var showDarkThemePicker = false
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
@@ -108,6 +109,32 @@ struct AppearanceSettings: View {
                     )
                 }
                 .settingsRow("Card size")
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
+                        Text("Mark style")
+                        InfoPopoverButton(
+                            "Mark style",
+                            message: """
+                            A mark shows as a tab on the card's top edge, a wash of its color over the card, or both. \
+                            Pictures and colors always show the tab.
+                            """
+                        )
+                    }
+                    Picker("Mark style", selection: Binding(
+                        get: { MarkStyleChoice(stored: markStyleRaw) },
+                        set: { markStyleRaw = $0.rawValue }
+                    )) {
+                        ForEach(MarkStyleChoice.allCases, id: \.rawValue) { choice in
+                            Text(choice.title).tag(choice)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel("Mark style")
+                    .accessibilityIdentifier(AccessibilityID.settingsChoice("markStyle", "picker"))
+                }
+                .settingsRow("Mark style")
             }
 
             Section("Shelf") {

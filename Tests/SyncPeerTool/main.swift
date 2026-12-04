@@ -25,6 +25,7 @@ struct PeerResponse: Encodable {
     var words: [String]?
     var pendingJoinWords: [String]?
     var clips: [String]?
+    var hidden: [String]?
     var collectionOrder: [String]?
     var restored: Int?
     var removedByTombstone: Int?
@@ -140,6 +141,7 @@ final class PeerHost {
             if let pairResp = try await handlePairingOp(cmd) { return pairResp }
             if let clipResp = try await handleClipOp(cmd) { return clipResp }
             if let backupResp = try await handleBackupOp(cmd) { return backupResp }
+            if let secretResp = try await handleSecretOp(cmd) { return secretResp }
             return PeerResponse(ok: false, error: "unknown op \(cmd.op)")
         } catch {
             return PeerResponse(ok: false, error: error.localizedDescription)
@@ -248,6 +250,23 @@ final class PeerHost {
     }
 
     @MainActor
+    private func handleSecretOp(_ cmd: PeerCommand) async throws -> PeerResponse? {
+        switch cmd.op {
+        case "treatAsSecret":
+            guard let item = try findItem(text: cmd.text) else {
+                return PeerResponse(ok: false, error: "clip not found")
+            }
+            _ = try await storage.treatAsSecret(id: item.id)
+            return baseResponse()
+        case "includeSecrets":
+            await controller.setIncludesSecrets(true)
+            return baseResponse()
+        default:
+            return nil
+        }
+    }
+
+    @MainActor
     private func handleBackupOp(_ cmd: PeerCommand) async throws -> PeerResponse? {
         switch cmd.op {
         case "exportBackup":
@@ -294,6 +313,7 @@ final class PeerHost {
             FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
         )
         resp.clips = items.compactMap { $0.blob?.decryptedText() }
+        resp.hidden = items.filter { $0.sensitivityRaw != nil }.compactMap { $0.blob?.decryptedText() }
         if let colName = collection,
            let board = try context.fetch(FetchDescriptor<Pinboard>()).first(where: { $0.name == colName })
         {

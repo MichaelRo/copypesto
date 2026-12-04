@@ -1,7 +1,15 @@
 name: Release
 
 # Builds, signs (Developer ID), notarizes, staples, and publishes the macOS release DMG on a protected
-# `release` GitHub Environment (Required Reviewer = MichaelRo, `main` / tags only).
+# `release` GitHub Environment (Required Reviewer = MichaelRo, `main` / tags only). It runs only when the maintainer
+# dispatches it or pushes a v* tag, and then waits for his approval.
+#
+# Two jobs:
+#   verify-gate  the gate, unless skipped by hand; no secrets
+#   release      every secret, behind the one approval. It saves its progress as artifacts of this run: the
+#                signed app (release-app), then the notarized DMG (release-dmg). "Re-run failed jobs" asks for the
+#                approval again and resumes from the last saved step: no rebuild, no second notarization. Apple's
+#                notary service failing once is retried in place (scripts/retry.sh).
 on:
   workflow_dispatch:
     inputs:
@@ -29,41 +37,110 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  verify-gate:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_verify != true }}
     runs-on: xcode-27
-    environment: release
-    timeout-minutes: 90
-    permissions:
-      contents: write
+    timeout-minutes: 60
+    env:
+      PESTO_DISABLE_TEXT_RECOGNITION: "1"
+      PESTO_SKIP_RELEASE_BUILD: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The full gate (UI tests included) runs only on the maintainer's Mac; its receipt is a git note on the
+      # released commit (`git push origin refs/notes/verify`). Checked first, so a missing one fails in seconds.
+      - name: Fetch the full gate's receipt
+        run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
+      - name: The released commit passed the full gate
+        run: scripts/check-verify-receipt.sh
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
+      - name: Install pinned tools (SwiftFormat, SwiftLint, XcodeGen; checksummed)
+        run: |
+          tools="$(scripts/install-tools.sh)"
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Verify before release
+        run: scripts/verify.sh --no-ui
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verify-logs
+          path: .build/verify/**
+
+  release:
+    needs: [verify-gate]
+    # A skipped gate would skip this job too; it releases only when the gate passed or the maintainer skipped it.
+    if: >-
+      ${{ always() && (needs.verify-gate.result == 'success'
+      || (needs.verify-gate.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.skip_verify == true)) }}
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the full gate's receipt, which make archive checks
+        run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
 
       - name: Configure ephemeral credential paths
         run: |
           {
             echo "KEYCHAIN_PATH=${RUNNER_TEMP}/pesto-release.keychain-db"
             echo "ASC_KEY_PATH=${RUNNER_TEMP}/AuthKey.p8"
-            echo "SPARKLE_KEY_PATH=${RUNNER_TEMP}/sparkle.key"
           } >> "$GITHUB_ENV"
 
       - name: Select the newest Xcode
         run: scripts/select-xcode.sh
 
+      # Checkpoints of an earlier attempt of this run. A first attempt finds none.
+      - name: Look for the notarized DMG of an earlier attempt
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dmg
+          path: ${{ runner.temp }}/release-dmg
+
+      - name: Look for the signed app of an earlier attempt
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-app
+          path: ${{ runner.temp }}/release-app
+
+      - name: Decide where to resume
+        run: |
+          set -euo pipefail
+          mkdir -p .build/xcode/export
+          if compgen -G "${RUNNER_TEMP}/release-dmg/Pesto-*.dmg" >/dev/null; then
+            echo "HAVE_DMG=true" >> "$GITHUB_ENV"
+            cp "${RUNNER_TEMP}"/release-dmg/Pesto-*.dmg "${RUNNER_TEMP}"/release-dmg/Pesto-*.dmg.sha256 .build/xcode/export/
+            (cd .build/xcode/export && shasum -a 256 -c Pesto-*.dmg.sha256)
+            echo "Resuming with the notarized DMG of an earlier attempt."
+          fi
+          if [[ -f "${RUNNER_TEMP}/release-app/Pesto.app.zip" ]]; then
+            echo "HAVE_APP=true" >> "$GITHUB_ENV"
+            ditto -x -k "${RUNNER_TEMP}/release-app/Pesto.app.zip" .build/xcode/export
+            test -d .build/xcode/export/Pesto.app
+            codesign --verify --strict --deep .build/xcode/export/Pesto.app
+            echo "Resuming with the signed app of an earlier attempt."
+          fi
+
       - name: Install pinned tools (SwiftFormat, SwiftLint, XcodeGen; checksummed)
+        if: env.HAVE_APP != 'true'
         run: |
           tools="$(scripts/install-tools.sh)"
           echo "$tools" >> "$GITHUB_PATH"
 
-      - name: Verify before release (unless explicitly skipped)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_verify != true }}
-        env:
-          PESTO_DISABLE_TEXT_RECOGNITION: "1"
-          PESTO_SKIP_RELEASE_BUILD: "1"
-        run: scripts/verify.sh --no-ui
-
       - name: Import Developer ID certificate and provisioning profiles
+        if: env.HAVE_APP != 'true' || env.HAVE_DMG != 'true'
         env:
           P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
           P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_PASSWORD }}
@@ -93,7 +170,55 @@ jobs:
             echo "$WIDGET_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/pesto-widget.mobileprovision"
           fi
 
+      - name: Archive and export, signed
+        if: env.HAVE_APP != 'true'
+        env:
+          PESTO_SKIP_VERIFY_RECEIPT: ${{ (github.event_name == 'workflow_dispatch' && inputs.skip_verify == true) && '1' || '0' }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SYNC_PROFILE: ${{ inputs.sync_profile }}
+          WIDGET_PROFILE: ${{ inputs.widget_profile }}
+        run: |
+          set -euo pipefail
+          args=()
+          [[ -n "${APPLE_TEAM_ID:-}" ]] && args+=("APPLE_TEAM_ID=$APPLE_TEAM_ID")
+          [[ -n "${SYNC_PROFILE:-}" ]] && args+=("SYNC_PROFILE=$SYNC_PROFILE")
+          [[ -n "${WIDGET_PROFILE:-}" ]] && args+=("WIDGET_PROFILE=$WIDGET_PROFILE")
+          make export "${args[@]}"
+
+      - name: Pack the signed app and Sparkle's signing tool
+        if: env.HAVE_APP != 'true'
+        run: |
+          set -euo pipefail
+          # ditto keeps symbolic links, modes and extended attributes; the artifact service's own zip would not.
+          mkdir -p "${RUNNER_TEMP}/release-app"
+          ditto -c -k --keepParent .build/xcode/export/Pesto.app "${RUNNER_TEMP}/release-app/Pesto.app.zip"
+          SIGN_UPDATE=".build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
+          if [[ ! -x "$SIGN_UPDATE" ]]; then
+            SIGN_UPDATE="$(find .build -name sign_update -type f -perm +111 | head -n 1)"
+          fi
+          if [[ -n "$SIGN_UPDATE" && -x "$SIGN_UPDATE" ]]; then
+            cp "$SIGN_UPDATE" "${RUNNER_TEMP}/release-app/sign_update"
+          fi
+
+      - name: Save the signed app for a re-run
+        if: env.HAVE_APP != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-app
+          path: ${{ runner.temp }}/release-app
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Read the version
+        run: |
+          set -euo pipefail
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' .build/xcode/export/Pesto.app/Contents/Info.plist)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - name: Configure notarytool credentials
+        if: env.HAVE_DMG != 'true'
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -107,40 +232,43 @@ jobs:
             --key-id "$ASC_KEY_ID" \
             --issuer "$ASC_ISSUER_ID"
 
-      - name: Build, sign, notarize, and package DMG
-        env:
-          PESTO_SKIP_VERIFY_RECEIPT: ${{ (github.event_name == 'workflow_dispatch' && inputs.skip_verify == true) && '1' || '0' }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          SYNC_PROFILE: ${{ inputs.sync_profile }}
-          WIDGET_PROFILE: ${{ inputs.widget_profile }}
+      - name: Notarize and staple the app, then package, sign, notarize and staple the DMG
+        if: env.HAVE_DMG != 'true'
         run: |
           set -euo pipefail
-          args=()
-          [[ -n "${APPLE_TEAM_ID:-}" ]] && args+=("APPLE_TEAM_ID=$APPLE_TEAM_ID")
-          [[ -n "${SYNC_PROFILE:-}" ]] && args+=("SYNC_PROFILE=$SYNC_PROFILE")
-          [[ -n "${WIDGET_PROFILE:-}" ]] && args+=("WIDGET_PROFILE=$WIDGET_PROFILE")
-          make release "${args[@]}"
+          scripts/retry.sh 3 60 make notarize-app
+          scripts/retry.sh 3 60 make dmg-package
+          test -f ".build/xcode/export/Pesto-${VERSION}.dmg"
+          test -f ".build/xcode/export/Pesto-${VERSION}.dmg.sha256"
 
-          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' .build/xcode/export/Pesto.app/Contents/Info.plist)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "DMG=.build/xcode/export/Pesto-${VERSION}.dmg" >> "$GITHUB_ENV"
-          echo "SHA=.build/xcode/export/Pesto-${VERSION}.dmg.sha256" >> "$GITHUB_ENV"
+      - name: Save the notarized DMG for a re-run
+        if: env.HAVE_DMG != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dmg
+          path: |
+            .build/xcode/export/Pesto-${{ env.VERSION }}.dmg
+            .build/xcode/export/Pesto-${{ env.VERSION }}.dmg.sha256
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Sign DMG with Sparkle EdDSA key
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           set -euo pipefail
+          DMG=".build/xcode/export/Pesto-${VERSION}.dmg"
           if [[ -z "${SPARKLE_PRIVATE_KEY:-}" ]]; then
             echo "SPARKLE_PRIVATE_KEY secret not set; skipping Sparkle EdDSA signature."
             exit 0
           fi
-          SIGN_UPDATE=".build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
-          if [[ ! -x "$SIGN_UPDATE" ]]; then
-            SIGN_UPDATE="$(find .build -name sign_update -type f -perm +111 | head -n 1)"
-          fi
+          SIGN_UPDATE="${RUNNER_TEMP}/release-app/sign_update"
+          [[ -x "$SIGN_UPDATE" ]] || chmod +x "$SIGN_UPDATE"
+          SPARKLE_KEY_PATH="${RUNNER_TEMP}/sparkle.key"
           echo "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH"
           SPARKLE_SIG="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_PATH" "$DMG")"
+          rm -f "$SPARKLE_KEY_PATH"
           echo "SPARKLE_SIG=$SPARKLE_SIG" >> "$GITHUB_ENV"
           echo "$SPARKLE_SIG"
 
@@ -150,7 +278,26 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${VERSION}"
+          DMG=".build/xcode/export/Pesto-${VERSION}.dmg"
+          SHA=".build/xcode/export/Pesto-${VERSION}.dmg.sha256"
           SHA_VAL="$(awk '{print $1}' "$SHA")"
+          if assets="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null)"; then
+            # An earlier attempt made the release. Keep it only with this run's DMG: add what it lacks, and stop on a
+            # DMG that differs rather than publish two builds under one version.
+            if grep -qx "Pesto-${VERSION}.dmg.sha256" <<<"$assets"; then
+              published="$(gh release download "$TAG" --pattern "Pesto-${VERSION}.dmg.sha256" --output - | awk '{print $1}')"
+              if [[ "$published" != "$SHA_VAL" ]]; then
+                echo "::error::Release $TAG holds a DMG ($published) that does not match this run ($SHA_VAL)."
+                exit 1
+              fi
+            fi
+            missing=()
+            grep -qx "Pesto-${VERSION}.dmg" <<<"$assets" || missing+=("$DMG")
+            grep -qx "Pesto-${VERSION}.dmg.sha256" <<<"$assets" || missing+=("$SHA")
+            if (( ${#missing[@]} > 0 )); then gh release upload "$TAG" "${missing[@]}"; fi
+            echo "Release $TAG already exists with this run's DMG; keeping it."
+            exit 0
+          fi
           NOTES=$(cat <<EOF
           Pesto ${VERSION}
 
@@ -174,18 +321,10 @@ jobs:
           gh api repos/MichaelRo/copypesto-website/dispatches -f event_type=app-docs-updated || true
           gh workflow run bump.yml -R MichaelRo/homebrew-copypesto -f version="$VERSION" || true
 
-      - name: Upload release artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Pesto-${{ env.VERSION }}-dmg
-          path: |
-            ${{ env.DMG }}
-            ${{ env.SHA }}
-
       - name: Clean up ephemeral credentials
         if: always()
         run: |
           security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
-          rm -f "$ASC_KEY_PATH" "$SPARKLE_KEY_PATH" "${{ runner.temp }}/dev-id.p12"
+          rm -f "$ASC_KEY_PATH" "${{ runner.temp }}/dev-id.p12" "${RUNNER_TEMP}/sparkle.key"
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/pesto-sync.mobileprovision" \
                 "$HOME/Library/MobileDevice/Provisioning Profiles/pesto-widget.mobileprovision"

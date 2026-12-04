@@ -52,8 +52,10 @@ spelling. Search keywords may list both spellings ("colour", "sanitise") so eith
   System Settings capitalizes section headers; the HIG leaves the choice to each app, so Pesto's headers follow this
   guide, and a header that breaks it is a bug. The title of a sheet or window is Title Case too ("Set Up Backup",
   "Restore from Backup", "New Snippet").
-- Never promise what is not there. There is no sync in v1, so no string may mention synced devices; the sensitive-image
-  filter is best-effort, so it says so.
+- Never promise what is not there: the sensitive-image filter is best-effort, so it says so.
+- Sync joins a Mac with other Macs, iPhones and iPads, so a sync sentence calls the others *devices* ("Sync with my other
+  devices", "Ask Another Device…") and names only itself ("this Mac"). A backup is per Mac, so backup sentences keep
+  "another Mac" (`SyncWordingTests`).
 - Errors say what failed and what to do next: "Couldn't delete the clip." plus a next step when there is one.
 - Numbers with units and plurals go through the localization system, never string concatenation.
 
@@ -64,6 +66,6 @@ spelling. Search keywords may list both spellings ("colour", "sanitise") so eith
   catalog holds only the plural sentences: the project does not extract the other literals (`SWIFT_EMIT_LOC_STRINGS` is
   off, checked on 2026-10-22: a build writes no `.stringsdata` for Swift files), so the first translation starts by
   turning extraction on and reviewing what it adds. Strings built in code (AppKit alerts, menu titles in `AppDelegate`) need
-  `String(localized:)`. The catalog has English only so far. In a right-to-left layout the arrow keys and the collection slide follow
+  `String(localized:)`. The catalogs are English only (ADR 0096): the translations are parked in `localization/parked/`. In a right-to-left layout the arrow keys and the collection slide follow
   the row (D-08); the rest of right-to-left needs its own pass when there is a translation (the shelf scrolls
   horizontally).

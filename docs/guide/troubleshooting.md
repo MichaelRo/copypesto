@@ -43,6 +43,9 @@ not create a new key behind your back.
 Two copies are running (for example one from a download and one from a development build). Quit both from the Terminal
 with `pkill -x Pesto`, then open the one you want.
 
+## Finder still shows the old Pesto icon after an update
+Pesto asks macOS to read its own bundle again the first time you open each new version, which replaces the icon Finder remembers. If Finder or the Dock still shows the old one, run `killall Finder Dock` in Terminal; both restart on their own. Pesto never changes the icon of its own file.
+
 ## A shortcut doesn't work
 Another app may already use it. *Settings → Shortcuts* shows a conflict warning when another app holds the key; record a
 different combination there. The plain-text shortcut (⌃⌥⌘V) also requires plain text on the clipboard and beeps when there is none. If you are debugging a hotkey issue, run

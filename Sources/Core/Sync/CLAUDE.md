@@ -16,6 +16,8 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
 
 ## Key invariants
 
+- **A clip's secret verdict is in `SyncCuration.sensitivity` (ADR 0092).** The receiver adds it and never removes one (a record without it never unmasks); it reads an unknown value as `markedSecret`; it teaches no learned rule. A credential never carries one.
+
 - **A Mac's app catalog (`apps.pestoapps`, ADR 0068) is the one place an app's icon travels.** A new record kind would make an older device refuse the whole segment (`SyncRecord.parse`), so additions to what a clip says go in optional fields of `SyncItemRecord`, and anything per app in that file.
 
 - **Wall-clock timestamps drift across devices.** Sort by `(timestamp, sequenceNumber, deviceID)`, not by `timestamp` alone.

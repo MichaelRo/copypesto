@@ -12,7 +12,8 @@ struct NetworkGuardTests {
         "maps.apple.com", // "Open in Maps" for a detected address: opened by the user, not fetched by Pesto
         // "Track with ..." for a detected tracking number: the carrier's page is opened in the user's browser
         "www.ups.com", "tools.usps.com", "www.fedex.com", "www.dhl.com",
-        "copypesto.net" // Sparkle appcast (user-controlled updates); see Info.plist SUFeedURL
+        "copypesto.net", // Sparkle appcast (user-controlled updates); see Info.plist SUFeedURL
+        "apps.apple.com" // the iPhone app's listing, opened by the person from a link or the announcement (ADR 0106)
     ]
 
     private static let feedbackFile = "Sources/Shared/Components/FeedbackLinks.swift"
@@ -31,7 +32,8 @@ struct NetworkGuardTests {
 
     /// Sample clipboard text for UI tests, not endpoints.
     private static let seedFiles: Set<String> = [
-        "Sources/Core/Seeding/SeedFixtures.swift", "Sources/Core/Seeding/MarketingSeed.swift",
+        "Sources/Core/Seeding/SeedFixtures.swift", "Sources/Core/Seeding/LegacyMarketingSeed.swift",
+        "Sources/Core/Storage/MarketingSeed.swift",
         "Sources/Mobile/MobileSeed.swift",
         "Sources/Core/Seeding/MixedSeed.swift", "Sources/Core/Seeding/EverydaySeed.swift",
         "Sources/Core/Seeding/LatencySeed.swift",

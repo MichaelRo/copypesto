@@ -107,10 +107,13 @@ extension MobileAppState {
     ) async
     -> Bool {
         guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
+        let isRemote = KeyboardCapture.isFromAnotherDevice(
+            types: pasteboardTypes + providers.flatMap(\.registeredTypeIdentifiers)
+        )
         do {
             return try await add(
                 ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes)?
-                    .with(captureMethod: method),
+                    .with(captureMethod: method).with(isRemote: isRemote),
                 into: collectionID,
                 assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
                 reportEmpty: reportEmpty
@@ -319,6 +322,17 @@ extension MobileAppState {
         clipEditor(context: context).edit(changing) { $0.mark = mark }
     }
 
+    /// Mark as Sensitive or Not Sensitive on several clips: one Undo step (ADR 0090).
+    func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
+        guard let context = items.first?.modelContext else { return }
+        clipEditor(context: context).setSensitive(items, to: sensitive)
+    }
+
+    func alwaysCoverClips(fromAppOf item: ClipboardItem) {
+        guard let context = item.modelContext else { return }
+        clipEditor(context: context).alwaysCoverClips(fromAppOf: item)
+    }
+
     func toggleSensitive(_ item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).toggleSensitive(item)
@@ -346,8 +360,11 @@ extension MobileAppState {
         return addCollection(draft, existing: existing)
     }
 
-    func addCollection(_ draft: CollectionDraft, existing: [Pinboard]) -> Pinboard? {
+    /// Adds a collection, and with `moving` files those clips in it, as one Undo step. A smart collection takes none.
+    func addCollection(_ draft: CollectionDraft, existing: [Pinboard], moving: [ClipboardItem] = []) -> Pinboard? {
         guard let context = historyContainer?.mainContext else { return nil }
+        let mark = undoHistory?.recordedCount ?? 0
+        defer { if !moving.isEmpty { offerUndo(since: mark) } }
         let name = draft.trimmedName
         var added: Pinboard?
         report("Couldn\u{2019}t add the collection.") {
@@ -361,7 +378,12 @@ extension MobileAppState {
                 isSmart: draft.isSmart,
                 smartPredicateData: draft.isSmart ? draft.rules?.encoded() : nil
             )
-            try collectionStore(context: context).insert(.create, [board])
+            if moving.isEmpty || draft.isSmart {
+                try collectionStore(context: context).insert(.create, [board])
+            } else {
+                try collectionStore(context: context).create(board, moving: moving)
+                clipEditor(context: context).refresh(moving)
+            }
             added = board
         }
         return added

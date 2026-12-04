@@ -36,6 +36,11 @@ public final class SourceAppCatalogStore {
         entries.isEmpty
     }
 
+    /// The apps in the order they arrived, newest first, for a person to pick one by name (ADR 0093).
+    public var knownEntries: [SyncAppCatalog.Entry] {
+        order.compactMap { entries[$0] }
+    }
+
     public func entry(for bundleID: String?) -> SyncAppCatalog.Entry? {
         bundleID.flatMap { entries[$0] }
     }

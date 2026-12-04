@@ -47,6 +47,8 @@ struct ClipPresentationTests {
     func whenDeleted_thenTheBannerCountsClips() {
         #expect(UndoOfferText.action(.deleteClips(1)) == "Deleted 1 clip")
         #expect(UndoOfferText.action(.deleteClips(3)) == "Deleted 3 clips")
+        #expect(UndoOfferText.action(.treatAsSecret(1)) == "Hid the clip as a secret")
+        #expect(UndoOfferText.action(.treatAsSecret(2)) == "Hid 2 clips as secrets")
     }
 
     @Test("an empty title or note clears it, and tags are trimmed and kept once")

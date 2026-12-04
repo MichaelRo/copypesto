@@ -43,4 +43,33 @@ struct HiddenClipRevealTests {
         #expect(HiddenClipReveal.readableText(from: Data([0xFF, 0xFE, 0x00])) == nil)
         #expect(HiddenClipReveal.readableText(from: nil) == nil)
     }
+
+    @Test("a hidden picture reveals as a picture, never as text read from its bytes")
+    func whenHiddenClipIsPicture_thenRevealIsPicture() {
+        let bytes = Data([0x89, 0x50, 0x4E, 0x47])
+        #expect(HiddenClipReveal.revealed(type: .image, payload: bytes) == .picture)
+        #expect(HiddenClipReveal.revealed(type: .image, payload: Data("4242 4242 4242 4242".utf8)) == .picture)
+        #expect(HiddenClipReveal.revealed(type: .image, payload: nil) == nil)
+    }
+
+    @Test("a hidden text reveals as the start of its text")
+    func whenHiddenClipIsText_thenRevealIsText() {
+        #expect(HiddenClipReveal.revealed(type: .text, payload: Data("sk_live_abc".utf8)) == .text("sk_live_abc"))
+        #expect(HiddenClipReveal.revealed(type: .text, payload: Data([0xFF, 0xFE])) == nil)
+    }
+
+    @Test("Show on a hidden picture never opens the picture's bytes: the card draws it from the store")
+    func whenHiddenClipIsAStoredPicture_thenRevealDoesNotDecryptIt() {
+        let item = ClipboardItem(
+            type: .image, sourceAppName: "Preview", previewText: "", contentHash: "picture",
+            byteSize: 20_000_000, deviceID: "test-device", sequenceNumber: 1
+        )
+        #expect(HiddenClipReveal.revealed(item) == nil)
+        item.blob = ClipboardBlob(
+            encryptedData: Data("not a ciphertext".utf8),
+            nonceData: Data(count: 12),
+            mimeType: "image/png"
+        )
+        #expect(HiddenClipReveal.revealed(item) == .picture)
+    }
 }

@@ -74,32 +74,38 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 | `scenes/loop-*` | `MarketingLoopTests` (`make marketing-loops`) | scroll scenes |
 | `public/og.png` | `scripts/marketing/compose-social-card.swift` from the pictures above (website repo) | share card on every page |
 
+Review the website pictures at their published widths in light and dark. Open the privacy details on Features
+to check that the masked card and Show control stay in view after the zoom. In the iPhone handoff shot,
+read the source app and syncing device together before approving the capture.
+
 ## App Store (`.build/app-store`)
 
 The iPhone and iPad app's pictures. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) after the Mac
 pictures, on an iPhone 18 Pro Max (or iPhone 17 Pro Max) and an iPad Pro 13-inch (M5) simulator (found by name; one is made when it is missing),
-in light, on the seeded `-UITestMode` library (`PESTO_UITEST_SEED=marketing`), with the status bar set to 9:41, full battery and full bars. The raw attachments (both `StoreScreenshotTests` and `StoreExtensionScreenshotTests` for keyboard, widget, and AutoFill) are exported to `.build/app-store/raw`, then `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) composites them into opaque 24-bit RGB frames in `.build/app-store/framed/` ready for `make upload-app-store-screenshots`. Run one device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a `-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
+with the status bar set to 9:41, full battery and full bars. The Mac, iPhone, and iPad pictures use the same 20 clips in five collections, with generic source icons and per-app
+colors. The iPhone website and App Store pictures open with the trip cards first (`PESTO_UITEST_MARKETING_OPENING=appStore`). The raw attachments (both `StoreScreenshotTests` and `StoreExtensionScreenshotTests` for keyboard, widget, and AutoFill) are exported to `.build/app-store/raw`, then `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) composites them into opaque 24-bit RGB frames in `.build/app-store/framed/` ready for `make upload-app-store-screenshots`. The frames' ground is the shared release-art recipe in `docs/design/release-art.md`. Run one device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a `-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
 
 | File | Screen | Used for |
 |---|---|---|
 | `ios-store-iphone-01-library.png` | The library with cards | App Store, iPhone 6.9-inch |
-| `ios-store-iphone-01-library-dark.png` | The library with cards, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-01-library-web-light.png`, `ios-store-iphone-01-library-dark.png` | The library with cards, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-02-search-in-pictures.png` | A search that finds words inside a picture | App Store, iPhone |
-| `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-02-search-in-pictures-web-light.png`, `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-03-detail-edit-text.png` | A clip's detail with Edit Text | App Store, iPhone |
 | `ios-store-iphone-04-welcome-sync.png` | The welcome's sync step | App Store, iPhone |
 | `ios-store-iphone-05-filter-chips.png` | The library narrowed by an active filter chip | App Store, iPhone |
 | `ios-store-iphone-06-copy-as.png` | The Copy As transform menu on a clip | App Store, iPhone |
-| `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-06-copy-as-web-light.png`, `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-07-snippet-fill.png` | A snippet's fill-in sheet | App Store, iPhone |
-| `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-07-snippet-fill-web-light.png`, `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet, light and dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-08-handoff-web-light.png`, `ios-store-iphone-08-handoff-dark.png` | Gate B7 showing the source app and Mac in clip details | Website sync section |
 | `ios-store-ipad-01-library.png` | The library with the sidebar, landscape | App Store, iPad 13-inch |
-| `ios-store-ipad-01-library-dark.png` | The library with the sidebar, dark, landscape | Website (home, `/iphone-and-ipad/`, `/features/#mobile`) |
+| `ios-store-ipad-01-library-web-light.png`, `ios-store-ipad-01-library-dark.png` | The library with the sidebar, light and dark, landscape | Website (home, `/iphone-and-ipad/`, `/features/#mobile`) |
 | `ios-store-ipad-02-collection.png` | A collection selected | App Store, iPad |
 | `ios-store-ipad-03-inspector.png` | A clip's detail in the inspector | App Store, iPad |
-| `ios-store-ipad-03-inspector-dark.png` | A clip's detail in the inspector, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-ipad-03-inspector-web-light.png`, `ios-store-ipad-03-inspector-dark.png` | A clip's detail in the inspector, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-ipad-04-smart-collection-rules.png` | A smart collection's rules | App Store, iPad |
-| `ios-store-ipad-04-smart-collection-rules-dark.png` | A smart collection's rules, dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-ipad-04-smart-collection-rules-web-light.png`, `ios-store-ipad-04-smart-collection-rules-dark.png` | A smart collection's rules, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | App Store, Website |
 | `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | Home Screen medium and small widgets (light and dark) | App Store, Website |
 | `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | AutoFill text-insertion sheet in Notes (light and dark) | App Store, Website |

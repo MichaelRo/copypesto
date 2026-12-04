@@ -114,24 +114,52 @@ struct LocalizationRoutingTests {
         }
     }
 
-    @Test("all three string catalogs translate every key into all twelve target locales plus English")
-    func allCatalogsCoverAllSupportedLocales() throws {
-        let locales = ["en", "es", "fr", "de", "ja", "zh-Hans", "pt-BR", "he", "ru", "uk", "ko", "it", "cs"]
-        for file in ["InfoPlist.xcstrings", "AppShortcuts.xcstrings", "Localizable.xcstrings"] {
-            let url = SourceTree.sources.appendingPathComponent("Resources/\(file)")
-            let strings = try parseStringCatalog(at: url)
+    @Test("the live string catalogs hold English only, so no half-translated language ships")
+    func liveCatalogsHoldEnglishOnly() throws {
+        for file in Self.catalogFiles {
+            let strings = try parseStringCatalog(at: SourceTree.sources.appendingPathComponent("Resources/\(file)"))
             #expect(!strings.isEmpty, "\(file) should not be empty")
             for (key, rawEntry) in strings {
                 let entry = try #require(rawEntry as? [String: Any], "\(file)[\(key)]")
                 let localizations = try #require(entry["localizations"] as? [String: Any], "\(file)[\(key)]")
-                for locale in locales {
-                    #expect(
-                        hasTranslatedContent(localizations[locale]),
-                        "\(file) missing translated \(locale) entry for \(key)"
-                    )
-                }
+                #expect(
+                    Set(localizations.keys) == ["en"],
+                    "\(file)[\(key)] has \(localizations.keys.sorted()); run scripts/park-locales.py"
+                )
+                #expect(hasTranslatedContent(localizations["en"]), "\(file) missing English entry for \(key)")
             }
         }
+    }
+
+    @Test("every parked translation still belongs to a live key, and none is English")
+    func parkedCatalogsMatchLiveKeys() throws {
+        for file in Self.catalogFiles {
+            let live = try parseStringCatalog(at: SourceTree.sources.appendingPathComponent("Resources/\(file)"))
+            let parked = try parseStringCatalog(at: Self.parkedFolder.appendingPathComponent(file))
+            #expect(!parked.isEmpty, "\(file) should be parked")
+            let stale = parked.keys.filter { live[$0] == nil }.sorted()
+            #expect(stale.isEmpty, "parked \(file) keys no longer in the live catalog (drop or rename): \(stale)")
+            for (key, rawEntry) in parked {
+                let entry = try #require(rawEntry as? [String: Any], "parked \(file)[\(key)]")
+                let localizations = try #require(entry["localizations"] as? [String: Any], "parked \(file)[\(key)]")
+                #expect(localizations["en"] == nil, "parked \(file)[\(key)] holds English")
+            }
+        }
+    }
+
+    @Test("the parked translations sit outside Sources and no target compiles them")
+    func parkedFolderIsNotCompiled() throws {
+        let project = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("Pesto.yml"), encoding: .utf8
+        )
+        #expect(!project.contains("localization/"), "Pesto.yml must not reference the parked folder")
+        #expect(!Self.parkedFolder.path.contains("/Sources/"))
+    }
+
+    private static let catalogFiles = ["InfoPlist.xcstrings", "AppShortcuts.xcstrings", "Localizable.xcstrings"]
+
+    private static var parkedFolder: URL {
+        SourceTree.repositoryRoot.appendingPathComponent("localization/parked")
     }
 
     @Test("every string in MobileKeyboard and mobile keyboard settings is in Localizable.xcstrings")

@@ -74,15 +74,23 @@ extension View {
 
 private struct ShelfSurfaceEnvironment: ViewModifier {
     @AppStorage(Setting.shelfSurface) private var surfaceRaw: String
+    @AppStorage(Setting.appTheme) private var themeRaw: String
+    @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        content.environment(
-            \.shelfDrawsGlass,
-            ShelfSurface.drawsGlass(
-                stored: surfaceRaw, reduceTransparency: reduceTransparencyOverride ?? systemReduceTransparency
-            )
+        let drawsGlass = ShelfSurface.drawsGlass(
+            stored: surfaceRaw, reduceTransparency: reduceTransparencyOverride ?? systemReduceTransparency
         )
+        let dark = scheme == .dark
+        let theme = AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: dark)
+        return content
+            .environment(\.shelfDrawsGlass, drawsGlass)
+            .environment(
+                \.pestoCardFill,
+                theme.solidShelfCardHex(dark: dark, drawsGlass: drawsGlass).flatMap { Color(hex: $0) }
+            )
     }
 }

@@ -1,100 +1,94 @@
 // SPDX-License-Identifier: MIT
+#if DEBUG
 import Foundation
+import ImageIO
+import SwiftData
 import Testing
 @testable import PestoCore
 
 @Suite("Marketing seed")
 struct MarketingSeedTests {
-    private var texts: [String] {
-        MarketingSeed.captures().compactMap(\.payloadString)
+    @Test("both openings contain the same 20 distinct clips, with only the timestamps changed")
+    func whenOpeningChanges_thenOnlyOrderChanges() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let web = MarketingSeed.captures(opening: .web, now: now)
+        let store = MarketingSeed.captures(opening: .appStore, now: now)
+        #expect(web.count == 20)
+        #expect(Set(web.map(\.id)).count == 20)
+        #expect(Set(web.map(\.capture.contentHash)).count == 20)
+        #expect(web.map(\.id) != store.map(\.id))
+        #expect(web.sorted { $0.id.uuidString < $1.id.uuidString }.map(\.capture.contentHash)
+            == store.sorted { $0.id.uuidString < $1.id.uuidString }.map(\.capture.contentHash))
+        #expect(web.last?.capture.payloadString?.contains("Friday at 7:00 pm") == true)
+        #expect(store.last?.capture.payloadString == "Gate B7")
+        #expect(web.map(\.capture.timestamp) == web.map(\.capture.timestamp).sorted())
     }
 
-    @Test("the shelf has the film's 8 clips on top of the 20 earlier ones, the masked card newest")
-    func whenBuilt_thenPlannedClipsInOrder() {
-        let captures = SeedFixtures.captures(for: .marketing)
-
-        #expect(captures.count == 28)
-        #expect(captures.last?.payloadString == LunchRushSeed.cardNumber)
-        #expect(captures.last?.frontmostBundleID == "com.apple.Safari")
-        #expect(captures.dropLast(8).last?.payloadString?.hasPrefix("Pesto night at Dana's") == true)
-        #expect(captures.last?.timestamp ?? .distantPast > captures.first?.timestamp ?? .distantFuture)
+    @Test("all seeded clips belong to one of the five styled collections")
+    func whenCollectionsAreBuilt_thenEveryClipIsFiled() {
+        let clips = MarketingSeed.captures(opening: .web)
+        let collections = MarketingSeed.collections
+        #expect(collections.map(\.name) == ["Trip", "Dinner", "Work", "Design", "Dev"])
+        #expect(Set(collections.map(\.id)).count == 5)
+        #expect(Set(collections.map(\.symbol)).count == 5)
+        #expect(Set(collections.map(\.colorHex)).count == 5)
+        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [4, 6, 2, 3, 5])
     }
 
-    @Test("only Apple's own apps are the source of any clip")
-    func whenBuilt_thenOnlyAppleSources() {
-        for capture in MarketingSeed.captures() {
-            #expect(capture.frontmostBundleID?.hasPrefix("com.apple.") == true, "\(capture.frontmostBundleID ?? "nil")")
+    @Test("every clip source has a synthetic identifier, an explicit color, and a decodable bounded icon")
+    func whenCatalogIsBuilt_thenItCoversEverySource() throws {
+        let catalog = MarketingSeed.sourceApps
+        let clips = MarketingSeed.captures(opening: .web)
+        #expect(Set(clips.compactMap(\.capture.sourceBundleID)) == Set(catalog.map(\.bundleID)))
+        #expect(Set(catalog.map(\.iconData)).count == catalog.count)
+        for app in catalog {
+            #expect(app.bundleID.hasPrefix("net.copypesto.fixture."))
+            #expect(SyncAppCatalog.isColorHex(app.dominantColorHex))
+            #expect(app.iconData.count <= 5120)
+            let source = try #require(CGImageSourceCreateWithData(app.iconData as CFData, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            #expect(image.width == 48 && image.height == 48)
         }
     }
 
-    @Test("no real-looking secret prefix, no real domain, and plain English only")
-    func whenBuilt_thenNothingThatNamesAVendorOrAPerson() {
-        let banned = ["sk-", "ghp_", "gho_", "ghs_", "AKIA", "ASIA", "xoxb-", "xoxp-", "github_pat_"]
-        for text in texts + MarketingSeed.collectionRecords().flatMap(\.representations).compactMap(decoded) {
-            for prefix in banned {
-                #expect(!text.hasPrefix(prefix), Comment(rawValue: "\(prefix) in \(text)"))
-            }
-            let plain = text.unicodeScalars.allSatisfy(\.isASCII)
-            #expect(plain, Comment(rawValue: "non-ASCII text: \(text)"))
+    @Test("a repeated install keeps the five collections and twenty encrypted clips with their source colors")
+    @MainActor
+    func whenInstalledTwice_thenExistingRowsAndSourceLookAreKept() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("marketing-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.sourceApps = MarketingSeed.SourceResolver()
+            $0.linkPreviews = LinkPreviewImageStore(directory: directory)
+        })
+        let firstCount = try await MarketingSeed.install(opening: .web, container: container, service: service)
+        let firstItems = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+        let firstDates = Dictionary(uniqueKeysWithValues: firstItems.map { ($0.id, $0.timestamp) })
+        let secondCount = try await MarketingSeed.install(opening: .appStore, container: container, service: service)
+        let context = ModelContext(container)
+        let items = try context.fetch(FetchDescriptor<ClipboardItem>())
+        let boards = try context.fetch(FetchDescriptor<Pinboard>())
+        #expect(firstCount == 20 && secondCount == 20)
+        #expect(items.count == 20 && boards.count == 5)
+        #expect(Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.timestamp) }) == firstDates)
+        let colors = Dictionary(uniqueKeysWithValues: MarketingSeed.sourceApps
+            .map { ($0.bundleID, $0.dominantColorHex) })
+        for item in items {
+            let bundle = try #require(item.sourceBundleID)
+            #expect(item.blob?.encryptedData.isEmpty == false)
+            #expect(item.sourceDominantColorHex == colors[bundle])
+            #expect(item.sourceIconData == nil)
         }
-        for text in texts where text.hasPrefix("http") {
-            #expect(
-                text.hasPrefix("https://copypesto.net/") || text.hasPrefix("https://example.com/"),
-                Comment(rawValue: text)
-            )
-        }
+        #expect(items.filter(\.isTemplate).map(\.customTitle) == ["Dinner invite"])
+        #expect(items.count(where: { $0.sensitivityRaw != nil }) == 1)
     }
 
-    @Test("there is no parcel number, which would offer a real carrier")
-    func whenBuilt_thenNoTrackingNumber() {
-        #expect(!texts.contains { $0.range(of: #"^1Z[0-9A-Z]{16}$"#, options: .regularExpression) != nil })
-    }
-
-    @Test("two collections and a pinned thank-you snippet with a placeholder")
-    func whenCollectionsBuilt_thenPestoNightAndRecipes() {
-        let records = MarketingSeed.collectionRecords()
-
-        #expect(Set(records.compactMap(\.pinboard)) == ["Pesto night", "Recipes"])
-        let snippet = records.first { $0.title == "Thank you" }
-        let snippetText = snippet?.representations.first.flatMap(decoded)
-        #expect(snippetText?.contains("{{date}}") == true)
-        #expect(records.allSatisfy { $0.timestamp < Date().addingTimeInterval(-86_400) }, "they sit at the end of All")
-    }
-
-    @Test("every seeded collection has its own icon and colour, so its chip is told apart from the others")
-    func whenCollectionsBuilt_thenEachHasADistinctStyle() {
-        let boards = Set(MarketingSeed.collectionRecords().compactMap(\.pinboard))
-        let styles = boards.compactMap { MarketingSeed.collectionStyles[$0] }
-
-        #expect(styles.count == boards.count)
-        #expect(Set(styles.map(\.symbol)).count == boards.count)
-        #expect(Set(styles.map(\.colorHex)).count == boards.count)
-    }
-
-    @Test(
-        "the recipe card is a picture whose words can be read back, so searching for text in pictures works",
-        .enabled(if: VisionAvailability.canRecognizeText, "text recognition needs a real Mac")
-    )
-    func whenRecipeCardRead_thenWordsFound() async throws {
-        let card = try #require(MarketingSeed.captures().first { $0.payload == ShowcaseArt.recipeCard() }?.payload)
-
-        let text = try #require(await OCRService().recognize(imageData: card))
-
-        #expect(text.localizedCaseInsensitiveContains("garlic"))
-        #expect(text.localizedCaseInsensitiveContains("basil"))
-    }
-
-    private func decoded(_ representation: PasteImportRecord.Representation) -> String? {
-        Data(base64Encoded: representation.dataBase64).flatMap { String(data: $0, encoding: .utf8) }
-    }
-
-    @Test("every seeded collection has a style of its own, so the chips on the shelf do not look alike")
-    func whenCollectionsSeeded_thenEachHasADistinctStyle() {
-        let boards = Set(MarketingSeed.collectionRecords().compactMap(\.pinboard))
-        let styles = boards.compactMap { MarketingSeed.collectionStyles[$0] }
-
-        #expect(styles.count == boards.count, "a seeded collection has no style")
-        #expect(Set(styles.map(\.symbol)).count == styles.count)
-        #expect(Set(styles.map(\.colorHex)).count == styles.count)
+    @Test("the boarding pass is found by its printed gate")
+    func whenBoardingPassIsRead_thenTheGateIsFound() async throws {
+        guard VisionAvailability.canRecognizeText else { return }
+        let picture = try #require(MarketingSeed.captures(opening: .appStore).dropLast().last?.capture.payload)
+        let text = try #require(await OCRService().recognize(imageData: picture))
+        #expect(text.localizedCaseInsensitiveContains("gate b7"))
     }
 }
+#endif

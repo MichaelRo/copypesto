@@ -84,15 +84,7 @@ public enum SettingsIndex {
             "notification center",
             "recent clips"
         ),
-        entry(
-            "Save pictures to",
-            "General",
-            "Save pictures to",
-            "save image",
-            "downloads",
-            "folder",
-            "picture"
-        ),
+        entry("Save pictures to", "General", "Save pictures to", "save image", "downloads", "folder", "picture"),
         entry(
             "Keep clips for a number of days",
             "Data",
@@ -104,13 +96,7 @@ public enum SettingsIndex {
         ),
         entry("Keep up to a number of clips", "Data", "Keep at most", "retention", "maximum", "limit", "storage"),
         entry("Clear history on quit", "Data", "Clear history on quit", "privacy", "delete on exit"),
-        entry(
-            "Clear history when the screen locks",
-            "Data",
-            "Clear history when the screen locks",
-            "privacy",
-            "lock"
-        ),
+        entry("Clear history when the screen locks", "Data", "Clear history when the screen locks", "privacy", "lock"),
         entry("Play sounds on copy and paste", "General", "Play sounds on copy and paste", "audio", "feedback", "tink"),
         entry(
             "Open a small menu at the cursor",
@@ -197,6 +183,7 @@ public enum SettingsIndex {
             "bottom", "top", "notch", "under the notch", "menu bar", "where the shelf opens"
         ),
         entry("Card size", "Appearance", "Card size", "compact", "large", "standard", "bigger", "smaller"),
+        entry("Mark style", "Appearance", "Mark style", "color mark", "tab", "tint", "wash", "label color"),
         entry(
             "Open the shelf shortcut",
             "Shortcuts",
@@ -408,8 +395,10 @@ public enum SettingsIndex {
             "move to another mac", "back up now", "secrets"
         ),
         entry(
-            "Sync with my other Macs", "Data", "Sync with my other Macs",
-            "sync", "icloud", "icloud drive", "other macs", "more than one mac", "second mac", "keep macs matching",
+            "Sync with my other devices", "Data", "Sync with my other devices",
+            "sync", "icloud", "icloud drive", "other devices", "other macs", "iphone", "ipad", "more than one mac",
+            "second mac",
+            "keep macs matching",
             "recovery key", "sync key", "reset sync", "leave sync", "pause sync", "pairing", "pairing words",
             "where your copies live", "secrets"
         ),

@@ -248,8 +248,8 @@ public actor PasteboardWatcher {
         // Everything is read before the first suspension: a write that lands while awaiting must not be
         // judged by the types of the copy before it.
         let types = pasteboard.types()
-        let isRemote = types.contains(NSPasteboard.PasteboardType("com.apple.is-remote-clipboard"))
         let typeIdentifiers = types.map(\.rawValue)
+        let isRemote = RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers)
         if isRemote, dropsRemoteCopy(typeIdentifiers: typeIdentifiers) { return }
         guard let selection = readSelection(for: types, isRemote: isRemote) else { return }
         let bundleID = await frontmostProvider.frontmostBundleID()

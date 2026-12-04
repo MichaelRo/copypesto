@@ -31,6 +31,55 @@ struct AppThemeTests {
         theme.groundHex(dark: dark)
     }
 
+    @Test("in dark each theme has its own ground, and the warm ones stay warm instead of turning olive (ADR 0102)")
+    func whenDark_thenEachThemeHasItsOwnWarmOrCoolGround() throws {
+        #expect(ground(of: .basil, dark: true) == "1C211E")
+        #expect(ground(of: .parmesan, dark: true) == "26231D")
+        #expect(ground(of: .pineNut, dark: true) == "28221C")
+        #expect(ground(of: .mortar, dark: true) == "0C1012")
+        for theme in [AppTheme.parmesan, .pineNut] {
+            let hue = try #require(OKLCH(hex: ground(of: theme, dark: true))).hue
+            #expect((40...100).contains(hue), "\(theme): hue \(hue)")
+        }
+    }
+
+    @Test("a dark card is its ground lifted one step: opaque, plainly above it, and no more colorful (ADR 0102)")
+    func whenDark_thenTheCardIsTheGroundLifted() throws {
+        let expected: [AppTheme: String] = [
+            .basil: "303331", .parmesan: "383632", .pineNut: "393531", .mortar: "1E2122"
+        ]
+        for theme in AppTheme.allCases {
+            let ground = try #require(OKLCH(hex: theme.groundHex(dark: true)))
+            let card = try #require(OKLCH(hex: theme.cardHex(dark: true)))
+            #expect(theme.cardHex(dark: true) == expected[theme], "\(theme)")
+            #expect((0.07...0.09).contains(card.lightness - ground.lightness), "\(theme) lift")
+            #expect(card.chroma <= ground.chroma + 0.001, "\(theme) chroma")
+            #expect(AppTheme.cardHex(onDarkGround: theme.groundHex(dark: true)) == theme.cardHex(dark: true))
+            #expect(theme.cardHex(dark: false) == "FFFFFF")
+        }
+        #expect(WidgetSnapshot.Theme.brand.card(dark: true) == AppTheme.basil.cardHex(dark: true))
+        #expect(WidgetSnapshot.Theme.brand.card(dark: false) == "FFFFFF")
+    }
+
+    @Test("only a dark solid shelf gives its cards the theme's opaque fill; light and glass keep their own recipe")
+    func whenShelfSurfaceAndAppearanceVary_thenOnlyDarkSolidTakesTheThemeCard() {
+        for theme in AppTheme.allCases {
+            #expect(theme.solidShelfCardHex(dark: true, drawsGlass: false) == theme.cardHex(dark: true))
+            #expect(theme.solidShelfCardHex(dark: false, drawsGlass: false) == nil)
+            #expect(theme.solidShelfCardHex(dark: true, drawsGlass: true) == nil)
+            #expect(theme.solidShelfCardHex(dark: false, drawsGlass: true) == nil)
+        }
+    }
+
+    @Test("primary text reads at 7:1 and the accent at 4.5:1 on a theme's dark card")
+    func whenDarkCard_thenTextAndAccentRead() {
+        for theme in AppTheme.allCases {
+            let card = theme.cardHex(dark: true)
+            #expect(ContrastRatio.between(BrandPalette.parmesan, card) >= 7, "\(theme) text")
+            #expect(ContrastRatio.between(theme.accentHex(dark: true), card) >= 4.5, "\(theme) accent")
+        }
+    }
+
     @Test("an unknown or empty stored theme is Basil")
     func whenStoredValueIsUnknown_thenBasil() {
         #expect(AppTheme(stored: "") == .basil)

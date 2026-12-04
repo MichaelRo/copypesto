@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What kind of device is speaking, so a sync sentence says "this iPhone" on an iPhone. A Mac's sentences are the ones
-/// it always had; on an iPhone or iPad the others are "your other devices", because a Mac is not the only kind there.
+/// What kind of device is speaking, so a sync sentence names it ("this Mac", "this iPhone"). Every kind calls the
+/// others "your other devices", because any of them can sync with any other.
 public enum SyncDeviceKind: String, Sendable, CaseIterable {
     case mac
     case iPhone

@@ -14,6 +14,15 @@ public final class SourceIconCache {
 
     public init() {}
 
+    #if DEBUG
+    public func installFixtureRecords(_ fixtureRecords: [SourceAppRecord]) {
+        for record in fixtureRecords {
+            records[record.bundleID] = record
+            images[record.bundleID] = nil
+        }
+    }
+    #endif
+
     public func image(forBundleID bundleID: String?) -> NSImage? {
         guard let bundleID else { return nil }
         if let cached = images[bundleID] { return cached }

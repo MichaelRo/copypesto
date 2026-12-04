@@ -27,7 +27,7 @@ extension ClipboardCard {
 
     var metaFacts: CardMetaLine.Facts {
         CardMetaLine.Facts(
-            title: item.customTitle,
+            title: personTitle,
             source: item.isRemote ? String(localized: "Another device") : item.knownSourceAppName,
             age: timeAgo,
             measure: [footerDetail(withLines: true), footerDetail(withLines: false)].compactMap(\.self),
@@ -81,7 +81,7 @@ extension ClipboardCard {
             }
             sourceLabel(text: text, style: style)
             Spacer(minLength: 4)
-            if showsMark, let markDisplay {
+            if showsMark, markStyle.showsDot, let markDisplay {
                 CardMarkDot(display: markDisplay, ring: markRing(style))
                     .metaGround(style, surface: surface)
             }
@@ -149,7 +149,11 @@ extension ClipboardCard {
 
     /// The ground a mark's dot is ringed in: the card's own, or on a color the fill's ink.
     private func markRing(_ style: MetaLineStyle) -> Color {
-        guard let over = style.over, !style.onPicture else { return surface }
+        guard let over = style.over, !style.onPicture else {
+            guard let markDisplay, markStyle.showsTint else { return surface }
+            let dark = colorScheme == .dark
+            return surface.mix(with: markDisplay.fill(dark: dark), by: MarkStyle.tintAlpha(dark: dark))
+        }
         return over.ink
     }
 

@@ -313,7 +313,7 @@ final class AccessibilityAuditTests: PestoUITestCase {
                 let target = card(containing: "Quarterly report draft")
                 XCTAssertTrue(target.waitUntilExists(timeout: 5))
                 target.rightClick()
-                app.menuItems["Mark as Sensitive"].click()
+                chooseMenuItem("Privacy", "Mark as Sensitive")
             }
             XCTAssertTrue(hidden.waitUntilExists(timeout: 5), "no covered card")
             // The menu click leaves the pointer wherever the item was, which can be over another card: its hover card

@@ -22,33 +22,34 @@ extension ClipboardCard {
         }
     }
 
+    /// The person's title when this card may show it: a cover shows it, except the screen-share cover and Hide Clip
+    /// Contents (ADR 0094).
+    var personTitle: String? {
+        CardTitles.person(item.customTitle, concealment: concealment)
+    }
+
+    /// The title drawn as a label; none while the rename field is open in its place.
     var trimmedCustomTitle: String? {
-        guard !isRenamingTitle, !concealment.isConcealed,
-              let raw = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return nil }
-        return raw
+        isRenamingTitle ? nil : personTitle
     }
 
     var trimmedOgTitle: String? {
-        guard !concealment.isConcealed,
-              item.type == .url,
-              let raw = item.ogTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return nil }
-        return raw
+        guard item.type == .url else { return nil }
+        return CardTitles.link(custom: nil, og: item.ogTitle, concealed: concealment.isConcealed).pageTitle
     }
 
+    /// A link's own page title. The person's title is a kicker above it and never replaces it (ADR 0094).
     var faceLinkTitle: String? {
-        guard item.type == .url else { return nil }
-        return trimmedCustomTitle ?? trimmedOgTitle
+        trimmedOgTitle
     }
 
     var showsTitleOnCardFace: Bool {
-        trimmedCustomTitle != nil
+        personTitle != nil
     }
 
     var showsTopTitleKicker: Bool {
         guard showsTitleOnCardFace else { return false }
-        if item.type == .url, urlOGImage != nil || usesRichURLBody { return false }
+        if item.type == .url, urlOGImage != nil { return false }
         if case .fullBleedPicture = treatment { return false }
         if case .fullBleedColor = treatment { return false }
         return true
@@ -156,7 +157,18 @@ extension ClipboardCard {
         isRenamingTitle = false
     }
 
+    /// The field takes the place of the resting title and has the same line height: a hidden title line reserves it and
+    /// the field is laid over it, so the Remove button's taller hit target moves nothing (ADR 0094).
     var renameOverlay: some View {
+        Text(" ")
+            .scaledFont(size: bodySize(12), weight: .semibold, maxScale: 1.2)
+            .lineLimit(1)
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) { renameField }
+    }
+
+    private var renameField: some View {
         HStack(spacing: 6) {
             TextField("Title", text: $renameText)
                 .focused($renameFieldFocused)
@@ -199,7 +211,31 @@ extension ClipboardCard {
         }
     }
 
+    /// Top to bottom: favicon and host, the page title, then the path. Under the person's kicker (drawn by
+    /// `classicTitleSlot`) the page title has two lines and without one three; when space runs out the path goes first,
+    /// then the page title's second line. The host never goes (ADR 0094).
     var urlRichBody: some View {
+        let hasKicker = hasTopTitleSlot
+        let budget = CardLayout.textHeightBudget(for: cardDimensions, hasTitle: hasKicker)
+        let fullLines = hasKicker ? 2 : 3
+        let hasPath = !(LinkDisplay.parse(item.displayPreviewText)?.rest.isEmpty ?? true)
+        var variants = [
+            RichLinkVariant(pageLines: fullLines, showsPath: false),
+            RichLinkVariant(pageLines: 1, showsPath: false)
+        ]
+        if hasPath { variants.insert(RichLinkVariant(pageLines: fullLines, showsPath: true), at: 0) }
+        return ViewThatFits(in: .vertical) {
+            ForEach(variants, id: \.self) { richLinkRows($0) }
+        }
+        .frame(maxHeight: budget, alignment: .topLeading)
+    }
+
+    struct RichLinkVariant: Hashable {
+        let pageLines: Int
+        let showsPath: Bool
+    }
+
+    private func richLinkRows(_ variant: RichLinkVariant) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 5) {
                 if let favicon = urlFavicon {
@@ -218,24 +254,36 @@ extension ClipboardCard {
                     .lineLimit(1)
             }
             if let title = faceLinkTitle {
-                renameableTitleChip(enabled: inCollection ? trimmedCustomTitle != nil : trimmedOgTitle == nil) {
-                    Text(title)
-                        .scaledFont(size: bodySize(13), weight: .semibold, maxScale: 1.3)
-                        .lineLimit(3)
-                        .foregroundStyle(.primary.opacity(0.9))
-                }
+                Text(title)
+                    .scaledFont(size: bodySize(13), weight: .semibold, maxScale: 1.3)
+                    .lineLimit(variant.pageLines)
+                    .foregroundStyle(.primary.opacity(0.9))
             }
+            if variant.showsPath, let rest = LinkDisplay.parse(item.displayPreviewText)?.rest {
+                Text(rest)
+                    .scaledFont(size: bodySize(11), maxScale: 1.0)
+                    .pestoQuiet()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    var sensitiveBody: some View {
+        if item.type == .image {
+            secretPictureBody
+        } else {
+            secretTextBody
         }
     }
 
-    var sensitiveBody: some View {
+    private var secretTextBody: some View {
         HStack(alignment: .top, spacing: 5) {
-            Image(systemName: revealedSecret == nil ? "lock.fill" : "lock.open.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(Color.statusWarning)
-                .padding(.top, 1)
-            if let revealedSecret {
-                Text(revealedSecret)
+            lockGlyph
+            if case let .text(revealed)? = revealedSecret {
+                Text(revealed)
                     .scaledFont(size: bodySize(13), maxScale: 1.3)
                     .lineLimit(textLineLimit)
                     .foregroundStyle(.primary)
@@ -246,20 +294,80 @@ extension ClipboardCard {
                     .pestoQuiet()
             }
             Spacer(minLength: 0)
-            if canRevealHidden {
-                Button {
-                    toggleReveal()
-                } label: {
-                    Image(systemName: revealedSecret == nil ? "eye" : "eye.slash")
-                        .font(.system(size: 11))
+            revealButton
+        }
+    }
+
+    /// A picture that holds a secret wears the same cover as a text: a lock, the mask and a label that says it is a
+    /// picture. Show draws the picture in place under it (ADR 0091).
+    private var secretPictureBody: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 5) {
+                lockGlyph
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Picture", systemImage: "photo")
+                        .scaledFont(size: 10, weight: .medium, maxScale: 1.3)
                         .pestoQuiet()
-                        .pestoHitTarget()
+                    if revealedSecret == nil {
+                        Text(item.localizedMaskedPreview ?? item.sensitivityMaskedPreview ?? "Secret")
+                            .scaledFont(size: bodySize(13), maxScale: 1.3)
+                            .lineLimit(2)
+                            .pestoQuiet()
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(revealedSecret == nil ? "Show" : "Hide")
-                .accessibilityLabel(revealedSecret == nil ? "Show" : "Hide")
-                .accessibilityIdentifier(AccessibilityID.revealHiddenClip)
+                Spacer(minLength: 0)
+                revealButton
             }
+            if revealedSecret == .picture {
+                shownSecretPicture
+            }
+        }
+    }
+
+    private var shownSecretPicture: some View {
+        Color.clear
+            .overlay {
+                if let shown = shownThumbnail {
+                    if shown.isAnimated {
+                        AnimatedImageView(image: shown.image, animates: playsAnimations)
+                    } else {
+                        Image(nsImage: shown.image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                    }
+                } else {
+                    Image(systemName: "photo")
+                        .font(.title2)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier(AccessibilityID.shownSecretPicture)
+    }
+
+    private var lockGlyph: some View {
+        Image(systemName: revealedSecret == nil ? "lock.fill" : "lock.open.fill")
+            .font(.system(size: 10))
+            .foregroundStyle(Color.statusWarning)
+            .padding(.top, 1)
+    }
+
+    @ViewBuilder
+    private var revealButton: some View {
+        if canRevealHidden {
+            Button {
+                toggleReveal()
+            } label: {
+                Image(systemName: revealedSecret == nil ? "eye" : "eye.slash")
+                    .font(.system(size: 11))
+                    .pestoQuiet()
+                    .pestoHitTarget()
+            }
+            .buttonStyle(.plain)
+            .help(revealedSecret == nil ? "Show" : "Hide")
+            .accessibilityLabel(revealedSecret == nil ? "Show" : "Hide")
+            .accessibilityIdentifier(AccessibilityID.revealHiddenClip)
         }
     }
 
@@ -272,21 +380,17 @@ extension ClipboardCard {
             return
         }
         Task {
-            let reason = "Show a clip that is hidden on the shelf"
-            let permitted = if let authenticate = actions.authenticate {
-                await authenticate(reason)
-            } else {
-                await HiddenClipReveal.permitted(isHidden: true, using: UserAuthenticator.current, reason: reason)
-            }
-            guard permitted,
-                  let text = HiddenClipReveal.readableText(from: item.blob?.decryptedData()) else { return }
-            revealedSecret = text
+            guard let revealed = await CardReveal.reveal(item, authenticate: actions.authenticate) else { return }
+            revealedSecret = revealed
         }
     }
 
     func hideSecret() {
         revealedSecret = nil
         decodedJWT = nil
+        if item.type == .image, item.sensitivity != nil {
+            releaseOffscreenThumbnail()
+        }
     }
 
     func releaseOffscreenThumbnail() {

@@ -4,7 +4,7 @@ options:
   bundleIdPrefix: net.copypesto
   deploymentTarget:
     macOS: "15.0"
-    iOS: "26.0"
+    iOS: "18.0"
   developmentLanguage: en
   groupSortPosition: top
   createIntermediateGroups: true
@@ -144,7 +144,6 @@ targets:
   PestoMobile:
     type: application
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/Mobile
         excludes: ["**/CLAUDE.md"]
@@ -158,10 +157,9 @@ targets:
       - path: Sources/Resources/PestoPineNut.icon
       - path: Sources/Resources/PestoMortar.icon
     dependencies:
-      - package: PestoCore
-        product: PestoCore
-      - package: PestoCore
-        product: PestoCoreNetworking
+      - target: PestoCoreFramework
+        embed: true
+      - target: PestoCoreNetworkingLibrary
       - target: PestoShare
         embed: true
       - target: PestoAutoFill
@@ -202,19 +200,61 @@ targets:
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "PestoParmesan PestoPineNut PestoMortar"
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
 
+  # The Core the iPhone and iPad app and all four of its extensions share (ADR 0099): one dynamic framework, embedded
+  # once in the app's Frameworks folder and found by an extension through @rpath. Linking the package product
+  # statically put a copy of Core in the app and in each extension. It has no networking code: link previews live in
+  # PestoCoreNetworkingLibrary, which only the app links. The Mac builds Core through Package.swift, unchanged.
+  PestoCoreFramework:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/Core
+        excludes: ["**/CLAUDE.md"]
+      - path: Sources/MobileCoreFramework
+    settings:
+      base:
+        PRODUCT_NAME: PestoCore
+        PRODUCT_MODULE_NAME: PestoCore
+        PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.core
+        MARKETING_VERSION: "1.9.0"
+        CURRENT_PROJECT_VERSION: "17"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: "YES"
+        DEFINES_MODULE: "YES"
+        SKIP_INSTALL: "YES"
+        ENABLE_HARDENED_RUNTIME: "NO"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
+  # Link previews and the bounded downloads beside them (ADR 0005): compiled into the app alone, never an extension.
+  PestoCoreNetworkingLibrary:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: Sources/CoreNetworking
+    dependencies:
+      - target: PestoCoreFramework
+    settings:
+      base:
+        PRODUCT_NAME: PestoCoreNetworking
+        PRODUCT_MODULE_NAME: PestoCoreNetworking
+        SKIP_INSTALL: "YES"
+        SWIFT_INSTALL_OBJC_HEADER: "NO"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
   # The iOS share extension (ADR 0047): it seals what is shared to the app's public key and writes it to the app
   # group's inbox. It never opens the store and never reads the history key.
   PestoShare:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileShare
         excludes: ["Info.plist", "*.entitlements"]
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
-      - package: PestoCore
-        product: PestoCoreExtension
+      - target: PestoCoreFramework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.share
@@ -233,7 +273,6 @@ targets:
   PestoAutoFill:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileAutoFill
         excludes: ["Info.plist", "*.entitlements"]
@@ -248,8 +287,8 @@ targets:
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
-      - package: PestoCore
-        product: PestoCoreExtension
+      - target: PestoCoreFramework
+        embed: false
       - sdk: AuthenticationServices.framework
     settings:
       base:
@@ -269,7 +308,6 @@ targets:
   PestoKeyboard:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileKeyboard
         excludes: ["Info.plist", "*.entitlements"]
@@ -281,10 +319,11 @@ targets:
       - path: Sources/Shared/Extensions/ScaledFont.swift
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
       - path: Sources/MobileShare/BrandAccent.swift
+      - path: Sources/MobileShare/InboxItemReader.swift
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
-      - package: PestoCore
-        product: PestoCoreExtension
+      - target: PestoCoreFramework
+        embed: false
       - sdk: SwiftUI.framework
     settings:
       base:
@@ -304,18 +343,18 @@ targets:
   PestoWidget:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - path: Sources/MobileWidget
         excludes: ["Info.plist", "*.entitlements"]
       - path: Sources/Mobile/AddClipboardToPestoIntent.swift
+      - path: Sources/Mobile/OpenPestoIntent.swift
       - path: Sources/Mobile/ClipboardShortcutHandling.swift
       - path: Sources/Widget
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
-      - package: PestoCore
-        product: PestoCoreExtension
+      - target: PestoCoreFramework
+        embed: false
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
     settings:
@@ -334,7 +373,6 @@ targets:
   PestoMobileTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - Tests/PestoMobileTests
       # The sync and crypto suites of Core, compiled again here so the wire format is proven on iOS too.
@@ -356,14 +394,15 @@ targets:
       - path: Sources/Shared/Extensions/ScaledFont.swift
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
       - path: Sources/MobileShare/BrandAccent.swift
+      - path: Sources/MobileShare/InboxItemReader.swift
       - path: Sources/MobileAutoFill/InsertPickerView.swift
       - path: Sources/Shared/Components/PestoProminentButtonStyle.swift
     dependencies:
       - target: PestoMobile
-      - package: PestoCore
-        product: PestoCore
-      - package: PestoCore
-        product: PestoCoreNetworking
+      - target: PestoCoreFramework
+        embed: false
+      - target: PestoCoreNetworkingLibrary
+        link: false
     settings:
       base:
         BUNDLE_LOADER: $(TEST_HOST)
@@ -374,7 +413,6 @@ targets:
   PestoMobileUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "26.0"
     sources:
       - Tests/PestoMobileUITests
       # The identifiers the app and its UI tests share.

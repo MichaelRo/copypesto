@@ -1,7 +1,7 @@
 # Name, icon and brand
 
 Pesto's source code is released under the [MIT license](LICENSE). That license covers the code. It does not cover the
-Pesto name, the logo and app icon (the P mark and the jar illustration), the screenshots and artwork, or the written
+Pesto name, the logo and app icon (the jar with its lowercase p, the wordmark and the jar illustration), the screenshots and artwork, or the written
 copy on copypesto.net. Those stay with the maintainer.
 
 This page says what that means in practice. It is a plain-English policy, not a legal contract.
@@ -10,6 +10,10 @@ This page says what that means in practice. It is a plain-English policy, not a 
 The app icon and its layers (`Sources/Resources/Pesto.icon`, the icon sets in `Sources/Resources/Assets.xcassets` and
 `design/source/`), the illustrations in `Sources/Resources/Assets.xcassets`, and the pictures in `docs/images`. If you
 fork the app, replace them.
+
+The letters in the wordmark and on the icon are outlines of Nunito, which is licensed separately under the SIL Open Font
+License 1.1 (`THIRD-PARTY-NOTICES.md`). That license covers the typeface; the wordmark and the icon as drawn, and the way
+the letters sit in the jar, stay with the maintainer.
 
 ## What you can do
 

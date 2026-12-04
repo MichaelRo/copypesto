@@ -25,6 +25,7 @@ public enum AppIdentity {
     public static let keyboardBundleID = "\(bundleID).keyboard"
     public static let quickInsertKeyAccount = "\(bundleID).quickInsertKey"
     public static let quickInsertFileName = "quick-insert.pestoquick"
+    public static let keyboardAdditionsFileName = "keyboard-additions.pestoquick"
     /// The Keychain group the iOS app, its AutoFill extension and its keyboard share, after the team prefix their
     /// entitlements files name as `$(AppIdentifierPrefix)` (ADRs 0051, 0061).
     public static let quickInsertKeychainGroupName = "\(bundleID).quick-insert"

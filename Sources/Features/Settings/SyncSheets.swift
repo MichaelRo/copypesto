@@ -14,8 +14,8 @@ struct SyncSetUpSheet: View {
                 bullet("Encrypted files go to a folder in iCloud Drive: **\(controller.folderDisplayName)**.")
                 bullet(verbatim: SyncCopy.keyLine(controller.keyMode))
                 bullet(secretsLine)
-                bullet("Deleting a clip on one Mac deletes it on all. Sync is not a backup.")
-                bullet("iCloud can see how many Macs you have, file sizes and when files change, not your clips.")
+                bullet("Deleting a clip on one device deletes it on all. Sync is not a backup.")
+                bullet("iCloud can see how many devices you sync, file sizes and when files change, not your clips.")
             }
             .pestoCaption()
             Toggle("Also sync clips with secrets", isOn: $includesSecrets)
@@ -61,8 +61,8 @@ struct SyncJoinSheet: View {
     let group: Int
 
     var body: some View {
-        SyncSheetFrame(title: "Join sync on your other Macs") {
-            Text("Pesto found sync from your other Macs in \(controller.folderDisplayName).")
+        SyncSheetFrame(title: "Join Sync from Your Other Devices") {
+            Text("Pesto found sync from your other devices in \(controller.folderDisplayName).")
             HStack(spacing: 12) {
                 count(thisMac, "clips on this Mac")
                 count(group, "clips already synced")
@@ -94,7 +94,7 @@ struct SyncFailedSheet: View {
     let message: String
 
     var body: some View {
-        SyncSheetFrame(title: "Sync could not continue") {
+        SyncSheetFrame(title: "Sync Could Not Continue") {
             Text(message)
         } actions: {
             Button("Close") { controller.cancelFlow() }.keyboardShortcut(.defaultAction)

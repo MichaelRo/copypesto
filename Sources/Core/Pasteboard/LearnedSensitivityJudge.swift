@@ -38,17 +38,64 @@ public enum LearnedSensitivityJudge {
         return NSFWURLDetector.isExplicit(urlString: urlString, metadata: metadata)
     }
 
+    /// The host for a site typed by hand: an address or a bare host name.
+    public static func siteKey(from typed: String) -> String? {
+        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains(" ") else { return nil }
+        // One normalizer for both, so a typed `www.site.example` is keyed as a link from it is compared.
+        // A bare host is read as a network-path reference, so no address is assembled from parts.
+        let key = trimmed.contains("://") ? host(of: trimmed) : URLComponents(string: "//" + trimmed)?.host
+            .flatMap(normalizedHost)
+        return key.flatMap { $0.contains(".") ? $0 : nil }
+    }
+
     /// The host a site rule is keyed by: lowercased, without a leading `www.` or a trailing dot.
     public static func host(of urlString: String) -> String? {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed), url.scheme != nil,
-              var host = url.host?.lowercased(), !host.isEmpty else { return nil }
+        guard let url = URL(string: trimmed), url.scheme != nil, let host = url.host else { return nil }
+        return normalizedHost(host)
+    }
+
+    private static func normalizedHost(_ raw: String) -> String? {
+        var host = raw.lowercased()
         if host.hasSuffix(".") { host.removeLast() }
         if host.hasPrefix("www.") { host.removeFirst(4) }
         return host.isEmpty ? nil : host
     }
 
+    /// Whether new copies from this app arrive covered (ADR 0093). Never drops a copy: the caller only flags it.
+    public static func coversApp(bundleID: String?, rules: LearnedSensitivityRules) -> Bool {
+        guard let bundleID, !rules.isEmpty else { return false }
+        return rules.contains(.coverApp, bundleID)
+    }
+
     // MARK: Teaching
+
+    /// Always Cover Clips from an App, or the same rule added by hand in Settings. Only an explicit command teaches it.
+    public static func change(
+        coveringAppWithBundleID bundleID: String, appName: String?, rules: LearnedSensitivityRules, at date: Date
+    )
+    -> LearnedRuleChange {
+        let trimmed = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !rules.contains(.coverApp, trimmed) else { return .none }
+        return LearnedRuleChange(
+            added: [LearnedSensitivityRule(kind: .coverApp, key: trimmed, learnedAt: date, sourceAppName: appName)],
+            removed: []
+        )
+    }
+
+    /// A site added by hand in Settings: the same Cover this site a Mark as Sensitive on a link teaches.
+    public static func change(
+        coveringSite site: String, rules: LearnedSensitivityRules, at date: Date
+    )
+    -> LearnedRuleChange {
+        guard let host = siteKey(from: site) else { return .none }
+        let existing = rules.rules(about: host, sites: true)
+        if existing.contains(where: { $0.kind == .coverHost }) { return .none }
+        return LearnedRuleChange(
+            added: [LearnedSensitivityRule(kind: .coverHost, key: host, learnedAt: date)], removed: existing
+        )
+    }
 
     /// Mark as Sensitive or Mark as Not Sensitive on a link. Not Sensitive on a site the built-in list or a host stem
     /// flags teaches nothing; on a site the address words flagged it teaches Show this site; otherwise it only takes

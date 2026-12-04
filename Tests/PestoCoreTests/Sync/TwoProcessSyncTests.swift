@@ -14,6 +14,7 @@ private struct PeerReply: Decodable {
     let words: [String]?
     let pendingJoinWords: [String]?
     let clips: [String]?
+    let hidden: [String]?
     let collectionOrder: [String]?
     let restored: Int?
     let removedByTombstone: Int?
@@ -157,6 +158,38 @@ struct TwoProcessSyncTests {
             exe: exe, uiTestDir: uiTestA, session: sessionA, storeDir: storeA, syncDir: syncDir
         )
         try await verifyRepairsAndCorruption(configA: configA, peerA: &peerA, peerB: peerB)
+    }
+
+    @Test("a clip one process treats as a secret arrives hidden in the other when secrets sync (ADR 0092)")
+    func whenOnePeerHidesAClip_thenTheOtherShowsItMasked() async throws {
+        let exe = try syncPeerToolURL()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pesto-2proc-secret-\(UUID().uuidString)", isDirectory: true)
+        let syncDir = root.appendingPathComponent("sync", isDirectory: true)
+        try FileManager.default.createDirectory(at: syncDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let peerA = try PeerProcess(
+            executable: exe, uiTestDir: root.appendingPathComponent("ui-a"), session: "peer-a-\(UUID().uuidString)",
+            storeDir: root.appendingPathComponent("store-a"), syncDir: syncDir, deviceID: "peer-a", deviceName: "Peer A"
+        )
+        let peerB = try PeerProcess(
+            executable: exe, uiTestDir: root.appendingPathComponent("ui-b"), session: "peer-b-\(UUID().uuidString)",
+            storeDir: root.appendingPathComponent("store-b"), syncDir: syncDir, deviceID: "peer-b", deviceName: "Peer B"
+        )
+        defer {
+            peerA.terminateIfRunning()
+            peerB.terminateIfRunning()
+        }
+        try await pairPeers(peerA: peerA, peerB: peerB)
+        _ = try peerA.send(["op": "includeSecrets"])
+
+        _ = try peerA.send(["op": "copy", "text": "lunch with the board"])
+        _ = try peerA.send(["op": "treatAsSecret", "text": "lunch with the board"])
+
+        try await pollUntil {
+            _ = try peerB.send(["op": "syncNow"])
+            return try peerB.send(["op": "state"]).hidden?.contains("lunch with the board") == true
+        }
     }
 
     private struct PeerConfig {

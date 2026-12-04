@@ -53,7 +53,7 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **Keywords (100):** copy,paste,pasteboard,history,snippets,templates,sync,ocr,autofill,keyboard,widget,icloud,lock,vault
 
-Localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is in [app-store-localizations.md](app-store-localizations.md).
+Parked since ADR 0096 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 
 ## App Privacy (the "nutrition label")
 
@@ -93,8 +93,9 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   pinned clips, snippets and recent text, a numbers-and-punctuation pad (typed input, available without Full Access),
 >   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the
 >   shared Keychain group to a keyboard with Full Access alone; it uses them to read one sealed file the app writes. It
->   makes no network requests, reads only the last word before the cursor (to find matching clips, in memory, never
->   kept), never reads the pasteboard, and sees nothing else typed on another keyboard. Without Full Access it still works
+>   makes no network requests, reads only the text you select (to offer saving it, kept only if you do), reads the
+>   clipboard only to save a copy when you chose to (with Apple's paste control, or automatically), and sees nothing else
+>   typed on another keyboard. Without Full Access it still works
 >   (the numbers-and-punctuation pad) and explains where settings live in Pesto. Its search-page letters type only into
 >   Pesto's own search field to find a clip, never into the host app; a keyboard that typed letters into apps would see
 >   everything the person writes, which Pesto chooses not to. With Full Access on, the keyboard's **Pesto** gear chip

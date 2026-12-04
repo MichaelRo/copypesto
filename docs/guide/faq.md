@@ -12,17 +12,17 @@ Press **⇧⌘V** to open Pesto's shelf along the bottom of the screen. Scroll t
 
 The default shortcut is **⇧⌘V** (Shift-Command-V). Change it to any key combination in *Settings → Shortcuts*.
 
-## Does it sync between my Macs?
+## Does it sync between my Mac, iPhone and iPad?
 
-Yes, if you turn it on, per Mac (*Settings → Data → Sync with my other Macs*). It is off until you do. Pesto keeps encrypted files in a folder in iCloud Drive and merges them on each Mac, so there is no Pesto server and iCloud sees only encrypted bytes. Deleting a clip on one Mac deletes it on all, so sync is not a backup; keep the backup on too. Clips that hold secrets stay on the Mac that copied them unless you choose *Also sync clips with secrets*; clips over 10 MB and a password manager's copy kept under an allowance never sync. Your settings, shortcuts and ignored apps stay per Mac. See [Settings](settings.md#data) and [Privacy and security](privacy-and-security.md).
+Yes, if you turn it on, on each device (*Settings → Data → Sync with my other devices* on a Mac; on an iPhone or iPad, *Sync* in Pesto's settings). It is off until you do. Pesto keeps encrypted files in a folder in iCloud Drive and merges them on each device, so there is no Pesto server and iCloud sees only encrypted bytes. Deleting a clip on one device deletes it on all, so sync is not a backup; keep the backup on too. Clips that hold secrets stay on the device that copied them unless you choose *Also sync clips with secrets* (they arrive hidden); clips over 10 MB and a password manager's copy kept under an allowance never sync. Your settings, shortcuts and ignored apps stay on each device. See [Settings](settings.md#data) and [Privacy and security](privacy-and-security.md).
 
-## How does a second Mac get the key?
+## How does a second device get the key?
 
-When the build carries Apple's iCloud Keychain entitlement, the key travels in iCloud Keychain and a new Mac needs nothing typed. Otherwise the second Mac asks for the recovery key shown when you set sync up, or you press *Ask Another Mac…* and approve it from a Mac that is already syncing after checking that both show the same eight words.
+When the build carries Apple's iCloud Keychain entitlement, the key travels in iCloud Keychain and a new device needs nothing typed. Otherwise the new device asks for the recovery key shown when you set sync up, or you press *Ask Another Device…* and approve it from a device that is already syncing after checking that both show the same eight words.
 
-## I lost a Mac or want to start over. What do I do?
+## I lost a device or want to start over. What do I do?
 
-There is no list of Macs to manage. *Reset Sync* gives every Mac a new key: a Mac you no longer have stops receiving clips, and your other Macs join again with the new key, through iCloud Keychain or with the new recovery key. *Leave Sync* stops sync on one Mac and removes only its own files from the folder; its clips stay.
+There is no list of devices to manage. *Reset Sync* gives every device a new key: a device you no longer have stops receiving clips, and your other devices join again with the new key, through iCloud Keychain or with the new recovery key. *Leave Sync* stops sync on one device and removes only its own files from the folder; its clips stay.
 
 ## Can I hide Pesto's icon from the menu bar?
 

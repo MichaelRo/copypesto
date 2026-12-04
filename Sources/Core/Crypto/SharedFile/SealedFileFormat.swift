@@ -27,6 +27,11 @@ public struct SealedFileFormat: Equatable, Sendable {
         maxFileBytes: QuickInsertPolicy.maxFileBytes
     )
 
+    public static let keyboardAdditions = SealedFileFormat(
+        fileName: AppIdentity.keyboardAdditionsFileName, magic: "PESTOKBA", version: 1,
+        purpose: "pesto.keyboard-additions.v1", maxFileBytes: 1024 * 1024
+    )
+
     public static let widgetSnapshot = SealedFileFormat(
         fileName: AppIdentity.widgetSnapshotFileName, magic: "PESTOWGT", version: 1,
         purpose: "pesto.widget-snapshot.v1", maxFileBytes: WidgetSnapshotPolicy.maxFileBytes

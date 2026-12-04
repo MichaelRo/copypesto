@@ -134,6 +134,32 @@ public enum HistoryLockPolicy {
 /// Showing the real content of a clip that is hidden on the shelf (a secret, or a copy kept from a password manager)
 /// outside the shelf, such as in Quick Look: the mask is only worth having if the way round it asks first.
 public enum HiddenClipReveal {
+    /// What Show puts on a hidden card: the start of a text, or the picture itself, which is drawn from the store and
+    /// never read as text (ADR 0091).
+    public enum RevealedClip: Equatable, Sendable {
+        case text(String)
+        case picture
+
+        public var text: String? {
+            if case let .text(text) = self { return text }
+            return nil
+        }
+    }
+
+    /// Nil when the payload is missing, or a text's bytes are not text.
+    public static func revealed(type: ClipboardType, payload: Data?, limit: Int = 500) -> RevealedClip? {
+        guard let payload, !payload.isEmpty else { return nil }
+        if type == .image { return .picture }
+        return readableText(from: payload, limit: limit).map(RevealedClip.text)
+    }
+
+    /// A picture is drawn from the store by the card, so its bytes are never opened here, where a 20 MB picture would
+    /// be decrypted on the main actor only to learn that it exists; a text's are, for its first characters.
+    public static func revealed(_ item: ClipboardItem, limit: Int = 500) -> RevealedClip? {
+        if item.type == .image { return item.blob == nil ? nil : .picture }
+        return revealed(type: item.type, payload: item.blob?.decryptedData(), limit: limit)
+    }
+
     /// The start of a hidden clip's text, for showing in place once the person has been authenticated. Nil when the
     /// payload is missing or is not text.
     public static func readableText(from payload: Data?, limit: Int = 500) -> String? {

@@ -172,6 +172,49 @@ final class WelcomeUITests: MobileUITestCase {
         XCTAssertFalse(element(MobileAccessibilityID.welcomeBack, in: app).exists)
     }
 
+    private func tapDot(_ index: Int, in app: XCUIApplication) {
+        let dots = element(MobileAccessibilityID.welcomeDots, in: app)
+        XCTAssertTrue(dots.waitForExistence(timeout: timeout), "no progress dots")
+        dots.coordinate(withNormalizedOffset: CGVector(dx: (22 + 36 * Double(index - 1)) / 116, dy: 0.5)).tap()
+    }
+
+    func test_whenSwiped_thenTheStepAdvancesAndGoesBack() {
+        let app = launchWelcome()
+        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
+
+        app.swipeRight()
+        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "nothing is before step one")
+
+        app.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
+
+        app.swipeRight()
+        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
+    }
+
+    func test_whenADotIsTapped_thenReachedStepsJumpAndLaterOnesDoNothing() {
+        let app = launchWelcome()
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
+        XCTAssertEqual(
+            element(MobileAccessibilityID.welcomeDots, in: app).frame.width, 3 * 44, accuracy: 1,
+            "three whole 44-point targets: overlapping ones gave a tap near an edge to the neighbor"
+        )
+
+        tapDot(3, in: app)
+        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "step three is not reached")
+
+        tap(MobileAccessibilityID.welcomeContinue, in: app)
+        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
+        tapDot(3, in: app)
+        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].exists, "still not reached from step two")
+
+        tapDot(1, in: app)
+        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
+        tapDot(2, in: app)
+        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
+        XCTAssertEqual(element(MobileAccessibilityID.welcomeDots, in: app).value as? String, "Step 2 of 3")
+    }
+
     func test_onIPad_whenTheSheetIsSwipedDown_thenItCountsAsSkip() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pass")
         let app = launchWelcome()

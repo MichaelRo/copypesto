@@ -127,7 +127,7 @@ text(
     size: 14,
     weight: .regular,
     hex: 0x2B2F2A,
-    alpha: 0.62,
+    alpha: 0.72,
     centerY: 90
 )
 
@@ -137,7 +137,7 @@ inTopLeftSpace {
         let plate = CGRect(x: centerX - 76, y: 190 - 76, width: 152, height: 152)
         context.saveGState()
         context.setShadow(offset: CGSize(width: 0, height: -4), blur: 14, color: color(0x2B2F2A, alpha: 0.12))
-        context.setFillColor(color(0xFFFFFF, alpha: 0.7))
+        context.setFillColor(color(0xFFFDF7, alpha: 0.8))
         context.fillEllipse(in: plate)
         context.restoreGState()
         context.setStrokeColor(color(0x2F7A49, alpha: 0.16))
@@ -147,10 +147,10 @@ inTopLeftSpace {
 }
 
 // The way across: a dotted arc over the gap that ends in a basil leaf pointing at Applications.
-let start = CGPoint(x: 252, y: 160)
-let control1 = CGPoint(x: 276, y: 112)
-let control2 = CGPoint(x: 326, y: 112)
-let end = CGPoint(x: 356, y: 146)
+let start = CGPoint(x: 262, y: 150)
+let control1 = CGPoint(x: 296, y: 108)
+let control2 = CGPoint(x: 364, y: 108)
+let end = CGPoint(x: 382, y: 140)
 inTopLeftSpace {
     context.setStrokeColor(color(0x2F7A49))
     context.setLineWidth(5)
@@ -166,17 +166,17 @@ let tangent = atan2(end.y - control2.y, end.x - control2.x)
 leaf(
     at: CGPoint(x: end.x - 4 * cos(tangent), y: end.y - 4 * sin(tangent)),
     angle: tangent,
-    length: 58,
-    width: 21,
+    length: 40,
+    width: 15,
     hex: 0x2F7A49
 )
 
 text(
     "Pesto keeps your clipboard history on this Mac.",
-    size: 12,
+    size: 13,
     weight: .regular,
     hex: 0x2B2F2A,
-    alpha: 0.45,
+    alpha: 0.7,
     centerY: 338
 )
 

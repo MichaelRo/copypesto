@@ -35,11 +35,11 @@ extension HostedGlobals {
             }
         }
 
-        @Test("with the content filter off, a pending picture shows at once")
-        func whenPictureIsPendingAndFilteringIsOff_thenItShows() throws {
+        @Test("with the content filter off, a pending picture still waits while its text is read for secrets")
+        func whenPictureIsPendingAndFilteringIsOff_thenItsPixelsAreNotDrawn() throws {
             try withMode(.show) {
                 let center = try renderedCenter(analysisPending: true)
-                #expect(Self.isRed(center))
+                #expect(!Self.isRed(center))
             }
         }
 

@@ -94,6 +94,24 @@ struct KeyboardMenuTests {
         #expect(menu.returnsAfterInsert == false)
     }
 
+    @Test("All lists every clip newest first, a pinned clip or a snippet among them by when it was last used")
+    func whenAllIsShown_thenNewestFirstWhateverTheSection() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func dated(_ text: String, _ section: QuickInsertEntry.Section, minutesAgo: Double) -> QuickInsertEntry {
+            QuickInsertEntry(
+                id: UUID(), section: section, kind: .text, title: text, text: text,
+                expandsOnInsert: section == .snippets, date: now.addingTimeInterval(-minutesAgo * 60)
+            )
+        }
+        let set = QuickInsertSet(createdAt: now, entries: [
+            dated("pinned long ago", .pinned, minutesAgo: 600), dated("snippet", .snippets, minutesAgo: 300),
+            dated("earlier", .recent, minutesAgo: 60), dated("just copied", .recent, minutesAgo: 1)
+        ])
+        #expect(KeyboardMenu(hasFullAccess: true) { set }.entries(for: .all).map(\.text) == [
+            "just copied", "earlier", "snippet", "pinned long ago"
+        ])
+    }
+
     @Test("a search looks through every clip once, a title starting with the word first")
     func whenSearched_thenPrefixMatchesLead() {
         let menu = KeyboardMenu(hasFullAccess: true) { full() }

@@ -9,7 +9,7 @@ public enum SeedProfile: String, Equatable, Sendable {
     case files
     /// Pesto-themed sample clips for the README, docs and website screenshots.
     case showcase
-    /// The website screenshots: Apple-app sources only, two collections and a snippet (`MarketingSeed`).
+    /// Marketing stills and App Store captures.
     case marketing
     /// The demo video's clips, collection, snippets and shortcuts (`LunchRushSeed`).
     case lunchRush
@@ -31,6 +31,12 @@ public enum SeedProfile: String, Equatable, Sendable {
     case imported
     /// Three text clips, one of them pasted often enough for a shortcut offer (`SeedFixtures.suggestionClipID`).
     case suggestion
+    /// A text clip and a photo of a bank card whose number is printed in two lines of two groups, read by the real text
+    /// recognizer, so it becomes a hidden credit card (ADR 0091; `SeedFixtures`).
+    case secretPicture
+    /// A link and a card number, which the harness gives a title of the person's own (and the link a page title), for
+    /// the two-title card of ADR 0094 (`SeedFixtures.titledLinkText`).
+    case titledClips
 }
 
 public enum AccessibilityStub: String, Equatable, Sendable {
@@ -191,7 +197,10 @@ public struct RuntimeConfiguration: Equatable, Sendable {
     -> RuntimeConfiguration {
         let mode = LaunchMode.detect(arguments: arguments, environment: environment, allowsTestHooks: allowsTestHooks)
         guard mode == .uiTest else {
-            return RuntimeConfiguration(mode: mode, session: defaultSession, seed: .basic, accessibility: .trusted)
+            return RuntimeConfiguration(
+                mode: mode, session: mode == .hostedTests ? hostedSession(environment) : defaultSession,
+                seed: .basic, accessibility: .trusted
+            )
         }
         let session = environment["PESTO_UITEST_SESSION"].flatMap { $0.isEmpty ? nil : $0 } ?? defaultSession
         return RuntimeConfiguration(
@@ -231,6 +240,14 @@ public struct RuntimeConfiguration: Equatable, Sendable {
         guard candidate.lastPathComponent.hasPrefix("pesto-"),
               !candidate.path.contains("/Library/Application Support/") else { return nil }
         return URL(fileURLWithPath: path)
+    }
+
+    /// One per hosted test run: a shared `default` folder kept one run's store for the next, and let the app's and the
+    /// snapshot tests' hosts read each other's clips.
+    private static func hostedSession(_ environment: [String: String]) -> String {
+        let run = environment["XCTestSessionIdentifier"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? "pid-\(ProcessInfo.processInfo.processIdentifier)"
+        return "hosted-\(run)"
     }
 
     private static func parseOverrides(_ environment: [String: String]) -> [String: DefaultsValue] {

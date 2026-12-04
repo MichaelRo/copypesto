@@ -1,0 +1,88 @@
+# Pesto on iPhone and iPad
+
+Pesto for iPhone and iPad (iOS 18 or iPadOS 18 and later) keeps an encrypted clipboard history on your device and, if you
+turn sync on, keeps it in step with your Mac and your other devices through a folder you choose. Every feature is free,
+with no account and no subscription.
+
+iOS does not let an app watch the clipboard in the background, so you add clips yourself: with Paste, the Share sheet,
+Shortcuts or the Pesto keyboard. You put them back with AutoFill, the keyboard or a widget.
+
+## Your library
+Your clips are cards in one grid. On iPad, a sidebar lists your collections on wider windows, and drag and drop and
+keyboard shortcuts work as you expect.
+
+- **Search and Ask Pesto.** Search matches the first 500 characters of each clip, titles, notes, link titles and the
+  text inside pictures. Chips filter by kind, time, source app or *Other Devices*. **Ask** turns a sentence into
+  filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
+  [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
+- **A clip's menu.** Touch and hold a card for **Copy As**, **Edit Details** (title, note, tags), **Edit Text…**,
+  **Make Snippet…**, **Mark**, **Move to Collection** and the **Privacy** actions. **Delete** is last.
+- **Pinning and collections.** A pinned clip, or one in a collection, is kept past the retention limits and
+  **Clear History**. Drag a card onto a collection chip to file it, or onto **+** to start a new collection. On iPhone,
+  touch and hold a collection chip and choose **Hide Collection** to take it off this device's chip bar.
+  *Hidden Collections* in Settings brings it back.
+- **Tap a card** to copy it. Pesto copies a secret for this device only and takes it off the clipboard after two
+  minutes.
+
+## Adding clips
+- **Paste.** Tap the Paste icon in the top bar to save what you copied. Touch and hold **+** to write a note or a
+  snippet.
+- **Add copies when Pesto opens.** Turn it on under *History & Capture* in Settings. iOS asks each time unless you set
+  *Paste from Other Apps* to **Allow** for Pesto. *Open iOS Paste Settings* takes you there.
+- **The Share sheet.** Share text, links or pictures from Safari, Photos or any other app to Pesto.
+- **Shortcuts, the Action Button and Control Center.** **Add Clipboard to Pesto** works from Shortcuts, the Action
+  Button, Back Tap and Control Center ([Automation](automation.md)).
+- **The Pesto keyboard.** With Full Access on, it can save what you copy while it is open, and *Save Selection* saves
+  the text you selected ([Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad)).
+- **Drag and drop.** Drag text, links or pictures onto the grid from another app.
+
+Pesto keeps copies from your Mac or another device only while *Keep copies from other devices* is on, under *Other
+Devices* in Pesto's settings, beside Sync. It is on unless you turn it off.
+
+## Putting clips back in other apps
+
+### AutoFill
+AutoFill inserts a text clip, a link or a snippet into a text field without leaving the app you are in. It
+never stores or fills passwords, passkeys or one-time codes.
+
+1. In Pesto's settings, open *Keyboard & AutoFill* and follow the setup.
+2. In any text field, touch and hold, choose **AutoFill**, then **Pesto**, and pick a clip.
+
+A snippet that asks for answers asks right inside AutoFill.
+
+### The Pesto keyboard
+The keyboard is off until you add it in the iOS Settings app (*General → Keyboard → Keyboards → Add New Keyboard*).
+Without Full Access it types numbers and punctuation. With Full Access it shows your recent clips (newest first),
+pinned clips, snippets and the collections you choose under *Keyboard & AutoFill*. Its search page types only into
+Pesto's own search field, never into the app behind it. It makes no network requests.
+[Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad) covers its size and *Save copies*.
+
+## Widgets
+Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one
+collection. A Lock Screen widget shows a placeholder until you edit it and turn on *Show Clips on Lock Screen*.
+Secrets and explicit clips never appear in a widget. *Clips in widgets* under
+*Extensions* in Pesto's settings turns them off.
+
+## Sync and backup
+- **Sync.** Open *Sync* in Pesto's settings, turn it on and choose a folder, such as one in iCloud Drive. Each device
+  writes encrypted files there and merges the others'. There is no server and no account. Deleting a clip deletes it on
+  every device, so sync is not a backup.
+- **Backup.** Open *Backup* under *Data* in Settings and choose *Back Up Now…* or *Restore from Backup…*. Files saves
+  the backup, encrypted with a passphrase or your recovery key. It opens on any iPhone, iPad or Mac, and settings stay
+  on each device. Pesto never backs up in the background on iPhone and iPad.
+
+## Locking and privacy
+- **The History Lock.** Turn on *Lock history with Face ID* (or Touch ID, or your passcode) under *Privacy* in Settings.
+  While it is locked, widgets and the keyboard show no clips unless you turn on *Allow in Widgets and Keyboard while
+  locked*.
+- **Screen sharing.** *Hide clips while the screen is recorded or shared* covers your cards while a recording or share
+  runs, and *Hide clip contents now* covers them by hand.
+- **Clear History** in Settings deletes clips that are not pinned and not in a collection, after you
+  confirm.
+
+[Privacy and security](privacy-and-security.md) lists what Pesto keeps and where, on every device.
+
+## What iPhone and iPad do without
+- Watching the clipboard in the background, and global shortcuts.
+- Pasting into another app for you. Use AutoFill, the keyboard or copy and paste.
+- Importing from other clipboard managers. Import on your Mac, then sync or restore a backup.

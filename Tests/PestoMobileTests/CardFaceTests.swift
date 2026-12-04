@@ -32,6 +32,12 @@ struct CardFaceTests {
         #expect(face(.text, "•••• 4242", secret: true) == .shownSecret)
     }
 
+    @Test("a secret picture after Show is its own face, drawn from the stored picture")
+    func whenASecretPictureIsShown_thenItKeepsTheSecretPictureFace() {
+        #expect(face(.image, aspect: 1, secret: true) == .shownSecretPicture)
+        #expect(face(.image, aspect: 1, concealed: true, secret: true) == .covered(isSecret: true))
+    }
+
     @Test("a picture fills the card only near the card's shape (ADR 0041)", arguments: [0.8, 1.0, 1.11, 1.35])
     func whenPictureIsNearTheCardsShape_thenItFills(aspect: Double) {
         #expect(face(.image, aspect: aspect) == .picture(.fill, isAnimated: false))
@@ -99,68 +105,53 @@ struct CardFaceTests {
         #expect(face(.file, "file:///Users/me/recipe.pdf") == .file)
     }
 
-    @Test("in All, every non-concealed clip with a custom title shows it on the card face")
-    func whenInAllWithCustomTitle_thenShownOnFace() {
+    @Test("every clip with a person's title shows it as the kicker")
+    func whenWithCustomTitle_thenKickerOnFace() {
         for type in [ClipboardType.text, .code, .file, .color, .image, .url] {
-            let title = CardFace.faceTitle(
-                type: type,
-                inCollection: false,
-                isConcealed: false,
-                customTitle: "My Title",
-                ogTitle: "Page Title"
+            let titles = CardFace.faceTitles(
+                type: type, isConcealed: false, showsPersonTitle: true,
+                customTitle: "  My Title  ", ogTitle: "Page Title"
             )
-            #expect(title == "My Title")
-            #expect(CardFace.showsCustomTitleOnFace(inCollection: false, isConcealed: false, customTitle: "My Title"))
-        }
-        #expect(CardFace.faceTitle(
-            type: .url, inCollection: false, isConcealed: false, customTitle: nil, ogTitle: "Page Title"
-        ) == "Page Title")
-    }
-
-    @Test("in a collection, every non-concealed clip with a custom title shows it on the face")
-    func whenInCollectionWithCustomTitle_thenShownOnFace() {
-        for type in [ClipboardType.text, .code, .file, .color, .image, .url] {
-            let title = CardFace.faceTitle(
-                type: type,
-                inCollection: true,
-                isConcealed: false,
-                customTitle: "  My Title  ",
-                ogTitle: "Page Title"
-            )
-            #expect(title == "My Title")
-            #expect(
-                CardFace.showsCustomTitleOnFace(inCollection: true, isConcealed: false, customTitle: "  My Title  ")
-            )
+            #expect(titles.kicker == "My Title")
+            #expect(titles.pageTitle == (type == .url ? "Page Title" : nil))
+            #expect(CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: "My Title"))
         }
     }
 
-    @Test("in a collection, a link without a custom title falls back to its page title")
-    func whenInCollectionLinkWithPageTitleOnly_thenPageTitleShownOnFace() {
-        let title = CardFace.faceTitle(
-            type: .url,
-            inCollection: true,
-            isConcealed: false,
-            customTitle: nil,
-            ogTitle: "  SwiftUI Overview  "
+    @Test("a link with a page title only has no kicker and shows the page title")
+    func whenLinkWithPageTitleOnly_thenNoKicker() {
+        let titles = CardFace.faceTitles(
+            type: .url, isConcealed: false, showsPersonTitle: true,
+            customTitle: nil, ogTitle: "  SwiftUI Overview  "
         )
-        #expect(title == "SwiftUI Overview")
-        #expect(!CardFace.showsCustomTitleOnFace(inCollection: true, isConcealed: false, customTitle: nil))
+        #expect(titles.kicker == nil)
+        #expect(titles.pageTitle == "SwiftUI Overview")
+        #expect(!CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: nil))
     }
 
-    @Test("in a collection, a non-link clip ignores any page title and whitespace custom title gives nil")
-    func whenInCollectionNonLinkOrBlankTitle_thenNil() {
-        #expect(CardFace.faceTitle(
-            type: .text, inCollection: true, isConcealed: false, customTitle: "   ", ogTitle: "Ignored"
-        ) == nil)
-        #expect(!CardFace.showsCustomTitleOnFace(inCollection: true, isConcealed: false, customTitle: "   "))
+    @Test("a non-link clip ignores any page title and a blank title is none")
+    func whenNonLinkOrBlankTitle_thenNil() {
+        let titles = CardFace.faceTitles(
+            type: .text, isConcealed: false, showsPersonTitle: true,
+            customTitle: "   ", ogTitle: "Ignored"
+        )
+        #expect(titles.kicker == nil && titles.pageTitle == nil)
+        #expect(!CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: "   "))
     }
 
-    @Test("a concealed clip hides its title even inside a collection")
-    func whenConcealedInCollection_thenNoFaceTitle() {
-        #expect(CardFace.faceTitle(
-            type: .url, inCollection: true, isConcealed: true, customTitle: "Secret", ogTitle: "Hidden"
-        ) == nil)
-        #expect(!CardFace.showsCustomTitleOnFace(inCollection: true, isConcealed: true, customTitle: "Secret"))
+    @Test("a covered clip keeps its person's title and hides the page title; only the screen-share cover hides both")
+    func whenCovered_thenOnlyTheShareCoverHidesThePersonTitle() {
+        let covered = CardFace.faceTitles(
+            type: .url, isConcealed: true, showsPersonTitle: true,
+            customTitle: "Secret", ogTitle: "Hidden"
+        )
+        #expect(covered.kicker == "Secret" && covered.pageTitle == nil)
+        let shared = CardFace.faceTitles(
+            type: .url, isConcealed: true, showsPersonTitle: false,
+            customTitle: "Secret", ogTitle: "Hidden"
+        )
+        #expect(shared.kicker == nil && shared.pageTitle == nil)
+        #expect(!CardFace.showsCustomTitleOnFace(showsPersonTitle: false, customTitle: "Secret"))
     }
 
     @Test("a card title reduces the body height budget while keeping at least one line")
@@ -200,6 +191,59 @@ struct CardFaceTests {
         host.view.layoutIfNeeded()
         return UIGraphicsImageRenderer(size: cardSize).pngData { _ in
             host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
+        }
+    }
+
+    @Test("a card whose tab and tint both show its mark draws no dot in its foot line; any other card draws it")
+    @MainActor
+    func whenTheDotStepsAside_thenTheFootLineDrawsNoMark() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let item = ClipboardItem(
+            type: .text, sourceAppName: "Notes", previewText: "Marked clip",
+            contentHash: "dot", byteSize: 11, deviceID: "d", sequenceNumber: 1
+        )
+        context.insert(item)
+        let unmarked = try await renderFaceInWindow(item, showsMarkDot: true)
+        item.mark = .red
+        #expect(item.mark == .red)
+        let withDot = try await renderFaceInWindow(item, showsMarkDot: true)
+        let withoutDot = try await renderFaceInWindow(item, showsMarkDot: false)
+        #expect(withDot != unmarked)
+        #expect(withoutDot == unmarked)
+    }
+
+    /// Hosted in a real window of the app's scene: outside one, the face's foot line is never laid out.
+    @MainActor
+    private func renderFaceInWindow(_ item: ClipboardItem, showsMarkDot: Bool) async throws -> Data {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
+            "the hosted test runs inside the app, which has a window scene"
+        )
+        let size = CGSize(width: 179, height: CardGridLayout.cardHeight(forWidth: 179))
+        let view = ClipCardFace(
+            item: item, face: .text, media: CardMediaState(), width: size.width,
+            revision: ClipCard.Revision(item), inCollection: false
+        )
+        .frame(width: size.width, height: size.height)
+        .background(Color.white)
+        .environment(\.pestoSurface, .white)
+        .environment(\.cardClock, Date(timeIntervalSince1970: 1_800_000_000))
+        .environment(\.cardShowsMarkDot, showsMarkDot)
+        let host = UIHostingController(rootView: view)
+        host.overrideUserInterfaceStyle = .light
+        host.safeAreaRegions = []
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0..<5 {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return UIGraphicsImageRenderer(size: size).pngData { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
     }
 

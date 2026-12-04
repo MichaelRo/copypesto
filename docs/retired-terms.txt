@@ -8,3 +8,5 @@ Under the notch
 Merge the selected clips
 Cancel Stack
 Stack complete
+capital P
+P mark

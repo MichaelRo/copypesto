@@ -3,6 +3,7 @@ import AppKit
 import CoreGraphics
 import os
 import PestoCore
+import SwiftData
 
 extension AppDelegate {
     /// A UI-test app is a regular app so XCUITest can see and drive its windows; Pesto proper is a
@@ -47,30 +48,42 @@ extension AppDelegate {
         let measuresSyncIdle = ProcessInfo.processInfo.environment["PESTO_UITEST_MEASURE_SYNC_IDLE"] == "1"
         showMarketingBackdropIfRequested()
         if !measuresSyncIdle { startUITestCommandPolling() }
+        #if DEBUG
+        if configuration.seed == .marketing { SourceIconCache.shared.installFixtureRecords(MarketingSeed.sourceApps) }
+        #endif
         let directory = AppPaths.supportDirectory
         // Seed only a fresh working directory: a relaunch within one test must see the persisted state.
         let previous = UITestSupport.readyMarker(in: directory)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(UITestSupport.readyFileName))
         Task { @MainActor in
-            let seeded = if let previous { previous.seededCount } else { await seedForUITest(configuration.seed) }
-            if measuresSyncIdle, let sync = appState.syncController {
-                await sync.turnOn()
-                if case .upToDate = sync.status, sync.isWatchingFolder {
-                    UITestSupport.appendCommandLog("idle benchmark sync ready", in: directory)
-                } else {
-                    Self.logger.error("Idle benchmark could not start sync")
-                }
-            }
             do {
+                let seeded: Int = if let previous {
+                    previous.seededCount
+                } else {
+                    try await seedForUITest(configuration.seed)
+                }
+                if measuresSyncIdle, let sync = appState.syncController {
+                    await sync.turnOn()
+                    if case .upToDate = sync.status, sync.isWatchingFolder {
+                        UITestSupport.appendCommandLog("idle benchmark sync ready", in: directory)
+                    } else {
+                        Self.logger.error("Idle benchmark could not start sync")
+                    }
+                }
                 try UITestSupport.markReady(seededCount: seeded, in: directory)
             } catch {
-                Self.logger.error("UI-test ready marker failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("UI-test setup failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
 
-    private func seedForUITest(_ profile: SeedProfile) async -> Int {
+    private func seedForUITest(_ profile: SeedProfile) async throws -> Int {
         guard let service = storageService else { return 0 }
+        #if DEBUG
+        if profile == .marketing, let container = appState.historyContainer {
+            return try await MarketingSeed.install(opening: .web, container: container, service: service)
+        }
+        #endif
         var seeded = 0
         if profile == .pictures {
             for index in 0..<300 {
@@ -102,18 +115,42 @@ extension AppDelegate {
         }
         // Pictures are judged after they are saved; a test must not start while a card is still covered.
         await service.waitForBackgroundWork()
-        if profile == .marketing { await seedMarketingCollections() }
+        if profile == .marketing { await seedLegacyMarketingCollections() }
+        if profile == .titledClips { titleSeededClips() }
         #if DEBUG
         if profile == .lunchRush { await seedLunchRush() }
         #endif
-        if profile == .suggestion {
-            for daysAgo in (0..<SeedFixtures.suggestionPasteCount).reversed() {
-                _ = try? await service.notePasted(
-                    id: SeedFixtures.suggestionClipID, at: Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
-                )
+        if profile == .suggestion { await notePastesForSuggestion(service) }
+        return seeded
+    }
+
+    private func notePastesForSuggestion(_ service: StorageService) async {
+        for daysAgo in (0..<SeedFixtures.suggestionPasteCount).reversed() {
+            _ = try? await service.notePasted(
+                id: SeedFixtures.suggestionClipID, at: Date.now.addingTimeInterval(-Double(daysAgo) * 86_400)
+            )
+        }
+    }
+
+    /// ADR 0094: the link gets a title of the person's own beside its page title, and the card number a name.
+    private func titleSeededClips() {
+        guard let context = appState.historyContainer?.mainContext,
+              let items = try? context.fetch(FetchDescriptor<ClipboardItem>()) else { return }
+        let editor = appState.clipEditor(context: context)
+        for item in items {
+            switch item.displayPreviewText {
+            case SeedFixtures.titledLinkText:
+                editor.edit(item) {
+                    $0.customTitle = SeedFixtures.personTitleOfLink
+                    $0.ogTitle = SeedFixtures.pageTitleOfLink
+                    $0.ogSiteName = "Apple Developer"
+                    $0.linkPreviewFetched = true
+                }
+            case _ where item.sensitivityRaw != nil:
+                editor.edit(item) { $0.customTitle = SeedFixtures.personTitleOfSecret }
+            default: break
             }
         }
-        return seeded
     }
 
     /// Polls the command queue the runner writes into the shared working directory.

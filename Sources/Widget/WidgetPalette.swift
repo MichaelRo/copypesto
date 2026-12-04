@@ -6,6 +6,8 @@ import SwiftUI
 struct WidgetPalette {
     let ground: Color
     let accent: Color
+    /// The hairline-bordered card inside a row: white on a light ground, the dark ground lifted one step on a dark one.
+    let card: Color
     let isDark: Bool
     /// The theme's accent as hex, the glow of a card whose app gives no color (ADR 0068).
     let accentHex: String
@@ -15,11 +17,7 @@ struct WidgetPalette {
         accentHex = theme.accent(dark: isDark)
         ground = Self.color(theme.ground(dark: isDark)) ?? .clear
         accent = Self.color(theme.accent(dark: isDark)) ?? .green
-    }
-
-    /// The hairline-bordered card inside a row: white on a light ground, white at 10 percent on a dark one.
-    var card: Color {
-        isDark ? .white.opacity(0.1) : .white
+        card = isDark ? Self.color(theme.card(dark: true)) ?? .white.opacity(0.1) : .white
     }
 
     var hairline: Color {

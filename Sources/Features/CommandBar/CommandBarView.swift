@@ -35,6 +35,7 @@ struct CommandBarView: View {
     @State var chipFrozenFrames: [UUID: CGRect]?
     @State var chipFrames: [UUID: CGRect] = [:]
     @State private var isAllDropTarget = false
+    @State private var isNewCollectionDropTarget = false
     @State var chipsContentWidth: CGFloat?
     @State var customRangeSingleDay = false
     @State var customStartDate = Date.now
@@ -207,9 +208,7 @@ struct CommandBarView: View {
                         smartPredicateData: nil,
                         triggerBundleID: nil
                     )
-                    appState.attempt("Couldn\u{2019}t add the collection") {
-                        try appState.collectionStore(context: modelContext).insert(.create, [new])
-                    }
+                    addCollection(new)
                     appState.selectedCollectionID = new.id
                 }
                 .id(Self.creatorID)
@@ -269,6 +268,11 @@ struct CommandBarView: View {
                     .pestoQuiet()
             }
             .modifier(SearchButtonStyle())
+            .overlay { if isNewCollectionDropTarget, appState.isDragging { Circle().strokeBorder(
+                Color.primary.opacity(0.5),
+                lineWidth: 1.5
+            ) } }
+            .onDrop(of: [UTType.data], isTargeted: $isNewCollectionDropTarget) { _ in dropOnNewCollection() }
             .contextMenu {
                 Button("Import Collection\u{2026}") { appState.importCollection?() }
             }
@@ -562,6 +566,9 @@ struct CommandBarView: View {
     }
 
     private func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
+        if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
+            return
+        }
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return }

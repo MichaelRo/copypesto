@@ -4,7 +4,7 @@ import AppKit
 /// Generates the vector layers for Pesto.icon: run `swift design/source/icon-layers.swift <output dir>`.
 ///
 /// The mark is a jar (design board, 2026-11-25, "C1"): a garlic lid and a garlic body with a gap of ground between
-/// them, and the P on the body. The menu bar's template is the same silhouette (`menubar-icon.swift`).
+/// them, and the p on the body. The menu bar's template is the same silhouette (`menubar-icon.swift`).
 let output = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 
 func roundedRect(_ x: Double, _ y: Double, _ width: Double, _ height: Double, _ radius: Double) -> String {
@@ -45,24 +45,19 @@ let lidLayer = "<path d=\"\(roundedRect(lid.x, lid.y, lid.width, lid.height, lid
 let jarLayer = "<path d=\"\(shoulderedRect(body.x, body.y, body.width, body.height, top: body.top, bottom: body.bottom))\" "
     + "fill=\"#FAF7EE\"/>"
 
-// A hand-built geometric P (no font outline): stem and bowl, centred on the jar's body.
-let centreX = body.x + body.width / 2
-let centreY = body.y + body.height / 2 + 20
-let (stemWidth, bowlStroke, height, bowlHeight, bowlRadius) = (88.0, 70.0, 320.0, 216.0, 108.0)
-let left = centreX - 108.0, top = centreY - height / 2, bottom = centreY + height / 2
-let stemRight = left + stemWidth
-let bowlRight = stemRight + 34.0
-let outer = "M\(left),\(top) H\(bowlRight) A\(bowlRadius),\(bowlRadius) 0 0 1 \(bowlRight),\(top + bowlHeight) "
-    + "H\(stemRight) V\(bottom) H\(left) Z"
-let counterRadius = bowlRadius - bowlStroke
-let counter = "M\(stemRight),\(top + bowlStroke) H\(bowlRight) "
-    + "A\(counterRadius),\(counterRadius) 0 0 1 \(bowlRight),\(top + bowlHeight - bowlStroke) H\(stemRight) Z"
+/// The jar's letter is a lowercase p in Nunito Black (ADR 0100): the outline `make-master.swift` cut from the font and
+/// centred on the body, read from the master's geometry, so this script never draws a letter and needs no font.
+let geometryURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("../master/pesto-jar-geometry.json").standardized
+let geometry = try! JSONSerialization.jsonObject(with: Data(contentsOf: geometryURL)) as! [String: Any]
+let masterP = geometry["p"] as! [String: Any]
+let letterOutline = (masterP["outerPath"] as! String) + " " + (masterP["counterPath"] as! String)
 func letterPath(fill: String) -> String {
-    "<path d=\"\(outer) \(counter)\" fill=\"\(fill)\" fill-rule=\"evenodd\"/>"
+    "<path d=\"\(letterOutline)\" fill=\"\(fill)\" fill-rule=\"evenodd\"/>"
 }
 
 let letter = letterPath(fill: "#2F7A49")
-/// The dark appearance's P sits on the garlic jar, not on the dark ground, so it keeps the deep green: the dark-mode
+/// The dark appearance's p sits on the garlic jar, not on the dark ground, so it keeps the deep green: the dark-mode
 /// green (6DBE85) is 2.1:1 there (`AppIconBundleTests` asks for 3:1).
 let letterDark = letterPath(fill: "#2F7A49")
 

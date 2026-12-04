@@ -12,16 +12,38 @@ extension ClipboardCard {
         )
     }
 
+    /// Which parts of the mark this card draws (ADR 0095).
+    var markStyle: MarkStyle {
+        MarkStyle.decide(
+            choice: MarkStyleChoice(stored: markStyleRaw),
+            kind: MarkStyle.kind(
+                type: item.type, showsPicture: hasFullWidthBody || (item.type == .file && shownThumbnail != nil)
+            ),
+            isSelected: isSelected, isCovered: hidesItsContent,
+            accessibility: .init(
+                increaseContrast: contrast == .increased,
+                differentiateWithoutColor: differentiateWithoutColorOverride ?? systemDifferentiateWithoutColor
+            )
+        )
+    }
+
+    /// The wash of the mark's color over the card's fill, when this card takes one.
+    var markTint: Color? {
+        guard let markDisplay, markStyle.showsTint else { return nil }
+        let dark = colorScheme == .dark
+        return markDisplay.fill(dark: dark).opacity(MarkStyle.tintAlpha(dark: dark))
+    }
+
     /// A picture or a color fills the card to its edges, and could be the tab's own color: a line of the card's
     /// ground keeps them apart there.
     @ViewBuilder
     var markTab: some View {
-        if let markDisplay {
+        if let markDisplay, markStyle.showsTab {
             CardMarkTab(display: markDisplay, separator: item.type == .image || item.type == .color ? surface : nil)
         }
     }
 
-    /// Six colors with their own dots, a check on the clip's own, and Remove Mark when it has one. A color is sent as
+    /// Ten colors with their own dots, a check on the clip's own, and Remove Mark when it has one. A color is sent as
     /// chosen; `setMark` decides with the clips it is for whether that marks them or takes the mark off.
     func markMenu(_ setMark: @escaping @MainActor (ClipboardItem, ClipMark?) -> Void) -> some View {
         Menu {

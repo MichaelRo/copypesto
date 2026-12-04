@@ -11,6 +11,15 @@ extension MobileAppState {
         }
     }
 
+    /// A clip dropped on the + chip: the collection editor opens, and the clip goes into what it creates.
+    func beginCollection(fromDraggedClip providers: [NSItemProvider], in library: LibraryModel) -> Bool {
+        guard !isHistoryLockedNow() else { return false }
+        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
+            guard let self, let sourceID, !isHistoryLockedNow() else { return }
+            library.beginNewCollection(with: [sourceID])
+        }
+    }
+
     func pinDraggedClip(from providers: [NSItemProvider]) -> Bool {
         guard !isHistoryLockedNow() else { return false }
         return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in

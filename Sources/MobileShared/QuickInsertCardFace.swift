@@ -22,6 +22,7 @@ struct QuickInsertCardFace: View {
     @Environment(\.layoutDirection) private var environmentDirection
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.pestoCardFill) private var themeCardFill
 
     static let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
 
@@ -43,19 +44,17 @@ struct QuickInsertCardFace: View {
             cardSize: size,
             isDark: colorScheme == .dark
         ))
-        let title = CardFace.faceTitle(
-            type: entry.kind, inCollection: inCollection, isConcealed: false,
+        let titles = CardFace.faceTitles(
+            type: entry.kind, isConcealed: false, showsPersonTitle: true,
             customTitle: entry.customTitle, ogTitle: entry.ogTitle
         )
-        let showsTitleOnFace = CardFace.showsCustomTitleOnFace(
-            inCollection: inCollection, isConcealed: false, customTitle: entry.customTitle
-        )
+        let showsTitleOnFace = CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: entry.customTitle)
         let cardDirection = Self.layoutDirection(for: entry.label()) ?? environmentDirection
 
         cardBody(
             face: face,
             displayBody: displayBody,
-            title: title,
+            titles: titles,
             showsTitleOnFace: showsTitleOnFace,
             metrics: metrics
         )
@@ -63,7 +62,7 @@ struct QuickInsertCardFace: View {
         .environment(\.layoutDirection, cardDirection)
         .background {
             ZStack {
-                colorScheme == .dark ? Color.white.opacity(0.10) : .white
+                themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
                 if CardGlowLayer.shows(on: face) { CardGlowLayer(glow: glow, reach: glowReach) }
             }
             .clipShape(Self.shape)
@@ -98,9 +97,12 @@ struct QuickInsertCardFace: View {
 
     @ViewBuilder
     private func cardBody(
-        face: CardFace, displayBody: String, title: String?, showsTitleOnFace: Bool, metrics: CardMetrics
+        face: CardFace, displayBody: String, titles: (kicker: String?, pageTitle: String?), showsTitleOnFace: Bool,
+        metrics: CardMetrics
     )
     -> some View {
+        let title = titles.kicker
+        let pageTitle = titles.pageTitle
         switch face {
         case let .picture(fit, _):
             pictureBody(fit: fit, title: title, showsTitleOnFace: showsTitleOnFace)
@@ -114,13 +116,13 @@ struct QuickInsertCardFace: View {
             }
         case let .link(link):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LinkBody(link: link, metrics: metrics, hasTitle: title != nil)
+                LinkBody(link: link, metrics: metrics, hasTitle: title != nil, pageTitle: pageTitle)
             }
         case .code:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 PlainTextBody(text: displayBody, isCode: true, metrics: metrics, hasTitle: title != nil)
             }
-        case .text, .covered, .shownSecret, .linkPicture, .file:
+        case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
                 PlainTextBody(text: displayBody, isCode: false, metrics: metrics, hasTitle: title != nil)
             }

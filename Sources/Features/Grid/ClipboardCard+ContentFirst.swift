@@ -70,7 +70,7 @@ extension ClipboardCard {
         return CardTreatment.decide(CardTreatmentInput(
             type: item.type,
             text: text,
-            isConcealed: concealment.isConcealed || hidesItsContent || isRenamingTitle,
+            isConcealed: concealment.isConcealed || hidesItsContent,
             picture: picture,
             linkPictureShown: urlOGImage != nil,
             hasLinkMetadata: trimmedOgTitle != nil || item.ogSiteName != nil || urlFavicon != nil,
@@ -100,8 +100,10 @@ extension ClipboardCard {
         }
     }
 
+    /// A link's picture card draws the person's title and the page title together on its gradient (`urlImageBody`), so
+    /// the line of facts carries no chip of its own (ADR 0094).
     var fullBleedLinkChromeTitle: String? {
-        trimmedCustomTitle
+        nil
     }
 
     var fullBleedLinkCard: some View {
@@ -197,51 +199,82 @@ extension ClipboardCard {
     private func contentFirstChrome(_ style: MetaLineStyle, title: String?, label: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            if style.onPicture, let title, let over = style.over {
-                renameableTitleChip {
-                    Text(title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(over.ink)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            surface.opacity(PictureScrim.pillOpacity),
-                            in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
-                        }
-                        .environment(\.colorScheme, over.scheme)
-                }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 4)
+            if style.onPicture, let over = style.over {
+                pictureTitlePill(title: title, over: over)
             }
             if let label, let over = style.over {
-                if let title {
-                    renameableTitleChip {
-                        Text(title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(over.ink)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 2)
-                }
-                Text(label)
-                    .scaledFont(size: CardInk.labelPoints(forLength: label.count), weight: .semibold, maxScale: 1.15)
-                    .foregroundStyle(over.ink)
-                    .lineLimit(2)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 4)
+                colorLabel(label, title: title, over: over)
             }
             metaLine(style)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
         }
+    }
+
+    /// Rename keeps the card's own layout: the field takes the title's place (ADR 0094).
+    @ViewBuilder
+    private func pictureTitlePill(title: String?, over: CardInkOverlay) -> some View {
+        if isRenamingTitle {
+            renameOverlay
+                .foregroundStyle(over.ink)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    surface.opacity(PictureScrim.pillOpacity),
+                    in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                )
+                .environment(\.colorScheme, over.scheme)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 4)
+        } else if let title {
+            renameableTitleChip {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(over.ink)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        surface.opacity(PictureScrim.pillOpacity),
+                        in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
+                    }
+                    .environment(\.colorScheme, over.scheme)
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func colorLabel(_ label: String, title: String?, over: CardInkOverlay) -> some View {
+        if isRenamingTitle {
+            renameOverlay
+                .foregroundStyle(over.ink)
+                .environment(\.colorScheme, over.scheme)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 2)
+        } else if let title {
+            renameableTitleChip {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(over.ink)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 2)
+        }
+        Text(label)
+            .scaledFont(size: CardInk.labelPoints(forLength: label.count), weight: .semibold, maxScale: 1.15)
+            .foregroundStyle(over.ink)
+            .lineLimit(2)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 4)
     }
 
     // MARK: - Short text and links

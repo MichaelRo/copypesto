@@ -1,79 +1,166 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import UIKit
 
 struct CardMenu: View {
     let card: ClipCard
 
-    var body: some View {
+    /// What this clip's menu offers: the facts `CardMenuModel` orders (ADR 0097's menu order, shared with the Mac).
+    private var facts: CardMenuFacts {
         let item = card.item
-        let concealment = card.concealment
-        Button("Delete", systemImage: "trash", role: .destructive) { card.delete() }
-
-        // Group 1: primary clip actions
-        Button("Copy", systemImage: "doc.on.doc") { card.copy() }
-        Button("Select Clips", systemImage: "checkmark.circle") {
-            card.library.beginSelection(with: item.id)
+        let offer = card.appState.copyOffer(for: item)
+        var facts = CardMenuFacts(platform: .iOS, type: item.type)
+        facts.isCovered = card.isCoveredForPrivacy
+        facts.isConcealed = card.concealment.isConcealed
+        facts.isHiddenSecret = item.sensitivityRaw != nil
+        facts.isPending = item.analysisPending
+        facts.hasOpenableLink = item.type == .url
+            && { if case .openInBrowser = LinkOpenPolicy.action(for: item.displayPreviewText) { true } else { false }
+            }()
+        facts.canEditText = card.appState.canEditText(item)
+        facts.canEditSnippet = card.appState.canEditSnippet(item)
+        facts.secretChoice = card.isCoveredForPrivacy ? nil : SecretChoice.offered(for: item).flatMap {
+            $0 == .notASecret && !card.appState.secretReveal.canAuthenticate ? nil : $0
         }
-        if Self.canPreview(item: item, isConcealed: concealment.isConcealed) {
-            Button("Preview", systemImage: "eye") { card.library.preview(item.id) }
-        }
-        if !concealment.isConcealed {
-            Button("Share", systemImage: "square.and.arrow.up") { card.share() }
-        }
-        if !concealment.isConcealed, item.type == .url,
-           case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText)
+        facts.coverAppName = card.isCoveredForPrivacy ? nil : card.appState.storageService?.learnedRules.coverAppOffer(
+            bundleID: item.sourceBundleID, appName: item.sourceAppName, isRemote: item.isRemote
+        )
+        facts.reveal = reveal
+        if !(offer.offersSaveToPhotos) { facts.unavailable.insert(.saveToPhotos) }
+        if !offer.offersDecodeJWT { facts.unavailable.insert(.decodeJWT) }
+        if offer.structured.isEmpty, offer.transforms.isEmpty, offer.colorFormats.isEmpty,
+           !offer.offersRecognizedText, !hasLinkParts
         {
-            Button("Open Link", systemImage: "safari") { card.appState.openExternally(url) }
+            facts.unavailable.insert(.copyAs)
         }
-        BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
+        facts.hasRecognizedText = offer.offersRecognizedText
+        facts.hasLinkPreview = hasLinkParts
+        return facts
+    }
 
-        Divider()
+    private var pageTitle: String? {
+        let title = card.item.ogTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title?.isEmpty == false ? title : nil
+    }
 
-        // Group 2: formats, AI, and content editing
-        CopyActionsMenu(item: item)
-        if !concealment.isConcealed, item.type == .url, item.sensitivityRaw == nil {
-            let pageTitle = item.ogTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hasTitle = pageTitle?.isEmpty == false
-            let hasPreview = card.media.linkPicture != nil
-            if hasTitle || hasPreview {
-                Menu("Link Preview", systemImage: "link") {
-                    if let pageTitle, !pageTitle.isEmpty {
-                        Button("Copy Page Title", systemImage: "text.quote") {
-                            if card.appState.copyPageTitle(item) { card.library.didCopy(item.id) }
-                        }
-                    }
-                    if card.media.linkPicture != nil {
-                        Button("Copy Preview Image", systemImage: "photo") {
-                            if card.appState.copyLinkPreviewImage(item) { card.library.didCopy(item.id) }
-                        }
-                    }
+    private var hasLinkParts: Bool {
+        card.item.type == .url && card.item.sensitivityRaw == nil && !card.concealment.isConcealed
+            && (pageTitle != nil || card.media.linkPicture != nil)
+    }
+
+    private var reveal: CardMenuFacts.Reveal {
+        let item = card.item
+        let canShow = card.isCoveredForPrivacy
+            || (card.concealment.isNSFWBlurred && !card.isCoveredForPrivacy)
+            ||
+            (item.sensitivityRaw != nil && card.concealment.isConcealed && card.appState.secretReveal
+                .canAuthenticate)
+        if canShow { return .canShow }
+        let canHide = (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
+            || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
+        return canHide ? .canHide : .none
+    }
+
+    var body: some View {
+        let facts = facts
+        let layout = CardMenuModel.layout(for: facts)
+        topRow(layout.topRow)
+        ForEach(Array(layout.groups.enumerated()), id: \.offset) { index, group in
+            if index > 0 { Divider() }
+            ForEach(group, id: \.self) { entry in
+                row(entry, facts: facts)
+            }
+        }
+    }
+
+    /// Copy, Share (Show on a hidden clip), Pin and Delete, one row of buttons above the menu, as Mail draws it. Delete
+    /// is red and asks as it always did. Not `.palette`: a palette keeps the menu open after a tap, because it is meant
+    /// for picking a state, so Copy and Pin left the menu up and the next tap only closed it.
+    private func topRow(_ entries: [CardMenuEntry]) -> some View {
+        ControlGroup {
+            ForEach(entries, id: \.self) { entry in
+                switch entry {
+                case .copy:
+                    Button("Copy", systemImage: "doc.on.doc") { card.copy() }
+                case .share:
+                    Button("Share", systemImage: "square.and.arrow.up") { card.share() }
+                case .show:
+                    Button("Show", systemImage: "eye") { card.show() }
+                case .pin:
+                    Button(
+                        card.item.isPinned ? "Unpin" : "Pin",
+                        systemImage: card.item.isPinned ? "pin.slash" : "pin"
+                    ) { card.togglePin() }
+                case .delete:
+                    Button("Delete", systemImage: "trash", role: .destructive) { card.delete() }
+                default:
+                    EmptyView()
                 }
             }
         }
-        AIActionsMenu(item: item)
-        if card.appState.canEditText(item), !card.appState.canEditSnippet(item) {
-            Button("Edit Text\u{2026}", systemImage: "pencil") {
-                Task {
-                    let id = item.id
-                    let revision = item.contentHash
-                    guard let text = await loadPlainText(item), !card.appState.isHistoryLockedNow(),
-                          let current = card.appState.historyStore?.item(for: id),
-                          current.contentHash == revision, card.appState.canEditText(current) else { return }
-                    card.library.open(id)
-                    card.library.beginTextEdit(of: id, text: text, revision: revision)
-                }
-            }
+    }
+
+    @ViewBuilder
+    private func row(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
+        switch entry {
+        case .preview, .openLink, .barcode, .copyAs, .decodeJWT, .aiActions, .saveToPhotos:
+            openRow(entry)
+        case .privacy:
+            privacyMenu(facts)
+        default:
+            organizeRow(entry)
         }
+    }
 
-        Divider()
+    @ViewBuilder
+    private func openRow(_ entry: CardMenuEntry) -> some View {
+        let item = card.item
+        switch entry {
+        case .preview:
+            Button("Preview", systemImage: "eye") { card.library.preview(item.id) }
+        case .openLink:
+            if case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText) {
+                Button("Open Link", systemImage: "safari") { card.appState.openExternally(url) }
+            }
+        case .barcode:
+            BarcodeActionsMenu(item: item, isConcealed: card.concealment.isConcealed)
+        case .copyAs:
+            CopyActionsMenu(
+                item: item, part: .copyAs, pageTitle: pageTitle, hasLinkPicture: card.media.linkPicture != nil
+            )
+        case .decodeJWT:
+            CopyActionsMenu(item: item, part: .decodeJWT)
+        case .aiActions:
+            AIActionsMenu(item: item)
+        default:
+            CopyActionsMenu(item: item, part: .saveToPhotos)
+        }
+    }
 
-        // Group 3: organize, snippets, details, and selection
-        Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") { card.togglePin() }
-        AddToCollectionMenu(item: item, collections: card.collections)
-        MarkMenu(item: item)
-        Button("Edit Details", systemImage: "info.circle") { card.library.open(item.id) }
-        if card.appState.canEditSnippet(item) {
+    @ViewBuilder
+    private func organizeRow(_ entry: CardMenuEntry) -> some View {
+        let item = card.item
+        switch entry {
+        case .moveToCollection:
+            AddToCollectionMenu(item: item, collections: card.collections)
+        case .mark:
+            MarkMenu(item: item)
+        case .showDetails:
+            Button("Edit Details", systemImage: "info.circle") { card.library.open(item.id) }
+        case .editText:
+            Button("Edit Text\u{2026}", systemImage: "pencil") { beginTextEdit() }
+        case .selectClips:
+            Button("Select Clips", systemImage: "checkmark.circle") { card.library.beginSelection(with: item.id) }
+        default:
+            snippetRow(entry)
+        }
+    }
+
+    @ViewBuilder
+    private func snippetRow(_ entry: CardMenuEntry) -> some View {
+        let item = card.item
+        if entry == .editSnippet {
             Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
                 Task {
                     guard let text = await loadPlainText(item) else { return }
@@ -81,40 +168,50 @@ struct CardMenu: View {
                 }
             }
         }
-        if card.appState.canMakeSnippet(item) {
-            Button("Make Snippet\u{2026}", systemImage: "text.badge.plus") {
-                Task {
-                    guard let text = await loadPlainText(item) else { return }
-                    card.library.beginMakeSnippet(of: item, text: text)
+    }
+
+    private func beginTextEdit() {
+        let item = card.item
+        Task {
+            let id = item.id
+            let revision = item.contentHash
+            guard let text = await loadPlainText(item), !card.appState.isHistoryLockedNow(),
+                  let current = card.appState.historyStore?.item(for: id),
+                  current.contentHash == revision, card.appState.canEditText(current) else { return }
+            card.library.open(id)
+            card.library.beginTextEdit(of: id, text: text, revision: revision)
+        }
+    }
+
+    private func privacyMenu(_ facts: CardMenuFacts) -> some View {
+        let item = card.item
+        return Menu("Privacy", systemImage: "hand.raised") {
+            ForEach(CardMenuModel.privacyEntries(facts), id: \.self) { entry in
+                switch entry {
+                case .markSensitive:
+                    let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
+                    Button(
+                        covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
+                        systemImage: covered ? "eye" : "eye.slash"
+                    ) {
+                        card.appState.secretReveal.hideNSFW(item.id)
+                        card.appState.toggleSensitive(item)
+                    }
+                case .coverApp:
+                    if let name = facts.coverAppName {
+                        Button("Always Cover Clips from \(name)", systemImage: "eye.slash.circle") {
+                            card.appState.secretReveal.hideNSFW(item.id)
+                            card.appState.alwaysCoverClips(fromAppOf: item)
+                        }
+                    }
+                case .secretChoice:
+                    if let choice = SecretChoice.offered(for: item) { secretChoiceButton(choice, item: item) }
+                case .hideAgain:
+                    Button("Hide Again", systemImage: "eye.slash") { card.hide() }
                 }
             }
         }
-
-        // Group 4: privacy
-        if card.isCoveredForPrivacy
-            || (concealment.isNSFWBlurred && !card.isCoveredForPrivacy)
-            || item.sensitivityRaw != nil && concealment.isConcealed && card.appState.secretReveal.canAuthenticate
-        {
-            Divider()
-            Button("Show", systemImage: "eye") { card.show() }
-        } else if (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
-            || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
-        {
-            Divider()
-            Button("Hide", systemImage: "eye.slash") { card.hide() }
-        }
-        if !concealment.isConcealed, item.sensitivityRaw == nil, item.type == .image || item.type == .url {
-            Button(
-                item.isNSFW ? "Mark as Not Sensitive" : "Mark as Sensitive",
-                systemImage: item.isNSFW ? "eye" : "eye.slash"
-            ) {
-                card.appState.secretReveal.hideNSFW(item.id)
-                card.appState.toggleSensitive(item)
-            }
-        }
-        if !card.isCoveredForPrivacy, let choice = SecretChoice.offered(for: item) {
-            secretChoiceButton(choice, item: item)
-        }
+        .accessibilityIdentifier(MobileAccessibilityID.privacyMenu)
     }
 
     /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0090).
@@ -150,9 +247,10 @@ struct AddToCollectionMenu: View {
     let item: ClipboardItem
     let collections: [Pinboard]
     @Environment(MobileAppState.self) private var appState
+    @Environment(LibraryModel.self) private var library
 
     var body: some View {
-        let plain = collections.filter { !$0.isSmart }
+        let plain = CollectionTargets.accepting(collections)
         Menu("Add to Collection", systemImage: "folder.badge.plus") {
             ForEach(plain, id: \.id) { board in
                 Button {
@@ -169,12 +267,14 @@ struct AddToCollectionMenu: View {
                 Divider()
                 Button("Remove from Collection") { appState.moveToCollection(item, collectionID: nil) }
             }
+            if !plain.isEmpty || item.collectionID != nil { Divider() }
+            Button("New Collection\u{2026}", systemImage: "plus") { library.beginNewCollection(with: [item.id]) }
+                .accessibilityIdentifier(MobileAccessibilityID.newCollectionMenuItem)
         }
-        .disabled(plain.isEmpty)
     }
 }
 
-/// Six colors with their own dots and a check on the clip's own; choosing it again, or Remove Mark, takes it off.
+/// Ten colors with their own dots and a check on the clip's own; choosing it again, or Remove Mark, takes it off.
 struct MarkMenu: View {
     let item: ClipboardItem
     @Environment(MobileAppState.self) private var appState

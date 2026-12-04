@@ -10,14 +10,14 @@ final class SensitiveCardTests: PestoUITestCase {
         XCTAssertTrue(target.waitUntilExists(timeout: 5))
 
         target.rightClick()
-        app.menuItems["Mark as Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
         let hidden = cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'")).firstMatch
         XCTAssertTrue(hidden.waitUntilExists(timeout: 5), "the card was not blurred")
         XCTAssertEqual(cardCount(containing: "Quarterly report draft"), 0, "the blurred card must not expose its text")
         capture("card-marked-sensitive")
 
         hidden.rightClick()
-        app.menuItems["Mark as Not Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Not Sensitive")
         XCTAssertTrue(
             card(containing: "Quarterly report draft").waitUntilExists(timeout: 5),
             "the card did not come back"
@@ -32,7 +32,7 @@ final class SensitiveCardTests: PestoUITestCase {
         XCTAssertTrue(target.waitUntilExists(timeout: 5))
         target.rightClick()
         XCTAssertTrue(app.menuItems["Quick Look"].waitUntilExists(timeout: 5), "an ordinary card offers Quick Look")
-        app.menuItems["Mark as Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
         let hidden = cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'")).firstMatch
         XCTAssertTrue(hidden.waitUntilExists(timeout: 5))
 
@@ -53,7 +53,7 @@ final class SensitiveCardTests: PestoUITestCase {
         let target = card(containing: "Quarterly report draft")
         XCTAssertTrue(target.waitUntilExists(timeout: 5))
         target.rightClick()
-        app.menuItems["Mark as Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
         let hiddenQuery = cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'"))
         XCTAssertTrue(hiddenQuery.firstMatch.waitUntilExists(timeout: 5))
 
@@ -64,6 +64,8 @@ final class SensitiveCardTests: PestoUITestCase {
             "Show should reveal it"
         )
         card(containing: "Quarterly report draft").rightClick()
+        XCTAssertTrue(app.menuItems["Privacy"].waitUntilExists(timeout: 5))
+        app.menuItems["Privacy"].hover()
         XCTAssertTrue(app.menuItems["Mark as Not Sensitive"].waitUntilExists(timeout: 5))
         app.menuItems["Hide Again"].click()
 
@@ -78,7 +80,7 @@ final class SensitiveCardKeyboardTests: PestoUITestCase {
         let target = card(containing: "Quarterly report draft")
         XCTAssertTrue(target.waitUntilExists(timeout: 5))
         target.rightClick()
-        app.menuItems["Mark as Sensitive"].click()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
         let hidden = cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'")).firstMatch
         XCTAssertTrue(hidden.waitUntilExists(timeout: 5))
         return hidden

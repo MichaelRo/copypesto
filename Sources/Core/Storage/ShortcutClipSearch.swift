@@ -32,7 +32,7 @@ public enum ShortcutClipSearch {
 
     public static func isOffered(_ item: ClipboardItem, nsfwMode: NSFWMode, locked: Set<UUID>) -> Bool {
         !isInLockedCollection(item, locked: locked) && !CardConcealment(
-            screenShareBlur: false, nsfwBlurred: item.isNSFW && nsfwMode != .show,
+            screenShareBlur: false, nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode),
             maskedSecret: item.sensitivityRaw != nil, secretShown: false, pendingAnalysis: item.analysisPending
         ).isConcealed && item.sensitivityRaw == nil
     }

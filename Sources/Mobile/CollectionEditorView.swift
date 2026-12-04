@@ -27,7 +27,7 @@ struct CollectionEditorView: View {
                         TextField("Name", text: draft.name)
                             .focused($nameFocused)
                             .accessibilityIdentifier(MobileAccessibilityID.collectionNameField)
-                        if board == nil {
+                        if board == nil, library.pendingCollectionClipIDs.isEmpty {
                             Picker("Kind", selection: draft.isSmart) {
                                 Text("Plain").tag(false)
                                 Text("Smart").tag(true)
@@ -77,6 +77,7 @@ struct CollectionEditorView: View {
                 }
             }
         }
+        .onDisappear { library.pendingCollectionClipIDs = [] }
         .onAppear {
             guard draft == nil else { return }
             draft = board.map(CollectionDraft.init) ?? .new(existing: collections)
@@ -160,8 +161,12 @@ struct CollectionEditorView: View {
         guard let draft else { return }
         if let board {
             appState.updateCollection(board, to: draft, existing: collections)
-        } else if let added = appState.addCollection(draft, existing: collections) {
-            library.filter.choose(.collection(added.id))
+        } else {
+            let ids = Set(library.pendingCollectionClipIDs)
+            let items = ids.isEmpty ? [] : ids.compactMap { appState.historyStore?.item(for: $0) }
+            if let added = appState.addCollection(draft, existing: collections, moving: items) {
+                library.filter.choose(.collection(added.id))
+            }
         }
         dismiss()
     }

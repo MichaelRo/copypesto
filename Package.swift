@@ -12,7 +12,7 @@ let package = Package(
     name: "PestoCore",
     platforms: [
         .macOS(.v15),
-        .iOS("26.0")
+        .iOS(.v18)
     ],
     products: [
         .library(name: "PestoCore", targets: ["PestoCore"]),

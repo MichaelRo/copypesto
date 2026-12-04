@@ -11,7 +11,7 @@ struct UndoTextTests {
         .addClips(.snippet, 1), .addClips(.snippet, 4), .addClips(.imported, 2), .editSnippet, .editText,
         .changeClip(.title), .changeClip(.note), .changeClip(.tags), .changeClip(.icon), .changeClip(.collection),
         .changeClip(.pinned), .changeClip(.shortcut), .changeClip(.sensitive), .changeClip(.expiry),
-        .changeClip(.order)
+        .changeClip(.order), .treatAsSecret(1), .treatAsSecret(2), .notASecret
     ]
 
     @Test("every kind of action has a sentence, a menu title and a spoken result")
@@ -28,6 +28,13 @@ struct UndoTextTests {
     func whenACollectionChanged_thenItsNameIsSpoken() {
         #expect(UndoText.action(.createCollection("Work")).contains("Work"))
         #expect(UndoText.menuTitle(undo: .deleteCollection("Work")).contains("Work"))
+    }
+
+    @Test("Treat as Secret on a selection counts what it hid")
+    func whenSeveralWereTreatedAsSecret_thenTheSentenceCountsThem() {
+        #expect(UndoText.action(.treatAsSecret(1)) == "Hid the clip as a secret")
+        #expect(UndoText.action(.treatAsSecret(3)) == "Hid 3 clips as secrets")
+        #expect(UndoText.menuTitle(undo: .treatAsSecret(3)) == "Undo Treat as Secret")
     }
 
     @Test("a text edit reads like the menu item that made it")

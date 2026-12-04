@@ -5,7 +5,7 @@ import SwiftUI
 
 struct OnboardingView: View {
     var appState: AppState
-    @Environment(\.pestoAccent) private var accent
+    @Environment(\.pestoAccent) var accent
     @State private var pollingTimer: Timer?
     @State var shelfIntroduced = false
     @State private var shelfTried = false
@@ -18,6 +18,7 @@ struct OnboardingView: View {
     @State private var keychainGranted = false
     @State private var keychainError: String?
     @State var isSettingUpKeychain = false
+    @State var navigation = StepNavigation(stepCount: OnboardingProgress.stepCount)
 
     var progress: OnboardingProgress {
         OnboardingProgress(
@@ -76,6 +77,7 @@ struct OnboardingView: View {
             if visible { shelfTried = true }
         }
         .background { keyboardShortcuts }
+        .onChange(of: progress.screen) { _, screen in navigation.arrive(at: screen.rawValue) }
         .onAppear { checkAndStartPolling() }
         .onDisappear { stopPolling() }
     }
@@ -84,18 +86,6 @@ struct OnboardingView: View {
 
     private func stepLabel(_ title: String) -> String {
         "Step \(progress.screen.rawValue) of \(OnboardingProgress.stepCount). \(title)"
-    }
-
-    private var progressDots: some View {
-        let current = progress.screen.rawValue
-        return HStack(spacing: 8) {
-            ForEach(OnboardingProgress.Screen.allCases, id: \.self) { step in
-                Capsule()
-                    .fill(step.rawValue <= current ? accent : Color.primary.opacity(0.4))
-                    .frame(width: 28, height: 4)
-            }
-        }
-        .accessibilityHidden(true)
     }
 
     @ViewBuilder

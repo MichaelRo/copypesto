@@ -27,6 +27,18 @@ struct BackupRecordModelsTests {
         #expect(try record.itemMetadata() == metadata)
     }
 
+    @Test("a backup record carrying teal reads back as teal, and a mark from a later version is kept")
+    func whenMarkIsTealOrFuture_thenKeptUnchanged() throws {
+        for mark in [ClipMark.teal, ClipMark(rawValue: "ultraviolet")] {
+            var metadata = item()
+            metadata.mark = mark
+
+            let record = try BackupRecord.item(metadata, payload: Data("hello".utf8))
+
+            #expect(try record.itemMetadata().mark == mark)
+        }
+    }
+
     @Test("a collection record keeps a smart collection's predicate bytes")
     func whenCollectionEncoded_thenRoundTrips() throws {
         let metadata = BackupCollectionMetadata(

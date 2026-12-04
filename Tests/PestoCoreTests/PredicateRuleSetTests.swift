@@ -261,7 +261,7 @@ struct PredicateRuleSetMarkTests {
     @Test("Has a Mark holds every marked clip, a mark from a later version too; No Mark the rest")
     func whenIsMarkedRule_thenMatchesAnyMark() {
         let marked = MockItem(mark: .green)
-        let later = MockItem(mark: ClipMark(rawValue: "teal"))
+        let later = MockItem(mark: ClipMark(rawValue: "ultraviolet"))
         let plain = MockItem()
 
         let hasMark = ruleSet(PredicateRule(field: .isMarked, op: .isTrue, value: .none))

@@ -51,17 +51,32 @@ enum MobileAccessibilityID {
     static let retentionAgePicker = "retention-age"
     static let historyLockToggle = "history-lock"
     static let welcomeBack = "welcome-back"
+    static let welcomeDots = "welcome-dots"
     static let showsClipsOutsideToggle = "shows-clips-outside"
     static let captureCoverToggle = "cover-while-captured"
     static let hideContentsToggle = "hide-clip-contents"
     static let learnedRulesButton = "settings-learned-rules"
     static let learnsFromChoicesToggle = "settings-learns-from-choices"
     static let forgetAllLearnedRules = "settings-forget-all-learned-rules"
+    static let addLearnedRule = "settings-add-learned-rule"
+    static let learnedRuleSite = "settings-learned-rule-site"
+    static let learnedRuleBundleID = "settings-learned-rule-bundle-id"
+    static let learnedRuleAddConfirm = "settings-learned-rule-add"
+
+    static func showLearnedRule(_ id: String) -> String {
+        "settings-show-learned-\(id)"
+    }
+
+    static func learnedRuleText(_ id: String) -> String {
+        "settings-learned-text-\(id)"
+    }
+
     static let lockScreen = "lock-screen"
     static let unlockButton = "unlock-button"
     static let showUnderCoverButton = "show-under-cover"
     static let showSensitiveButton = "show-sensitive"
     static let selectClipsButton = "select-clips"
+    static let selectAllButton = "select-all-clips"
     static let privacyCover = "privacy-cover"
     static let welcomeKeepStep = "welcome-step-keep"
     static let welcomeChoicesStep = "welcome-step-choices"
@@ -79,6 +94,11 @@ enum MobileAccessibilityID {
     static let appleIntelligenceToggle = "apple-intelligence"
     static let aiUnavailableNotice = "ai-unavailable"
     static let aiActionsMenu = "ai-actions-menu"
+    static let privacyMenu = "card-privacy-menu"
+    static let newCollectionMenuItem = "menu-new-collection"
+    static let markSelectedMenu = "selection-mark-menu"
+    static let privacySelectedMenu = "selection-privacy"
+    static let newCollectionChip = "chip-new-collection"
     static let aiSheet = "ai-sheet"
     static let aiWorking = "ai-working"
     static let aiAnswer = "ai-answer"
@@ -123,6 +143,8 @@ enum MobileAccessibilityID {
     static let announcementBanner = "announcement-banner"
     static let announcementPrimaryButton = "announcement-primary"
     static let announcementDismissButton = "announcement-dismiss"
+    static let supportMacDownloadLink = "support-mac-download"
+    static let syncMacDownloadLink = "sync-mac-download"
 
     static func accentChoice(_ id: String) -> String {
         "accent-\(id)"

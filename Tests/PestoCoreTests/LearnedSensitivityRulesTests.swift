@@ -57,6 +57,20 @@ struct LearnedSensitivityRulesTests {
         #expect(!rules.contains(.notSecretValue, "shown-1"))
     }
 
+    @Test("past the cap an Always Cover Clips from an App rule outlives every learned rule, even when it is the oldest")
+    func whenOverTheCap_thenAnAppCoverIsKept() {
+        let appCover = rule(.coverApp, "com.example.chat", at: 0)
+        let learned = (0..<LearnedSensitivityRules.maxCount).map {
+            rule(.secretValue, "hash-\($0)", at: TimeInterval($0 + 1))
+        }
+
+        let rules = LearnedSensitivityRules([appCover] + learned)
+
+        #expect(rules.all.count == LearnedSensitivityRules.maxCount)
+        #expect(rules.contains(.coverApp, "com.example.chat"))
+        #expect(!rules.contains(.secretValue, "hash-0"))
+    }
+
     @Test("a change and its inverse leave the rules as they were")
     func whenAChangeIsInverted_thenTheRulesComeBack() {
         let before = LearnedSensitivityRules([rule(.showHost, "example.com")])
@@ -71,7 +85,7 @@ struct LearnedSensitivityRulesTests {
 
     @Test("a rule of a kind a later version added is dropped, and the rest of the file still reads")
     func whenAFileHoldsAnUnknownKind_thenTheOthersStillRead() throws {
-        let json = #"{"rules":[{"kind":"coverApp","key":"com.x","learnedAt":0},"#
+        let json = #"{"rules":[{"kind":"coverFuture","key":"com.x","learnedAt":0},"#
             + #"{"kind":"coverHost","key":"example.com","learnedAt":0}]}"#
         let rules = try JSONDecoder().decode(LearnedSensitivityRules.self, from: Data(json.utf8))
         #expect(rules.all.map(\.key) == ["example.com"])

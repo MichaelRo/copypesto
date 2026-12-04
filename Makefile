@@ -19,6 +19,7 @@ XCODEBUILD = DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \
 
 # The iPhone and iPad app (ADR 0046). It has its own derived data, so a Mac build and an iOS build never share one.
 MOBILE_BUILD_DIR = .build/xcode-ios-app
+MOBILE_SIZE_DIR = .build/size
 IPHONE_SIMULATOR ?= iPhone 17
 IPAD_SIMULATOR   ?= iPad Air 11-inch (M4)
 MOBILE_SCHEME   ?= PestoMobile
@@ -185,8 +186,21 @@ upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots v
 	node scripts/upload-app-store-screenshots.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
 .PHONY: upload-app-store-metadata
-upload-app-store-metadata: ## [Release] Upload App Store listing metadata, 13 localizations, age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)
+upload-app-store-metadata: ## [Release] Upload App Store listing metadata (en-US; ASC_LOCALES widens it), age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-metadata.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
+.PHONY: remove-app-store-locales
+remove-app-store-locales: ## [Release] List the App Store localizations outside ASC_LOCALES (default en-US); deletes them only with CONFIRM=1 (needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH)
+	node scripts/upload-app-store-metadata.mjs --remove-other-locales $(if $(filter 1 true,$(CONFIRM)),,--dry-run)
+
+.PHONY: park-locales
+park-locales: ## [Maintenance] Move non-English translations out of the String Catalogs (ADR 0096); RESTORE=1 merges them back
+	python3 scripts/park-locales.py $(if $(filter 1 true,$(RESTORE)),--restore,)
+
+.PHONY: test-scripts
+test-scripts: ## [Test] Run the script tests (park-locales, App Store locale filter)
+	python3 -m unittest scripts/test_park_locales.py
+	node --test scripts/app-store-locales.test.mjs
 
 .PHONY: teaser-frames
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first
@@ -275,6 +289,14 @@ test-core: ## [Test] Run Core/ unit tests via SPM — fast, no Xcode project nee
 .PHONY: build-mobile
 build-mobile: generate ## [Develop] Build the iPhone and iPad app for the simulator
 	$(XCODEBUILD_MOBILE) -destination 'generic/platform=iOS Simulator' build
+
+.PHONY: check-mobile-size
+check-mobile-size: generate ## [Develop] Archive the iOS app unsigned (Release, device) and check its size budget and that Core is one shared framework (docs/development.md, "iOS app size")
+	rm -rf $(MOBILE_SIZE_DIR)/Pesto.xcarchive
+	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Release \
+		-destination 'generic/platform=iOS' -archivePath $(MOBILE_SIZE_DIR)/Pesto.xcarchive \
+		-derivedDataPath $(MOBILE_SIZE_DIR)/derived CODE_SIGNING_ALLOWED=NO archive
+	MOBILE_SIZE_DIR=$(MOBILE_SIZE_DIR) scripts/check-ios-size.sh
 
 .PHONY: build-mobile-device
 build-mobile-device: generate ## [Develop] Build the iPhone and iPad app for a connected device, signed for APPLE_TEAM_ID (DEVICE="name" or DEVICE_ID=<udid>; docs/ios-signing.md)
@@ -433,6 +455,10 @@ export: archive ## [Release] Export and sign the archive for Developer ID distri
 
 .PHONY: notarize
 notarize: export ## [Release] Notarize, wait for Apple's response, and staple the ticket
+	$(MAKE) notarize-app
+
+.PHONY: notarize-app
+notarize-app: ## [Release] The notarize step alone, on an app already exported to .build/xcode/export (release.yml's notarize job: no archive, no export)
 	ditto -c -k --keepParent $(EXPORT_PATH)/Pesto.app $(EXPORT_PATH)/Pesto.app.zip
 	xcrun notarytool submit $(EXPORT_PATH)/Pesto.app.zip \
 		--keychain-profile pesto-notarytool \
@@ -446,6 +472,10 @@ SIGN_ID ?= Developer ID Application
 
 .PHONY: dmg
 dmg: notarize ## [Release] Package the notarized app into a signed, notarized, stapled DMG (the file Sparkle serves)
+	$(MAKE) dmg-package
+
+.PHONY: dmg-package
+dmg-package: ## [Release] The DMG step alone, on an app already notarized and stapled in .build/xcode/export (release.yml's notarize job)
 	rm -f $(EXPORT_PATH)/Pesto-*.dmg $(EXPORT_PATH)/Pesto-*.dmg.sha256
 	scripts/make-dmg.sh $(EXPORT_PATH)/Pesto.app $(DMG)
 	codesign --force --sign "$(SIGN_ID)" --timestamp $(DMG)

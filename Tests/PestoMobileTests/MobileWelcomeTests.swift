@@ -250,6 +250,78 @@ struct MobileWelcomeTests {
         #expect(!model.canGoBack)
     }
 
+    @Test("a dot for a step already reached jumps there, and a dot ahead of the furthest step does nothing")
+    func whenADotIsTapped_thenOnlyReachedStepsAreJumpedTo() {
+        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
+
+        model.jump(to: .sync)
+        #expect(model.step == .keep, "nothing past step one is reached yet")
+
+        model.goToNextStep()
+        model.jump(to: .sync)
+        #expect(model.step == .choices)
+
+        model.jump(to: .keep)
+        #expect(model.step == .keep)
+        model.jump(to: .choices)
+        #expect(model.step == .choices, "a step reached earlier can be jumped back to")
+        #expect(model.furthestStep == .choices)
+    }
+
+    @Test("jumping back keeps the furthest step reached, so the dots after it stay reachable")
+    func whenJumpingBack_thenFurthestStays() {
+        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
+        model.goToNextStep()
+        model.goToNextStep()
+
+        model.jump(to: .keep)
+
+        #expect(model.furthestStep == .sync)
+        model.jump(to: .sync)
+        #expect(model.step == .sync)
+    }
+
+    @Test("a swipe left goes on, a swipe right goes back, and both stop at the ends")
+    func whenSwiped_thenTheStepMovesAndClamps() {
+        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
+
+        model.swipe(.previous)
+        #expect(model.step == .keep)
+        model.swipe(.next)
+        model.swipe(.next)
+        model.swipe(.next)
+        #expect(model.step == .sync)
+        model.swipe(.previous)
+        #expect(model.step == .choices)
+    }
+
+    @Test("a swipe on to step two still switches link previews on where nothing is stored")
+    func whenSwipedToStepTwo_thenLinkPreviewsFollowTheSameRule() {
+        let defaults = ThrowawayDefaults.make()
+        let model = WelcomeModel(defaults: defaults)
+
+        model.swipe(.next)
+
+        #expect(defaults.value(for: Setting.linkPreviews))
+    }
+
+    @Test("a screen reader's adjust moves within the reached steps and says which step it is on")
+    func whenAdjusted_thenTheValueNamesTheStep() {
+        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
+        model.goToNextStep()
+        model.jump(to: .keep)
+
+        model.adjust(.increment)
+        #expect(model.step == .choices)
+        model.adjust(.increment)
+        #expect(model.step == .choices, "step three is not reached yet")
+        #expect(model.stepValue == "Step 2 of 3")
+        model.adjust(.decrement)
+        model.adjust(.decrement)
+        #expect(model.step == .keep)
+        #expect(model.stepValue == "Step 1 of 3")
+    }
+
     @Test("the welcome's markers are registered per device and start off")
     func whenRegistered_thenMarkersStartOff() {
         for key in [Setting.welcomeShown, Setting.autoFillTipShown] {

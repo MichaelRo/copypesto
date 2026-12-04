@@ -98,11 +98,13 @@ struct CardConcealmentTests {
         #expect(!CardConcealment(screenShareBlur: false, sensitiveBlur: false).allowsDecode)
     }
 
-    @Test("a picture waits behind the cover for its verdict only while the content filter looks at pictures")
+    @Test("a picture whose text is not read waits behind the cover only while the content filter looks at pictures")
     func whenPictureIsPending_thenItWaitsOnlyWhileFiltering() {
-        #expect(CardConcealment.waitsForVerdict(type: .image, analysisPending: true, nsfwMode: .blur))
-        #expect(CardConcealment.waitsForVerdict(type: .image, analysisPending: true, nsfwMode: .hide))
-        #expect(!CardConcealment.waitsForVerdict(type: .image, analysisPending: true, nsfwMode: .show))
+        for (mode, waits) in [(NSFWMode.blur, true), (.hide, true), (.show, false)] {
+            #expect(CardConcealment.waitsForVerdict(
+                type: .image, analysisPending: true, nsfwMode: mode, readsPictureText: false
+            ) == waits)
+        }
     }
 
     @Test("a large text waits for its verdict in every mode, and a judged clip never waits")

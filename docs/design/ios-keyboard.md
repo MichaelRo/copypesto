@@ -81,7 +81,7 @@ When the user enables **Allow Full Access** in iOS Settings (requiring `Requests
 
 **Pasteboard behavior (`UIPasteboard.general`) even with Full Access:**
 - On iOS 16+, reading `UIPasteboard.general` programmatically triggers the system **"PestoKeyboard would like to paste from..."** permission dialog unless the user manually sets **Settings > Apps > Pesto > Paste from Other Apps** to **Allow** or interacts with a `UIPasteControl`.
-- **Design rule:** `PestoKeyboard` **must not** call `UIPasteboard.general` on its own. It reads only `QuickInsertFile.current` (`quick-insert.pestoquick`) plus its built-in dynamic starters, and never triggers unexpected paste permission prompts while switching keyboards. (If live-clipboard insertion were ever desired later, it would require a dedicated `UIPasteControl` button, not automatic reads.)
+- **Design rule (ADR 0104):** only `KeyboardClipboardCapture` touches the pasteboard. It reads the change count and the types, which never prompt, and reads a copy's contents only after a tap on Apple's paste control (`UIPasteControl`, icon only, with Pesto's "Save" caption beside it; VoiceOver reads "Save to Pesto"; no prompt) or, with *Save copies* set to Automatically, at once; under Ask that read prompts, and a declined read falls back to the button. Switching keyboards never prompts. What it saved shows among its recent clips from `keyboard-additions.pestoquick`, sealed under a key derived from the quick-insert key, until Pesto has drained it.
 
 ---
 
@@ -248,7 +248,7 @@ Model the view state cleanly in a testable pure struct (similar to `QuickInsertM
 5. Update `SettingsView.swift` copy (and `ADR 0046` amendment ADR).
 
 ## 8. The keyboard after ADR 0066 (2026-11-25)
-Sections 5.1–5.3 describe the first version; ADRs 0062, 0063 and 0066 supersede them where they differ.
+Sections 5.1–5.3 describe the first version; ADRs 0062, 0063 and 0066 supersede them where they differ, and ADR 0105 removes the word search and Return's Insert: selected text offers *Save Selection*, and All is newest first.
 - **Shelf:** the library's chips with a round search key beside them; a gear chip at the end of the row (no word,
   ADR 0074) opens settings inside the keyboard (`KeyboardSettingsPanel`: back to Clips, Keyboard Settings, an Open
   Pesto button; the size, with the person's own cards previewed at it in as many rows as the keyboard will show,

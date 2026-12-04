@@ -7,15 +7,37 @@ import SwiftUI
 struct CoveredCardFace: View {
     let item: ClipboardItem
     let isSecret: Bool
+    /// The person's own title, the kicker above the lock, the mask or the eye: a name is not the secret (ADR 0094).
+    /// Nil under the screen-share cover and Hide Clip Contents, which set `hidesTitle` so the foot line names none.
+    var title: String?
+    var hidesTitle = false
     @Environment(MobileAppState.self) private var appState
 
     var body: some View {
         if waitsAsAPicture {
-            PictureCardFace(image: nil, fit: .fill) { ItemFootLineView(item: item, onPicture: true) }
+            PictureCardFace(image: nil, fit: .fill, title: title) {
+                ItemFootLineView(
+                    item: item, onPicture: true, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
+                    covered: !isSecret
+                )
+            }
         } else {
             VStack(alignment: .leading, spacing: CardMetrics.footGap) {
-                if isSecret { secretBody } else { coveredBody }
-                ItemFootLineView(item: item, trailingMark: isSecret ? item.sensitivity?.badgeLabel : nil)
+                VStack(alignment: .leading, spacing: CardMetrics.titleGap) {
+                    if let title {
+                        Text(title)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.primary.opacity(0.95))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    if isSecret { secretBody } else { coveredBody }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                ItemFootLineView(
+                    item: item, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
+                    trailingMark: isSecret ? item.sensitivity?.badgeLabel : nil, covered: !isSecret
+                )
             }
             .padding(CardMetrics.inset)
         }
@@ -31,9 +53,16 @@ struct CoveredCardFace: View {
     private var secretBody: some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
-            Text(item.gridPreview)
-                .font(.callout.monospaced())
-                .lineLimit(3)
+            VStack(alignment: .leading, spacing: 2) {
+                if item.type == .image {
+                    Label("Picture", systemImage: "photo")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                Text(item.gridPreview)
+                    .font(.callout.monospaced())
+                    .lineLimit(3)
+            }
             Spacer(minLength: 4)
             if appState.secretReveal.canAuthenticate {
                 Button("Show", systemImage: "eye") { show() }

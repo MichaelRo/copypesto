@@ -16,6 +16,28 @@ extension AppState {
         Task { await applySecretChoice(.treatAsSecret, to: id) }
     }
 
+    /// Treat as Secret on a selection: one save and one Undo step for all of it.
+    func treatAsSecret(ids: [UUID]) {
+        guard ids.count > 1 else {
+            if let id = ids.first { treatAsSecret(id) }
+            return
+        }
+        Task {
+            guard let service = storageService, !isHistoryLockedNow() else { return }
+            let mark = service.undoHistory.recordedCount
+            let before = shownContentHashes(of: ids.flatMap(clipsHoldingTheTextOf))
+            do {
+                guard try await service.treatAsSecret(ids: ids) > 0 else { return }
+            } catch {
+                Self.secretChoiceLogger.error("A secret choice failed: \(error.localizedDescription, privacy: .public)")
+                showUserMessage(String(localized: "Couldn\u{2019}t change the clips"))
+                return
+            }
+            offerUndo(since: mark)
+            await redrawWhenTextArrives(changedFrom: before)
+        }
+    }
+
     func showAsNotSecret(_ id: UUID) {
         Task {
             if let service = storageService, await (try? service.notASecretRefusal(id: id)) == .stillSecret {

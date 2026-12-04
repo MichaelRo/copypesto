@@ -56,10 +56,10 @@ struct MarkTab: View {
     }
 }
 
-/// The six figures a mark takes under Differentiate Without Color, each filling a square.
+/// The ten figures a mark takes under Differentiate Without Color, each filling a square (ADR 0095).
 struct MarkFigure: Shape {
     enum Kind: String {
-        case circle, triangle, square, diamond, hexagon, star
+        case circle, triangle, square, diamond, hexagon, star, heart, drop, cross, crescent
     }
 
     let kind: Kind
@@ -89,6 +89,36 @@ struct MarkFigure: Shape {
                 return point(0.5 + radius * cos(angle), 0.53 + radius * sin(angle))
             }
             return polygon(points)
+        case .heart:
+            var path = Path()
+            path.move(to: point(0.5, 0.94))
+            path.addCurve(to: point(0.04, 0.34), control1: point(0.3, 0.8), control2: point(0.04, 0.58))
+            path.addCurve(to: point(0.5, 0.24), control1: point(0.04, 0.1), control2: point(0.4, 0.04))
+            path.addCurve(to: point(0.96, 0.34), control1: point(0.6, 0.04), control2: point(0.96, 0.1))
+            path.addCurve(to: point(0.5, 0.94), control1: point(0.96, 0.58), control2: point(0.7, 0.8))
+            path.closeSubpath()
+            return path
+        case .drop:
+            var path = Path()
+            path.move(to: point(0.5, 0.02))
+            path.addCurve(to: point(0.86, 0.62), control1: point(0.62, 0.3), control2: point(0.86, 0.42))
+            path.addCurve(to: point(0.5, 0.98), control1: point(0.86, 0.82), control2: point(0.7, 0.98))
+            path.addCurve(to: point(0.14, 0.62), control1: point(0.3, 0.98), control2: point(0.14, 0.82))
+            path.addCurve(to: point(0.5, 0.02), control1: point(0.14, 0.42), control2: point(0.38, 0.3))
+            path.closeSubpath()
+            return path
+        case .cross:
+            return polygon([
+                point(0.35, 0.04), point(0.65, 0.04), point(0.65, 0.35), point(0.96, 0.35), point(0.96, 0.65),
+                point(0.65, 0.65), point(0.65, 0.96), point(0.35, 0.96), point(0.35, 0.65), point(0.04, 0.65),
+                point(0.04, 0.35), point(0.35, 0.35)
+            ])
+        case .crescent:
+            let disc = Path(ellipseIn: rect.insetBy(dx: rect.width * 0.04, dy: rect.height * 0.04))
+            let bite = Path(ellipseIn: CGRect(
+                x: rect.minX + rect.width * 0.34, y: rect.minY, width: rect.width * 0.82, height: rect.height * 0.82
+            ))
+            return disc.subtracting(bite)
         }
     }
 

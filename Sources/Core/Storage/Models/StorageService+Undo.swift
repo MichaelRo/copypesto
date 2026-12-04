@@ -85,7 +85,24 @@ extension StorageService {
             return try applyReplacements(replacements, undoing: undoing, kind: .text) ? entry : nil
         case .sensitivityMarked, .secretChosen:
             return try applyChoice(entry, undoing: undoing) ? entry : nil
+        case let .group(entries):
+            return try applyGroup(entries, undoing: undoing)
         }
+    }
+
+    /// The members of one action, taken back in reverse order and done again in order.
+    private func applyGroup(_ entries: [UndoEntry], undoing: Bool) throws -> UndoEntry? {
+        var applied = false
+        var kept: [UndoEntry] = []
+        for member in undoing ? entries.reversed() : entries {
+            if let result = try apply(member, undoing: undoing) {
+                applied = true
+                kept.append(result)
+            } else {
+                kept.append(member)
+            }
+        }
+        return applied ? UndoEntry(.group(undoing ? kept.reversed() : kept)) : nil
     }
 
     /// A sensitivity choice goes back with what it taught (ADR 0090): undo forgets the rule, redo teaches it again.
@@ -93,7 +110,8 @@ extension StorageService {
         let change: LearnedRuleChange
         switch entry.kind {
         case let .sensitivityMarked(edits, taught):
-            guard try applyEdits(edits, undoing: undoing) else { return false }
+            // A rule taught on a clip that was already covered has no edit: undoing still forgets the rule (ADR 0093).
+            guard try applyEdits(edits, undoing: undoing) || (edits.isEmpty && !taught.isEmpty) else { return false }
             change = taught
         case let .secretChosen(replacements, taught, _):
             guard try applyReplacements(replacements, undoing: undoing, kind: .text) else { return false }
@@ -336,7 +354,7 @@ extension StorageService {
     }
 
     private func writeMetadata(_ state: ClipFieldState, fields: Set<ClipField>, to item: ClipboardItem) {
-        guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order, .mark]) else { return }
+        guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order, .mark, .sensitive]) else { return }
         item.updateMetadata { metadata in
             if fields.contains(.title) { metadata.customTitle = state.customTitle }
             if fields.contains(.note) { metadata.userNote = state.userNote }
@@ -344,6 +362,7 @@ extension StorageService {
             if fields.contains(.icon) { metadata.customSymbolName = state.customSymbolName }
             if fields.contains(.order) { metadata.collectionOrder = state.collectionOrder }
             if fields.contains(.mark) { metadata.mark = state.mark }
+            if fields.contains(.sensitive) { metadata.alwaysCovered = state.alwaysCovered ? true : nil }
         }
     }
 

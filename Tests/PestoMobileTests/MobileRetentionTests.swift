@@ -9,6 +9,41 @@ import Testing
 struct MobileRetentionTests {
     private let policy = RetentionPolicy.chosen(days: 30, maxItems: 5000)
 
+    @Test("a timed clip is no longer offered by Shortcuts at its deadline and leaves the store")
+    func whenTheClipDeadlineArrives_thenItCannotBeUsedAndIsRemoved() async throws {
+        let time = TimeBox()
+        let library = try await MobileTestLibrary(clock: { time.now })
+        let added = try await library.add("This clip has a deadline")
+        let item = try #require(library.store.item(for: added.id))
+        library.state.setTimedExpiry(of: item, after: 3600)
+        #expect(item.expiresAt == time.now + 3600)
+        #expect(try library.state.shortcutClips(ids: [item.id]).map(\.id) == [item.id])
+        let next = try await library.service.pruneTimedExpirations(at: time.now)
+        #expect(next == time.now + 3600)
+
+        time.advance(by: 3600)
+        #expect(!library.state.canUseBeforeExpiry(item))
+        #expect(try library.state.shortcutClips(ids: [item.id]).isEmpty)
+        await library.state.waitForTimedExpirations()
+        try await library.refreshed()
+        #expect(library.store.item(for: added.id) == nil)
+    }
+
+    @Test("clearing a deadline leaves the clip available and is recorded for Undo")
+    func whenAnExpiryIsCleared_thenTheClipStaysAvailable() async throws {
+        let time = TimeBox()
+        let library = try await MobileTestLibrary(clock: { time.now })
+        let added = try await library.add("Keep this clip")
+        let item = try #require(library.store.item(for: added.id))
+        library.state.setTimedExpiry(of: item, after: 3600)
+        let before = library.service.undoHistory.recordedCount
+        library.state.setTimedExpiry(of: item, after: nil)
+        #expect(item.expiresAt == nil)
+        #expect(library.service.undoHistory.recordedCount == before + 1)
+        time.advance(by: 7200)
+        #expect(library.state.canUseBeforeExpiry(item))
+    }
+
     @Test("a sweep after the age limit removes unpinned clips and keeps pinned ones")
     func whenSweptAfterTheAgeLimit_thenOnlyPinnedClipsStay() async throws {
         let time = TimeBox()

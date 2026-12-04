@@ -134,7 +134,7 @@ text(
 // A plate under each icon (icon centres at x 170 and 490, y 190).
 inTopLeftSpace {
     for centerX in [CGFloat(170), 490] {
-        let plate = CGRect(x: centerX - 76, y: 190 - 76, width: 152, height: 152)
+        let plate = CGRect(x: centerX - 88, y: 190 - 88, width: 176, height: 176)
         context.saveGState()
         context.setShadow(offset: CGSize(width: 0, height: -4), blur: 14, color: color(0x2B2F2A, alpha: 0.12))
         context.setFillColor(color(0xFFFDF7, alpha: 0.8))

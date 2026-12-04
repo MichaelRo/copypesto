@@ -13,6 +13,9 @@ final class MarkStyleUITests: PestoUITestCase {
         element(AccessibilityID.settingsSidebar("Appearance")).click()
         let tint = settingsWindow.radioButtons["Tint"].firstMatch
         XCTAssertTrue(tint.waitUntilExists(timeout: 5), "Appearance offers the Tint mark style")
+        let markStyle = settingsWindow.staticTexts["Mark style"].firstMatch
+        XCTAssertTrue(markStyle.exists)
+        XCTAssertLessThan(abs(markStyle.frame.midY - tint.frame.midY), 8)
         tint.click()
         capture("settings-mark-style-tint", of: settingsWindow)
         settingsWindow.typeKey("w", modifierFlags: .command)

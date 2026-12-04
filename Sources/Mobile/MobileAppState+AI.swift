@@ -41,7 +41,7 @@ extension MobileAppState {
 
     /// Runs one action on the clip and presents the sheet. A second request replaces the first.
     func runAIAction(_ action: AIAction, on item: ClipboardItem) {
-        guard !isHistoryLockedNow() else { return }
+        guard !isHistoryLockedNow(), canUseBeforeExpiry(item) else { return }
         let offer = aiOffer(for: item)
         guard offer.isEnabled, offer.actions.contains(action) else { return }
         aiTask?.cancel()

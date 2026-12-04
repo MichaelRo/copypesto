@@ -139,7 +139,7 @@ struct CardMenuModelTests {
         #expect(!layout.groups.flatMap(\.self).contains(.delete))
         #expect(layout.groups == [
             [.preview, .copyAs, .aiActions],
-            [.moveToCollection, .mark, .showDetails, .editText, .selectClips],
+            [.moveToCollection, .mark, .showDetails, .editText, .setExpiry, .selectClips],
             [.privacy]
         ])
     }
@@ -154,11 +154,11 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.layout(for: state).topRow == [.copy, .show, .pin, .delete])
     }
 
-    @Test("a text clip on iOS shows an icon row and at most nine rows")
-    func whenTextOniOS_thenAtMostNineRows() {
+    @Test("a text clip on iOS shows an icon row and at most ten rows including expiry")
+    func whenTextOniOS_thenAtMostTenRows() {
         var text = facts(.iOS)
         text.secretChoice = .treatAsSecret
-        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 9)
+        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 10)
     }
 
     @Test("a covered clip offers paste, copy, Show and Delete and nothing that names its content")

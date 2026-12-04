@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-@Suite("The Data pane keeps Backup and Sync as two adjacent cards at the top (ADR 0022)")
+@Suite("History comes first in Data, followed by the Backup and Sync cards")
 struct DataPaneLayoutTests {
     private func source(_ name: String) throws -> String {
         let files = try SourceTree.swiftFiles(in: "Features/Settings", minimum: 10)
@@ -14,15 +14,15 @@ struct DataPaneLayoutTests {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    @Test("the pane opens with the Backup and Sync group, before History and every other section")
-    func whenPaneIsBuilt_thenBackupAndSyncComeFirst() throws {
+    @Test("the pane opens with History immediately above Backup and Sync")
+    func whenPaneIsBuilt_thenHistoryComesFirst() throws {
         let pane = try collapsed(source("SettingsPanes.swift"))
         let start = try #require(pane.range(of: "struct DataPane: View"))
         let form = try #require(pane.range(of: "Form {", range: start.upperBound..<pane.endIndex))
 
         let first = pane[form.upperBound...].trimmingCharacters(in: .whitespaces)
 
-        #expect(first.hasPrefix("BackupSettings()"), "the Data pane no longer opens with BackupSettings()")
+        #expect(first.hasPrefix("GeneralSettings(part: .retention) BackupSettings()"))
     }
 
     @Test("Sync is its own section, directly after the Backup section, with nothing between them")

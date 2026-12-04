@@ -110,7 +110,7 @@ struct AppearanceSettings: View {
                 }
                 .settingsRow("Card size")
 
-                VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
                     HStack(spacing: 4) {
                         Text("Mark style")
                         InfoPopoverButton(
@@ -121,6 +121,7 @@ struct AppearanceSettings: View {
                             """
                         )
                     }
+                    Spacer(minLength: 8)
                     Picker("Mark style", selection: Binding(
                         get: { MarkStyleChoice(stored: markStyleRaw) },
                         set: { markStyleRaw = $0.rawValue }
@@ -130,6 +131,7 @@ struct AppearanceSettings: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .fixedSize()
                     .labelsHidden()
                     .accessibilityLabel("Mark style")
                     .accessibilityIdentifier(AccessibilityID.settingsChoice("markStyle", "picker"))

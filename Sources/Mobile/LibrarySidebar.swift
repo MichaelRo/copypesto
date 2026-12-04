@@ -74,6 +74,7 @@ struct LibrarySidebar: View {
     private func collectionRow(_ board: Pinboard) -> some View {
         Label {
             Text(board.name)
+                .fixedSize(horizontal: false, vertical: true)
         } icon: {
             CollectionIcon(symbol: board.symbolName)
                 .foregroundStyle(Color(hex: board.colorHex) ?? .secondary)

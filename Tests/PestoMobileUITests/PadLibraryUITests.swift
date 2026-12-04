@@ -15,7 +15,7 @@ final class PadLibraryUITests: MobileUITestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         let app = launch(environment: ["PESTO_UITEST_LONG_COLLECTION": "1"])
-        waitForSeededClips(in: app)
+        waitForSeededClips(in: app, atLeast: 1)
         let sidebar = element(MobileAccessibilityID.sidebar, in: app)
         XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
         let fullName = "Quarterly planning and travel arrangements for the whole team"

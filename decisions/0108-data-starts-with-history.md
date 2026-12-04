@@ -10,6 +10,10 @@ History controls apply as soon as Pesto keeps clips. Backup and Sync are optiona
 
 Start the Data form with History, followed by the adjacent Backup and Sync cards from ADR 0022.
 
+## Consequences
+
+History is the first group when someone opens Data. Backup and Sync remain together beneath it.
+
 ## Docs affected
 
 - `docs/guide/settings.md`

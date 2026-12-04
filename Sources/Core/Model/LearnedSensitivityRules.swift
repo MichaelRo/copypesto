@@ -73,6 +73,11 @@ public struct LearnedRuleChange: Sendable, Equatable {
     public var inverted: LearnedRuleChange {
         LearnedRuleChange(added: removed, removed: added)
     }
+
+    /// Several choices made as one, such as Treat as Secret on a selection: one Undo step forgets all of it.
+    public func merging(_ other: LearnedRuleChange) -> LearnedRuleChange {
+        LearnedRuleChange(added: added + other.added, removed: removed + other.removed)
+    }
 }
 
 /// The rules as one immutable value, read once per copy: every question is a set lookup.

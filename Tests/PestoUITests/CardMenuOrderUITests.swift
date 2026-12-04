@@ -69,4 +69,20 @@ final class CardMenuOrderUITests: PestoUITestCase {
         XCTAssertGreaterThanOrEqual(both, 2, "both selected clips carry the mark")
         capture("selection-mark")
     }
+
+    func test_whenSeveralTextsAreSelected_thenPrivacyTreatsThemAllAsSecret() {
+        openShelf()
+        XCTAssertTrue(card(containing: firstClip).waitUntilExists(timeout: 30))
+        let before = cards.count
+        pick([0, 1])
+        let privacy = element(AccessibilityID.privacySelectedMenu)
+        XCTAssertTrue(privacy.waitUntilExists(timeout: 5), "the selection bar offers Privacy (December 3, note 3)")
+        privacy.click()
+        let secret = app.menuItems["Treat as Secret"].firstMatch
+        XCTAssertTrue(secret.waitUntilExists(timeout: 5))
+        secret.click()
+        XCTAssertTrue(card(containing: firstClip).waitForNonExistence(timeout: 5), "the first text is hidden")
+        XCTAssertEqual(cards.count, before, "hidden, not removed")
+        capture("selection-treat-as-secret")
+    }
 }

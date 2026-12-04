@@ -14,6 +14,33 @@ public extension StorageService {
         guard SecretChoice.offered(for: item) != nil, item.blob != nil else { return .notText }
         guard item.sensitivityRaw == nil else { return .unchanged }
         let clips = try [item] + twins(of: item) { SecretChoice.offered(for: $0) == .treatAsSecret }
+        try hideAsSecrets(clips, teachingFrom: [item])
+        return .saved
+    }
+
+    /// Treat as Secret on a selection: every unmasked text or code clip in it, and their twins, hidden and taught in
+    /// one save and one Undo step. A clip already hidden, not a text or gone is left alone. Returns how many of the
+    /// given clips were hidden.
+    @discardableResult
+    func treatAsSecret(ids: [UUID]) throws -> Int {
+        var teachers: [ClipboardItem] = []
+        var clips: [ClipboardItem] = []
+        var taken = Set<UUID>()
+        for id in ids {
+            guard !taken.contains(id), let item = try choosableClip(id: id),
+                  SecretChoice.offered(for: item) == .treatAsSecret, item.blob != nil else { continue }
+            teachers.append(item)
+            let holders = try [item] + twins(of: item) { SecretChoice.offered(for: $0) == .treatAsSecret }
+            for clip in holders where taken.insert(clip.id).inserted {
+                clips.append(clip)
+            }
+        }
+        guard !clips.isEmpty else { return 0 }
+        try hideAsSecrets(clips, teachingFrom: teachers)
+        return Set(ids).intersection(taken).count
+    }
+
+    private func hideAsSecrets(_ clips: [ClipboardItem], teachingFrom teachers: [ClipboardItem]) throws {
         let before = clips.map { ClipSnapshot(item: $0, linkPreviewFile: nil) }
         let mask = SensitiveContentDetector.markedSecret
         do {
@@ -36,12 +63,13 @@ public extension StorageService {
             lastItemStore.clear(ifItemID: clip.id)
             mirrorIfNewest(clip)
         }
-        let change = learnedRules.learns ? LearnedSensitivityJudge.change(
-            hidingTextWithHash: item.contentHash, rules: learnedRules.all(), at: clock(),
-            sourceAppName: item.sourceAppName
-        ) : .none
+        let rules = learnedRules.all()
+        let change = learnedRules.learns ? teachers.reduce(LearnedRuleChange.none) { taught, item in
+            taught.merging(LearnedSensitivityJudge.change(
+                hidingTextWithHash: item.contentHash, rules: rules, at: clock(), sourceAppName: item.sourceAppName
+            ))
+        } : .none
         recordSecretChoice(of: clips, before: before, change: change, hidden: true)
-        return .saved
     }
 
     /// Shows a clip the scan's heuristics masked (or the person hid), and teaches the heuristics to skip this exact

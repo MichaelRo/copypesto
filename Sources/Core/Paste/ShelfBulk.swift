@@ -2,8 +2,8 @@
 import Foundation
 
 /// Which clips a card's menu action acts on, and what a bulk action does with them. A card that is part of a
-/// selection of several acts for the whole selection; any other card acts alone. Delete, Mark, Pin, Mark as Sensitive
-/// and Move to Collection all ask here, on the Mac shelf and in the iOS selection bar.
+/// selection of several acts for the whole selection; any other card acts alone. Delete, Mark, Pin, Mark as Sensitive,
+/// Treat as Secret and Move to Collection all ask here, on the Mac shelf and in the iOS selection bar.
 public enum ShelfBulk {
     public static func targets(selection: [UUID], requestedFor card: UUID) -> [UUID] {
         selection.count > 1 && selection.contains(card) ? selection : [card]
@@ -57,5 +57,28 @@ public enum ShelfBulk {
             targets: eligible.map(\.id), makeSensitive: eligible.contains { !$0.isNSFW },
             skipped: clips.count - eligible.count
         )
+    }
+
+    public struct SecretCandidate: Equatable, Sendable {
+        public var id: UUID
+        public var type: ClipboardType
+        public var sensitivityRaw: String?
+        public var analysisPending: Bool
+
+        public init(id: UUID, type: ClipboardType, sensitivityRaw: String?, analysisPending: Bool) {
+            self.id = id
+            self.type = type
+            self.sensitivityRaw = sensitivityRaw
+            self.analysisPending = analysisPending
+        }
+    }
+
+    /// Treat as Secret on a selection hides its unmasked texts. Not a Secret is never offered for several clips: it
+    /// asks for Touch ID and relaxes the scan for one exact text at a time (ADR 0090).
+    public static func treatAsSecretTargets(_ clips: [SecretCandidate]) -> [UUID] {
+        clips.filter {
+            SecretChoice.offered(type: $0.type, sensitivityRaw: $0.sensitivityRaw, analysisPending: $0.analysisPending)
+                == .treatAsSecret
+        }.map(\.id)
     }
 }

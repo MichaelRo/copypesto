@@ -128,7 +128,7 @@ enum AccessibilityID {
     static let pinSelectedButton = "action-pin-selected"
     static let moveSelectedMenu = "action-move-selected"
     static let markSelectedMenu = "action-mark-selected"
-    static let sensitiveSelectedButton = "action-sensitive-selected"
+    static let privacySelectedMenu = "action-privacy-selected"
     static let deleteConfirmButton = "delete-confirm"
     static let stackCancelButton = "stack-cancel"
     static let stackAdvanceKeyMenu = "stack-advance-key"

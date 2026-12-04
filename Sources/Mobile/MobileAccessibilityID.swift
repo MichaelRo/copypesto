@@ -97,7 +97,7 @@ enum MobileAccessibilityID {
     static let privacyMenu = "card-privacy-menu"
     static let newCollectionMenuItem = "menu-new-collection"
     static let markSelectedMenu = "selection-mark-menu"
-    static let sensitiveSelectedButton = "selection-sensitive"
+    static let privacySelectedMenu = "selection-privacy"
     static let newCollectionChip = "chip-new-collection"
     static let aiSheet = "ai-sheet"
     static let aiWorking = "ai-working"

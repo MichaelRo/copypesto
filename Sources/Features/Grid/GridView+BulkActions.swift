@@ -90,6 +90,20 @@ extension GridView {
         sensitivityPlan(targets(ofCard: id))
     }
 
+    func treatAsSecretTargets(_ ids: [UUID]) -> [UUID] {
+        ShelfBulk.treatAsSecretTargets(clips(ids).map {
+            ShelfBulk.SecretCandidate(
+                id: $0.id, type: $0.type, sensitivityRaw: $0.sensitivityRaw, analysisPending: $0.analysisPending
+            )
+        })
+    }
+
+    /// Treat as Secret from a card's Privacy menu or the selection bar: the selection when the card is part of one.
+    func treatAsSecret(_ ids: [UUID]) {
+        guard !appState.isHistoryLockedNow() else { return }
+        appState.treatAsSecret(ids: treatAsSecretTargets(ids))
+    }
+
     /// Mark as Sensitive or Not Sensitive on clips; the ones that cannot be marked are left alone, and the person is
     /// told how many (a hidden secret changes with Show and Not a Secret, where Touch ID is asked).
     func markSensitive(_ ids: [UUID]) {

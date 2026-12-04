@@ -41,9 +41,9 @@ A text clip shows its paragraphs, with a slim dotted gap for a blank line. A car
   Edit Text, Show Details, a paste shortcut, an expiry), then *Privacy*, and **Delete** last and alone. *Move to
   Collection* ends with **New Collection…**, which names a new collection and puts the clip in it in one step (⌘Z takes
   both back). You can also drop a clip on the **+** in the collection bar. A smart collection never takes a clip by hand.
-  With several clips selected, *Mark*, *Mark as Sensitive*, *Pin* and *Move to Collection* in the menu and in the bar
-  act on all of them; a hidden secret is left out of Mark as Sensitive, because it changes one clip at a time behind
-  Touch ID, and Pesto says how many it left out.
+  With several clips selected, *Mark*, *Pin*, *Move to Collection* and the *Privacy* actions *Mark as Sensitive* and
+  *Treat as Secret* in the menu and in the bar act on all of them, each as one Undo step. A hidden secret is left out of
+  Mark as Sensitive, and Pesto says how many it left out. *Not a Secret* stays one clip at a time, behind Touch ID.
 - **Show Details…** in a clip's menu, or ⌘I on the focused card, opens the *Clip* window above the shelf: its title (click to rename) and content on the left, and on the right its note, tags, collection, Pinned and when and where it was copied. Each detail is saved as you change it, and ⌘Z on the shelf takes it back.
 - **Edit Text…** in the menu of a text, code, link or color clip opens the same window with its whole text ready to edit. **Save** (⌘Return or ⌘S) keeps the change in the same clip, with its title, note, tags, collection, pin and place; **Cancel** or Esc leaves it as it was, and ⌘Z on the shelf brings the old text back. A formatted copy becomes plain text when you edit it. The new text can be one another clip already has; both clips stay, and copying that text again moves the one you used last. A hidden secret can be edited only while it is shown, a covered card offers nothing, and a clip over 512 KB is not offered.
 - **Make Snippet…** in the Clip window turns a text or code clip into a snippet: the text becomes the snippet editor, where you add questions and fills; **Save** keeps it as the same clip, pinned and in *Snippets*, with its note, tags and collection, and ⌘Z on the shelf takes the whole change back. Esc returns to the text. A snippet already shows *Edit as Snippet…*, and a secret offers neither. A picture or a file shows as large as the window allows.

@@ -13,9 +13,11 @@ struct SelectionActionBar: View {
     let onDelete: () -> Void
     let pinPins: Bool
     let sensitivityPlan: ShelfBulk.SensitivityPlan
+    let canTreatAsSecret: Bool
     let collections: [CollectionRef]
     let onPin: () -> Void
     let onSensitive: () -> Void
+    let onTreatAsSecret: () -> Void
     let onMark: (ClipMark?) -> Void
     let onMove: (UUID?) -> Void
     let onNewCollection: () -> Void
@@ -174,12 +176,27 @@ struct SelectionActionBar: View {
         .menuIndicator(.hidden)
         .help("Mark the selected clips with a color")
         .accessibilityIdentifier(AccessibilityID.markSelectedMenu)
-        if !sensitivityPlan.targets.isEmpty {
-            iconButton(
-                sensitivityPlan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive",
-                icon: sensitivityPlan.makeSensitive ? "eye.slash" : "eye",
-                id: AccessibilityID.sensitiveSelectedButton, action: onSensitive
-            )
+        if !sensitivityPlan.targets.isEmpty || canTreatAsSecret {
+            Menu {
+                if !sensitivityPlan.targets.isEmpty {
+                    Button(action: onSensitive) {
+                        Label(
+                            sensitivityPlan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive",
+                            systemImage: sensitivityPlan.makeSensitive ? "eye.slash" : "eye"
+                        )
+                    }
+                }
+                if canTreatAsSecret {
+                    Button(action: onTreatAsSecret) { Label("Treat as Secret", systemImage: "lock") }
+                }
+            } label: {
+                Label("Privacy", systemImage: "hand.raised").labelStyle(.iconOnly)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.pestoCapsule(.secondary))
+            .menuIndicator(.hidden)
+            .help("Privacy for the selected clips")
+            .accessibilityIdentifier(AccessibilityID.privacySelectedMenu)
         }
     }
 

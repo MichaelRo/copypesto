@@ -139,7 +139,7 @@ struct RetentionStoreIntegrationTests {
         try context.save()
 
         let id = item.id
-        try await StorageRetentionStore(service: StorageService(modelContainer: container))
+        _ = try await StorageRetentionStore(service: StorageService(modelContainer: container))
             .applyRetention(at: .now) { _ in [id] }
 
         let remaining = try ModelContext(container).fetchCount(FetchDescriptor<ClipboardBlob>())

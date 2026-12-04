@@ -136,7 +136,7 @@ Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata
 
 ### Creative Assets (Header and Search)
 
-`make pictures` and `.github/workflows/ios-app-store.yml` also run `make render-app-store-artwork` (`scripts/render-app-store-artwork.mjs`) to generate opaque 24-bit RGB PNGs in `.build/app-store/artwork/`:
+`make pictures` and `.github/workflows/ios-app-store.yml` also run `make render-app-store-artwork` (`scripts/render-app-store-artwork.mjs`) to generate opaque 24-bit RGB PNGs in `.build/app-store/artwork/`, on the release-art ground (`docs/design/release-art.md`):
 
 - `universal.png` (`5244 × 2950`, 16:9, Apple Art Safe Area `x=1921, y=660, w=1402, h=962`)
 - `header.png` (`3840 × 1646`, 21:9, Apple Art Safe Area `x=1097, y=493, w=1646, h=661`)

@@ -17,11 +17,6 @@ export const ARTWORK_SPECS = [
     width: 5244,
     height: 2950,
     safeArea: { x: 1921, y: 660, width: 1402, height: 962 },
-    stackCenterPct: { x: 50, y: 38.7 },
-    echoes: [
-      { x: -180, y: 2040, width: 620, height: 645, rotateDeg: -11, opacity: 0.22 },
-      { x: 4780, y: 180, width: 620, height: 645, rotateDeg: 9, opacity: 0.22 },
-    ],
     cards: [
       { kind: "code", cx: 2406, cy: 922, width: 384, height: 300, rotateDeg: -2.5, zIndex: 1 },
       { kind: "secret", cx: 2838, cy: 926, width: 384, height: 300, rotateDeg: 2.0, zIndex: 2 },
@@ -37,11 +32,6 @@ export const ARTWORK_SPECS = [
     width: 3840,
     height: 1646,
     safeArea: { x: 1097, y: 493, width: 1646, height: 661 },
-    stackCenterPct: { x: 50, y: 50 },
-    echoes: [
-      { x: -140, y: 620, width: 460, height: 478, rotateDeg: -9, opacity: 0.18 },
-      { x: 3520, y: 540, width: 460, height: 478, rotateDeg: 8, opacity: 0.18 },
-    ],
     cards: [
       { kind: "swatch", cx: 1464, cy: 778, width: 284, height: 356, rotateDeg: -2.5, zIndex: 1 },
       { kind: "secret", cx: 1768, cy: 766, width: 284, height: 356, rotateDeg: 1.5, zIndex: 2 },
@@ -57,8 +47,6 @@ export const ARTWORK_SPECS = [
     width: 3840,
     height: 2560,
     safeArea: { x: 836, y: 765, width: 2168, height: 1030 },
-    stackCenterPct: { x: 50, y: 50 },
-    echoes: [],
     cards: [
       { kind: "swatch", cx: 1311, cy: 1208, width: 376, height: 520, rotateDeg: -2.5, zIndex: 1 },
       { kind: "secret", cx: 1717, cy: 1192, width: 376, height: 520, rotateDeg: 1.5, zIndex: 2 },
@@ -196,18 +184,38 @@ function buildCardHtml(card) {
   </div>`;
 }
 
+// The release-art ground (docs/design/release-art.md): garlic cream, a basil round low on the left and a gold round high
+// on the right, both partly off the edge, and two pale basil leaves in each lower corner. Sizes follow the social card
+// (1200 wide) scaled to the canvas width, so every picture Pesto ships outside the app sits on the same ground.
+function leaf(x, y, angle, length, width, alpha, vein) {
+  const c = length / 2;
+  return `<g transform="translate(${x} ${y}) rotate(${angle})"><path d="M0 0C ${c * 0.5} ${-width} ${c * 1.6} ${-width} ${length} 0C ${c * 1.6} ${width} ${c * 0.5} ${width} 0 0Z" fill="#2F7A49" fill-opacity="${alpha}"/><path d="M${length * 0.08} 0L${length * 0.86} 0" stroke="#FAF7EE" stroke-opacity="0.7" stroke-width="${vein}" stroke-linecap="round"/></g>`;
+}
+
+export function releaseArtGround(width, height) {
+  const u = width / 1200;
+  const n = (v) => Number(v.toFixed(1));
+  const leaves = [
+    leaf(n(-14 * u), n(height - 12 * u), -38, n(150 * u), n(34 * u), 0.28, n(2 * u)),
+    leaf(n(18 * u), n(height + 10 * u), -64, n(118 * u), n(27 * u), 0.2, n(2 * u)),
+    leaf(n(width + 14 * u), n(height - 8 * u), -142, n(150 * u), n(34 * u), 0.28, n(2 * u)),
+    leaf(n(width - 18 * u), n(height + 12 * u), -116, n(118 * u), n(27 * u), 0.2, n(2 * u)),
+  ].join("");
+  return `<svg class="ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+<defs><linearGradient id="cream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAF7EE"/><stop offset="1" stop-color="#F6EFD9"/></linearGradient></defs>
+<rect width="${width}" height="${height}" fill="url(#cream)"/>
+<circle cx="${n(70 * u)}" cy="${n(height - 30 * u)}" r="${n(300 * u)}" fill="#2F7A49" fill-opacity="0.055"/>
+<circle cx="${n(width - 50 * u)}" cy="${n(40 * u)}" r="${n(250 * u)}" fill="#C9A227" fill-opacity="0.1"/>
+${leaves}
+</svg>`;
+}
+
 export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
-  const { width, height, safeArea, stackCenterPct, echoes, cards, pill, pin } = spec;
+  const { width, height, safeArea, cards, pill, pin } = spec;
   const inner = insetRect(safeArea, 0.1);
   const pinLeft = pin.cx - pin.size / 2;
   const pinTop = pin.cy - pin.size / 2;
   const pinRim = Math.max(2, Number((pin.size * 0.045).toFixed(2)));
-  const echoesHtml = echoes
-    .map(
-      (e) =>
-        `<div class="echo" style="left:${e.x}px;top:${e.y}px;width:${e.width}px;height:${e.height}px;opacity:${e.opacity};transform:rotate(${e.rotateDeg}deg);"></div>`
-    )
-    .join("\n    ");
   const guidesHtml = debugGuides
     ? `
     <div class="guide-overlay" data-debug-guides="true">
@@ -219,10 +227,6 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
       </div>
     </div>`
     : "";
-  const noiseSvg = encodeURIComponent(
-    `<svg viewBox='0 0 180 180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`
-  );
-
   return `<!doctype html>
 <html>
 <head>
@@ -242,32 +246,9 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
     width: ${width}px;
     height: ${height}px;
     overflow: hidden;
-    background-color: #FAF7EE;
-    background-image:
-      radial-gradient(42% 46% at ${stackCenterPct.x}% ${stackCenterPct.y}%, rgb(255 253 247 / 0.72) 0%, transparent 72%),
-      radial-gradient(58% 68% at 18% 96%, rgb(82 157 110 / 0.24) 0%, transparent 68%),
-      radial-gradient(42% 52% at 86% 10%, rgb(201 162 39 / 0.13) 0%, transparent 68%),
-      radial-gradient(36% 42% at 10% 18%, rgb(82 157 110 / 0.08) 0%, transparent 70%),
-      linear-gradient(180deg, #FAF7EE 0%, #F6EFD9 62%, #EFE4C6 100%);
+    background: #FAF7EE;
   }
-  .canvas::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: url("data:image/svg+xml,${noiseSvg}");
-    background-size: 180px 180px;
-    opacity: 0.022;
-    mix-blend-mode: multiply;
-    pointer-events: none;
-  }
-  .echo {
-    position: absolute;
-    border-radius: 38px;
-    background: #FDFCF8;
-    border: 2px solid rgb(43 47 42 / 0.06);
-    filter: blur(3px);
-    pointer-events: none;
-  }
+  .ground { position: absolute; inset: 0; }
   .card {
     position: absolute;
     container-type: inline-size;
@@ -473,7 +454,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
 </head>
 <body>
   <div class="canvas">
-    ${echoesHtml}
+    ${releaseArtGround(width, height)}
     ${cards.map(buildCardHtml).join("\n    ")}
     <div class="search-pill" style="left:${pill.cx - pill.width / 2}px;top:${pill.cy - pill.height / 2}px;width:${pill.width}px;height:${pill.height}px;z-index:${pill.zIndex};">
       <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">

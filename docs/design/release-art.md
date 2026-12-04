@@ -1,8 +1,8 @@
 # Release art
 
 Every picture Pesto ships outside the app shares one ground. In this repository that is the installer window
-(`scripts/make-dmg-background.swift`), the App Store frames (`scripts/frame-app-store-screenshots.mjs`) and the
-announcement's QR code (`CompanionQRCode`, ADR 0106). On the website (`copypesto-website`) it is the App Store QR code
+(`scripts/make-dmg-background.swift`), the App Store frames (`scripts/frame-app-store-screenshots.mjs`), the App Store
+Connect Creative Assets (`scripts/render-app-store-artwork.mjs`) and the announcement's QR code (`CompanionQRCode`, ADR 0106). On the website (`copypesto-website`) it is the App Store QR code
 (`src/components/AppStoreQR.astro`) and the social card (`scripts/make-og.mjs`). Change the recipe here and in each of
 them together.
 

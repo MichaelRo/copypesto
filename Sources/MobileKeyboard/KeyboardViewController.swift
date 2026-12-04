@@ -23,6 +23,8 @@ final class KeyboardViewController: UIInputViewController {
     private var savedSelection: String?
     private var setKey: SymmetricKey?
     private var noticeTask: Task<Void, Never>?
+    /// The last write of the additions file; each write waits for the one before, so an older list never lands last.
+    private var additionsWrite: Task<Void, Never>?
     private var isAppearing = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
@@ -316,7 +318,9 @@ final class KeyboardViewController: UIInputViewController {
         showSet()
         applyMenu()
         let snapshot = additions
-        Task.detached(priority: .utility) {
+        let previous = additionsWrite
+        additionsWrite = Task.detached(priority: .utility) {
+            await previous?.value
             do {
                 try KeyboardAdditionsFile.current?.write(snapshot, setKey: setKey)
             } catch {

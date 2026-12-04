@@ -36,6 +36,16 @@ struct CompanionQRCodeTests {
         #expect(try read(shrunk(drawn, to: 188)) == [link])
     }
 
+    @Test("the popover's every redraw reuses one drawing per link and size, never a new Core Image context")
+    func whenTheCodeIsAskedAgain_thenTheSameDrawingIsReturned() throws {
+        let first = try #require(CompanionQRCode.image(for: CompanionApps.iPhoneAppStore, side: 188))
+        let again = try #require(CompanionQRCode.image(for: CompanionApps.iPhoneAppStore, side: 188))
+        let larger = try #require(CompanionQRCode.image(for: CompanionApps.iPhoneAppStore, side: 200))
+        let other = try #require(CompanionQRCode.image(for: CompanionApps.macDownload, side: 188))
+        #expect(first === again)
+        #expect(first !== larger && first !== other)
+    }
+
     @Test("the matrix has the three position squares where a QR code keeps them")
     func whenTheMatrixIsRead_thenItsCornersAreFinderSquares() throws {
         let matrix = try #require(QRMatrix(message: Data(CompanionApps.iPhoneAppStore.absoluteString.utf8)))

@@ -13,8 +13,18 @@ enum CompanionQRCode {
     private static let creamTop = CGColor(srgbRed: 0xFA / 255, green: 0xF7 / 255, blue: 0xEE / 255, alpha: 1)
     private static let creamBottom = CGColor(srgbRed: 0xF6 / 255, green: 0xEF / 255, blue: 0xD9 / 255, alpha: 1)
     private static let pixelsPerPoint: CGFloat = 3
+    /// The popover asks on every SwiftUI pass, and a drawing costs a Core Image context; there is one link today.
+    private static var drawn: [String: NSImage] = [:]
 
     static func image(for url: URL, side: CGFloat) -> NSImage? {
+        let key = "\(side) \(url.absoluteString)"
+        if let image = drawn[key] { return image }
+        let image = draw(url, side: side)
+        if let image, drawn.count < 4 { drawn[key] = image }
+        return image
+    }
+
+    private static func draw(_ url: URL, side: CGFloat) -> NSImage? {
         guard side > 0, let matrix = QRMatrix(message: Data(url.absoluteString.utf8)) else { return nil }
         let pixels = Int((side * pixelsPerPoint).rounded())
         guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(

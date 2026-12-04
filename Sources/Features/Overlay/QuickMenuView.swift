@@ -83,14 +83,17 @@ struct QuickMenuView: View {
     }
 
     private var cardHStack: some View {
-        LazyHStack(spacing: QuickMenuMetrics.spacing) {
+        let mayFetchPreview: @MainActor @Sendable () -> Bool = { [weak appState] in
+            appState?.isHistoryLockedNow() == false
+        }
+        return LazyHStack(spacing: QuickMenuMetrics.spacing) {
             ForEach(displayItems) { item in
                 ClipboardCard(
                     item: item,
                     isFocused: false,
                     isPrivacyBlurred: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy),
                     previewsAllowed: !appState.isHistoryLocked,
-                    mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false }
+                    mayFetchPreview: mayFetchPreview
                 )
             }
         }

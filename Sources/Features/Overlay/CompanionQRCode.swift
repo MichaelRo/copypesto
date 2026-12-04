@@ -115,8 +115,8 @@ enum CompanionQRCode {
         context.strokePath()
     }
 
-    /// The installer window's basil leaf, a sprig of two under the code in the quiet zone, faint enough that a camera reads
-    /// it as ground.
+    /// The installer window's basil leaf, a sprig of two under the code in the quiet zone, faint enough that a camera
+    /// reads it as ground.
     private static func drawLeaf(at point: CGPoint, angle: CGFloat, length: CGFloat, in context: CGContext) {
         let width = length * 0.28
         let leaf = CGMutablePath()

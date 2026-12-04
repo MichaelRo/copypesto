@@ -21,10 +21,12 @@ private actor MockRetentionStore: RetentionStore {
         return RetentionSnapshot(candidates: candidates, expired: expiredIDs)
     }
 
-    func deleteItems(ids: [UUID]) async throws {
-        if shouldThrow { throw TestError.intentional }
+    func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int {
+        let ids = try await choosing(retentionSnapshot(expiringBefore: now))
+        guard !ids.isEmpty else { return 0 }
         deleteCalls += 1
         deletedIDs.append(contentsOf: ids)
+        return ids.count
     }
 }
 

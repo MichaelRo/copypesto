@@ -12,6 +12,15 @@ struct CardMetaLineTests {
         #expect(lines == ["Xcode \u{00B7} 4m ago", "4m ago"])
     }
 
+    @Test("a name-only source is still offered when the app and age cannot fit together")
+    func whenTheSourceHasOnlyAName_thenTheNameIsACompactChoice() {
+        let lines = CardMetaLine.candidates(
+            .init(source: "Notes", age: "4m ago"),
+            preferSourceWhenCompact: true
+        )
+        #expect(lines == ["Notes \u{00B7} 4m ago", "Notes", "4m ago"])
+    }
+
     @Test("at rest the size is not stated: it joins on the card being looked at")
     func whenAtRest_thenNoSize() {
         let lines = CardMetaLine.candidates(.init(source: "Xcode", age: "4m ago", measure: measure))

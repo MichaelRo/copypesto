@@ -27,6 +27,12 @@ extension StorageService {
         )
     }
 
+    func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) throws -> Int {
+        let ids = try choosing(retentionSnapshot(expiringBefore: now))
+        guard !ids.isEmpty else { return 0 }
+        return try deleteItems(ids: ids, reason: .retention)
+    }
+
     private func clipsWithTimedExpiry() throws -> [ClipboardItem] {
         try modelContext.fetch(FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { !$0.isPinned && $0.expiresAt != nil }

@@ -23,21 +23,21 @@ struct ClipSummary: Equatable {
         _ item: ClipboardItem,
         concealment: CardConcealment,
         coveredForPrivacy: Bool = false,
-        peerDeviceNames: [String: String] = [:]
+        peerDeviceNames: [String: String] = [:], sourceApp: SyncAppCatalog.Entry? = nil
     )
     -> ClipSummary {
         let covered = concealment.isConcealed
         let type = item.type
-        let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames)
+        let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp)
         let source = item.isRemote
-            ? (origin.deviceName ?? String(localized: "Another device"))
-            : (item.knownSourceAppName ?? origin.deviceName)
+            ? String(localized: "Another device")
+            : (origin.appName ?? origin.deviceName)
         if covered {
             let masked = item.sensitivityRaw != nil && !coveredForPrivacy
             let title = masked ? maskedTitle(item) : coveredTitle(for: type, item: item)
             return ClipSummary(
                 title: title, detail: masked ? item.sensitivity?.badgeLabel : nil,
-                source: coveredForPrivacy ? nil : source,
+                source: masked ? source : nil,
                 visual: .symbol(masked ? "lock" : "eye.slash"), isPinned: item.isPinned,
                 isCovered: true
             )

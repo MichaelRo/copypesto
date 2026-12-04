@@ -195,7 +195,8 @@ struct ClipDetailView: View {
         let name = item.collectionID.flatMap { id in collections.first { $0.id == id }?.name }
         let line = ClipFacts.line(
             for: item, collectionName: name, isShown: !concealment.isConcealed,
-            peerDeviceNames: appState.peerDeviceNames
+            peerDeviceNames: appState.peerDeviceNames,
+            sourceApp: appState.sourceApps.entry(for: item.sourceAppLook.bundleID)
         )
         return Text(line)
             .font(.footnote)

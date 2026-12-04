@@ -7189,6 +7189,17 @@
           }
         }
       }
+    },
+    "Synced from %@": {
+      "comment": "Sending device for the latest sync record shown in iPhone and iPad clip details.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced from %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

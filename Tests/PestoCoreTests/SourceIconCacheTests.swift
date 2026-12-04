@@ -30,4 +30,16 @@ struct SourceIconCacheTests {
         let second = try #require(cache.image(forBundleID: "com.apple.finder"))
         #expect(first === second)
     }
+
+    #if DEBUG
+    @Test("a fixture with no cleared artwork keeps the real name and requests no placeholder")
+    func whenFixtureHasNoArtwork_thenTheSourceUsesItsNameOnly() throws {
+        let cache = SourceIconCache()
+        let notes = try #require(MarketingSeed.sourceApps.first { $0.displayName == "Notes" })
+        cache.installFixtureRecords([notes])
+        #expect(cache.displayName(forBundleID: notes.bundleID) == "Notes")
+        #expect(cache.isNameOnlyFixture(forBundleID: notes.bundleID))
+        #expect(!cache.isNameOnlyFixture(forBundleID: "com.apple.finder"))
+    }
+    #endif
 }

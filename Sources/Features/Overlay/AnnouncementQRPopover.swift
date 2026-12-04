@@ -10,12 +10,10 @@ struct AnnouncementQRPopover: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if let image = CompanionQRCode.image(for: url, side: 160) {
+            if let image = CompanionQRCode.image(for: url, side: 188) {
                 Image(nsImage: image)
-                    .interpolation(.none)
-                    .frame(width: 160, height: 160)
-                    .padding(8)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    .frame(width: 188, height: 188)
+                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
                     .accessibilityLabel(Text("QR code for the App Store"))
                     .accessibilityIdentifier(AccessibilityID.announcementQRCode)
             }

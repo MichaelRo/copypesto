@@ -26,7 +26,7 @@ final class AnnouncementSnapshotTests: XCTestCase {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
         .padding(20)
-        .frame(width: 440, height: 400)
+        .frame(width: 440, height: 430)
         .background(scheme == .light ? Color(red: 0.92, green: 0.85, blue: 0.71) : Color(white: 0.13))
         .environment(\.colorScheme, scheme)
         .environment(\.locale, Locale(identifier: "en_US"))
@@ -34,7 +34,7 @@ final class AnnouncementSnapshotTests: XCTestCase {
         controller.view.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
         withSnapshotTesting(record: .missing) {
             assertSnapshot(
-                of: controller, as: .image(size: CGSize(width: 440, height: 400)),
+                of: controller, as: .image(size: CGSize(width: 440, height: 430)),
                 file: file, testName: testName, line: line
             )
         }

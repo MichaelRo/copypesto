@@ -88,7 +88,9 @@ struct QuickMenuView: View {
                 ClipboardCard(
                     item: item,
                     isFocused: false,
-                    isPrivacyBlurred: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
+                    isPrivacyBlurred: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy),
+                    previewsAllowed: !appState.isHistoryLocked,
+                    mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false }
                 )
             }
         }

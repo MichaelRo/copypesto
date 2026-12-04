@@ -122,12 +122,16 @@ extension ClipboardCard {
         }
         fetching.end()
         guard !Task.isCancelled, mayFetchPreview() else { return }
-        if case let .failure(error) = fetchResult, error is CancellationError { return }
-        let saving = PerfSignposts.shelf.begin("metadataSave")
-        derive { $0.linkPreviewFetched = true }
-        saving.end()
-        guard case let .success(result) = fetchResult else { return }
-        await applyFetchedPreview(result, stored: stored, itemID: itemID)
+        switch fetchResult {
+        case let .success(result):
+            await applyFetchedPreview(result, stored: stored, itemID: itemID)
+        case let .failure(error) where !(error is CancellationError):
+            let saving = PerfSignposts.shelf.begin("metadataSave")
+            derive { $0.linkPreviewFetched = true }
+            saving.end()
+        case .failure:
+            break
+        }
     }
 
     private func allowsLinkPreview(for url: URL) -> Bool {
@@ -153,10 +157,13 @@ extension ClipboardCard {
             explicit = await OnDeviceImageScreener().isSensitive(imageData: data)
         }
         guard !Task.isCancelled, mayFetchPreview() else { return }
+        let saving = PerfSignposts.shelf.begin("metadataSave")
         derive(flagsContent: explicit) {
             storeFetched(result, storedImage: stored, itemID: itemID)
+            $0.linkPreviewFetched = true
             if explicit { $0.isNSFW = true }
         }
+        saving.end()
         if let data = result.ogImageData, data != stored || urlOGImage == nil {
             urlOGImage = await PreparedImage.image(from: data, animated: data.isGIF)
             urlOGImageIsAnimated = data.isGIF

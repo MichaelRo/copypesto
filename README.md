@@ -196,6 +196,7 @@ save what you copy while it is open, with Apple’s paste icon (*Save*) or autom
 | | |
 |---|---|
 | [Using Pesto](docs/guide/using-pesto.md) | The shelf, search, collections, pasting, shortcuts |
+| [Pesto on iPhone and iPad](docs/guide/iphone-and-ipad.md) | Adding clips, AutoFill, the keyboard, widgets, sync and backup |
 | [Settings](docs/guide/settings.md) | Every setting, pane by pane |
 | [Privacy and security](docs/guide/privacy-and-security.md) | What is stored, what is encrypted, what is never captured |
 | [Automation](docs/guide/automation.md) | URL scheme, AppleScript, command line, Shortcuts |

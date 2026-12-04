@@ -73,8 +73,8 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* under
 
 ## Locking and privacy
 - **The History Lock.** Turn on *Lock history with Face ID* (or Touch ID, or your passcode) under *Privacy* in Settings.
-  Widgets, AutoFill and the keyboard keep showing their clips while locked unless you turn off *Allow in Widgets and
-  Keyboard while locked*.
+  While it is locked, widgets and the keyboard show no clips unless you turn on *Allow in Widgets and Keyboard while
+  locked*.
 - **Screen sharing.** *Hide clips while the screen is recorded or shared* covers your cards while a recording or share
   runs, and *Hide clip contents now* covers them by hand.
 - **Clear History** in Settings deletes clips that are not pinned and not in a collection, after you

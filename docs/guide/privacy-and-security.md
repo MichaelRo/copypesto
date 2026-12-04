@@ -66,6 +66,20 @@ color and icon of the app each came from), and of
 your first 24 collections (their names, icons and colors, and up to eight such clips each, never their rules) so a
 widget can be set to one, in its app group folder, with a key in your keychain that only Pesto and its widget can read;
 with the history lock on it holds none, and removing the widget removes it.
+
+On iPhone and iPad your history is encrypted the same way, under a key in that device's Keychain that never leaves it.
+Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
+- **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens.
+- **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
+  app each came from. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
+  keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
+- **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
+  captured](#what-is-never-captured)).
+- **A Recent Clips widget** gets your newest and pinned clips that are not secrets, as short previews and small
+  pictures, under a key only Pesto and its widget hold. Clear History empties it.
+
+While the history lock is on, the widgets and the keyboard show no clips unless you turn on *Allow in Widgets and
+Keyboard while locked*.
 The title of a page behind a link is encrypted along with your own titles, notes and tags, and so are the numeric
 vectors used for search by meaning (they describe a clip's topic and can hint at its words).
 

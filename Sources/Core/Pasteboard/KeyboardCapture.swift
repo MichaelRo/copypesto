@@ -12,15 +12,8 @@ public enum KeyboardCapture {
         case save
     }
 
-    /// Universal Clipboard's marker, and the one Xcode's device pasteboard sync adds to a copy it mirrors from a
-    /// connected Mac (which carries no Universal Clipboard marker).
-    public static let anotherDeviceMarkers: Set<String> = [
-        "com.apple.is-remote-clipboard",
-        "com.apple.coredevice.dtpasteboardd.sync"
-    ]
-
     public static func isFromAnotherDevice(types: [String]) -> Bool {
-        types.contains(where: anotherDeviceMarkers.contains)
+        RemoteCopyMarkers.isFromAnotherDevice(types: types)
     }
 
     public static func decide(

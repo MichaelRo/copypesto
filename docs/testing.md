@@ -69,8 +69,8 @@ step also leaves `<step>.txt` (the accessibility tree) next to them.
 ### iPhone simulator timing on GitHub Actions
 
 On December 4, 2026, [six jobs on the standard Xcode runner](https://github.com/MichaelRo/copypesto/actions/runs/47335557625)
-each passed 770 iPhone tests. The existing `xcodebuild test` runs took 1,004, 1,031 and 1,031 seconds after the job
-started. Starting the simulator during `build-for-testing` and using `test-without-building` with simulator
+each passed 770 iPhone tests. The timed verification step took 1,004, 1,031 and 1,031 seconds with the existing
+`xcodebuild test` invocation. Starting the simulator during `build-for-testing` and using `test-without-building` with simulator
 parallelization disabled took 1,388, 1,514 and 1,411 seconds. Boot finished before the build in all three trial runs,
 but the median verification time increased from 17 minutes 11 seconds to 23 minutes 31 seconds. Keep the existing
 invocation. Measure queue time separately. One of the baseline jobs waited about 28 minutes for a runner.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
+import Dispatch
 import Foundation
 import Testing
 @testable import PestoCore
@@ -24,6 +25,7 @@ private final class PeerProcess: @unchecked Sendable {
     let process: Process
     private let stdinHandle: FileHandle
     private let stdoutHandle: FileHandle
+    private let exited = DispatchSemaphore(value: 0)
     private var buffer = Data()
 
     init(
@@ -56,6 +58,7 @@ private final class PeerProcess: @unchecked Sendable {
         process.standardOutput = outPipe
         stdinHandle = inPipe.fileHandleForWriting
         stdoutHandle = outPipe.fileHandleForReading
+        process.terminationHandler = { [exited] _ in exited.signal() }
         try process.run()
     }
 
@@ -81,7 +84,11 @@ private final class PeerProcess: @unchecked Sendable {
     func terminateIfRunning() {
         if process.isRunning {
             _ = try? send(["op": "quit"])
-            process.waitUntilExit()
+            // waitUntilExit can stall on a Swift Testing worker after the child has already exited.
+            if exited.wait(timeout: .now() + .seconds(10)) == .timedOut {
+                if process.isRunning { process.terminate() }
+                Issue.record("Timed out waiting for SyncPeerTool to exit")
+            }
         }
     }
 }

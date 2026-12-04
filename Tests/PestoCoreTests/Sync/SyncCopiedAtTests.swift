@@ -60,6 +60,32 @@ struct SyncCopiedAtTests {
         #expect(records.isEmpty)
     }
 
+    @Test("saving an already synced selection moves it locally while the peer keeps its own order")
+    func whenSavedSelectionMatchesAClipOnBothDevices_thenOnlyTheSavingDeviceReorders() async throws {
+        let world = try SyncWorld(["phone", "mac"])
+        let (phone, mac) = (world.macs[0], world.macs[1])
+        let time = world.time
+        await phone.service.updateClock { time.now }
+        try await world.copy("older", on: phone)
+        try await world.copy("newer", on: phone)
+        try await world.apply(world.publish(from: phone), on: mac)
+        let id = try #require(try world.clip("older", on: phone)).id
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-selection-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let inbox = SharedInbox(root: directory)
+        let key = try InboxKeyStore(secrets: MemorySecrets()).loadOrCreate()
+        try inbox.publish(InboxPublicKey(key.publicKey))
+        world.tick()
+        try inbox.deposit(#require(InboxItem.text("older", at: world.time.now)))
+        let report = await InboxDrain(inbox: inbox, privateKey: key).run(into: phone.service)
+
+        #expect(report.added == 1)
+        #expect(try world.clips(on: phone).max(by: { $0.timestamp < $1.timestamp })?.id == id)
+        #expect(try await world.publish(from: phone).isEmpty)
+        #expect(try world.clips(on: mac).max(by: { $0.timestamp < $1.timestamp })?.blob?.decryptedText() == "newer")
+    }
+
     @Test(
         "two Macs that copied the same text agree on the earlier first copy once the earlier Mac writes a record"
     )

@@ -22,7 +22,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public let expandsOnInsert: Bool
     /// Copied on another device (a Mac, by sync or Universal Clipboard), so the keyboard can say so.
     public let fromAnotherDevice: Bool
-    public let date: Date
+    public private(set) var date: Date
     public let source: String?
     public let sourceIsThisDevice: Bool
     public let thumbnail: Data?
@@ -38,6 +38,10 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
 
     public var hasRecognizedText: Bool {
         recognizedText?.isEmpty == false
+    }
+
+    mutating func advanceDate(to date: Date) {
+        self.date = max(self.date, date)
     }
 
     public init(

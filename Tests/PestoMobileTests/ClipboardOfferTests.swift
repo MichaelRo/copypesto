@@ -83,6 +83,25 @@ extension MobilePasteboardGlobals {
             #expect(library.state.clipboardOfferCount == nil)
         }
 
+        @Test("the library ignores a picture copied by the keyboard and saves an external copy normally")
+        func whenTheKeyboardWritesAPicture_thenOnlyTheExternalCopyIsAccepted() async throws {
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in }
+            board.items = [KeyboardPicturePaste.item(for: png)]
+            #expect(board.hasImages)
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(!library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == nil)
+
+            board.items = [["public.png": png]]
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == board.changeCount)
+        }
+
         @Test("a foreground change is offered even with automatic capture on open enabled")
         func whenTheClipboardChangesWhileActive_thenAutomaticCaptureDoesNotReadIt() async throws {
             let library = try await MobileTestLibrary()

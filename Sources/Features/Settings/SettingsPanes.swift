@@ -82,8 +82,8 @@ struct DataPane: View {
 
     var body: some View {
         Form {
-            BackupSettings()
             GeneralSettings(part: .retention)
+            BackupSettings()
             CaptureSettings(part: .rules)
             FoundOnThisMacSection()
             DataSettings(part: .importExport)

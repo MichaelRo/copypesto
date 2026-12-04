@@ -3,7 +3,9 @@ import UIKit
 
 /// Apple's keyboard follows the text field's own request (`keyboardAppearance`, a dark keyboard in a dark-themed app
 /// while the phone is in Light) and otherwise the system's appearance; Pesto's keys, cards and search page do the same.
-enum KeyboardAppearanceStyle {
+struct KeyboardAppearanceStyle {
+    private var lastSystemStyle: Bool?
+
     static func style(for appearance: UIKeyboardAppearance?) -> UIUserInterfaceStyle {
         switch appearance {
         case .dark: .dark
@@ -12,10 +14,19 @@ enum KeyboardAppearanceStyle {
         }
     }
 
-    /// Whether the keyboard draws dark: the field's request, else the phone's own setting. The phone's setting is read
-    /// from the screen, never from the keyboard's view: after a field that asked for one look, the view's traits still
-    /// carried it when the next field asked for none, and the keyboard stayed light in a dark phone until the field
-    /// was tapped again (December 3, note 5).
+    mutating func resolve(
+        requested: UIKeyboardAppearance?, screen: UIUserInterfaceStyle?, inherited: UIUserInterfaceStyle
+    )
+    -> Bool? {
+        // The view's override can outlast a host field. Keep the last independently observed style across reattachment.
+        if let system = Self.isDark(requested: nil, system: screen)
+            ?? Self.isDark(requested: nil, system: inherited)
+        {
+            lastSystemStyle = system
+        }
+        return Self.isDark(requested: requested, system: nil) ?? lastSystemStyle
+    }
+
     static func isDark(requested appearance: UIKeyboardAppearance?, system: UIUserInterfaceStyle?) -> Bool? {
         let resolved = switch style(for: appearance) {
         case .unspecified: system ?? .unspecified

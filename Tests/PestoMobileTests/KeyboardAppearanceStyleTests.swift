@@ -25,4 +25,13 @@ struct KeyboardAppearanceStyleTests {
         #expect(KeyboardAppearanceStyle.isDark(requested: .dark, system: .light) == true)
         #expect(KeyboardAppearanceStyle.isDark(requested: .light, system: .dark) == false)
     }
+
+    @Test("a light host request during a transition never replaces the last known system appearance")
+    func whenHostChangesWithIncompleteTraits_thenTheLastSystemAppearanceReturns() {
+        var appearance = KeyboardAppearanceStyle()
+        #expect(appearance.resolve(requested: .default, screen: .dark, inherited: .unspecified) == true)
+        #expect(appearance.resolve(requested: .light, screen: nil, inherited: .unspecified) == false)
+        #expect(appearance.resolve(requested: .default, screen: .unspecified, inherited: .unspecified) == true)
+        #expect(appearance.resolve(requested: nil, screen: .unspecified, inherited: .light) == false)
+    }
 }

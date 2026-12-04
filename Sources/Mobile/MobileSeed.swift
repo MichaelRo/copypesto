@@ -127,14 +127,6 @@ enum MobileSeed {
         let selected = ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_OPENING"]
         let opening = selected.flatMap(MarketingSeed.Opening.init(rawValue:)) ?? .web
         do {
-            state.sourceApps.merge(MarketingSeed.sourceApps.map {
-                SyncAppCatalog.Entry(
-                    bundleID: $0.bundleID,
-                    name: $0.displayName,
-                    colorHex: $0.dominantColorHex,
-                    icon: $0.iconData
-                )
-            })
             let count = try await MarketingSeed.install(
                 opening: opening, container: container, service: service, showsHandoff: showsMarketingHandoff
             )

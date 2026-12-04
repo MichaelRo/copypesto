@@ -6,26 +6,24 @@ enum MarketingSourceApp: String, CaseIterable {
     case browser, notes, messages, design, editor, terminal, files, preview
 
     var bundleID: String {
-        source.id
+        record.bundleID
     }
 
     var record: SourceAppRecord {
-        SourceAppRecord(
-            bundleID: bundleID, displayName: source.name, iconData: Data(), dominantColorHex: source.color
-        )
+        switch self {
+        case .browser: Self.record("com.apple.Safari", "Safari", "#367DB2")
+        case .notes: Self.record("com.apple.Notes", "Notes", "#A57832")
+        case .messages: Self.record("com.apple.MobileSMS", "Messages", "#348451")
+        case .design: Self.record("com.apple.ColorSyncUtility", "ColorSync Utility", "#985CB2")
+        case .editor: Self.record("com.apple.dt.Xcode", "Xcode", "#426BB3")
+        case .terminal: Self.record("com.apple.Terminal", "Terminal", "#377F79")
+        case .files: Self.record("com.apple.finder", "Finder", "#6577A2")
+        case .preview: Self.record("com.apple.Preview", "Preview", "#B46943")
+        }
     }
 
-    private var source: (id: String, name: String, color: String) {
-        switch self {
-        case .browser: ("com.apple.Safari", "Safari", "#367DB2")
-        case .notes: ("com.apple.Notes", "Notes", "#A57832")
-        case .messages: ("com.apple.MobileSMS", "Messages", "#348451")
-        case .design: ("com.apple.ColorSyncUtility", "ColorSync Utility", "#985CB2")
-        case .editor: ("com.apple.dt.Xcode", "Xcode", "#426BB3")
-        case .terminal: ("com.apple.Terminal", "Terminal", "#377F79")
-        case .files: ("com.apple.finder", "Finder", "#6577A2")
-        case .preview: ("com.apple.Preview", "Preview", "#B46943")
-        }
+    private static func record(_ id: String, _ name: String, _ color: String) -> SourceAppRecord {
+        SourceAppRecord(bundleID: id, displayName: name, iconData: Data(), dominantColorHex: color)
     }
 }
 

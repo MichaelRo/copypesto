@@ -43,7 +43,7 @@ public enum CardMetaLine {
 
     public static let separator = " \u{00B7} "
 
-    public static func candidates(_ facts: Facts) -> [String] {
+    public static func candidates(_ facts: Facts, preferSourceWhenCompact: Bool = false) -> [String] {
         let footTitle = facts.showsTitleOnFace ? nil : facts.title
         let lead = footTitle ?? facts.source
         let measures = facts.isActive && !facts.showsWholeClip ? facts.measure : []
@@ -52,6 +52,9 @@ public enum CardMetaLine {
             lines += measures.map { join([facts.age, $0]) }
         }
         lines.append(join([lead, facts.age]))
+        if preferSourceWhenCompact, footTitle == nil, let source = facts.source {
+            lines.append(source)
+        }
         lines.append(footTitle ?? facts.age)
         var seen: Set<String> = []
         return lines.filter { seen.insert($0).inserted }

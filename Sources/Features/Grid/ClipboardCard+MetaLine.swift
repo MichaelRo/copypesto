@@ -45,7 +45,12 @@ extension ClipboardCard {
         facts.showsWholeClip = style.wholeClip
         // A picture's dimensions join its line on the focused card (ADR 0080); a color's measure is its own label.
         if style.over != nil, item.type != .image { facts.measure = [] }
-        let texts = CardMetaLine.candidates(facts)
+        #if DEBUG
+        let nameOnlyFixture = SourceIconCache.shared.isNameOnlyFixture(forBundleID: item.sourceBundleID)
+        #else
+        let nameOnlyFixture = false
+        #endif
+        let texts = CardMetaLine.candidates(facts, preferSourceWhenCompact: nameOnlyFixture)
         return VStack(alignment: .leading, spacing: 4) {
             if !item.tags.isEmpty {
                 tagChipsRow(onDark: style.onPicture)

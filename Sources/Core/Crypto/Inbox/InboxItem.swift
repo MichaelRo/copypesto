@@ -7,12 +7,30 @@ public struct InboxItem: Equatable, Sendable {
     public let payload: Data
     public let createdAt: Date
     public let sourceImageURL: URL?
+    public let origin: Origin
 
-    public init(typeIdentifier: String, payload: Data, createdAt: Date, sourceImageURL: URL? = nil) {
+    /// Where an item came from: the share sheet, or a copy the keyboard saw (ADR 0104), which may have come from
+    /// another device.
+    public enum Origin: Equatable, Sendable {
+        case share
+        case clipboard(isRemote: Bool)
+    }
+
+    public init(
+        typeIdentifier: String, payload: Data, createdAt: Date, sourceImageURL: URL? = nil, origin: Origin = .share
+    ) {
         self.typeIdentifier = typeIdentifier
         self.payload = payload
         self.createdAt = createdAt
         self.sourceImageURL = sourceImageURL
+        self.origin = origin
+    }
+
+    public func from(_ origin: Origin) -> InboxItem {
+        InboxItem(
+            typeIdentifier: typeIdentifier, payload: payload, createdAt: createdAt, sourceImageURL: sourceImageURL,
+            origin: origin
+        )
     }
 
     public static func text(_ text: String, at date: Date = .now) -> InboxItem? {
@@ -50,16 +68,23 @@ public struct InboxItem: Equatable, Sendable {
         return self
     }
 
-    /// version, milliseconds since 1970, the type's length and bytes, optional sourceImageURL (v2), then the payload.
+    /// version, milliseconds since 1970, the type's length and bytes, the origin's flags (v3), optional
+    /// sourceImageURL (v2, and v3 when its flag says so), then the payload. A share is written as v1 or v2, as before.
     func plaintext() throws -> Data {
         let type = Data(typeIdentifier.utf8)
         guard type.count <= InboxPolicy.maxTypeIdentifierBytes else { throw InboxError.unsupported }
-        let formatVersion: UInt8 = sourceImageURL == nil ? Self.version1 : Self.version
+        let formatVersion: UInt8 = switch origin {
+        case .clipboard: Self.version3
+        case .share: sourceImageURL == nil ? Self.version1 : Self.version2
+        }
         var out = Data([formatVersion])
         let millis = UInt64(bitPattern: Int64((createdAt.timeIntervalSince1970 * 1000).rounded()))
         out.append(contentsOf: (0..<8).reversed().map { UInt8(truncatingIfNeeded: millis >> (8 * $0)) })
         out.append(contentsOf: [UInt8(type.count >> 8), UInt8(truncatingIfNeeded: type.count)])
         out.append(type)
+        if case let .clipboard(isRemote) = origin {
+            out.append(Flags.clipboard | (isRemote ? Flags.remote : 0) | (sourceImageURL == nil ? 0 : Flags.source))
+        }
         if let sourceImageURL {
             let urlData = Data(sourceImageURL.absoluteString.utf8)
             guard urlData.count <= Int(UInt16.max) else { throw InboxError.unsupported }
@@ -74,7 +99,7 @@ public struct InboxItem: Equatable, Sendable {
         let bytes = Data(data)
         guard bytes.count > 11 else { throw InboxError.damaged }
         let formatVersion = bytes[0]
-        guard formatVersion == version1 || formatVersion == version else { throw InboxError.damaged }
+        guard [version1, version2, version3].contains(formatVersion) else { throw InboxError.damaged }
         let millis = Int64(bitPattern: bytes.readBigEndianUInt64(at: 1))
         let typeLength = Int(bytes.readBigEndianUInt16(at: 9))
         let typeEnd = 11 + typeLength
@@ -86,12 +111,23 @@ public struct InboxItem: Equatable, Sendable {
         }
         var payloadStart = typeEnd
         var sourceImageURL: URL?
-        if formatVersion == version {
-            guard bytes.count >= typeEnd + 2 else { throw InboxError.damaged }
-            let urlLength = Int(bytes.readBigEndianUInt16(at: typeEnd))
-            let urlEnd = typeEnd + 2 + urlLength
+        var origin = Origin.share
+        var hasSource = formatVersion == version2
+        if formatVersion == version3 {
+            guard bytes.count > typeEnd else { throw InboxError.damaged }
+            let flags = bytes[typeEnd]
+            guard flags & ~Flags.known == 0, flags & Flags.clipboard != 0 else { throw InboxError.damaged }
+            origin = .clipboard(isRemote: flags & Flags.remote != 0)
+            hasSource = flags & Flags.source != 0
+            payloadStart = typeEnd + 1
+        }
+        let urlStart = payloadStart
+        if hasSource {
+            guard bytes.count >= urlStart + 2 else { throw InboxError.damaged }
+            let urlLength = Int(bytes.readBigEndianUInt16(at: urlStart))
+            let urlEnd = urlStart + 2 + urlLength
             guard urlLength > 0, bytes.count >= urlEnd,
-                  let urlString = String(data: bytes.subdata(in: (typeEnd + 2)..<urlEnd), encoding: .utf8),
+                  let urlString = String(data: bytes.subdata(in: (urlStart + 2)..<urlEnd), encoding: .utf8),
                   let parsed = URL(string: urlString),
                   Self.isWebURL(parsed) else { throw InboxError.damaged }
             sourceImageURL = parsed
@@ -100,7 +136,7 @@ public struct InboxItem: Equatable, Sendable {
         return InboxItem(
             typeIdentifier: type, payload: bytes.subdata(in: payloadStart..<bytes.count),
             createdAt: Date(timeIntervalSince1970: Double(millis) / 1000),
-            sourceImageURL: sourceImageURL
+            sourceImageURL: sourceImageURL, origin: origin
         )
     }
 
@@ -110,7 +146,15 @@ public struct InboxItem: Equatable, Sendable {
     }
 
     private static let version1: UInt8 = 1
-    private static let version: UInt8 = 2
+    private static let version2: UInt8 = 2
+    private static let version3: UInt8 = 3
+
+    private enum Flags {
+        static let clipboard: UInt8 = 1 << 0
+        static let remote: UInt8 = 1 << 1
+        static let source: UInt8 = 1 << 2
+        static let known: UInt8 = clipboard | remote | source
+    }
 }
 
 private extension Data {

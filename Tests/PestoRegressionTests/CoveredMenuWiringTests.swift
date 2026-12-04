@@ -5,14 +5,24 @@ import Testing
 
 @Suite("The card's context menu reads the covered list")
 struct CoveredMenuWiringTests {
-    @Test("every CardMenuItem is asked for in the menu code, so none can bypass the covered list")
-    func everyItemIsGated() throws {
+    @Test("the menu draws only what CardMenuModel orders, and a covered card's list holds nothing that names content")
+    func coveredMenuIsTheModelsCoveredList() throws {
         let source = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard+ContextMenu.swift"),
             encoding: .utf8
         )
-        for item in CardMenuItem.allCases {
-            #expect(source.contains("offers(.\(item))"), "offers(.\(item)) is not in the menu code")
+        #expect(source.contains("CardMenuModel.layout(for: facts)"), "the menu is not drawn from the model")
+        let allowed: Set<CardMenuEntry> = [.paste, .pastePlain, .copy, .show, .privacy, .delete]
+        for type in ClipboardType.allCases {
+            var facts = CardMenuFacts(platform: .mac, type: type)
+            facts.isCovered = true
+            facts.isConcealed = true
+            facts.reveal = .canShow
+            let drawn = Set(CardMenuModel.layout(for: facts).groups.joined())
+            #expect(drawn.isSubset(of: allowed), "a covered \(type) card offers \(drawn.subtracting(allowed))")
+        }
+        for item in [CardMenuItem.paste, .pastePlain, .copy, .delete] {
+            #expect(CardMenuItem.coveredAllowed.contains(item))
         }
     }
 
@@ -52,7 +62,7 @@ struct CoveredMenuWiringTests {
     @Test("the JSON and Markdown rows are drawn only inside Paste As and Copy As, and never on a concealed card")
     func structuredRowsAreGated() throws {
         let menu = try String(
-            contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard+ContextMenu.swift"),
+            contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard+ContextMenuRows.swift"),
             encoding: .utf8
         )
         let lines = menu.components(separatedBy: "\n")
@@ -61,12 +71,6 @@ struct CoveredMenuWiringTests {
         for use in uses {
             let before = lines[max(0, use - 2)..<use].joined(separator: "\n")
             #expect(before.contains("!concealment.isConcealed"), "line \(use + 1) is not behind the concealment check")
-        }
-        for (name, gate) in [
-            ("copyTransformed", "offers(.copyTransformed)"),
-            ("pasteTransformed", "offers(.pasteTransformed)")
-        ] {
-            #expect(menu.contains(gate), "\(name) menu is not behind \(gate)")
         }
         #expect(!CardMenuItem.coveredAllowed.contains(.copyTransformed))
         #expect(!CardMenuItem.coveredAllowed.contains(.pasteTransformed))
@@ -77,7 +81,7 @@ struct CoveredMenuWiringTests {
         let files = try SourceTree.files(in: "Features", minimum: 100)
         let allowed: Set = [
             "CardActions.swift", "GridView+Card.swift", "GridView+Actions.swift", "StructuredTransformRows.swift",
-            "ClipboardCard+ContextMenu.swift"
+            "ClipboardCard+ContextMenu.swift", "ClipboardCard+ContextMenuRows.swift"
         ]
         for file in files where !allowed.contains(file.lastPathComponent) {
             let text = try String(contentsOf: file, encoding: .utf8)
@@ -95,7 +99,9 @@ struct CoveredMenuWiringTests {
         let files = try SourceTree.files(in: "Features", minimum: 100)
         let allowed: Set = [
             "CardActions.swift", "GridView+Card.swift", "GridView+Actions.swift", "ClipboardCard+ContextMenu.swift",
-            "ClipboardCard.swift", "ClipboardCard+HoverCard.swift", "CardMoreActions.swift", "CardDetailPopover.swift",
+            "ClipboardCard+ContextMenuRows.swift", "ClipboardCard.swift", "ClipboardCard+HoverCard.swift",
+            "CardMoreActions.swift",
+            "CardDetailPopover.swift",
             "HoverCardCopyButton.swift", "HoverCardDetail.swift"
         ]
         for file in files where !allowed.contains(file.lastPathComponent) {

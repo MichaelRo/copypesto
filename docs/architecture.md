@@ -6,11 +6,11 @@ This document maps Pesto's module structure, trust and encryption boundaries, ca
 
 ## 1. Target & Module Dependency Graph
 
-Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) consumed by an `xcodegen`-generated Xcode project (`Pesto.yml`) for macOS 15+ and iOS/iPadOS 26+.
+Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) consumed by an `xcodegen`-generated Xcode project (`Pesto.yml`) for macOS 15+ and iOS/iPadOS 18+.
 
 - **`PestoCore` (`Sources/Core`)** holds the UI-free engine (models, CryptoKit encryption, pasteboard watching, SwiftData storage, search, sync, backup, and runtime seams). It never imports `SwiftUI` (`ModuleBoundaryTests`) and builds for both macOS and iOS (`PlatformFenceTests`).
-- **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols. Every app extension (`PestoControls`, `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, `PestoWidget`) links `PestoCoreExtension` and never `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).
-- **`PestoCoreNetworking` (`Sources/CoreNetworking`)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`) and test targets link network code (ADR 0005).
+- **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols; the Mac's `PestoControls` links it. On iOS, Core is one dynamic framework, `PestoCoreFramework` (the same `Sources/Core`, module `PestoCore`, ADR 0099), embedded once in `PestoMobile` and linked without embedding by `PestoShare`, `PestoAutoFill`, `PestoKeyboard` and `PestoWidget`. No extension links `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).
+- **`PestoCoreNetworking` (`Sources/CoreNetworking`; on iOS the static `PestoCoreNetworkingLibrary`)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`) and test targets link network code (ADR 0005).
 - **Host apps, shared UI, and extensions**: `Pesto` (`Sources/App`, `Sources/Features`, `Sources/Shared`) embeds `PestoControls`; `PestoMobile` (`Sources/Mobile`, `Sources/MobileShared`, `Sources/Shared`) embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`. `Sources/MobileShared` provides iOS card and grid layout views compiled into `PestoMobile`, `PestoKeyboard`, and `PestoMobileTests`. `Sources/Widget` provides `RecentClipsWidget` views, timeline provider, and `WidgetSnapshotReader`, compiled into `PestoWidget`, `PestoControls`, and `PestoMobileTests`.
 - **Internal `PestoCore` DAG**: `CoreDirectoryCycleTests` enforces `allowedEdges` so directories under `Sources/Core/` form a strict directed acyclic graph with `Model` as a dependency-free leaf.
 
@@ -41,6 +41,11 @@ flowchart TB
         PestoCore["PestoCore<br/>Sources/Core (no SwiftUI)"]
         PestoCoreExtension["PestoCoreExtension<br/>alias of PestoCore, no networking"]
         PestoCoreNetworking["PestoCoreNetworking<br/>Sources/CoreNetworking"]
+    end
+
+    subgraph IOSCore["iOS Core (Pesto.yml, ADR 0099)"]
+        PestoCoreFramework["PestoCoreFramework<br/>Sources/Core as one dynamic framework"]
+        PestoCoreNetworkingLibrary["PestoCoreNetworkingLibrary<br/>static, app only"]
     end
 
     subgraph CoreDAG["PestoCore Directory DAG (CoreDirectoryCycleTests.allowedEdges)"]
@@ -89,24 +94,25 @@ flowchart TB
     PestoTests --> Pesto
 
     PestoMobile --> MobileSharedSrc
-    PestoMobile --> PestoCore
-    PestoMobile --> PestoCoreNetworking
+    PestoMobile -. "embeds" .-> PestoCoreFramework
+    PestoMobile --> PestoCoreNetworkingLibrary
     PestoMobile -. "embeds" .-> PestoShare
     PestoMobile -. "embeds" .-> PestoAutoFill
     PestoMobile -. "embeds" .-> PestoKeyboard
     PestoMobile -. "embeds" .-> PestoWidget
-    PestoShare --> PestoCoreExtension
-    PestoAutoFill --> PestoCoreExtension
+    PestoShare --> PestoCoreFramework
+    PestoAutoFill --> PestoCoreFramework
     PestoKeyboard --> MobileSharedSrc
-    PestoKeyboard --> PestoCoreExtension
+    PestoKeyboard --> PestoCoreFramework
     PestoWidget --> WidgetSrc
-    PestoWidget --> PestoCoreExtension
+    PestoWidget --> PestoCoreFramework
     PestoMobileTests --> PestoMobile
     PestoMobileTests --> WidgetSrc
     PestoMobileTests --> MobileSharedSrc
     PestoMobileTests --> PestoCoreNetworking
 
     PestoCoreNetworking --> PestoCore
+    PestoCoreNetworkingLibrary --> PestoCoreFramework
     PestoCore --> Import
     PestoCore --> Security
     PestoCore --> Seeding
@@ -124,7 +130,7 @@ Pesto separates its per-device history encryption key from extension and sync ke
 - **Sealed memory Undo**: `UndoHistory` keeps at most 20 actions / 16 MB of sealed snapshots in memory only (never credentials, expiring clips, or >4 MB clips), cleared on lock, wipe, or quit (ADR 0008).
 - **App-group & Keychain isolation**:
   - `PestoShare` holds only the App Group entitlement (`group.net.copypesto.pesto`) and zero Keychain groups. It seals shared clips using the app's published X25519 public key (`inbox-key.pestokey`) via HPKE (`Curve25519_SHA256_ChachaPoly`) into `inbox/*.pestoinbox` (`InboxEnvelope`). Only `PestoMobile` holds `inboxKey` (`AppIdentity.inboxKeyAccount`) and drains them via `InboxDrain` into `StorageService.ingest`.
-  - `PestoAutoFill` and `PestoKeyboard` share only the `quick-insert` Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert`) and read `quick-insert.pestoquick` (`SealedFileFormat.quickInsert`, max 256 KB set / 2 MB file, AES-256-GCM with `header + purpose` AAD). Secrets, credentials, pending, flagged, and expiring clips are excluded; `PestoKeyboard` reads it only with Full Access and never reads `UIPasteboard` (ADRs 0061–0063).
+  - `PestoAutoFill` and `PestoKeyboard` share only the `quick-insert` Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert`) and read `quick-insert.pestoquick` (`SealedFileFormat.quickInsert`, max 256 KB set / 2 MB file, AES-256-GCM with `header + purpose` AAD). Secrets, credentials, pending, flagged, and expiring clips are excluded; `PestoKeyboard` reads it only with Full Access, and reads `UIPasteboard` only in `KeyboardClipboardCapture`, to save a copy made while it is open into the sealed inbox when the person chose to; it shows what it saved from `keyboard-additions.pestoquick` (`SealedFileFormat.keyboardAdditions`, under a key derived from the quick-insert key by HKDF) until Pesto has it, and the app removes that file on Clear History, the lock and keyboard-off (ADRs 0061–0063, 0104).
   - `PestoWidget` (iOS) and signed `PestoControls` (macOS with `SYNC_PROFILE` + `WIDGET_PROFILE`, ADR 0059) share only the `widget` Keychain group (`net.copypesto.pesto.widget`) and read `widget-snapshot.pestowidget` (`SealedFileFormat.widgetSnapshot`, max 1.5 MB, AES-256-GCM). Locked/hidden states replace clips with placeholder snapshots (`WidgetSnapshotGate`).
 
 ```mermaid
@@ -151,7 +157,7 @@ flowchart LR
     subgraph Extensions["Sandboxed Extensions (No Store, No Network, No History Key)"]
         Share["PestoShare<br/>App Group only, zero Keychain groups"]
         AutoFill["PestoAutoFill<br/>quick-insert Keychain group only"]
-        Keyboard["PestoKeyboard<br/>quick-insert group, no UIPasteboard"]
+        Keyboard["PestoKeyboard<br/>quick-insert group, saves copies to the inbox"]
         Widget["PestoWidget / signed PestoControls<br/>widget Keychain group only"]
     end
 

@@ -26,7 +26,7 @@ struct AppIconBundleTests {
         #expect(fills.contains { ($0["appearance"] as? String) == "dark" })
     }
 
-    @Test("the P has its own dark layer, and the layer names it for the dark appearance")
+    @Test("the p has its own dark layer, and the layer names it for the dark appearance")
     func darkHasItsOwnLetterLayer() throws {
         let groups = try #require(try document()["groups"] as? [[String: Any]])
         let layers = try #require(groups.first?["layers"] as? [[String: Any]])
@@ -35,7 +35,7 @@ struct AppIconBundleTests {
             .contains { ($0["appearance"] as? String) == "dark" && ($0["value"] as? String) == "letter-dark.svg" })
     }
 
-    @Test("the P reads against the garlic jar in both appearances (3:1, a graphic)")
+    @Test("the p reads against the garlic jar in both appearances (3:1, a graphic)")
     func letterReadsOnTheFrontCard() throws {
         let card = try fill(of: "jar.svg")
         for asset in ["letter.svg", "letter-dark.svg"] {

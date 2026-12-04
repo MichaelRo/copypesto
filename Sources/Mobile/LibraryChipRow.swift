@@ -104,7 +104,8 @@ struct LibraryChipRow: View {
                 }
             }
         case .newCollection:
-            Button("New Collection", systemImage: "plus") { library.isNamingCollection = true }
+            Button("New Collection", systemImage: "plus") { library.beginNewCollection(with: []) }
+                .accessibilityIdentifier(MobileAccessibilityID.newCollectionChip)
                 .labelStyle(.iconOnly)
                 .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
                 .contextMenu {

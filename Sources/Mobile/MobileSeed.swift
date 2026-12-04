@@ -25,8 +25,16 @@ enum MobileSeed {
         + "Toast the pine nuts first, crush the basil with sea salt and garlic in the mortar, "
         + "then fold in the cheese and the oil at the very end."
     static let collectionName = "Trip"
+    /// `PESTO_UITEST_LONG_COLLECTION=1` names the collection with this, for the title that must truncate.
+    static let longCollectionName = "Quarterly planning and travel arrangements for the whole team"
+    /// `PESTO_UITEST_TITLES=1` gives the filed link its own title beside its page title, and the secret a name.
+    static let linkTitle = "Guide notes"
+    static let linkPageTitle = "Pesto User Guide"
+    static let secretTitle = "Work token"
     static let pinnedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000001") ?? UUID()
     static let filedID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000002") ?? UUID()
+    static let cardPictureID = UUID(uuidString: "5E3D0A51-0000-4000-8000-000000000015") ?? UUID()
+
     static var showsMarketingHandoff: Bool {
         let launch = RuntimeConfiguration.current
         return launch.mode == .uiTest && launch.seed == .marketing
@@ -71,7 +79,7 @@ enum MobileSeed {
         for number in 0..<extraClipCount {
             let text = "Filler clip \(number): a line to make the grid scroll"
             guard let capture = ClipCapture.text(text, at: .now) else { continue }
-            try? await service.ingest(capture)
+            try? await service.ingest(capture, preferredItemID: fillerID(number))
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_JWT"] == "1",
            let capture = ClipCapture.text(jwtText, at: .now)
@@ -87,6 +95,13 @@ enum MobileSeed {
         {
             try? await service.ingest(capture)
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_PICTURE_CARD"] == "1",
+           let capture = ClipCapture.picture(
+               pictureOfCard(), typeIdentifier: UTType.png.identifier, at: .now.addingTimeInterval(-1)
+           )
+        {
+            try? await service.ingest(capture, preferredItemID: cardPictureID)
+        }
         await service.waitForBackgroundWork()
         await arrange(state)
     }
@@ -94,6 +109,15 @@ enum MobileSeed {
     /// `PESTO_UITEST_EXTRA_CLIPS=<n>` adds n plain notes, so a UI test can scroll the grid.
     private static var extraClipCount: Int {
         ProcessInfo.processInfo.environment["PESTO_UITEST_EXTRA_CLIPS"].flatMap(Int.init) ?? 0
+    }
+
+    /// `PESTO_UITEST_FILL_COLLECTION=1` files those notes in the collection too, beside its link.
+    private static var fillsCollection: Bool {
+        ProcessInfo.processInfo.environment["PESTO_UITEST_FILL_COLLECTION"] == "1"
+    }
+
+    private static func fillerID(_ number: Int) -> UUID? {
+        UUID(uuidString: String(format: "F1110000-0000-0000-0000-%012d", number))
     }
 
     @MainActor
@@ -129,11 +153,13 @@ enum MobileSeed {
         await state.togglePin(pinnedID)
         state.dismissAutoFillTip()
         AppDefaults.store.set(false, for: Setting.autoFillTipShown)
-        guard let board = state.addCollection(named: collectionName, existing: []),
+        let long = ProcessInfo.processInfo.environment["PESTO_UITEST_LONG_COLLECTION"] == "1"
+        guard let board = state.addCollection(named: long ? longCollectionName : collectionName, existing: []),
               let context = state.historyContainer?.mainContext else { return }
         let tripIDs = ProcessInfo.processInfo.environment["PESTO_UITEST_REORDER_COLLECTION"] == "1"
             ? [filedID, pinnedID] : [filedID]
-        for id in tripIDs {
+        let fillerIDs = fillsCollection ? (0..<extraClipCount).compactMap(fillerID) : []
+        for id in tripIDs + fillerIDs {
             if let item = fetchItem(id: id, in: context) { state.moveToCollection(item, collectionID: board.id) }
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_SCROLL_COLLECTIONS"] == "1" {
@@ -144,7 +170,24 @@ enum MobileSeed {
                 }
             }
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_TITLES"] == "1" {
+            await titleSeededClips(state, context: context)
+        }
         state.historyStore?.refresh()
+    }
+
+    @MainActor
+    private static func titleSeededClips(_ state: MobileAppState, context: ModelContext) async {
+        guard let link = fetchItem(id: filedID, in: context) else { return }
+        let secret = (try? context.fetch(FetchDescriptor<ClipboardItem>()))?
+            .first { $0.type == .text && $0.sensitivityRaw != nil }
+        let editor = state.clipEditor(context: context)
+        editor.edit(link) {
+            $0.customTitle = linkTitle
+            $0.ogTitle = linkPageTitle
+            $0.ogSiteName = "copypesto.net"
+        }
+        if let secret { editor.edit(secret) { $0.customTitle = secretTitle } }
     }
 
     @MainActor
@@ -191,6 +234,25 @@ enum MobileSeed {
             ]
             for (row, line) in pictureWords.enumerated() {
                 line.draw(at: CGPoint(x: 48, y: 40 + CGFloat(row) * 108), withAttributes: attributes)
+            }
+        }
+    }
+
+    /// A bank card photographed: its number printed in two lines of two groups, as text recognition reads it (ADR
+    /// 0091).
+    /// `PESTO_UITEST_PICTURE_CARD=1`, with `PESTO_UITEST_READ_PICTURES=1` so the picture is read.
+    private static func pictureOfCard() -> Data {
+        let size = CGSize(width: 720, height: 480)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 72, weight: .semibold), .foregroundColor: UIColor.black
+            ]
+            for (row, line) in ["4242 4242", "4242 4242"].enumerated() {
+                line.draw(at: CGPoint(x: 48, y: 60 + CGFloat(row) * 150), withAttributes: attributes)
             }
         }
     }

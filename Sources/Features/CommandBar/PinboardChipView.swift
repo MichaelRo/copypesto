@@ -108,7 +108,8 @@ struct PinboardChipView: View {
                     isTargeted: $isDropTarget,
                     insertionBar: chipInsertionBar,
                     onClipDrop: { onDrop?() },
-                    onChipReorder: onReorderChip
+                    onChipReorder: onReorderChip,
+                    acceptsClips: CollectionTargets.accepts(pinboard)
                 )
             )
             .contextMenu {
@@ -160,12 +161,14 @@ private struct ChipDropDelegate: DropDelegate {
     var insertionBar: Binding<CollectionReorder.InsertionBar?>?
     let onClipDrop: () -> Void
     var onChipReorder: ((UUID, CollectionReorder.Side) -> Void)?
+    /// False on a smart collection, which fills itself from rules and takes no clip by hand.
+    var acceptsClips = true
 
     func validateDrop(info _: DropInfo) -> Bool {
         if let sourceID = appState.draggingPinboardID {
             return sourceID != targetID && onChipReorder != nil
         }
-        return true
+        return acceptsClips
     }
 
     func dropEntered(info: DropInfo) {
@@ -186,7 +189,7 @@ private struct ChipDropDelegate: DropDelegate {
             if insertionBar?.wrappedValue != next { insertionBar?.wrappedValue = next }
             return DropProposal(operation: .move)
         }
-        return DropProposal(operation: .copy)
+        return DropProposal(operation: acceptsClips ? .copy : .forbidden)
     }
 
     func dropExited(info _: DropInfo) {
@@ -212,7 +215,7 @@ private struct ChipDropDelegate: DropDelegate {
             isTargeted = false
             appState.isDragging = false
         }
-        guard appState.draggingItemID != nil else { return false }
+        guard appState.draggingItemID != nil, acceptsClips else { return false }
         onClipDrop()
         appState.draggingItemID = nil
         return true

@@ -6,7 +6,6 @@ struct KeyboardPendingSnippet {
     let entry: QuickInsertEntry
     let plan: SnippetCopyPlan
     let longPress: Bool
-    let wordToReplace: KeyboardWord.Query?
     let documentID: UUID?
 }
 

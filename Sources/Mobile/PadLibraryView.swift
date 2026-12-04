@@ -9,6 +9,7 @@ struct PadLibraryView: View {
     let store: HistoryStore
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @State private var barMaxX: CGFloat?
 
     var body: some View {
         @Bindable var library = library
@@ -25,7 +26,8 @@ struct PadLibraryView: View {
                 )
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { LibraryToolbar(showsSettings: library.columns == .detailOnly) }
+                .toolbar { LibraryToolbar(showsSettings: library.columns == .detailOnly, barMaxX: barMaxX) }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX.rounded() } action: { barMaxX = $0 }
                 .searchable(
                     text: $library.query, isPresented: $library.isSearching,
                     placement: .toolbar, prompt: Text("Search or ask")

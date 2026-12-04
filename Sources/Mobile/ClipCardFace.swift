@@ -14,39 +14,53 @@ struct ClipCardFace: View {
     var inCollection = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// False under the screen-share cover and Hide Clip Contents, which show no title of any kind (ADR 0094).
+    var showsPersonTitle = true
+
     private var isConcealed: Bool {
         if case .covered = face { return true }
         return false
     }
 
-    private var faceTitle: String? {
-        CardFace.faceTitle(
+    private var titles: (kicker: String?, pageTitle: String?) {
+        CardFace.faceTitles(
             type: item.type,
-            inCollection: inCollection,
             isConcealed: isConcealed,
+            showsPersonTitle: showsPersonTitle,
             customTitle: item.customTitle,
             ogTitle: item.ogTitle
         )
     }
 
     private var showsCustomTitleOnFace: Bool {
-        CardFace.showsCustomTitleOnFace(
-            inCollection: inCollection,
-            isConcealed: isConcealed,
-            customTitle: item.customTitle
-        )
+        CardFace.showsCustomTitleOnFace(showsPersonTitle: showsPersonTitle, customTitle: item.customTitle)
     }
 
     var body: some View {
         let metrics = CardMetrics(width: width, typeSize: typeSize)
-        let title = faceTitle
+        let page = titles.pageTitle
+        let title = titles.kicker
         let showsTitleInBody = title != nil
         switch face {
         case let .covered(isSecret):
-            CoveredCardFace(item: item, isSecret: isSecret)
+            CoveredCardFace(item: item, isSecret: isSecret, title: title, hidesTitle: !showsPersonTitle)
         case .shownSecret:
             framed(title: title) {
                 SecretShownBody(item: item, text: media.revealedText, metrics: metrics, hasTitle: showsTitleInBody)
+            }
+        case .shownSecretPicture:
+            ZStack(alignment: .topTrailing) {
+                PictureCardFace(
+                    image: media.picture?.image, fit: .fit, pixelSize: item.pixelSize,
+                    backdrop: PictureBackdrop.decide(
+                        hasTransparency: item.metadata.pictureSignals?.hasTransparency == true
+                    ),
+                    animation: nil,
+                    title: title
+                ) {
+                    ItemFootLineView(item: item, onPicture: true, trailingMark: item.sensitivity?.badgeLabel)
+                }
+                HidePictureButton(id: item.id)
             }
         case let .picture(fit, isAnimated):
             PictureCardFace(
@@ -64,11 +78,13 @@ struct ClipCardFace: View {
         case .linkPicture:
             let linkText = CardPreviewText.display(item.gridPreview).trimmingCharacters(in: .whitespacesAndNewlines)
             let linkSubtitle = LinkDisplay.parse(item.gridPreview)?.host ?? (linkText.isEmpty ? nil : linkText)
+            // The kicker leads and the page title is the caption under it; with no kicker the page title leads.
             PictureCardFace(
                 image: media.linkPicture,
                 fit: .fill,
                 animation: playsAnimation ? media.linkAnimation : nil,
-                title: title,
+                title: title ?? page,
+                caption: title == nil ? nil : page,
                 subtitle: linkSubtitle
             ) {
                 ItemFootLineView(
@@ -91,7 +107,9 @@ struct ClipCardFace: View {
                 LargeTextBody(text: CardPreviewText.display(item.gridPreview), points: points, metrics: metrics)
             }
         case let .link(link):
-            framed(title: title) { LinkBody(link: link, metrics: metrics, hasTitle: showsTitleInBody) }
+            framed(title: title) {
+                LinkBody(link: link, metrics: metrics, hasTitle: showsTitleInBody, pageTitle: page)
+            }
         case .code:
             framed(title: title) {
                 PlainTextBody(text: item.gridPreview, isCode: true, metrics: metrics, hasTitle: showsTitleInBody)

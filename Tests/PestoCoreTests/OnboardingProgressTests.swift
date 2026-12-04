@@ -146,3 +146,30 @@ extension OnboardingProgressTests {
         #expect(progress(introduced: true, confirmed: true).canStepBack)
     }
 }
+
+extension OnboardingProgressTests {
+    @Test("showing a screen sets the flags that put it in view, forward or back")
+    func whenAScreenIsShown_thenTheFlagsFollow() {
+        var state = progress(introduced: true, confirmed: true)
+
+        state.show(.shelf)
+        #expect(state.screen == .shelf)
+
+        state.show(.lock)
+        #expect(state.screen == .lock)
+
+        state.show(.pasting)
+        #expect(state.screen == .pasting)
+    }
+
+    @Test("showing a later screen before the key exists changes nothing")
+    func whenTheKeyIsMissing_thenOnlyTheFirstScreenCanBeShown() {
+        var state = OnboardingProgress(accessibilityGranted: false, keyReady: false, accessibilitySkipped: false)
+
+        state.show(.lock)
+
+        #expect(state.screen == .shelf)
+        #expect(!state.shelfIntroduced)
+        #expect(!state.pastingConfirmed)
+    }
+}

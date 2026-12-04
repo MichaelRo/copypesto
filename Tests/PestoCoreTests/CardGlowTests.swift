@@ -13,7 +13,7 @@ struct CardGlowTests {
     func whenSurfaceDiffers_thenOpacityFollows() throws {
         let safari = "#1796F2"
         #expect(try #require(glow(safari)).opacity == 0.21)
-        #expect(try #require(glow(safari, dark: true)).opacity == 0.21)
+        #expect(try #require(glow(safari, dark: true)).opacity == 0.15)
         #expect(try #require(glow(safari, glass: true)).opacity == 0.15)
         #expect(try #require(glow(safari, dark: true, glass: true)).opacity == 0.16)
         let selected = CardGlow.decide(
@@ -30,6 +30,18 @@ struct CardGlowTests {
         #expect(messages.chroma <= 0.09 + 1e-9 && notes.chroma <= 0.09 + 1e-9)
         #expect(messages.opacity < safari.opacity && notes.opacity < safari.opacity)
         #expect(safari.chroma <= 0.17 + 1e-9)
+    }
+
+    @Test("in dark a yellow or olive app color glows with little chroma, so the foot never turns brown (ADR 0102)")
+    func whenDarkAndYellowish_thenChromaIsCapped() throws {
+        let notes = "#FAD927"
+        let figma = "#F24E1E"
+        let safari = "#1796F2"
+        #expect(try #require(glow(notes, dark: true)).chroma <= 0.06 + 1e-9)
+        #expect(try #require(glow(notes, dark: true, glass: true)).chroma <= 0.06 + 1e-9)
+        #expect(try #require(glow(notes)).chroma > 0.06)
+        #expect(try #require(glow(figma, dark: true)).chroma > 0.06)
+        #expect(try #require(glow(safari, dark: true)).chroma == (try #require(glow(safari))).chroma)
     }
 
     @Test("a near-black, near-white or grey icon, no color, a bad value or Increase Contrast draw no glow")
@@ -61,6 +73,11 @@ struct CardGlowTests {
                 if dark, let macGround = glow.blended(over: "3B403B") {
                     #expect(ContrastRatio.between("B4B6B3", macGround) >= 4.5, "Mac foot \(hex)")
                 }
+                // Each theme's opaque dark card (ADR 0102).
+                for theme in AppTheme.allCases where dark {
+                    let foot = try #require(glow.blended(over: theme.cardHex(dark: true)))
+                    #expect(ContrastRatio.between("B4B6B3", foot) >= 4.5, "\(theme) foot \(hex)")
+                }
             }
         }
     }
@@ -85,7 +102,7 @@ struct CardGlowTests {
                     isSelected: false
                 ))
                 #expect(fallback.chroma >= 0.059, "\(theme) dark \(dark) too faint")
-                #expect(fallback.opacity >= 0.17, "\(theme) dark \(dark) opacity too faint")
+                #expect(fallback.opacity >= (dark ? 0.12 : 0.17), "\(theme) dark \(dark) opacity too faint")
             }
         }
         let none = CardGlow.decide(

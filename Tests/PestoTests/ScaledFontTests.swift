@@ -3,6 +3,7 @@ import Testing
 @testable import Pesto
 
 @Suite("Scaled font")
+@MainActor
 struct ScaledFontTests {
     @Test("with no cap, the scaled size passes through unchanged")
     func whenUncapped_thenScaledSizePassesThrough() {
@@ -15,7 +16,6 @@ struct ScaledFontTests {
     }
 
     @Test("scaling past the cap is clamped to base * maxScale")
-    @MainActor
     func whenPastCap_thenClamped() {
         let clamped = ScaledFont.resolvedSize(scaled: 30, base: 11, maxScale: 1.4)
         #expect(abs(clamped - 15.4) < 0.001)

@@ -228,6 +228,16 @@ class PestoUITestCase: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// Chooses an item of an open card menu, opening each submenu on the way (Privacy ▸ Mark as Sensitive).
+    func chooseMenuItem(_ path: String...) {
+        for (index, title) in path.enumerated() {
+            let item = app.menuItems[title].firstMatch
+            XCTAssertTrue(item.waitUntilExists(timeout: 5), "menu item \(title) missing")
+            if index < path.count - 1 { item.hover() }
+            item.click()
+        }
+    }
+
     func cardCount(containing text: String) -> Int {
         cards.matching(NSPredicate(format: "label CONTAINS %@", text)).count
     }

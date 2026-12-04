@@ -39,7 +39,7 @@ pull request** (`CardSpecDriftTests` fails when the numbers in the first table s
 **No header band since ADR 0044 (2026-11-12):** the content starts 10 pt under the card's top edge and one line of
 facts sits at the foot (shortcut number, an 18 pt source tile, the app's name and the age; the size joins on focus or
 hover; then the mark's dot, expiry, snippet, shortcut, pin and collection). A marked card also carries a 28 × 3 pt tab of
-the mark's color flush with its top edge, 12 pt from its leading corner (ADR 0089). On a picture every part of that line sits on
+the mark's color flush with its top edge, 12 pt from its leading corner (ADR 0089). A text card also takes a flat wash of that color over its fill, 12 percent in light and 10 percent in dark, under the foot glow. A picture, a color, a covered card and a selected card take none (ADR 0095). A card with both the tab and the wash draws no dot; every other marked card keeps it (ADR 0103). On a picture every part of that line sits on
 the pill ground and there is no scrim; on a color it is the fill's own ink. The site's demo shelf was redrawn to this card (website PR 107); the sections below that still describe a
 header, a wash or a scrim are history, and the picture and color rows of the treatments table are current.
 
@@ -75,7 +75,7 @@ Decided by `CardTreatment` (Core); the site's demo shelf follows it (website PR 
 | Picture shown whole | A picture far from the card's shape (a phone screenshot, a panorama, a square screen capture, an icon) is shown whole over a blurred (14 px), 35%-darkened copy of itself (ADR 0041, ADR 0080); a transparent one (a logo, an icon) always is, on the card's own fill, with no copy behind it (ADR 0088). It fits the card less 18 px; a tall one runs from the top edge to 18 px above the foot, so the pills overlap its bottom on their own ground; a wide one sits just above the facts' band (2.25rem, more with a title). Facts as on a filled picture. |
 | Color | The card is the color. The text is 26 px semibold (15 px if longer than 9 characters) bottom left, 12 px in, above the line of facts, which is drawn in black or white ink at full strength (the higher WCAG contrast on the fill) with an outlined shortcut pill in the same ink; only the app's name is shortened when the card is narrow. |
 | One line of text, 48 characters or fewer (ADR 0031) | Body in 600 weight, line height 1.25. Up to 24 characters (counted as visible characters, after trimming spaces and line breaks; an emoji or accented letter is one): 24 px, at most 2 lines. 25 to 48 characters: 18 px, at most 3 lines (fewer when the card is too short). Both scale with the card size like other body text; they do not grow with the browser's text size. The first line's capital letters sit 12 px under the header's bottom edge on both sizes (24 px: line box starts 6 px under it; 18 px: about 1.5 px lower, so the capitals line up). Header and footer as for text. A lone emoji or symbol keeps the glyph layout. |
-| Link, no preview picture (ADR 0031) | The host (lower case, user info dropped, never the page's own site name) at 24 px semibold up to 24 characters of host, 18 px semibold beyond; no smaller step. It stays on one line, never wrapping mid-host: it shrinks with the card width down to 0.7 of its size, then ends in an ellipsis (the website demo already does this). Beneath it the port and path (no query) at 11 px in the muted color, in the room left (up to 3 lines on Medium and Large, 2 on Small, none if there is no room). The first line's capitals sit 12 px under the header, as for text. A link with a preview picture keeps its picture body. |
+| Link, no preview picture (ADR 0031) | The host (lower case, user info dropped, never the page's own site name) at 24 px semibold up to 24 characters of host, 18 px semibold beyond; no smaller step. It stays on one line, never wrapping mid-host: it shrinks with the card width down to 0.7 of its size, then ends in an ellipsis (the website demo already does this). Beneath it the port and path (no query) at 11 px in the muted color, in the room left (up to 3 lines on Medium and Large, 2 on Small, none if there is no room). The first line's capitals sit 12 px under the header, as for text. A link with a preview picture keeps its picture body. A link the person titled (ADR 0094) puts that title above everything as a kicker (12 px semibold, one line, click to rename), then the host, then the page's own title (13 px semibold, 2 lines under a kicker, 3 without); the path goes first when room runs out, then the page title's second line, never the kicker or the host. On a link with a picture the gradient carries the person's title, the page title and the host. |
 Unchanged: code, multi-line or long text, every file card, anything hidden, masked or covered.
 
 ## Covered cards (ADR 0028)
@@ -84,7 +84,7 @@ A card covered for a screen share (or by Hide Clip Contents) is the standard car
 - Top right: the relative age, 11 px, quiet gray.
 - Centre: the `eye.slash.fill` symbol at title size, the kind as one plain word (Text, Link, Image, File, Color, Code) at 11 px medium, and the Show link at 11 px. A masked secret and any clip with a sensitivity category read "Text".
 
-Never drawn: the source app's tile or name, the category, a size or length, a title, a file name, a link's domain, a color's hex or tint, a picture. A focused or selected covered card draws its 1.5 px accent ring over the cover.
+Never drawn: the source app's tile or name, the category, a size or length, a title (ADR 0094: the content-filter blur and a hidden secret do draw the person's title, 12 px semibold, as a kicker above the symbol, and their foot line is the app, the age and "Secret"; this cover and Hide Clip Contents draw none), a file name, a link's domain, a color's hex or tint, a picture. A focused or selected covered card draws its 1.5 px accent ring over the cover.
 
 The content-filter blur uses the same face and adds one 11 px line, "Sensitive content", between the kind and Show. Its context menu stays complete; the share cover's menu and VoiceOver actions are Paste, Paste as Plain Text, Copy, Delete and Show only.
 
@@ -255,6 +255,10 @@ height. CSS draws it directly in OKLCH:
 - On a glass shelf the strengths are 0.08 (light) and 0.09 (dark).
 - No glow on a picture, a color card or a covered card, nor under `prefers-contrast: more`.
 - Take each demo app's hue from its icon's main color (convert to OKLCH); do not guess one.
+
+Dark (ADR 0102) gives each theme its own ground: `1C211E` Basil, `26231D` Parmesan, `28221C` Pine nut, `0C1012` Mortar.
+A card on it is opaque: `303331`, `383632`, `393531`, `1E2122`. A dark glow with a hue from 40° to 110° keeps at most
+0.06 chroma. The website's demo shelf follows in the website phase.
 
 **Check:** screenshots of the demo shelf with Find open and a question typed, light and dark, next to
 `Tests/PestoSnapshotTests/__Snapshots__/AskOfferSnapshotTests/` and `FilterBarWidthSnapshotTests/`.

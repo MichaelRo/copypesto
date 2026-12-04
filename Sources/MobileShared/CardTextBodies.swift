@@ -35,9 +35,19 @@ struct LinkBody: View {
     let link: LinkDisplay
     let metrics: CardMetrics
     var hasTitle = false
+    /// The link's own page title, a caption above the host (ADR 0094); the person's title is the kicker the frame
+    /// draws.
+    var pageTitle: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 4) {
+            if let pageTitle {
+                Text(pageTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary.opacity(0.9))
+                    .lineLimit(hasTitle || metrics.isSearchCompact ? 1 : 2)
+                    .truncationMode(.tail)
+            }
             Text(link.host)
                 .scaledFont(
                     size: metrics.points(LinkDisplay.hostPoints(forLength: link.host.count)),
@@ -47,9 +57,10 @@ struct LinkBody: View {
                 .foregroundStyle(.primary.opacity(0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(LinkDisplay.hostMinimumScale)
-            if !link.rest.isEmpty, !(metrics.isSearchCompact && hasTitle) {
+            if !link.rest.isEmpty, !(metrics.isSearchCompact && (hasTitle || pageTitle != nil)) {
+                let used = pageTitle == nil ? 0 : 1
                 let extraLines = metrics.isSearchCompact
-                    ? 1 : max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1)
+                    ? 1 : max(1, max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1) - used)
                 Text(link.rest)
                     .font(.caption)
                     .foregroundStyle(.secondary)

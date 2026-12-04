@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#if os(macOS)
 import SwiftUI
 
 /// Liquid Glass background for floating chrome (toasts, popovers, HUDs, result panels) —
@@ -25,3 +26,4 @@ private struct GlassPanelBackgroundModifier: ViewModifier {
         }
     }
 }
+#endif

@@ -340,12 +340,18 @@ struct ReleasePipelineTests {
         #expect(workflow.contains("scripts/install-tools.sh"))
         #expect(workflow.contains("cancel-in-progress: false"))
 
-        for job in ["upload-screenshots:", "upload-metadata:", "archive-build:", "upload-build:"] {
+        for job in ["upload-screenshots:", "upload-artwork:", "upload-metadata:", "archive-build:", "upload-build:"] {
             #expect(workflow.contains(job), "missing job \(job)")
         }
         let releaseEnvCount = workflow.components(separatedBy: "environment: release").count - 1
-        #expect(releaseEnvCount == 4, "all 4 ASC/signing jobs must require environment: release")
+        #expect(releaseEnvCount == 5, "all 5 ASC/signing jobs must require environment: release")
         #expect(workflow.contains("if: always()"), "must clean up ephemeral ASC keys with if: always()")
+
+        let artworkUploader = try text("scripts/upload-app-store-artwork.mjs")
+        #expect(
+            !artworkUploader.contains("sips"),
+            "upload-app-store-artwork.mjs must use pure Node so upload-artwork runs on Linux"
+        )
 
         let screenshotUploader = try text("scripts/upload-app-store-screenshots.mjs")
         #expect(

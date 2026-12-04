@@ -22,6 +22,10 @@ struct CardActions: Equatable {
     var aiAction: (@MainActor (ClipboardItem, AIAction) -> Void)?
     /// Marks a clip sensitive or not.
     var toggleSensitive: (@MainActor (ClipboardItem) -> Void)?
+    /// Always Cover Clips from the app this clip came from (ADR 0093).
+    var alwaysCoverApp: (@MainActor (ClipboardItem) -> Void)?
+    /// What that command names, asked when the menu opens; nil offers nothing.
+    var coverAppOffer: (@MainActor (ClipboardItem) -> String?)?
     /// Treat as Secret: hides a text clip with its whole preview masked, and learns its exact text (ADR 0090).
     var treatAsSecret: (@MainActor (ClipboardItem) -> Void)?
     /// Not a Secret: shows a text the scan's heuristics hid, after Touch ID or the password (ADR 0090).
@@ -85,6 +89,13 @@ struct CardActions: Equatable {
     var openURL: (@MainActor (URL) -> Void)?
     /// Moves a clip to a collection; `nil` takes it out of all of them.
     var moveToCollection: (@MainActor (ClipboardItem, UUID?) -> Void)?
+    /// New Collection… from a card's menu: asks for a name, then files the clip, or the selection it is part of, in
+    /// the new collection as one Undo step.
+    var newCollection: (@MainActor (ClipboardItem) -> Void)?
+    /// Whether Pin on this card pins (true) or unpins: for a selection it pins unless every clip is pinned.
+    var willPin: (@MainActor (ClipboardItem) -> Bool)?
+    /// What Mark as Sensitive does for this card and the selection it is part of.
+    var sensitivityPlan: (@MainActor (ClipboardItem) -> ShelfBulk.SensitivityPlan)?
     /// Marks a clip, or the selection it is part of, with a color; `nil` removes the mark (ADR 0089).
     var setMark: (@MainActor (ClipboardItem, ClipMark?) -> Void)?
     /// Asks to delete. The shelf shows the confirmation, so every path to a delete shares one alert.

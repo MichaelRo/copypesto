@@ -163,7 +163,11 @@ struct CardDetailPopover: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
-            if let title = clip.ogTitle ?? trimmedCustomTitle {
+            if let custom = trimmedCustomTitle {
+                Text(custom).scaledFont(size: 12, weight: .semibold).foregroundStyle(factsStyle)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let title = clip.ogTitle {
                 Text(title).scaledFont(size: 13, weight: .semibold).fixedSize(horizontal: false, vertical: true)
             }
             if let site = clip.ogSiteName {

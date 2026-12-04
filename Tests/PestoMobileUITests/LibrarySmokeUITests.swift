@@ -31,7 +31,7 @@ final class LibrarySmokeUITests: MobileUITestCase {
         XCTAssertTrue(app.buttons["Links"].exists, "a search offers the kinds")
         XCTAssertGreaterThan(app.buttons["Links"].frame.minY, app.buttons["Trip"].frame.midY)
         capture("iphone-search")
-        app.buttons["close"].firstMatch.tap()
+        app.dismissLibrarySearch()
 
         app.buttons["Pinned"].tap()
         XCTAssertTrue(card(containing: "Gate B7", in: app).waitForExistence(timeout: timeout), "Pinned shows the pin")

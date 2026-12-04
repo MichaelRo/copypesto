@@ -14,7 +14,7 @@ struct EntityMenuSection: View {
     var body: some View {
         let entities = EntityDetector.detect(in: text)
         if !entities.isEmpty {
-            Section("Open With") {
+            Menu {
                 ForEach(entities.prefix(4).indices, id: \.self) { idx in
                     let entity = entities[idx]
                     Button {
@@ -23,6 +23,8 @@ struct EntityMenuSection: View {
                         Label(entity.actionLabel, systemImage: entity.symbolName)
                     }
                 }
+            } label: {
+                Label("Open With", systemImage: "arrow.up.forward.app")
             }
         }
     }
@@ -36,7 +38,7 @@ struct AIActionsMenuSection: View {
         let availability = AIAvailability.current
         let supportsVision = AppleIntelligenceClient.supportsVision
         if availability.presentation != .hidden {
-            Section(availability.isAvailable ? "AI Actions" : "AI Actions (\(availability.message))") {
+            Menu {
                 ForEach(actions, id: \.self) { action in
                     Button {
                         onAction(action)
@@ -45,6 +47,11 @@ struct AIActionsMenuSection: View {
                     }
                     .disabled(!action.isEnabled(availability: availability, supportsVision: supportsVision))
                 }
+            } label: {
+                Label(
+                    availability.isAvailable ? "AI Actions" : "AI Actions (\(availability.message))",
+                    systemImage: "sparkles"
+                )
             }
         }
     }

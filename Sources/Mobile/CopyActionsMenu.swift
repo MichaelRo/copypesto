@@ -5,17 +5,80 @@ import SwiftUI
 /// Copy As, Copy Recognized Text and Save to Photos, in a card's menu and the detail's More menu, for the clips that
 /// offer them (`CardCopyActions`). The transforms are the Mac's, grouped as its menu groups them.
 struct CopyActionsMenu: View {
+    static let copyAsSymbol = "doc.badge.gearshape"
+
+    /// A card's menu draws the parts apart (Copy As in one group, Save to Photos in another, Decode JWT with the
+    /// open actions); the detail's More menu draws them all.
+    enum Part {
+        case all, copyAs, saveToPhotos, decodeJWT
+    }
+
     let item: ClipboardItem
+    var part = Part.all
+    /// A link's page title and whether it has a preview picture, for Copy As in a card's menu.
+    var pageTitle: String?
+    var hasLinkPicture = false
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
         let offer = appState.copyOffer(for: item)
-        if offer.offersDecodeJWT {
+        if offer.offersDecodeJWT, part == .all || part == .decodeJWT {
             Button("Decode JWT", systemImage: "curlybraces") { Task { await appState.decodeJWT(item) } }
         }
+        if part == .copyAs {
+            copyAsMenu(offer)
+        } else if part == .all {
+            allCopyRows(offer)
+        }
+        if offer.offersSaveToPhotos, part == .all || part == .saveToPhotos {
+            Button("Save to Photos", systemImage: "square.and.arrow.down") {
+                Task { await appState.saveToPhotos(item) }
+            }
+        }
+    }
+
+    /// One Copy As: the formats, a color's formats, the text read in a picture, and a link's page title and picture.
+    @ViewBuilder
+    private func copyAsMenu(_ offer: CardCopyActions.Offer) -> some View {
+        let hasLinkParts = item.type == .url && item.sensitivityRaw == nil && (pageTitle != nil || hasLinkPicture)
+        if !offer.structured.isEmpty || !offer.transforms.isEmpty || !offer.colorFormats.isEmpty
+            || offer.offersRecognizedText || hasLinkParts
+        {
+            Menu("Copy As", systemImage: Self.copyAsSymbol) {
+                if !offer.structured.isEmpty {
+                    rows(offer.structured)
+                    Divider()
+                }
+                transformRows(offer.transforms)
+                ForEach(offer.colorFormats, id: \.self) { format in
+                    Button(format.title) { didCopy(appState.copyColor(item, as: format)) }
+                }
+                if offer.offersRecognizedText {
+                    Button("Recognized Text", systemImage: "text.viewfinder") {
+                        Task { await didCopy(appState.copyRecognizedText(of: item), flashes: false) }
+                    }
+                }
+                if hasLinkParts {
+                    if pageTitle != nil {
+                        Button("Page Title", systemImage: "text.quote") {
+                            if appState.copyPageTitle(item) { library.didCopy(item.id) }
+                        }
+                    }
+                    if hasLinkPicture {
+                        Button("Preview Image", systemImage: "photo") {
+                            if appState.copyLinkPreviewImage(item) { library.didCopy(item.id) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func allCopyRows(_ offer: CardCopyActions.Offer) -> some View {
         if !offer.structured.isEmpty || !offer.transforms.isEmpty {
-            Menu("Copy As", systemImage: "doc.on.doc.badge.gearshape") {
+            Menu("Copy As", systemImage: Self.copyAsSymbol) {
                 if !offer.structured.isEmpty {
                     rows(offer.structured)
                     Divider()
@@ -33,11 +96,6 @@ struct CopyActionsMenu: View {
         if offer.offersRecognizedText {
             Button("Copy Recognized Text", systemImage: "text.viewfinder") {
                 Task { await didCopy(appState.copyRecognizedText(of: item), flashes: false) }
-            }
-        }
-        if offer.offersSaveToPhotos {
-            Button("Save to Photos", systemImage: "square.and.arrow.down") {
-                Task { await appState.saveToPhotos(item) }
             }
         }
     }

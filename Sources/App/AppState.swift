@@ -31,6 +31,14 @@ final class AppState {
     /// closed (`ShelfExit`): a chosen clip is pasted, a dismissal pastes nothing.
     @ObservationIgnored var onOverlayHidden: (() -> Void)?
 
+    /// Called when a copy has been stored, the moment its sound plays. Wired by AppDelegate for the menu bar's lid
+    /// lift.
+    @ObservationIgnored var onClipStored: (() -> Void)?
+
+    func clipWasStored() {
+        onClipStored?()
+    }
+
     /// Restores key focus to the shelf panel (e.g. after Quick Look closes).
     @ObservationIgnored var onRestoreKeyFocus: (() -> Void)?
     private(set) var lastUserError: String?
@@ -88,6 +96,8 @@ final class AppState {
     }
 
     var selectedCollectionID: UUID?
+    /// A clip the shelf should focus once it shows it: Show in History from a learned rule (ADR 0093).
+    var pendingFocusClipID: UUID?
     /// Locked collections opened with Touch ID or the password since the shelf last closed (ADR 0081).
     var openedLockedCollections: Set<UUID> = []
     var hasAccessibilityPermission = false
@@ -146,7 +156,24 @@ final class AppState {
 
     /// Set to open the inline collection creator. Lives here (not as `@State` in
     /// CommandBarView) so ⌘N from the grid's key coordinator can trigger it too.
-    var isCreatingCollection = false
+    var isCreatingCollection = false {
+        didSet { if !isCreatingCollection { pendingNewCollectionClipIDs = [] } }
+    }
+
+    /// The clips a New Collection from a card's menu, or a clip dropped on the + button, will move into the new
+    /// collection when its name is confirmed. Emptied when the creator closes.
+    var pendingNewCollectionClipIDs: [UUID] = []
+
+    /// A clip dropped on the + button opens the creator holding it; any drop ends the drag, or the shelf would keep
+    /// treating a click outside as part of one.
+    func takeDroppedClipForNewCollection() -> Bool {
+        defer { isDragging = false }
+        guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
+        draggingItemID = nil
+        pendingNewCollectionClipIDs = [itemID]
+        isCreatingCollection = true
+        return true
+    }
 
     /// Mirrors `PasteboardWatcher.isPaused`. Toggled via the menu bar; the menu bar reads
     /// this to show the current state without crossing an actor boundary on every render.
@@ -348,6 +375,7 @@ final class AppState {
         cancelAsk()
         shelfDidClose()
         openedLockedCollections = []
+        pendingFocusClipID = nil
         pendingExit = exit
         isOverlayVisible = false
     }
@@ -381,6 +409,8 @@ final class AppState {
     @ObservationIgnored var resumeCapturing: (@MainActor () -> Void)?
     /// Opens the About window; set by the app delegate. Settings' General pane has the button for it.
     @ObservationIgnored var openAbout: (@MainActor () -> Void)?
+    /// Opens the shelf on one clip, with no search or filter in the way (set by the app delegate).
+    @ObservationIgnored var showClipInShelf: (@MainActor (UUID) -> Void)?
     @ObservationIgnored var showWelcome: (@MainActor () -> Void)?
     /// Asks Sparkle to check now; nil where there is no updater (tests, a build without one).
     @ObservationIgnored var checkForUpdates: (@MainActor () -> Void)?

@@ -34,10 +34,13 @@ struct ClipSummary: Equatable {
             : (origin.appName ?? origin.deviceName)
         if covered {
             let masked = item.sensitivityRaw != nil && !coveredForPrivacy
-            let title = masked ? item.gridPreview : coveredTitle(for: type, item: item)
+            let kind = masked ? maskedTitle(item) : coveredTitle(for: type, item: item)
+            // A name is not the secret (ADR 0094); the screen-share cover says none.
+            let named = coveredForPrivacy ? nil : CardTitles.clean(item.customTitle)
+            let title = named.map { "\($0), \(kind)" } ?? kind
             return ClipSummary(
                 title: title, detail: masked ? item.sensitivity?.badgeLabel : nil,
-                source: coveredForPrivacy ? nil : source,
+                source: masked ? source : nil,
                 visual: .symbol(masked ? "lock" : "eye.slash"), isPinned: item.isPinned,
                 isCovered: true
             )
@@ -49,7 +52,9 @@ struct ClipSummary: Equatable {
             let host = LinkDisplay.parse(preview)?.host
             let title = custom ?? item.ogTitle ?? host ?? preview
             let address = preview.trimmingCharacters(in: .whitespacesAndNewlines)
-            let detail = item.ogTitle != nil || custom != nil ? item.ogSiteName ?? host ?? address : address
+            let alongside = custom != nil ? CardTitles.clean(item.ogTitle) : nil
+            let detail = alongside
+                ?? (item.ogTitle != nil || custom != nil ? item.ogSiteName ?? host ?? address : address)
             return ClipSummary(
                 title: title, detail: detail == title ? nil : detail, source: source,
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false
@@ -79,6 +84,20 @@ struct ClipSummary: Equatable {
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false
             )
         }
+    }
+
+    /// A secret's mask, and for a picture its kind and what it holds, since a picture has no text to mask (ADR 0091).
+    /// What VoiceOver reads as the title: a link with its own title says the page's title too (ADR 0094).
+    static func spokenTitle(_ summary: ClipSummary, of item: ClipboardItem) -> String {
+        guard !summary.isCovered, item.type == .url, CardTitles.clean(item.customTitle) != nil,
+              let page = CardTitles.clean(item.ogTitle) else { return summary.title }
+        return summary.title + ", " + page
+    }
+
+    private static func maskedTitle(_ item: ClipboardItem) -> String {
+        guard item.type == .image else { return item.gridPreview }
+        let kind = coveredTitle(for: .image, item: item)
+        return item.sensitivity.map { "\(kind), \($0.badgeLabel)" } ?? kind
     }
 
     private static func coveredTitle(for type: ClipboardType, item: ClipboardItem) -> String {

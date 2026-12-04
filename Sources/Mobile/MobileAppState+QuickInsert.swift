@@ -179,11 +179,15 @@ extension MobileAppState {
         quickInsertRewrite = nil
         quickInsertGeneration &+= 1
         guard let target = quickInsert, target.isEnabled() else { return }
+        // What the keyboard saved and still shows is history too: cleared with it, and hidden under the lock.
+        target.additions.remove()
         do {
             let options = target.options()
-            let replacement: QuickInsertSet = historyLock.holdsOutsideSurfaces
-                ? .locked(accent: options.accent, keyboardSize: options.keyboardSize)
-                : .empty(accent: options.accent, keyboardSize: options.keyboardSize)
+            // Locked or emptied, the keyboard still saves copies as the person chose; it only shows none of them.
+            let replacement = (historyLock.holdsOutsideSurfaces
+                ? QuickInsertSet.locked(accent: options.accent, keyboardSize: options.keyboardSize)
+                : .empty(accent: options.accent, keyboardSize: options.keyboardSize))
+                .withCapture(options.keyboardCapture)
             try target.file.write(replacement, with: target.keys.loadOrCreate())
         } catch {
             Self.quickInsertLogger
@@ -198,6 +202,7 @@ extension MobileAppState {
         quickInsertGeneration &+= 1
         guard let target = quickInsert else { return }
         target.file.remove()
+        target.additions.remove()
         target.keys.remove()
     }
 }

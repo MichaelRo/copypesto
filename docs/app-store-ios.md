@@ -93,8 +93,9 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   pinned clips, snippets and recent text, a numbers-and-punctuation pad (typed input, available without Full Access),
 >   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the
 >   shared Keychain group to a keyboard with Full Access alone; it uses them to read one sealed file the app writes. It
->   makes no network requests, reads only the last word before the cursor (to find matching clips, in memory, never
->   kept), never reads the pasteboard, and sees nothing else typed on another keyboard. Without Full Access it still works
+>   makes no network requests, reads only the text you select (to offer saving it, kept only if you do), reads the
+>   clipboard only to save a copy when you chose to (with Apple's paste control, or automatically), and sees nothing else
+>   typed on another keyboard. Without Full Access it still works
 >   (the numbers-and-punctuation pad) and explains where settings live in Pesto. Its search-page letters type only into
 >   Pesto's own search field to find a clip, never into the host app; a keyboard that typed letters into apps would see
 >   everything the person writes, which Pesto chooses not to. With Full Access on, the keyboard's **Pesto** gear chip
@@ -132,6 +133,22 @@ ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KE
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots
 ```
 Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata` to validate locally without network calls.
+
+### Creative Assets (Header and Search)
+
+`make pictures` and `.github/workflows/ios-app-store.yml` also run `make render-app-store-artwork` (`scripts/render-app-store-artwork.mjs`) to generate opaque 24-bit RGB PNGs in `.build/app-store/artwork/`, on the release-art ground (`docs/design/release-art.md`):
+
+- `universal.png` (`5244 × 2950`, 16:9, Apple Art Safe Area `x=1921, y=660, w=1402, h=962`)
+- `header.png` (`3840 × 1646`, 21:9, Apple Art Safe Area `x=1097, y=493, w=1646, h=661`)
+- `search.png` (`3840 × 2560`, 3:2, Apple Art Safe Area `x=836, y=765, w=2168, h=1030`)
+
+Pass `DEBUG_GUIDES=1 make render-app-store-artwork` to also write safe-area and 10%-inset overlay PNGs into `.build/app-store/artwork/guides/`. To upload Creative Assets to App Store Connect's Asset Library via the ASC API (or run the `upload_artwork` job in `.github/workflows/ios-app-store.yml`):
+
+```bash
+ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-artwork
+```
+
+Pass `DRY_RUN=1` to validate locally without network calls.
 
 ## Hand checks before submitting
 

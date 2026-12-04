@@ -106,8 +106,8 @@ extension MobilePasteboardGlobals {
             #expect(library.state.secretReveal.concealment(for: item, nsfwMode: .blur).isConcealed)
         }
 
-        @Test("pending image waits behind checking cover when explicit filtering is on, and shows immediately when off")
-        func whenImageAnalysisPending_thenPendingCoverRespectsNSFWMode() async throws {
+        @Test("a pending image waits behind the cover in every filter mode while its text is read (ADR 0091)")
+        func whenImageAnalysisPending_thenPendingCoverHoldsInEveryNSFWMode() async throws {
             let library = try await MobileTestLibrary()
             let item = try await library.add("pending-gif")
             item.typeRaw = ClipboardType.image.rawValue
@@ -115,6 +115,8 @@ extension MobilePasteboardGlobals {
 
             #expect(library.state.secretReveal.concealment(for: item, nsfwMode: .blur).isConcealed)
             #expect(library.state.secretReveal.concealment(for: item, nsfwMode: .hide).isConcealed)
+            #expect(library.state.secretReveal.concealment(for: item, nsfwMode: .show).isConcealed)
+            item.analysisPending = false
             #expect(!library.state.secretReveal.concealment(for: item, nsfwMode: .show).isConcealed)
         }
     }

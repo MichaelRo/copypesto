@@ -8,4 +8,5 @@ struct CollectionRef: Identifiable, Hashable {
     let id: UUID
     let name: String
     let symbolName: String
+    var isSmart = false
 }

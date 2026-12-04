@@ -25,7 +25,7 @@ struct CardGlowLayer: View {
     static func shows(on face: CardFace) -> Bool {
         switch face {
         case .text, .largeText, .code, .link, .file, .shownSecret: true
-        case .picture, .linkPicture, .color, .covered: false
+        case .picture, .shownSecretPicture, .linkPicture, .color, .covered: false
         }
     }
 }

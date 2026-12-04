@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
+import Dispatch
 import Foundation
 import Testing
 @testable import PestoCore
@@ -14,6 +15,7 @@ private struct PeerReply: Decodable {
     let words: [String]?
     let pendingJoinWords: [String]?
     let clips: [String]?
+    let hidden: [String]?
     let collectionOrder: [String]?
     let restored: Int?
     let removedByTombstone: Int?
@@ -23,6 +25,7 @@ private final class PeerProcess: @unchecked Sendable {
     let process: Process
     private let stdinHandle: FileHandle
     private let stdoutHandle: FileHandle
+    private let exited = DispatchSemaphore(value: 0)
     private var buffer = Data()
 
     init(
@@ -55,6 +58,7 @@ private final class PeerProcess: @unchecked Sendable {
         process.standardOutput = outPipe
         stdinHandle = inPipe.fileHandleForWriting
         stdoutHandle = outPipe.fileHandleForReading
+        process.terminationHandler = { [exited] _ in exited.signal() }
         try process.run()
     }
 
@@ -80,7 +84,11 @@ private final class PeerProcess: @unchecked Sendable {
     func terminateIfRunning() {
         if process.isRunning {
             _ = try? send(["op": "quit"])
-            process.waitUntilExit()
+            // waitUntilExit can stall on a Swift Testing worker after the child has already exited.
+            if exited.wait(timeout: .now() + .seconds(10)) == .timedOut {
+                if process.isRunning { process.terminate() }
+                Issue.record("Timed out waiting for SyncPeerTool to exit")
+            }
         }
     }
 }
@@ -157,6 +165,38 @@ struct TwoProcessSyncTests {
             exe: exe, uiTestDir: uiTestA, session: sessionA, storeDir: storeA, syncDir: syncDir
         )
         try await verifyRepairsAndCorruption(configA: configA, peerA: &peerA, peerB: peerB)
+    }
+
+    @Test("a clip one process treats as a secret arrives hidden in the other when secrets sync (ADR 0092)")
+    func whenOnePeerHidesAClip_thenTheOtherShowsItMasked() async throws {
+        let exe = try syncPeerToolURL()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pesto-2proc-secret-\(UUID().uuidString)", isDirectory: true)
+        let syncDir = root.appendingPathComponent("sync", isDirectory: true)
+        try FileManager.default.createDirectory(at: syncDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let peerA = try PeerProcess(
+            executable: exe, uiTestDir: root.appendingPathComponent("ui-a"), session: "peer-a-\(UUID().uuidString)",
+            storeDir: root.appendingPathComponent("store-a"), syncDir: syncDir, deviceID: "peer-a", deviceName: "Peer A"
+        )
+        let peerB = try PeerProcess(
+            executable: exe, uiTestDir: root.appendingPathComponent("ui-b"), session: "peer-b-\(UUID().uuidString)",
+            storeDir: root.appendingPathComponent("store-b"), syncDir: syncDir, deviceID: "peer-b", deviceName: "Peer B"
+        )
+        defer {
+            peerA.terminateIfRunning()
+            peerB.terminateIfRunning()
+        }
+        try await pairPeers(peerA: peerA, peerB: peerB)
+        _ = try peerA.send(["op": "includeSecrets"])
+
+        _ = try peerA.send(["op": "copy", "text": "lunch with the board"])
+        _ = try peerA.send(["op": "treatAsSecret", "text": "lunch with the board"])
+
+        try await pollUntil {
+            _ = try peerB.send(["op": "syncNow"])
+            return try peerB.send(["op": "state"]).hidden?.contains("lunch with the board") == true
+        }
     }
 
     private struct PeerConfig {

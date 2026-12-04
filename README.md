@@ -1,7 +1,8 @@
 <h1 align="center">
+  <img alt="" src="Sources/Resources/Assets.xcassets/AppIconBasil.imageset/AppIconBasil.png" height="60" align="absmiddle">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg">
-    <img alt="Pesto" src="docs/images/wordmark-light.svg" height="44">
+    <img alt="Pesto" src="docs/images/wordmark-light.svg" height="40" align="absmiddle">
   </picture>
 </h1>
 
@@ -10,6 +11,8 @@
 <p align="center">
 Pesto is a native clipboard manager for the Mac. It remembers the text, code, links, pictures, files and colors you copy, and brings them back with one shortcut. Free and open source under the MIT license, for macOS 15 and later. The history is encrypted on disk and in backups; a program running as you can still ask for it, which [Privacy and security](docs/guide/privacy-and-security.md) spells out.
 </p>
+
+<p align="center">The iPhone and iPad app requires iOS 18 or iPadOS 18 or later.</p>
 
 <p align="center">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2F7A49">
@@ -48,15 +51,20 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.
 - **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
   **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
-- **Mark** a clip Red, Orange, Yellow, Green, Blue or Purple from its menu. A marked card carries a short tab of the color on its
-  top edge and a dot in its line of facts, and a smart collection can gather the clips of one color.
+  A title shows above the clip's content (a link keeps its page title beneath it), and a hidden secret keeps its title.
+- **Mark** a clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from its menu.
+  A marked card carries a short tab of the color on its top edge. A text card also gets a light wash of the color. Any card
+  without the wash shows a dot of the color in its line of facts. *Settings → Appearance → Mark style* picks Tab, Tint or Both. A smart collection can gather the clips of one color.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.
-- **Secrets** such as card numbers and keys are masked on the shelf until you choose Show. **Treat as Secret** hides
-  any other text, and **Not a Secret** shows one Pesto masked by mistake. Pesto remembers those choices on that Mac.
+- **Secrets** such as card numbers and keys are masked on the shelf until you choose Show; so is a picture whose text
+  holds one, such as a photo of a card, which shows its picture only after Touch ID or your password. **Treat as Secret** hides
+  any other text, and **Not a Secret** shows one Pesto masked by mistake. **Mark as Sensitive** covers any clip,
+  whatever the content filter is set to, and **Always Cover Clips from** an app covers each new copy from it. Pesto
+  remembers those choices on that Mac, and Settings shows the text behind a remembered one after Touch ID.
 - **Copy Recognized Text** copies all the text Pesto read in a screenshot, from the menu or the hover card. The text becomes a clip of its own and the picture stays where it is.
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 
-On iPhone and iPad, drag a clip onto a collection chip to file it. The iPad sidebar accepts the same drop.
+On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the + to file it in a new collection. A card's menu ends *Move to Collection* with *New Collection…*, and with several clips selected Mark, Pin, Move to Collection and the Privacy actions (Mark as Sensitive, Treat as Secret) act on all of them. The iPad sidebar accepts the same drop.
 Synced clips can show their source app on the card and the sending device in clip details.
 
 ## Type to find it
@@ -115,16 +123,16 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   iPad, *Back Up Now…* saves the same kind of file through Files, and *Restore from Backup…* opens one from any device.
   Pesto has no server that receives the file. Exporting text history as JSON on iPhone or iPad asks for fresh device
   authentication when the History Lock is on. On Mac, Pesto checks the lock after you choose the export destination.
-- **Sync between your Macs.** *Sync with my other Macs* is off until you turn it on, and per Mac. Each Mac writes its
-  own encrypted files into a folder in iCloud Drive and merges the others', with a key separate from the one that
-  protects your history, no list of Macs to manage, *Reset Sync* if one is lost, and secrets staying on the Mac that
-  copied them unless you choose. Deleting a clip on one Mac deletes it on all, so it is not a backup. Pesto has no
-  server that receives the files.
+- **Sync between your devices.** *Sync with my other devices* is off until you turn it on, and per device: Macs,
+  iPhones and iPads. Each device writes its own encrypted files into a folder in iCloud Drive and merges the others',
+  with a key separate from the one that protects your history, no list of devices to manage, *Reset Sync* if one is
+  lost, and secrets staying on the device that copied them unless you choose. Deleting a clip on one device deletes it
+  on all, so it is not a backup. Pesto has no server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.
 - **On iPhone and iPad**, reorder clips by dragging them within a manual collection.
 - **On iPhone and iPad**, tap the Paste icon to save a copy, or touch and hold the plus button to choose a note or snippet.
-- **Paste As and Copy As.** 39 transforms (case, lines, broken-line repair, AI-formatting cleanup, Base64, escaping, hashes and more), and two that appear only when a clip
+- **Paste As and Copy As.** 39 transforms (case, lines, broken-line repair, Clean AI Formatting, Base64, escaping, hashes and more), and two that appear only when a clip
   fits: *JSON* (a JSON document indented, or spreadsheet rows as a JSON list) and *Markdown* (formatted text, links,
   lists and tables from a web page or a document).
 - **Undo history.** The last 20 actions are kept in memory, encrypted, and forgotten when you lock, clear or quit.
@@ -140,7 +148,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   Pine nut, Mortar), an accent color and an app icon of your choice (the theme's own by default), Reduce Motion respected, keyboard
   first.
 
-<p align="center"><img alt="A sensitive clip, blurred until you reveal it" src="docs/images/sensitive-card.png"></p>
+<p align="center"><img alt="Two sensitive clips showing a masked token and card number" src="docs/images/sensitive-card.png"></p>
 
 The shelf in each theme: Basil, Parmesan, Pine nut and Mortar.
 
@@ -173,6 +181,9 @@ The shelf in each theme: Basil, Parmesan, Pine nut and Mortar.
 - **Download.** Get Pesto from the [Releases page](https://github.com/MichaelRo/copypesto/releases) or from
   [copypesto.net/download](https://copypesto.net/download), check the SHA-256 shown there, open the disk image and drag
   Pesto to Applications.
+- **iPhone and iPad.** Get [Pesto on the App Store](https://apps.apple.com/app/id6836985597) (iOS 18 or iPadOS 18
+  or later). It is free, with every feature, and syncs with your Macs through the same iCloud Drive folder when you
+  turn sync on.
 - **Source.** Build it yourself; see For developers below. The `pesto` command-line tool is in the source tree and is
   not part of the download yet (`make build-cli`).
 
@@ -180,13 +191,15 @@ Then press **⇧⌘V**. Pesto asks for **Accessibility** access once, so it can 
 double ⌘C (the optional append shortcut). Everything else works without it.
 
 [Getting started](docs/guide/getting-started.md) walks through it.
-On iPhone and iPad, the Pesto keyboard’s **System** size uses the space iOS provides and grows when needed.
+On iPhone and iPad, the Pesto keyboard’s **System** size uses the space iOS provides and grows when needed. It can also
+save what you copy while it is open, with Apple’s paste icon (*Save*) or automatically, and shows it right away.
 
 ## Read more
 
 | | |
 |---|---|
 | [Using Pesto](docs/guide/using-pesto.md) | The shelf, search, collections, pasting, shortcuts |
+| [Pesto on iPhone and iPad](docs/guide/iphone-and-ipad.md) | Adding clips, AutoFill, the keyboard, widgets, sync and backup |
 | [Settings](docs/guide/settings.md) | Every setting, pane by pane |
 | [Privacy and security](docs/guide/privacy-and-security.md) | What is stored, what is encrypted, what is never captured |
 | [Automation](docs/guide/automation.md) | URL scheme, AppleScript, command line, Shortcuts |
@@ -225,5 +238,5 @@ The early history was condensed before the repository went public; `CHANGELOG.md
 ## License and name
 
 The code is [MIT](LICENSE). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The MIT license
-covers the code; it does not cover the Pesto name, the logo and app icon (the P mark and the jar) or the artwork. You are
+covers the code; it does not cover the Pesto name, the logo and app icon (the jar with its lowercase p, and the wordmark) or the artwork. You are
 welcome to use them to say that you use, review or write about Pesto; see [TRADEMARKS.md](TRADEMARKS.md) if you plan to fork.

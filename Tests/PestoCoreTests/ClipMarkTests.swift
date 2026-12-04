@@ -7,23 +7,38 @@ import Testing
 
 @Suite("A clip's color mark")
 struct ClipMarkTests {
-    @Test("the six marks keep their stored names and their order")
+    @Test("the ten marks keep their stored names and their order")
     func storedNamesAreStable() {
-        #expect(ClipMark.allCases.map(\.rawValue) == ["red", "orange", "yellow", "green", "blue", "purple"])
+        #expect(ClipMark.allCases.map(\.rawValue) == [
+            "red", "orange", "yellow", "green", "blue", "purple", "pink", "teal", "brown", "graphite"
+        ])
         let unknown = ClipMark.allCases.filter { !$0.isKnown }
         #expect(unknown.isEmpty)
     }
 
     @Test("a mark a later version adds is kept as it is, not dropped, and is not one this version shows")
     func whenMarkIsUnknown_thenKeptButNotShown() throws {
-        let json = Data(#"{"tags":[],"customTitle":"Kept","mark":"teal"}"#.utf8)
+        let json = Data(#"{"tags":[],"customTitle":"Kept","mark":"ultraviolet"}"#.utf8)
 
         let metadata = try JSONDecoder().decode(ItemMetadata.self, from: json)
 
         #expect(metadata.customTitle == "Kept")
-        #expect(metadata.mark?.rawValue == "teal")
+        #expect(metadata.mark?.rawValue == "ultraviolet")
         #expect(metadata.mark?.isKnown == false)
         let again = try JSONDecoder().decode(ItemMetadata.self, from: JSONEncoder().encode(metadata))
+        #expect(again.mark?.rawValue == "ultraviolet")
+    }
+
+    @Test("a record that carries teal decodes as a known mark and round-trips unchanged")
+    func whenMarkIsTeal_thenKnownAndUnchanged() throws {
+        let json = Data(#"{"tags":[],"mark":"teal"}"#.utf8)
+
+        let metadata = try JSONDecoder().decode(ItemMetadata.self, from: json)
+
+        #expect(metadata.mark == .teal)
+        #expect(metadata.mark?.isKnown == true)
+        let again = try JSONDecoder().decode(ItemMetadata.self, from: JSONEncoder().encode(metadata))
+        #expect(again == metadata)
         #expect(again.mark?.rawValue == "teal")
     }
 
@@ -60,8 +75,10 @@ struct ClipMarkTests {
 
     @Test("every offered mark has a name, and an unknown one has none")
     func whenAMarkIsNamed_thenOnlyKnownOnesHaveNames() {
-        #expect(ClipMark.allCases.compactMap(\.name) == ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"])
-        #expect(ClipMark(rawValue: "teal").name == nil)
+        #expect(ClipMark.allCases.compactMap(\.name) == [
+            "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Teal", "Brown", "Graphite"
+        ])
+        #expect(ClipMark(rawValue: "ultraviolet").name == nil)
     }
 
     @Test("choosing a color marks every clip with it, unless every clip already has it, which takes it off")

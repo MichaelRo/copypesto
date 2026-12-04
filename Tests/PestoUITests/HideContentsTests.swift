@@ -34,10 +34,10 @@ final class HideContentsTests: PestoUITestCase {
 
         card.rightClick()
         XCTAssertTrue(
-            app.menuItems["Hide Again"].waitUntilExists(timeout: 5),
+            app.menuItems["Privacy"].waitUntilExists(timeout: 5),
             "a card shown by hand can be hidden again"
         )
-        app.menuItems["Hide Again"].click()
+        chooseMenuItem("Privacy", "Hide Again")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         card.rightClick()
         XCTAssertTrue(

@@ -59,6 +59,7 @@ step and the summary. Reading the logs is what costs time and tokens, so don't.
   says it is a partial run: only a full `scripts/verify.sh` counts as the gate.
 - A test that fails only because the test host died ("Test crashed with signal …") is re-run once, alone; if every failure of the run was such a crash and each passes on its own, the gate passes and its summary names them, and `concurrent.log` in the run folder lists the build and test processes sampled every 5 s so the cause can be matched (do not run `make bench-latency` or another build during the gate). An assertion failure or a second crash fails the gate.
 - A hosted Swift Testing suite nested in `HostedGlobals` is selected by function, `-only-testing:'PestoTests/HostedGlobals/<Suite>/<test>()'`; the suite name alone matches nothing and the run still says `TEST SUCCEEDED`. Read the `Test run with N tests` line for the count that ran.
+- `scripts/verify.sh --stage=core`, `--stage=app` or `--stage=mobile` (with `--no-ui` as CI passes it) runs one third of the gate, the way each CI job does. It is not the gate: the receipt it writes is not a full-gate receipt, and a release still needs a full run. `VERIFY_PRINT_PLAN=1 scripts/verify.sh <flags>` prints the steps a run would take and exits.
 - `scripts/verify.sh --fast` (lint, Core tests, Debug build) is enough between commits; the pre-commit hook already
   runs lint and the Core tests.
 
@@ -279,6 +280,7 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 **Privacy**
 - Copy from 1Password or Apple Passwords (spot-check live apps after OS/app updates; `ExclusionRulesTests` and `BundleIDDriftTests` cover the bundle IDs). Pass: it is not captured.
 - Real Touch ID hardware prompt & password fallback (`ShelfAuthenticationTests` and `BiometricLockOverlayUITests` cover the grace timer and UI-test flow; spot-check real Touch ID sensor once per release). Pass: Touch ID unlocks, password fallback works, and the grace window is shared across protected actions.
+- A photo of a real card (iPhone camera, AirDropped) and a screenshot of a card number, both copied (ADR 0091; `SplitCardDetectionTests` and `RecognizedTextIngestTests` cover the scan, `SecretPictureUITests` the cover with a drawn card). Pass: both are covered before any thumbnail appears (lock, "Picture" label, dots and a Card badge, with the content filter on and set to Show), Show asks for Touch ID and then draws the picture, Hide covers it again, and a paste still writes the picture.
 - Live Google Meet screen share in Chrome (whole screen and single window, `ScreenShareDetector` logic is unit-tested). Pass: cards cover within 3 s when sharing starts.
 
 **Look and feel**
@@ -431,9 +433,9 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
   hold on `e` offers é, and sliding picks one; Shift once, a double tap locks caps. Add Korean: ㅎ ㅏ ㄴ types 한 and
   Delete leaves 하. Add Japanese: the field says it needs the system keyboard. Compare the keys side by side with
   Apple's keyboard (height, gaps, the callout).
-- **Return inserts** (ADR 0066): type `bas` in Notes and switch to Pesto: the first match is ringed and Return reads
-  Insert; it replaces `bas`. Without a word, Return types a new line.
-- **Settings inside the keyboard** (ADR 0074): the gear chip at the end of the chips (no word) opens them; Small,
+- **Save Selection** (ADR 0105): select a sentence in Notes and switch to Pesto: *Save Selection* leads the chips; a
+  tap says *Saved*, the clip leads All and the chip goes until another selection. Return always types a new line.
+- **Settings inside the keyboard** (ADR 0074): the gear chip at the end of the chips opens them; Small,
   Medium and Large resize the keyboard while your cards preview the size, two rows at Medium and Large upright; the
   Large preview fits without clipping the header; the ↗ button opens Pesto at Keyboard & AutoFill. Pesto's own
   Keyboard & AutoFill page shows the same preview framed as the keyboard and follows the size picker. The AutoFill

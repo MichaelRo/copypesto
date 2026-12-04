@@ -22,7 +22,8 @@ enum UndoOfferText {
         switch label {
         case .editSnippet: String(localized: "Changed a snippet")
         case .makeSnippet: String(localized: "Made a snippet")
-        case .treatAsSecret: String(localized: "Hid the clip as a secret")
+        case .treatAsSecret(1): String(localized: "Hid the clip as a secret")
+        case let .treatAsSecret(count): String(localized: "Hid \(CountText.clips(count)) as secrets")
         case .notASecret: String(localized: "Showed the clip")
         default: String(localized: "Changed the text")
         }

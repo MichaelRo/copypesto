@@ -22,6 +22,7 @@ struct ClipCard: View {
     @Environment(LibraryModel.self) var library
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.pestoCardFill) private var themeCardFill
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
@@ -29,6 +30,7 @@ struct ClipCard: View {
     @Environment(\.cardClock) private var cardClock
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
+    @AppStorage(Setting.markStyle) private var markStyleRaw: String
     @State var media = CardMediaState()
     @State private var isOnScreen = false
 
@@ -157,13 +159,18 @@ struct ClipCard: View {
                         isOnScreen: isOnScreen,
                         isConcealed: concealment.isConcealed, reduceMotion: Motion.reduceMotion
                     ),
-                    inCollection: inCollection
+                    inCollection: inCollection,
+                    showsPersonTitle: concealment.showsPersonTitle
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
+                .environment(\.cardShowsMarkDot, markStyle(face: face).showsDot)
             }
             .clipShape(shape)
             .background {
                 shape.fill(cardFill)
+                    .overlay {
+                        if let tint = markTint(face: face) { shape.fill(tint) }
+                    }
                     .overlay {
                         if CardGlowLayer.shows(on: face) { CardGlowLayer(glow: glow).clipShape(shape) }
                     }
@@ -171,7 +178,7 @@ struct ClipCard: View {
             }
             // A picture or a color fills the card to its edges: a line of the card's ground keeps the tab apart there.
             .overlay(alignment: .topLeading) {
-                if let mark = markDisplay {
+                if let mark = markDisplay, markStyle(face: face).showsTab {
                     CardMarkTab(display: mark, separator: item.type == .image || item.type == .color ? surface : nil)
                 }
             }
@@ -196,6 +203,31 @@ struct ClipCard: View {
             differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
             increaseContrast: contrast == .increased
         )
+    }
+
+    /// Which parts of the mark this card draws (ADR 0095): a picture, a color and a covered face take the tab alone.
+    func markStyle(face: CardFace) -> MarkStyle {
+        let kind: MarkCardKind
+        let covered: Bool
+        switch face {
+        case .covered, .shownSecretPicture: (kind, covered) = (.media, true)
+        case .shownSecret: (kind, covered) = (.textLike, true)
+        case .picture, .linkPicture, .color: (kind, covered) = (.media, false)
+        default: (kind, covered) = (.textLike, false)
+        }
+        return MarkStyle.decide(
+            choice: MarkStyleChoice(stored: markStyleRaw), kind: kind, isSelected: isSelected, isCovered: covered,
+            accessibility: .init(
+                increaseContrast: contrast == .increased,
+                differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor
+            )
+        )
+    }
+
+    private func markTint(face: CardFace) -> Color? {
+        guard let markDisplay, markStyle(face: face).showsTint else { return nil }
+        let dark = colorScheme == .dark
+        return CardMarkDot.fill(markDisplay, dark: dark).opacity(MarkStyle.tintAlpha(dark: dark))
     }
 
     private var ringed: Bool {
@@ -233,7 +265,7 @@ struct ClipCard: View {
 
     /// As the Mac's card on a solid shelf: opaque white on a light ground, white at 10 percent on a dark one.
     private var cardFill: Color {
-        colorScheme == .dark ? Color.white.opacity(0.10) : .white
+        themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
     }
 
     private var commands: ClipCommandActions {

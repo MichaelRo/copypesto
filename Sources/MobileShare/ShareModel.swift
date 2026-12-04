@@ -30,7 +30,7 @@ final class ShareModel {
         guard let inbox else { return refuse(.unavailable) }
         guard (try? inbox.publishedKey()) != nil else { return refuse(.noKey) }
         do {
-            guard let read = try await ShareReader.item(from: providers) else {
+            guard let read = try await InboxItemReader.item(from: providers) else {
                 let types = providers.flatMap(\.registeredTypeIdentifiers).joined(separator: ", ")
                 Self.logger.error("Nothing Pesto keeps among the shared types: \(types, privacy: .public)")
                 return refuse(.unsupported)

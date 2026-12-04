@@ -51,7 +51,7 @@ public enum ShelfDeletion {
 
     /// A card's menu: the selection when the card is part of a selection of several, otherwise that card alone.
     public static func targets(selection: [UUID], requestedFor card: UUID) -> [UUID] {
-        selection.count > 1 && selection.contains(card) ? selection : [card]
+        ShelfBulk.targets(selection: selection, requestedFor: card)
     }
 }
 

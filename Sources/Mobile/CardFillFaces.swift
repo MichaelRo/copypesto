@@ -14,6 +14,8 @@ struct PictureCardFace<Foot: View>: View {
     var backdrop = PictureBackdrop.blurredCopy
     var animation: GIFFrames.Animation?
     var title: String?
+    /// The link's page title under a kicker (ADR 0094).
+    var caption: String?
     var subtitle: String?
     @ViewBuilder let foot: () -> Foot
     @Environment(\.pestoSurface) private var surface
@@ -22,12 +24,19 @@ struct PictureCardFace<Foot: View>: View {
         ZStack(alignment: .bottom) {
             picture
             VStack(alignment: .leading, spacing: 4) {
-                if title != nil || subtitle != nil {
+                if title != nil || caption != nil || subtitle != nil {
                     VStack(alignment: .leading, spacing: 1) {
                         if let title {
                             Text(title)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        if let caption {
+                            Text(caption)
+                                .font(.caption)
+                                .foregroundStyle(.primary.opacity(0.9))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         }
@@ -65,7 +74,7 @@ struct PictureCardFace<Foot: View>: View {
                 filled(image)
             } else {
                 let aspect = Double(image.size.width / max(image.size.height, 1))
-                let band: CGFloat = title == nil && subtitle == nil ? 30 : 54
+                let band: CGFloat = title == nil && subtitle == nil ? 30 : (caption == nil ? 54 : 68)
                 let pixels = pixelSize
                 ZStack {
                     switch backdrop {

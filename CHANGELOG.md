@@ -6,6 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## [Unreleased]
+### Fixed
+- **Finder shows the new icon after an update.** The first launch of each version asks macOS to read the app's bundle again, so Finder no longer keeps the previous icon.
+
 ### Changed
 - **English only.** The app, its extensions and the App Store listing are in English while the translations get a native review. The translations are kept, not deleted. ([ADR 0096](decisions/0096-english-only-until-reviewed.md))
 

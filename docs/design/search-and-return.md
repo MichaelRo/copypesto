@@ -51,8 +51,8 @@ underneath (a global monitor), noted, not changed.
 
 | State | Key | Before (`main`) | After (#205) |
 |---|---|---|---|
-| Shelf, a word typed before switching (2 to 32 letters) | Chips and cards | A chip with the word in quotes, and the clips that match it; a tap inserts a clip and replaces the word | Unchanged |
-| Shelf, a word with matches | Return | Types a new line | **Insert**: inserts the first match, replacing the word; that card is ringed. A picture is never ringed and never inserted (it is copied by a tap) |
+| Shelf, a word typed before switching | Chips and cards | A chip with the word in quotes, and the clips that match it | Removed by ADR 0105: selected text offers *Save Selection* instead |
+| Shelf, a word with matches | Return | Types a new line | Removed by ADR 0105: Return types a new line |
 | Shelf, no word or no match | Return | Types a new line | Types a new line |
 | Shelf | Search | A magnifier key in the bottom row | A round key beside the chips |
 | Search page | Typing, Delete | Letters (one layout) type only into Pesto's own field; Delete in the bottom row | The person's own layouts, Shift, accents; Delete in the letter rows |

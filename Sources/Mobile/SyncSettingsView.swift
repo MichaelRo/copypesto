@@ -59,6 +59,12 @@ private struct SyncSettingsForm: View {
                     Button("Choose Folder Again\u{2026}") { picksFolder = true }
                         .accessibilityIdentifier(MobileAccessibilityID.syncChooseFolderButton)
                 }
+                if !sync.isEnabled {
+                    Link(destination: CompanionApps.macDownload) {
+                        Label("Get Pesto for Mac", systemImage: "laptopcomputer")
+                    }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncMacDownloadLink)
+                }
             } footer: {
                 if !sync.isEnabled { Text(verbatim: SyncCopy.intro(device)) }
             }

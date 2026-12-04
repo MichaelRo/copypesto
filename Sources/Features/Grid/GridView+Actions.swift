@@ -45,6 +45,16 @@ extension GridView {
         }
     }
 
+    /// Show in History from a learned rule: focuses and scrolls to the clip once the shelf holds it (ADR 0093).
+    func focusPendingClip() {
+        guard !isPinnedHost, let id = appState.pendingFocusClipID,
+              let index = displayedItems.firstIndex(where: { $0.id == id }) else { return }
+        focusedIndex = index
+        focusedID = id
+        scrollRequest = ShelfScrollRequest(id: id, animated: false)
+        appState.pendingFocusClipID = nil
+    }
+
     func scrollToFocused(animated: Bool = true) {
         guard displayedItems.indices.contains(focusedIndex) else { return }
         scrollRequest = ShelfScrollRequest(id: displayedItems[focusedIndex].id, animated: animated)
@@ -413,14 +423,6 @@ extension GridView {
         Task {
             await appState.attempt("Couldn’t save the shortcut") {
                 _ = try await appState.storageService?.assignHotkeySlot(slot, to: id)
-            }
-        }
-    }
-
-    func togglePin(ofClip id: UUID) {
-        Task {
-            await appState.attempt("Couldn’t pin the clip") {
-                _ = try await appState.storageService?.togglePinned(id: id)
             }
         }
     }

@@ -19,7 +19,10 @@ extension MobileAppState {
         let count = pasteboard.changeCount
         let hasContent = pasteboard.hasStrings || pasteboard.hasURLs || pasteboard.hasImages
         let lastSeen = defaults.value(for: Setting.lastSeenPasteboardChange)
-        hasSupportedPasteboardContent = hasContent
+        // `types` names only the first item's types; a marker on any item makes the whole copy private.
+        let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
+        let isConcealed = types.contains(where: ExclusionRules.concealedTypeMarkers.contains)
+        hasSupportedPasteboardContent = hasContent && !isConcealed
         if hasContent, MobileClipboard.isOwnWrite(on: pasteboard) {
             if count != lastSeen { defaults.set(count, for: Setting.lastSeenPasteboardChange) }
             clipboardOfferCount = nil
@@ -28,11 +31,15 @@ extension MobileAppState {
         if !hasContent || clipboardOfferCount != count {
             clipboardOfferCount = nil
         }
+        let isRemote = KeyboardCapture.isFromAnotherDevice(types: types)
         let decision = ClipboardOffer.decide(
             changeCount: count,
             lastSeen: lastSeen,
             hasContent: hasContent,
-            addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen)
+            addsAutomatically: permitsAutomaticCapture && defaults.value(for: Setting.addsCopiesOnOpen),
+            isFromAnotherDevice: isRemote,
+            keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies),
+            isConcealed: isConcealed
         )
         switch decision {
         case .nothing:
@@ -44,7 +51,6 @@ extension MobileAppState {
             defaults.set(count, for: Setting.lastSeenPasteboardChange)
             clipboardOfferCount = nil
             let providers = pasteboard.itemProviders
-            let types = pasteboard.types
             guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
             guard !providers.isEmpty else {
                 recordAutomaticCapture(.blocked(clock()), defaults: defaults)
@@ -59,7 +65,7 @@ extension MobileAppState {
             }
             guard let capture else { return }
             _ = await add(
-                capture.with(captureMethod: .paste),
+                capture.with(captureMethod: .paste).with(isRemote: isRemote),
                 into: resolvedDefaultPasteCollectionID(defaults: defaults),
                 assignCollectionOnlyIfUnfiled: true,
                 reportEmpty: false
@@ -78,6 +84,7 @@ extension MobileAppState {
         await add(
             from: providers,
             method: .paste,
+            pasteboardTypes: AppPasteboard.general.types,
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
             assignCollectionOnlyIfUnfiled: true
         )

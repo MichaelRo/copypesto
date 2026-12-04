@@ -10,6 +10,7 @@ struct CollectionChipStrip<Chip: View>: View {
     @ViewBuilder let chipView: (LibraryChip) -> Chip
 
     @Environment(MobileAppState.self) private var appState
+    @Environment(LibraryModel.self) private var library
     @Environment(\.layoutDirection) private var direction
     @Environment(\.pestoAccent) private var accent
     @Namespace private var viewport
@@ -19,11 +20,13 @@ struct CollectionChipStrip<Chip: View>: View {
 
     private enum ClipDropTarget: Equatable {
         case pinned
+        case newCollection
         case collection(UUID)
 
         var chip: LibraryChip {
             switch self {
             case .pinned: .pinned
+            case .newCollection: .newCollection
             case let .collection(id): .collection(id)
             }
         }
@@ -43,7 +46,7 @@ struct CollectionChipStrip<Chip: View>: View {
     }
 
     private var acceptsClipDrops: Bool {
-        hasPinnedChip || !destinations.isDisjoint(with: collectionChipIDs)
+        hasPinnedChip || chips.contains(.newCollection) || !destinations.isDisjoint(with: collectionChipIDs)
     }
 
     private var acceptsCollectionDrops: Bool {
@@ -53,20 +56,9 @@ struct CollectionChipStrip<Chip: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             let scroller = ScrollView(.horizontal) {
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(chips, id: \.self) { chip in
-                            chipView(chip)
-                                .overlay { dropOverlay(for: chip) }
-                                .id(chip)
-                                .onGeometryChange(for: CGRect.self) { proxy in
-                                    proxy.frame(in: .named(viewport))
-                                } action: { geometry.frames[chip] = $0 }
-                        }
-                    }
-                }
-                .padding(.horizontal, CardGridLayout.margin)
-                .padding(.vertical, 2)
+                chipRow
+                    .padding(.horizontal, CardGridLayout.margin)
+                    .padding(.vertical, 2)
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -102,6 +94,8 @@ struct CollectionChipStrip<Chip: View>: View {
                                 switch clipTarget(at: point) {
                                 case .pinned:
                                     return appState.pinDraggedClip(from: providers)
+                                case .newCollection:
+                                    return appState.beginCollection(fromDraggedClip: providers, in: library)
                                 case let .collection(id):
                                     return appState.fileDraggedClip(from: providers, into: id)
                                 case nil:
@@ -128,6 +122,29 @@ struct CollectionChipStrip<Chip: View>: View {
                     }
             } else {
                 scroller
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var chipRow: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: 8) { chipStack }
+        } else {
+            chipStack
+        }
+    }
+
+    private var chipStack: some View {
+        let space = viewport
+        return HStack(spacing: 8) {
+            ForEach(chips, id: \.self) { chip in
+                chipView(chip)
+                    .overlay { dropOverlay(for: chip) }
+                    .id(chip)
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .named(space))
+                    } action: { geometry.frames[chip] = $0 }
             }
         }
     }
@@ -193,6 +210,9 @@ struct CollectionChipStrip<Chip: View>: View {
 
     private func clipTarget(at point: CGPoint) -> ClipDropTarget? {
         if hasPinnedChip, geometry.frames[.pinned]?.contains(point) == true { return .pinned }
+        if chips.contains(.newCollection), geometry.frames[.newCollection]?.contains(point) == true {
+            return .newCollection
+        }
         return destinations.first { id in
             collectionChipIDs.contains(id) && geometry.frames[.collection(id)]?.contains(point) == true
         }.map(ClipDropTarget.collection)

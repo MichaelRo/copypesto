@@ -75,6 +75,47 @@ struct SharedInboxTests {
         #expect(abs(parsedV1.createdAt.timeIntervalSince(date)) < 0.002)
     }
 
+    @Test("a keyboard copy says it came from the clipboard, and from another device; a share is written as before")
+    func whenTheOriginIsTheClipboard_thenItRoundTripsAndAShareKeepsItsFormat() throws {
+        let key = Curve25519.KeyAgreement.PrivateKey()
+        let gifURL = try #require(URL(string: "https://media.giphy.com/media/abc/giphy.gif"))
+        let picture = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let items = try [
+            #require(InboxItem.text("from the keyboard", at: date)).from(.clipboard(isRemote: false)),
+            #require(InboxItem.text("from the Mac", at: date)).from(.clipboard(isRemote: true)),
+            InboxItem(typeIdentifier: "public.png", payload: picture, createdAt: date, sourceImageURL: gifURL)
+                .from(.clipboard(isRemote: true))
+        ]
+        for item in items {
+            let opened = try InboxEnvelope.open(InboxEnvelope.seal(item, to: InboxPublicKey(key.publicKey)), with: key)
+            #expect(opened.origin == item.origin)
+            #expect(opened.payload == item.payload)
+            #expect(opened.sourceImageURL == item.sourceImageURL)
+            #expect(try item.plaintext().first == 3)
+        }
+        let shared = try #require(InboxItem.text("shared", at: date))
+        #expect(shared.origin == .share)
+        #expect(try shared.plaintext().first == 1)
+        let sharedPicture = InboxItem(
+            typeIdentifier: "public.png",
+            payload: picture,
+            createdAt: date,
+            sourceImageURL: gifURL
+        )
+        #expect(try sharedPicture.plaintext().first == 2)
+    }
+
+    @Test("a version 3 item cut short or with an unknown origin does not parse")
+    func whenAVersion3ItemIsDamaged_thenItIsRefused() throws {
+        let item = try #require(InboxItem.text("from the keyboard", at: date)).from(.clipboard(isRemote: true))
+        let plaintext = try item.plaintext()
+        let typeEnd = 11 + "public.utf8-plain-text".utf8.count
+        #expect(throws: InboxError.self) { try InboxItem.parse(plaintext: plaintext.prefix(typeEnd)) }
+        var unknown = plaintext
+        unknown[typeEnd] = 0x80
+        #expect(throws: InboxError.self) { try InboxItem.parse(plaintext: unknown) }
+    }
+
     @Test("ineligible, oversized, truncated, or zero-length v2 sourceImageURLs are rejected")
     func whenSourceImageURLInvalidOrTruncated_thenRejected() throws {
         let picture = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])

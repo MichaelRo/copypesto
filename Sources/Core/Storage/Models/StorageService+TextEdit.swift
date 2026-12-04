@@ -37,7 +37,7 @@ extension StorageService {
     /// colour, place in the history) stays.
     func replaceText(
         of item: ClipboardItem, with text: String, plainHash: String, key: SymmetricKey?,
-        mimeType arrivedMimeType: String? = nil, beforeSave: (ClipboardItem) -> Void = { _ in }
+        mimeType arrivedMimeType: String? = nil, beforeSave: (ClipboardItem) throws -> Void = { _ in }
     ) throws {
         let payload = Data(text.utf8)
         let classified = ContentClassifier.classify(text: text)
@@ -57,7 +57,7 @@ extension StorageService {
             try applyEditedText(text, classified: classified, contentHash: contentHash, to: item)
             item.contentHash = contentHash
             if wasLink { forgetLinkPreview(of: item) }
-            beforeSave(item)
+            try beforeSave(item)
             PreviewTextCache.shared.clear()
             try saveOrRollback()
         } catch {
@@ -108,7 +108,8 @@ extension StorageService {
         item.textLength = classified.type == .text || classified.type == .code ? text.count : 0
         item.embeddingData = nil
         item.updateMetadata { $0.signature = nil }
-        item.isNSFW = classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned)
+        item.isNSFW = item.isAlwaysCovered
+            || (classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned))
         if keepsHidden { return }
         let sensitivity = LearnedSensitivityJudge.secret(in: text, contentHash: contentHash, rules: learned)
         item.sensitivityRaw = sensitivity?.category.rawValue

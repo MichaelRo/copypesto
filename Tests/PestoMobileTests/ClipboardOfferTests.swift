@@ -116,6 +116,72 @@ extension MobilePasteboardGlobals {
                 .contains { $0.displayPreviewText == "added on open" && $0.captureMethod == .paste })
         }
 
+        @Test(
+            "a copy an app marks private (a password manager's), on any of its items, is never offered, and Paste hides"
+        )
+        func whenTheCopyIsConcealed_thenNothingIsOffered() async throws {
+            for adds in [false, true] {
+                #expect(ClipboardOffer.decide(
+                    changeCount: 5, lastSeen: 4, hasContent: true, addsAutomatically: adds, isConcealed: true
+                ) == .nothing)
+            }
+
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            board.setItems([[
+                "public.utf8-plain-text": "hunter2", "org.nspasteboard.ConcealedType": Data()
+            ]])
+
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+
+            #expect(library.state.clipboardOfferCount == nil)
+            #expect(!library.state.hasSupportedPasteboardContent)
+
+            board.setItems([
+                ["public.utf8-plain-text": "a note"],
+                ["public.utf8-plain-text": "hunter2", "org.nspasteboard.ConcealedType": Data()]
+            ])
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+
+            #expect(library.state.clipboardOfferCount == nil)
+            #expect(!library.state.hasSupportedPasteboardContent)
+        }
+
+        @Test("a copy from another device is offered or added only when the person keeps those, and is marked remote")
+        func whenTheCopyCameFromAnotherDevice_thenTheSettingDecides() async throws {
+            #expect(ClipboardOffer.decide(
+                changeCount: 5, lastSeen: 4, hasContent: true, addsAutomatically: false,
+                isFromAnotherDevice: true, keepsRemoteCopies: false
+            ) == .nothing)
+            #expect(ClipboardOffer.decide(
+                changeCount: 5, lastSeen: 4, hasContent: true, addsAutomatically: true,
+                isFromAnotherDevice: true, keepsRemoteCopies: true
+            ) == .addNow)
+
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+            board.setItems([[
+                "public.utf8-plain-text": "copied on the Mac", "com.apple.is-remote-clipboard": Data()
+            ]])
+
+            // Kept unless the person turns it off: the iPhone offered a Mac's copy before the setting reached it.
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            try await library.refreshed()
+            #expect(library.store.items.contains { $0.displayPreviewText == "copied on the Mac" && $0.isRemote })
+
+            defaults.set(false, for: Setting.keepsRemoteCopies)
+            board.setItems([[
+                "public.utf8-plain-text": "copied on the Mac again", "com.apple.is-remote-clipboard": Data()
+            ]])
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            try await library.refreshed()
+            #expect(!library.store.items.contains { $0.displayPreviewText == "copied on the Mac again" })
+            #expect(library.state.clipboardOfferCount == nil)
+        }
+
         @Test("Only an automatic add updates AutomaticCaptureStatus, persisted across launches")
         func whenPasteIsManualOrUnavailable_thenOnlyAutomaticAddUpdatesStatus() async throws {
             let now = Date(timeIntervalSince1970: 1_800_000_000)

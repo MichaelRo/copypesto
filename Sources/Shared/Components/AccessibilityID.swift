@@ -30,6 +30,7 @@ enum AccessibilityID {
     static let authenticationUnavailable = "authentication-unavailable"
     static let applyHeldBackSettings = "apply-held-back-settings"
     static let revealHiddenClip = "reveal-hidden-clip"
+    static let shownSecretPicture = "shown-secret-picture"
     static let decodeJWTCopyPayload = "decode-jwt-copy-payload"
     static let shelfAuthenticationPrompt = "shelf-authentication-prompt"
     static let autoBackupNowButton = "auto-backup-now"
@@ -37,6 +38,8 @@ enum AccessibilityID {
     static let onboardingMoreOptions = "onboarding-more-options"
     static let showWelcomeButton = "show-welcome"
     static let copyDiagnosticsButton = "copy-diagnostics"
+    static let aboutCompanionLink = "about-companion-link"
+    static let syncCompanionLink = "sync-companion-link"
     static let onboardingMenuBarToggle = "onboarding-menu-bar"
     static let onboardingDevicesToggle = "onboarding-devices"
     static let onboardingLinkPreviewsToggle = "onboarding-link-previews"
@@ -124,6 +127,10 @@ enum AccessibilityID {
     static let pasteAllButton = "action-paste-all"
     static let pasteOneByOneButton = "action-paste-one-by-one"
     static let deleteSelectedButton = "action-delete-selected"
+    static let pinSelectedButton = "action-pin-selected"
+    static let moveSelectedMenu = "action-move-selected"
+    static let markSelectedMenu = "action-mark-selected"
+    static let privacySelectedMenu = "action-privacy-selected"
     static let deleteConfirmButton = "delete-confirm"
     static let stackCancelButton = "stack-cancel"
     static let stackAdvanceKeyMenu = "stack-advance-key"
@@ -144,6 +151,9 @@ enum AccessibilityID {
     static let announcementBanner = "overlay-announcement-banner"
     static let announcementPrimaryButton = "overlay-announcement-primary"
     static let announcementDismissButton = "overlay-announcement-dismiss"
+    static let announcementQRCode = "overlay-announcement-qr"
+    static let announcementOpenStoreButton = "overlay-announcement-open-store"
+    static let announcementDoneButton = "overlay-announcement-done"
     static let customDateRangeRow = "custom-date-range-row"
     static let customDateApplyButton = "custom-date-range-apply"
     static let customDateClearButton = "custom-date-range-clear"
@@ -223,6 +233,25 @@ enum AccessibilityID {
         "settings-forget-learned-\(id)"
     }
 
+    static func showLearnedRule(_ id: String) -> String {
+        "settings-show-learned-\(id)"
+    }
+
+    static func learnedRuleText(_ id: String) -> String {
+        "settings-learned-text-\(id)"
+    }
+
+    static func showLearnedRuleInHistory(_ id: String) -> String {
+        "settings-learned-in-history-\(id)"
+    }
+
+    static let addLearnedRule = "settings-add-learned-rule"
+    static let learnedRuleKind = "settings-learned-rule-kind"
+    static let learnedRuleSite = "settings-learned-rule-site"
+    static let learnedRuleApp = "settings-learned-rule-app"
+    static let learnedRuleBundleID = "settings-learned-rule-bundle-id"
+    static let learnedRuleAddConfirm = "settings-learned-rule-add"
+
     static func removeExcludedApp(_ bundleID: String) -> String {
         "settings-remove-excluded-\(bundleID)"
     }
@@ -259,6 +288,7 @@ enum AccessibilityID {
     static let onboardingSkipAccessibilityButton = "onboarding-skip-accessibility"
     static let onboardingGetStartedButton = "onboarding-get-started"
     static let onboardingBackButton = "onboarding-back"
+    static let onboardingDots = "onboarding-dots"
 
     /// Shelf suggestions
     static let shelfSuggestionBanner = "shelf-suggestion-banner"

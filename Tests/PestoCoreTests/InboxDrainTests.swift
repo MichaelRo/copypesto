@@ -141,6 +141,19 @@ struct InboxDrainTests {
         #expect(try fixture.items().isEmpty)
     }
 
+    @Test("a keyboard copy is added as a paste from the clipboard, and one from another device says so")
+    func whenTheItemCameFromTheKeyboard_thenItIsAPasteAndKeepsWhereItCameFrom() throws {
+        let local = try #require(InboxItem.text("copied in Notes")).from(.clipboard(isRemote: false))
+        let remote = try #require(InboxItem.text("copied on the Mac")).from(.clipboard(isRemote: true))
+        let shared = try #require(InboxItem.text("shared"))
+        #expect(InboxDrain.capture(of: local).captureMethod == .paste)
+        #expect(!InboxDrain.capture(of: local).isRemote)
+        #expect(InboxDrain.capture(of: remote).captureMethod == .paste)
+        #expect(InboxDrain.capture(of: remote).isRemote)
+        #expect(InboxDrain.capture(of: shared).captureMethod == .share)
+        #expect(!InboxDrain.capture(of: shared).isRemote)
+    }
+
     @Test("a shared picture's sourceImageURL threads into PasteboardCapture and triggers GIF upgrade")
     func whenSharedItemHasSourceImageURL_thenDrainThreadsItIntoIngest() async throws {
         let gifURL = try #require(URL(string: "https://media.giphy.com/media/shared/giphy.gif"))

@@ -5,6 +5,7 @@ import SwiftUI
 
 struct LibraryToolbar: ToolbarContent {
     let showsSettings: Bool
+    var barMaxX: CGFloat?
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.colorScheme) private var colorScheme
@@ -12,8 +13,14 @@ struct LibraryToolbar: ToolbarContent {
     @AppStorage(Setting.appTheme) private var theme: String
     @AppStorage(Setting.appThemeDark) private var darkTheme: String
     @AppStorage(Setting.accentColorHex) private var accentColorHex: String
-    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = 28
+    @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
+    @State private var idealTitleWidth: CGFloat = 0
+    @State private var titleMinX: CGFloat?
+
+    private var showsPaste: Bool {
+        appState.hasSupportedPasteboardContent && !appState.isHistoryLocked
+    }
 
     private var resolvedAccentHex: String {
         MobileTheme.resolve(
@@ -33,7 +40,49 @@ struct LibraryToolbar: ToolbarContent {
         return false
     }
 
+    private var everythingIsSelected: Bool {
+        library.selectsEveryVisibleResult
+    }
+
+    @ToolbarContentBuilder
+    private var selectionItems: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(everythingIsSelected ? "Deselect All" : "Select All") {
+                if everythingIsSelected {
+                    library.selectedClipIDs = []
+                } else {
+                    library.selectAll(library.visibleResultIDs)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .disabled(library.visibleResultIDs.isEmpty)
+            .accessibilityIdentifier(MobileAccessibilityID.selectAllButton)
+        }
+        ToolbarItem(placement: .principal) {
+            Text("\(library.selectedClipIDs.count) clips selected")
+                .font(.headline)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Done") { library.endSelection() }
+                .bold()
+        }
+    }
+
     var body: some ToolbarContent {
+        if library.isSelecting {
+            selectionItems
+        } else {
+            browsingItems
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var browsingItems: some ToolbarContent {
         if showsSettings {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
@@ -62,57 +111,54 @@ struct LibraryToolbar: ToolbarContent {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(MobileAccessibilityID.libraryTitle)
         }
-        .sharedBackgroundVisibility(.hidden)
-        if library.isSelecting {
+        .libraryTitleBackgroundHidden()
+        if showsPaste {
             ToolbarItem(placement: .primaryAction) {
-                Button("Done") { library.endSelection() }
-                    .bold()
-            }
-        } else {
-            if appState.hasSupportedPasteboardContent, !appState.isHistoryLocked {
-                ToolbarItem(placement: .primaryAction) {
-                    PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
-                        let viewed = targetCollectionID
-                        let destination = viewed ?? appState.resolvedDefaultPasteCollectionID()
-                        Task {
-                            await appState.add(
-                                from: providers, method: .paste, into: destination,
-                                assignCollectionOnlyIfUnfiled: viewed == nil
-                            )
-                        }
+                PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
+                    let viewed = targetCollectionID
+                    let destination = viewed ?? appState.resolvedDefaultPasteCollectionID()
+                    Task {
+                        await appState.add(
+                            from: providers, method: .paste, into: destination,
+                            assignCollectionOnlyIfUnfiled: viewed == nil
+                        )
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonBorderShape(.circle)
-                    .tint(accent)
-                    .id(resolvedAccentHex)
-                    .accessibilityLabel(Text("Paste"))
-                    .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
                 }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.circle)
+                .tint(accent)
+                .id(resolvedAccentHex)
+                .accessibilityLabel(Text("Paste"))
+                .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
+            }
+            if #available(iOS 26, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Select Clips", systemImage: "checklist.checked") {
-                    library.beginSelection()
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Select Clips", systemImage: "checklist.checked") {
+                library.beginSelection()
             }
+            .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
+        }
+        if #available(iOS 26, *) {
             ToolbarSpacer(.fixed, placement: .primaryAction)
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("New Note", systemImage: "note.text") {
-                        library.noteSavesToAll = createsSnippet
-                        library.isComposing = true
-                    }
-                    Button("New Snippet", systemImage: "curlybraces") {
-                        library.beginNewSnippet()
-                    }
-                } label: {
-                    Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")
-                } primaryAction: {
-                    if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button("New Note", systemImage: "note.text") {
+                    library.noteSavesToAll = createsSnippet
+                    library.isComposing = true
                 }
-                .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
+                Button("New Snippet", systemImage: "curlybraces") {
+                    library.beginNewSnippet()
+                }
+            } label: {
+                Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")
+            } primaryAction: {
+                if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
             }
+            .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
         }
     }
 
@@ -120,13 +166,12 @@ struct LibraryToolbar: ToolbarContent {
     private var titleView: some View {
         let sidebarVisible = !showsSettings
         if LibraryTitle.showsWordmark(for: library.filter.scope, sidebarVisible: sidebarVisible) {
-            let height = min(wordmarkHeight, 34)
-            let width = (height * 91 / 32).rounded()
+            let size = WordmarkMetrics.size(scaledHeight: wordmarkHeight)
             Image("PestoWordmark")
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: width, height: height)
+                .frame(width: size.width, height: size.height)
                 .fixedSize()
                 .foregroundStyle(accent)
                 .accessibilityLabel(Text("Pesto"))
@@ -134,16 +179,28 @@ struct LibraryToolbar: ToolbarContent {
             let title = LibraryTitle.text(
                 for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible
             )
-            ViewThatFits(in: .horizontal) {
-                Text(title)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                Text(title)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(1)
-                    .frame(width: 145, alignment: .leading)
-            }
+            Text(title)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(
+                    width: LibraryTitleRoom.width(
+                        ideal: idealTitleWidth, titleMinX: titleMinX, barMaxX: barMaxX, showsPaste: showsPaste
+                    ),
+                    alignment: .leading
+                )
+                .background {
+                    Text(title)
+                        .font(.title3.weight(.bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { idealTitleWidth = ceil($0) }
+                }
+                // Whole points: the width depends on where the name starts, and at large text sizes the bar moved it by
+                // fractions of a point on every pass, which never settled (the app hung).
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX.rounded() } action: { titleMinX = $0 }
         }
     }
 }
@@ -158,6 +215,17 @@ enum LibraryTitle {
         case .all: sidebarVisible ? scope.title : "Pesto"
         case .pinned: scope.title
         case let .collection(id): collections.first { $0.id == id }?.name ?? scope.title
+        }
+    }
+}
+
+extension ToolbarContent {
+    @ToolbarContentBuilder
+    func libraryTitleBackgroundHidden() -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }

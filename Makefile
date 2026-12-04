@@ -19,6 +19,7 @@ XCODEBUILD = DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \
 
 # The iPhone and iPad app (ADR 0046). It has its own derived data, so a Mac build and an iOS build never share one.
 MOBILE_BUILD_DIR = .build/xcode-ios-app
+MOBILE_SIZE_DIR = .build/size
 IPHONE_SIMULATOR ?= iPhone 17
 IPAD_SIMULATOR   ?= iPad Air 11-inch (M4)
 MOBILE_SCHEME   ?= PestoMobile
@@ -167,6 +168,19 @@ pictures: generate ## [Maintenance] Retake every picture of the README, guide an
 frame-app-store-screenshots: ## [Release] Composite raw/manual iOS & iPadOS App Store screenshots into framed 6.9" and 13" opaque PNGs
 	node scripts/frame-app-store-screenshots.mjs
 
+.PHONY: render-app-store-artwork
+render-app-store-artwork: ## [Release] Render App Store Connect Creative Assets (5244x2950 universal, 3840x1646 header, 3840x2560 search; pass DEBUG_GUIDES=1 for safe-area overlays)
+	node scripts/render-app-store-artwork.mjs $(if $(filter 1 true,$(DEBUG_GUIDES)),--debug-guides,)
+
+.PHONY: upload-app-store-artwork
+upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-artwork.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
+.PHONY: test-scripts
+test-scripts: ## [Test] Run the script tests (App Store artwork & uploader)
+	node --test scripts/render-app-store-artwork.test.mjs
+	node --test scripts/upload-app-store-artwork.test.mjs
+
 .PHONY: upload-app-store-screenshots
 upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-screenshots.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
@@ -275,6 +289,14 @@ test-core: ## [Test] Run Core/ unit tests via SPM — fast, no Xcode project nee
 .PHONY: build-mobile
 build-mobile: generate ## [Develop] Build the iPhone and iPad app for the simulator
 	$(XCODEBUILD_MOBILE) -destination 'generic/platform=iOS Simulator' build
+
+.PHONY: check-mobile-size
+check-mobile-size: generate ## [Develop] Archive the iOS app unsigned (Release, device) and check its size budget and that Core is one shared framework (docs/development.md, "iOS app size")
+	rm -rf $(MOBILE_SIZE_DIR)/Pesto.xcarchive
+	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Release \
+		-destination 'generic/platform=iOS' -archivePath $(MOBILE_SIZE_DIR)/Pesto.xcarchive \
+		-derivedDataPath $(MOBILE_SIZE_DIR)/derived CODE_SIGNING_ALLOWED=NO archive
+	MOBILE_SIZE_DIR=$(MOBILE_SIZE_DIR) scripts/check-ios-size.sh
 
 .PHONY: build-mobile-device
 build-mobile-device: generate ## [Develop] Build the iPhone and iPad app for a connected device, signed for APPLE_TEAM_ID (DEVICE="name" or DEVICE_ID=<udid>; docs/ios-signing.md)
@@ -433,6 +455,10 @@ export: archive ## [Release] Export and sign the archive for Developer ID distri
 
 .PHONY: notarize
 notarize: export ## [Release] Notarize, wait for Apple's response, and staple the ticket
+	$(MAKE) notarize-app
+
+.PHONY: notarize-app
+notarize-app: ## [Release] The notarize step alone, on an app already exported to .build/xcode/export (release.yml's notarize job: no archive, no export)
 	ditto -c -k --keepParent $(EXPORT_PATH)/Pesto.app $(EXPORT_PATH)/Pesto.app.zip
 	xcrun notarytool submit $(EXPORT_PATH)/Pesto.app.zip \
 		--keychain-profile pesto-notarytool \
@@ -446,6 +472,10 @@ SIGN_ID ?= Developer ID Application
 
 .PHONY: dmg
 dmg: notarize ## [Release] Package the notarized app into a signed, notarized, stapled DMG (the file Sparkle serves)
+	$(MAKE) dmg-package
+
+.PHONY: dmg-package
+dmg-package: ## [Release] The DMG step alone, on an app already notarized and stapled in .build/xcode/export (release.yml's notarize job)
 	rm -f $(EXPORT_PATH)/Pesto-*.dmg $(EXPORT_PATH)/Pesto-*.dmg.sha256
 	scripts/make-dmg.sh $(EXPORT_PATH)/Pesto.app $(DMG)
 	codesign --force --sign "$(SIGN_ID)" --timestamp $(DMG)

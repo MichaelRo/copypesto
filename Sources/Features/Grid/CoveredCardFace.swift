@@ -2,8 +2,9 @@
 import PestoCore
 import SwiftUI
 
-/// The cover over a card hidden for a screen share. It takes `CoverFacts` and nothing else, so no other fact about the
-/// clip can be drawn here (ADR 0028; the person's mark is one of them, ADR 0089).
+/// The cover over a card hidden for a screen share or by the content filter. It takes `CoverFacts` and, for the content
+/// filter's blur only, the person's own title, so no other fact about the clip can be drawn here (ADR 0028; the
+/// person's mark is one of them, ADR 0089, and their title the other, ADR 0094).
 struct CoveredCardFace: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var systemDifferentiateWithoutColor
@@ -15,6 +16,8 @@ struct CoveredCardFace: View {
     let ringColor: Color?
     /// Why the card is covered, when it is not a screen share ("Sensitive content" for the content filter).
     var note: String?
+    /// The person's title, passed only where `CardConcealment.showsPersonTitle` allows it: never for a screen share.
+    var title: String?
     let show: () -> Void
 
     var body: some View {
@@ -25,6 +28,7 @@ struct CoveredCardFace: View {
             .overlay(alignment: .topLeading) {
                 if let markDisplay { CardMarkTab(display: markDisplay, separator: nil) }
             }
+            .overlay(alignment: .topLeading) { kicker }
             .overlay { centre }
             .overlay {
                 if let ringColor {
@@ -50,6 +54,19 @@ struct CoveredCardFace: View {
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
+    }
+
+    @ViewBuilder
+    private var kicker: some View {
+        if let title {
+            Text(title)
+                .scaledFont(size: 12, weight: .semibold, maxScale: 1.2)
+                .foregroundStyle(.primary.opacity(0.95))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.horizontal, 10)
+                .padding(.top, CardLayout.contentTopInset)
+        }
     }
 
     private var markDisplay: CardMarkDisplay? {

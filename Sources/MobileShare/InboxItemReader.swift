@@ -3,28 +3,46 @@ import Foundation
 import PestoCore
 import UniformTypeIdentifiers
 
-/// Reads what another app shared into one inbox item, within the extension's memory limit: a picture is read from its
-/// file only when it is small enough to keep as it is, and otherwise scaled down from the file by ImageIO (a GIF too
-/// large to keep whole is refused, not reduced to its first frame).
+/// Reads what another app shared, or what the keyboard saves from the clipboard (ADR 0104), into one inbox item within
+/// the extension's memory limit: a picture is read from its file only when it is small enough to keep as it is, and
+/// otherwise scaled down from the file by ImageIO (a GIF too large to keep whole is refused, not reduced to its first
+/// frame).
 @MainActor
-enum ShareReader {
+enum InboxItemReader {
     struct Unreadable: Error {}
 
-    static func item(from providers: [NSItemProvider]) async throws -> InboxItem? {
+    /// How much text is read, how large a picture may be kept as it is, and the longer side a larger one is scaled to.
+    struct Budget {
+        let maxTextBytes: Int
+        let keepsOriginalUpTo: Int
+        let maxPixel: Int
+
+        static let share = Budget(
+            maxTextBytes: InboxPolicy.maxTextBytes, keepsOriginalUpTo: InboxPolicy.maxPictureBytes,
+            maxPixel: InboxPolicy.maxConvertedPixel
+        )
+        /// A keyboard has a fraction of a share extension's memory, and the text is copied again to be sealed.
+        static let keyboard = Budget(maxTextBytes: 2 * 1024 * 1024, keepsOriginalUpTo: 8 * 1024 * 1024, maxPixel: 2048)
+    }
+
+    static func item(from providers: [NSItemProvider], budget: Budget = .share) async throws -> InboxItem? {
         for provider in providers {
             let types = provider.registeredTypeIdentifiers
             guard let choice = SharedContentChoice.choose(typeIdentifiers: types) else { continue }
-            if let item = try await item(choice, from: provider) { return item }
+            if let item = try await item(choice, from: provider, budget: budget) { return item }
         }
         return nil
     }
 
-    private static func item(_ choice: SharedContentChoice, from provider: NSItemProvider) async throws -> InboxItem? {
+    private static func item(
+        _ choice: SharedContentChoice, from provider: NSItemProvider, budget: Budget
+    ) async throws
+    -> InboxItem? {
         switch choice {
         case let .picture(type):
-            return try await picture(of: type, from: provider, keepsOriginal: true)
+            return try await picture(of: type, from: provider, keepsOriginal: true, budget: budget)
         case let .pictureToConvert(type):
-            return try await picture(of: type, from: provider, keepsOriginal: false)
+            return try await picture(of: type, from: provider, keepsOriginal: false, budget: budget)
         case .link:
             return try await InboxItem.link(url(from: provider))
         case .text:
@@ -33,7 +51,7 @@ enum ShareReader {
             let type = registered.contains(utf8)
                 ? utf8 : registered.first { UTType($0)?.conforms(to: .plainText) == true } ?? utf8
             let raw = try await data(of: type, from: provider)
-            guard raw.count <= InboxPolicy.maxTextBytes else { throw InboxError.tooLarge }
+            guard raw.count <= budget.maxTextBytes else { throw InboxError.tooLarge }
             let encoding: String.Encoding = type == UTType.utf16PlainText.identifier ? .utf16 : .utf8
             guard let text = String(data: raw, encoding: encoding) else { throw Unreadable() }
             return InboxItem.text(text)
@@ -41,7 +59,7 @@ enum ShareReader {
     }
 
     private static func picture(
-        of type: String, from provider: NSItemProvider, keepsOriginal: Bool
+        of type: String, from provider: NSItemProvider, keepsOriginal: Bool, budget: Budget
     ) async throws
     -> InboxItem? {
         let payload: (Data, String) = try await withCheckedThrowingContinuation { continuation in
@@ -50,7 +68,9 @@ enum ShareReader {
                     continuation.resume(throwing: error ?? Unreadable())
                     return
                 }
-                continuation.resume(with: Result { try readPicture(at: url, type: type, keepsOriginal: keepsOriginal) })
+                continuation.resume(with: Result {
+                    try readPicture(at: url, type: type, keepsOriginal: keepsOriginal, budget: budget)
+                })
             }
         }
         let sourceURL = (payload.1 == UTType.gif.identifier || !LinkPreviewPolicy.isEnabled())
@@ -87,18 +107,18 @@ enum ShareReader {
 
     /// Runs inside the provider's callback, while the file it lent still exists.
     private nonisolated static func readPicture(
-        at url: URL, type: String, keepsOriginal: Bool
+        at url: URL, type: String, keepsOriginal: Bool, budget: Budget
     ) throws
     -> (Data, String) {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? Int.max
         if keepsOriginal {
             switch InboxPolicy.handling(ofStoredPictureType: type, byteCount: size) {
-            case .keep: return try (Data(contentsOf: url), type)
-            case .refuse: throw InboxError.tooLarge
-            case .scaleDown: break
+            case .keep where size <= budget.keepsOriginalUpTo: return try (Data(contentsOf: url), type)
+            case .keep where type == UTType.gif.identifier, .refuse: throw InboxError.tooLarge
+            case .keep, .scaleDown: break
             }
         }
-        let png = ImageDownsampler.thumbnailPNG(contentsOf: url, maxPixel: InboxPolicy.maxConvertedPixel)
+        let png = ImageDownsampler.thumbnailPNG(contentsOf: url, maxPixel: budget.maxPixel)
         guard let png else { throw Unreadable() }
         guard png.count <= InboxPolicy.maxPictureBytes else { throw InboxError.tooLarge }
         return (png, UTType.png.identifier)

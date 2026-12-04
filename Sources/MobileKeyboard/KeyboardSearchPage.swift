@@ -164,7 +164,7 @@ struct KeyboardSearchPage: View {
                     }
                 }
             }
-            .scrollEdgeEffectHidden(true, for: .all)
+            .keyboardScrollEdgesHidden()
             .id(query.search ?? "")
         }
     }

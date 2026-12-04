@@ -11,4 +11,18 @@ struct KeyboardAppearanceStyleTests {
         #expect(KeyboardAppearanceStyle.style(for: .default) == .unspecified)
         #expect(KeyboardAppearanceStyle.style(for: nil) == .unspecified)
     }
+
+    @Test("a field that asks for nothing follows the phone's setting, whatever the field before it asked for")
+    func whenFieldAsksForNothing_thenThePhonesSettingDecides() {
+        #expect(KeyboardAppearanceStyle.isDark(requested: .default, system: .dark) == true)
+        #expect(KeyboardAppearanceStyle.isDark(requested: .default, system: .light) == false)
+        #expect(KeyboardAppearanceStyle.isDark(requested: nil, system: .dark) == true)
+        #expect(KeyboardAppearanceStyle.isDark(requested: .default, system: nil) == nil)
+    }
+
+    @Test("a field's own request wins over the phone's setting")
+    func whenFieldAsks_thenItsRequestWins() {
+        #expect(KeyboardAppearanceStyle.isDark(requested: .dark, system: .light) == true)
+        #expect(KeyboardAppearanceStyle.isDark(requested: .light, system: .dark) == false)
+    }
 }

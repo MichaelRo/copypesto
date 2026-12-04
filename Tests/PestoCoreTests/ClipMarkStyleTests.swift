@@ -24,6 +24,16 @@ struct ClipMarkStyleTests {
         }
     }
 
+    @Test("the palette is ten colors in order with these exact light and dark values (ADR 0095)")
+    func whenPaletteIsRead_thenItIsTheTenAgreed() {
+        let light = ["C90D23", "B85A00", "EEDA37", "317F04", "1A73D5", "852FBC", "CC2F7C", "0B7E7A", "7A4B22", "4D535B"]
+        let dark = ["FF7979", "FFA14B", "F7E04F", "66D45C", "5ABDF2", "C583F3", "FF8DC0", "4FD6C8", "B98A62", "A1A5AB"]
+        #expect(ClipMark.allCases.count == 10)
+        #expect(ClipMark.allCases.map { ClipMarkStyle.hex($0, dark: false) } == light)
+        #expect(ClipMark.allCases.map { ClipMarkStyle.hex($0, dark: true) } == dark)
+        #expect(ClipMarkStyle.strokeHex == "6B5E00")
+    }
+
     @Test("only light Yellow needs the stroke")
     func whenAFillIsTooLight_thenOnlyItGetsAStroke() {
         let stroked = ClipMark.allCases.filter { ClipMarkStyle.needsStroke($0, dark: false) }
@@ -31,20 +41,21 @@ struct ClipMarkStyleTests {
         #expect(ClipMark.allCases.allSatisfy { !ClipMarkStyle.needsStroke($0, dark: true) })
     }
 
-    @Test("each mark has its own shape, and an unknown mark has neither color nor shape")
+    @Test("each of the ten marks has its own shape for Differentiate Without Color, and an unknown mark has none")
     func whenShapesAreAssigned_thenEachIsDistinct() {
         let shapes = ClipMark.allCases.compactMap(ClipMarkStyle.shape)
-        #expect(Set(shapes).count == ClipMark.allCases.count)
-        let teal = ClipMark(rawValue: "teal")
-        #expect(ClipMarkStyle.hex(teal, dark: false) == nil)
-        #expect(ClipMarkStyle.shape(teal) == nil)
+        #expect(Set(shapes).count == 10)
+        #expect(shapes == [.circle, .triangle, .square, .diamond, .hexagon, .star, .heart, .drop, .cross, .crescent])
+        let future = ClipMark(rawValue: "ultraviolet")
+        #expect(ClipMarkStyle.hex(future, dark: false) == nil)
+        #expect(ClipMarkStyle.shape(future) == nil)
     }
 
     @Test("no mark, or one this version does not know, draws nothing")
     func whenThereIsNoKnownMark_thenNothingIsDrawn() {
         #expect(CardMarkDisplay(mark: nil, differentiateWithoutColor: false, increaseContrast: false) == nil)
         #expect(CardMarkDisplay(
-            mark: ClipMark(rawValue: "teal"), differentiateWithoutColor: false, increaseContrast: false
+            mark: ClipMark(rawValue: "ultraviolet"), differentiateWithoutColor: false, increaseContrast: false
         ) == nil)
     }
 

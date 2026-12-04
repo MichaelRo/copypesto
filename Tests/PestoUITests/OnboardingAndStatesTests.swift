@@ -51,6 +51,36 @@ final class OnboardingAndStatesTests: PestoUITestCase {
         waitForNonExistence(onboardingWindow, timeout: 5, "Escape did not close the welcome screen")
     }
 
+    private func clickDot(_ index: Int) {
+        let dots = element(AccessibilityID.onboardingDots)
+        XCTAssertTrue(dots.waitUntilExists(timeout: 5), "no progress dots")
+        dots.coordinate(withNormalizedOffset: CGVector(dx: (18 + 36 * Double(index - 1)) / 108, dy: 0.5)).click()
+    }
+
+    func test_onboarding_whenAnEarlierDotIsClicked_thenItJumpsBack_andALaterUnreachedDotDoesNothing() {
+        launch(accessibility: "trusted")
+        send(.showOnboarding)
+        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 10))
+
+        clickDot(3)
+        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).exists, "the third step is not reached yet")
+
+        continueFromShelfStep()
+        continueFromPastingStep()
+        XCTAssertTrue(element(AccessibilityID.onboardingGetStartedButton).waitUntilExists(timeout: 5))
+
+        clickDot(1)
+        XCTAssertTrue(
+            element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 5),
+            "the first dot did not jump back"
+        )
+        clickDot(3)
+        XCTAssertTrue(
+            element(AccessibilityID.onboardingGetStartedButton).waitUntilExists(timeout: 5),
+            "a step reached earlier can be jumped to again"
+        )
+    }
+
     func test_firstRun_withAccessibilityDenied_showsOnboardingAndTheOverlayBanner() {
         launch(accessibility: "denied", defaults: [:])
 

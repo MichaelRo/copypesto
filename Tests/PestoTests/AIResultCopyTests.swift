@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
 import PestoCore
-import SwiftData
 import Testing
 @testable import Pesto
 
@@ -40,15 +39,18 @@ extension HostedGlobals {
         @Test("an ordinary answer is ingested into storage and visible in HistoryStore")
         func whenAnswerIsOrdinary_thenCopyIngestsIntoHistory() async throws {
             let container = try ModelContainerSetup.makeInMemory()
-            let service = StorageService(modelContainer: container)
+            let service = StorageService(modelContainer: container, environment: .testing())
             let store = HistoryStore(container: container)
             state.storageService = service
             state.historyStore = store
 
             state.copyAIResult(AIResult(action: .summarize, sourcePreview: "s", result: "Summary: lunch at noon"))
-            try await Task.sleep(for: .milliseconds(250))
+            let deadline = ContinuousClock.now + .seconds(10)
+            while store.items.isEmpty, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+            }
 
-            #expect(store.items.contains { $0.displayPreviewText == "Summary: lunch at noon" })
+            #expect(store.items.map(\.displayPreviewText) == ["Summary: lunch at noon"])
         }
     }
 }

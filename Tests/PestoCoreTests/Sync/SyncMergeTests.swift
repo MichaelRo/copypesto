@@ -25,11 +25,16 @@ final class SyncWorld {
         let container: ModelContainer
         let service: StorageService
         let clock: SyncClock
+        let recognizedTexts = RecognizedTextStore(
+            directory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-sync-world-recognized-\(UUID().uuidString)", isDirectory: true)
+        )
 
         init(name: String, time: TimeBox) throws {
             self.name = name
             container = try ModelContainerSetup.makeInMemory()
-            service = StorageService(modelContainer: container)
+            let texts = recognizedTexts
+            service = StorageService(modelContainer: container, environment: .testing { $0.recognizedTexts = texts })
             clock = SyncClock(deviceID: name, defaults: ThrowawayDefaults.make(), now: { time.now })
             SyncJournal.enable(for: container, clock: clock)
         }

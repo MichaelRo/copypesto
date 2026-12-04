@@ -77,7 +77,7 @@ struct ClipDetailView: View {
                 guard let container = appState.historyContainer else { return }
                 let id = item.id
                 Task {
-                    let loaded = await revealed(id, isShown: shown, container: container)
+                    let loaded = await revealed(id, type: item.type, isShown: shown, container: container)
                     guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown else {
                         return
                     }
@@ -98,7 +98,7 @@ struct ClipDetailView: View {
                 } else {
                     detailBodySection(item, concealment: concealment)
                 }
-                if item.sensitivityRaw != nil || (item.isNSFW && NSFWMode.current() != .show),
+                if item.sensitivityRaw != nil || item.isCoveredByContentFilter(in: NSFWMode.current()),
                    !appState.secretReveal.isCoveredForPrivacy(item.id)
                 {
                     revealControl(item, concealment: concealment)
@@ -163,7 +163,9 @@ struct ClipDetailView: View {
         let loaded = item.type == .image ? nil : await ClipContent.load(itemID: id, container: container)
         guard !Task.isCancelled else { return }
         content = loaded
-        revealedText = await revealed(id, isShown: appState.secretReveal.isShown(id), container: container)
+        revealedText = await revealed(
+            id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
+        )
         await loadSimilarClips(for: item)
     }
 
@@ -175,9 +177,12 @@ struct ClipDetailView: View {
         Binding(get: { library.textEdit?.draft ?? "" }, set: { library.textEdit?.draft = $0 })
     }
 
-    private func revealed(_ id: UUID, isShown: Bool, container: ModelContainer) async -> String? {
-        guard isShown else { return nil }
-        return await HiddenClipReveal.readableText(from: ClipContent.payload(itemID: id, container: container))
+    private func revealed(_ id: UUID, type: ClipboardType, isShown: Bool, container: ModelContainer) async -> String? {
+        guard isShown, type != .image else { return nil }
+        return await HiddenClipReveal.revealed(
+            type: type,
+            payload: ClipContent.payload(itemID: id, container: container)
+        )?.text
     }
 
     private struct TaskKey: Hashable {
@@ -336,7 +341,7 @@ struct ClipDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-        } else if item.isNSFW, NSFWMode.current() != .show {
+        } else if item.isCoveredByContentFilter(in: NSFWMode.current()) {
             if !concealment.isNSFWBlurred, appState.secretReveal.isNSFWShown(item.id) {
                 Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hideNSFW(item.id) }
             } else {
@@ -389,10 +394,11 @@ struct ClipDetailView: View {
                 CopyActionsMenu(item: item)
                 BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
                 AIActionsMenu(item: item)
-                if !concealment.isConcealed, item.sensitivityRaw == nil, item.type == .image || item.type == .url {
+                if !concealment.isConcealed, item.sensitivityRaw == nil {
+                    let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
                     Button(
-                        item.isNSFW ? "Mark as Not Sensitive" : "Mark as Sensitive",
-                        systemImage: item.isNSFW ? "eye" : "eye.slash"
+                        covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
+                        systemImage: covered ? "eye" : "eye.slash"
                     ) {
                         appState.secretReveal.hideNSFW(item.id)
                         appState.toggleSensitive(item)

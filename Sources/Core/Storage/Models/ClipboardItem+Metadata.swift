@@ -93,6 +93,18 @@ public extension ClipboardItem {
         set { if metadata.customSymbolName != newValue { updateMetadata { $0.customSymbolName = newValue } } }
     }
 
+    /// Marked Sensitive by the person (or by an Always Cover rule): covered whatever the content filter's mode is.
+    var isAlwaysCovered: Bool {
+        isNSFW && metadata.alwaysCovered == true
+    }
+
+    /// Whether the content filter's cover is drawn over this clip in `mode` (Show draws it only for a clip the person
+    /// covered themselves, ADR 0093). The metadata is opened only when the clip is flagged and the mode would not
+    /// cover it anyway.
+    func isCoveredByContentFilter(in mode: NSFWMode) -> Bool {
+        isNSFW && (mode.blursCards || isAlwaysCovered)
+    }
+
     var mark: ClipMark? {
         get { metadata.mark }
         set { if metadata.mark != newValue { updateMetadata { $0.mark = newValue } } }

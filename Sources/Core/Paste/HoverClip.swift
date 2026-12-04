@@ -70,7 +70,7 @@ public extension StorageService {
               let item = try hoverItem(id: id, collectionLock: collectionLock, scope: scope) else { return nil }
         let mode = nsfwModeProvider()
         let concealment = CardConcealment(
-            screenShareBlur: false, nsfwBlurred: item.isNSFW && !showsNSFW && mode.blursCards,
+            screenShareBlur: false, nsfwBlurred: item.isCoveredByContentFilter(in: mode) && !showsNSFW,
             maskedSecret: item.sensitivityRaw != nil, secretShown: secretShown,
             pendingAnalysis: CardConcealment.waitsForVerdict(
                 type: item.type, analysisPending: item.analysisPending, nsfwMode: mode

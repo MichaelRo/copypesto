@@ -15,6 +15,8 @@ struct CardLoadKey: Hashable {
     let isPending: Bool
     let byteSize: Int
     let previewsAllowed: Bool
+    /// A picture that holds a secret is decoded only while it is shown (ADR 0091).
+    var secretPictureShown = false
 }
 
 // MARK: - Thumbnail loading
@@ -27,14 +29,15 @@ extension ClipboardCard {
             id: item.id,
             isPending: item.analysisPending,
             byteSize: item.byteSize,
-            previewsAllowed: previewsAllowed
+            previewsAllowed: previewsAllowed,
+            secretPictureShown: revealedSecret == .picture
         )
     }
 
     /// What the card shows for its picture: the one it loaded, or the cached one at once so a card built again does not
     /// flash the placeholder first.
     var shownThumbnail: (image: NSImage, isAnimated: Bool)? {
-        if pictureWaitsForVerdict { return nil }
+        if pictureWaitsForVerdict || secretPictureStaysCovered { return nil }
         if let thumbnail, thumbnailByteSize == item.byteSize { return (thumbnail, thumbnailIsAnimated) }
         return ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize).map { ($0.image, $0.isAnimated) }
     }
@@ -42,7 +45,8 @@ extension ClipboardCard {
     func loadThumbnailIfNeeded() async {
         PerfSignposts.shelf.event("cardAppear", item.id.uuidString)
         let byteSize = item.byteSize
-        guard previewsAllowed, item.type == .image || item.isSVGSource, !pictureWaitsForVerdict else { return }
+        guard previewsAllowed, item.type == .image || item.isSVGSource, !pictureWaitsForVerdict,
+              !secretPictureStaysCovered else { return }
         if thumbnail != nil, thumbnailByteSize == byteSize { return }
         if let cached = ThumbnailCache.shared.entry(for: item.id, byteSize: byteSize) {
             thumbnail = cached.image

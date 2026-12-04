@@ -28,7 +28,7 @@ struct MobileChipStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(minHeight: chipHeight)
         return Group {
-            if usesGlass, !reduceTransparency {
+            if #available(iOS 26, *), usesGlass, !reduceTransparency {
                 label
                     .background(
                         isActive ? AnyShapeStyle(activeColor.opacity(0.24)) : AnyShapeStyle(.clear),
@@ -41,12 +41,12 @@ struct MobileChipStyle: ButtonStyle {
                     .glassEffect(.regular.interactive(), in: .capsule)
             } else {
                 label
+                    .background(Capsule().fill(fillColor.opacity(fill)))
                     .background {
                         if usesGlass {
                             Capsule().fill(Color.opaqueSurface)
                         }
                     }
-                    .background(Capsule().fill(fillColor.opacity(fill)))
                     .overlay(Capsule().strokeBorder(
                         activeColor.opacity(isActive ? 0.5 : contrast == .increased ? 0.45 : 0),
                         lineWidth: 0.5

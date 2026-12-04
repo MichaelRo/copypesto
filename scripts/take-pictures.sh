@@ -130,6 +130,9 @@ store_pictures "iPad Pro 13-inch (M5)" ipad || mobile_status=$?
 if [[ "$mobile_status" != 0 ]]; then status="$mobile_status"; fi
 if [[ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]]; then
   node scripts/frame-app-store-screenshots.mjs || status=$?
+  node scripts/render-app-store-artwork.mjs || status=$?
+else
+  echo "take-pictures.sh: Google Chrome not found; App Store framing and artwork skipped." >&2
 fi
 echo "App Store pictures in .build/app-store"
 

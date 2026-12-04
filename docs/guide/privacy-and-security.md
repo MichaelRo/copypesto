@@ -27,7 +27,7 @@ The only network requests Pesto makes are:
 - **Links you open**: Maps for an address, a carrier's tracking page, or a link inside a clip. The support buttons open GitHub forms in your browser or start an email. Pesto includes no clip content, logs or device details in these links.
 - **Automatic backup**, if you switch it on: an encrypted file written to iCloud Drive or a folder you choose (see
   below). If you choose iCloud Drive, macOS uploads that encrypted file to Apple; Pesto itself sends it nowhere.
-- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from the other Macs
+- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from your other devices
   (see below). macOS and iCloud move the files; Pesto itself makes no request and has no server.
 
 ## Undo
@@ -66,6 +66,20 @@ color and icon of the app each came from), and of
 your first 24 collections (their names, icons and colors, and up to eight such clips each, never their rules) so a
 widget can be set to one, in its app group folder, with a key in your keychain that only Pesto and its widget can read;
 with the history lock on it holds none, and removing the widget removes it.
+
+On iPhone and iPad your history is encrypted the same way, under a key in that device's Keychain that never leaves it.
+Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
+- **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens.
+- **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
+  app each came from. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
+  keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
+- **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
+  captured](#what-is-never-captured)).
+- **A Recent Clips widget** gets your newest and pinned clips that are not secrets, as short previews and small
+  pictures, under a key only Pesto and its widget hold. Clear History empties it.
+
+While the history lock is on, the widgets and the keyboard show no clips unless you turn on *Allow in Widgets and
+Keyboard while locked*.
 The title of a page behind a link is encrypted along with your own titles, notes and tags, and so are the numeric
 vectors used for search by meaning (they describe a clip's topic and can hint at its words).
 
@@ -81,7 +95,12 @@ in Files. Its recovery key is kept in that device's Keychain, never synced, and 
 or the passcode. Clips with secrets stay out unless you include them. *Restore from Backup…* opens a backup from this
 device or from a Mac; a Mac's settings in it are not applied.
 
-Sync (off by default, per Mac) works the same way: each Mac writes its own encrypted files into a folder in iCloud Drive and reads the others', and iCloud sees file names, sizes and when they change, never your clips. Each file is sealed with a sync key that is separate from the key that protects your history here; the history key never leaves this Mac. The sync key lives in iCloud Keychain when the app carries Apple's entitlement for it, and otherwise in this Mac's Keychain, joined by a recovery key or by approval from another Mac that shows the same eight words. Files are signed, chained and checked, so a changed, replayed or cut-off file is refused and shown as such. Clips that hold secrets are not sent unless you choose *Also sync clips with secrets*. A copy kept from a password manager under an allowance, and any clip over 10 MB, are never sent. Your settings, shortcuts and ignored apps never sync. *Reset Sync* replaces the key on every Mac; *Leave Sync* removes this Mac's own files from the folder.
+A backup keeps whether a clip is hidden, not the choices you made on that device. A clip you marked Sensitive comes
+back covered only if the content filter covers it. What Pesto learned from your choices is not in the file either.
+
+Sync (off by default, per Mac) works the same way: each Mac writes its own encrypted files into a folder in iCloud Drive and reads the others', and iCloud sees file names, sizes and when they change, never your clips. Each file is sealed with a sync key that is separate from the key that protects your history here; the history key never leaves this Mac. The sync key lives in iCloud Keychain when the app carries Apple's entitlement for it, and otherwise in this Mac's Keychain, joined by a recovery key or by approval from another Mac that shows the same eight words. Files are signed, chained and checked, so a changed, replayed or cut-off file is refused and shown as such. Clips that hold secrets are not sent unless you choose *Also sync clips with secrets*; a clip that syncs that way arrives hidden on the other device, including one you hid with *Treat as Secret*. Choose
+*Not a Secret* for such a clip, and a later change from another device leaves it shown, unless it holds a card number
+or a key. What Pesto learned from your choices never syncs. A copy kept from a password manager under an allowance, and any clip over 10 MB, are never sent. Your settings, shortcuts and ignored apps never sync. *Reset Sync* replaces the key on every Mac; *Leave Sync* removes this Mac's own files from the folder.
 
 What that protects: someone who copies your database file or your disk. What it does not protect: someone who is
 logged in to your unlocked Mac as you, because your Mac can decrypt the history for you. If you lose the Keychain item
@@ -97,28 +116,54 @@ rather than silently creating a new key.
   it marks as concealed meanwhile is kept hidden as a "Credential" and removed when the allowance ends (a day at the latest; pin a clip to keep it).
 - A copy made in an excluded app is dropped even after you switch away from it, so a password copied and then
   pasted elsewhere does not slip in.
+- On iPhone and iPad, the Pesto keyboard saves a copy made while it is open only as you chose under *Save copies* in Pesto's
+  *Keyboard & AutoFill* settings, and never one marked concealed or transient. Before it reads anything, it checks only
+  that the clipboard changed and what kinds of content it holds. What it saves is encrypted for the Pesto app alone
+  and waits for Pesto to open; the keyboard cannot read your history. Until then the keyboard shows what it saved, from
+  an encrypted file of its own that never holds a secret text and is removed when you clear your history, lock it or
+  turn the keyboard off. *Keep copies from other devices* (in Pesto's settings under *Other Devices*, beside Sync, on unless you turn it off)
+  decides whether a copy from your Mac or another device is kept, in the keyboard and in Pesto.
 
 ## Secrets
-![A clip whose text is blurred because it is marked sensitive.](../images/sensitive-card.png)
+![Two sensitive clips showing a masked token and card number.](../images/sensitive-card.png)
 
 Credit card numbers, API keys, tokens and similar are detected and **masked** on the cards. To read one, click the eye
 on the card (or right-click it and choose *Show*): after Touch ID or your password (asked inside the shelf, and not again
 for 1, 5, 15 or 60 minutes, as you choose in Settings → Privacy) the text shows until you choose *Hide*, close the shelf, lock the history or cover the clips. Pasting a
 clip always pastes the real text.
 
-**Your own call.** Right-click a text clip and choose **Treat as Secret** to hide one Pesto missed: its whole preview
+A **picture** gets the same cover when the text Pesto reads in it holds a secret, such as a photo of a card or a
+screenshot of a key. The card shows a lock, a *Picture* label, the dots and a badge such as *Card*, and no thumbnail is
+drawn. *Show* asks for Touch ID or your password like a text does, then draws the picture in place until you choose
+*Hide*. A picture also stays covered while Pesto is still reading its text, even with the content filter set to Show, so a
+photo of a card is never drawn first.
+
+**Your own call.** Right-click a text clip and choose **Privacy ▸ Treat as Secret** to hide one Pesto missed: its whole preview
 becomes dots. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key, after Touch ID
 or your password. It works only for what Pesto guessed from the text's shape (`password:` lines, `name = secret`
 lines, long random strings): card numbers, keys with a known prefix, tokens, ID numbers, password hashes and a password
 manager's copies always stay hidden, and Pesto says so. Both act on every clip that holds the same text, and **⌘Z**
 takes either back.
 
+**A password has no type of its own.** Pesto does not sort clips into a Password kind, and it is not a password
+manager. Choose **Treat as Secret** for a password you copied: its preview becomes dots, the real text shows only after
+Touch ID or your password, and a paste still writes it. A password manager's own copies are hidden for you already.
+
+**Cover anything.** **Privacy ▸ Mark as Sensitive** works on every clip, on the Mac and on iPhone and iPad, and the
+cover stays on whatever the content filter is set to: you chose it. It is a blur, so *Show* needs no Touch ID, unlike a
+secret. **Privacy ▸ Always Cover Clips from** *the app* covers every later copy from that app the same way, and Pesto
+still keeps the copy. Pesto never guesses an app: only that command, or *Add Rule…* in Settings, sets one. **⌘Z** takes
+the command back.
+
 Pesto remembers these choices, and **Mark as Sensitive** on a link, on this Mac only: copy the same text again and it
 is hidden or shown the same way; copy another link from a site you covered and it is covered too. A site you showed is
 no longer flagged by its address or page title, but its pictures are still screened. What it learned is
 encrypted with your history, never synced or backed up, and never stops Pesto from keeping a copy. *Settings → Privacy →
-Learned from your choices* lists it (a site by its name; a text only as "A copied text", with the app and the date),
-and lets you forget one item or everything, or stop learning. *Clear Everything* forgets it too. To keep Pesto from
+Learned from your choices* lists it (a site or an app by its name; a text as "A copied text", with the app and the
+date), and lets you forget one item or everything, or stop learning. *Show* on a text lets you see what it is about
+after Touch ID or your password: Pesto looks the text up in your history, up to 500 characters, and shows it until you
+choose *Hide* or leave the pane. The rule never holds the text, so once the clip is gone it says "Not in your history
+now." *Add Rule…* adds a site or an app by hand. *Clear Everything* forgets it too. To keep Pesto from
 saving anything copied in an app, use *App exclusions* instead.
 
 **Decode JWT.** A masked JWT (a login token) also has *Decode JWT* in its menu, under *Show*. It asks for Touch ID or your password the same way, then opens a popover on the card with the token's header and payload as readable JSON, its issue and expiry times as dates and whether it has expired. It never shows the signature and never checks it: the popover says *Not verified*. *Copy Payload* (or Return) copies the payload as a concealed copy, and Escape, hiding, closing the shelf, locking the history or covering the clips closes it. Nothing decoded is stored or sent anywhere, and the AI never sees it.
@@ -150,7 +195,7 @@ first. The lock belongs to the device: a collection locked on your Mac is not lo
 there too. Smart collections cannot be locked, because they are rules over your whole history.
 
 ## Screen sharing and sensitive content (the blur)
-Hide during screen sharing is off until you turn it on (*Settings → Privacy*). With it on, clips are blurred while your screen is being shared or mirrored, or while a known sharing app is open. macOS gives apps no way to see that a share is under way, so Pesto watches for a mirrored display, for sharing or recording apps such as Zoom, Teams, FaceTime and OBS, and for the "sharing your screen" bar that Chrome, Firefox, Edge, Brave and Arc show while a page shares your screen or a window; a share of one tab, and shares from Safari, are not seen. For those, choose **Hide Clip Contents** in the menu bar before you share (and **Show Clip Contents** afterwards; a single covered clip also has its own **Show**, in the clip's menu or on the cover), or use the *Hide Clip Contents* action in Shortcuts, where it can have a keyboard shortcut, or as a Focus filter. Links to adult sites are detected on your Mac by their address, and by their page title when link previews are on. Pictures, and the pictures on linked pages, are screened by your Mac's on-device model when Apple Intelligence is on (macOS 27): its safety guardrails refusing a picture is the signal, so it is best-effort and can miss things. Nothing is stored or sent anywhere by this. Matches are blurred, hidden or shown as you choose (*Settings → Privacy*); right-click any clip and choose **Mark as Sensitive** to blur one yourself. A covered clip shows only its **⌘** number (clips 1 to 9), its kind as one word (a hidden secret reads *Text*), how long ago you copied it, and the color mark you gave it (yours, so you can tell covered clips apart); never the app it came from, a title, a file name, a link's address, a size, a color or what kind of secret it is, and VoiceOver says no more than that. Return, **⌘1** to **⌘9** and a double click paste a blurred clip without showing it; choose **Show** to look at it. After you reveal a blurred clip, the menu offers **Hide Again** or **Mark as Not Sensitive**.
+Hide during screen sharing is off until you turn it on (*Settings → Privacy*). With it on, clips are blurred while your screen is being shared or mirrored, or while a known sharing app is open. macOS gives apps no way to see that a share is under way, so Pesto watches for a mirrored display, for sharing or recording apps such as Zoom, Teams, FaceTime and OBS, and for the "sharing your screen" bar that Chrome, Firefox, Edge, Brave and Arc show while a page shares your screen or a window; a share of one tab, and shares from Safari, are not seen. For those, choose **Hide Clip Contents** in the menu bar before you share (and **Show Clip Contents** afterwards; a single covered clip also has its own **Show**, in the clip's menu or on the cover), or use the *Hide Clip Contents* action in Shortcuts, where it can have a keyboard shortcut, or as a Focus filter. Links to adult sites are detected on your Mac by their address, and by their page title when link previews are on. Pictures, and the pictures on linked pages, are screened by your Mac's on-device model when Apple Intelligence is on (macOS 27): its safety guardrails refusing a picture is the signal, so it is best-effort and can miss things. Nothing is stored or sent anywhere by this. Matches are blurred, hidden or shown as you choose (*Settings → Privacy*); right-click any clip and choose **Mark as Sensitive** to blur one yourself. A covered clip shows only its **⌘** number (clips 1 to 9), its kind as one word (a hidden secret reads *Text*), how long ago you copied it, and the color mark you gave it (yours, so you can tell covered clips apart); never the app it came from, a title, a file name, a link's address, a size, a color or what kind of secret it is, and VoiceOver says no more than that. A clip the sensitive-content filter blurs, and a hidden secret, also show the title you gave them above the lock, because a name you chose is not the secret; so name a secret something that does not give it away. The screen-share cover and Hide Clip Contents show no title anywhere. Return, **⌘1** to **⌘9** and a double click paste a blurred clip without showing it; choose **Show** to look at it. After you reveal a blurred clip, its *Privacy* menu offers **Hide Again** or **Mark as Not Sensitive**.
 
 On iPhone and iPad, iOS controls whether Lock Screen widgets reveal clip previews while locked. Open
 **Face ID & Passcode** in iOS Settings and look under **Allow Access When Locked** to manage that access. When iOS hides the preview, the widget offers

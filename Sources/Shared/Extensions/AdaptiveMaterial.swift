@@ -107,6 +107,7 @@ private struct AdaptiveCardFill<S: Shape>: View {
     @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.shelfDrawsGlass) private var shelfDrawsGlass
+    @Environment(\.pestoCardFill) private var solidCardFill
 
     private var reduceTransparency: Bool {
         reduceTransparencyOverride ?? systemReduceTransparency
@@ -125,10 +126,14 @@ private struct AdaptiveCardFill<S: Shape>: View {
     }
 
     var body: some View {
-        shape.fill(
-            usesSystemSurface
-                ? Color.opaqueSurface
-                : Color.white.opacity(colorScheme == .dark ? 0.10 : lightOpacity)
-        )
+        if shelfDrawsGlass == false, let solidCardFill {
+            shape.fill(solidCardFill)
+        } else {
+            shape.fill(
+                usesSystemSurface
+                    ? Color.opaqueSurface
+                    : Color.white.opacity(colorScheme == .dark ? 0.10 : lightOpacity)
+            )
+        }
     }
 }

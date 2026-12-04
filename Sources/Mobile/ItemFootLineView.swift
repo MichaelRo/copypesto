@@ -9,7 +9,11 @@ struct ItemFootLineView: View {
     var ink: Color?
     var showsGIF = false
     var showsTitleOnFace = false
+    var hidesTitle = false
     var trailingMark: String?
+    /// A covered card (screen share, Hide Clip Contents, the content filter's blur) draws only what `CoverFacts`
+    /// allows: its age, never the app's name or tile (ADR 0028).
+    var covered = false
     @Environment(\.clipRevision) private var revision
     @Environment(\.cardClock) private var clock
     @Environment(\.peerDeviceNames) private var peerDeviceNames
@@ -17,22 +21,26 @@ struct ItemFootLineView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cardShowsMarkDot) private var showsMarkDot
 
     var body: some View {
-        let sourceApp = sourceApps?.entry(for: item.sourceAppLook.bundleID)
+        let sourceApp = covered ? nil : sourceApps?.entry(for: item.sourceAppLook.bundleID)
         CardFootLineView(
-            line: CardFootLineView.line(
-                for: item, now: clock ?? .now, device: CardFootLineView.device,
-                showsTitleOnFace: showsTitleOnFace, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp
-            ),
-            isPinned: revision?.isPinned ?? item.isPinned,
-            inCollection: (revision.map(\.collectionID) ?? item.collectionID) != nil,
+            line: covered
+                ? CardFootLineView.coveredLine(for: item, now: clock ?? .now)
+                : CardFootLineView.line(
+                    for: item, now: clock ?? .now, device: CardFootLineView.device,
+                    showsTitleOnFace: showsTitleOnFace, hidesTitle: hidesTitle,
+                    peerDeviceNames: peerDeviceNames, sourceApp: sourceApp
+                ),
+            isPinned: !covered && (revision?.isPinned ?? item.isPinned),
+            inCollection: !covered && (revision.map(\.collectionID) ?? item.collectionID) != nil,
             onPicture: onPicture,
             ink: ink,
             showsGIF: showsGIF,
             trailingMark: trailingMark,
             appIcon: sourceApp.flatMap(Self.icon),
-            mark: CardMarkDisplay(
+            mark: !showsMarkDot ? nil : CardMarkDisplay(
                 mark: item.mark,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
                 increaseContrast: contrast == .increased
@@ -58,14 +66,20 @@ extension ItemFootLineView {
 }
 
 extension CardFootLineView {
+    /// The foot of a covered card: the age from `CoverFacts` and nothing else (ADR 0028). No app, no device, no title.
+    static func coveredLine(for item: ClipboardItem, now: Date) -> CardFootLine {
+        let facts = CoverFacts(item: item, number: nil, inCollection: false, now: now)
+        return CardFootLine(symbol: nil, texts: [facts.age])
+    }
+
     static func line(
         for item: ClipboardItem, now: Date, device: CardFootLine.Device, showsTitleOnFace: Bool = false,
-        peerDeviceNames: [String: String] = [:], sourceApp: SyncAppCatalog.Entry? = nil
+        hidesTitle: Bool = false, peerDeviceNames: [String: String] = [:], sourceApp: SyncAppCatalog.Entry? = nil
     )
     -> CardFootLine {
         CardFootLine.make(
             CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp),
-            title: item.customTitle,
+            title: hidesTitle ? nil : item.customTitle,
             age: CardAge.text(for: item, inCollection: false, now: now),
             device: device,
             showsTitleOnFace: showsTitleOnFace
@@ -81,4 +95,6 @@ extension EnvironmentValues {
     @Entry var peerDeviceNames: [String: String] = [:]
     /// The apps other devices named (ADR 0068); a card shows the app's icon from it.
     @Entry var sourceAppCatalog: SourceAppCatalogStore?
+    /// False where the card's tab and tint both show its mark (`MarkStyle.showsDot`, ADR 0103).
+    @Entry var cardShowsMarkDot = true
 }

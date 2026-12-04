@@ -68,6 +68,13 @@ public struct OnboardingProgress: Equatable, Sendable {
         }
     }
 
+    /// A tap on a step already reached. The caller checks `StepNavigation`; a later screen needs the key.
+    public mutating func show(_ target: Screen) {
+        guard keyReady || target == .shelf else { return }
+        shelfIntroduced = target.rawValue > Screen.shelf.rawValue
+        pastingConfirmed = target.rawValue > Screen.pasting.rawValue
+    }
+
     public var offersSkip: Bool {
         accessibilityStep == .active
     }

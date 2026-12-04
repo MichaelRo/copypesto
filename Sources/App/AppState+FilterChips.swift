@@ -90,6 +90,20 @@ extension AppState {
         isSearchActive = true
     }
 
+    /// Clears what could hide the clip and asks the shelf to focus it when it opens (ADR 0093).
+    func prepareToShowClip(_ id: UUID) {
+        cancelAsk()
+        searchText = ""
+        isSearchActive = false
+        showsCustomDateRange = false
+        filterChipCursor = nil
+        clearSearchFilters()
+        appChipFilter = []
+        selectedCollectionID = nil
+        noteContextRequested()
+        pendingFocusClipID = id
+    }
+
     func clearSearchFilters() {
         searchTypeFilter = []
         searchDateFilter = .all

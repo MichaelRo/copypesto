@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Writes the iOS alternate app icons, one Icon Composer file per theme, from Sources/Resources/Pesto.icon.
 
-The rule is ADR 0013's: the ground carries the theme, the cards stay garlic glass, and the P is the theme's accent.
+The rule is ADR 0013's: the ground carries the theme, the jar stays garlic, and the p is the theme's accent.
 Light uses the theme's ground (the colors brand-art.py draws the Mac's theme icons with); dark keeps Basil's dark
-ground. The P sits on the garlic front card in both, so it is the theme's deep accent in both, as Basil's is: a light
+ground. The p sits on the garlic jar in both, so it is the theme's deep accent in both, as Basil's is: a light
 accent on garlic did not read (checked with ictool). Run: python3 design/source/theme-icons.py
 """
 import json
@@ -15,7 +15,7 @@ import shutil
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "Sources/Resources/Pesto.icon"
 
-# Light ground top and bottom, the P in light, the P in dark (brand-art.py ICONS, variant A). Mortar's ground is a
+# Light ground top and bottom, the p in light, the p in dark (brand-art.py ICONS, variant A). Mortar's ground is a
 # step deeper than the Mac's theme art so the garlic lid of the jar stands off it.
 THEMES = {
     "PestoParmesan": ("#3A3F37", "#1F2320", "#7A5F00", "#7A5F00"),

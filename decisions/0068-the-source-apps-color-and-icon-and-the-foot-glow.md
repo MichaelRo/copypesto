@@ -26,7 +26,11 @@ proposed a fourth between the owner's two favorites, the foot glow, and the owne
   (stops 1, .55 at 15%, .18 at 28%, 0 at 40%), at 11% (light) or 12% (dark) on a solid ground and 8% or 9% on glass (dark lowered from the panel's 16% and 12%: the
   Mac's foot text measured 4.38:1 on Pine nut, `CardMetaLineContrastTests`),
   0.6 of that on a selected card. The sampled color is normalized in OKLCH: its hue kept, lightness 0.70 (light) and
-  0.42 (dark: a deep tint that does not lift the card toward its text), chroma at most 0.12. A hue within 22° of basil or 18° of gold is muted (chroma 0.05, 70% strength), so
+  0.42 (dark: a deep tint that does not lift the card toward its text), chroma at most 0.12. *(Correction, ADR 0094:
+  the shipped code, `CardGlow`, differs from these numbers and is what the app does: 21% opacity on a solid ground in
+  both appearances, 15% (light) or 16% (dark) on glass, 85% of that for a muted hue and 60% on a selected card; lightness
+  0.64 (light) and 0.47 (dark); chroma at most 0.17, 0.09 when muted. They were calibrated on the real shelf after this
+  record, and `CardGlowTests` holds the text contrast over them.)* A hue within 22° of basil or 18° of gold is muted (chroma 0.05, 70% strength), so
   color never reads as focus or a collection; a near-neutral icon (Terminal) glows not at all. No glow on a picture,
   a color or a covered card, nor under Increase Contrast. `CardGlowTests` checks text over the strongest glow of every
   hue in both appearances: 7:1 for the content and 4.5:1 for the foot line. The panel proposed lightness 0.74 at 16% in dark,

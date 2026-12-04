@@ -124,7 +124,7 @@ final class SecretReveal {
     func concealment(for item: ClipboardItem, nsfwMode: NSFWMode = .current()) -> CardConcealment {
         CardConcealment(
             screenShareBlur: isCoveredForPrivacy(item.id),
-            nsfwBlurred: item.isNSFW && nsfwMode != .show && !isNSFWShown(item.id),
+            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode) && !isNSFWShown(item.id),
             maskedSecret: item.sensitivityRaw != nil,
             secretShown: isShown(item.id),
             pendingAnalysis: CardConcealment.waitsForVerdict(

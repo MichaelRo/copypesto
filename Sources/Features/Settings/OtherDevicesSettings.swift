@@ -20,7 +20,9 @@ struct OtherDevicesSettings: View {
                     Copies from your iPhone, iPad or another Mac signed in to your Apple Account reach this Mac \
                     through Universal Clipboard. Off, Pesto keeps only what you copy on this Mac; pasting with \
                     \u{2318}V still works. On, they join your history and can be found with the Other Devices \
-                    filter. Photos and files copied on another device are not kept.
+                    filter. Photos and files copied on another device are not kept. With sync on, your synced \
+                    devices\u{2019} clips arrive through sync either way, and the same copy arriving both ways is \
+                    one clip.
                     """
                 )
             }

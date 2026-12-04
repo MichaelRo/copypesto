@@ -138,25 +138,38 @@ struct EntitlementsTests {
         #expect(attributes["IsASCIICapable"] as? Bool == false)
     }
 
-    @Test("the keyboard reads no pasteboard, opens no connection and never touches the store or the history key")
+    @Test("the keyboard opens no connection, never touches the store or a key, and reads the pasteboard in one file")
     func keyboardSources_reachOnlyTheQuickInsertSet() throws {
         let forbidden = [
             "URLSession", "NWConnection", "ModelContainer", "ModelContext", "StorageService",
             "blobKeyAccount", "inboxKeyAccount", "InboxKeyStore", "BackupKeyStore", "SyncKeyStore",
             "KeychainDeviceKeyStore", "AppKeychainGroup"
         ]
+        let captureFile = "KeyboardClipboardCapture.swift"
+        // Every other file writes at most, through `AppPasteboard.general.setItems` (Copy on a picture card), and no
+        // file reaches the system pasteboard around `AppPasteboard`.
         let pasteboardReads = [
-            "UIPasteboard.general.string", "UIPasteboard.general.image", "UIPasteboard.general.url",
-            "UIPasteboard.general.items", "UIPasteboard.general.itemProviders",
-            "UIPasteboard.general.hasStrings", "UIPasteboard.general.hasImages", "UIPasteboard.general.hasURLs",
-            "UIPasteboard.general.pasteboardTypes", "UIPasteboard.general.data(", "UIPasteboard.general.value("
-        ]
-        for file in try SourceTree.swiftFiles(in: "MobileKeyboard", minimum: 4) {
+            ".string", ".strings", ".image", ".images", ".url", ".urls", ".items",
+            ".itemProviders", ".hasStrings", ".hasImages", ".hasURLs", ".types", ".pasteboardTypes", ".changeCount",
+            ".data(", ".value("
+        ].map { "AppPasteboard.general\($0)" }
+        let files = try SourceTree.swiftFiles(in: "MobileKeyboard", minimum: 4)
+        for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
-            for name in forbidden + pasteboardReads {
+            for name in forbidden + ["UIPasteboard"] {
+                #expect(!text.contains(name), "\(file.lastPathComponent) names \(name)")
+            }
+            guard file.lastPathComponent != captureFile else { continue }
+            for name in pasteboardReads {
                 #expect(!text.contains(name), "\(file.lastPathComponent) names \(name)")
             }
         }
+        // The one reader asks Core what to do with each copy before it reads any content (ADR 0104).
+        let capture = try #require(files.first { $0.lastPathComponent == captureFile })
+        let text = try String(contentsOf: capture, encoding: .utf8)
+        #expect(text.contains("KeyboardCapture.decide("))
+        #expect(text.contains("KeyboardCapture.keeps("))
+        #expect(text.contains("AppPasteboard.general.changeCount"))
     }
 
     @Test("the widget is a WidgetKit extension, and the app opens pesto:// links, the widget's among them")

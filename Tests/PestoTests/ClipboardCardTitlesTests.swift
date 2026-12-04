@@ -127,6 +127,18 @@ struct ClipboardCardTitlesTests {
         #expect(renaming.hasTopTitleSlot && resting.hasTopTitleSlot)
     }
 
+    @Test("a color card keeps its full-bleed layout while its title is renamed, as a picture and a picture link do")
+    func whenRenamingAMediaCard_thenItKeepsItsLayout() throws {
+        let item = try makeItem(type: .color, preview: "#3F7D4E", customTitle: "Basil")
+        let resting = ClipboardCard(item: item)
+        let renaming = ClipboardCard(item: item, isRenamingTitle: true)
+        guard case .fullBleedColor = resting.treatment else {
+            Issue.record("a color card is full-bleed at rest: \(resting.treatment)")
+            return
+        }
+        #expect(renaming.treatment == resting.treatment)
+    }
+
     @Test("a screen-share cover hides the page title of a link, a content-filter blur keeps the person's title")
     func whenConcealedInCollection_thenPageTitleHiddenAndPersonTitleFollowsTheCover() throws {
         let item = try makeItem(

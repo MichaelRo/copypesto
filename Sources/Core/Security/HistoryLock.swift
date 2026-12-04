@@ -153,6 +153,13 @@ public enum HiddenClipReveal {
         return readableText(from: payload, limit: limit).map(RevealedClip.text)
     }
 
+    /// A picture is drawn from the store by the card, so its bytes are never opened here, where a 20 MB picture would
+    /// be decrypted on the main actor only to learn that it exists; a text's are, for its first characters.
+    public static func revealed(_ item: ClipboardItem, limit: Int = 500) -> RevealedClip? {
+        if item.type == .image { return item.blob == nil ? nil : .picture }
+        return revealed(type: item.type, payload: item.blob?.decryptedData(), limit: limit)
+    }
+
     /// The start of a hidden clip's text, for showing in place once the person has been authenticated. Nil when the
     /// payload is missing or is not text.
     public static func readableText(from payload: Data?, limit: Int = 500) -> String? {

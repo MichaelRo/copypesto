@@ -65,6 +65,18 @@ struct RuntimeConfigurationTests {
         #expect(config.accessibility == .trusted)
     }
 
+    @Test(
+        "each hosted test run gets its own support folder, so no store outlives the run or is shared with another host"
+    )
+    func whenHostedTestRuns_thenItsSessionIsItsOwn() {
+        let first = parse([], ["XCTestSessionIdentifier": "AAAA-1"])
+        let second = parse([], ["XCTestSessionIdentifier": "BBBB-2"])
+        #expect(first.mode == .hostedTests)
+        #expect(first.session != RuntimeConfiguration.defaultSession)
+        #expect(first.session != second.session)
+        #expect(parse([], ["XCTestBundlePath": "/x"]).session != RuntimeConfiguration.defaultSession)
+    }
+
     @Test("session, seed and accessibility come from the environment in uiTest mode")
     func whenUITestEnvironment_thenParsed() {
         let config = parse(["-UITestMode"], [

@@ -47,7 +47,14 @@ public enum Setting {
     public static let nsfwMode = SettingKey("nsfwMode", default: "blur")
     /// Pesto learns from Mark as Sensitive, Treat as Secret and Not a Secret on this device (ADR 0090).
     public static let learnsFromChoices = SettingKey("learnsFromSensitivityChoices", default: true)
-    public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: false)
+    /// Universal Clipboard copies. Off on a Mac until its welcome turns it on; on for iPhone and iPad, which kept a
+    /// Mac's copy before the setting reached them (ADR 0104).
+    public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: remoteCopiesKeptByDefault)
+    #if os(iOS)
+    private static let remoteCopiesKeptByDefault = true
+    #else
+    private static let remoteCopiesKeptByDefault = false
+    #endif
     /// Sync (ADR 0018): off until the person turns it on, per Mac, and never carried by the settings backup or export.
     public static let syncEnabled = SettingKey("syncEnabled", default: false)
     public static let syncIncludesSecrets = SettingKey("syncIncludesSecrets", default: false)
@@ -86,6 +93,8 @@ public enum Setting {
     public static let lockedCollections = SettingKey("lockedCollections", default: "")
     /// iOS: after a tap inserts a clip, the keyboard moves to the person's own keyboard (ADR 0062).
     public static let keyboardReturnsAfterInsert = SettingKey("keyboardReturnsAfterInsert", default: true)
+    /// iOS: what the keyboard does with a copy made while it is open (`KeyboardCaptureMode`, ADR 0104).
+    public static let keyboardCapture = SettingKey("keyboardCapture", default: "button")
     /// iOS: how large the keyboard's clip cards are (Small, Medium, Large).
     public static let keyboardSize = SettingKey("keyboardSize", default: KeyboardSize.medium.rawValue)
     /// In the widget extension's own preferences: the clip a tile last copied in place and when, as
@@ -212,7 +221,8 @@ public enum Setting {
         quickInsertEnabled.name, keyboardEnabled.name, autoFillEnabled.name, widgetsEnabled.name,
         showsClipsOutsideWhileLocked.name, keyboardCollections.name, defaultPasteCollectionID.name,
         hiddenMobileCollections.name, lockedCollections.name,
-        keyboardReturnsAfterInsert.name, keyboardSize.name, widgetLastCopy.name, widgetPages.name, deviceID.name,
+        keyboardReturnsAfterInsert.name, keyboardCapture.name, keyboardSize.name, widgetLastCopy.name, widgetPages.name,
+        deviceID.name,
         opensQuickMenuAtCursor.name,
         screenSharingPrivacy.name,
         biometricLockEnabled.name,

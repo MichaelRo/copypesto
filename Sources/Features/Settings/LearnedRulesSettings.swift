@@ -12,7 +12,7 @@ struct LearnedRulesSettings: View {
     @AppStorage(Setting.learnsFromChoices) private var learnsFromChoices: Bool
     @State private var rows: [LearnedRuleRow] = []
     @State private var confirmsForgettingAll = false
-    @State private var peeked: [String: Peeked] = [:]
+    @State private var peeked = LearnedRulePeeks()
     @State private var addsRule = false
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -20,11 +20,6 @@ struct LearnedRulesSettings: View {
     var storeOverride: LearnedRuleStore?
     var calendar: Calendar = .current
     var now: @MainActor () -> Date = { Date() }
-
-    private enum Peeked: Equatable {
-        case text(String, clipID: UUID)
-        case notInHistory
-    }
 
     private var peek: LearnedRulePeek? {
         appState.storageService?.learnedRulePeek()
@@ -88,9 +83,9 @@ struct LearnedRulesSettings: View {
             LearnedRuleAddSheet(store: store) { reload() }
         }
         .onAppear(perform: reload)
-        .onDisappear { peeked = [:] }
+        .onDisappear { peeked.hideAll() }
         .onChange(of: appState.isHistoryLocked) { _, locked in
-            if locked { peeked = [:] }
+            if locked { peeked.hideAll() }
         }
         .onReceive(learnedRulesChanged) { _ in reload() }
     }
@@ -119,7 +114,7 @@ struct LearnedRulesSettings: View {
                 if row.textHash != nil, let peek, peek.canAuthenticate { showButton(row) }
                 Button("Forget") {
                     store.forget(ids: [row.id])
-                    peeked[row.id] = nil
+                    peeked.hide(row.id)
                     reload()
                 }
                 .controlSize(.small)
@@ -138,14 +133,14 @@ struct LearnedRulesSettings: View {
                 .accessibilityLabel(String(localized: "Show the text behind \(row.subject), \(row.effect)"))
                 .accessibilityIdentifier(AccessibilityID.showLearnedRule(row.id))
         } else {
-            Button("Hide") { peeked[row.id] = nil }
+            Button("Hide") { peeked.hide(row.id) }
                 .controlSize(.small)
                 .accessibilityIdentifier(AccessibilityID.showLearnedRule(row.id))
         }
     }
 
     @ViewBuilder
-    private func peekedBody(_ result: Peeked, row: LearnedRuleRow) -> some View {
+    private func peekedBody(_ result: LearnedRulePeeks.Peeked, row: LearnedRuleRow) -> some View {
         switch result {
         case let .text(text, clipID):
             VStack(alignment: .leading, spacing: 4) {
@@ -172,11 +167,8 @@ struct LearnedRulesSettings: View {
     private func show(_ row: LearnedRuleRow) {
         guard let hash = row.textHash, let peek, !appState.isHistoryLockedNow() else { return }
         Task {
-            switch await peek.show(contentHash: hash) {
-            case let .text(text, clipID): peeked[row.id] = .text(text, clipID: clipID)
-            case .notInHistory: peeked[row.id] = .notInHistory
-            case .notAuthenticated: break
-            }
+            let outcome = await peek.show(contentHash: hash)
+            peeked.record(outcome, for: row.id, historyLocked: appState.isHistoryLocked)
         }
     }
 
@@ -196,6 +188,6 @@ struct LearnedRulesSettings: View {
     private func reload() {
         rows = LearnedRuleRow.rows(of: store.all(), now: now(), calendar: calendar)
         let live = Set(rows.map(\.id))
-        peeked = peeked.filter { live.contains($0.key) }
+        peeked.keep(only: live)
     }
 }

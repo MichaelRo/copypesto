@@ -13,6 +13,7 @@ struct QuickInsertSetupSheet: View {
     @State private var isAutoFillEnabled = false
     @State private var isKeyboardAdded = false
     @State private var autoFillStatusNote: String?
+    @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
 
     var body: some View {
         NavigationStack {
@@ -87,6 +88,23 @@ struct QuickInsertSetupSheet: View {
                     Button("Open iOS Settings") {
                         openAppSettings()
                     }
+                }
+
+                // Part of setting up the keyboard, so the choice is met here and not only in Settings (ADR 0104).
+                Section {
+                    Picker("Save copies", selection: $keyboardCapture) {
+                        ForEach(KeyboardCaptureMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode.rawValue)
+                        }
+                    }
+                    .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
+                } header: {
+                    Text("Copies made while the keyboard is open")
+                } footer: {
+                    Text(
+                        "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. " +
+                            "With Save Button, nothing else is needed."
+                    )
                 }
             }
             .navigationTitle("Set Up Keyboard & AutoFill")

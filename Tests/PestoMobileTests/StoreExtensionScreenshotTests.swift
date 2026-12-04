@@ -178,7 +178,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         model.menu = KeyboardMenu(hasFullAccess: true) { [showcaseSet] in showcaseSet() }
         let keys = KeyboardKeys(
             insert: { _ in }, deleteBackward: {}, switchKeyboard: {},
-            contextBefore: { nil }, contextAfter: { nil }, relayout: {}
+            relayout: {}
         )
         let kbHeight = KeyboardLayout.totalHeight(
             size: .medium, isRegular: regular, isLandscape: isPad, isSearching: false

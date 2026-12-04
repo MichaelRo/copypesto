@@ -39,7 +39,7 @@ pull request** (`CardSpecDriftTests` fails when the numbers in the first table s
 **No header band since ADR 0044 (2026-11-12):** the content starts 10 pt under the card's top edge and one line of
 facts sits at the foot (shortcut number, an 18 pt source tile, the app's name and the age; the size joins on focus or
 hover; then the mark's dot, expiry, snippet, shortcut, pin and collection). A marked card also carries a 28 × 3 pt tab of
-the mark's color flush with its top edge, 12 pt from its leading corner (ADR 0089). A text card also takes a flat wash of that color over its fill, 12 percent in light and 10 percent in dark, under the foot glow. A picture, a color, a covered card and a selected card take none (ADR 0095). On a picture every part of that line sits on
+the mark's color flush with its top edge, 12 pt from its leading corner (ADR 0089). A text card also takes a flat wash of that color over its fill, 12 percent in light and 10 percent in dark, under the foot glow. A picture, a color, a covered card and a selected card take none (ADR 0095). A card with both the tab and the wash draws no dot; every other marked card keeps it (ADR 0103). On a picture every part of that line sits on
 the pill ground and there is no scrim; on a color it is the fill's own ink. The site's demo shelf was redrawn to this card (website PR 107); the sections below that still describe a
 header, a wash or a scrim are history, and the picture and color rows of the treatments table are current.
 
@@ -255,6 +255,10 @@ height. CSS draws it directly in OKLCH:
 - On a glass shelf the strengths are 0.08 (light) and 0.09 (dark).
 - No glow on a picture, a color card or a covered card, nor under `prefers-contrast: more`.
 - Take each demo app's hue from its icon's main color (convert to OKLCH); do not guess one.
+
+Dark (ADR 0102) gives each theme its own ground: `1C211E` Basil, `26231D` Parmesan, `28221C` Pine nut, `0C1012` Mortar.
+A card on it is opaque: `303331`, `383632`, `393531`, `1E2122`. A dark glow with a hue from 40° to 110° keeps at most
+0.06 chroma. The website's demo shelf follows in the website phase.
 
 **Check:** screenshots of the demo shelf with Find open and a question typed, light and dark, next to
 `Tests/PestoSnapshotTests/__Snapshots__/AskOfferSnapshotTests/` and `FilterBarWidthSnapshotTests/`.

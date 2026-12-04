@@ -72,7 +72,7 @@ struct MobileSelectionBar: View {
         moveMenu(selected)
 
         markMenu(selected)
-        sensitiveButton(selected)
+        privacyMenu(selected)
 
         Button {
             let ids = selected.map(\.id)
@@ -132,7 +132,7 @@ struct MobileSelectionBar: View {
         .accessibilityLabel(String(localized: "Move to Collection"))
     }
 
-    /// Six colors and Remove Mark on every selected clip, as one Undo step (ADR 0089).
+    /// Every mark color and Remove Mark on every selected clip, as one Undo step (ADRs 0089, 0095).
     private func markMenu(_ selected: [ClipboardItem]) -> some View {
         Menu {
             ForEach(ClipMark.allCases, id: \.rawValue) { mark in
@@ -161,9 +161,11 @@ struct MobileSelectionBar: View {
         .accessibilityIdentifier(MobileAccessibilityID.markSelectedMenu)
     }
 
-    /// Mark as Sensitive on the selected pictures and links; hidden clips are left out and the person is told.
+    /// The card menu's Privacy, for the whole selection: Mark as Sensitive on what can be marked (hidden clips are left
+    /// out and the person is told) and Treat as Secret on the unmasked texts. Not a Secret stays one clip at a time,
+    /// behind Touch ID (ADR 0090).
     @ViewBuilder
-    private func sensitiveButton(_ selected: [ClipboardItem]) -> some View {
+    private func privacyMenu(_ selected: [ClipboardItem]) -> some View {
         let plan = ShelfBulk.sensitivityPlan(
             selected.map {
                 ShelfBulk.SensitivityCandidate(
@@ -175,24 +177,41 @@ struct MobileSelectionBar: View {
             },
             platform: .iOS
         )
-        if !plan.targets.isEmpty {
-            Button {
-                appState.setSensitive(selected.filter { plan.targets.contains($0.id) }, to: plan.makeSensitive)
-                if plan.skipped > 0 {
-                    appState
-                        .tell(
-                            String(
-                                localized: "\(CountText.clips(plan.skipped)) left out. Hidden ones are separate."
+        let secrets = ShelfBulk.treatAsSecretTargets(selected.map {
+            ShelfBulk.SecretCandidate(
+                id: $0.id, type: $0.type, sensitivityRaw: $0.sensitivityRaw, analysisPending: $0.analysisPending
+            )
+        })
+        if !plan.targets.isEmpty || !secrets.isEmpty {
+            Menu {
+                if !plan.targets.isEmpty {
+                    Button(
+                        plan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive",
+                        systemImage: plan.makeSensitive ? "eye.slash" : "eye"
+                    ) {
+                        appState.setSensitive(selected.filter { plan.targets.contains($0.id) }, to: plan.makeSensitive)
+                        if plan.skipped > 0 {
+                            appState.tell(
+                                String(
+                                    localized: "\(CountText.clips(plan.skipped)) left out. Hidden ones are separate."
+                                )
                             )
-                        )
+                        }
+                        library.endSelection()
+                    }
                 }
-                library.endSelection()
+                if !secrets.isEmpty {
+                    Button("Treat as Secret", systemImage: "lock") {
+                        library.endSelection()
+                        Task { await appState.treatAsSecret(ids: secrets) }
+                    }
+                }
             } label: {
-                Image(systemName: plan.makeSensitive ? "eye.slash" : "eye")
+                Image(systemName: "hand.raised")
                     .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
             }
-            .accessibilityLabel(String(localized: plan.makeSensitive ? "Mark as Sensitive" : "Mark as Not Sensitive"))
-            .accessibilityIdentifier(MobileAccessibilityID.sensitiveSelectedButton)
+            .accessibilityLabel(String(localized: "Privacy"))
+            .accessibilityIdentifier(MobileAccessibilityID.privacySelectedMenu)
         }
     }
 

@@ -23,7 +23,6 @@ struct SettingsView: View {
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
     @AppStorage(Setting.defaultPasteCollectionID) private var defaultPasteCollectionID: String
     @AppStorage(Setting.showsClipsOutsideWhileLocked) private var showsClipsOutsideWhileLocked: Bool
-    @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
     @AppStorage(Setting.widgetsEnabled) private var widgetsEnabled: Bool
     @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
@@ -178,12 +177,17 @@ struct SettingsView: View {
                         "contact a link\u{2019}s site."
                 )
             }
+            OtherDevicesSection()
             AppleIntelligenceSection()
             extensionsSection
             hiddenCollectionsSection
             dataSection
             Section {
                 FeedbackLinks()
+                Link(destination: CompanionApps.macDownload) {
+                    Label("Pesto for Mac", systemImage: "laptopcomputer")
+                }
+                .accessibilityIdentifier(MobileAccessibilityID.supportMacDownloadLink)
             } header: {
                 SettingsSectionHeader(title: "Support", symbol: "questionmark.circle")
             }
@@ -582,16 +586,8 @@ extension SettingsView {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            NavigationLink {
-                SyncSettingsView()
-            } label: {
-                LabeledContent(
-                    "Sync",
-                    value: syncEnabled ? String(localized: "On") : String(localized: "Off")
-                )
-            }
         } header: {
-            SettingsSectionHeader(title: "Extensions & Sync", symbol: "puzzlepiece.extension")
+            SettingsSectionHeader(title: "Extensions", symbol: "puzzlepiece.extension")
         } footer: {
             Text("Secrets and explicit clips never appear in widgets. Edit a widget to choose what it shows.")
         }

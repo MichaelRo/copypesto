@@ -97,7 +97,7 @@ enum MobileAccessibilityID {
     static let privacyMenu = "card-privacy-menu"
     static let newCollectionMenuItem = "menu-new-collection"
     static let markSelectedMenu = "selection-mark-menu"
-    static let sensitiveSelectedButton = "selection-sensitive"
+    static let privacySelectedMenu = "selection-privacy"
     static let newCollectionChip = "chip-new-collection"
     static let aiSheet = "ai-sheet"
     static let aiWorking = "ai-working"
@@ -143,6 +143,8 @@ enum MobileAccessibilityID {
     static let announcementBanner = "announcement-banner"
     static let announcementPrimaryButton = "announcement-primary"
     static let announcementDismissButton = "announcement-dismiss"
+    static let supportMacDownloadLink = "support-mac-download"
+    static let syncMacDownloadLink = "sync-mac-download"
 
     static func accentChoice(_ id: String) -> String {
         "accent-\(id)"

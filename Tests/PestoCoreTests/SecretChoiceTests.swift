@@ -71,7 +71,7 @@ struct SecretChoiceTests {
 
         let undone = try await service.undo()
 
-        #expect(undone?.label == .treatAsSecret)
+        #expect(undone?.label == .treatAsSecret(1))
         #expect(try fresh(clip.id, container).sensitivityRaw == nil)
         #expect(try fresh(clip.id, container).displayPreviewText == "the vault code is under the mat")
         #expect(service.learnedRules.all().isEmpty)

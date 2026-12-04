@@ -1,4 +1,4 @@
-# 0102. iOS and iPadOS start at 18
+# 0107. iOS and iPadOS start at 18
 
 Status: Accepted (owner, 2026-12-03)
 

@@ -22,6 +22,7 @@ struct ClipCard: View {
     @Environment(LibraryModel.self) var library
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.pestoCardFill) private var themeCardFill
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
@@ -162,6 +163,7 @@ struct ClipCard: View {
                     showsPersonTitle: concealment.showsPersonTitle
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
+                .environment(\.cardShowsMarkDot, markStyle(face: face).showsDot)
             }
             .clipShape(shape)
             .background {
@@ -215,7 +217,10 @@ struct ClipCard: View {
         }
         return MarkStyle.decide(
             choice: MarkStyleChoice(stored: markStyleRaw), kind: kind, isSelected: isSelected, isCovered: covered,
-            increaseContrast: contrast == .increased
+            accessibility: .init(
+                increaseContrast: contrast == .increased,
+                differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor
+            )
         )
     }
 
@@ -260,7 +265,7 @@ struct ClipCard: View {
 
     /// As the Mac's card on a solid shelf: opaque white on a light ground, white at 10 percent on a dark one.
     private var cardFill: Color {
-        colorScheme == .dark ? Color.white.opacity(0.10) : .white
+        themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
     }
 
     private var commands: ClipCommandActions {

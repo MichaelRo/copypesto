@@ -10,7 +10,7 @@ import XCTest
 /// selected card sets its tint aside; and the ten dots are shapes under Differentiate Without Color.
 @MainActor
 extension ClipboardCardTests {
-    private func withMarkStyle(_ choice: MarkStyleChoice, _ body: () throws -> Void) rethrows {
+    func withMarkStyle(_ choice: MarkStyleChoice, _ body: () throws -> Void) rethrows {
         let previous = AppDefaults.store.value(for: Setting.markStyle)
         AppDefaults.store.set(choice.rawValue, for: Setting.markStyle)
         defer { AppDefaults.store.set(previous, for: Setting.markStyle) }

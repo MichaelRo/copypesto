@@ -82,4 +82,20 @@ struct CIVerifyRulesTests {
         let early = try #require(detect.range(of: "!= \"pull_request\""))
         #expect(hash.lowerBound < early.lowerBound, "the early exit for a push or a manual run came before the hash")
     }
+
+    @Test("the folders the tests read as inputs are code: a change to them alone runs verify and changes its key")
+    func whenOnlyDesignOrParkedLocalizationsChange_thenVerifyStillRuns() throws {
+        let text = try workflow()
+        let paths = try #require(text.components(separatedBy: "code_paths=(").dropFirst().first?
+            .components(separatedBy: ")").first)
+        let pattern = try #require(text.components(separatedBy: "code_pattern='").dropFirst().first?
+            .components(separatedBy: "'").first)
+        for folder in ["design", "localization"] {
+            #expect(
+                paths.split(whereSeparator: \.isWhitespace).contains(Substring(folder)),
+                "\(folder) is not in the key"
+            )
+            #expect(pattern.contains("\(folder)/"), "a change to \(folder) alone skips verify")
+        }
+    }
 }

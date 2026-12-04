@@ -78,16 +78,19 @@ struct ThemeShelfMiniature: View {
     }
 
     var body: some View {
-        let tint = theme.tint(dark: dark)
         let metrics = Self.metrics(compact: compact)
         let cardShape = RoundedRectangle(cornerRadius: metrics.cardCornerRadius, style: .continuous)
         ZStack {
-            Color(hex: dark ? BrandPalette.darkSurface : BrandPalette.garlic) ?? .clear
-            if let tint, let wash = Color(hex: tint.hex) { wash.opacity(tint.opacity) }
+            if dark {
+                Color(hex: theme.groundHex(dark: true)) ?? .clear
+            } else {
+                Color(hex: BrandPalette.garlic) ?? .clear
+                if let tint = theme.tint(dark: false), let wash = Color(hex: tint.hex) { wash.opacity(tint.opacity) }
+            }
             HStack(spacing: metrics.cardSpacing) {
                 ForEach(0..<3, id: \.self) { index in
                     cardShape
-                        .fill(dark ? Color.white.opacity(0.13) : Color.black.opacity(0.07))
+                        .fill(dark ? Color(hex: theme.cardHex(dark: true)) ?? .clear : Color.black.opacity(0.07))
                         // A card has no header band: its clip drawn as text lines at the top, and at the foot the app's
                         // mark and a line of text.
                         .overlay(alignment: .topLeading) {

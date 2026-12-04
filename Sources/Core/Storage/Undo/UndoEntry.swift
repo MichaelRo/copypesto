@@ -15,7 +15,8 @@ public enum UndoLabel: Equatable, Sendable {
     case editSnippet
     case makeSnippet
     case editText
-    case treatAsSecret
+    /// How many clips were hidden: the chosen ones and every other clip holding the same text.
+    case treatAsSecret(Int)
     case notASecret
 }
 
@@ -57,7 +58,7 @@ public struct UndoEntry: Sendable {
         case .snippetsMade: .makeSnippet
         case .textReplaced: .editText
         case .sensitivityMarked: .changeClip(.sensitive)
-        case let .secretChosen(_, _, hidden): hidden ? .treatAsSecret : .notASecret
+        case let .secretChosen(replacements, _, hidden): hidden ? .treatAsSecret(replacements.count) : .notASecret
         case let .group(entries): entries.first?.label ?? .reorderCollections
         }
     }

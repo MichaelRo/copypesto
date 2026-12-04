@@ -21,6 +21,7 @@ struct ItemFootLineView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cardShowsMarkDot) private var showsMarkDot
 
     var body: some View {
         let sourceApp = covered ? nil : sourceApps?.entry(for: item.sourceAppLook.bundleID)
@@ -39,7 +40,7 @@ struct ItemFootLineView: View {
             showsGIF: showsGIF,
             trailingMark: trailingMark,
             appIcon: sourceApp.flatMap(Self.icon),
-            mark: CardMarkDisplay(
+            mark: !showsMarkDot ? nil : CardMarkDisplay(
                 mark: item.mark,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
                 increaseContrast: contrast == .increased
@@ -94,4 +95,6 @@ extension EnvironmentValues {
     @Entry var peerDeviceNames: [String: String] = [:]
     /// The apps other devices named (ADR 0068); a card shows the app's icon from it.
     @Entry var sourceAppCatalog: SourceAppCatalogStore?
+    /// False where the card's tab and tint both show its mark (`MarkStyle.showsDot`, ADR 0103).
+    @Entry var cardShowsMarkDot = true
 }

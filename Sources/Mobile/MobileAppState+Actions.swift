@@ -107,10 +107,13 @@ extension MobileAppState {
     ) async
     -> Bool {
         guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
+        let isRemote = KeyboardCapture.isFromAnotherDevice(
+            types: pasteboardTypes + providers.flatMap(\.registeredTypeIdentifiers)
+        )
         do {
             return try await add(
                 ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes)?
-                    .with(captureMethod: method),
+                    .with(captureMethod: method).with(isRemote: isRemote),
                 into: collectionID,
                 assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
                 reportEmpty: reportEmpty

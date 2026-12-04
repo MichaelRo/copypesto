@@ -9,6 +9,12 @@ struct QuickInsertTarget {
     let file: QuickInsertFile
     let keys: QuickInsertKeyStore
     let isEnabled: @MainActor () -> Bool
+
+    /// The keyboard's own clips beside the set (ADR 0104), which the app only ever removes.
+    var additions: KeyboardAdditionsFile {
+        KeyboardAdditionsFile(root: file.root)
+    }
+
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0062).
     var options: @MainActor () -> QuickInsertSelection.Options = {
         QuickInsertSelection.Options(
@@ -21,7 +27,11 @@ struct QuickInsertTarget {
             accent: MobileAppState.widgetTheme(),
             keyboardEnabled: AppDefaults.store.value(for: Setting.keyboardEnabled),
             autoFillEnabled: AppDefaults.store.value(for: Setting.autoFillEnabled),
-            rememberFillIns: AppDefaults.store.value(for: Setting.rememberFillIns)
+            rememberFillIns: AppDefaults.store.value(for: Setting.rememberFillIns),
+            capture: KeyboardCaptureSettings(
+                mode: KeyboardCaptureMode(stored: AppDefaults.store.value(for: Setting.keyboardCapture)),
+                keepsRemoteCopies: AppDefaults.store.value(for: Setting.keepsRemoteCopies)
+            )
         )
     }
 

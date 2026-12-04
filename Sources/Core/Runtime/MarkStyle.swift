@@ -26,9 +26,10 @@ public enum MarkCardKind: Equatable, Sendable {
 }
 
 /// Which parts of a mark a card draws (ADR 0095): the tab at its top edge, the dot in its line of facts, and a wash of
-/// the mark's color over its fill. The dot is always drawn. The tint is for a text card only, never a picture, a
-/// color or a covered card, and it steps aside when the card is selected; a card with no tint always has its tab, so a
-/// marked card is never unmarked.
+/// the mark's color over its fill. The tint is for a text card only, never a picture, a color or a covered card, and it
+/// steps aside when the card is selected; a card with no tint always has its tab, so a marked card is never unmarked.
+/// The dot steps aside where the tab and the tint both say the color, except under Differentiate Without Color, where
+/// its shape is the one part that does not rely on color (ADR 0103).
 public struct MarkStyle: Equatable, Sendable {
     public let showsTab: Bool
     public let showsDot: Bool
@@ -40,14 +41,26 @@ public struct MarkStyle: Equatable, Sendable {
         self.showsTint = showsTint
     }
 
+    /// The two system settings the rule reads.
+    public struct Accessibility: Equatable, Sendable {
+        public var increaseContrast: Bool
+        public var differentiateWithoutColor: Bool
+
+        public init(increaseContrast: Bool, differentiateWithoutColor: Bool) {
+            self.increaseContrast = increaseContrast
+            self.differentiateWithoutColor = differentiateWithoutColor
+        }
+    }
+
     public static func decide(
-        choice: MarkStyleChoice, kind: MarkCardKind, isSelected: Bool, isCovered: Bool, increaseContrast: Bool
+        choice: MarkStyleChoice, kind: MarkCardKind, isSelected: Bool, isCovered: Bool, accessibility: Accessibility
     )
     -> MarkStyle {
         let tintable = kind == .textLike && !isSelected && !isCovered
         let tint = tintable && choice != .tab
-        let tab = !tint || choice != .tint || increaseContrast
-        return MarkStyle(showsTab: tab, showsDot: true, showsTint: tint)
+        let tab = !tint || choice != .tint || accessibility.increaseContrast
+        let dot = accessibility.differentiateWithoutColor || !(tab && tint)
+        return MarkStyle(showsTab: tab, showsDot: dot, showsTint: tint)
     }
 
     /// A picture, a GIF, a color, a link with its picture, a file's thumbnail and an SVG's drawing are media.

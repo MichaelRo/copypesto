@@ -25,6 +25,11 @@ of each stands.
   clip in the selection bar and in a card's menu, each as one Undo step (`ShelfBulk`). The iPhone's bar gains Mark and
   Mark as Sensitive. A hidden secret is never changed by a bulk action, because its Show and Not a Secret ask for Touch
   ID one clip at a time (ADR 0003, 0090); the person is told how many were left out.
+- **Privacy on a selection** (December 3, note 3): the bar's privacy button is a Privacy menu on both platforms, with
+  Mark as Sensitive and Treat as Secret. Treat as Secret hides every unmasked text in the selection, and every other
+  clip holding the same text, in one save and one Undo step that forgets everything it taught
+  (`StorageService.treatAsSecret(ids:)`, `ShelfBulk.treatAsSecretTargets`); the Undo banner counts what it hid. Not a
+  Secret and Always Cover Clips from an app are not offered for several clips.
 - **Make Snippet… on the iPhone** is offered in the clip's details, not in the long-press menu, to keep the menu to an
   icon row and nine rows.
 - Marks stay at the six colors.

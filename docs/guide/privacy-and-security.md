@@ -27,7 +27,7 @@ The only network requests Pesto makes are:
 - **Links you open**: Maps for an address, a carrier's tracking page, or a link inside a clip. The support buttons open GitHub forms in your browser or start an email. Pesto includes no clip content, logs or device details in these links.
 - **Automatic backup**, if you switch it on: an encrypted file written to iCloud Drive or a folder you choose (see
   below). If you choose iCloud Drive, macOS uploads that encrypted file to Apple; Pesto itself sends it nowhere.
-- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from the other Macs
+- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from your other devices
   (see below). macOS and iCloud move the files; Pesto itself makes no request and has no server.
 
 ## Undo
@@ -66,6 +66,20 @@ color and icon of the app each came from), and of
 your first 24 collections (their names, icons and colors, and up to eight such clips each, never their rules) so a
 widget can be set to one, in its app group folder, with a key in your keychain that only Pesto and its widget can read;
 with the history lock on it holds none, and removing the widget removes it.
+
+On iPhone and iPad your history is encrypted the same way, under a key in that device's Keychain that never leaves it.
+Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
+- **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens.
+- **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
+  app each came from. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
+  keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
+- **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
+  captured](#what-is-never-captured)).
+- **A Recent Clips widget** gets your newest and pinned clips that are not secrets, as short previews and small
+  pictures, under a key only Pesto and its widget hold. Clear History empties it.
+
+While the history lock is on, the widgets and the keyboard show no clips unless you turn on *Allow in Widgets and
+Keyboard while locked*.
 The title of a page behind a link is encrypted along with your own titles, notes and tags, and so are the numeric
 vectors used for search by meaning (they describe a clip's topic and can hint at its words).
 
@@ -81,7 +95,12 @@ in Files. Its recovery key is kept in that device's Keychain, never synced, and 
 or the passcode. Clips with secrets stay out unless you include them. *Restore from Backup…* opens a backup from this
 device or from a Mac; a Mac's settings in it are not applied.
 
-Sync (off by default, per Mac) works the same way: each Mac writes its own encrypted files into a folder in iCloud Drive and reads the others', and iCloud sees file names, sizes and when they change, never your clips. Each file is sealed with a sync key that is separate from the key that protects your history here; the history key never leaves this Mac. The sync key lives in iCloud Keychain when the app carries Apple's entitlement for it, and otherwise in this Mac's Keychain, joined by a recovery key or by approval from another Mac that shows the same eight words. Files are signed, chained and checked, so a changed, replayed or cut-off file is refused and shown as such. Clips that hold secrets are not sent unless you choose *Also sync clips with secrets*; a clip that syncs that way arrives hidden on the other device, including one you hid with *Treat as Secret*. What Pesto learned from your choices never syncs. A copy kept from a password manager under an allowance, and any clip over 10 MB, are never sent. Your settings, shortcuts and ignored apps never sync. *Reset Sync* replaces the key on every Mac; *Leave Sync* removes this Mac's own files from the folder.
+A backup keeps whether a clip is hidden, not the choices you made on that device. A clip you marked Sensitive comes
+back covered only if the content filter covers it. What Pesto learned from your choices is not in the file either.
+
+Sync (off by default, per Mac) works the same way: each Mac writes its own encrypted files into a folder in iCloud Drive and reads the others', and iCloud sees file names, sizes and when they change, never your clips. Each file is sealed with a sync key that is separate from the key that protects your history here; the history key never leaves this Mac. The sync key lives in iCloud Keychain when the app carries Apple's entitlement for it, and otherwise in this Mac's Keychain, joined by a recovery key or by approval from another Mac that shows the same eight words. Files are signed, chained and checked, so a changed, replayed or cut-off file is refused and shown as such. Clips that hold secrets are not sent unless you choose *Also sync clips with secrets*; a clip that syncs that way arrives hidden on the other device, including one you hid with *Treat as Secret*. Choose
+*Not a Secret* for such a clip, and a later change from another device leaves it shown, unless it holds a card number
+or a key. What Pesto learned from your choices never syncs. A copy kept from a password manager under an allowance, and any clip over 10 MB, are never sent. Your settings, shortcuts and ignored apps never sync. *Reset Sync* replaces the key on every Mac; *Leave Sync* removes this Mac's own files from the folder.
 
 What that protects: someone who copies your database file or your disk. What it does not protect: someone who is
 logged in to your unlocked Mac as you, because your Mac can decrypt the history for you. If you lose the Keychain item
@@ -97,6 +116,13 @@ rather than silently creating a new key.
   it marks as concealed meanwhile is kept hidden as a "Credential" and removed when the allowance ends (a day at the latest; pin a clip to keep it).
 - A copy made in an excluded app is dropped even after you switch away from it, so a password copied and then
   pasted elsewhere does not slip in.
+- On iPhone and iPad, the Pesto keyboard saves a copy made while it is open only as you chose under *Save copies* in Pesto's
+  *Keyboard & AutoFill* settings, and never one marked concealed or transient. Before it reads anything, it checks only
+  that the clipboard changed and what kinds of content it holds. What it saves is encrypted for the Pesto app alone
+  and waits for Pesto to open; the keyboard cannot read your history. Until then the keyboard shows what it saved, from
+  an encrypted file of its own that never holds a secret text and is removed when you clear your history, lock it or
+  turn the keyboard off. *Keep copies from other devices* (in Pesto's settings under *Other Devices*, beside Sync, on unless you turn it off)
+  decides whether a copy from your Mac or another device is kept, in the keyboard and in Pesto.
 
 ## Secrets
 ![Two sensitive clips showing a masked token and card number.](../images/sensitive-card.png)

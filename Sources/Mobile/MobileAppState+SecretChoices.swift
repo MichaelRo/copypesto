@@ -17,6 +17,29 @@ extension MobileAppState {
         await applySecretChoice(.treatAsSecret, to: item)
     }
 
+    /// Treat as Secret on a selection: one save and one Undo step for all of it.
+    func treatAsSecret(ids: [UUID]) async {
+        guard let service = storageService, !isHistoryLockedNow(), !ids.isEmpty else { return }
+        for id in ids {
+            secretReveal.hide(id)
+        }
+        let mark = service.undoHistory.recordedCount
+        let chosen = Set(ids)
+        let hashes = Set(historyStore?.items.filter { chosen.contains($0.id) }.map(\.contentHash) ?? [])
+        let before = (historyStore?.items.filter { hashes.contains($0.contentHash) } ?? [])
+            .map { ($0, TextArrival.drawnKey(of: $0)) }
+        do {
+            guard try await service.treatAsSecret(ids: ids) > 0 else { return }
+            for (clip, key) in before {
+                await drawAgain(clip, after: key)
+            }
+            offerUndo(since: mark)
+        } catch {
+            Self.secretChoiceLogger.error("A secret choice failed: \(error.localizedDescription, privacy: .public)")
+            tell(String(localized: "Couldn\u{2019}t change the clips."), isProblem: true)
+        }
+    }
+
     func showAsNotSecret(_ item: ClipboardItem) async {
         if let service = storageService, await (try? service.notASecretRefusal(id: item.id)) == .stillSecret {
             tell(Self.stillSecretMessage, isProblem: true)

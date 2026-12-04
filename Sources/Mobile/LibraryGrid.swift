@@ -27,6 +27,7 @@ struct LibraryGrid: View {
     @State private var hasListed = false
     @State private var position: CardIdentity?
     @State private var hasRestoredPosition = false
+    @State private var listedScope: LibraryScope?
     @State private var ranking = SemanticRanking()
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
@@ -221,9 +222,16 @@ struct LibraryGrid: View {
         library.visibleResultCount = listing.ids.count
         library.visibleResultIDs = listing.ids
         hasListed = true
-        guard !hasRestoredPosition else { return }
-        hasRestoredPosition = true
-        position = library.scrollAnchor
+        let scopeChanged = listedScope.map { $0 != key.filter.scope } ?? false
+        listedScope = key.filter.scope
+        if !hasRestoredPosition {
+            hasRestoredPosition = true
+            position = library.scrollAnchor
+        } else if scopeChanged {
+            // The position is a card, and a card the scope before was scrolled to can be in this scope too, near its
+            // end: a collection opened at its bottom (December 3, note 10).
+            position = listing.ids.first.map { CardIdentity(id: $0) }
+        }
     }
 
     /// Clips that match the query by meaning, found on the device with the same model and threshold as the Mac and
@@ -302,11 +310,6 @@ struct LibraryGrid: View {
 }
 
 /// A card's identity in the grid: its clip and that clip's content, so an edited card is a new view.
-struct CardIdentity: Hashable {
-    let id: UUID
-    var content = ""
-}
-
 private struct SelectionAwareCard: View {
     let item: ClipboardItem
     let width: CGFloat

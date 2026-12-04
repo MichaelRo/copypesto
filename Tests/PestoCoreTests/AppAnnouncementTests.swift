@@ -20,17 +20,37 @@ struct AppAnnouncementTests {
         minimumClipCount: 5
     )
 
-    @Test("catalog is empty by default so unscheduled builds show no banner")
-    func whenDefaultCatalog_thenShowsNothing() {
-        let active = AnnouncementPolicy.activeAnnouncement(
-            now: .now,
-            dismissedRaw: "",
-            installDate: .distantPast,
-            clipCount: 100,
-            platform: .macOS,
-            isLocked: false
-        )
-        #expect(active == nil)
+    @Test("the catalog holds the iPhone launch: on the Mac only, after 30 clips, the App Store with a QR code")
+    func whenTheCatalogIsRead_thenTheIPhoneLaunchIsTheOnlyEntry() throws {
+        let launch = try #require(AppAnnouncement.catalog.first)
+        #expect(AppAnnouncement.catalog.count == 1)
+        #expect(launch.id == "ios-launch")
+        #expect(launch.platforms == [.macOS])
+        #expect(launch.minimumClipCount == 30)
+        #expect(launch.showsQRCode)
+        #expect(AnnouncementPolicy.safeActionURL(for: launch) == CompanionApps.iPhoneAppStore)
+        #expect(AnnouncementPolicy.activeAnnouncement(
+            dismissedRaw: "", installDate: .distantPast, clipCount: 29, platform: .macOS, isLocked: false
+        ) == nil)
+        #expect(AnnouncementPolicy.activeAnnouncement(
+            dismissedRaw: "", installDate: .distantPast, clipCount: 30, platform: .macOS, isLocked: false
+        ) == launch)
+        #expect(AnnouncementPolicy.activeAnnouncement(
+            dismissedRaw: "ios-launch", installDate: .distantPast, clipCount: 300, platform: .macOS, isLocked: false
+        ) == nil, "once per person: a dismissal or the App Store ends it")
+    }
+
+    @Test("the iPhone app announces nothing about itself")
+    func whenTheIPhoneAsks_thenNothingIsShown() {
+        #expect(AnnouncementPolicy.activeAnnouncement(
+            dismissedRaw: "", installDate: .distantPast, clipCount: 300, platform: .iOS, isLocked: false
+        ) == nil)
+    }
+
+    @Test("the links between the apps go to the iPhone app's listing and the Mac download, over https")
+    func whenTheCompanionLinksAreRead_thenTheyPointAtTheListings() {
+        #expect(CompanionApps.iPhoneAppStore.absoluteString == "https://apps.apple.com/app/id6836985597")
+        #expect(CompanionApps.macDownload.absoluteString == "https://copypesto.net/")
     }
 
     @Test("matching window, platform, clip count, and install age surface the announcement")

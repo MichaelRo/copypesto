@@ -5,6 +5,7 @@ import Testing
 
 private let remoteMarker = NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")
 private let concealedMarker = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+private let xcodeMarker = NSPasteboard.PasteboardType("com.apple.coredevice.dtpasteboardd.sync")
 
 @Suite("Copies from another device: the setting")
 struct RemoteCopyPolicyTests {
@@ -72,7 +73,9 @@ private struct RemoteFilesResult {
 @Suite("Copies from another device: the watcher")
 struct RemoteCopyWatcherTests {
     private func copy(
-        rules: ExclusionRules, frontmost: String = "com.apple.Safari", extra: [NSPasteboard.PasteboardType] = []
+        rules: ExclusionRules, frontmost: String = "com.apple.Safari",
+        marker: NSPasteboard.PasteboardType = remoteMarker,
+        extra: [NSPasteboard.PasteboardType] = []
     ) async
     -> (captures: CaptureCollector, blocks: BlockCollector) {
         let board = FakePasteboard()
@@ -82,9 +85,26 @@ struct RemoteCopyWatcherTests {
         let blocks = BlockCollector()
         await watcher.onCapture { captures.append($0) }
         await watcher.onBlocked { blocks.append($0) }
-        board.write(types: [.string, remoteMarker] + extra, data: [.string: Data("hi".utf8)], strings: [.string: "hi"])
+        board.write(types: [.string, marker] + extra, data: [.string: Data("hi".utf8)], strings: [.string: "hi"])
         await watcher.tick()
         return (captures, blocks)
+    }
+
+    @Test(
+        "a copy Xcode mirrors from a connected iPhone is from another device: no Mac app as its source, on the setting"
+    )
+    func whenXcodeMirrorsACopy_thenItIsRemote() async {
+        let kept = await copy(
+            rules: ExclusionRules(keepsRemoteCopies: true),
+            frontmost: "com.apple.dt.Xcode",
+            marker: xcodeMarker
+        )
+        #expect(kept.captures.all.map(\.isRemote) == [true])
+        #expect(kept.captures.all.map(\.sourceBundleID) == [nil])
+
+        let dropped = await copy(rules: ExclusionRules(keepsRemoteCopies: false), marker: xcodeMarker)
+        #expect(dropped.captures.isEmpty)
+        #expect(dropped.blocks.all == [.remoteCopy])
     }
 
     @Test("with the setting on, a copy from another device is captured and marked remote")

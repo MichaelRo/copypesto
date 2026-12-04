@@ -3869,17 +3869,6 @@
         }
       }
     },
-    "Pesto found sync from your other Macs in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pesto found sync from your other Macs in %@."
-          }
-        }
-      }
-    },
     "Pesto imports at most %@ or %@ at a time.": {
       "extractionState": "manual",
       "localizations": {
@@ -4815,17 +4804,6 @@
         }
       }
     },
-    "Waiting for the other Mac to allow it…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for the other Mac to allow it…"
-          }
-        }
-      }
-    },
     "Waiting for the other device to allow it…": {
       "extractionState": "manual",
       "localizations": {
@@ -5009,17 +4987,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your pinned and recent text clips appear here. Clips with secrets never do."
-          }
-        }
-      }
-    },
-    "Your recovery key": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your recovery key"
           }
         }
       }
@@ -6943,16 +6910,6 @@
         }
       }
     },
-    "Extensions & Sync": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extensions & Sync"
-          }
-        }
-      }
-    },
     "Your clips are encrypted on this device. Only sync sends them, and only to your own folder.": {
       "localizations": {
         "en": {
@@ -7219,6 +7176,268 @@
           "stringUnit": {
             "state": "translated",
             "value": "Synced from %@"
+          }
+        }
+      }
+    },
+    "Clips from your synced devices arrive through sync either way, and the same copy arriving both ways is one clip. This also keeps copies from your other Apple devices, like a work Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clips from your synced devices arrive through sync either way, and the same copy arriving both ways is one clip. This also keeps copies from your other Apple devices, like a work Mac."
+          }
+        }
+      }
+    },
+    "Extensions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensions"
+          }
+        }
+      }
+    },
+    "Other Devices": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Devices"
+          }
+        }
+      }
+    },
+    "What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this device."
+          }
+        }
+      }
+    },
+    "Pesto found sync from your other devices in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesto found sync from your other devices in %@."
+          }
+        }
+      }
+    },
+    "Your Recovery Key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Recovery Key"
+          }
+        }
+      }
+    },
+    "Saved to Pesto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Pesto"
+          }
+        }
+      }
+    },
+    "Open Pesto Once First": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Pesto Once First"
+          }
+        }
+      }
+    },
+    "Open Pesto to Make Room": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Pesto to Make Room"
+          }
+        }
+      }
+    },
+    "Not Saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Saved"
+          }
+        }
+      }
+    },
+    "Not saved. Open Pesto once first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved. Open Pesto once first."
+          }
+        }
+      }
+    },
+    "Not saved. Open Pesto to make room.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved. Open Pesto to make room."
+          }
+        }
+      }
+    },
+    "Not saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved"
+          }
+        }
+      }
+    },
+    "Saves what you copied to Pesto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves what you copied to Pesto"
+          }
+        }
+      }
+    },
+    "Copies made while the keyboard is open": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies made while the keyboard is open"
+          }
+        }
+      }
+    },
+    "Pesto saves what you copy when you open it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesto saves what you copy when you open it."
+          }
+        }
+      }
+    },
+    "Save copies": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save copies"
+          }
+        }
+      }
+    },
+    "Automatically": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically"
+          }
+        }
+      }
+    },
+    "Save Button": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Button"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Save to Pesto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Pesto"
+          }
+        }
+      }
+    },
+    "Saves the selected text to Pesto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves the selected text to Pesto"
+          }
+        }
+      }
+    },
+    "Save Selection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Selection"
+          }
+        }
+      }
+    },
+    "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved."
+          }
+        }
+      }
+    },
+    "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. With Save Button, nothing else is needed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. With Save Button, nothing else is needed."
+          }
+        }
+      }
+    },
+    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved."
           }
         }
       }

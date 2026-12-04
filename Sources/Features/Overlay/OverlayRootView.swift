@@ -9,6 +9,7 @@ struct OverlayRootView: View {
     @Environment(AppState.self) var appState: AppState
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var glow = ShelfGlow()
+    @State private var showsAnnouncementQRCode = false
     @AppStorage(Setting.accentColorHex) private var accentColorHex: String
     @AppStorage(Setting.appTheme) private var appThemeRaw: String
     @AppStorage(Setting.appThemeDark) private var appThemeDarkRaw: String
@@ -151,7 +152,11 @@ struct OverlayRootView: View {
                 title: LocalizedStringKey(announcement.primaryTitle),
                 identifier: AccessibilityID.announcementPrimaryButton
             ) {
-                appState.openAnnouncement(announcement)
+                if announcement.showsQRCode {
+                    showsAnnouncementQRCode = true
+                } else {
+                    appState.openAnnouncement(announcement)
+                }
             },
             secondary: .init(
                 title: LocalizedStringKey(announcement.secondaryTitle),
@@ -161,6 +166,17 @@ struct OverlayRootView: View {
             }
         )
         .fixedSize()
+        .popover(isPresented: $showsAnnouncementQRCode, arrowEdge: .bottom) {
+            if let url = AnnouncementPolicy.safeActionURL(for: announcement) {
+                AnnouncementQRPopover(url: url) {
+                    showsAnnouncementQRCode = false
+                    appState.openAnnouncement(announcement)
+                } done: {
+                    showsAnnouncementQRCode = false
+                    appState.dismissAnnouncement(announcement)
+                }
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.announcementBanner)
     }

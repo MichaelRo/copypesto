@@ -110,7 +110,12 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0099](0099-core-is-one-framework-shared-by-the-ios-app-and-its-extensions.md) | Core is one dynamic framework embedded once in the iOS app and linked by its extensions, instead of five static copies; networking stays app-only; amends 0046 |
 | [0100](0100-the-jars-letter-is-a-lowercase-p-and-the-wordmark-is-set-in-nunito.md) | The jar's letter is a lowercase p in Nunito Black and the wordmark is `pesto` in Nunito Bold, both from one committed master of outlines; supersedes 0069 for the letter only |
 | [0101](0101-the-menu-bar-jar-is-hinted-for-18-pt-and-lifts-its-lid-on-a-capture.md) | The menu bar icon is the jar with its p, hand-hinted from the master for 18 pt and shown at 18 pt; the lid lifts when a clip is stored, once per 400 ms, never under Reduce Motion, a lock, hidden contents, paused capture or an open menu |
-| [0102](0102-ios-and-ipados-start-at-18.md) | The iPhone and iPad app, its extensions and shared Core support iOS and iPadOS 18, with native materials and Xcode-generated icons on older releases |
+| [0102](0102-dark-has-a-ground-per-theme-and-an-opaque-card.md) | In dark each theme has its own ground and a card on the solid shelf is opaque, its ground lifted one step; the dark foot glow is 15 percent with yellow and olive hues muted; amends 0013 and 0068 |
+| [0103](0103-the-mark-dot-steps-aside-where-tab-and-tint-show.md) | A marked card's dot steps aside where its tab and tint both show, and always shows under Differentiate Without Color; amends 0095 |
+| [0104](0104-the-keyboard-saves-copies-made-while-it-is-open.md) | The keyboard saves copies made while it is open, with Apple's paste icon or automatically, into the sealed inbox, and shows them until Pesto has them; amends 0061 and 0047 |
+| [0105](0105-selected-text-saves-to-pesto-and-all-is-newest-first.md) | Selected text saves to Pesto from the keyboard, the word search goes, and the keyboard's All is newest first; supersedes 0062's word search and 0066's Insert |
+| [0106](0106-the-iphone-app-is-announced-once-on-the-mac.md) | The iPhone app is announced once on the Mac with a QR code, each app links to the other, and `apps.apple.com` is a host a person opens |
+| [0107](0107-ios-and-ipados-start-at-18.md) | The iPhone and iPad app, its extensions and shared Core support iOS and iPadOS 18, with native materials and Xcode-generated icons on older releases |
 
 ## Template
 

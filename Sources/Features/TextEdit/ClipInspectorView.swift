@@ -56,11 +56,22 @@ struct ClipInspectorView: View {
     /// The window is a way of showing a clip, so it obeys the card's cover (`CardConcealment`, AGENTS.md): a picture
     /// the content filter blurs, a hidden secret or a clip still being judged shows its facts only.
     private func showsPreview(_ item: ClipboardItem) -> Bool {
+        Self.showsPreview(
+            of: item, nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur, secretShown: model.isEditable,
+            readsPictureText: StorageService.readsImages(in: RuntimeConfiguration.current)
+        )
+    }
+
+    static func showsPreview(of item: ClipboardItem, nsfwMode: NSFWMode, secretShown: Bool, readsPictureText: Bool)
+    -> Bool {
         CardConcealment(
             screenShareBlur: false,
-            nsfwBlurred: item.isCoveredByContentFilter(in: NSFWMode(rawValue: nsfwModeRaw) ?? .blur),
-            maskedSecret: item.sensitivity != nil, secretShown: model.isEditable,
-            pendingAnalysis: item.analysisPending && item.type != .image
+            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode),
+            maskedSecret: item.sensitivity != nil, secretShown: secretShown,
+            pendingAnalysis: CardConcealment.waitsForVerdict(
+                type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode,
+                readsPictureText: readsPictureText
+            )
         ).allowsHoverDetail
     }
 

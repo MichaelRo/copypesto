@@ -44,9 +44,9 @@ A text clip shows its paragraphs, with a slim dotted gap for a blank line. A car
   Edit Text, Show Details, a paste shortcut, an expiry), then *Privacy*, and **Delete** last and alone. *Move to
   Collection* ends with **New Collection…**, which names a new collection and puts the clip in it in one step (⌘Z takes
   both back). You can also drop a clip on the **+** in the collection bar. A smart collection never takes a clip by hand.
-  With several clips selected, *Mark*, *Mark as Sensitive*, *Pin* and *Move to Collection* in the menu and in the bar
-  act on all of them; a hidden secret is left out of Mark as Sensitive, because it changes one clip at a time behind
-  Touch ID, and Pesto says how many it left out.
+  With several clips selected, *Mark*, *Pin*, *Move to Collection* and the *Privacy* actions *Mark as Sensitive* and
+  *Treat as Secret* in the menu and in the bar act on all of them, each as one Undo step. A hidden secret is left out of
+  Mark as Sensitive, and Pesto says how many it left out. *Not a Secret* stays one clip at a time, behind Touch ID.
 - **Show Details…** in a clip's menu, or ⌘I on the focused card, opens the *Clip* window above the shelf: its title (click to rename) and content on the left, and on the right its note, tags, collection, Pinned and when and where it was copied. Each detail is saved as you change it, and ⌘Z on the shelf takes it back.
 - **Edit Text…** in the menu of a text, code, link or color clip opens the same window with its whole text ready to edit. **Save** (⌘Return or ⌘S) keeps the change in the same clip, with its title, note, tags, collection, pin and place; **Cancel** or Esc leaves it as it was, and ⌘Z on the shelf brings the old text back. A formatted copy becomes plain text when you edit it. The new text can be one another clip already has; both clips stay, and copying that text again moves the one you used last. A hidden secret can be edited only while it is shown, a covered card offers nothing, and a clip over 512 KB is not offered.
 - **Make Snippet…** in the Clip window turns a text or code clip into a snippet: the text becomes the snippet editor, where you add questions and fills; **Save** keeps it as the same clip, pinned and in *Snippets*, with its note, tags and collection, and ⌘Z on the shelf takes the whole change back. Esc returns to the text. A snippet already shows *Edit as Snippet…*, and a secret offers neither. A picture or a file shows as large as the window allows.
@@ -86,11 +86,12 @@ Collections keep related clips together.
 ## Marking
 Right-click a clip and choose **Mark** to give it one of ten colors: Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown or Graphite. The
 colors mean what you want them to mean. A marked card carries a short tab of its color on its top edge, so you can find it
-along the shelf, and a dot of the color in its line of facts. On a text card it also takes a light wash of the color. *Settings →
+along the shelf. On a text card it also takes a light wash of the color, and a card without the wash shows a dot of the color in
+its line of facts instead. *Settings →
 Appearance → Mark style* (on iPhone and iPad, *Settings → Appearance*) chooses **Tab**, **Tint** or **Both**. Both is the
 default. Pictures and colors always show the tab, and a selected card shows its tab and sets the wash aside. With
-*Differentiate Without Color* on (*System Settings → Accessibility → Display*) the dot becomes a shape: a circle, triangle,
-square, diamond, hexagon, star, heart, drop, cross or crescent.
+*Differentiate Without Color* on (*System Settings → Accessibility → Display*) every marked card shows the dot, as a shape: a
+circle, triangle, square, diamond, hexagon, star, heart, drop, cross or crescent.
 
 Marking several
 selected clips marks them all, **⌘Z** takes a mark back, and *Remove Mark* clears it. A smart collection can gather the
@@ -197,3 +198,13 @@ last hour, today, or everything except pinned clips; each asks you to confirm), 
 
 In the iPhone and iPad keyboard, **System** matches Apple's native keyboard height (two rows of cards on upright iPhone) so switching keyboards does not shift the app.
 The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
+
+With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and choose *Save copies*:
+
+- **Save Button** (the default): after you copy something, Apple's paste icon appears at the top of the keyboard with *Save* beside it. Use it to save the copy to Pesto. iOS doesn't ask for permission, because you chose it.
+- **Automatically**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the save button appears instead.
+- **Off**: Pesto saves what you copied when you next open it.
+
+You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved. Copies from your Mac or other devices are kept only with *Keep copies from other devices* on, in Pesto's settings under *Other Devices*, beside Sync (on unless you turn it off). A copy that arrives both through Universal Clipboard and through sync is one clip.
+
+To save text you selected in an app, use *Save Selection*, the first chip while text is selected. The keyboard's All lists your clips newest first, pinned ones included.

@@ -69,8 +69,12 @@ for bundle in "$APP" "$APP"/PlugIns/*.appex "$APP"/Frameworks/*.framework; do
     fi
 done
 
+# The symbols are read whole before grep: `nm | grep -q` under pipefail ends with nm's SIGPIPE (141) on an early
+# match, which made the guard never fire.
 framework_binary="$APP/Frameworks/PestoCore.framework/PestoCore"
-if [ -f "$framework_binary" ] && nm "$framework_binary" 2>/dev/null | grep -Eq 'URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession'; then
+framework_symbols=""
+[ -f "$framework_binary" ] && framework_symbols=$(nm "$framework_binary" 2>/dev/null || true)
+if grep -Eq 'URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession' <<<"$framework_symbols"; then
     echo "error: PestoCore.framework carries network symbols; link previews belong in PestoCoreNetworking (app only)" >&2
     failed=1
 fi

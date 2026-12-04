@@ -163,7 +163,7 @@ extension GridView {
                     bundleID: item.sourceBundleID, appName: item.sourceAppName, isRemote: item.isRemote
                 )
             },
-            treatAsSecret: { appState.treatAsSecret($0.id) },
+            treatAsSecret: { treatAsSecret(targets(ofCard: $0.id)) },
             notASecret: { appState.showAsNotSecret($0.id) },
             setExpiry: { item, date in
                 editor.edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = date }

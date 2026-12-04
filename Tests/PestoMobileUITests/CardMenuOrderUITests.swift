@@ -25,6 +25,18 @@ final class CardMenuOrderUITests: MobileUITestCase {
         capture("iphone-card-menu-top-row")
     }
 
+    func test_whenPinIsChosenFromTheTopRow_thenTheMenuCloses() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        chooseContextMenuItem("Pin", on: target, in: app)
+        XCTAssertTrue(
+            app.buttons["Add to Collection"].firstMatch.waitForNonExistence(timeout: timeout),
+            "a palette row kept the menu open after Pin, and the next tap only closed it"
+        )
+        XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
+    }
+
     func test_whenChoosingNewCollectionInAddToCollection_thenTheCollectionIsCreatedWithTheClip() {
         let app = launch()
         let target = card(containing: "Packing list", in: app)
@@ -73,6 +85,31 @@ final class CardMenuOrderUITests: MobileUITestCase {
         XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")
         let marked = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'red'"))
         XCTAssertGreaterThanOrEqual(marked.count, 2, "both clips carry the mark")
+    }
+
+    func test_whenSeveralTextsAreSelected_thenPrivacyTreatsThemAllAsSecret() {
+        let app = launch()
+        waitForSeededClips(in: app)
+        element(MobileAccessibilityID.selectClipsButton, in: app).tap()
+        XCTAssertTrue(app.staticTexts["0 clips selected"].waitForExistence(timeout: timeout))
+        card(containing: "Packing list", in: app).tap()
+        card(containing: "Gate B7", in: app).tap()
+        XCTAssertTrue(app.staticTexts["2 clips selected"].waitForExistence(timeout: timeout))
+        let privacy = element(MobileAccessibilityID.privacySelectedMenu, in: app)
+        XCTAssertTrue(
+            privacy.waitForExistence(timeout: timeout),
+            "the selection bar offers Privacy (December 3, note 3)"
+        )
+        withoutIdleAnimationWait(in: app) {
+            privacy.tap()
+            XCTAssertTrue(app.buttons["Mark as Sensitive"].firstMatch.waitForExistence(timeout: timeout))
+            let secret = app.buttons["Treat as Secret"].firstMatch
+            XCTAssertTrue(secret.waitForExistence(timeout: timeout))
+            secret.tap()
+        }
+        XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")
+        XCTAssertTrue(card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout), "hidden")
+        XCTAssertFalse(card(containing: "Gate B7", in: app).exists, "both hidden")
     }
 
     func test_whenOpeningTheMarkMenu_thenItListsTenColors() {

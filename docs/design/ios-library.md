@@ -33,7 +33,7 @@ and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
 - **Grid** (`CardGridLayout`): `LazyVGrid`, 12 pt gaps and 16 pt margins, columns of at least 190 pt: two on an iPhone
   in portrait, three in landscape, four or five on an iPad, one at an accessibility text size. Cards keep the Mac
   card's 10 by 9 shape and 12 pt continuous corners, a 0.75 pt hairline (0.45 under Increase Contrast), a soft shadow (4 pt, 8% in light, 24% in dark),
-  white on a light ground and white at 10 percent on a dark one, on the theme's solid ground.
+  white on a light ground and, on a dark one, the theme's ground lifted one step (`AppTheme.cardHex`, ADR 0102).
 - **Order while looking** (`GridOrder`): a copy moves the clip to the front of the history at once, but the grid keeps
   the order it had until the app returns to the front, a pull to refresh, or a change of scope or search; a clip new to
   the grid (a capture, a sync, one that left the scope and came back) is placed by the history's order: after the
@@ -78,7 +78,7 @@ the accent's full strength).
 **The foot line** (`CardFootLine`, on Core's `CardMetaLine`): the app's name, or "Another device", or for a clip made on
 this device the device's symbol and how it came in (Pasted, Note, Shared, Dropped, Shortcut; ADR 0049), or the device's
 name for one made before that was kept; a synced clip without a name shows only its age; a title the person gave
-is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0094). Then the age, then the color mark's dot (a shape under Differentiate Without Color), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
+is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0094). Then the age, then the color mark's dot (none where the tab and the tint both show; always, as a shape, under Differentiate Without Color; ADR 0103), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
 
 ## What a person does
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
@@ -159,8 +159,8 @@ clip. **When Chosen** still sets whether an eligible clip is copied, opens in Pe
 Optional, added in iOS Settings. No letter keys. A small shelf (ADR 0062): chips like the Mac shelf's (All, Pinned,
 Snippets, then the collections chosen in Settings → AutoFill and keyboard → Collections), and the clips as small Pesto
 cards in a row that scrolls sideways, two rows on iPhone and one on iPad, each with the kind's glyph and a laptop when
-it came from another device; snippets shown as they would insert. The word typed before switching is the search: it
-leads the chips in quotes, and picking a card replaces it. A "123" pad of numbers and punctuation; Space, Return and
+it came from another device; snippets shown as they would insert. Selected text adds a *Save Selection* chip at the
+front that saves it as a clip (ADR 0105); search is the search key's page. A "123" pad of numbers and punctuation; Space, Return and
 Delete, with the globe key when iOS asks for it. A tap inserts and returns to the person's keyboard, or stays, as
 "After inserting a clip" says; a long press does the other. Without Full Access the pad and one line on Full Access;
 with no set one line on turning on Insert from Pesto; with an empty one "No text clips yet." The magnifying glass opens

@@ -72,10 +72,13 @@ extension ClipboardCard {
                 startPoint: .bottom,
                 endPoint: .top
             )
-            .frame(height: trimmedCustomTitle == nil ? 84 : 112)
+            .frame(height: trimmedCustomTitle == nil && !isRenamingTitle ? 84 : 112)
             .frame(maxHeight: .infinity, alignment: .bottom)
             VStack(alignment: .leading, spacing: 2) {
-                if let kicker = trimmedCustomTitle {
+                if isRenamingTitle {
+                    renameOverlay
+                        .foregroundStyle(over.ink)
+                } else if let kicker = trimmedCustomTitle {
                     renameableTitleChip {
                         Text(kicker)
                             .scaledFont(size: 11, weight: .semibold, maxScale: 1.3)

@@ -7,11 +7,12 @@ import Testing
 struct MarkStyleTests {
     private func decide(
         _ choice: MarkStyleChoice, _ kind: MarkCardKind, selected: Bool = false, covered: Bool = false,
-        contrast: Bool = false
+        contrast: Bool = false, shapes: Bool = false
     )
     -> MarkStyle {
         MarkStyle.decide(
-            choice: choice, kind: kind, isSelected: selected, isCovered: covered, increaseContrast: contrast
+            choice: choice, kind: kind, isSelected: selected, isCovered: covered,
+            accessibility: .init(increaseContrast: contrast, differentiateWithoutColor: shapes)
         )
     }
 
@@ -43,7 +44,20 @@ struct MarkStyleTests {
     func whenATextCardIsPlain_thenEachStyleShowsItsParts() {
         #expect(decide(.tab, .textLike) == MarkStyle(showsTab: true, showsDot: true, showsTint: false))
         #expect(decide(.tint, .textLike) == MarkStyle(showsTab: false, showsDot: true, showsTint: true))
-        #expect(decide(.both, .textLike) == MarkStyle(showsTab: true, showsDot: true, showsTint: true))
+        #expect(decide(.both, .textLike) == MarkStyle(showsTab: true, showsDot: false, showsTint: true))
+    }
+
+    @Test("the dot steps aside only where the tab and the tint both show, and never under Differentiate Without Color")
+    func whenTabAndTintBothShow_thenTheDotStepsAside() {
+        #expect(decide(.both, .textLike).showsDot == false)
+        #expect(decide(.tint, .textLike, contrast: true).showsDot == false)
+        #expect(decide(.both, .textLike, shapes: true).showsDot)
+        #expect(decide(.tint, .textLike, contrast: true, shapes: true).showsDot)
+        #expect(decide(.tint, .textLike).showsDot)
+        #expect(decide(.tab, .textLike).showsDot)
+        #expect(decide(.both, .media).showsDot)
+        #expect(decide(.both, .textLike, selected: true).showsDot)
+        #expect(decide(.both, .textLike, covered: true).showsDot)
     }
 
     @Test("a media card never tints and always shows the tab, in every style")
@@ -76,27 +90,30 @@ struct MarkStyleTests {
 
     @Test("under Increase Contrast the tab shows in every style and the tint is kept where it is chosen")
     func whenContrastIsIncreased_thenTheTabShows() {
-        #expect(decide(.tint, .textLike, contrast: true) == MarkStyle(showsTab: true, showsDot: true, showsTint: true))
+        #expect(decide(.tint, .textLike, contrast: true) == MarkStyle(showsTab: true, showsDot: false, showsTint: true))
         #expect(decide(.tab, .textLike, contrast: true) == MarkStyle(showsTab: true, showsDot: true, showsTint: false))
     }
 
-    @Test("the whole matrix: the dot is always there, the tab is missing only on a plain, unselected tinted text card")
+    @Test("the whole matrix: the tab is missing only on a plain tinted text card, the dot only where tab and tint show")
     func whenEveryCombinationIsDecided_thenTheRulesHold() {
+        let flags = [false, true]
+        let kinds = [MarkCardKind.textLike, .media]
         for choice in MarkStyleChoice.allCases {
-            for kind in [MarkCardKind.textLike, .media] {
-                for selected in [false, true] {
-                    for covered in [false, true] {
-                        for contrast in [false, true] {
-                            let style = decide(choice, kind, selected: selected, covered: covered, contrast: contrast)
-                            let label = "\(choice) \(kind) selected:\(selected) covered:\(covered) ic:\(contrast)"
-                            let tintable = kind == .textLike && !selected && !covered
-                            #expect(style.showsDot, "\(label)")
-                            #expect(style.showsTint == (tintable && choice != .tab), "tint \(label)")
-                            let plainTint = tintable && choice == .tint && !contrast
-                            #expect(style.showsTab == !plainTint, "tab \(label)")
-                            #expect(style.showsTab || style.showsTint, "unmarked \(label)")
-                        }
-                    }
+            for kind in kinds {
+                for (selected, covered, contrast, shapes) in flags.flatMap({ a in
+                    flags.flatMap { b in flags.flatMap { c in flags.map { d in (a, b, c, d) } } }
+                }) {
+                    let style = decide(
+                        choice, kind, selected: selected, covered: covered, contrast: contrast, shapes: shapes
+                    )
+                    let label = "\(choice) \(kind) sel:\(selected) cov:\(covered) ic:\(contrast) dwc:\(shapes)"
+                    let tintable = kind == .textLike && !selected && !covered
+                    #expect(style.showsDot == (shapes || !(style.showsTab && style.showsTint)), "dot \(label)")
+                    #expect(style.showsDot || style.showsTab, "no tab and no dot \(label)")
+                    #expect(style.showsTint == (tintable && choice != .tab), "tint \(label)")
+                    let plainTint = tintable && choice == .tint && !contrast
+                    #expect(style.showsTab == !plainTint, "tab \(label)")
+                    #expect(style.showsTab || style.showsTint, "unmarked \(label)")
                 }
             }
         }

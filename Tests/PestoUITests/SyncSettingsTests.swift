@@ -26,7 +26,7 @@ final class SyncSettingsTests: PestoUITestCase {
         openDataPane()
         element(AccessibilityID.syncSwitch).click()
         element(AccessibilityID.syncTurnOnButton).click()
-        XCTAssertTrue(app.staticTexts["Your recovery key"].waitUntilExists(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Your Recovery Key"].waitUntilExists(timeout: 10))
         app.buttons["Done"].click()
 
         let status = element(AccessibilityID.syncStatus)

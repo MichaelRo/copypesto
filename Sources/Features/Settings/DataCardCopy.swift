@@ -3,8 +3,8 @@ enum DataCardCopy {
     static let closingNote =
         "Nothing leaves this Mac until you set this up. Clips with secrets stay out unless you choose."
 
-    static let syncLead = "Deleting a clip on one Mac deletes it on all."
-    static let syncCaption = "Sync keeps the Macs where you turn it on matching. It is not a backup."
+    static let syncLead = "Deleting a clip on one device deletes it on all."
+    static let syncCaption = "Sync keeps the devices where you turn it on matching. It is not a backup."
     static let noBackupNote = "This Mac has no backup. Set Up Backup\u{2026} keeps a copy you can restore from."
 
     static func showsNoBackupNote(syncOn: Bool, backupOn: Bool) -> Bool {

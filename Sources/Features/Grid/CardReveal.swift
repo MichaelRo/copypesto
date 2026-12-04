@@ -18,6 +18,6 @@ enum CardReveal {
             await HiddenClipReveal.permitted(isHidden: true, using: authenticator, reason: reason)
         }
         guard permitted else { return nil }
-        return HiddenClipReveal.revealed(type: item.type, payload: item.blob?.decryptedData())
+        return HiddenClipReveal.revealed(item)
     }
 }

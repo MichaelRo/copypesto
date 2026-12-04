@@ -77,11 +77,37 @@ public enum AppTheme: String, CaseIterable, Sendable {
         }
     }
 
-    /// The plain ground of the appearance with this theme's wash over it: what its accent and text must read on.
+    /// The solid shelf's ground: what its accent and text must read on. Light is the plain ground with the theme's
+    /// wash over it. Dark is each theme's own colour (ADR 0102): the wash over one green-grey base gave Parmesan and
+    /// Pine nut an olive cast.
     public func groundHex(dark: Bool) -> String {
-        let base = dark ? BrandPalette.darkSurface : BrandPalette.garlic
-        guard let tint = tint(dark: dark) else { return base }
-        return ContrastRatio.blend(tint.hex, over: base, alpha: tint.opacity)
+        switch (self, dark) {
+        case (.basil, true): return "1C211E"
+        case (.parmesan, true): return "26231D"
+        case (.pineNut, true): return "28221C"
+        default:
+            let base = dark ? BrandPalette.darkSurface : BrandPalette.garlic
+            guard let tint = tint(dark: dark) else { return base }
+            return ContrastRatio.blend(tint.hex, over: base, alpha: tint.opacity)
+        }
+    }
+
+    /// A card's fill on this theme's solid ground: white in light, and in dark the ground lifted one step.
+    public func cardHex(dark: Bool) -> String {
+        dark ? Self.cardHex(onDarkGround: groundHex(dark: true)) : "FFFFFF"
+    }
+
+    /// The fill a card takes over the solid shelf, or nil where it keeps its own recipe: white in light, and on glass.
+    public func solidShelfCardHex(dark: Bool, drawsGlass: Bool) -> String? {
+        dark && !drawsGlass ? cardHex(dark: true) : nil
+    }
+
+    /// An opaque dark card: one step lighter than its ground, in the ground's hue with less of its colour, so it reads
+    /// as a surface and not as a grey film over it (ADR 0102). Any dark ground works, so the widget and the iPhone
+    /// derive theirs from the ground they already carry.
+    public static func cardHex(onDarkGround ground: String) -> String {
+        guard let color = OKLCH(hex: ground) else { return ContrastRatio.blend("FFFFFF", over: ground, alpha: 0.10) }
+        return OKLCH(lightness: color.lightness + 0.075, chroma: color.chroma * 0.6, hue: color.hue).hex
     }
 
     /// What choosing this theme writes: the theme, its icon, and the accent put back on the brand colour (which is

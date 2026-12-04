@@ -160,7 +160,8 @@ enum CompanionQRCode {
             roundedRect: plate, cornerWidth: plate.width * 0.28, cornerHeight: plate.width * 0.28, transform: nil
         ))
         context.fillPath()
-        guard let icon = NSImage(named: "AppIconBasil")?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        let jar = NSImage(named: "AppIconBasil")
+        guard let icon = jar?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
         let iconFrame = plate.insetBy(dx: -plate.width * 0.04, dy: -plate.width * 0.04)
         context.saveGState()
         context.translateBy(x: iconFrame.minX, y: iconFrame.maxY)

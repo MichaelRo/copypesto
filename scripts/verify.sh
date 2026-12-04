@@ -297,10 +297,14 @@ step_mobile() {
       target_flags=()
     fi
     # The test process sees only TEST_RUNNER_* variables: PESTO_CI tells hardware budgets they run on a shared runner.
-    env ${CI:+TEST_RUNNER_PESTO_CI=1} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
-      -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=${device%:*}" \
-      ${target_flags[@]+"${target_flags[@]}"} \
-      -resultBundlePath "$LOGS/mobile-$name.xcresult" "$action" >"$LOGS/mobile-$name.log" 2>&1 || failed=1
+    if [[ -n "${CI:-}" && "${PESTO_CI_PREBOOT_SIMULATOR:-0}" == "1" ]]; then
+      test_on_prebooted_simulator "$scheme" "${device%:*}" "$name" || failed=1
+    else
+      env ${CI:+TEST_RUNNER_PESTO_CI=1} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
+        -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=${device%:*}" \
+        ${target_flags[@]+"${target_flags[@]}"} \
+        -resultBundlePath "$LOGS/mobile-$name.xcresult" "$action" >"$LOGS/mobile-$name.log" 2>&1 || failed=1
+    fi
     xcrun xcresulttool get test-results tests --path "$LOGS/mobile-$name.xcresult" --compact \
       >"$LOGS/mobile-$name.json" 2>/dev/null || echo '{}' >"$LOGS/mobile-$name.json"
   done
@@ -315,6 +319,51 @@ step_mobile() {
   else
     record "$label" "PASS" "$judged"
   fi
+}
+
+test_on_prebooted_simulator() {
+  local scheme=$1 device=$2 name=$3 udid boot_pid boot_start build_start build_end test_start
+  udid="$(xcrun simctl list devices available --json | python3 -c '
+import json, sys
+for devices in reversed(list(json.load(sys.stdin)["devices"].values())):
+    for device in devices:
+        if device["name"] == sys.argv[1]:
+            print(device["udid"])
+            sys.exit(0)
+sys.exit(1)
+' "$device")" || return 1
+  local build_args=(-project Pesto.xcodeproj -scheme "$scheme" -configuration Debug
+    -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,id=$udid"
+    -parallel-testing-enabled NO)
+  local log="$LOGS/mobile-$name.log"
+  boot_start=$SECONDS
+  (
+    xcrun simctl bootstatus "$udid" -b
+    local status=$?
+    echo "Simulator boot: $((SECONDS - boot_start)) s (status $status)"
+    exit "$status"
+  ) >"$LOGS/mobile-$name-boot.log" 2>&1 &
+  boot_pid=$!
+  build_start=$SECONDS
+  if ! xcodebuild "${build_args[@]}" build-for-testing >"$log" 2>&1; then
+    kill "$boot_pid" 2>/dev/null || true
+    wait "$boot_pid" 2>/dev/null || true
+    return 1
+  fi
+  build_end=$SECONDS
+  echo "iOS build: $((build_end - build_start)) s"
+  if ! wait "$boot_pid"; then
+    cat "$LOGS/mobile-$name-boot.log" >>"$log"
+    return 1
+  fi
+  tail -1 "$LOGS/mobile-$name-boot.log"
+  echo "iOS wait after build: $((SECONDS - build_end)) s"
+  test_start=$SECONDS
+  TEST_RUNNER_PESTO_CI=1 xcodebuild "${build_args[@]}" \
+    -resultBundlePath "$LOGS/mobile-$name.xcresult" test-without-building >>"$log" 2>&1
+  local status=$?
+  echo "iOS tests after boot and build: $((SECONDS - test_start)) s (status $status)"
+  return "$status"
 }
 
 step_hosted_and_ui() {

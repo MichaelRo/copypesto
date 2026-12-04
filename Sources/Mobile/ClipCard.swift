@@ -313,7 +313,8 @@ struct ClipCard: View {
     }
 
     func share() {
-        guard !concealment.isConcealed, let content = ClipContent.of(item) else { return }
+        guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item), !concealment.isConcealed,
+              let content = ClipContent.of(item) else { return }
         library.sharing = ClipShare(content)
     }
 

@@ -66,6 +66,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 
 On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the + to file it in a new collection. A card's menu ends *Move to Collection* with *New Collection…*, and with several clips selected Mark, Pin, Move to Collection and the Privacy actions (Mark as Sensitive, Treat as Secret) act on all of them. The iPad sidebar accepts the same drop.
 Synced clips can show their source app on the card and the sending device in clip details.
+Use *Set Expiry* in a clip’s menu to keep it for one hour, 24 hours or one week.
 
 ## Type to find it
 

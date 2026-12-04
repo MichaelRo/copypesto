@@ -82,6 +82,21 @@ struct RetentionStoreIntegrationTests {
         #expect(snapshot.candidates.isEmpty)
     }
 
+    @Test("a routine retention sweep leaves a clip marked to burn after paste")
+    func whenTheBurnMarkerIsStored_thenTheTimedSweepLeavesIt() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let burn = makeItem(pinned: false, expiresAt: .distantPast, sequence: 1)
+        let due = makeItem(pinned: false, expiresAt: .now - 60, sequence: 2)
+        context.insert(burn)
+        context.insert(due)
+        try context.save()
+
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let snapshot = try await service.retentionSnapshot(expiringBefore: .now)
+        #expect(snapshot.expired == [due.id])
+    }
+
     @Test("deleting an item removes its blob row too")
     func whenItemDeleted_thenBlobCascades() async throws {
         let container = try ModelContainerSetup.makeInMemory()

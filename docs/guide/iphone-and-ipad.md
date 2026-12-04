@@ -71,6 +71,13 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* under
   the backup, encrypted with a passphrase or your recovery key. It opens on any iPhone, iPad or Mac, and settings stay
   on each device. Pesto never backs up in the background on iPhone and iPad.
 
+## Expire a clip
+
+Touch and hold a clip, then choose **Set Expiry**. Choose one hour, 24 hours or one week. **Clear Expiry** removes
+the deadline. A pinned clip stays until you unpin it. The deadline syncs with the clip, and a device removes the clip
+when Pesto is active. Clips with deadlines stay out of AutoFill, the keyboard and widgets. A secret or a clip marked
+Burn After Paste on the Mac keeps its existing handling.
+
 ## Locking and privacy
 - **The History Lock.** Turn on *Lock history with Face ID* (or Touch ID, or your passcode) under *Privacy* in Settings.
   While it is locked, widgets and the keyboard show no clips unless you turn on *Allow in Widgets and Keyboard while

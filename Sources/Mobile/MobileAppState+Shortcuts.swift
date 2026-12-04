@@ -65,7 +65,8 @@ extension MobileAppState {
             in: context,
             nsfwMode: .current(),
             locked: LockedCollections.current(),
-            limit: limit
+            limit: limit,
+            now: clock()
         )
     }
 
@@ -77,7 +78,8 @@ extension MobileAppState {
             ids: ids,
             in: context,
             nsfwMode: .current(),
-            locked: LockedCollections.current()
+            locked: LockedCollections.current(),
+            now: clock()
         )
     }
 

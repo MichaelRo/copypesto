@@ -14,7 +14,7 @@ struct CardDragSource: ViewModifier {
                 let stored = AppDefaults.store.value(for: Setting.lockedCollections)
                 let lock = state.secretReveal.collectionLock(locked: stored)
                 let collectionID = card.item.collectionID
-                guard !state.isHistoryLockedNow(), card.concealment.allowsDrag,
+                guard !state.isHistoryLockedNow(), state.canUseBeforeExpiry(card.item), card.concealment.allowsDrag,
                       lock.admits(collectionID: collectionID, in: collectionID) else { return NSItemProvider() }
                 if let collectionID, lock.isLocked(collectionID) {
                     return ClipDrag.provider(for: nil, clipID: card.item.id)

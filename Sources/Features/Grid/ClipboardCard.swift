@@ -35,6 +35,7 @@ struct ClipboardCard: View {
     var revealedFromOutside = false
     /// False while the history is locked: a locked shelf must not go out and fetch pages.
     var previewsAllowed = true
+    var mayFetchPreview: @MainActor @Sendable () -> Bool = { true }
     /// Bumped by the shelf when a shown secret must hide: it closed, the history locked or the contents were covered.
     var hideSecretsGeneration = 0
     /// False on a Mac that cannot authenticate: a hidden clip cannot be shown there, so Show is not offered. Pasting it

@@ -102,6 +102,7 @@ extension GridView {
             availableCollections: collections,
             revealedFromOutside: revealedIDs.contains(item.id),
             previewsAllowed: !appState.isHistoryLocked,
+            mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false },
             hideSecretsGeneration: hideSecretsGeneration,
             canRevealHidden: appState.authenticationAvailability == .available,
             isSuggested: isSuggested,

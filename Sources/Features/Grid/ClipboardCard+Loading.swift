@@ -112,16 +112,26 @@ extension ClipboardCard {
         // The fetch ends in a save and a rebuild of the history index; it starts when the shelf is still, not
         // mid-scroll.
         await ActivityGate.shared.waitUntilQuiet()
-        guard !Task.isCancelled, allowsLinkPreview(for: url) else { return }
+        guard !Task.isCancelled, mayFetchPreview(), allowsLinkPreview(for: url) else { return }
         let fetching = PerfSignposts.shelf.begin("linkFetch")
-        let fetchResult = try? await URLMetadataFetcher.shared.fetch(url: url)
+        let fetchResult: Result<URLPreviewResult, any Error>
+        do {
+            fetchResult = try await .success(URLMetadataFetcher.shared.fetch(url: url, mayContinue: mayFetchPreview))
+        } catch {
+            fetchResult = .failure(error)
+        }
         fetching.end()
-        let saving = PerfSignposts.shelf.begin("metadataSave")
-        derive { $0.linkPreviewFetched = true }
-        saving.end()
-        guard let result = fetchResult else { return }
-        guard !Task.isCancelled else { return }
-        await applyFetchedPreview(result, stored: stored, itemID: itemID)
+        guard !Task.isCancelled, mayFetchPreview() else { return }
+        switch fetchResult {
+        case let .success(result):
+            await applyFetchedPreview(result, stored: stored, itemID: itemID)
+        case let .failure(error) where !(error is CancellationError):
+            let saving = PerfSignposts.shelf.begin("metadataSave")
+            derive { $0.linkPreviewFetched = true }
+            saving.end()
+        case .failure:
+            break
+        }
     }
 
     private func allowsLinkPreview(for url: URL) -> Bool {
@@ -146,10 +156,14 @@ extension ClipboardCard {
         {
             explicit = await OnDeviceImageScreener().isSensitive(imageData: data)
         }
+        guard !Task.isCancelled, mayFetchPreview() else { return }
+        let saving = PerfSignposts.shelf.begin("metadataSave")
         derive(flagsContent: explicit) {
             storeFetched(result, storedImage: stored, itemID: itemID)
+            $0.linkPreviewFetched = true
             if explicit { $0.isNSFW = true }
         }
+        saving.end()
         if let data = result.ogImageData, data != stored || urlOGImage == nil {
             urlOGImage = await PreparedImage.image(from: data, animated: data.isGIF)
             urlOGImageIsAnimated = data.isGIF

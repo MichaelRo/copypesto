@@ -121,8 +121,10 @@ rather than silently creating a new key.
   that the clipboard changed and what kinds of content it holds. What it saves is encrypted for the Pesto app alone
   and waits for Pesto to open; the keyboard cannot read your history. Until then the keyboard shows what it saved, from
   an encrypted file of its own that never holds a secret text and is removed when you clear your history, lock it or
-  turn the keyboard off. *Keep copies from other devices* (in Pesto's settings under *Other Devices*, beside Sync, on unless you turn it off)
-  decides whether a copy from your Mac or another device is kept, in the keyboard and in Pesto.
+  turn the keyboard off. *Keep copies from other devices* controls whether the keyboard and Pesto keep copies
+  received from your Mac or another device through Apple's Universal Clipboard. The switch is under *Other
+  Devices* in Pesto's settings, beside Sync, on unless you turn it off. Pesto Sync receives clips from your synced
+  devices either way.
 
 ## Secrets
 ![Two sensitive clips showing a masked token and card number.](../images/sensitive-card.png)

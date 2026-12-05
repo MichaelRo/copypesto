@@ -36,8 +36,9 @@ keyboard shortcuts work as you expect.
   the text you selected ([Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad)).
 - **Drag and drop.** Drag text, links or pictures onto the grid from another app.
 
-Pesto keeps copies from your Mac or another device only while *Keep copies from other devices* is on, under *Other
-Devices* in Pesto's settings, beside Sync. It is on unless you turn it off.
+Pesto keeps copies from your Mac or another device that arrive through Apple's Universal Clipboard only while
+*Keep copies from other devices* is on, under *Other Devices* in Pesto's settings, beside Sync. It is on unless
+you turn it off. Clips from your synced devices arrive either way.
 
 ## Putting clips back in other apps
 

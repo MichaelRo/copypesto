@@ -60,7 +60,7 @@ struct KeyboardAdditionsTests {
         #expect(picture(bytes: QuickInsertPolicy.maxThumbnailBytes + 1) == nil)
     }
 
-    @Test("additions show first among the recent clips, a picture too, never a text the set has, never when locked")
+    @Test("additions show first among the recent clips and promote a matching clip, while the lock hides both")
     func whenShown_thenAdditionsLeadTheRecentClips() throws {
         let pinned = QuickInsertEntry(
             id: UUID(), section: .pinned, kind: .text, title: "Home", text: "12 Basil Lane", expandsOnInsert: false,
@@ -75,14 +75,50 @@ struct KeyboardAdditionsTests {
         let link = try #require(text("https://example.com/menu", at: 2))
         let duplicate = try #require(text("lunch at noon", at: 3))
         let shown = set.showing([link, shot, duplicate])
-        #expect(shown.entries.map(\.kind) == [.image, .url, .text, .text])
+        #expect(shown.entries.count == 4)
         #expect(shown.entries.first?.thumbnail?.count == 1000)
         #expect(shown.entries.count(where: { $0.text == "lunch at noon" }) == 1)
+        let menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
+        #expect(menu.entries(for: .all).prefix(3).map(\.id) == [shot.entry.id, recent.id, link.entry.id])
         #expect(QuickInsertSet.locked().showing([link, shot]).entries.isEmpty)
         let remote = try #require(KeyboardAddition.text("from the Mac", isRemote: true, date: now, inboxFile: "r"))
         #expect(remote.entry.fromAnotherDevice)
         #expect(!remote.entry.sourceIsThisDevice)
         #expect(remote.entry.section == .recent)
+    }
+
+    @Test("saving identical text again advances only the newest stored match and preserves its identity")
+    func whenPendingSavesMatchTwoStoredClips_thenTheLatestStoredMatchMovesOnce() throws {
+        let value = "Dinner at seven"
+        let pinned = QuickInsertEntry(
+            id: UUID(), section: .pinned, kind: .text, title: "Friday", text: value, expandsOnInsert: false,
+            customTitle: "Friday", date: now - 60, source: "Notes"
+        )
+        let older = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Earlier note", text: value, expandsOnInsert: false,
+            date: now - 120
+        )
+        let newer = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Packing", text: "Packing", expandsOnInsert: false,
+            date: now + 2
+        )
+        let pending = try [
+            #require(text(value, at: -90)),
+            #require(text(value, at: 3)),
+            #require(text(value, at: 1))
+        ]
+        let set = QuickInsertSet(createdAt: now, entries: [older, newer, pinned])
+        let shown = set.showing(pending)
+        let menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
+        let promoted = try #require(menu.entries(for: .all).first)
+        #expect(promoted.id == pinned.id)
+        #expect(promoted.date == now + 3)
+        #expect(promoted.section == .pinned)
+        #expect(promoted.customTitle == pinned.customTitle)
+        #expect(promoted.source == pinned.source)
+        #expect(shown.entries.first(where: { $0.id == older.id }) == older)
+        #expect(shown.entries.count == 3)
+        #expect(set.showing(Array(pending.prefix(1))) == set)
     }
 
     @Test("the file opens only with the key derived for it: the set's own key opens neither it nor the set from it")

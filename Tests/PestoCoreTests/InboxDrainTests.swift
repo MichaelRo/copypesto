@@ -81,6 +81,28 @@ struct InboxDrainTests {
         }
     }
 
+    @Test("draining a saved selection promotes the existing clip and draining again keeps the same order")
+    func whenASelectionIsSavedAgain_thenTheStoredClipMovesOnce() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let original = try #require(InboxItem.text("Original selection", at: .now - 90))
+        let newer = try #require(InboxItem.text("Newer clip", at: .now - 60))
+        try await fixture.service.ingest(InboxDrain.capture(of: original))
+        try await fixture.service.ingest(InboxDrain.capture(of: newer))
+        let id = try #require(try fixture.items().first(where: { $0.displayPreviewText == "Original selection" })).id
+        try fixture.inbox.deposit(#require(InboxItem.text("Original selection")))
+
+        let report = await fixture.drain.run(into: fixture.service)
+        #expect(report.added == 1)
+        let promoted = try fixture.items().sorted { $0.timestamp > $1.timestamp }
+        #expect(promoted.count == 2)
+        #expect(promoted.first?.id == id)
+        #expect(await fixture.drain.run(into: fixture.service) == InboxDrain.Report())
+        let afterRetry = try fixture.items().sorted { $0.timestamp > $1.timestamp }
+        #expect(afterRetry.map(\.id) == promoted.map(\.id))
+        #expect(afterRetry.map(\.timestamp) == promoted.map(\.timestamp))
+    }
+
     @Test("a shared secret is masked like a copied one")
     func whenASecretIsShared_thenItIsMasked() async throws {
         let fixture = try Fixture()

@@ -18,18 +18,25 @@ extension StorageService {
             sortBy: [SortDescriptor(\.timestamp, order: .forward)]
         )
         let candidates = try modelContext.fetch(candidateDescriptor)
-        let ttlDescriptor = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { !$0.isPinned && $0.expiresAt != nil }
-        )
-        let ttlItems = try modelContext.fetch(ttlDescriptor)
-        return RetentionSnapshot(
+        return try RetentionSnapshot(
             candidates: candidates.map { ($0.id, $0.timestamp, $0.byteSize) },
-            // #Predicate optional comparisons are fragile, so the expiry is compared in Swift.
-            expired: ttlItems.compactMap { item in
-                guard let expiry = item.expiresAt, expiry <= expiringBefore else { return nil }
+            expired: clipsWithTimedExpiry().compactMap { item in
+                guard let expiry = item.timedExpiry, expiry <= expiringBefore else { return nil }
                 return item.id
             }
         )
+    }
+
+    func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) throws -> Int {
+        let ids = try choosing(retentionSnapshot(expiringBefore: now))
+        guard !ids.isEmpty else { return 0 }
+        return try deleteItems(ids: ids, reason: .retention)
+    }
+
+    private func clipsWithTimedExpiry() throws -> [ClipboardItem] {
+        try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { !$0.isPinned && $0.expiresAt != nil }
+        ))
     }
 
     /// Non-pinned items the range covers: everything from its start until now (all of it for `.all`).
@@ -44,6 +51,16 @@ extension StorageService {
 }
 
 public extension StorageService {
+    /// Removes due deadlines in the same actor turn as their fetch and returns the next deadline.
+    func pruneTimedExpirations(at now: Date) throws -> Date? {
+        let scheduled = try clipsWithTimedExpiry().compactMap { item in
+            item.timedExpiry.map { (id: item.id, date: $0) }
+        }
+        let due = scheduled.filter { $0.date <= now }.map(\.id)
+        if !due.isEmpty { try deleteItems(ids: due, reason: .retention) }
+        return scheduled.lazy.map(\.date).filter { $0 > now }.min()
+    }
+
     func nonPinnedCount(in range: ClearRange, now: Date = .now) throws -> Int {
         try nonPinnedItems(in: range, now: now).count
     }

@@ -57,6 +57,10 @@ struct LibraryRootView: View {
             }
             .animation(Motion.animation(.pestoWash), value: appState.isHistoryLocked)
             .onChange(of: appState.isHistoryLocked) { _, locked in if locked { library.closeEverything() } }
+            .task(id: scenePhase == .active ? appState.historyStore?.revision : nil) {
+                guard scenePhase == .active, appState.historyStore != nil else { return }
+                await appState.waitForTimedExpirations()
+            }
     }
 
     @ViewBuilder

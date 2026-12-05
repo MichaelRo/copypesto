@@ -8,6 +8,8 @@ extension MobileAppState {
         guard let container = historyContainer,
               !AppDefaults.store.value(for: Setting.skipSensitiveMedia) || !item.isNSFW else { return false }
         let editor = clipEditor(context: container.mainContext)
-        return await linkPreviewLoader.load(item, isHistoryLocked: isHistoryLockedNow(), editor: editor)
+        return await linkPreviewLoader.load(item, isHistoryLocked: { [weak self] in
+            self?.isHistoryLockedNow() ?? true
+        }, editor: editor)
     }
 }

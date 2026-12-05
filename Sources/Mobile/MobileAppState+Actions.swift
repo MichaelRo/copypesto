@@ -198,6 +198,7 @@ extension MobileAppState {
     /// from the Mac's shelf does. A secret stays on this device and leaves the clipboard after two minutes.
     @discardableResult
     func copyAsync(_ item: ClipboardItem) async -> Bool {
+        guard canUseBeforeExpiry(item) else { return false }
         let content: ClipContent? = if let container = historyContainer, item.type == .image || item.byteSize > 32_768 {
             await ClipContent.load(itemID: item.id, container: container)
         } else {
@@ -213,7 +214,7 @@ extension MobileAppState {
     @discardableResult
     func copyJoined(_ items: [ClipboardItem]) -> Bool {
         guard !isHistoryLockedNow() else { return false }
-        let textual = items.filter { $0.type == .text || $0.type == .code }
+        let textual = items.filter { ($0.type == .text || $0.type == .code) && canUseBeforeExpiry($0) }
         guard let joined = HangDiagnostics.measure("copyJoined", operation: { ClipJoin.join(textual) }) else {
             return false
         }
@@ -234,6 +235,7 @@ extension MobileAppState {
 
     @discardableResult
     func copy(_ item: ClipboardItem) -> Bool {
+        guard canUseBeforeExpiry(item) else { return false }
         guard let content = ClipContent.of(item) else {
             tell(String(localized: "Couldn\u{2019}t open the clip."), isProblem: true)
             return false
@@ -251,6 +253,7 @@ extension MobileAppState {
     }
 
     func finishCopy(_ item: ClipboardItem, content: ClipContent) -> Bool {
+        guard canUseBeforeExpiry(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(content, protected: item.sensitivityRaw != nil)
         }
@@ -281,6 +284,7 @@ extension MobileAppState {
             resolved = content
         }
         await Task.yield()
+        guard canUseBeforeExpiry(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(resolved, protected: item.sensitivityRaw != nil)
         }

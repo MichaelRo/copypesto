@@ -23,7 +23,7 @@ struct ClipDetailView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let item = store.item(for: itemID) {
+                if let item = store.item(for: itemID), appState.canUseBeforeExpiry(item) {
                     detail(item)
                 } else {
                     ContentUnavailableView("Clip Deleted", systemImage: "trash")

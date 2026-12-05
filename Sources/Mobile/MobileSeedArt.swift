@@ -1,10 +1,32 @@
 // SPDX-License-Identifier: MIT
 #if DEBUG
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 
 /// Square (`720×720`) editorial illustrations for the iOS App Store `.marketing` seed, sized to fill iOS cards
 /// edge-to-edge without gray letterboxing while leaving the bottom `96 px` clear for the card foot pill.
 enum MobileSeedArt {
+    static func twoColorGIF() -> Data? {
+        let output = NSMutableData()
+        let type = UTType.gif.identifier as CFString
+        guard let destination = CGImageDestinationCreateWithData(output, type, 2, nil) else { return nil }
+        CGImageDestinationSetProperties(destination, [
+            kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]
+        ] as CFDictionary)
+        for color in [UIColor.magenta, .green] {
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100)).image { context in
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            }
+            guard let frame = image.cgImage else { return nil }
+            CGImageDestinationAddImage(destination, frame, [
+                kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.4]
+            ] as CFDictionary)
+        }
+        return CGImageDestinationFinalize(destination) ? output as Data : nil
+    }
+
     static func boardingPass() -> Data {
         let size = CGSize(width: 720, height: 720)
         let format = UIGraphicsImageRendererFormat()

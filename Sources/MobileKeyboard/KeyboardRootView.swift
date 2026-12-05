@@ -2,7 +2,6 @@
 import PestoCore
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 /// The keyboard as a small Pesto shelf (ADRs 0061, 0062): chips on top like the Mac shelf's (the word typed before
 /// switching, then Recent, Pinned, Snippets and the chosen collections), the clips as cards in a row that scrolls
@@ -321,7 +320,7 @@ struct KeyboardRootView: View {
     private func copyPicture(_ entry: QuickInsertEntry) {
         guard model.menu.state == .ready, let data = entry.thumbnail else { return }
         AppPasteboard.general.setItems(
-            [[UTType.jpeg.identifier: data]],
+            [KeyboardPicturePaste.item(for: data)],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(120)]
         )
         showFeedback(.copiedImage, for: entry.id, duration: .milliseconds(1500))

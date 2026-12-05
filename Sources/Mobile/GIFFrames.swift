@@ -73,7 +73,10 @@ enum GIFFrames {
 
 /// Whether a picture plays: an animated one, on screen, not covered, and not under Reduce Motion (first frame then).
 enum CardAnimation {
-    static func plays(isAnimated: Bool, isOnScreen: Bool, isConcealed: Bool, reduceMotion: Bool) -> Bool {
-        isAnimated && isOnScreen && !isConcealed && !reduceMotion
+    static func plays(
+        isAnimated: Bool, isOnScreen: Bool, isMenuPreview: Bool = false, isConcealed: Bool, reduceMotion: Bool
+    )
+    -> Bool {
+        isAnimated && (isOnScreen || isMenuPreview) && !isConcealed && !reduceMotion
     }
 }

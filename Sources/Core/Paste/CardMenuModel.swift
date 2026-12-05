@@ -139,8 +139,7 @@ public enum CardMenuModel {
         var organize: [CardMenuEntry] = [.moveToCollection, .mark, .showDetails]
         if textEditable(facts), !facts.canEditSnippet { organize.append(.editText) }
         if facts.canEditSnippet { organize.append(.editSnippet) }
-        organize.append(.selectClips)
-        return organize
+        return organize + [.setExpiry, .selectClips]
     }
 
     // MARK: Rules shared by both

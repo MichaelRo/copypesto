@@ -29,6 +29,7 @@ struct CardMenu: View {
         facts.reveal = reveal
         if !(offer.offersSaveToPhotos) { facts.unavailable.insert(.saveToPhotos) }
         if !offer.offersDecodeJWT { facts.unavailable.insert(.decodeJWT) }
+        if !card.appState.canSetTimedExpiry(of: item) { facts.unavailable.insert(.setExpiry) }
         if offer.structured.isEmpty, offer.transforms.isEmpty, offer.colorFormats.isEmpty,
            !offer.offersRecognizedText, !hasLinkParts
         {
@@ -121,7 +122,9 @@ struct CardMenu: View {
             Button("Preview", systemImage: "eye") { card.library.preview(item.id) }
         case .openLink:
             if case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText) {
-                Button("Open Link", systemImage: "safari") { card.appState.openExternally(url) }
+                Button("Open Link", systemImage: "safari") {
+                    if card.appState.canUseBeforeExpiry(item) { card.appState.openExternally(url) }
+                }
             }
         case .barcode:
             BarcodeActionsMenu(item: item, isConcealed: card.concealment.isConcealed)
@@ -150,6 +153,8 @@ struct CardMenu: View {
             Button("Edit Details", systemImage: "info.circle") { card.library.open(item.id) }
         case .editText:
             Button("Edit Text\u{2026}", systemImage: "pencil") { beginTextEdit() }
+        case .setExpiry:
+            ClipExpiryMenu(item: item)
         case .selectClips:
             Button("Select Clips", systemImage: "checkmark.circle") { card.library.beginSelection(with: item.id) }
         default:

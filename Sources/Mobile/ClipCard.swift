@@ -97,7 +97,7 @@ struct ClipCard: View {
             } preview: {
                 // The preview is hosted apart from the grid, so an observable the face reads (a covered card reads the
                 // app state) has to be handed over, or the long press on a hidden clip traps.
-                card(face: face, width: 300).frame(width: 300)
+                ClipCardMenuPreview(card: self)
                     .environment(appState)
                     .environment(library)
                     .environment(\.peerDeviceNames, appState.peerDeviceNames)
@@ -148,15 +148,20 @@ struct ClipCard: View {
             .accessibilityIdentifier(MobileAccessibilityID.clipCard)
     }
 
-    func card(face: CardFace, width: CGFloat) -> some View {
-        Color.clear
+    func card(
+        face: CardFace, width: CGFloat, menuMedia: CardMediaState? = nil, isMenuPreview: Bool = false
+    )
+    -> some View {
+        let displayedMedia = menuMedia ?? media
+        return Color.clear
             .aspectRatio(CardGridLayout.aspectRatio, contentMode: .fit)
             .overlay {
                 ClipCardFace(
-                    item: item, face: face, media: media, width: width, revision: revision ?? Revision(item),
+                    item: item, face: face, media: displayedMedia, width: width, revision: revision ?? Revision(item),
                     playsAnimation: CardAnimation.plays(
-                        isAnimated: media.picture?.animation != nil || media.linkAnimation != nil,
+                        isAnimated: displayedMedia.picture?.animation != nil || displayedMedia.linkAnimation != nil,
                         isOnScreen: isOnScreen,
+                        isMenuPreview: isMenuPreview,
                         isConcealed: concealment.isConcealed, reduceMotion: Motion.reduceMotion
                     ),
                     inCollection: inCollection,
@@ -313,7 +318,8 @@ struct ClipCard: View {
     }
 
     func share() {
-        guard !concealment.isConcealed, let content = ClipContent.of(item) else { return }
+        guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item), !concealment.isConcealed,
+              let content = ClipContent.of(item) else { return }
         library.sharing = ClipShare(content)
     }
 

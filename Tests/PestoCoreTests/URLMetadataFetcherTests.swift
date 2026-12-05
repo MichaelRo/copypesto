@@ -71,6 +71,7 @@ private final class StubURLProtocol: URLProtocol {
     }
 
     nonisolated(unsafe) static var response = Stub()
+    static let requests = Mutex(0)
 
     // swiftlint:disable:next static_over_final_class
     override class func canInit(with _: URLRequest) -> Bool {
@@ -83,6 +84,7 @@ private final class StubURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
+        Self.requests.withLock { $0 += 1 }
         let stub = Self.response
         guard let url = request.url,
               let http = HTTPURLResponse(
@@ -261,6 +263,87 @@ struct DirectGIFLinkTests {
         #expect(result.siteName == "x.example")
     }
 
+    @MainActor
+    @Test("a throttled direct GIF link uses one request and skips the general loader")
+    func whenDirectGIFLinkFails_thenSkipsGeneralLoader() async throws {
+        let directGIFURL = try #require(URL(string: "https://example.com/nonexistent.gif"))
+        StubURLProtocol.response = .init(status: 429)
+        StubURLProtocol.requests.withLock { $0 = 0 }
+        let loaderCalled = Mutex(false)
+        let fetcher = URLMetadataFetcher(
+            isEnabled: { true },
+            linkPreviewCache: nil,
+            session: session,
+            loader: { _ in
+                loaderCalled.withLock { $0 = true }
+                return URLPreviewResult(
+                    title: "Should Not Be Called",
+                    ogImageData: nil,
+                    faviconData: nil,
+                    siteName: nil
+                )
+            }
+        )
+        await #expect(throws: URLError.self) {
+            try await fetcher.fetch(url: directGIFURL)
+        }
+        #expect(!loaderCalled.withLock { $0 })
+        #expect(StubURLProtocol.requests.withLock { $0 } == 1)
+    }
+
+    @MainActor
+    @Test("a GIF-looking URL that returns a web page gets its title from the first response")
+    func whenADirectGIFAddressServesHTML_thenThePageIsNotFetchedAgain() async throws {
+        let address = try #require(URL(string: "https://example.com/cat.gif/view"))
+        StubURLProtocol.response = .init(
+            headers: ["Content-Type": "text/html"],
+            body: Data("<html><head><title>Kitten gallery</title></head></html>".utf8)
+        )
+        StubURLProtocol.requests.withLock { $0 = 0 }
+        let fetcher = URLMetadataFetcher(
+            isEnabled: { true }, linkPreviewCache: nil, session: session,
+            loader: { _ in throw URLError(.cannotLoadFromNetwork) }
+        )
+        #expect(try await fetcher.fetch(url: address).title == "Kitten gallery")
+        #expect(StubURLProtocol.requests.withLock { $0 } == 1)
+    }
+
+    @MainActor
+    @Test("switching link previews off after a GIF landing page skips the image request")
+    func whenPreviewsTurnOffAfterReadingThePage_thenItsImageIsNotRequested() async throws {
+        let address = try #require(URL(string: "https://example.com/cat.gif/view"))
+        let html = """
+        <html><head><title>Kitten gallery</title>
+        <meta property="og:image" content="https://media.example.com/cat.gif"></head></html>
+        """
+        StubURLProtocol.response = .init(headers: ["Content-Type": "text/html"], body: Data(html.utf8))
+        StubURLProtocol.requests.withLock { $0 = 0 }
+        let fetcher = URLMetadataFetcher(
+            isEnabled: { StubURLProtocol.requests.withLock { $0 == 0 } }, linkPreviewCache: nil, session: session
+        )
+        _ = try? await fetcher.fetch(url: address)
+        #expect(StubURLProtocol.requests.withLock { $0 } == 1)
+    }
+
+    @MainActor
+    @Test("locking while the landing page loads skips its image and leaves the preview eligible after unlock")
+    func whenTheHistoryLocksAfterReadingThePage_thenItsImageIsNotRequested() async throws {
+        let address = try #require(URL(string: "https://example.com/cat.gif/view"))
+        let html = """
+        <html><head><title>Kitten gallery</title>
+        <meta property="og:image" content="https://media.example.com/cat.gif"></head></html>
+        """
+        StubURLProtocol.response = .init(headers: ["Content-Type": "text/html"], body: Data(html.utf8))
+        StubURLProtocol.requests.withLock { $0 = 0 }
+        let fetcher = URLMetadataFetcher(isEnabled: { true }, linkPreviewCache: nil, session: session)
+        await #expect(throws: CancellationError.self) {
+            try await fetcher.fetch(url: address, mayContinue: { StubURLProtocol.requests.withLock { $0 == 0 } })
+        }
+        #expect(StubURLProtocol.requests.withLock { $0 } == 1)
+        #expect(try await fetcher.fetch(url: address).title == "Kitten gallery")
+        #expect(StubURLProtocol.requests.withLock { $0 } == 3)
+    }
+
     @Test("extractTitle finds og:title or html title tag")
     func whenHTMLWithTitle_thenExtracted() {
         let ogHTML = "<html><head><meta property=\"og:title\" content=\"My Article\"></head></html>"
@@ -413,29 +496,5 @@ struct URLMetadataFetcherCacheTests {
         let html = #"<meta property="og:image" content="https://example.com/thumb.jpg?w=100&amp;h=200">"#
         let url = URLMetadataFetcher.extractOGImageURL(from: html)
         #expect(url?.absoluteString == "https://example.com/thumb.jpg?w=100&h=200")
-    }
-
-    @Test("Direct GIF link failure skips general loader fallback")
-    func whenDirectGIFLinkFails_thenSkipsGeneralLoader() async throws {
-        let directGIFURL = try #require(URL(string: "https://example.com/nonexistent.gif"))
-        let loaderCalled = Mutex(false)
-        let fetcher = URLMetadataFetcher(
-            isEnabled: { true },
-            linkPreviewCache: nil,
-            session: .shared,
-            loader: { _ in
-                loaderCalled.withLock { $0 = true }
-                return URLPreviewResult(
-                    title: "Should Not Be Called",
-                    ogImageData: nil,
-                    faviconData: nil,
-                    siteName: nil
-                )
-            }
-        )
-        await #expect(throws: URLError.self) {
-            try await fetcher.fetch(url: directGIFURL)
-        }
-        #expect(!loaderCalled.withLock { $0 })
     }
 }

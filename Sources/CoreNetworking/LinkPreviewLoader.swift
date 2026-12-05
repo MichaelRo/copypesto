@@ -13,7 +13,7 @@ public struct LinkPreviewLoader {
 
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "LinkPreviewLoader")
 
-    private let fetch: Fetch
+    private let fetch: @MainActor (URL, @escaping @MainActor @Sendable () -> Bool) async throws -> URLPreviewResult
     private let images: LinkPreviewImageStore
     private let isEnabled: @MainActor () -> Bool
     private let nsfwMode: @MainActor () -> NSFWMode
@@ -21,14 +21,20 @@ public struct LinkPreviewLoader {
     private let learnedRules: @MainActor () -> LearnedSensitivityRules
 
     public init(
-        fetch: @escaping Fetch = { try await URLMetadataFetcher.shared.fetch(url: $0) },
+        fetch: Fetch? = nil,
         images: LinkPreviewImageStore = LinkPreviewImageStore(),
         isEnabled: @escaping @MainActor () -> Bool = { LinkPreviewPolicy.isEnabled() },
         nsfwMode: @escaping @MainActor () -> NSFWMode = { NSFWMode.current() },
         screener: any ImageSensitivityScreening = OnDeviceImageScreener(),
         learnedRules: @escaping @MainActor () -> LearnedSensitivityRules = { LearnedRuleStore.shared.applied() }
     ) {
-        self.fetch = fetch
+        if let fetch {
+            self.fetch = { url, _ in try await fetch(url) }
+        } else {
+            self.fetch = { url, mayContinue in
+                try await URLMetadataFetcher.shared.fetch(url: url, mayContinue: mayContinue)
+            }
+        }
         self.images = images
         self.isEnabled = isEnabled
         self.nsfwMode = nsfwMode
@@ -60,23 +66,26 @@ public struct LinkPreviewLoader {
 
     /// Fetches and stores the preview. Returns whether a picture was stored, so a card can load it.
     @discardableResult
-    public func load(_ item: ClipboardItem, isHistoryLocked: Bool, editor: ClipEditor) async -> Bool {
-        guard let link = Self.address(for: item, isEnabled: isEnabled(), isHistoryLocked: isHistoryLocked) else {
+    public func load(
+        _ item: ClipboardItem, isHistoryLocked: @escaping @MainActor @Sendable () -> Bool, editor: ClipEditor
+    ) async
+    -> Bool {
+        guard let link = Self.address(for: item, isEnabled: isEnabled(), isHistoryLocked: isHistoryLocked()) else {
             return false
         }
         let id = item.id
         let result: URLPreviewResult
         do {
-            result = try await fetch(link)
+            result = try await fetch(link) { !isHistoryLocked() }
         } catch {
-            if !Task.isCancelled, !Self.isTransient(error) {
+            if !Task.isCancelled, !isHistoryLocked(), !Self.isTransient(error) {
                 editor.applyDerived(to: item, changesFilter: false, reportsFailure: false) {
                     $0.linkPreviewFetched = true
                 }
             }
             return false
         }
-        guard !Task.isCancelled, !item.isDeleted, item.type == .url else { return false }
+        guard !Task.isCancelled, !isHistoryLocked(), !item.isDeleted, item.type == .url else { return false }
         var explicit = false
         let mode = nsfwMode()
         let learned = learnedRules()
@@ -88,6 +97,7 @@ public struct LinkPreviewLoader {
             )
             if !explicit, let data = result.ogImageData { explicit = await screener.isSensitive(imageData: data) }
         }
+        guard !Task.isCancelled, !isHistoryLocked(), !item.isDeleted else { return false }
         var storedPicture = false
         if let data = result.ogImageData {
             do {

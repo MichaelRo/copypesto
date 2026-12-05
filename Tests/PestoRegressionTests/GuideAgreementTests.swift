@@ -76,4 +76,45 @@ struct GuideAgreementTests {
             }
         }
     }
+
+    @Test("README links resolve to existing files and never sit unparsed inside HTML blocks")
+    func whenReadmeHasLinks_thenNoneSitInHTMLBlocksAndRelativeTargetsExist() throws {
+        let root = SourceTree.repositoryRoot
+        let readme = try String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8)
+        let lines = readme.components(separatedBy: .newlines)
+
+        var inHTMLBlock = false
+        for (index, line) in lines.enumerated() {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                inHTMLBlock = false
+                continue
+            }
+            if trimmed.hasPrefix("<p") || trimmed.hasPrefix("<h1") || trimmed.hasPrefix("<div") {
+                inHTMLBlock = true
+            }
+            if inHTMLBlock {
+                #expect(
+                    !line.contains("]("),
+                    "README.md:\(index + 1) has a Markdown link inside an HTML block (use <a href=\"...\"> instead)"
+                )
+            }
+            if trimmed.hasSuffix("</p>") || trimmed.hasSuffix("</h1>") || trimmed.hasSuffix("</div>") {
+                inHTMLBlock = false
+            }
+        }
+
+        let pattern = try NSRegularExpression(pattern: ##"(?:\]\(|href=")([^"#\s)]+)"##)
+        let range = NSRange(readme.startIndex..., in: readme)
+        for match in pattern.matches(in: readme, range: range) {
+            guard let targetRange = Range(match.range(at: 1), in: readme) else { continue }
+            let target = String(readme[targetRange])
+            if target.hasPrefix("http://") || target.hasPrefix("https://") { continue }
+            let fileURL = root.appendingPathComponent(target)
+            #expect(
+                FileManager.default.fileExists(atPath: fileURL.path),
+                "README.md references missing path: '\(target)'"
+            )
+        }
+    }
 }

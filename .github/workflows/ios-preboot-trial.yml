@@ -1,0 +1,102 @@
+name: iOS simulator preboot trial
+
+on:
+  push:
+    branches: [codex/ios-ci-preboot-trial]
+    paths: [.github/workflows/ios-preboot-trial.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: iOS timing / pair ${{ matrix.pair }} / ${{ matrix.mode }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {pair: 1, mode: cold}
+          - {pair: 1, mode: preboot}
+          - {pair: 2, mode: preboot}
+          - {pair: 2, mode: cold}
+          - {pair: 3, mode: cold}
+          - {pair: 3, mode: preboot}
+    env:
+      PESTO_DISABLE_TEXT_RECOGNITION: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
+      - name: Install pinned tools
+        run: |
+          tools="$(scripts/install-tools.sh)"
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Restore SwiftPM's download store
+        id: swiftpm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
+      - name: Time the existing iOS verification
+        env:
+          MODE: ${{ matrix.mode }}
+          CACHE_HIT: ${{ steps.swiftpm.outputs.cache-hit }}
+        run: |
+          mkdir -p .build/preboot-trial
+          log=.build/preboot-trial/timing.tsv
+          timestamp() { printf '%s\t%s\n' "$1" "$(date -u +%s)" >> "$log"; }
+
+          manifest="$(xcrun simctl list devices available -j)"
+          runtime="$(jq -er '.devices | keys | map(select(startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))) |
+            max_by(split("-") | .[1:] | map(tonumber))' <<<"$manifest")"
+          simulator="$(jq -er --arg runtime "$runtime" '
+            [.devices[$runtime][] | select(.name == "iPhone 17")] |
+            if length == 1 and .[0].state == "Shutdown" then .[0].udid
+            else error("expected one shutdown iPhone 17 in the newest iOS runtime") end
+          ' <<<"$manifest")"
+          printf 'mode\t%s\nruntime\t%s\nsimulator\t%s\ncache_hit\t%s\n' \
+            "$MODE" "$runtime" "$simulator" "$CACHE_HIT" >> "$log"
+          xcodebuild -version > .build/preboot-trial/xcode.txt
+
+          # Observe CoreSimulator states in both arms. Only the preboot arm waits for system services.
+          observe_boot() {
+            local previous=Shutdown state
+            while true; do
+              state="$(xcrun simctl list devices "$runtime" -j |
+                jq -er --arg id "$simulator" '.devices[][] | select(.udid == $id).state')"
+              if [[ "$state" != "$previous" ]]; then
+                timestamp "state:$state"
+                previous="$state"
+              fi
+              [[ "$state" == Booted ]] && return
+              sleep 3
+            done
+          }
+          observe_boot &
+          observer=$!
+          trap 'kill "$observer" 2>/dev/null || true' EXIT
+
+          timestamp measured_start
+          if [[ "$MODE" == preboot ]]; then
+            timestamp preboot_start
+            xcrun simctl bootstatus "$simulator" -b > .build/preboot-trial/bootstatus.log 2>&1
+            timestamp preboot_ready
+          fi
+          timestamp verify_start
+          status=0
+          scripts/verify.sh --no-ui --stage=mobile || status=$?
+          timestamp verify_end
+          cat "$log"
+          exit "$status"
+      - name: Upload verification and timing evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-preboot-${{ matrix.pair }}-${{ matrix.mode }}
+          path: |
+            .build/verify/**
+            .build/preboot-trial/**

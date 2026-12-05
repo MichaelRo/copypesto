@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-preboot-trial
+  cancel-in-progress: true
+
 jobs:
   mobile:
     name: iOS timing / pair ${{ matrix.pair }} / ${{ matrix.mode }}
@@ -66,8 +70,10 @@ jobs:
           observe_boot() {
             local previous=Shutdown state
             while true; do
-              state="$(xcrun simctl list devices "$runtime" -j |
-                jq -er --arg id "$simulator" '.devices[][] | select(.udid == $id).state')"
+              state="$(xcrun simctl list devices available -j |
+                jq -er --arg runtime "$runtime" --arg id "$simulator" '
+                  .devices[$runtime][] | select(.udid == $id).state
+                ')"
               if [[ "$state" != "$previous" ]]; then
                 timestamp "state:$state"
                 previous="$state"

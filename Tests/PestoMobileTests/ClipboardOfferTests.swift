@@ -134,6 +134,30 @@ extension MobilePasteboardGlobals {
             #expect(!library.store.items.contains { $0.displayPreviewText == "copied while open" })
         }
 
+        @Test("returning from an inactive scene refreshes the Paste offer without reading the clipboard")
+        func whenTheSceneReturnsWithoutBackgrounding_thenPasteAvailabilityIsRefreshed() async throws {
+            let library = try await MobileTestLibrary()
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+            board.string = "before the interruption"
+            await library.state.activate(pasteboard: board, defaults: defaults)
+            #expect(library.state.clipboardOfferCount == board.changeCount)
+
+            defaults.set(true, for: Setting.addsCopiesOnOpen)
+            board.items = []
+            await library.state.activate(pasteboard: board, defaults: defaults)
+            #expect(!library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == nil)
+
+            board.string = "during another interruption"
+            await library.state.activate(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == board.changeCount)
+            #expect(library.state.activationCount == 1)
+            try await library.refreshed()
+            #expect(library.store.items.isEmpty)
+        }
+
         @Test("with adding on, the change is read and added through the capture path, marked as pasted")
         func whenAddingIsOn_thenItIsAdded() async throws {
             let library = try await MobileTestLibrary()

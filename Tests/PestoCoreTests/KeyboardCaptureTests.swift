@@ -53,6 +53,19 @@ struct KeyboardCaptureTests {
         }
     }
 
+    @Test("the keyboard pastes a PNG preview as PNG without saving its own write")
+    func whenTheKeyboardCopiesAPicture_thenOnlyTheExternalCopyIsSaved() {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x02])
+        let jpeg = Data([0xFF, 0xD8, 0xFF])
+        for (thumbnail, type) in [(png, "public.png"), (jpeg, "public.jpeg")] {
+            let item = KeyboardPicturePaste.item(for: thumbnail)
+            #expect(item[type] == thumbnail)
+            #expect(decide(.automatic, types: Array(item.keys)) == .nothing)
+            #expect(decide(.button, types: Array(item.keys)) == .nothing)
+            #expect(decide(.automatic, types: [type]) == .save)
+        }
+    }
+
     @Test("a copy of nothing Pesto keeps is left alone")
     func whenNoTypeIsSupported_thenNothing() {
         #expect(decide(.automatic, types: []) == .nothing)

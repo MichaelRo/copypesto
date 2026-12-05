@@ -17,10 +17,10 @@ extension MobileAppState {
             return
         }
         let count = pasteboard.changeCount
-        let hasContent = pasteboard.hasStrings || pasteboard.hasURLs || pasteboard.hasImages
         let lastSeen = defaults.value(for: Setting.lastSeenPasteboardChange)
         // `types` names only the first item's types; a marker on any item makes the whole copy private.
         let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
+        let hasContent = ItemProviderCapture.choose(typeIdentifiers: types) != nil
         let isConcealed = types.contains(where: ExclusionRules.concealedTypeMarkers.contains)
         hasSupportedPasteboardContent = hasContent && !isConcealed
         if hasContent, MobileClipboard.isOwnWrite(on: pasteboard) {

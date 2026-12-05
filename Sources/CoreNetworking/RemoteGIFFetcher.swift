@@ -8,17 +8,23 @@ public enum RemoteGIFFetcher {
     public static func make(
         isHistoryLocked: @escaping @Sendable () async -> Bool,
         isEnabled: @escaping @Sendable () -> Bool = { LinkPreviewPolicy.isEnabled() },
+        requestBudget: URLMetadataFetcher? = nil,
         download: @escaping @Sendable (URL) async -> Data? = { await URLMetadataFetcher.downloadPicture(from: $0) }
     )
         -> @Sendable (URL) async -> Data?
     {
         { address in
-            let locked = await isHistoryLocked()
-            guard LinkPreviewPolicy.mayFetchGIF(
-                isEnabled: isEnabled(), isEligible: LinkPreviewEligibility.isEligible(address),
-                isHistoryLocked: locked
-            ) else { return nil }
-            return await download(address)
+            let mayFetch: @Sendable () async -> Bool = {
+                let locked = await isHistoryLocked()
+                return LinkPreviewPolicy.mayFetchGIF(isEnabled: isEnabled(), isEligible: true, isHistoryLocked: locked)
+            }
+            guard LinkPreviewEligibility.isEligible(address), await mayFetch(), !Task.isCancelled else { return nil }
+            let budget: URLMetadataFetcher = if let requestBudget {
+                requestBudget
+            } else {
+                await URLMetadataFetcher.shared
+            }
+            return await budget.fetchRemotePicture(from: address, mayFetch: mayFetch, download: download)
         }
     }
 }

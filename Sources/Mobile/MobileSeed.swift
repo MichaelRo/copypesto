@@ -102,6 +102,12 @@ enum MobileSeed {
         {
             try? await service.ingest(capture, preferredItemID: cardPictureID)
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_GIF"] == "1",
+           let gif = MobileSeedArt.twoColorGIF(),
+           let capture = ClipCapture.picture(gif, typeIdentifier: UTType.gif.identifier, at: .now)
+        {
+            try? await service.ingest(capture)
+        }
         await service.waitForBackgroundWork()
         await arrange(state)
     }

@@ -37,6 +37,21 @@ struct GIFFramesTests {
         #expect(!CardAnimation.plays(isAnimated: true, isOnScreen: true, isConcealed: false, reduceMotion: true))
     }
 
+    @Test(
+        "the context preview can play after its grid card is offscreen, but keeps covered and reduced-motion GIFs still"
+    )
+    func whenTheContextPreviewOwnsPlayback_thenGridVisibilityDoesNotStopIt() {
+        #expect(CardAnimation.plays(
+            isAnimated: true, isOnScreen: false, isMenuPreview: true, isConcealed: false, reduceMotion: false
+        ))
+        #expect(!CardAnimation.plays(
+            isAnimated: true, isOnScreen: false, isMenuPreview: true, isConcealed: true, reduceMotion: false
+        ))
+        #expect(!CardAnimation.plays(
+            isAnimated: true, isOnScreen: false, isMenuPreview: true, isConcealed: false, reduceMotion: true
+        ))
+    }
+
     @Test("the plan keeps as many frames as the bytes allow, dropped evenly")
     func whenPlanned_thenTheBudgetHolds() {
         #expect(GIFFrames.plan(total: 60, frameBytes: 1000, maxBytes: 100_000) == (60, 1))

@@ -9,7 +9,7 @@
 <p align="center"><b>Everything you copy. Readable only by you.</b></p>
 
 <p align="center">
-Pesto is a native clipboard manager for the Mac. It remembers the text, code, links, pictures, files and colors you copy, and brings them back with one shortcut. Free and open source under the MIT license, for macOS 15 and later. The history is encrypted on disk and in backups; a program running as you can still ask for it, which [Privacy and security](docs/guide/privacy-and-security.md) spells out.
+Pesto is a native clipboard manager for the Mac. It remembers the text, code, links, pictures, files and colors you copy, and brings them back with one shortcut. Free and open source under the MIT license, for macOS 15 and later. The history is encrypted on disk and in backups; a program running as you can still ask for it, which <a href="docs/guide/privacy-and-security.md">Privacy and security</a> spells out.
 </p>
 
 <p align="center">The iPhone and iPad app requires iOS 18 or iPadOS 18 or later.</p>

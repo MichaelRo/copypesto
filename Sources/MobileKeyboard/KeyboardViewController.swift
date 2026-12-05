@@ -14,6 +14,7 @@ final class KeyboardViewController: UIInputViewController {
     private nonisolated static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
 
     private let model = KeyboardModel()
+    private var appearance = KeyboardAppearanceStyle()
     private var heightConstraint: NSLayoutConstraint?
     private let capture = KeyboardClipboardCapture()
     private var openedSet: QuickInsertSet?
@@ -106,11 +107,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func followHostAppearance() {
         let requested = textDocumentProxy.keyboardAppearance
+        let isDark = appearance.resolve(
+            requested: requested, screen: view.window?.screen.traitCollection.userInterfaceStyle,
+            inherited: traitCollection.userInterfaceStyle
+        )
         let style = KeyboardAppearanceStyle.style(for: requested)
         if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
-        let system = view.window?.screen.traitCollection.userInterfaceStyle
-        let isDark = KeyboardAppearanceStyle.isDark(requested: requested, system: system)
-            ?? KeyboardAppearanceStyle.isDark(requested: nil, system: view.traitCollection.userInterfaceStyle)
         if model.appearanceIsDark != isDark { model.appearanceIsDark = isDark }
     }
 

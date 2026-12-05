@@ -4,6 +4,8 @@ import PestoCore
 import SwiftUI
 
 enum LibraryChip: Hashable {
+    static let spacing: CGFloat = 8
+
     case all
     case pinned
     case collection(UUID)

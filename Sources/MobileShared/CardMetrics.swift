@@ -22,6 +22,17 @@ struct CardMetrics {
         category = UIContentSizeCategory(typeSize)
     }
 
+    static func compactLibraryHeight(width: CGFloat, typeSize: DynamicTypeSize) -> CGFloat? {
+        let twoColumnWidth = 2 * CardGridLayout.minimumCardWidth + CardGridLayout.spacing
+        guard typeSize.isAccessibilitySize, width > 0, width < twoColumnWidth else { return nil }
+        let metrics = Self(width: width, typeSize: typeSize)
+        let title = metrics.lineHeight(.footnote) + titleGap
+        let footer = metrics.lineHeight(.caption1) + footGap
+        let preview = 3 * metrics.lineHeight(.callout)
+        let height = max(width * 0.68, 2 * inset + title + preview + footer).rounded(.up)
+        return height < metrics.height ? height : nil
+    }
+
     var height: CGFloat {
         fixedHeight ?? CardGridLayout.cardHeight(forWidth: width)
     }

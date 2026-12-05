@@ -9,6 +9,7 @@ import UIKit
 struct ClipCard: View {
     let item: ClipboardItem
     let width: CGFloat
+    var height: CGFloat?
     let collections: [Pinboard]
     var isFocused = false
     var inCollection = false
@@ -47,6 +48,10 @@ struct ClipCard: View {
     }
 
     var face: CardFace {
+        cardFace(width: width, height: height)
+    }
+
+    func cardFace(width: CGFloat, height: CGFloat? = nil) -> CardFace {
         CardFace.decide(.init(
             type: item.type,
             text: item.type == .text || item.type == .url || item.type == .color ? item.gridPreview : "",
@@ -59,7 +64,7 @@ struct ClipCard: View {
             ),
             hasTransparency: item.metadata.pictureSignals?.hasTransparency == true,
             pixelSize: item.pixelSize,
-            cardSize: CGSize(width: width, height: width / CardGridLayout.aspectRatio),
+            cardSize: CGSize(width: width, height: height ?? CardGridLayout.cardHeight(forWidth: width)),
             hasLinkPicture: media.linkPicture != nil,
             isDark: colorScheme == .dark
         ))
@@ -73,7 +78,7 @@ struct ClipCard: View {
 
     var body: some View {
         let face = face
-        card(face: face, width: width)
+        card(face: face, width: width, height: height)
             .contentShape(shape)
             .contentShape(.contextMenuPreview, shape)
             .contentShape(.dragPreview, shape)
@@ -149,15 +154,17 @@ struct ClipCard: View {
     }
 
     func card(
-        face: CardFace, width: CGFloat, menuMedia: CardMediaState? = nil, isMenuPreview: Bool = false
+        face: CardFace, width: CGFloat, height: CGFloat? = nil, menuMedia: CardMediaState? = nil,
+        isMenuPreview: Bool = false
     )
     -> some View {
         let displayedMedia = menuMedia ?? media
         return Color.clear
-            .aspectRatio(CardGridLayout.aspectRatio, contentMode: .fit)
+            .aspectRatio(height.map { width / $0 } ?? CardGridLayout.aspectRatio, contentMode: .fit)
             .overlay {
                 ClipCardFace(
-                    item: item, face: face, media: displayedMedia, width: width, revision: revision ?? Revision(item),
+                    item: item, face: face, media: displayedMedia, width: width, height: height,
+                    revision: revision ?? Revision(item),
                     playsAnimation: CardAnimation.plays(
                         isAnimated: displayedMedia.picture?.animation != nil || displayedMedia.linkAnimation != nil,
                         isOnScreen: isOnScreen,

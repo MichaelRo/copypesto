@@ -29,7 +29,7 @@ struct ClipCardMenuPreview: View {
                 ContentUnavailableView("History Locked", systemImage: "lock")
             } else if isAvailable {
                 card.card(
-                    face: card.face,
+                    face: card.cardFace(width: 300),
                     width: 300,
                     menuMedia: usesPlayback ? playback : nil,
                     isMenuPreview: key != nil

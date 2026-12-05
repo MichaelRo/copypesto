@@ -129,14 +129,14 @@ struct LibraryGrid: View {
     private func grid(_ ids: [UUID], columns count: Int, cardWidth: CGFloat) -> some View {
         let animatesChange = listing.animates
         let columns = Array(repeating: GridItem(.flexible(), spacing: CardGridLayout.spacing), count: count)
-        let cardHeight = CardGridLayout.cardHeight(forWidth: cardWidth)
+        let compactHeight = CardMetrics.compactLibraryHeight(width: cardWidth, typeSize: typeSize)
+        let cardHeight = compactHeight ?? CardGridLayout.cardHeight(forWidth: cardWidth)
         let reorderableCollection = reorderableCollectionID
         return LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
             ForEach(ids, id: \.self) { id in
                 if let item = store.item(for: id) {
                     SelectionAwareCard(
-                        item: item,
-                        width: cardWidth,
+                        item: item, width: cardWidth, height: compactHeight,
                         collections: collections,
                         isFocused: focusedClip == id,
                         inCollection: inCollection,
@@ -157,12 +157,9 @@ struct LibraryGrid: View {
         .background {
             HorizontalSelectAttachment(
                 isEnabled: library.isSelecting,
-                itemCount: ids.count,
-                columns: count,
-                cardWidth: cardWidth,
-                cardHeight: cardHeight,
-                visibleIDs: ids,
-                library: library
+                itemCount: ids.count, columns: count,
+                cardWidth: cardWidth, cardHeight: cardHeight,
+                visibleIDs: ids, library: library
             )
         }
         .scrollTargetLayout()
@@ -313,6 +310,7 @@ struct LibraryGrid: View {
 private struct SelectionAwareCard: View {
     let item: ClipboardItem
     let width: CGFloat
+    let height: CGFloat?
     let collections: [Pinboard]
     let isFocused: Bool
     let inCollection: Bool
@@ -324,6 +322,7 @@ private struct SelectionAwareCard: View {
         ClipCard(
             item: item,
             width: width,
+            height: height,
             collections: collections,
             isFocused: isFocused,
             inCollection: inCollection,

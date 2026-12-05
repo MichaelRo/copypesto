@@ -62,7 +62,9 @@ extension HostedGlobals {
 
             AppDefaults.store.set(true, for: Setting.screenSharingPrivacy)
             state.isScreenBeingShared = true
-            delegate.stackHUDController.show(stack: stack, pastesWithCommandV: true, isCovered: delegate.isContentCoveredNow)
+            delegate.stackHUDController.show(
+                stack: stack, pastesWithCommandV: true, isCovered: delegate.isContentCoveredNow
+            )
             defer { delegate.stackHUDController.hide() }
 
             #expect(delegate.stackHUDController.viewModel.isCovered)

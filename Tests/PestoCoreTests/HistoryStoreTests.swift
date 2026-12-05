@@ -156,7 +156,7 @@ struct HistoryStoreTests {
         let fetchesBefore = store.fetchCount
         let revisionBefore = store.revision
 
-        for index in 1 ... 205 {
+        for index in 1...205 {
             try await ingest("clip-\(index)", at: Double(1000 + index))
         }
         try await store.waitForRefresh()

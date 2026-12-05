@@ -101,26 +101,30 @@ public final class HistoryStore {
 
     /// Applies any saves queued while hidden, or refreshes if the store is stale or its index is not ready.
     public func catchUpIfNeeded() {
-        if isStale {
+        guard !isStale else {
             refresh()
             return
         }
-        if pendingTouchesPinboard {
+        if !pendingInserted.isEmpty || !pendingUpdated.isEmpty || !pendingDeleted.isEmpty {
+            guard build == nil, index != nil else {
+                refresh()
+                return
+            }
+            if pendingTouchesPinboard {
+                pendingTouchesPinboard = false
+                refreshPinboards()
+            }
+            let inserted = Array(pendingInserted)
+            let updated = Array(pendingUpdated)
+            let deleted = Array(pendingDeleted)
+            pendingInserted.removeAll()
+            pendingUpdated.removeAll()
+            pendingDeleted.removeAll()
+            apply(inserted: inserted, updated: updated, deleted: deleted)
+        } else if pendingTouchesPinboard {
             pendingTouchesPinboard = false
             refreshPinboards()
         }
-        guard !pendingInserted.isEmpty || !pendingUpdated.isEmpty || !pendingDeleted.isEmpty else { return }
-        guard build == nil, index != nil else {
-            refresh()
-            return
-        }
-        let inserted = Array(pendingInserted)
-        let updated = Array(pendingUpdated)
-        let deleted = Array(pendingDeleted)
-        pendingInserted.removeAll()
-        pendingUpdated.removeAll()
-        pendingDeleted.removeAll()
-        apply(inserted: inserted, updated: updated, deleted: deleted)
     }
 
     /// Loads the history before anyone asks for it, so the first show finds it ready. Does nothing once loaded.
@@ -269,7 +273,7 @@ public final class HistoryStore {
             pendingDeleted.remove(id)
             pendingInserted.insert(id)
         }
-        for id in change.updated where !pendingInserted.contains(id) {
+        for id in change.updated where !pendingInserted.contains(id) && !pendingDeleted.contains(id) {
             pendingUpdated.insert(id)
         }
         for id in change.deleted {

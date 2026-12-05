@@ -87,6 +87,10 @@ struct GridView: View {
     /// The key the cached result was computed for, so a switch that already filtered (⌘[ and ⌘]) is not filtered again
     /// when the key change reaches `onChange`.
     @State var appliedFilterKey: FilterKey?
+    /// Cached from `HistoryStore.pinboards` inside `applyFiltered` so `cardRow` does not read `pinboards` in `body`
+    /// while hidden.
+    @State var cachedCollections: [CollectionRef] = []
+    @State var cachedIsStaticCollectionSelected = false
 
     // MARK: - Filter inputs key
 
@@ -118,16 +122,6 @@ struct GridView: View {
         let storeRevision: Int
     }
 
-    private static let emptyFilterKey = FilterKey(
-        itemCount: 0, newestItemID: nil, newestTimestamp: nil, pinboardCount: 0,
-        nsfwEnabled: false, isSearchActive: false, showHiddenNSFW: false,
-        sensitiveOnly: false, remoteOnly: false, appChipFilter: [],
-        bundleID: nil, collectionID: nil, searchText: "",
-        searchTypeFilter: [], searchSourceFilter: [], searchDateFilter: .all,
-        semanticCount: 0, editGeneration: 0, collectionRules: 0,
-        collectionLock: CollectionLock(locked: [], opened: []), storeRevision: 0
-    )
-
     var isHostVisible: Bool {
         isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible
     }
@@ -137,36 +131,6 @@ struct GridView: View {
             return appliedFilterKey ?? Self.emptyFilterKey
         }
         return liveFilterKey()
-    }
-
-    func liveFilterKey() -> FilterKey {
-        FilterKey(
-            itemCount: items.count,
-            newestItemID: items.first?.id,
-            newestTimestamp: items.first?.timestamp,
-            pinboardCount: pinboards.count,
-            nsfwEnabled: hidesSensitiveClips,
-            isSearchActive: appState.isSearchActive,
-            showHiddenNSFW: appState.showHiddenNSFW,
-            sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
-            remoteOnly: appState.isSearchActive && appState.searchRemoteOnly,
-            appChipFilter: appState.appChipFilter,
-            bundleID: appState.frontmostAppBundleID,
-            collectionID: appState.selectedCollectionID,
-            searchText: appState.searchText,
-            searchTypeFilter: appState.searchTypeFilter,
-            searchSourceFilter: appState.searchSourceFilter,
-            searchDateFilter: appState.searchDateFilter,
-            semanticCount: semanticSupplement.count,
-            editGeneration: filterEditGeneration,
-            collectionRules: pinboards.reduce(0) { $0 &+ ($1.smartPredicateData?.hashValue ?? 0) },
-            collectionLock: CollectionLock(
-                locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
-            ),
-            storeRevision: appState.isSearchActive
-                ? (appState.historyStore?.revision ?? 0)
-                : (appState.historyStore?.structuralRevision ?? 0)
-        )
     }
 
     var cardDimensions: CGSize {

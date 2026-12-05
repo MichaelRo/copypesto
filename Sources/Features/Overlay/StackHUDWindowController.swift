@@ -6,6 +6,7 @@ import SwiftUI
 // MARK: - View model
 
 /// Drives the HUD view — updated by AppDelegate as the stack advances.
+@MainActor
 @Observable
 final class StackHUDViewModel {
     var progress: String = ""
@@ -78,12 +79,14 @@ struct StackHUDView: View {
                     }
                     .scaledFont(size: 11, maxScale: 1.3)
                     .pestoQuiet()
+                    .transition(.identity)
                 } else {
                     Text(model.preview)
                         .scaledFont(size: 11, maxScale: 1.3)
                         .pestoQuiet()
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .transition(.identity)
                 }
             }
 

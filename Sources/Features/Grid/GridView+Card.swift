@@ -282,10 +282,8 @@ extension GridView {
     var cardRow: some View {
         let actions = cardActions
         let editor = clipEditor
-        let collections = pinboards.map {
-            CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName, isSmart: $0.isSmart)
-        }
-        let showsFirstCopy = isStaticCollectionSelected
+        let collections = cachedCollections
+        let showsFirstCopy = cachedIsStaticCollectionSelected
         let blurred = isPrivacyBlurred
         return LazyHStack(spacing: 8) {
             ForEach(displayedItems.indices, id: \.self) { idx in

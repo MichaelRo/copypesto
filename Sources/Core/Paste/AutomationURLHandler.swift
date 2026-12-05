@@ -129,7 +129,7 @@ public final class AutomationURLHandler {
                 case .show where host.isContentCovered, .open where host.isContentCovered:
                     host.showShelf()
                 case .open where item.type == .url:
-                    if let url = WidgetTap.webURL(in: item.blob?.decryptedText() ?? item.displayPreviewText) {
+                    if let url = ClipText.full(of: item).flatMap(WidgetTap.webURL(in:)) {
                         host.openWebLink(url)
                     } else {
                         show(item, on: host)

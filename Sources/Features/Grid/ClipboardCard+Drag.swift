@@ -18,7 +18,7 @@ extension ClipboardCard {
     }
 
     private func registerText(on provider: NSItemProvider) {
-        let text: String = item.blob?.decryptedText() ?? item.displayPreviewText
+        guard let text = ClipText.full(of: item) else { return }
         // A URL is offered as a URL first so browsers and link fields treat it as a hyperlink.
         if item.type == .url, let url = URL(string: text) {
             provider.registerObject(url as NSURL, visibility: .all)

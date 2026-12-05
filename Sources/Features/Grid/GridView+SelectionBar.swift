@@ -87,6 +87,51 @@ extension GridView {
         selection.clear()
     }
 
+    /// ⌘C with several clips selected copies them the way Paste All pastes them: joined by a blank line.
+    func copySelectedJoined() {
+        guard let joined = ClipJoin.join(selectedItems) else {
+            if selectedItems.count > 1 {
+                appState.showUserMessage(
+                    String(localized: "Couldn\u{2019}t copy these clips. Saved data will not open.")
+                )
+            }
+            return
+        }
+        appState.writeText(joined.text, protected: joined.isProtected)
+        if joined.leftOut > 0 {
+            appState.showUserMessage("Copy takes up to 10 MB of text. The first clips you selected were copied.")
+        }
+        Announcer.announce("Copied")
+    }
+
+    // MARK: - Paste All
+
+    func pasteAllSelected() {
+        guard canPasteAll, !appState.isHistoryLockedNow() else { return }
+        guard !isPasting else { return }
+        isPasting = true
+        let chosen = selectedItems
+        guard let representative = chosen.first, let joined = ClipJoin.join(chosen) else {
+            if chosen.count > 1 {
+                appState.showUserMessage(
+                    String(localized: "Couldn\u{2019}t paste these clips. Saved data will not open.")
+                )
+            }
+            isPasting = false
+            return
+        }
+        if joined.leftOut > 0 {
+            appState.showUserMessage(
+                "Paste All takes up to 10 MB of text. The first clips you selected were pasted."
+            )
+        }
+        appState.writeText(joined.text, protected: joined.isProtected)
+        // Use the first selected item as the representative — its expiresAt is checked
+        // by handleOverlayHidden, and since these clips typically have no TTL it no-ops.
+        selection.clear()
+        appState.close(.paste(representative, .text(joined.text)))
+    }
+
     // MARK: - Paste One by One
 
     func pasteSelectedOneByOne() {
@@ -98,7 +143,9 @@ extension GridView {
         }
         let stackItems = chosen.compactMap { PasteStack.Item(clip: $0) }
         guard stackItems.count == chosen.count else {
-            appState.showUserMessage("Couldn\u{2019}t paste this clip. Its saved data will not open.")
+            appState.showUserMessage(
+                String(localized: "Couldn\u{2019}t paste this clip. Its saved data will not open.")
+            )
             return
         }
 

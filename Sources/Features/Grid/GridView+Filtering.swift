@@ -18,6 +18,46 @@ extension GridView {
         Announcer.announce(name.map { String(localized: "Showing clips from \($0)") } ?? String(localized: "All apps"))
     }
 
+    static let emptyFilterKey = FilterKey(
+        itemCount: 0, newestItemID: nil, newestTimestamp: nil, pinboardCount: 0,
+        nsfwEnabled: false, isSearchActive: false, showHiddenNSFW: false,
+        sensitiveOnly: false, remoteOnly: false, appChipFilter: [],
+        bundleID: nil, collectionID: nil, searchText: "",
+        searchTypeFilter: [], searchSourceFilter: [], searchDateFilter: .all,
+        semanticCount: 0, editGeneration: 0, collectionRules: 0,
+        collectionLock: CollectionLock(locked: [], opened: []), storeRevision: 0
+    )
+
+    func liveFilterKey() -> FilterKey {
+        FilterKey(
+            itemCount: items.count,
+            newestItemID: items.first?.id,
+            newestTimestamp: items.first?.timestamp,
+            pinboardCount: pinboards.count,
+            nsfwEnabled: hidesSensitiveClips,
+            isSearchActive: appState.isSearchActive,
+            showHiddenNSFW: appState.showHiddenNSFW,
+            sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
+            remoteOnly: appState.isSearchActive && appState.searchRemoteOnly,
+            appChipFilter: appState.appChipFilter,
+            bundleID: appState.frontmostAppBundleID,
+            collectionID: appState.selectedCollectionID,
+            searchText: appState.searchText,
+            searchTypeFilter: appState.searchTypeFilter,
+            searchSourceFilter: appState.searchSourceFilter,
+            searchDateFilter: appState.searchDateFilter,
+            semanticCount: semanticSupplement.count,
+            editGeneration: filterEditGeneration,
+            collectionRules: pinboards.reduce(0) { $0 &+ ($1.smartPredicateData?.hashValue ?? 0) },
+            collectionLock: CollectionLock(
+                locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
+            ),
+            storeRevision: appState.isSearchActive
+                ? (appState.historyStore?.revision ?? 0)
+                : (appState.historyStore?.structuralRevision ?? 0)
+        )
+    }
+
     func syncFilterIfNeeded(isUpdate: Bool) {
         let key = liveFilterKey()
         guard key != appliedFilterKey else { return }
@@ -84,6 +124,12 @@ extension GridView {
     /// selection on clips that are still there.
     func applyFiltered(_ filtered: Filtered, isUpdate: Bool) {
         defer { focusPendingClip() }
+        cachedCollections = pinboards.map {
+            CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName, isSmart: $0.isSmart)
+        }
+        cachedIsStaticCollectionSelected = appState.selectedCollectionID.flatMap { pid in
+            pinboards.first { $0.id == pid }?.isSmart == false
+        } ?? false
         let sliced = Array(filtered.items.prefix(displayLimit))
         if isUpdate, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
             withAnimation(Motion.animation(.pestoMove)) {

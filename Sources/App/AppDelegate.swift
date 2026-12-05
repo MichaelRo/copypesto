@@ -73,17 +73,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    var isContentCoveredNow: Bool {
-        appState.isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy))
-    }
-
-    func refreshContentCoverSurfaces() {
-        stackHUDController.setContentCovered(isContentCoveredNow)
-        if let keeper = widgetKeeper {
-            Task { await keeper.stateMayHaveChanged() }
-        }
-    }
-
     func applicationWillFinishLaunching(_: Notification) {
         migrateLegacyIdentityIfNormalLaunch()
         ExceptionRecorder.installIfNormalLaunch()

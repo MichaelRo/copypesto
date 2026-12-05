@@ -193,7 +193,8 @@ extension GridView {
         guard action == .describeImage else {
             guard let source = aiSource(for: item) else {
                 appState.aiResult = AIResult(
-                    action: action, sourcePreview: item.gridPreview, result: "That clip couldn\u{2019}t be read.",
+                    action: action, sourcePreview: item.gridPreview,
+                    result: String(localized: "That clip couldn\u{2019}t be read."),
                     isError: true
                 )
                 return
@@ -327,7 +328,9 @@ extension GridView {
         guard !appState.isHistoryLockedNow() else { return }
         guard let transformed = transformedText(of: item, by: transform) else {
             if transform != .json, transform != .markdown {
-                appState.showUserMessage("Couldn\u{2019}t paste this clip. Its saved data will not open.")
+                appState.showUserMessage(
+                    String(localized: "Couldn\u{2019}t paste this clip. Its saved data will not open.")
+                )
             }
             return
         }
@@ -340,7 +343,9 @@ extension GridView {
         guard !appState.isHistoryLockedNow() else { return }
         guard let transformed = transformedText(of: item, by: transform) else {
             if transform != .json, transform != .markdown {
-                appState.showUserMessage("Couldn\u{2019}t copy this clip. Its saved data will not open.")
+                appState.showUserMessage(
+                    String(localized: "Couldn\u{2019}t copy this clip. Its saved data will not open.")
+                )
             }
             return
         }
@@ -367,23 +372,16 @@ extension GridView {
             return
         }
         guard displayedItems.indices.contains(focusedIndex) else { return }
-        copyToPasteboard(displayedItems[focusedIndex])
-        Announcer.announce("Copied")
-    }
-
-    /// ⌘C with several clips selected copies them the way Paste All pastes them: joined by a blank line.
-    private func copySelectedJoined() {
-        guard let joined = ClipJoin.join(selectedItems) else { return }
-        appState.writeText(joined.text, protected: joined.isProtected)
-        if joined.leftOut > 0 {
-            appState.showUserMessage("Copy takes up to 10 MB of text. The first clips you selected were copied.")
+        if copyToPasteboard(displayedItems[focusedIndex]) {
+            Announcer.announce("Copied")
         }
-        Announcer.announce("Copied")
     }
 
-    func copyToPasteboard(_ item: ClipboardItem) {
-        guard appState.writeItem(item) != nil else { return }
+    @discardableResult
+    func copyToPasteboard(_ item: ClipboardItem) -> Bool {
+        guard appState.writeItem(item) != nil else { return false }
         appState.noteCopied(item, in: modelContext)
+        return true
     }
 
     func extractText(from item: ClipboardItem) -> String? {
@@ -411,29 +409,6 @@ extension GridView {
         semanticSupplement = SemanticSearch
             .rank(queryEmbedding: queryEmbedding, candidates: snapshot.map { ($0.id, $0.embeddingData) })
             .compactMap { byID[$0] }
-    }
-
-    // MARK: - Paste All
-
-    func pasteAllSelected() {
-        guard canPasteAll, !appState.isHistoryLockedNow() else { return }
-        guard !isPasting else { return }
-        isPasting = true
-        let chosen = selectedItems
-        guard let representative = chosen.first, let joined = ClipJoin.join(chosen) else {
-            isPasting = false
-            return
-        }
-        if joined.leftOut > 0 {
-            appState.showUserMessage(
-                "Paste All takes up to 10 MB of text. The first clips you selected were pasted."
-            )
-        }
-        appState.writeText(joined.text, protected: joined.isProtected)
-        // Use the first selected item as the representative — its expiresAt is checked
-        // by handleOverlayHidden, and since these clips typically have no TTL it no-ops.
-        selection.clear()
-        appState.close(.paste(representative, .text(joined.text)))
     }
 
     func assignShortcut(_ slot: Int?, toClip id: UUID) {
@@ -566,6 +541,7 @@ extension GridView {
         pointerOrigin = nil
         scrollState.pointerHasMoved = false
         if visible {
+            syncFilterIfNeeded(isUpdate: false)
             if appState.shelfContextWasStale
                 || focusedID == nil
                 || cachedFilteredIDs.first != firstIDAtClose

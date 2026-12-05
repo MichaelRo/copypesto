@@ -24,6 +24,7 @@ struct SnippetsView: View {
 
     @State private var editor: SnippetEditorDraft?
     @State private var pendingDelete: ClipboardItem?
+    @State private var unreadableAlert = false
     let addRequest: Int
 
     private var dismissed: Set<String> {
@@ -178,6 +179,11 @@ struct SnippetsView: View {
         } message: {
             Text("It is removed from your history too. A backup made earlier can still bring it back.")
         }
+        .alert("Couldn\u{2019}t open snippet", isPresented: $unreadableAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Its saved data will not open.")
+        }
     }
 
     private var placeholderReference: some View {
@@ -234,12 +240,20 @@ struct SnippetsView: View {
     /// Seeds the editor with the clip's whole text, never its 500-character preview; a secret is never seeded.
     private func seedFromClip(_ seedID: UUID) {
         if let item = pastedOften.first(where: { $0.id == seedID }) ?? pinnedItems.first(where: { $0.id == seedID }) {
-            guard item.sensitivity == nil, let text = ClipText.full(of: item) else { return }
+            guard item.sensitivity == nil else { return }
+            guard let text = ClipText.full(of: item) else {
+                unreadableAlert = true
+                return
+            }
             editor = .new(text: text, anchorID: item.id.uuidString)
         } else if let item = try? modelContext
             .fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == seedID })).first
         {
-            guard item.sensitivity == nil, let text = ClipText.full(of: item) else { return }
+            guard item.sensitivity == nil else { return }
+            guard let text = ClipText.full(of: item) else {
+                unreadableAlert = true
+                return
+            }
             editor = .new(text: text)
         }
     }
@@ -342,7 +356,10 @@ struct SnippetsView: View {
     }
 
     private func edit(_ snippet: ClipboardItem) {
-        guard let text = ClipText.full(of: snippet) else { return }
+        guard let text = ClipText.full(of: snippet) else {
+            unreadableAlert = true
+            return
+        }
         editor = SnippetEditorDraft(
             clipID: snippet.id, title: snippet.customTitle ?? "", text: text
         )

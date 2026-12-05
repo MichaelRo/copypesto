@@ -205,7 +205,12 @@ With Full Access on, the keyboard can save what you copy while it is open. In Pe
 - **Automatically**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the save button appears instead.
 - **Off**: Pesto saves what you copied when you next open it.
 
-You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved. Copies from your Mac or other devices are kept only with *Keep copies from other devices* on, in Pesto's settings under *Other Devices*, beside Sync (on unless you turn it off). A copy that arrives both through Universal Clipboard and through sync is one clip.
+You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved.
+
+Copies from your Mac or other devices that arrive through Apple's Universal Clipboard are kept only with *Keep
+copies from other devices* on, in Pesto's settings under *Other Devices*, beside Sync. It is on unless you turn
+it off. Clips from synced devices arrive either way. A copy that arrives both through Universal Clipboard and
+through sync is one clip.
 
 To save text you selected in an app, use *Save Selection*, the first chip while text is selected. The keyboard's All lists your clips newest first, pinned ones included.
 

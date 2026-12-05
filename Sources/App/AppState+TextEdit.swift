@@ -36,6 +36,7 @@ extension AppState {
         guard await unlockForWindowSave() else { return .refused(TextEditPolicy.lockedMessage) }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? nil : trimmed
+        historyStore?.catchUpIfNeeded()
         let isSnippet = historyStore?.item(for: id)?.isTemplate == true
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: [id])

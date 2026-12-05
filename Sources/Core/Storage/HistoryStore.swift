@@ -50,6 +50,10 @@ public final class HistoryStore {
     @ObservationIgnored private var build: IndexBuild?
     @ObservationIgnored private var buildTask: Task<Void, Never>?
     @ObservationIgnored private var memoryPressure: (any DispatchSourceMemoryPressure)?
+    @ObservationIgnored private var pendingInserted: Set<PersistentIdentifier> = []
+    @ObservationIgnored private var pendingUpdated: Set<PersistentIdentifier> = []
+    @ObservationIgnored private var pendingDeleted: Set<PersistentIdentifier> = []
+    @ObservationIgnored private var pendingTouchesPinboard = false
     /// How many times the history was read; a test asserts a hidden store does not.
     @ObservationIgnored public private(set) var fetchCount = 0
 
@@ -87,11 +91,36 @@ public final class HistoryStore {
     /// Called as the shelf or the floating window appears or goes away (`visible` is true while either is on screen).
     public func setVisible(_ visible: Bool) {
         isVisible = visible
-        if visible, isStale { refresh() }
-        if !visible {
+        if visible {
+            catchUpIfNeeded()
+        } else {
             pendingRefresh?.cancel()
             pendingRefresh = nil
         }
+    }
+
+    /// Applies any saves queued while hidden, or refreshes if the store is stale or its index is not ready.
+    public func catchUpIfNeeded() {
+        if isStale {
+            refresh()
+            return
+        }
+        if pendingTouchesPinboard {
+            pendingTouchesPinboard = false
+            refreshPinboards()
+        }
+        guard !pendingInserted.isEmpty || !pendingUpdated.isEmpty || !pendingDeleted.isEmpty else { return }
+        guard build == nil, index != nil else {
+            refresh()
+            return
+        }
+        let inserted = Array(pendingInserted)
+        let updated = Array(pendingUpdated)
+        let deleted = Array(pendingDeleted)
+        pendingInserted.removeAll()
+        pendingUpdated.removeAll()
+        pendingDeleted.removeAll()
+        apply(inserted: inserted, updated: updated, deleted: deleted)
     }
 
     /// Loads the history before anyone asks for it, so the first show finds it ready. Does nothing once loaded.
@@ -108,6 +137,7 @@ public final class HistoryStore {
         index = nil
         items = []
         itemsByID = [:]
+        clearPendingQueue()
         isStale = true
     }
 
@@ -149,6 +179,7 @@ public final class HistoryStore {
     public func refresh() {
         pendingRefresh?.cancel()
         pendingRefresh = nil
+        clearPendingQueue()
         fetchCount += 1
         isStale = false
         let fetching = PerfSignposts.shelf.begin("historyRefresh")
@@ -189,7 +220,18 @@ public final class HistoryStore {
         }
     }
 
+    private func clearPendingQueue() {
+        pendingInserted.removeAll()
+        pendingUpdated.removeAll()
+        pendingDeleted.removeAll()
+        pendingTouchesPinboard = false
+    }
+
     private func historyWasSaved(_ change: HistorySaveChange?) {
+        guard isVisible else {
+            queueWhileHidden(change)
+            return
+        }
         if change == nil || change?.touchesPinboard == true {
             refreshPinboards()
         }
@@ -197,25 +239,73 @@ public final class HistoryStore {
         guard let change, build == nil, index != nil, change.count <= Self.incrementalLimit else {
             // Not loaded, or not told what changed: read it all again, now if someone is looking and at the next show
             // if not.
-            if isVisible { scheduleRefresh() } else { isStale = true }
+            scheduleRefresh()
             return
         }
         apply(change)
     }
 
+    private func queueWhileHidden(_ change: HistorySaveChange?) {
+        guard let change else {
+            pendingInserted.removeAll()
+            pendingUpdated.removeAll()
+            pendingDeleted.removeAll()
+            pendingTouchesPinboard = true
+            isStale = true
+            return
+        }
+        if change.touchesPinboard {
+            pendingTouchesPinboard = true
+        }
+        if change.touchesNoClip { return }
+        guard !isStale, build == nil, index != nil else {
+            pendingInserted.removeAll()
+            pendingUpdated.removeAll()
+            pendingDeleted.removeAll()
+            isStale = true
+            return
+        }
+        for id in change.inserted {
+            pendingDeleted.remove(id)
+            pendingInserted.insert(id)
+        }
+        for id in change.updated where !pendingInserted.contains(id) {
+            pendingUpdated.insert(id)
+        }
+        for id in change.deleted {
+            pendingInserted.remove(id)
+            pendingUpdated.remove(id)
+            pendingDeleted.insert(id)
+        }
+        if pendingInserted.count + pendingUpdated.count + pendingDeleted.count > Self.incrementalLimit {
+            pendingInserted.removeAll()
+            pendingUpdated.removeAll()
+            pendingDeleted.removeAll()
+            isStale = true
+        }
+    }
+
     private func apply(_ change: HistorySaveChange) {
+        apply(inserted: change.inserted, updated: change.updated, deleted: change.deleted)
+    }
+
+    private func apply(
+        inserted: [PersistentIdentifier],
+        updated: [PersistentIdentifier],
+        deleted: [PersistentIdentifier]
+    ) {
         guard var current = index else { return }
         let following = PerfSignposts.shelf.begin("historyApply")
         defer { following.end() }
-        if !change.deleted.isEmpty {
-            let gone = Set(change.deleted)
+        if !deleted.isEmpty {
+            let gone = Set(deleted)
             for row in current.rows where gone.contains(row.modelID) {
                 itemsByID[row.id] = nil
             }
             current.apply(removing: gone)
         }
-        var filterScopeChanged = !change.deleted.isEmpty
-        let changed = Array(Set(change.inserted + change.updated))
+        var filterScopeChanged = !deleted.isEmpty
+        let changed = Array(Set(inserted + updated))
         if !changed.isEmpty {
             let descriptor = FetchDescriptor<ClipboardItem>(
                 predicate: #Predicate { changed.contains($0.persistentModelID) }
@@ -238,7 +328,7 @@ public final class HistoryStore {
         let next = current.rows.compactMap { itemsByID[$0.id] }
         if next.count != items.count || !zip(next, items).allSatisfy({ $0 === $1 }) {
             items = next
-        } else if !changed.isEmpty || !change.deleted.isEmpty {
+        } else if !changed.isEmpty || !deleted.isEmpty {
             revision &+= 1
             if filterScopeChanged {
                 structuralRevision &+= 1

@@ -467,6 +467,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         appState.resetShelfContextIfStale(restingCollectionID: workspacePinboardID(for: frontmost?.bundleIdentifier))
+        appState.historyStore?.catchUpIfNeeded()
+        appState.shelfCatchUpGeneration &+= 1
         ensureOverlayController().show()
         appState.isOverlayVisible = true
         appState.checkAndApplyBiometricLock()

@@ -79,6 +79,7 @@ extension AppState {
 
     /// A choice changes every clip that holds the same text (ADR 0053), so each of their cards is redrawn.
     private func clipsHoldingTheTextOf(_ id: UUID) -> [UUID] {
+        historyStore?.catchUpIfNeeded()
         guard let historyStore, let hash = historyStore.item(for: id)?.contentHash else { return [id] }
         return historyStore.items.filter { $0.contentHash == hash }.map(\.id)
     }

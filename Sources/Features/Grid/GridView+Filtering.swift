@@ -18,6 +18,13 @@ extension GridView {
         Announcer.announce(name.map { String(localized: "Showing clips from \($0)") } ?? String(localized: "All apps"))
     }
 
+    func syncFilterIfNeeded(isUpdate: Bool) {
+        let key = liveFilterKey()
+        guard key != appliedFilterKey else { return }
+        applyFiltered(computeFiltered(), isUpdate: isUpdate)
+        appliedFilterKey = key
+    }
+
     /// Runs the filter and returns the result. Called from `onChange(of: filterKey)`, so the work is decoupled from
     /// body,
     /// which fires on every hover and focus event. The typed text, the scope and the chips are decided on the history

@@ -56,6 +56,8 @@ final class AppState {
     var undoGeneration = 0
     /// Counts the text edits, and the undos of one, that reached the main context, so the shelf draws the new text.
     var textEditGeneration = 0
+    /// Bumped right before `OverlayWindowController.show()` so a prewarmed shelf catches up before its first layout.
+    var shelfCatchUpGeneration = 0
     /// `true` while the pinned floating window is on screen.
     var isPinnedWindowVisible = false {
         didSet { historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible) }

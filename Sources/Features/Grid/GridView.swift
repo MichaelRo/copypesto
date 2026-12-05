@@ -118,7 +118,28 @@ struct GridView: View {
         let storeRevision: Int
     }
 
+    private static let emptyFilterKey = FilterKey(
+        itemCount: 0, newestItemID: nil, newestTimestamp: nil, pinboardCount: 0,
+        nsfwEnabled: false, isSearchActive: false, showHiddenNSFW: false,
+        sensitiveOnly: false, remoteOnly: false, appChipFilter: [],
+        bundleID: nil, collectionID: nil, searchText: "",
+        searchTypeFilter: [], searchSourceFilter: [], searchDateFilter: .all,
+        semanticCount: 0, editGeneration: 0, collectionRules: 0,
+        collectionLock: CollectionLock(locked: [], opened: []), storeRevision: 0
+    )
+
+    var isHostVisible: Bool {
+        isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible
+    }
+
     var filterKey: FilterKey {
+        guard isHostVisible else {
+            return appliedFilterKey ?? Self.emptyFilterKey
+        }
+        return liveFilterKey()
+    }
+
+    func liveFilterKey() -> FilterKey {
         FilterKey(
             itemCount: items.count,
             newestItemID: items.first?.id,
@@ -452,11 +473,18 @@ struct GridView: View {
             quickLookController.onClose = {
                 appState.onRestoreKeyFocus?()
             }
-            applyFiltered(computeFiltered(), isUpdate: false)
-            appliedFilterKey = filterKey
+            syncFilterIfNeeded(isUpdate: false)
+        }
+        .onChange(of: appState.shelfCatchUpGeneration) { _, _ in
+            guard !isPinnedHost else { return }
+            syncFilterIfNeeded(isUpdate: false)
+        }
+        .onChange(of: isHostVisible) { _, visible in
+            guard visible else { return }
+            syncFilterIfNeeded(isUpdate: false)
         }
         .onChange(of: filterKey) { _, key in
-            guard key != appliedFilterKey else { return }
+            guard isHostVisible, key != appliedFilterKey else { return }
             applyFiltered(computeFiltered(), isUpdate: true)
             appliedFilterKey = key
         }

@@ -42,6 +42,7 @@ enum ShelfPrewarm {
         let started = ContinuousClock.now
         let interval = PerfSignposts.shelf.begin("prewarm")
         defer { interval.end() }
+        store.catchUpIfNeeded()
         for item in store.items.prefix(clipCount) {
             guard !appState.isOverlayVisible, !appState.isHistoryLockedNow() else { return }
             _ = item.displayPreviewText

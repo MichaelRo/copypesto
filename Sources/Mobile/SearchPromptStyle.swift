@@ -71,6 +71,8 @@ struct SearchPromptHost: UIViewControllerRepresentable {
 final class SearchPromptController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
         registerForTraitChanges([
             UITraitUserInterfaceStyle.self,
             UITraitAccessibilityContrast.self

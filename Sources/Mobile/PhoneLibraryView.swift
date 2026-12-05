@@ -26,6 +26,7 @@ struct PhoneLibraryView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX.rounded() } action: {
                         barMaxX = $0
                     }
+                    .background(SearchPromptHost())
             }
             .searchable(text: $library.query, isPresented: $library.isSearching, prompt: Text("Search or ask"))
             .autocorrectionDisabled(false)

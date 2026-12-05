@@ -28,6 +28,7 @@ struct PadLibraryView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { LibraryToolbar(showsSettings: library.columns == .detailOnly, barMaxX: barMaxX) }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX.rounded() } action: { barMaxX = $0 }
+                .background(SearchPromptHost())
                 .searchable(
                     text: $library.query, isPresented: $library.isSearching,
                     placement: .toolbar, prompt: Text("Search or ask")

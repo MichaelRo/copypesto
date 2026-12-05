@@ -185,7 +185,8 @@ extension GridView {
                 guard await appState.authenticateInShelf(reason: "Decode a token that is hidden on the shelf") else {
                     return nil
                 }
-                guard let decoding = JWTDecoder.decode(ClipText.full(of: item)) else { return .unreadable }
+                guard let text = ClipText.full(of: item),
+                      let decoding = JWTDecoder.decode(text) else { return .unreadable }
                 return .decoded(decoding)
             },
             decodePopoverKeys: { appState.decodePopoverKeys = $0 },
@@ -281,10 +282,8 @@ extension GridView {
     var cardRow: some View {
         let actions = cardActions
         let editor = clipEditor
-        let collections = pinboards.map {
-            CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName, isSmart: $0.isSmart)
-        }
-        let showsFirstCopy = isStaticCollectionSelected
+        let collections = cachedCollections
+        let showsFirstCopy = cachedIsStaticCollectionSelected
         let blurred = isPrivacyBlurred
         return LazyHStack(spacing: 8) {
             ForEach(displayedItems.indices, id: \.self) { idx in

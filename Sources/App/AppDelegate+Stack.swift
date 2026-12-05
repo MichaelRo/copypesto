@@ -15,7 +15,7 @@ extension AppDelegate {
         }
         let watches = AccessibilityAccess.isTrusted
         stackHUDController.onCancel = { [weak self] in self?.cancelStack() }
-        stackHUDController.show(stack: updated, pastesWithCommandV: watches)
+        stackHUDController.show(stack: updated, pastesWithCommandV: watches, isCovered: isContentCoveredNow)
         guard watches else { return }
         stackSession.watch { [weak self] in self?.stackUserPasted() }
         pressAdvanceKey(after: updated)
@@ -34,7 +34,7 @@ extension AppDelegate {
             finishStack(showing: updated)
             return
         }
-        stackHUDController.show(stack: updated, pastesWithCommandV: true)
+        stackHUDController.show(stack: updated, pastesWithCommandV: true, isCovered: isContentCoveredNow)
         pressAdvanceKey(after: updated)
         prepareNextStackItem()
     }

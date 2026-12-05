@@ -47,5 +47,42 @@ extension HostedGlobals {
             delegate.statusToggleContentHidden()
             #expect(!state.isContentHiddenManually)
         }
+
+        @Test("Stack HUD hides preview when screen sharing or manual cover is active and updates live")
+        func whenStackIsCovered_thenStackHUDReflectsCoverOnShowAndLive() {
+            let previousPrivacy = AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+            defer { AppDefaults.store.set(previousPrivacy, for: Setting.screenSharingPrivacy) }
+
+            let delegate = AppDelegate()
+            let state = delegate.appState
+            let stack = PasteStack(items: [
+                PasteStack.Item(previewText: "secret clip", payloadKind: .text("secret clip")),
+                PasteStack.Item(previewText: "second clip", payloadKind: .text("second clip"))
+            ])
+
+            AppDefaults.store.set(true, for: Setting.screenSharingPrivacy)
+            state.isScreenBeingShared = true
+            delegate.stackHUDController.show(
+                stack: stack, pastesWithCommandV: true, isCovered: delegate.isContentCoveredNow
+            )
+            defer { delegate.stackHUDController.hide() }
+
+            #expect(delegate.stackHUDController.viewModel.isCovered)
+
+            state.isScreenBeingShared = false
+            #expect(!delegate.stackHUDController.viewModel.isCovered)
+
+            delegate.statusToggleContentHidden()
+            #expect(delegate.stackHUDController.viewModel.isCovered)
+
+            delegate.statusToggleContentHidden()
+            #expect(!delegate.stackHUDController.viewModel.isCovered)
+
+            state.isScreenBeingShared = true
+            #expect(delegate.stackHUDController.viewModel.isCovered)
+            AppDefaults.store.set(false, for: Setting.screenSharingPrivacy)
+            delegate.applyScreenShareSetting()
+            #expect(!delegate.stackHUDController.viewModel.isCovered)
+        }
     }
 }

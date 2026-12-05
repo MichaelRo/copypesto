@@ -127,21 +127,100 @@ struct HistoryStoreTests {
         #expect(store.items.map(\.displayPreviewText) == ["first"])
     }
 
-    @Test("while hidden a copy is followed without a fetch, so the next show has it ready")
+    @Test("while hidden copies are queued without updating items or revision, then applied on show without a fetch")
     func whenHidden_thenCopiesAreFollowedWithoutAFetch() async throws {
         try await ingest("first", at: 1000)
         let store = HistoryStore(container: container)
         store.setVisible(true)
         store.setVisible(false)
         let fetchesWhileShown = store.fetchCount
+        let revisionWhileHidden = store.revision
 
         try await ingest("second", at: 2000)
-        try await Task.sleep(for: .milliseconds(250))
+        try await store.waitForRefresh()
         #expect(store.fetchCount == fetchesWhileShown, "a hidden store fetched")
-        #expect(store.items.count == 2)
+        #expect(store.revision == revisionWhileHidden, "a hidden store published changes while hidden")
+        #expect(store.items.count == 1)
 
         store.setVisible(true)
         #expect(store.fetchCount == fetchesWhileShown, "showing it read the whole history again")
+        #expect(store.items.map(\.displayPreviewText) == ["second", "first"])
+    }
+
+    @Test("while hidden, more than 200 copies drop the queue and fall back to a single refresh on show")
+    func whenHiddenAndMoreThan200CopiesArrive_thenFallsBackToSingleRefreshOnShow() async throws {
+        try await ingest("seed", at: 500)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        store.setVisible(false)
+        let fetchesBefore = store.fetchCount
+        let revisionBefore = store.revision
+
+        for index in 1...205 {
+            try await ingest("clip-\(index)", at: Double(1000 + index))
+        }
+        try await store.waitForRefresh()
+        #expect(store.fetchCount == fetchesBefore)
+        #expect(store.revision == revisionBefore)
+
+        store.setVisible(true)
+        #expect(store.fetchCount == fetchesBefore + 1)
+        #expect(store.items.count == 206)
+    }
+
+    @Test("while hidden, a clip inserted then deleted coalesces without a fetch on show")
+    func whenHiddenAndClipInsertedThenDeleted_thenCoalescesWithoutFetch() async throws {
+        try await ingest("kept", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        store.setVisible(false)
+        let fetchesBefore = store.fetchCount
+
+        try await ingest("ephemeral", at: 2000)
+        try await store.waitForRefresh()
+        let ephemeralID = try container.mainContext.fetch(
+            FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        ).first?.id
+        let id = try #require(ephemeralID)
+        _ = try await service.deleteItems(ids: [id], reason: .user)
+        try await store.waitForRefresh()
+
+        store.setVisible(true)
+        #expect(store.fetchCount == fetchesBefore)
+        #expect(store.items.map(\.displayPreviewText) == ["kept"])
+    }
+
+    @Test("while hidden, a pinboard change refreshes pinboards on show")
+    func whenHiddenAndPinboardChanges_thenRefreshesPinboardsOnShow() async throws {
+        try await ingest("first", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        store.setVisible(false)
+        let initialCount = store.pinboards.count
+
+        container.mainContext.insert(Pinboard(name: "Work", symbolName: "folder", colorHex: "#2D7D46", sortOrder: 0))
+        try container.mainContext.save()
+        try await store.waitForRefresh()
+        #expect(store.pinboards.count == initialCount)
+
+        store.setVisible(true)
+        #expect(store.pinboards.map(\.name) == ["Work"])
+    }
+
+    @Test("trim while hidden clears any pending queue so the next show reloads cleanly")
+    func whenTrimmedWhileHidden_thenPendingQueueCleared() async throws {
+        try await ingest("first", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        store.setVisible(false)
+
+        try await ingest("second", at: 2000)
+        try await store.waitForRefresh()
+        store.trim()
+
+        let fetchesAfterTrim = store.fetchCount
+        store.setVisible(true)
+        #expect(store.fetchCount == fetchesAfterTrim + 1)
         #expect(store.items.map(\.displayPreviewText) == ["second", "first"])
     }
 

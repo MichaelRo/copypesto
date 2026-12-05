@@ -31,7 +31,9 @@ struct ClipInspectorPreview: View {
         _picture = State(initialValue: picture ?? cached?.image)
         _pictureIsAnimated = State(initialValue: picture == nil ? cached?.isAnimated ?? false : pictureIsAnimated)
         _fileThumbnail = State(initialValue: fileThumbnail)
-        _fileURLs = State(initialValue: item.type == .file ? FileClip.urls(from: ClipText.full(of: item)) : [])
+        _fileURLs = State(
+            initialValue: item.type == .file ? (ClipText.full(of: item).map(FileClip.urls(from:)) ?? []) : []
+        )
     }
 
     var body: some View {
@@ -167,7 +169,7 @@ struct ClipInspectorPreview: View {
 
     /// Read off the main thread: a file on a stalled volume must not freeze the window.
     private func loadFiles() async {
-        let text = ClipText.full(of: item)
+        guard let text = ClipText.full(of: item) else { return }
         let urls = FileClip.urls(from: text)
         missing = await FileClip.missing(inText: text)
         guard urls.count == 1, let url = urls.first, missing.isEmpty else { return }

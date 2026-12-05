@@ -51,7 +51,8 @@ extension MobileAppState {
         guard await secretReveal.authenticate(reason: String(localized: "Decode the hidden token")),
               !isHistoryLocked, isActivated, !secretReveal.isContentCovered,
               canUseBeforeExpiry(item) else { return nil }
-        let result: JWTDecodeResult = JWTDecoder.decode(item.blob?.decryptedText() ?? item.displayPreviewText)
+        let result: JWTDecodeResult = ClipText.full(of: item)
+            .flatMap(JWTDecoder.decode)
             .map(JWTDecodeResult.decoded)
             ?? .unreadable
         decodedJWT = result

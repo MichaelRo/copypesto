@@ -3,9 +3,10 @@ import Foundation
 
 public enum ClipText {
     /// The clip's whole text: its decrypted blob, or its preview when it has none (an old snippet).
-    public static func full(of item: ClipboardItem) -> String {
-        if let blob = item.blob, let text = blob.decryptedText() { return text }
-        return item.displayPreviewText
+    /// Returns `nil` when a blob is present but fails to decrypt, so callers never fall back to the 500-char preview.
+    public static func full(of item: ClipboardItem) -> String? {
+        guard let blob = item.blob else { return item.displayPreviewText }
+        return blob.decryptedText()
     }
 }
 
@@ -39,8 +40,14 @@ public enum ClipJoin {
             total += separator + item.byteSize
             kept.append(item)
         }
+        var parts: [String] = []
+        parts.reserveCapacity(kept.count)
+        for item in kept {
+            guard let text = ClipText.full(of: item) else { return nil }
+            parts.append(text)
+        }
         return Joined(
-            text: kept.map(ClipText.full(of:)).joined(separator: "\n\n"),
+            text: parts.joined(separator: "\n\n"),
             isProtected: kept.contains { $0.sensitivityRaw != nil || $0.analysisPending },
             leftOut: items.count - kept.count
         )

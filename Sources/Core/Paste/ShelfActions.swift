@@ -90,13 +90,14 @@ public enum QuickPasteLast {
 
 public extension PasteStack.Item {
     /// A stack item made from a clip without touching the pasteboard: the blob is decrypted now, so everything the
-    /// stack will paste is captured when it is made.
-    init(clip item: ClipboardItem) {
+    /// stack will paste is captured when it is made. Returns `nil` when a blob is present but fails to decrypt.
+    init?(clip item: ClipboardItem) {
         let display = item.displayPreviewText
         // The stack panel shows `previewText`; a secret shows its mask there as it does on its card (invariant 4).
         let shown = item.localizedMaskedPreview ?? display
         let isText = item.type == .text || item.type == .code
-        if let blob = item.blob, let plaintext = blob.decryptedData() {
+        if let blob = item.blob {
+            guard let plaintext = blob.decryptedData() else { return nil }
             let rich = blob.decryptedRichPayload()
             let textString = String(data: plaintext, encoding: .utf8) ?? display
             let payloadKind: PasteCoordinator.PayloadKind = if !isText {

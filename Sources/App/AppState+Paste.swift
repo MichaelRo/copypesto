@@ -98,6 +98,8 @@ extension AppState {
                 try? await service.ingest(capture)
                 if self.historyStore?.fetchCount == 0 {
                     self.historyStore?.refresh()
+                } else {
+                    self.historyStore?.catchUpIfNeeded()
                 }
             }
         }

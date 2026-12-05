@@ -66,6 +66,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var widgetKeeper: WidgetSnapshotKeeper?
     var widgetPresenceTimer: Timer?
 
+    override init() {
+        super.init()
+        appState.onContentCoverChanged = { [weak self] in
+            self?.refreshContentCoverSurfaces()
+        }
+    }
+
     func applicationWillFinishLaunching(_: Notification) {
         migrateLegacyIdentityIfNormalLaunch()
         ExceptionRecorder.installIfNormalLaunch()
@@ -467,6 +474,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         appState.resetShelfContextIfStale(restingCollectionID: workspacePinboardID(for: frontmost?.bundleIdentifier))
+        appState.historyStore?.catchUpIfNeeded()
+        appState.shelfCatchUpGeneration &+= 1
         ensureOverlayController().show()
         appState.isOverlayVisible = true
         appState.checkAndApplyBiometricLock()

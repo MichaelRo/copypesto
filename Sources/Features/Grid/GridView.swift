@@ -87,6 +87,10 @@ struct GridView: View {
     /// The key the cached result was computed for, so a switch that already filtered (⌘[ and ⌘]) is not filtered again
     /// when the key change reaches `onChange`.
     @State var appliedFilterKey: FilterKey?
+    /// Cached from `HistoryStore.pinboards` inside `applyFiltered` so `cardRow` does not read `pinboards` in `body`
+    /// while hidden.
+    @State var cachedCollections: [CollectionRef] = []
+    @State var cachedIsStaticCollectionSelected = false
 
     // MARK: - Filter inputs key
 
@@ -118,34 +122,15 @@ struct GridView: View {
         let storeRevision: Int
     }
 
+    var isHostVisible: Bool {
+        isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible
+    }
+
     var filterKey: FilterKey {
-        FilterKey(
-            itemCount: items.count,
-            newestItemID: items.first?.id,
-            newestTimestamp: items.first?.timestamp,
-            pinboardCount: pinboards.count,
-            nsfwEnabled: hidesSensitiveClips,
-            isSearchActive: appState.isSearchActive,
-            showHiddenNSFW: appState.showHiddenNSFW,
-            sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
-            remoteOnly: appState.isSearchActive && appState.searchRemoteOnly,
-            appChipFilter: appState.appChipFilter,
-            bundleID: appState.frontmostAppBundleID,
-            collectionID: appState.selectedCollectionID,
-            searchText: appState.searchText,
-            searchTypeFilter: appState.searchTypeFilter,
-            searchSourceFilter: appState.searchSourceFilter,
-            searchDateFilter: appState.searchDateFilter,
-            semanticCount: semanticSupplement.count,
-            editGeneration: filterEditGeneration,
-            collectionRules: pinboards.reduce(0) { $0 &+ ($1.smartPredicateData?.hashValue ?? 0) },
-            collectionLock: CollectionLock(
-                locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
-            ),
-            storeRevision: appState.isSearchActive
-                ? (appState.historyStore?.revision ?? 0)
-                : (appState.historyStore?.structuralRevision ?? 0)
-        )
+        guard isHostVisible else {
+            return appliedFilterKey ?? Self.emptyFilterKey
+        }
+        return liveFilterKey()
     }
 
     var cardDimensions: CGSize {
@@ -452,11 +437,18 @@ struct GridView: View {
             quickLookController.onClose = {
                 appState.onRestoreKeyFocus?()
             }
-            applyFiltered(computeFiltered(), isUpdate: false)
-            appliedFilterKey = filterKey
+            syncFilterIfNeeded(isUpdate: false)
+        }
+        .onChange(of: appState.shelfCatchUpGeneration) { _, _ in
+            guard !isPinnedHost else { return }
+            syncFilterIfNeeded(isUpdate: false)
+        }
+        .onChange(of: isHostVisible) { _, visible in
+            guard visible else { return }
+            syncFilterIfNeeded(isUpdate: false)
         }
         .onChange(of: filterKey) { _, key in
-            guard key != appliedFilterKey else { return }
+            guard isHostVisible, key != appliedFilterKey else { return }
             applyFiltered(computeFiltered(), isUpdate: true)
             appliedFilterKey = key
         }

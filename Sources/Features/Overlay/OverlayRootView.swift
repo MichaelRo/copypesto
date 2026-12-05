@@ -269,7 +269,8 @@ struct OverlayRootView: View {
                         SuggestionBanner(presentation: presentation)
                             .padding(.horizontal, 16)
                             .padding(.bottom, inset)
-                    } else if let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw),
+                    } else if appState.isOverlayVisible,
+                              let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw),
                               appState.importOffer.isEmpty,
                               !isCovered
                     {

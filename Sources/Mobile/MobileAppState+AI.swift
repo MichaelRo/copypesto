@@ -57,7 +57,15 @@ extension MobileAppState {
             }
             return
         }
-        let source = aiSource(for: item)
+        guard let source = aiSource(for: item) else {
+            finishAI(AIResult(
+                action: action,
+                sourcePreview: item.gridPreview,
+                result: String(localized: "That clip couldn\u{2019}t be read."),
+                isError: true
+            ))
+            return
+        }
         aiTask = Task { [weak self] in
             let result = await coordinator.run(
                 action: action,
@@ -70,11 +78,12 @@ extension MobileAppState {
 
     /// The whole text of an ordinary clip, so a long document is summarized and not its first 500 characters; a clip
     /// too big to decrypt on the main actor falls back to its preview, which the answer then says.
-    private func aiSource(for item: ClipboardItem) -> (text: String, totalCharacters: Int?) {
+    private func aiSource(for item: ClipboardItem) -> (text: String, totalCharacters: Int?)? {
         guard DetailPopoverContent.canRead(byteSize: item.byteSize) else {
             return (item.gridPreview, item.textLength > 0 ? item.textLength : nil)
         }
-        return (item.blob?.decryptedText() ?? item.displayPreviewText, nil)
+        guard let text = ClipText.full(of: item) else { return nil }
+        return (text, nil)
     }
 
     private static func describe(

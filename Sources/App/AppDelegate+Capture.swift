@@ -76,7 +76,19 @@ extension AppDelegate {
         reviewLiveSettings()
     }
 
+    var isContentCoveredNow: Bool {
+        appState.isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy))
+    }
+
+    func refreshContentCoverSurfaces() {
+        stackHUDController.setContentCovered(isContentCoveredNow)
+        if let keeper = widgetKeeper {
+            Task { await keeper.stateMayHaveChanged() }
+        }
+    }
+
     func applyScreenShareSetting() {
+        defer { refreshContentCoverSurfaces() }
         guard LaunchMode.current.usesSystemIntegrations else { return }
         let wanted = AppDefaults.store.value(for: Setting.screenSharingPrivacy)
         if wanted, !screenShareDetector.isRunning {

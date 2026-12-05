@@ -181,16 +181,23 @@ extension GridView {
     /// The whole text of an ordinary clip, so a long document is summarized and not its first 500 characters. A secret
     /// stays masked (the model never sees it), and a clip too big to decrypt on the main thread falls back to its
     /// preview, which the answer then says.
-    private func aiSource(for item: ClipboardItem) -> (text: String, totalCharacters: Int?) {
+    private func aiSource(for item: ClipboardItem) -> (text: String, totalCharacters: Int?)? {
         guard item.sensitivityRaw == nil, DetailPopoverContent.canRead(byteSize: item.byteSize) else {
             return (item.gridPreview, item.textLength)
         }
-        return (ClipText.full(of: item), nil)
+        guard let text = ClipText.full(of: item) else { return nil }
+        return (text, nil)
     }
 
     func runAIAction(_ action: AIAction, on item: ClipboardItem) {
         guard action == .describeImage else {
-            let source = aiSource(for: item)
+            guard let source = aiSource(for: item) else {
+                appState.aiResult = AIResult(
+                    action: action, sourcePreview: item.gridPreview, result: "That clip couldn\u{2019}t be read.",
+                    isError: true
+                )
+                return
+            }
             appState.runAIAction(
                 action, text: source.text, totalCharacters: source.totalCharacters,
                 isProtected: item.sensitivityRaw != nil, sourceItemID: item.id,
@@ -318,7 +325,12 @@ extension GridView {
 
     func selectItemWithTransform(_ item: ClipboardItem, transform: TextTransform) {
         guard !appState.isHistoryLockedNow() else { return }
-        guard let transformed = transformedText(of: item, by: transform) else { return }
+        guard let transformed = transformedText(of: item, by: transform) else {
+            if transform != .json, transform != .markdown {
+                appState.showUserMessage("Couldn\u{2019}t paste this clip. Its saved data will not open.")
+            }
+            return
+        }
         shelfActions.writeText(transformed, item.sensitivityRaw != nil)
         appState.notePastedInBackground(item, in: modelContext)
         appState.close(.paste(item, .text(transformed)))
@@ -326,7 +338,12 @@ extension GridView {
 
     func copyItemWithTransform(_ item: ClipboardItem, transform: TextTransform) {
         guard !appState.isHistoryLockedNow() else { return }
-        guard let transformed = transformedText(of: item, by: transform) else { return }
+        guard let transformed = transformedText(of: item, by: transform) else {
+            if transform != .json, transform != .markdown {
+                appState.showUserMessage("Couldn\u{2019}t copy this clip. Its saved data will not open.")
+            }
+            return
+        }
         shelfActions.writeText(transformed, item.sensitivityRaw != nil)
         appState.noteCopied(item, in: modelContext)
     }
@@ -338,7 +355,7 @@ extension GridView {
         case .json, .markdown:
             StructuredPaste.result(of: transform, for: item)
         default:
-            transform.apply(to: extractText(from: item), language: item.detectedLanguage)
+            extractText(from: item).map { transform.apply(to: $0, language: item.detectedLanguage) }
         }
     }
 
@@ -369,7 +386,7 @@ extension GridView {
         appState.noteCopied(item, in: modelContext)
     }
 
-    func extractText(from item: ClipboardItem) -> String {
+    func extractText(from item: ClipboardItem) -> String? {
         ClipText.full(of: item)
     }
 

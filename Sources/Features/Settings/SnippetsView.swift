@@ -234,13 +234,13 @@ struct SnippetsView: View {
     /// Seeds the editor with the clip's whole text, never its 500-character preview; a secret is never seeded.
     private func seedFromClip(_ seedID: UUID) {
         if let item = pastedOften.first(where: { $0.id == seedID }) ?? pinnedItems.first(where: { $0.id == seedID }) {
-            guard item.sensitivity == nil else { return }
-            editor = .new(text: ClipText.full(of: item), anchorID: item.id.uuidString)
+            guard item.sensitivity == nil, let text = ClipText.full(of: item) else { return }
+            editor = .new(text: text, anchorID: item.id.uuidString)
         } else if let item = try? modelContext
             .fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == seedID })).first
         {
-            guard item.sensitivity == nil else { return }
-            editor = .new(text: ClipText.full(of: item))
+            guard item.sensitivity == nil, let text = ClipText.full(of: item) else { return }
+            editor = .new(text: text)
         }
     }
 
@@ -342,8 +342,9 @@ struct SnippetsView: View {
     }
 
     private func edit(_ snippet: ClipboardItem) {
+        guard let text = ClipText.full(of: snippet) else { return }
         editor = SnippetEditorDraft(
-            clipID: snippet.id, title: snippet.customTitle ?? "", text: ClipText.full(of: snippet)
+            clipID: snippet.id, title: snippet.customTitle ?? "", text: text
         )
     }
 
@@ -427,7 +428,7 @@ private struct SnippetTitleLine: View {
             }
         }
         .task(id: "\(snippet.id)-\(snippet.textLength)") {
-            extraLines = TextLines.extra(in: ClipText.full(of: snippet))
+            extraLines = ClipText.full(of: snippet).map { TextLines.extra(in: $0) } ?? 0
         }
     }
 }

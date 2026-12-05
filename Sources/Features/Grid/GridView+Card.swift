@@ -185,7 +185,8 @@ extension GridView {
                 guard await appState.authenticateInShelf(reason: "Decode a token that is hidden on the shelf") else {
                     return nil
                 }
-                guard let decoding = JWTDecoder.decode(ClipText.full(of: item)) else { return .unreadable }
+                guard let text = ClipText.full(of: item),
+                      let decoding = JWTDecoder.decode(text) else { return .unreadable }
                 return .decoded(decoding)
             },
             decodePopoverKeys: { appState.decodePopoverKeys = $0 },

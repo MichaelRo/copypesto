@@ -96,7 +96,11 @@ extension GridView {
                 "Paste One by One takes \(CountText.clips(PasteStack.maxItems)) or 50 MB. The first ones are in it."
             )
         }
-        let stackItems = chosen.map { PasteStack.Item(clip: $0) }
+        let stackItems = chosen.compactMap { PasteStack.Item(clip: $0) }
+        guard stackItems.count == chosen.count else {
+            appState.showUserMessage("Couldn\u{2019}t paste this clip. Its saved data will not open.")
+            return
+        }
 
         guard stackItems.count > 1 else { return }
 

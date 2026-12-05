@@ -122,6 +122,16 @@ struct ShelfActionsTests {
 
     // MARK: Text, Paste All and Paste One by One
 
+    @Test("a clip whose blob fails to open returns nil for ClipText, ClipJoin, and PasteStack.Item")
+    func whenBlobFailsToOpen_thenPreviewIsNeverAFallback() throws {
+        let broken = try clip("preview should never leak", withBlob: false)
+        broken.blob = ClipboardBlob(encryptedData: Data([1, 2, 3]), nonceData: Data(count: 12), mimeType: "text/plain")
+
+        #expect(ClipText.full(of: broken) == nil)
+        #expect(try ClipJoin.join([clip("good"), broken]) == nil)
+        #expect(PasteStack.Item(clip: broken) == nil)
+    }
+
     @Test("a clip's text is its decrypted blob, or its preview when it has none")
     func whenReadingText_thenBlobThenPreview() throws {
         #expect(try ClipText.full(of: clip("the whole text")) == "the whole text")
@@ -175,7 +185,7 @@ struct ShelfActionsTests {
 
     @Test("a text clip becomes a stack item holding its plain bytes, protected when it is a secret")
     func whenStackingText_thenBytesAndKind() throws {
-        let item = try PasteStack.Item(clip: clip("stack me", secret: true))
+        let item = try #require(PasteStack.Item(clip: clip("stack me", secret: true)))
 
         #expect(item.pasteboardData == Data("stack me".utf8))
         #expect(item.pasteboardType == "public.utf8-plain-text")
@@ -185,10 +195,10 @@ struct ShelfActionsTests {
 
     @Test("a picture becomes a non-text stack item, and a clip with no blob falls back to its preview")
     func whenStackingOtherKinds_thenKindFollowsTheType() throws {
-        let picture = try PasteStack.Item(clip: clip("not really pixels", type: .image))
+        let picture = try #require(PasteStack.Item(clip: clip("not really pixels", type: .image)))
         #expect({ if case .nonText = picture.payloadKind { true } else { false } }())
 
-        let bare = try PasteStack.Item(clip: clip("snippet", withBlob: false))
+        let bare = try #require(PasteStack.Item(clip: clip("snippet", withBlob: false)))
         #expect(bare.pasteboardData == nil)
         if case let .text(text) = bare.payloadKind { #expect(text == "snippet") } else { Issue.record("not text") }
     }

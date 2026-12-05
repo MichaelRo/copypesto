@@ -57,13 +57,13 @@ struct StackSplitTests {
     }
 
     @Test("a stacked secret clip shows its mask in the stack panel, never its text")
-    func whenSecretClipStacked_thenPreviewIsMasked() {
+    func whenSecretClipStacked_thenPreviewIsMasked() throws {
         let item = ClipboardItem(
             type: .text, previewText: "sk-live-abc123", contentHash: UUID().uuidString, byteSize: 14,
             deviceID: "test", sequenceNumber: 1
         )
         item.sensitivityRaw = SensitivityCategory.apiKey.rawValue
-        let stacked = PasteStack.Item(clip: item)
+        let stacked = try #require(PasteStack.Item(clip: item))
         #expect(stacked.isProtected)
         #expect(!stacked.previewText.contains("sk-live"))
         #expect(stacked.previewText == item.localizedMaskedPreview)
@@ -119,7 +119,7 @@ struct StackSplitTests {
             deviceID: "test", sequenceNumber: 1
         )
         bare.sensitivityRaw = SensitivityCategory.apiKey.rawValue
-        #expect(PasteStack.Item(clip: bare).textToWrite == "sk-live-abc123")
+        #expect(PasteStack.Item(clip: bare)?.textToWrite == "sk-live-abc123")
         let picture = PasteStack.Item(previewText: "Image", payloadKind: .nonText)
         #expect(picture.textToWrite == "Image")
     }

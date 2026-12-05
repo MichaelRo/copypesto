@@ -77,6 +77,7 @@ extension AppDelegate {
     }
 
     func applyScreenShareSetting() {
+        defer { refreshContentCoverSurfaces() }
         guard LaunchMode.current.usesSystemIntegrations else { return }
         let wanted = AppDefaults.store.value(for: Setting.screenSharingPrivacy)
         if wanted, !screenShareDetector.isRunning {

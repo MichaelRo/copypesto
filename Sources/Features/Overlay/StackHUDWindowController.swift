@@ -18,6 +18,7 @@ final class StackHUDViewModel {
     /// The key pressed after each clip (ADR 0087); offered only when the person's own ⌘V pastes, which is when Pesto
     /// may post keys.
     var advanceKey: StackAdvanceKey = .none
+    var isCovered = false
     var onCancel: (() -> Void)?
     var onChooseAdvanceKey: ((StackAdvanceKey) -> Void)?
 
@@ -39,6 +40,10 @@ struct StackHUDView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
     @State var model: StackHUDViewModel
+
+    private var hidesPreview: Bool {
+        model.isCovered && model.progress != "Done"
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -63,11 +68,23 @@ struct StackHUDView: View {
                     }
                 }
 
-                Text(model.preview)
+                if hidesPreview {
+                    HStack(spacing: 4) {
+                        Image(systemName: "eye.slash")
+                            .accessibilityHidden(true)
+                        Text("Contents hidden")
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
                     .scaledFont(size: 11, maxScale: 1.3)
                     .pestoQuiet()
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                } else {
+                    Text(model.preview)
+                        .scaledFont(size: 11, maxScale: 1.3)
+                        .pestoQuiet()
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
 
             if model.progress != "Done" {
@@ -142,7 +159,7 @@ extension StackAdvanceKey {
 @MainActor
 final class StackHUDWindowController {
     private var panel: NSPanel?
-    private let viewModel = StackHUDViewModel()
+    let viewModel = StackHUDViewModel()
     private var dismissTask: Task<Void, Never>?
 
     /// Called when the person presses Cancel on the HUD.
@@ -151,7 +168,8 @@ final class StackHUDWindowController {
         set { viewModel.onCancel = newValue }
     }
 
-    func show(stack: PasteStack, pastesWithCommandV: Bool = false) {
+    func show(stack: PasteStack, pastesWithCommandV: Bool = false, isCovered: Bool = false) {
+        viewModel.isCovered = isCovered
         viewModel.pastesWithCommandV = pastesWithCommandV
         viewModel.advanceKey = StackAdvanceKey(rawValue: AppDefaults.store.value(for: Setting.stackAdvanceKey)) ?? .none
         viewModel.onChooseAdvanceKey = { AppDefaults.store.set($0.rawValue, for: Setting.stackAdvanceKey) }
@@ -166,6 +184,10 @@ final class StackHUDWindowController {
             createPanel()
             slideIn()
         }
+    }
+
+    func setContentCovered(_ covered: Bool) {
+        viewModel.isCovered = covered
     }
 
     func update(stack: PasteStack) {

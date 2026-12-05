@@ -12,6 +12,7 @@ import XCTest
 final class StackHUDSnapshotTests: XCTestCase {
     private func snapshot(
         progress: String, preview: String, dark: Bool, advanceKey: StackAdvanceKey = .none,
+        isCovered: Bool = false,
         file: StaticString = #filePath, testName: String = #function, line: UInt = #line
     ) {
         let model = StackHUDViewModel()
@@ -19,6 +20,7 @@ final class StackHUDSnapshotTests: XCTestCase {
         model.preview = preview
         model.hint = "⌘V"
         model.advanceKey = advanceKey
+        model.isCovered = isCovered
         let root = StackHUDView(model: model)
             .padding(24)
             .background(dark ? Color(white: 0.13) : Color(red: 0.92, green: 0.85, blue: 0.71))
@@ -48,5 +50,19 @@ final class StackHUDSnapshotTests: XCTestCase {
 
     func test_allPasted_dark() {
         snapshot(progress: "Done", preview: "All 3 clips pasted", dark: true)
+    }
+
+    func test_whenCoveredDuringPasting_light() {
+        snapshot(progress: "2/3", preview: "sk-live-secret-should-not-show", dark: false, isCovered: true)
+    }
+
+    func test_whenCoveredDuringPasting_dark() {
+        snapshot(
+            progress: "2/3", preview: "sk-live-secret-should-not-show", dark: true, advanceKey: .tab, isCovered: true
+        )
+    }
+
+    func test_whenCoveredAndAllPasted_dark() {
+        snapshot(progress: "Done", preview: "All 3 clips pasted", dark: true, isCovered: true)
     }
 }

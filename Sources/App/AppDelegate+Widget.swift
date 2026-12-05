@@ -34,7 +34,6 @@ extension AppDelegate {
             appIcon: { SourceIconCache.shared.pngData(forBundleID: $0) }
         ))
         widgetKeeper = keeper
-        appState.onContentCoverChanged = { [weak keeper] in Task { await keeper?.stateMayHaveChanged() } }
         appState.collectionLockChanged = { [weak keeper] in Task { await keeper?.write() } }
         let interval = Self.widgetPresenceInterval
         widgetPresenceTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak keeper] _ in

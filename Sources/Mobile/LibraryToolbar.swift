@@ -9,6 +9,7 @@ struct LibraryToolbar: ToolbarContent {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.appTheme) private var theme: String
     @AppStorage(Setting.appThemeDark) private var darkTheme: String
@@ -183,6 +184,7 @@ struct LibraryToolbar: ToolbarContent {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
+                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
                 .truncationMode(.tail)
                 .frame(
                     width: LibraryTitleRoom.width(

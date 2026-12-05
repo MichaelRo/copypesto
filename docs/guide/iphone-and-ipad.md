@@ -23,6 +23,7 @@ keyboard shortcuts work as you expect.
   **Clear History**. Drag a card onto a collection chip to file it, or onto **+** to start a new collection. On iPhone,
   touch and hold a collection chip and choose **Hide Collection** to take it off this device's chip bar.
   *Hidden Collections* in Settings brings it back.
+  Touch and hold a collection chip to see its full name. At accessibility text sizes, choose **Show Full Name**.
 - **Tap a card** to copy it. Pesto copies a secret for this device only and takes it off the clipboard after two
   minutes.
 

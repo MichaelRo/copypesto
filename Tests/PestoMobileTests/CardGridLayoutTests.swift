@@ -41,6 +41,17 @@ struct CardGridLayoutTests {
         #expect(abs(CardGridLayout.cardHeight(forWidth: 200) - 180) < 0.001)
     }
 
+    @Test("a narrow accessibility card leaves room for three preview lines, a title, and the footer")
+    func whenACompactLibraryUsesAccessibilityText_thenCardsUseLessVerticalSpace() throws {
+        let width: CGFloat = 343
+        let height = try #require(CardMetrics.compactLibraryHeight(width: width, typeSize: .accessibility3))
+        let metrics = CardMetrics(width: width, height: height, typeSize: .accessibility3)
+        #expect(height < CardGridLayout.cardHeight(forWidth: width))
+        #expect(metrics.lines(.callout, hasTitle: true) >= 3)
+        #expect(CardMetrics.compactLibraryHeight(width: width, typeSize: .large) == nil)
+        #expect(CardMetrics.compactLibraryHeight(width: 600, typeSize: .accessibility3) == nil)
+    }
+
     @Test("a card shows as many whole lines as fit, and at least one")
     func whenTextIsLaidOut_thenOnlyWholeLinesShow() {
         #expect(CardGridLayout.lineLimit(height: 100, lineHeight: 20) == 5)

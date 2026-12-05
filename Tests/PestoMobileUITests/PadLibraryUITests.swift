@@ -11,6 +11,22 @@ final class PadLibraryUITests: MobileUITestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pass")
     }
 
+    func test_onIPad_whenACollectionNameIsLong_thenTheSidebarLabelWraps() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launch(environment: ["PESTO_UITEST_LONG_COLLECTION": "1"])
+        waitForSeededClips(in: app, atLeast: 1)
+        let sidebar = element(MobileAccessibilityID.sidebar, in: app)
+        XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
+        let fullName = "Quarterly planning and travel arrangements for the whole team"
+        let collection = sidebar.staticTexts[fullName]
+        let all = sidebar.staticTexts["All Clips"]
+        XCTAssertTrue(collection.waitForExistence(timeout: timeout))
+        XCTAssertTrue(all.exists)
+        XCTAssertGreaterThan(collection.frame.height, all.frame.height * 1.5)
+        capture("ipad-long-collection-name")
+    }
+
     /// XCUITest sends a key only to an element with text focus, and a card never has it, so ⌘F from the grid is a hand
     /// check; from the search field, ⌘N and ⌘S reach the app's commands.
     func test_onIPad_withTheKeyboardCommandNWritesANoteThatCommandSSaves() {

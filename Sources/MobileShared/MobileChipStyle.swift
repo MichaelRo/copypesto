@@ -4,6 +4,8 @@ import SwiftUI
 /// Pesto's chip on the ground, as the Mac's `PestoChip` draws it: a light wash of the accent (or the collection's
 /// color), stronger and outlined when chosen, with a check mark so the choice does not rest on color alone.
 struct MobileChipStyle: ButtonStyle {
+    static let horizontalInset: CGFloat = 12
+
     let isActive: Bool
     let tint: Color?
     var isDimmed = false
@@ -25,7 +27,7 @@ struct MobileChipStyle: ButtonStyle {
         let fill = isActive ? 0.25 : configuration.isPressed ? 0.18 : 0.10
         let label = configuration.label
             .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Self.horizontalInset)
             .frame(minHeight: chipHeight)
         return Group {
             if #available(iOS 26, *), usesGlass, !reduceTransparency {

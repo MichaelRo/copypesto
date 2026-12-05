@@ -8,12 +8,23 @@ struct LibraryChipRow: View {
 
     @Environment(LibraryModel.self) private var library
     @Environment(MobileAppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoAccent) private var accent
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @AppStorage(Setting.hiddenMobileCollections) private var hiddenStored: String
     @AppStorage(Setting.lockedCollections) private var lockedStored: String
     @State private var showsCustomDateRange = false
+    @State private var collectionForNamePreview: Pinboard?
     @State private var draggingCollectionID: UUID?
+    @State private var viewportWidth: CGFloat = 360
+    @State private var newCollectionWidth = TouchTarget.minimum
+
+    private var collectionLabelWidth: CGFloat {
+        let railInsets = 2 * CardGridLayout.margin
+        let buttonInsets = 2 * MobileChipStyle.horizontalInset
+        let trailingControl = library.isSearching ? 0 : newCollectionWidth + LibraryChip.spacing
+        return max(TouchTarget.minimum, viewportWidth - railInsets - buttonInsets - trailingControl)
+    }
 
     private var visibleCollections: [Pinboard] {
         let hidden = HiddenCollections.ids(from: hiddenStored)
@@ -40,8 +51,27 @@ struct LibraryChipRow: View {
                 chipScrollRow(rowChips, apps: apps)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(MobileAccessibilityID.chipRow)
+        .sheet(item: $collectionForNamePreview) { board in
+            NavigationStack {
+                ScrollView {
+                    Text(board.name)
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                        .accessibilityIdentifier(MobileAccessibilityID.collectionNamePreview)
+                }
+                .navigationTitle("Collection Name")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { collectionForNamePreview = nil }
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showsCustomDateRange) {
             CustomDateRangeSheet(
                 initial: library.filter.effectiveDateFilter,
@@ -89,25 +119,14 @@ struct LibraryChipRow: View {
             chipButton(chip, label: LibraryScope.pinned.title, symbol: "pin")
         case let .collection(id):
             if let board = collections.first(where: { $0.id == id }) {
-                let isLocked = LockedCollections.ids(from: lockedStored).contains(id)
-                chipButton(
-                    chip, label: board.name, symbol: isLocked ? "lock.fill" : board.symbolName,
-                    tint: Color(hex: board.colorHex)
-                )
-                .accessibilityValue(isLocked ? String(localized: "Locked") : "")
-                .onDrag {
-                    draggingCollectionID = id
-                    return ClipDrag.collectionProvider(for: id)
-                }
-                .contextMenu {
-                    CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
-                }
+                collectionChip(chip, board: board)
             }
         case .newCollection:
             Button("New Collection", systemImage: "plus") { library.beginNewCollection(with: []) }
                 .accessibilityIdentifier(MobileAccessibilityID.newCollectionChip)
                 .labelStyle(.iconOnly)
                 .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newCollectionWidth = $0 }
                 .contextMenu {
                     Button("New Collection", systemImage: "plus") { library.isNamingCollection = true }
                     Button("Import Collection\u{2026}", systemImage: "square.and.arrow.down") {
@@ -115,9 +134,44 @@ struct LibraryChipRow: View {
                     }
                 }
         case .scopeDivider, .filterDivider:
-            Divider().frame(height: 20)
+            Rectangle().fill(.separator)
+                .frame(width: 1, height: 20)
+                .accessibilityHidden(true)
         default:
             EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func collectionChip(_ chip: LibraryChip, board: Pinboard) -> some View {
+        let isLocked = LockedCollections.ids(from: lockedStored).contains(board.id)
+        let button = chipButton(
+            chip, label: board.name, symbol: isLocked ? "lock.fill" : board.symbolName,
+            tint: Color(hex: board.colorHex), labelWidth: collectionLabelWidth
+        )
+        .accessibilityValue(isLocked ? String(localized: "Locked") : "")
+        .onDrag {
+            draggingCollectionID = board.id
+            return ClipDrag.collectionProvider(for: board.id)
+        }
+        let menu = CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
+        if typeSize.isAccessibilitySize {
+            button.contextMenu {
+                Button("Show Full Name", systemImage: "text.alignleft") { collectionForNamePreview = board }
+                menu
+            }
+        } else {
+            button.contextMenu {
+                menu
+            } preview: {
+                Text(board.name)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(20)
+                    .frame(maxWidth: min(viewportWidth - 2 * CardGridLayout.margin, 360))
+                    .accessibilityIdentifier(MobileAccessibilityID.collectionNamePreview)
+            }
         }
     }
 
@@ -295,6 +349,7 @@ struct LibraryChipRow: View {
                     }
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
+                .fixedSize(horizontal: true, vertical: false)
             }
             .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
             .accessibilityLabel(active ? Text(menu.changes) : Text(value))
@@ -302,7 +357,10 @@ struct LibraryChipRow: View {
         }
     }
 
-    private func chipButton(_ chip: LibraryChip, label: String, symbol: String, tint: Color? = nil) -> some View {
+    private func chipButton(
+        _ chip: LibraryChip, label: String, symbol: String, tint: Color? = nil, labelWidth: CGFloat? = nil
+    )
+    -> some View {
         let active = library.filter.isSelected(chip)
         return Button {
             library.cancelAsk()
@@ -313,8 +371,11 @@ struct LibraryChipRow: View {
                     Image(systemName: "checkmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
                 }
                 CollectionIcon(symbol: symbol).accessibilityHidden(true)
-                Text(label).lineLimit(1)
+                Text(label)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: labelWidth == nil, vertical: true)
             }
+            .frame(maxWidth: labelWidth)
         }
         .buttonStyle(MobileChipStyle(isActive: active, tint: tint, usesGlass: true))
         .accessibilityLabel(label)

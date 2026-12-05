@@ -9,6 +9,7 @@ struct ClipCardFace: View {
     let face: CardFace
     let media: CardMediaState
     let width: CGFloat
+    var height: CGFloat?
     let revision: ClipCard.Revision
     var playsAnimation = false
     var inCollection = false
@@ -37,7 +38,7 @@ struct ClipCardFace: View {
     }
 
     var body: some View {
-        let metrics = CardMetrics(width: width, typeSize: typeSize)
+        let metrics = CardMetrics(width: width, height: height, typeSize: typeSize)
         let page = titles.pageTitle
         let title = titles.kicker
         let showsTitleInBody = title != nil

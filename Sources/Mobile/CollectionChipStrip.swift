@@ -129,7 +129,7 @@ struct CollectionChipStrip<Chip: View>: View {
     @ViewBuilder
     private var chipRow: some View {
         if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: 8) { chipStack }
+            GlassEffectContainer(spacing: LibraryChip.spacing) { chipStack }
         } else {
             chipStack
         }
@@ -137,7 +137,7 @@ struct CollectionChipStrip<Chip: View>: View {
 
     private var chipStack: some View {
         let space = viewport
-        return HStack(spacing: 8) {
+        return HStack(spacing: LibraryChip.spacing) {
             ForEach(chips, id: \.self) { chip in
                 chipView(chip)
                     .overlay { dropOverlay(for: chip) }

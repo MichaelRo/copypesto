@@ -144,6 +144,7 @@ final class KeyboardViewController: UIInputViewController {
         noticeTask?.cancel()
         model.captureNotice = nil
         appearance.reset()
+        view.overrideUserInterfaceStyle = .unspecified
         model.appearanceIsDark = nil
     }
 

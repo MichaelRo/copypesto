@@ -7,6 +7,7 @@ public enum SyncRecordCoalescer {
     private struct ItemState {
         var record: SyncRecord
         var earliestCopy: Date?
+        var carriedSensitivity: String?
     }
 
     public static func coalesce(_ records: [SyncRecord]) -> [SyncRecord] {
@@ -39,7 +40,8 @@ public enum SyncRecordCoalescer {
             }
             let copyTime = meta.curation.copiedAt ?? meta.timestamp
             let earliest = items[meta.id]?.earliestCopy.map { min($0, copyTime) } ?? copyTime
-            items[meta.id] = ItemState(record: record, earliestCopy: earliest)
+            let sensitivity = meta.curation.sensitivity ?? items[meta.id]?.carriedSensitivity
+            items[meta.id] = ItemState(record: record, earliestCopy: earliest, carriedSensitivity: sensitivity)
         case .collection:
             guard let col = try? record.decodeMetadata(SyncCollectionRecord.self) else {
                 return passthrough.append(record)
@@ -50,7 +52,7 @@ public enum SyncRecordCoalescer {
                 return passthrough.append(record)
             }
             if tomb.kind == .item {
-                items[tomb.id] = ItemState(record: record, earliestCopy: nil)
+                items[tomb.id] = ItemState(record: record, earliestCopy: nil, carriedSensitivity: nil)
             } else {
                 collections[tomb.id] = record
             }
@@ -62,14 +64,21 @@ public enum SyncRecordCoalescer {
     private static func finalizedItemRecord(_ state: ItemState) -> SyncRecord {
         var finalRecord = state.record
         guard finalRecord.kind == .item,
-              let earliest = state.earliestCopy,
               var meta = try? finalRecord.decodeMetadata(SyncItemRecord.self) else { return finalRecord }
-        let currentCopy = meta.curation.copiedAt ?? meta.timestamp
-        if earliest < currentCopy {
-            meta.curation.copiedAt = earliest
-            if let encoded = try? SyncRecord.encode(meta) {
-                finalRecord.metadata = encoded
+        var changed = false
+        if let earliest = state.earliestCopy {
+            let currentCopy = meta.curation.copiedAt ?? meta.timestamp
+            if earliest < currentCopy {
+                meta.curation.copiedAt = earliest
+                changed = true
             }
+        }
+        if meta.curation.sensitivity == nil, let carried = state.carriedSensitivity {
+            meta.curation.sensitivity = carried
+            changed = true
+        }
+        if changed, let encoded = try? SyncRecord.encode(meta) {
+            finalRecord.metadata = encoded
         }
         return finalRecord
     }

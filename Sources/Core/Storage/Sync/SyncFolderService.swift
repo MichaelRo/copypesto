@@ -439,6 +439,7 @@ private extension SyncFolderService {
             let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
             applied += summary.added + summary.updated + summary.removed
             if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
+            guard !stopped else { return }
             water = pendingWater
             saveWater()
             batchRecords.removeAll(keepingCapacity: true)
@@ -480,9 +481,7 @@ private extension SyncFolderService {
                 batchBlobBytes += data.count
             }
             batchHasManifests = true
-            if batchRecords.count >= 500 || batchBlobBytes >= 32 * 1024 * 1024 {
-                try await flushBatch()
-            }
+            if batchRecords.count >= 500 || batchBlobBytes >= 32 * 1024 * 1024 { try await flushBatch() }
         }
         try await flushBatch()
         return (applied, false)

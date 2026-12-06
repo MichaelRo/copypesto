@@ -43,6 +43,7 @@ public final class HistoryStore {
     @ObservationIgnored private var isStale = true
     @ObservationIgnored private var isVisible = false
     @ObservationIgnored private var syncBatchDepth = 0
+    @ObservationIgnored private var pendingBatchCatchUp = false
     @ObservationIgnored private var syncBatchObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
     /// Saves of this history posted but not yet handled on the main actor (`waitForRefresh`).
@@ -76,6 +77,7 @@ public final class HistoryStore {
             { [weak self] change in
                 savesInFlight.add(-1)
                 self?.historyWasSaved(change)
+                self?.flushPendingBatchIfDrained()
             }
         )
         let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
@@ -95,8 +97,12 @@ public final class HistoryStore {
             MainActor.assumeIsolated {
                 guard let self, self.syncBatchDepth > 0 else { return }
                 self.syncBatchDepth -= 1
-                if self.syncBatchDepth == 0, self.isVisible {
-                    self.catchUpIfNeeded()
+                if self.syncBatchDepth == 0 {
+                    if self.savesInFlight.isPending {
+                        self.pendingBatchCatchUp = true
+                    } else if self.isVisible {
+                        self.catchUpIfNeeded()
+                    }
                 }
             }
         }
@@ -164,6 +170,7 @@ public final class HistoryStore {
         items = []
         itemsByID = [:]
         clearPendingQueue()
+        pendingBatchCatchUp = false
         isStale = true
     }
 
@@ -254,8 +261,16 @@ public final class HistoryStore {
         pendingTouchesPinboard = false
     }
 
+    private func flushPendingBatchIfDrained() {
+        guard pendingBatchCatchUp, syncBatchDepth == 0, !savesInFlight.isPending else { return }
+        pendingBatchCatchUp = false
+        if isVisible {
+            catchUpIfNeeded()
+        }
+    }
+
     private func historyWasSaved(_ change: HistorySaveChange?) {
-        guard isVisible, syncBatchDepth == 0 else {
+        guard isVisible, syncBatchDepth == 0, !pendingBatchCatchUp else {
             queueWhileHidden(change)
             return
         }

@@ -174,7 +174,7 @@ struct GridView: View {
             hasStorage: appState.historyContainer != nil,
             visibleCount: displayedItems.count,
             isSearching: !appState.searchText.trimmingCharacters(in: .whitespaces).isEmpty,
-            inCollection: appState.selectedCollectionID != nil,
+            inCollection: appState.selectedCollectionID != nil || appState.showPinnedOnly,
             selectedAppName: selectedAppFilterName,
             isPaused: appState.isCapturingPaused,
             captureBlocked: PasteboardCaptureAccess.current() == .blocked,
@@ -394,6 +394,11 @@ struct GridView: View {
             displayLimit = 1000
             previousCollectionID = new
             collectionSwitched(from: old, to: new)
+        }
+        .onChange(of: appState.showPinnedOnly) { _, _ in
+            displayLimit = 1000
+            focusedIndex = 0
+            scrollToStart()
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in
             guard isPinnedHost else { return }

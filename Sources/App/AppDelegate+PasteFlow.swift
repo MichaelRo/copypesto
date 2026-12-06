@@ -277,6 +277,7 @@ extension AppDelegate {
 
     func updateWorkspacePinboard(for bundleID: String?) {
         guard appState.historyContainer != nil else { return }
+        appState.showPinnedOnly = false
         appState.selectedCollectionID = workspacePinboardID(for: bundleID)
     }
 

@@ -59,7 +59,9 @@ struct AnimatedImageView: NSViewRepresentable {
         if aspectFit {
             return Self.sizeThatFits(imageSize: image.size, proposal: proposal)
         }
-        return proposal.replacingUnspecifiedDimensions(by: image.size)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? image.size.width
+        let height = proposal.height.flatMap { $0.isFinite ? $0 : nil } ?? image.size.height
+        return CGSize(width: width, height: height)
     }
 }
 
@@ -68,6 +70,10 @@ final class SynchronizedGIFImageView: NSImageView {
     private(set) var shouldAnimate = false
     private var usesAspectFill = false
     var lastRenderedFrameIndex: Int?
+
+    override var wantsUpdateLayer: Bool {
+        false
+    }
 
     func configure(image: NSImage, animates: Bool, scaling: NSImageScaling, aspectFit: Bool = false) {
         let changedImage = self.image !== image

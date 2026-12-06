@@ -334,6 +334,7 @@ struct SyncMergeTests {
             typeIdentifier: "public.utf8-plain-text",
             payload: Data("shared screenshot".utf8),
             payloadString: "shared screenshot",
+            frontmostBundleID: "com.apple.Notes",
             timestamp: originalTime,
             contentHash: Data(SHA256.hash(data: Data("shared screenshot".utf8))).hexString,
             isRemote: false
@@ -368,5 +369,7 @@ struct SyncMergeTests {
         let folded = try #require(try world.clip("shared screenshot", on: b))
         #expect(folded.isRemote == false)
         #expect(folded.timestamp == originalTime)
+        #expect(folded.sourceBundleID == "com.apple.Notes")
+        #expect(folded.sourceAppName != PasteboardCapture.remoteSourceName)
     }
 }

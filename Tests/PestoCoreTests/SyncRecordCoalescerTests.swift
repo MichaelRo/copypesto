@@ -122,4 +122,26 @@ struct SyncRecordCoalescerTests {
         let col = try coalesced[2].decodeMetadata(SyncCollectionRecord.self)
         #expect(col.name == "New")
     }
+
+    @Test("coalescing preserves carried sensitivity when a later record omits it")
+    func whenEarlierRecordHasSensitivityAndLaterOmitsIt_thenSensitivityIsPreserved() throws {
+        let id = UUID()
+        var firstMeta = SyncItemRecord(
+            id: id, plainHash: "h", mimeType: "public.utf8-plain-text",
+            timestamp: Date(timeIntervalSince1970: 100)
+        )
+        firstMeta.curation.sensitivity = SensitivityCategory.markedSecret.rawValue
+        let r1 = try SyncRecord(
+            kind: .item, sequence: 0,
+            stamp: SyncStamp(wallMillis: 1000, counter: 0, deviceID: "mac-a"),
+            metadata: SyncRecord.encode(firstMeta), payload: Data("secret".utf8)
+        )
+        let r2 = try itemRecord(id: id, wallMillis: 2000, timestamp: 100, mark: .blue)
+
+        let coalesced = SyncRecordCoalescer.coalesce([r1, r2])
+        #expect(coalesced.count == 1)
+        let decoded = try coalesced[0].decodeMetadata(SyncItemRecord.self)
+        #expect(decoded.curation.sensitivity == SensitivityCategory.markedSecret.rawValue)
+        #expect(decoded.curation.mark == .blue)
+    }
 }

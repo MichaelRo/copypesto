@@ -280,12 +280,7 @@ extension StorageService {
         // The earliest first copy wins whatever order records arrive in, so it is taken even from a record whose
         // edits lose to this Mac's.
         same.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-        // If this device only held a stale Universal Clipboard copy stamped at app-open time, restore the original
-        // non-remote copy time from the authoritative synced record so newer clips stay ahead of it.
-        if same.isRemote, !meta.isRemote, meta.timestamp < same.timestamp {
-            same.timestamp = meta.timestamp
-            same.isRemote = false
-        }
+        reconcileStaleRemoteCapture(same, with: meta)
         guard stampR > stamp(same.changeClock) else {
             if modelContext.hasChanges { try saveOrRollback() }
             summary.ignored += 1
@@ -308,10 +303,7 @@ extension StorageService {
         let wasFolded = lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
         recordFoldedSyncID(meta.id, on: lookalike)
         lookalike.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-        if lookalike.isRemote, !meta.isRemote, meta.timestamp < lookalike.timestamp {
-            lookalike.timestamp = meta.timestamp
-            lookalike.isRemote = false
-        }
+        reconcileStaleRemoteCapture(lookalike, with: meta)
         var replacedStill = false
         if stampR > stamp(lookalike.changeClock) {
             if wasFolded, meta.mimeType == "com.compuserve.gif" {
@@ -324,6 +316,21 @@ extension StorageService {
         if replacedStill { ThumbnailService.invalidate(id: lookalike.id) }
         summary.folded += 1
         return true
+    }
+
+    /// If this device only held a stale Universal Clipboard copy stamped at app-open time, restore the original
+    /// non-remote copy time and source metadata from the authoritative synced record.
+    private func reconcileStaleRemoteCapture(_ item: ClipboardItem, with meta: SyncItemRecord) {
+        guard item.isRemote, !meta.isRemote, meta.timestamp < item.timestamp else { return }
+        item.timestamp = meta.timestamp
+        item.isRemote = false
+        item.sourceBundleID = meta.sourceBundleID
+        if let arrived = meta.sourceAppName, !arrived.isEmpty {
+            item.sourceAppName = arrived
+        } else {
+            item.sourceAppName = nil
+        }
+        item.sourceDominantColorHex = Self.adoptedSourceColor(current: nil, arrived: meta.sourceColorHex)
     }
 
     private func updateEditedItem(

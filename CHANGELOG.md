@@ -6,11 +6,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## [Unreleased]
-### Fixed
-- **Finder shows the new icon after an update.** The first launch of each version asks macOS to read the app's bundle again, so Finder no longer keeps the previous icon.
+
+## [1.10.0] - 2026-12-06
+### Added
+- **Clip color marks and picture signals**: mark any clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from the card menu or selection bar, choose Tab, Tint, or Both under Mark style, and see fitted pictures and transparent logos cleanly on the card ground. ([ADR 0088](decisions/0088-a-picture-says-what-it-is.md), [ADR 0089](decisions/0089-a-clip-can-carry-a-color-mark.md), [ADR 0095](decisions/0095-ten-mark-colors-and-an-optional-tint.md), [ADR 0103](decisions/0103-the-mark-dot-steps-aside-where-tab-and-tint-show.md))
+- **Learned sensitivity rules**: use Treat as Secret, Not a Secret, and Always Cover Clips from an App to teach Pesto per device without sending rules anywhere. ([ADR 0090](decisions/0090-learned-sensitivity-rules.md), [ADR 0093](decisions/0093-your-own-sensitivity-rules.md))
+- **Paste Lines or Cells One by One and Then: Tab or Return**: split a text clip's lines or spreadsheet cells into a stack and advance between fields automatically. ([ADR 0087](decisions/0087-split-to-stack-and-advance-key.md))
+- **Clean AI Formatting and Fix Broken Lines**: two new text transforms in Paste As and Copy As, plus `UIColor`, CSS variable, and Tailwind outputs for color clips.
+- **Pinned chip in the Mac shelf**: when you have uncollected pinned clips, a Pinned chip appears next to All in the chip bar.
+- **iOS 18.0 support, animated GIFs in the keyboard, and timed mobile expiry**: lowered iPhone and iPad minimum OS to 18.0, added animated GIF caching and pasting in the Pesto keyboard, added timed clip expiry (1 hour, 24 hours, or 1 week) on iPhone and iPad, and added the one-time iPhone app QR announcement on Mac. ([ADR 0104](decisions/0104-the-keyboard-saves-copies-made-while-it-is-open.md), [ADR 0106](decisions/0106-the-iphone-app-is-announced-once-on-the-mac.md), [ADR 0107](decisions/0107-ios-and-ipados-start-at-18.md))
 
 ### Changed
+- **Refreshed brand art, dark appearance, and settings order**: updated to the Nunito wordmark, lowercase jar mark, 18 pt menu bar jar with capture lid lift, per-theme warm neutral dark grounds, History first in Data settings, and miniature appearance previews on iPhone and iPad. ([ADR 0100](decisions/0100-the-jars-letter-is-a-lowercase-p-and-the-wordmark-is-set-in-nunito.md), [ADR 0101](decisions/0101-the-menu-bar-jar-is-hinted-for-18-pt-and-lifts-its-lid-on-a-capture.md), [ADR 0102](decisions/0102-dark-has-a-ground-per-theme-and-an-opaque-card.md), [ADR 0108](decisions/0108-data-starts-with-history.md))
 - **English only.** The app, its extensions and the App Store listing are in English while the translations get a native review. The translations are kept, not deleted. ([ADR 0096](decisions/0096-english-only-until-reviewed.md))
+
+### Fixed
+- **Finder shows the new icon after an update.** The first launch of each version asks macOS to read the app's bundle again, so Finder no longer keeps the previous icon.
+- **Hidden shelf, Stack cover, keyboard, and sync reliability**: stopped background ingests from re-rendering a hidden prewarmed shelf, covered the Stack HUD preview during screen shares, failed closed when a clip blob cannot decrypt, coalesced rapid sync edits, improved iOS keyboard appearance and search contrast, and hardened link/GIF downloads and imports.
 
 ## [1.9.0] - 2026-11-30
 ### Added

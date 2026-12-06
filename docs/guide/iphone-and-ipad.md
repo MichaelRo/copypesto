@@ -59,7 +59,7 @@ The keyboard is off until you add it in the iOS Settings app (*General → Keybo
 Without Full Access it types numbers and punctuation. With Full Access it shows your recent clips (newest first),
 pinned clips, snippets and the collections you choose under *Keyboard & AutoFill*. Its search page types only into
 Pesto's own search field, never into the app behind it. It makes no network requests.
-[Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad) covers its size and *Save copies*.
+[Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad) covers its size and *Save automatically*.
 
 ## Widgets
 Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one

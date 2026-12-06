@@ -55,10 +55,12 @@ public actor ThumbnailService {
         if let cached = Self.stillPreviews.object(forKey: stillKey) {
             return Thumbnail(data: cached as Data, isAnimated: false)
         }
-        defer { modelContext.rollback() }
+        // Use an ephemeral ModelContext so @Attribute(.externalStorage) blobs faulted for thumbnailing are released
+        // immediately instead of accumulating in the actor's long-lived context across hundreds of pictures.
+        let context = ModelContext(modelContainer)
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
-        guard let blob = (try? modelContext.fetch(descriptor))?.first?.blob else { return nil }
+        guard let blob = (try? context.fetch(descriptor))?.first?.blob else { return nil }
 
         let isMimeAnimated = blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif"
         guard let imageData = blob.decryptedData() else { return nil }

@@ -100,18 +100,11 @@ final class CardMenuOrderUITests: MobileUITestCase {
             privacy.waitForExistence(timeout: timeout),
             "the selection bar offers Privacy (December 3, note 3)"
         )
-        withoutIdleAnimationWait(in: app) {
-            privacy.tap()
-            XCTAssertTrue(app.buttons["Mark as Sensitive"].firstMatch.waitForExistence(timeout: timeout))
-            let secret = app.buttons["Treat as Secret"].firstMatch
-            XCTAssertTrue(secret.waitForExistence(timeout: timeout))
-            let deadline = Date().addingTimeInterval(timeout)
-            while !secret.isHittable, Date() < deadline {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-            secret.tap()
-        }
+        privacy.tap()
+        XCTAssertTrue(app.buttons["Mark as Sensitive"].firstMatch.waitForExistence(timeout: timeout))
+        let secret = app.buttons["Treat as Secret"].firstMatch
+        XCTAssertTrue(secret.waitForExistence(timeout: timeout))
+        secret.tap()
         XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout), "hidden")
         XCTAssertFalse(card(containing: "Gate B7", in: app).exists, "both hidden")

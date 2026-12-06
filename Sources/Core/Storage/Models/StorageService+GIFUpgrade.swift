@@ -55,8 +55,8 @@ extension StorageService {
             guard try replaceStillWithGIF(item, data: data) else { return }
             if flagged { item.isNSFW = true }
             SyncJournal.stampPayloadChange(item, in: modelContext)
-            try saveOrRollback()
             ThumbnailService.invalidate(id: itemID)
+            try saveOrRollback()
         } catch {
             Self.analysisLogger.error("GIF not stored: \(error.localizedDescription, privacy: .public)")
         }

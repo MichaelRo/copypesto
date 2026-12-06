@@ -20,14 +20,23 @@ struct KeyboardClipKey: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.pestoAccentLabel) private var accentLabel
     @State private var loadedPicture: KeyboardThumbnails.Picture?
+    @State private var loadedGIF: Data?
 
     var body: some View {
         let picture = KeyboardThumbnails.shared.cachedPicture(for: entry.id) ?? loadedPicture
         QuickInsertCardFace(
             entry: entry, size: cardSize, theme: theme, appIcon: appIcon,
-            picture: picture?.image, backdrop: picture?.backdrop
+            picture: picture?.image, backdrop: picture?.backdrop, animatedGIF: loadedGIF
         )
         .task(id: entry.id) {
+            if entry.isAnimated {
+                let id = entry.id
+                loadedGIF = await Task.detached(priority: .userInitiated) {
+                    QuickInsertGIFStore.current?.open(id: id, keys: .shared())
+                }.value
+            } else {
+                loadedGIF = nil
+            }
             guard let data = entry.thumbnail else { return }
             if KeyboardThumbnails.shared.cachedPicture(for: entry.id) != nil { return }
             loadedPicture = await KeyboardThumbnails.shared.loadPicture(for: entry.id, data: data)

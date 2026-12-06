@@ -130,7 +130,16 @@ struct CollectionEditorView: View {
     }
 
     private func colorRow(_ draft: Binding<CollectionDraft>) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: TouchTarget.minimum), spacing: 0)], spacing: 0) {
+        let isCustom = draft.wrappedValue.hasCustomColor
+        let customBinding = Binding<Color>(
+            get: { Color(hex: draft.wrappedValue.colorHex) ?? .secondary },
+            set: { newColor in
+                if let hex = newColor.toHex() {
+                    draft.wrappedValue.colorHex = hex
+                }
+            }
+        )
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: TouchTarget.minimum), spacing: 0)], spacing: 0) {
             ForEach(draft.wrappedValue.colorChoices, id: \.self) { hex in
                 let chosen = CollectionPalette.isSame(draft.wrappedValue.colorHex, hex)
                 Button {
@@ -153,6 +162,18 @@ struct CollectionEditorView: View {
                 .accessibilityLabel(CollectionPalette.name(forHex: hex))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
+            ZStack {
+                ColorPicker("Custom color", selection: customBinding, supportsOpacity: false)
+                    .labelsHidden()
+                    .frame(width: 30, height: 30)
+                    .padding(3)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(isCustom ? Color.primary.opacity(0.4) : .clear, lineWidth: 1.5)
+                            .allowsHitTesting(false)
+                    )
+            }
+            .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
         }
         .padding(.vertical, 4)
     }

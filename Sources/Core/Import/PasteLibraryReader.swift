@@ -70,7 +70,7 @@ public enum PasteLibraryReader {
             names.append(text(rows, 0) ?? "")
         }
         sqlite3_finalize(rows)
-        for name in names.sorted() where name.hasSuffix("LISTS") {
+        for name in names.sorted() where isValidJoinTableName(name) {
             let columns = columnNames(of: name, in: db)
             let snippets = columns.first { $0.range(of: #"^Z_\d+SNIPPETS$"#, options: .regularExpression) != nil }
             let lists = columns.first { $0.range(of: #"^Z_\d+LISTS$"#, options: .regularExpression) != nil }
@@ -81,6 +81,10 @@ public enum PasteLibraryReader {
             ) }
         }
         return nil
+    }
+
+    static func isValidJoinTableName(_ name: String) -> Bool {
+        name.range(of: #"^Z_\d+LISTS$"#, options: .regularExpression) != nil
     }
 
     static func columnNames(of table: String, in db: OpaquePointer) -> [String] {

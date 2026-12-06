@@ -17,7 +17,12 @@ struct LibraryToolbar: ToolbarContent {
     @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var idealTitleWidth: CGFloat = 0
-    @State private var titleMinX: CGFloat?
+
+    private var estimatedTitleMinX: CGFloat {
+        showsSettings
+            ? LibraryTitleRoom.barMargin + LibraryTitleRoom.controlWidth + LibraryTitleRoom.controlSpacing
+            : LibraryTitleRoom.barMargin
+    }
 
     private var showsPaste: Bool {
         appState.hasSupportedPasteboardContent && !appState.isHistoryLocked
@@ -188,7 +193,7 @@ struct LibraryToolbar: ToolbarContent {
                 .truncationMode(.tail)
                 .frame(
                     width: LibraryTitleRoom.width(
-                        ideal: idealTitleWidth, titleMinX: titleMinX, barMaxX: barMaxX, showsPaste: showsPaste
+                        ideal: idealTitleWidth, titleMinX: estimatedTitleMinX, barMaxX: barMaxX, showsPaste: showsPaste
                     ),
                     alignment: .leading
                 )
@@ -200,9 +205,6 @@ struct LibraryToolbar: ToolbarContent {
                         .hidden()
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { idealTitleWidth = ceil($0) }
                 }
-                // Whole points: the width depends on where the name starts, and at large text sizes the bar moved it by
-                // fractions of a point on every pass, which never settled (the app hung).
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX.rounded() } action: { titleMinX = $0 }
         }
     }
 }

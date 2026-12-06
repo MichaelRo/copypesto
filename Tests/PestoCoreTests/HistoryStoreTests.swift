@@ -350,6 +350,21 @@ struct HistoryStoreTests {
         #expect(index.matching(HistoryCriteria(query: "quarterly")) == [item.id])
     }
 
+    @Test("refreshRow bumps structuralRevision when a clip's collection changes")
+    func whenCollectionChangedInRefreshRow_thenStructuralRevisionAdvances() async throws {
+        try await ingest("plain", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        _ = store.searchIndex()
+        let item = try #require(store.items.first)
+        let before = store.structuralRevision
+
+        item.collectionID = UUID()
+        store.refreshRow(for: item)
+
+        #expect(store.structuralRevision == before &+ 1)
+    }
+
     @Test("dropping the caller's container reference does not orphan the store's context")
     func whenCallerDropsContainer_thenStoreStaysValid() throws {
         let store: HistoryStore

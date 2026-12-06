@@ -92,18 +92,17 @@ struct QuickInsertSetupSheet: View {
 
                 // Part of setting up the keyboard, so the choice is met here and not only in Settings (ADR 0104).
                 Section {
-                    Picker("Save copies", selection: $keyboardCapture) {
-                        ForEach(KeyboardCaptureMode.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode.rawValue)
-                        }
-                    }
+                    Toggle("Save automatically", isOn: Binding(
+                        get: { KeyboardCaptureMode(stored: keyboardCapture) == .automatic },
+                        set: { keyboardCapture = ($0 ? KeyboardCaptureMode.automatic : .button).rawValue }
+                    ))
                     .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
                 } header: {
                     Text("Copies made while the keyboard is open")
                 } footer: {
                     Text(
-                        "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. " +
-                            "With Save Button, nothing else is needed."
+                        "The keyboard always offers a Save button when you copy something. Turn this on to save " +
+                            "copies automatically (also set Paste from Other Apps to Allow in Pesto's iOS Settings)."
                     )
                 }
             }

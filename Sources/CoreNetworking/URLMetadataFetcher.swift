@@ -2,7 +2,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import LinkPresentation
 import PestoCore
 import UniformTypeIdentifiers
 
@@ -294,94 +293,57 @@ public final class URLMetadataFetcher {
 
     /// What is at `url` as a picture request gets it (a GIF, an animated WebP), or nil for an error status or a body
     /// over `maxDownloadBytes`. The caller decides whether it is the animation it wanted.
+    public nonisolated static func ephemeralConfiguration(
+        from base: URLSessionConfiguration = .ephemeral
+    )
+    -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        configuration.protocolClasses = base.protocolClasses
+        return configuration
+    }
+
     public nonisolated static func downloadPicture(
         from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
     ) async
     -> Data? {
+        guard LinkPreviewEligibility.isEligible(url),
+              LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "") else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(accept, forHTTPHeaderField: "Accept")
         let download = BoundedDownload(limit: maxDownloadBytes)
-        let configuration = session.configuration
+        let configuration = ephemeralConfiguration(from: session.configuration)
         configuration.timeoutIntervalForResource = 15
-        configuration.urlCache = nil
         let owned = URLSession(configuration: configuration, delegate: download, delegateQueue: nil)
         defer { owned.finishTasksAndInvalidate() }
         return await download.run(owned.dataTask(with: request))
     }
 
-    /// nonisolated so LPLinkMetadata (non-Sendable in macOS 15 SDK) never crosses an
-    /// isolation boundary — it is created and consumed entirely within this function.
     private nonisolated static func loadFromNetwork(
         url: URL, authorize: @Sendable (URL) async -> Bool
     ) async throws
     -> URLPreviewResult {
-        let host = url.host?.lowercased() ?? ""
-        let isExplicitHost = NSFWURLDetector.isBlocklisted(host: host) || NSFWURLDetector.hostContainsExplicitStem(host)
-
-        let provider = LPMetadataProvider()
-        provider.shouldFetchSubresources = true
-        provider.timeout = isExplicitHost ? 4 : 15
-
-        var meta: LPLinkMetadata?
-        do {
-            meta = try await provider.startFetchingMetadata(for: url)
-        } catch {
-            // LPMetadataProvider failed or timed out (e.g. Cloudflare or bot challenge on adult domain).
-            // Proceed to HTML head scrape fallback below.
+        guard LinkPreviewEligibility.isEligible(url),
+              LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "") else
+        {
+            throw URLError(.badURL)
         }
-
-        var title = meta?.title
-        let siteName = meta?.value(forKey: "siteName") as? String
-
-        // NSItemProvider is not Sendable in macOS 15 SDK. Box it in @unchecked Sendable
-        // for withCheckedContinuation; safe because we never hop threads here.
-        struct Box: @unchecked Sendable { let value: NSItemProvider }
-
-        var ogImageData: Data?
-        if let imageProvider = meta?.imageProvider {
-            let box = Box(value: imageProvider)
-            let kind = imageProvider.registeredTypeIdentifiers.contains(UTType.gif.identifier)
-                ? UTType.gif.identifier : UTType.image.identifier
-            let raw = await withCheckedContinuation { (cont: CheckedContinuation<Data?, Never>) in
-                box.value.loadDataRepresentation(forTypeIdentifier: kind) { data, _ in
-                    cont.resume(returning: data)
-                }
-            }
-            ogImageData = raw.flatMap { URLMetadataFetcher.processOGImageData($0) }
-        }
-
-        var faviconData: Data?
-        if let iconProvider = meta?.iconProvider {
-            let box = Box(value: iconProvider)
-            faviconData = await withCheckedContinuation { cont in
-                box.value.loadDataRepresentation(forTypeIdentifier: UTType.png.identifier) { data, _ in
-                    cont.resume(returning: data)
-                }
-            }
-        }
-
-        var finalOGImageData = ogImageData
-        let needsAnimation = pageNamesAGIF(url) && finalOGImageData?.isGIF != true
-        if finalOGImageData == nil || title == nil || needsAnimation {
-            let scraped = await scrapePageHead(from: url, session: .shared, authorize: authorize)
-            if finalOGImageData == nil || (needsAnimation && scraped.ogImageData?.isGIF == true) {
-                finalOGImageData = scraped.ogImageData
-            }
-            if title == nil {
-                title = scraped.title
-            }
-        }
-
-        if title == nil, siteName == nil, finalOGImageData == nil {
+        let session = URLSession(configuration: ephemeralConfiguration())
+        defer { session.finishTasksAndInvalidate() }
+        let scraped = await scrapePageHead(from: url, session: session, authorize: authorize)
+        guard scraped.title != nil || scraped.ogImageData != nil else {
             throw URLError(.badServerResponse)
         }
-
         return URLPreviewResult(
-            title: title,
-            ogImageData: finalOGImageData,
-            faviconData: faviconData,
-            siteName: siteName ?? url.host
+            title: scraped.title,
+            ogImageData: scraped.ogImageData,
+            faviconData: nil,
+            siteName: url.host
         )
     }
 }
@@ -405,7 +367,11 @@ extension URLMetadataFetcher {
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         // Limit HTML download to 64 KB so large pages are never read entirely
         let download = BoundedDownload(limit: 64 * 1024)
-        let owned = URLSession(configuration: session.configuration, delegate: download, delegateQueue: nil)
+        let owned = URLSession(
+            configuration: ephemeralConfiguration(from: session.configuration),
+            delegate: download,
+            delegateQueue: nil
+        )
         defer { owned.finishTasksAndInvalidate() }
         guard let data = await download.run(owned.dataTask(with: request)),
               let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .ascii) else
@@ -426,14 +392,21 @@ extension URLMetadataFetcher {
         }
 
         // The address came out of a page we do not control: it is vetted like the page's own (R-03, S-19).
-        guard LinkPreviewEligibility.isEligible(imageURL), await authorize(imageURL) else {
+        guard LinkPreviewEligibility.isEligible(imageURL),
+              LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(imageURL.host ?? ""),
+              await authorize(imageURL) else
+        {
             return ScrapedPageHead(title: title, ogImageData: nil)
         }
         var imgRequest = URLRequest(url: imageURL, timeoutInterval: 10)
         imgRequest.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
         imgRequest.setValue("image/*;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         let imgDownload = BoundedDownload(limit: maxDownloadBytes)
-        let imgOwned = URLSession(configuration: session.configuration, delegate: imgDownload, delegateQueue: nil)
+        let imgOwned = URLSession(
+            configuration: ephemeralConfiguration(from: session.configuration),
+            delegate: imgDownload,
+            delegateQueue: nil
+        )
         defer { imgOwned.finishTasksAndInvalidate() }
         guard let imgData = await imgDownload.run(imgOwned.dataTask(with: imgRequest)) else {
             return ScrapedPageHead(title: title, ogImageData: nil)

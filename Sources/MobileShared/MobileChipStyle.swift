@@ -23,7 +23,7 @@ struct MobileChipStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let activeColor = tint ?? accent
-        let fillColor = isActive ? activeColor : accent
+        let fillColor = tint ?? accent
         let fill = isActive ? 0.25 : configuration.isPressed ? 0.18 : 0.10
         let label = configuration.label
             .font(.subheadline.weight(.medium))
@@ -33,11 +33,15 @@ struct MobileChipStyle: ButtonStyle {
             if #available(iOS 26, *), usesGlass, !reduceTransparency {
                 label
                     .background(
-                        isActive ? AnyShapeStyle(activeColor.opacity(0.24)) : AnyShapeStyle(.clear),
+                        isActive
+                            ? AnyShapeStyle(activeColor.opacity(0.24))
+                            : tint.map { AnyShapeStyle($0.opacity(0.10)) } ?? AnyShapeStyle(.clear),
                         in: .capsule
                     )
                     .overlay(Capsule().strokeBorder(
-                        activeColor.opacity(isActive ? 0.55 : contrast == .increased ? 0.45 : 0),
+                        activeColor.opacity(
+                            isActive ? 0.55 : contrast == .increased ? 0.45 : (tint != nil ? 0.20 : 0)
+                        ),
                         lineWidth: 0.75
                     ))
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -50,7 +54,9 @@ struct MobileChipStyle: ButtonStyle {
                         }
                     }
                     .overlay(Capsule().strokeBorder(
-                        activeColor.opacity(isActive ? 0.5 : contrast == .increased ? 0.45 : 0),
+                        activeColor.opacity(
+                            isActive ? 0.5 : contrast == .increased ? 0.45 : (tint != nil ? 0.20 : 0)
+                        ),
                         lineWidth: 0.5
                     ))
             }

@@ -14,6 +14,7 @@ struct CollectionChipStrip<Chip: View>: View {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.pestoAccent) private var accent
     @Namespace private var viewport
+    @Namespace private var chipGlassNamespace
     @State private var geometry = ChipGeometryBox()
     @State private var activeDrop: ActiveDrop?
     @State private var activeEdge: HorizontalEdge?
@@ -82,6 +83,7 @@ struct CollectionChipStrip<Chip: View>: View {
                         clear: {
                             if activeDrop != nil { activeDrop = nil }
                             if activeEdge != nil { activeEdge = nil }
+                            if draggingCollectionID != nil { draggingCollectionID = nil }
                         },
                         perform: { kind, providers, point in
                             defer {
@@ -139,13 +141,23 @@ struct CollectionChipStrip<Chip: View>: View {
         let space = viewport
         return HStack(spacing: LibraryChip.spacing) {
             ForEach(chips, id: \.self) { chip in
-                chipView(chip)
+                chipItem(chip)
                     .overlay { dropOverlay(for: chip) }
                     .id(chip)
                     .onGeometryChange(for: CGRect.self) { proxy in
                         proxy.frame(in: .named(space))
                     } action: { geometry.frames[chip] = $0 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func chipItem(_ chip: LibraryChip) -> some View {
+        if #available(iOS 26, *) {
+            chipView(chip)
+                .glassEffectID(chip, in: chipGlassNamespace)
+        } else {
+            chipView(chip)
         }
     }
 

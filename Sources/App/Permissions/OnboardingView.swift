@@ -226,6 +226,8 @@ struct OnboardingView: View {
                         .rotationEffect(.degrees(moreOptionsOpen ? 90 : 0))
                     Spacer(minLength: 0)
                 }
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.pestoLink)
             .accessibilityIdentifier(AccessibilityID.onboardingMoreOptions)

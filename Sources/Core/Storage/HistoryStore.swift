@@ -174,10 +174,11 @@ public final class HistoryStore {
     /// A clip was edited in a way the index reads (title, note, tags, collection, the sensitive mark).
     public func refreshRow(for item: ClipboardItem) {
         guard var current = searchIndex() else { return }
-        current.apply(upserting: [item])
+        let filterScopeChanged = current.apply(upserting: [item])
         index = current
         itemsByID[item.id] = item
         revision &+= 1
+        if filterScopeChanged { structuralRevision &+= 1 }
     }
 
     public func refresh() {

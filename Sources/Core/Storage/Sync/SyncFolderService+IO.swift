@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import Darwin
 import Foundation
 
 extension SyncFolderService {
@@ -37,7 +38,8 @@ extension SyncFolderService {
             return .some(nil)
         }
         let url = layout.log(deviceID).appendingPathComponent(last)
-        guard isReadable(url), let data = try? Data(contentsOf: url) else { return nil }
+        guard isReadable(url),
+              let data = readBoundedRegularFile(at: url, maxBytes: maxSyncFileBytes) else { return nil }
         var hash = SyncManifest.zeroHash
         do {
             let verified = try SyncSegmentReader.verify(
@@ -131,12 +133,50 @@ extension SyncFolderService {
         return names.filter { (sequenceRange(of: $0)?.last ?? 0) > done }
     }
 
+    nonisolated static let maxSyncFileBytes = 64 * 1024 * 1024
+
+    nonisolated static func isValidBlobName(_ name: String) -> Bool {
+        name.count == 64 && name.unicodeScalars.allSatisfy {
+            ($0.value >= 0x30 && $0.value <= 0x39) || ($0.value >= 0x61 && $0.value <= 0x66)
+        }
+    }
+
+    nonisolated static func readBoundedRegularFile(at url: URL, maxBytes: Int = maxSyncFileBytes) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0,
+              (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size >= 0,
+              info.st_size <= Int64(maxBytes) else { return nil }
+        let size = Int(info.st_size)
+        guard size > 0 else { return Data() }
+        var buffer = Data(count: size)
+        let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
+            guard let base = raw.baseAddress else { return false }
+            var offset = 0
+            while offset < size {
+                let n = Darwin.read(fd, base.advanced(by: offset), size - offset)
+                if n > 0 {
+                    offset += n
+                } else if n < 0, errno == EINTR {
+                    continue
+                } else {
+                    return false
+                }
+            }
+            return true
+        }
+        return ok ? buffer : nil
+    }
+
     @concurrent
     static func verifySegmentOffMain(
         url: URL, found: SyncGroup, isReadable: @Sendable (URL) -> Bool
     ) async throws
     -> VerifiedSyncSegment?? {
-        guard isReadable(url), let data = try? Data(contentsOf: url) else { return nil }
+        guard isReadable(url), let data = readBoundedRegularFile(at: url) else { return nil }
         do {
             return try .some(SyncSegmentReader.verify(
                 data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
@@ -158,9 +198,10 @@ extension SyncFolderService {
         let records = try verified.records()
         var out: [String: Data] = [:]
         for record in records where record.kind == .item {
-            guard let name = try record.decodeMetadata(SyncItemRecord.self).blobName else { continue }
+            guard let name = try record.decodeMetadata(SyncItemRecord.self).blobName,
+                  isValidBlobName(name) else { continue }
             let url = layout.blobs(device).appendingPathComponent(SyncBlobFile.fileName(name))
-            guard isReadable(url), let data = try? Data(contentsOf: url) else { return nil }
+            guard isReadable(url), let data = readBoundedRegularFile(at: url) else { return nil }
             out[name] = try SyncBlobFile.open(data, name: name, syncKey: found.key)
         }
         return (records, out)

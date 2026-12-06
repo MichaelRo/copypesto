@@ -66,6 +66,7 @@ struct GridView: View {
     @State var pendingCycleSteps = 0
     @State var lastCycleApplied = ContinuousClock.now - .seconds(1)
     @State var cycleTask: Task<Void, Never>?
+    @State var collectionSwitchTask: Task<Void, Never>?
     @State var collectionOpacity: Double = 1
     /// Number of filtered items currently shown. Extends by 500 when the user reaches the
     /// last visible card, giving infinite-scroll pagination.
@@ -444,13 +445,21 @@ struct GridView: View {
             syncFilterIfNeeded(isUpdate: false)
         }
         .onChange(of: isHostVisible) { _, visible in
-            guard visible else { return }
+            if !visible {
+                collectionSwitchTask?.cancel()
+                collectionSwitchTask = nil
+                collectionShift = 0
+                collectionOpacity = 1
+                return
+            }
             syncFilterIfNeeded(isUpdate: false)
         }
         .onChange(of: filterKey) { _, key in
             guard isHostVisible, key != appliedFilterKey else { return }
+            let collectionChanged = key.collectionID != appliedFilterKey?.collectionID
             applyFiltered(computeFiltered(), isUpdate: true)
             appliedFilterKey = key
+            if collectionChanged { scrollToStart() }
         }
     }
 

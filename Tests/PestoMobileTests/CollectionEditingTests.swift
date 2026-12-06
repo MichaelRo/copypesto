@@ -58,14 +58,21 @@ struct CollectionEditingTests {
         #expect(library.state.undoHistory?.recordedCount == recorded)
     }
 
-    @Test("an icon the lists do not hold (an emoji, a symbol the Mac set) is kept among the choices")
+    @Test("an icon the lists do not hold stays offered, while color presets stay fixed with custom flagged separately")
     func whenIconIsOutsideTheList_thenItStaysOffered() {
-        let draft = CollectionDraft(name: "Fun", symbol: "🎉", colorHex: "#2F8B4C")
+        var draft = CollectionDraft(name: "Fun", symbol: "🎉", colorHex: "#2F8B4C")
         #expect(draft.symbolChoices.first == "🎉")
         #expect(draft.symbolChoices.count == CollectionSymbols.symbols.count + 1)
-        #expect(draft.colorChoices.first == "#2F8B4C")
+        #expect(draft.colorChoices == CollectionPalette.colors)
+        #expect(draft.hasCustomColor)
+
+        draft.colorHex = "007AFF"
+        #expect(draft.colorChoices == CollectionPalette.colors)
+        #expect(!draft.hasCustomColor)
+
         let listed = CollectionDraft(name: "Work", symbol: "star", colorHex: "007AFF")
         #expect(listed.symbolChoices == CollectionSymbols.symbols)
         #expect(listed.colorChoices == CollectionPalette.colors)
+        #expect(!listed.hasCustomColor)
     }
 }

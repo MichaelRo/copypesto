@@ -37,7 +37,9 @@ public actor HistoryExporter {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         let items = try modelContext.fetch(descriptor).filter {
-            Self.isTextual($0.typeRaw) && !ShortcutClipSearch.isInLockedCollection($0, locked: lockedCollections)
+            Self.isTextual($0.typeRaw)
+                && $0.sensitivityRaw == nil
+                && !ShortcutClipSearch.isInLockedCollection($0, locked: lockedCollections)
         }
         let records = items.map { item in
             HistoryRecord(

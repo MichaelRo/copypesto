@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
 import AppKit
+import Darwin
 import Foundation
 
 /// Unclutter stores clippings as files referenced by `history.plist` and `favorites.plist`.
@@ -42,14 +43,14 @@ public enum UnclutterLibraryReader {
         let altFavURL = baseDir.deletingLastPathComponent().appendingPathComponent(
             "Clipboard Favorites/favorites.plist"
         )
-        let favDict: [String: Any]? = {
+        let favLoaded: (dict: [String: Any], baseDir: URL)? = {
             for candidateURL in [favURL, altFavURL] {
-                if let candidateData = try? Data(contentsOf: candidateURL),
+                if let candidateData = readBoundedRegularFile(at: candidateURL, maxBytes: Reader.maxDatabaseBytes),
                    let dict = (try? PropertyListSerialization.propertyList(
                        from: candidateData, options: [], format: nil
                    )) as? [String: Any]
                 {
-                    return dict
+                    return (dict, candidateURL.deletingLastPathComponent())
                 }
             }
             return nil
@@ -57,8 +58,10 @@ public enum UnclutterLibraryReader {
 
         var records: [PasteImportRecord] = []
         var skipped = 0
-        if let favDict {
-            processEntries(favDict, baseDir: baseDir, isPinned: true, records: &records, skipped: &skipped)
+        if let favLoaded {
+            processEntries(
+                favLoaded.dict, baseDir: favLoaded.baseDir, isPinned: true, records: &records, skipped: &skipped
+            )
         }
         processEntries(historyDict, baseDir: baseDir, isPinned: false, records: &records, skipped: &skipped)
         return ClipboardAppLibrary(records: records, skipped: skipped)
@@ -81,11 +84,9 @@ public enum UnclutterLibraryReader {
                 skipped += 1
                 continue
             }
-            let resolvedURL = contentPath.hasPrefix("/")
-                ? URL(fileURLWithPath: contentPath)
-                : baseDir.appendingPathComponent(contentPath)
-            guard let fileData = try? Data(contentsOf: resolvedURL), !fileData.isEmpty,
-                  fileData.count <= Reader.maxValueBytes else
+            guard let resolvedURL = confinedURL(contentPath: contentPath, baseDir: baseDir),
+                  let fileData = readBoundedRegularFile(at: resolvedURL, maxBytes: Reader.maxValueBytes),
+                  !fileData.isEmpty else
             {
                 skipped += 1
                 continue
@@ -110,6 +111,62 @@ public enum UnclutterLibraryReader {
                 representations: reps
             ))
         }
+    }
+
+    private static func confinedURL(contentPath: String, baseDir: URL) -> URL? {
+        guard !contentPath.isEmpty else { return nil }
+        let resolvedBase = baseDir.resolvingSymlinksInPath().standardizedFileURL
+        if contentPath.hasPrefix("/") {
+            let direct = URL(fileURLWithPath: contentPath).standardizedFileURL
+            if direct.path.hasPrefix(resolvedBase.path + "/") {
+                return direct
+            }
+            // Staged Unclutter backups keep the original container path; only allow the leaf filename inside `baseDir`.
+            if contentPath.contains("/Unclutter/Clipboard/")
+                || contentPath.contains("/Unclutter/Clipboard Favorites/")
+            {
+                let leaf = direct.lastPathComponent
+                guard !leaf.isEmpty, leaf != ".", leaf != ".." else { return nil }
+                let staged = resolvedBase.appendingPathComponent(leaf).standardizedFileURL
+                return staged.path.hasPrefix(resolvedBase.path + "/") ? staged : nil
+            }
+            return nil
+        }
+        let components = contentPath.split(separator: "/", omittingEmptySubsequences: false)
+        guard !components.contains(".."), !components.contains(".") else { return nil }
+        let candidate = resolvedBase.appendingPathComponent(contentPath).standardizedFileURL
+        guard candidate.path.hasPrefix(resolvedBase.path + "/") else { return nil }
+        return candidate
+    }
+
+    private static func readBoundedRegularFile(at url: URL, maxBytes: Int) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0,
+              (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size >= 0,
+              info.st_size <= Int64(maxBytes) else { return nil }
+        let size = Int(info.st_size)
+        guard size > 0 else { return Data() }
+        var buffer = Data(count: size)
+        let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
+            guard let base = raw.baseAddress else { return false }
+            var offset = 0
+            while offset < size {
+                let n = Darwin.read(fd, base.advanced(by: offset), size - offset)
+                if n > 0 {
+                    offset += n
+                } else if n < 0, errno == EINTR {
+                    continue
+                } else {
+                    return false
+                }
+            }
+            return true
+        }
+        return ok ? buffer : nil
     }
 
     private static func extractText(from data: Data) -> String? {

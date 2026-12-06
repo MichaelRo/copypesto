@@ -29,9 +29,10 @@ extension SyncFolderService {
         var referenced: Set<String> = []
         for name in ownSegmentNames() {
             let url = layout.log(identity.deviceID).appendingPathComponent(name)
-            guard let data = try? Data(contentsOf: url), let verified = try? SyncSegmentReader.verify(
-                data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
-            ), let records = try? verified.records() else { return }
+            guard let data = SyncFolderService.readBoundedRegularFile(at: url),
+                  let verified = try? SyncSegmentReader.verify(
+                      data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
+                  ), let records = try? verified.records() else { return }
             for record in records where record.kind == .item {
                 if let blob = try? record.decodeMetadata(SyncItemRecord.self).blobName {
                     referenced.insert(SyncBlobFile.fileName(blob))

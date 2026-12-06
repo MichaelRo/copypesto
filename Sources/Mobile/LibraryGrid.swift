@@ -57,8 +57,9 @@ struct LibraryGrid: View {
                             .environment(\.sourceAppCatalog, appState.sourceApps)
                     }
                     .padding(.top, 8)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 32)
                 }
+                .softBottomScrollEdge()
                 .scrollPosition(id: $position, anchor: .top)
                 .onChange(of: position) { _, first in if hasRestoredPosition { library.scrollAnchor = first } }
                 .scrollDismissesKeyboard(.immediately)
@@ -346,5 +347,16 @@ private struct SelectionAwareCard: View {
             isFlashed: isFlashed,
             revision: revision
         )
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func softBottomScrollEdge() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            self
+        }
     }
 }

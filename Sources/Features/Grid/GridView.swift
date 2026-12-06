@@ -45,7 +45,7 @@ struct GridView: View {
     @State var keyboardRevealedID: UUID?
     @State var pointerOrigin: CGPoint?
     @State var scrollState = ShelfScrollState()
-    @State var scrollRequest: ShelfScrollRequest?
+    @State var scrollTrigger = ShelfScrollTrigger()
     @State var scrollPosition = ScrollPosition(edge: .leading)
     @State var showRequest: ShowRequest?
     @State var flashedID: UUID?
@@ -268,16 +268,7 @@ struct GridView: View {
                         .contentMargins(.horizontal, 16, for: .scrollContent)
                         .offset(x: collectionShift)
                         .opacity(collectionOpacity)
-                        .onChange(of: scrollRequest) { _, request in
-                            guard let request else { return }
-                            if request.animated {
-                                withAnimation(Motion.animation(.pestoMove)) {
-                                    proxy.scrollTo(request.id, anchor: .center)
-                                }
-                            } else {
-                                proxy.scrollTo(request.id, anchor: .center)
-                            }
-                        }
+                        .background(ShelfScrollObserver(trigger: scrollTrigger, proxy: proxy))
                     }
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating

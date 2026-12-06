@@ -25,6 +25,7 @@ final class ClearHistoryTests: PestoUITestCase {
         showOverlay()
         XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 5), "seeded clip missing")
         app.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(overlay, timeout: 3, "the shelf should close before opening the status menu")
 
         try chooseClear("statusClearLast5")
         let confirm = element(AccessibilityID.clearConfirmDelete)

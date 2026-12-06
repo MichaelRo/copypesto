@@ -51,13 +51,13 @@ extension GridView {
               let index = displayedItems.firstIndex(where: { $0.id == id }) else { return }
         focusedIndex = index
         focusedID = id
-        scrollRequest = ShelfScrollRequest(id: id, animated: false)
+        scrollTrigger.request = ShelfScrollRequest(id: id, animated: false)
         appState.pendingFocusClipID = nil
     }
 
     func scrollToFocused(animated: Bool = true) {
         guard displayedItems.indices.contains(focusedIndex) else { return }
-        scrollRequest = ShelfScrollRequest(id: displayedItems[focusedIndex].id, animated: animated)
+        scrollTrigger.request = ShelfScrollRequest(id: displayedItems[focusedIndex].id, animated: animated)
     }
 
     /// UI-test only: a screen's worth of cards at a time, so each is drawn once on the way (a jump to the end draws

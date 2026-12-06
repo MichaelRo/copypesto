@@ -230,7 +230,7 @@ retry_host_crashes() {
 # What an arrow press, a held arrow and a collection switch cost the shelf on a history shaped like a Paste import
 # (docs/perf/shelf-2026-11.md): render counts tightly, times by a multiple of a developer Mac's. Needs an unlocked Mac.
 step_shelf_bench() {
-  if SEEDS=imported RECORD=1 NOTE=verify scripts/bench-shelf.sh verify >"$LOGS/shelf-bench.log" 2>&1; then
+  if SEEDS=imported NOTE=verify scripts/bench-shelf.sh verify >"$LOGS/shelf-bench.log" 2>&1; then
     record "shelf bench, imported" "PASS" "$(grep -m1 'benchCycleCollections' "$LOGS/shelf-bench.log" | cut -c1-90)"
   else
     record "shelf bench, imported" "FAIL" "$(grep -E 'OVER|budget: FAILED|never became|did not finish' "$LOGS/shelf-bench.log" | head -3 | tr '\n' ' ')"

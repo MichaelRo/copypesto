@@ -47,6 +47,7 @@ struct ClipboardCard: View {
     var suggestedHotkeySlot: Int?
     var showsFirstCopyTime = false
     var inCollection = false
+    var isPinned = false
 
     @AppStorage(Setting.cardSize) var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) var cardWidth: Int
@@ -170,7 +171,8 @@ struct ClipboardCard: View {
             .background { if isFocused, let focusAnchor { FocusedCardAnchorView(anchor: focusAnchor) } }
             .contextMenu {
                 DeferredCardContextMenu(
-                    card: self, isRevealed: revealedSecret != nil, isCovered: isCoveredForPrivacy
+                    card: self, isRevealed: revealedSecret != nil, isCovered: isCoveredForPrivacy,
+                    isPinned: item.isPinned
                 )
             }
             .gatedDrag(allowed: concealment.allowsDrag) {

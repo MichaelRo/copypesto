@@ -69,7 +69,8 @@ extension MobileAppState {
         into collectionID: UUID? = nil,
         assignCollectionOnlyIfUnfiled: Bool = false,
         reportEmpty: Bool = true,
-        keepsSameText: Bool = false
+        keepsSameText: Bool = false,
+        bumpsExistingDuplicate: Bool = true
     ) async
     -> Bool {
         guard let service = storageService else { return false }
@@ -81,8 +82,8 @@ extension MobileAppState {
         }
         do {
             try await service.ingest(
-                capture, keepsSameText: keepsSameText, collectionID: collectionID,
-                assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
+                capture, bumpsExistingDuplicate: bumpsExistingDuplicate, keepsSameText: keepsSameText,
+                collectionID: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
             )
             return true
         } catch let refusal as MediaAdmissionError {

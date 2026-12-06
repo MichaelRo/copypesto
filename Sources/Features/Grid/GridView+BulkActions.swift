@@ -63,6 +63,7 @@ extension GridView {
             await appState.attempt("Couldn\u{2019}t pin the clips") {
                 try await appState.storageService?.setPinned(ids: ids, pinned: pinned)
             }
+            appState.historyStore?.catchUpIfNeeded()
         }
     }
 

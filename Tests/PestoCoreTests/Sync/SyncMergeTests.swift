@@ -321,4 +321,52 @@ struct SyncMergeTests {
         let same = states[0] == states[1] && states[1] == states[2]
         #expect(same, "seed \(seed):\nA \(states[0])\nB \(states[1])\nC \(states[2])")
     }
+
+    @Test("folding an authoritative non-remote record into a stale remote copy restores its earlier timestamp")
+    func whenAuthoritativeNonRemoteRecordFoldsIntoStaleRemoteCopy_thenOriginalTimestampRestored() async throws {
+        let world = try SyncWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        let originalTime = Date(timeIntervalSince1970: 1_700_000_000)
+        let newerTime = originalTime.addingTimeInterval(60)
+        let staleRemoteTime = originalTime.addingTimeInterval(300)
+
+        let captureA = PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: Data("shared screenshot".utf8),
+            payloadString: "shared screenshot",
+            timestamp: originalTime,
+            contentHash: Data(SHA256.hash(data: Data("shared screenshot".utf8))).hexString,
+            isRemote: false
+        )
+        try await a.service.ingest(captureA)
+        let newerOnA = PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: Data("latest copy".utf8),
+            payloadString: "latest copy",
+            timestamp: newerTime,
+            contentHash: Data(SHA256.hash(data: Data("latest copy".utf8))).hexString,
+            isRemote: false
+        )
+        try await a.service.ingest(newerOnA)
+
+        // Device B captured the stale Universal Clipboard copy much later at app-open time
+        let staleRemoteOnB = PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: Data("shared screenshot".utf8),
+            payloadString: "shared screenshot",
+            timestamp: staleRemoteTime,
+            contentHash: Data(SHA256.hash(data: Data("shared screenshot".utf8))).hexString,
+            isRemote: true
+        )
+        try await b.service.ingest(staleRemoteOnB, bumpsExistingDuplicate: false)
+
+        let fromA = try await world.publish(from: a)
+        try await world.apply(fromA, on: b)
+
+        let clipsOnB = try world.clips(on: b).sorted { $0.timestamp > $1.timestamp }
+        #expect(clipsOnB.map(\.displayPreviewText) == ["latest copy", "shared screenshot"])
+        let folded = try #require(try world.clip("shared screenshot", on: b))
+        #expect(folded.isRemote == false)
+        #expect(folded.timestamp == originalTime)
+    }
 }

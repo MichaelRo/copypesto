@@ -42,6 +42,8 @@ public final class HistoryStore {
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var isStale = true
     @ObservationIgnored private var isVisible = false
+    @ObservationIgnored private var syncBatchDepth = 0
+    @ObservationIgnored private var syncBatchObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
     /// Saves of this history posted but not yet handled on the main actor (`waitForRefresh`).
     @ObservationIgnored private let savesInFlight = SavesInFlight()
@@ -82,10 +84,30 @@ public final class HistoryStore {
         }
         pressure.resume()
         memoryPressure = pressure
+        let beginObserver = NotificationCenter.default.addObserver(
+            forName: SyncJournal.syncBatchDidBeginNotification, object: container, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncBatchDepth += 1 }
+        }
+        let endObserver = NotificationCenter.default.addObserver(
+            forName: SyncJournal.syncBatchDidEndNotification, object: container, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.syncBatchDepth > 0 else { return }
+                self.syncBatchDepth -= 1
+                if self.syncBatchDepth == 0, self.isVisible {
+                    self.catchUpIfNeeded()
+                }
+            }
+        }
+        syncBatchObservers = [beginObserver, endObserver]
     }
 
     isolated deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        for batchObserver in syncBatchObservers {
+            NotificationCenter.default.removeObserver(batchObserver)
+        }
     }
 
     /// Called as the shelf or the floating window appears or goes away (`visible` is true while either is on screen).
@@ -233,7 +255,7 @@ public final class HistoryStore {
     }
 
     private func historyWasSaved(_ change: HistorySaveChange?) {
-        guard isVisible else {
+        guard isVisible, syncBatchDepth == 0 else {
             queueWhileHidden(change)
             return
         }

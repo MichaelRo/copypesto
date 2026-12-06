@@ -22,7 +22,7 @@ extension GridView {
         itemCount: 0, newestItemID: nil, newestTimestamp: nil, pinboardCount: 0,
         nsfwEnabled: false, isSearchActive: false, showHiddenNSFW: false,
         sensitiveOnly: false, remoteOnly: false, appChipFilter: [],
-        bundleID: nil, collectionID: nil, searchText: "",
+        bundleID: nil, collectionID: nil, showPinnedOnly: false, searchText: "",
         searchTypeFilter: [], searchSourceFilter: [], searchDateFilter: .all,
         semanticCount: 0, editGeneration: 0, collectionRules: 0,
         collectionLock: CollectionLock(locked: [], opened: []), storeRevision: 0
@@ -42,6 +42,7 @@ extension GridView {
             appChipFilter: appState.appChipFilter,
             bundleID: appState.frontmostAppBundleID,
             collectionID: appState.selectedCollectionID,
+            showPinnedOnly: appState.showPinnedOnly,
             searchText: appState.searchText,
             searchTypeFilter: appState.searchTypeFilter,
             searchSourceFilter: appState.searchSourceFilter,
@@ -93,7 +94,8 @@ extension GridView {
                 hidesSensitive: filter.hidesSensitive, appBundleIDs: filter.appBundleIDs,
                 collectionID: plainCollection, searchActive: filter.searchActive, types: filter.types,
                 sources: filter.sources, dateCutoff: filter.dateCutoff, dateBefore: filter.dateBefore,
-                sensitiveOnly: filter.sensitiveOnly, remoteOnly: filter.remoteOnly, query: query,
+                sensitiveOnly: filter.sensitiveOnly, remoteOnly: filter.remoteOnly,
+                pinnedOnly: appState.showPinnedOnly, query: query,
                 now: now, collectionLock: lock
             ),
             smartCollection: smart

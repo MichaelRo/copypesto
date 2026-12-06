@@ -111,6 +111,7 @@ struct GridView: View {
         let appChipFilter: Set<String>
         let bundleID: String?
         let collectionID: UUID?
+        let showPinnedOnly: Bool
         let searchText: String
         let searchTypeFilter: Set<String>
         let searchSourceFilter: Set<String>

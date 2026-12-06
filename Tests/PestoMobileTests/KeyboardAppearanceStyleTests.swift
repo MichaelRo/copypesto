@@ -34,4 +34,20 @@ struct KeyboardAppearanceStyleTests {
         #expect(appearance.resolve(requested: .default, screen: .unspecified, inherited: .unspecified) == true)
         #expect(appearance.resolve(requested: nil, screen: .unspecified, inherited: .light) == false)
     }
+
+    @Test("inherited host trait wins over stale screen trait when field asks for default")
+    func whenInheritedIsDarkAndScreenIsLight_thenInheritedWins() {
+        var appearance = KeyboardAppearanceStyle()
+        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .dark) == true)
+        #expect(appearance.resolve(requested: .default, screen: nil, inherited: .unspecified) == true)
+    }
+
+    @Test("reset clears cached system style so a prior light session does not stick on resume")
+    func whenResetAfterLightSession_thenStaleLightIsCleared() {
+        var appearance = KeyboardAppearanceStyle()
+        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .light) == false)
+        appearance.reset()
+        #expect(appearance.resolve(requested: .default, screen: .unspecified, inherited: .unspecified) == nil)
+        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .dark) == true)
+    }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension CommandBarView {
     var appChips: [SourceApp] {
@@ -13,12 +14,65 @@ extension CommandBarView {
     }
 
     static let allChipID = AnyHashable("all-collections")
+    static let pinnedChipID = AnyHashable("pinned-clips")
     static let creatorID = AnyHashable("new-collection-creator")
     /// A point added to the measured width of the collection chips: a fractional width rounded down would clip the last
     /// chip's edge and make the row scroll for nothing.
     static let scrollSlack: CGFloat = 1
 
+    var allCollectionChip: some View {
+        CollectionChip(
+            name: "All",
+            symbolName: "tray.full",
+            color: .primary,
+            isSelected: appState.selectedCollectionID == nil && !appState.showPinnedOnly,
+            spokenName: "All collections"
+        ) {
+            appState.selectedCollectionID = nil
+            appState.showPinnedOnly = false
+        }
+        .id(Self.allChipID)
+        .overlay {
+            if isAllDropTarget, appState.isDragging {
+                Capsule().strokeBorder(Color.primary.opacity(0.5), lineWidth: 1.5)
+            }
+        }
+        .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
+            guard let itemID = appState.draggingItemID else { return false }
+            moveItem(id: itemID, toCollectionID: nil)
+            appState.draggingItemID = nil
+            return true
+        }
+    }
+
+    var showsPinnedChip: Bool {
+        if appState.showPinnedOnly { return true }
+        guard let store = appState.historyStore else { return false }
+        let hidesNSFW = skipSensitiveMedia || nsfwModeRaw == NSFWMode.hide.rawValue
+        return store.items.contains { item in
+            item.isPinned && item.collectionID == nil && !item.isTemplate && !(hidesNSFW && item.isNSFW)
+        }
+    }
+
+    var pinnedCollectionChip: some View {
+        CollectionChip(
+            name: String(localized: "Pinned"),
+            symbolName: "pin",
+            color: .primary,
+            isSelected: appState.showPinnedOnly,
+            spokenName: String(localized: "Pinned clips")
+        ) {
+            appState.showPinnedOnly = true
+        }
+        .id(Self.pinnedChipID)
+        .transition(.scale(scale: 0.85).combined(with: .opacity))
+    }
+
     func scrollToSelection(_ proxy: ScrollViewProxy) {
+        if appState.showPinnedOnly {
+            scroll(to: Self.pinnedChipID, in: proxy, anchor: .center)
+            return
+        }
         let id = appState.selectedCollectionID
         guard id == nil || pinboards.contains(where: { $0.id == id }) else { return }
         scroll(to: id.map { AnyHashable($0) } ?? Self.allChipID, in: proxy, anchor: .center)
@@ -67,6 +121,7 @@ extension CommandBarView {
                 .frame(maxWidth: chipsContentWidth.map { $0 + Self.scrollSlack } ?? .infinity, alignment: .leading)
                 .accessibilityLabel("Collections")
                 .onChange(of: appState.selectedCollectionID) { scrollToSelection(proxy) }
+                .onChange(of: appState.showPinnedOnly) { scrollToSelection(proxy) }
                 // A new collection is selected before the query has its chip, so look again once it has arrived.
                 .onChange(of: pinboards.map(\.id)) { scrollToSelection(proxy) }
                 .onChange(of: appState.isCreatingCollection) { _, creating in

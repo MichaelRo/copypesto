@@ -247,4 +247,32 @@ extension AppState {
     }
 
     private struct UnreadableClip: Error {}
+
+    var asShelfActions: ShelfActionDispatcher {
+        ShelfActionDispatcher(
+            writeItem: { [weak self] item in self?.writeItem(item) },
+            writeText: { [weak self] text, protected in self?.writeText(text, protected: protected) },
+            authenticateInShelf: { [weak self] reason, auth, embedded, grace in
+                guard let self else { return false }
+                return await self.authenticateInShelf(
+                    reason: reason, authenticator: auth, embeddedAvailable: embedded, grace: grace
+                )
+            },
+            performBiometricUnlock: { [weak self] in
+                await self?.performBiometricUnlock()
+            },
+            finishShelfAuthentication: { [weak self] success in
+                self?.finishShelfAuthentication(success: success)
+            },
+            checkForUpdates: { [weak self] in
+                self?.checkForUpdates?()
+            },
+            showWelcome: { [weak self] in
+                self?.showWelcome?()
+            },
+            refreshAuthentication: { [weak self] in
+                await self?.refreshAuthenticationAvailability()
+            }
+        )
+    }
 }

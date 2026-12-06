@@ -63,7 +63,7 @@ public struct InboxDrain: Sendable {
             return
         }
         do {
-            try await service.ingest(Self.capture(of: item, now: now))
+            try await service.ingest(Self.capture(of: item, now: now), bumpsExistingDuplicate: false)
             inbox.remove(url)
             report.added += 1
         } catch is ClipSizePolicy.TooLarge {

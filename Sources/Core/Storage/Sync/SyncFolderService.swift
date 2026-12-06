@@ -30,7 +30,7 @@ public final class SyncFolderService {
     private let highWaterStore: any SyncHighWaterStoring
     let includeSensitive: @MainActor () -> Bool
     private let isLocked: @MainActor () -> Bool
-    private let isReadable: @Sendable (URL) -> Bool
+    let isReadable: @Sendable (URL) -> Bool
     let folderProbe: FolderProbe
     let now: @Sendable () -> Date
     let timing: Timing
@@ -43,7 +43,7 @@ public final class SyncFolderService {
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     private var group: SyncGroup?
-    private var water: SyncHighWater
+    var water: SyncHighWater
     private var savedWater: SyncHighWater
     private var stopped = false
     var ownLast: (sequence: UInt64, hash: String) = (0, SyncManifest.zeroHash)
@@ -136,7 +136,7 @@ public final class SyncFolderService {
 
     /// A pass that was in flight when the person left sync or changed the folder must not write its marks back over
     /// the fresh ones the controller saved, and an unchanged mark is not written again.
-    private func saveWater() {
+    func saveWater() {
         guard !stopped, water != savedWater else { return }
         highWaterStore.save(water)
         savedWater = water
@@ -152,7 +152,7 @@ public final class SyncFolderService {
         }
     }
 
-    private func set(_ new: SyncStatus) {
+    func set(_ new: SyncStatus) {
         guard status != new else { return }
         status = new
         onStatusChange?(new)
@@ -385,6 +385,8 @@ public final class SyncFolderService {
     // MARK: Reading
 
     private func read(_ found: SyncGroup) async throws {
+        NotificationCenter.default.post(name: SyncJournal.syncBatchDidBeginNotification, object: container)
+        defer { NotificationCenter.default.post(name: SyncJournal.syncBatchDidEndNotification, object: container) }
         let others = found.devices.filter { $0.deviceID != identity.deviceID }.map(\.deviceID)
         var waiting = false
         var received = 0
@@ -414,10 +416,37 @@ public final class SyncFolderService {
         set(.upToDate(now()))
     }
 
-    private func readDevice(_ device: String, _ found: SyncGroup) async throws -> (applied: Int, waiting: Bool) {
+    static func reason(_ error: SyncError) -> String {
+        SyncCopy.refusal(error)
+    }
+}
+
+private extension SyncFolderService {
+    func readDevice(_ device: String, _ found: SyncGroup) async throws -> (applied: Int, waiting: Bool) {
         let done = water.mark(for: device)?.sequence ?? 0
         let todo = await Self.pendingSegmentsOffMain(logDirectory: layout.log(device).path, after: done)
         var applied = 0
+        var pendingWater = water
+        var batchRecords: [SyncRecord] = []
+        var batchBlobs: [String: Data] = [:]
+        var batchHasManifests = false
+        var batchBlobBytes = 0
+
+        func flushBatch() async throws {
+            guard !batchRecords.isEmpty || batchHasManifests else { return }
+            let coalesced = SyncRecordCoalescer.coalesce(batchRecords)
+            let blobs = batchBlobs
+            let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
+            applied += summary.added + summary.updated + summary.removed
+            if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
+            water = pendingWater
+            saveWater()
+            batchRecords.removeAll(keepingCapacity: true)
+            batchBlobs.removeAll(keepingCapacity: true)
+            batchHasManifests = false
+            batchBlobBytes = 0
+        }
+
         for (index, name) in todo.enumerated() {
             try Task.checkCancellation()
             if todo.count > 1 { set(.receiving(done: index, total: todo.count)) }
@@ -426,28 +455,36 @@ public final class SyncFolderService {
                 url: url, found: found, isReadable: isReadable
             ) else {
                 // Waiting on iCloud placeholder or wrongEpoch? verifySegmentOffMain distinguishes via enum.
+                try await flushBatch()
                 return (applied, true)
             }
             guard let segment = verified else { continue }
             guard segment.manifest.deviceID == device else { throw SyncError.badSignature }
-            switch try water.decide(segment.manifest, currentEpoch: found.epoch) {
+            switch try pendingWater.decide(segment.manifest, currentEpoch: found.epoch) {
             case .duplicate: continue
-            case .gap: return (applied, true)
+            case .gap:
+                try await flushBatch()
+                return (applied, true)
             case .apply: break
             }
             guard let (records, blobs) = try await Self.loadSegmentPayloadsOffMain(
                 verified: segment, layout: layout, device: device, found: found, isReadable: isReadable
-            ) else { return (applied, true) }
-            let summary = try await storage.applySync(records, blob: { blobs[$0] })
-            applied += summary.added + summary.updated + summary.removed
-            if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
-            try water.record(segment.manifest)
-            saveWater()
+            ) else {
+                try await flushBatch()
+                return (applied, true)
+            }
+            try pendingWater.record(segment.manifest)
+            batchRecords.append(contentsOf: records)
+            for (key, data) in blobs {
+                batchBlobs[key] = data
+                batchBlobBytes += data.count
+            }
+            batchHasManifests = true
+            if batchRecords.count >= 500 || batchBlobBytes >= 32 * 1024 * 1024 {
+                try await flushBatch()
+            }
         }
+        try await flushBatch()
         return (applied, false)
-    }
-
-    static func reason(_ error: SyncError) -> String {
-        SyncCopy.refusal(error)
     }
 }

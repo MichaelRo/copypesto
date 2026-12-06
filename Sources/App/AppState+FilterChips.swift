@@ -80,6 +80,7 @@ extension AppState {
         clearSearchFilters()
         appChipFilter = []
         selectedCollectionID = restingCollectionID
+        showPinnedOnly = false
     }
 
     /// A key typed on the shelf with no search open opens the search with that key. Keys that arrive before the field
@@ -100,6 +101,7 @@ extension AppState {
         clearSearchFilters()
         appChipFilter = []
         selectedCollectionID = nil
+        showPinnedOnly = false
         noteContextRequested()
         pendingFocusClipID = id
     }

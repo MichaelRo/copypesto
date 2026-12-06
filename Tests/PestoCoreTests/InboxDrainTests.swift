@@ -201,6 +201,44 @@ struct InboxDrainTests {
         #expect(saved.blob?.decryptedData() == gif)
     }
 
+    @Test("draining an older duplicate does not bump it ahead of a newer clip")
+    func whenOlderDuplicateDrains_thenNewerClipStaysNewest() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let now = Date.now
+        let olderDate = now.addingTimeInterval(-300)
+        let newerDate = now.addingTimeInterval(-60)
+
+        let olderCapture = PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: Data("older clip".utf8),
+            payloadString: "older clip",
+            timestamp: olderDate,
+            contentHash: Data(SHA256.hash(data: Data("older clip".utf8))).hexString
+        )
+        let newerCapture = PasteboardCapture(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: Data("newer clip".utf8),
+            payloadString: "newer clip",
+            timestamp: newerDate,
+            contentHash: Data(SHA256.hash(data: Data("newer clip".utf8))).hexString
+        )
+        try await fixture.service.ingest(olderCapture)
+        try await fixture.service.ingest(newerCapture)
+
+        let inboxItem = InboxItem(
+            typeIdentifier: "public.utf8-plain-text",
+            payload: Data("older clip".utf8),
+            createdAt: olderDate.addingTimeInterval(10)
+        ).from(.clipboard(isRemote: true))
+        try fixture.inbox.deposit(inboxItem)
+        let report = await fixture.drain.run(into: fixture.service)
+        #expect(report.added == 1)
+
+        let items = try fixture.items().sorted { $0.timestamp > $1.timestamp }
+        #expect(items.first?.displayPreviewText == "newer clip")
+    }
+
     /// A planted file over the text limit, which `seal` itself refuses to make.
     private static func sealUnchecked(_ item: InboxItem, to key: InboxPublicKey) throws -> Data {
         let fitting = InboxItem(typeIdentifier: item.typeIdentifier, payload: Data("x".utf8), createdAt: item.createdAt)

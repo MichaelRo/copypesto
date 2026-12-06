@@ -51,11 +51,24 @@ struct ClipboardCardEqualityTests {
             ("isSuggested", { $0.isSuggested = true }),
             ("suggestedHotkeySlot", { $0.suggestedHotkeySlot = 4 }),
             ("showsFirstCopyTime", { $0.showsFirstCopyTime = true }),
-            ("inCollection", { $0.inCollection = true })
+            ("inCollection", { $0.inCollection = true }),
+            ("isPinned", { $0.isPinned = true })
         ]
         for (name, change) in changes {
             #expect(card() != card(change), "\(name) must make two cards differ")
         }
+    }
+
+    @Test("pinning the same item makes the newly built card differ so SwiftUI redraws without exiting multi-select")
+    func whenItemIsPinnedChanges_thenNewCardDiffers() {
+        let target = ClipboardItem(
+            type: .text, previewText: "pin me", contentHash: "p", byteSize: 6, deviceID: "test-device",
+            sequenceNumber: 3
+        )
+        let before = ClipboardCard(item: target, isPinned: target.isPinned)
+        target.isPinned = true
+        let after = ClipboardCard(item: target, isPinned: target.isPinned)
+        #expect(before != after)
     }
 
     @Test("the same collections rebuilt each time the shelf updates still compare equal")

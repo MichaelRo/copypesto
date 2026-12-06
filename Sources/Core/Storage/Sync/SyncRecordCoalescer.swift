@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+
+/// Collapses superseded records for the same clip or collection across contiguous sync segments so a device catching
+/// up does not replay every intermediate edit, mark, pin, or deleted clip one by one.
+public enum SyncRecordCoalescer {
+    private struct ItemState {
+        var record: SyncRecord
+        var earliestCopy: Date?
+    }
+
+    public static func coalesce(_ records: [SyncRecord]) -> [SyncRecord] {
+        guard records.count > 1 else { return records }
+        var items: [UUID: ItemState] = [:]
+        var collections: [UUID: SyncRecord] = [:]
+        var passthrough: [SyncRecord] = []
+
+        for record in records.sorted(by: { $0.stamp < $1.stamp }) {
+            consume(record, items: &items, collections: &collections, passthrough: &passthrough)
+        }
+
+        var result: [SyncRecord] = items.values.map(finalizedItemRecord)
+        result.reserveCapacity(items.count + collections.count + passthrough.count)
+        result.append(contentsOf: collections.values)
+        result.append(contentsOf: passthrough)
+        return result.sorted { $0.stamp < $1.stamp }
+    }
+
+    private static func consume(
+        _ record: SyncRecord,
+        items: inout [UUID: ItemState],
+        collections: inout [UUID: SyncRecord],
+        passthrough: inout [SyncRecord]
+    ) {
+        switch record.kind {
+        case .item:
+            guard let meta = try? record.decodeMetadata(SyncItemRecord.self) else {
+                return passthrough.append(record)
+            }
+            let copyTime = meta.curation.copiedAt ?? meta.timestamp
+            let earliest = items[meta.id]?.earliestCopy.map { min($0, copyTime) } ?? copyTime
+            items[meta.id] = ItemState(record: record, earliestCopy: earliest)
+        case .collection:
+            guard let col = try? record.decodeMetadata(SyncCollectionRecord.self) else {
+                return passthrough.append(record)
+            }
+            collections[col.id] = record
+        case .tombstone:
+            guard let tomb = try? record.decodeMetadata(SyncTombstoneRecord.self) else {
+                return passthrough.append(record)
+            }
+            if tomb.kind == .item {
+                items[tomb.id] = ItemState(record: record, earliestCopy: nil)
+            } else {
+                collections[tomb.id] = record
+            }
+        case .curation, .pasteCounts, .enroll, .rekey:
+            passthrough.append(record)
+        }
+    }
+
+    private static func finalizedItemRecord(_ state: ItemState) -> SyncRecord {
+        var finalRecord = state.record
+        guard finalRecord.kind == .item,
+              let earliest = state.earliestCopy,
+              var meta = try? finalRecord.decodeMetadata(SyncItemRecord.self) else { return finalRecord }
+        let currentCopy = meta.curation.copiedAt ?? meta.timestamp
+        if earliest < currentCopy {
+            meta.curation.copiedAt = earliest
+            if let encoded = try? SyncRecord.encode(meta) {
+                finalRecord.metadata = encoded
+            }
+        }
+        return finalRecord
+    }
+}

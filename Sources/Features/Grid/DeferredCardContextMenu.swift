@@ -13,6 +13,7 @@ struct DeferredCardContextMenu: View {
     let card: ClipboardCard
     let isRevealed: Bool
     let isCovered: Bool
+    let isPinned: Bool
 
     var body: some View {
         card.cardContextMenu

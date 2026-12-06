@@ -21,6 +21,9 @@ public enum SyncJournal {
     /// True while `StorageService.applySync` writes what another Mac said, so those saves keep the remote stamps.
     @TaskLocal public static var isApplyingRemote = false
 
+    public static let syncBatchDidBeginNotification = Notification.Name("PestoSyncBatchDidBegin")
+    public static let syncBatchDidEndNotification = Notification.Name("PestoSyncBatchDidEnd")
+
     public static func enable(for container: ModelContainer, clock: SyncClock) {
         clocks.withLock { $0[ObjectIdentifier(container)] = Entry(container: container, clock: clock) }
     }

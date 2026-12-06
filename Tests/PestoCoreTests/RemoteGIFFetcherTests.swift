@@ -126,7 +126,7 @@ struct RemoteGIFFetcherTests {
         let downloads = Counter()
         let checks = Counter()
         let locked = Mutex(false)
-        let budget = URLMetadataFetcher(linkPreviewCache: nil)
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return locked.withLock { $0 }

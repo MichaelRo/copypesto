@@ -5,6 +5,9 @@ import XCTest
 /// confirmation, from the menu, `pesto://clear` and AppleScript alike.
 final class ClearHistoryTests: PestoUITestCase {
     private func chooseClear(_ identifier: String) throws {
+        // Closing the shelf restores focus to the previous app; activate Pesto before clicking its status item so
+        // XCTest does not drop the submenu click on a deactivated app.
+        app.activate()
         let statusItem = try statusItemOrSkip()
         statusItem.click()
         let parent = app.menuItems["Clear History"]

@@ -22,6 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import verify_judge  # noqa: E402
 
 TEST_STEP_NAMES = {"hosted + UI tests", "hosted tests (UI skipped)", "snapshots"}
+MOBILE_STEP_NAMES = {"iOS unit + UI tests (iPhone, iPad)", "iOS unit tests (iPhone, iPad)"}
 
 
 def normalize_id(raw):
@@ -91,15 +92,9 @@ def main(argv=None):
     stamp = args.stamp
 
     meta_path = run_dir / "run-meta.json"
-    orig_summary_path = run_dir / "tests-summary.json"
-    orig_tree_path = run_dir / "tests-tree.json"
-    rerun_summary_path = run_dir / f"rerun-{stamp}-summary.json"
-    rerun_tree_path = run_dir / f"rerun-{stamp}-tree.json"
-
-    for required in (meta_path, orig_summary_path, orig_tree_path, rerun_summary_path, rerun_tree_path):
-        if not required.is_file():
-            print(f"reconcile refused: missing {required.name}", file=sys.stderr)
-            return 1
+    if not meta_path.is_file():
+        print(f"reconcile refused: missing {meta_path.name}", file=sys.stderr)
+        return 1
 
     meta = json.loads(meta_path.read_text())
     if meta.get("dirty"):
@@ -132,44 +127,107 @@ def main(argv=None):
     if not steps:
         print("reconcile refused: run-meta.json has no recorded steps", file=sys.stderr)
         return 1
+    hosted_failed = False
+    mobile_failed = False
     for step in steps:
         name = step.get("name", "")
         status = step.get("status", "")
-        if name not in TEST_STEP_NAMES and status != "PASS":
+        if status == "PASS":
+            continue
+        if name in TEST_STEP_NAMES:
+            hosted_failed = True
+        elif name in MOBILE_STEP_NAMES:
+            mobile_failed = True
+        else:
             print(f"reconcile refused: non-test step failed: {name} ({status})", file=sys.stderr)
             return 1
 
-    rerun_summary = json.loads(rerun_summary_path.read_text())
-    if rerun_summary.get("failedTests", 0) != 0 or (rerun_summary.get("testFailures") or []):
-        print("reconcile refused: rerun still has test failures", file=sys.stderr)
-        return 1
-
-    orig_summary = json.loads(orig_summary_path.read_text())
-    orig_failures = orig_summary.get("testFailures") or []
-    orig_tree = json.loads(orig_tree_path.read_text())
-    rerun_tree = json.loads(rerun_tree_path.read_text())
-
-    merged_tree = merge_test_trees(orig_tree, rerun_tree, orig_failures)
-    merged_cases = {
-        (bundle, normalize_id(ident)): result for bundle, ident, result in verify_judge.collect_cases(merged_tree)
-    }
-    for failure in orig_failures:
-        target = failure.get("targetName", "")
-        ident = failure.get("testIdentifierString", "")
-        if "/" in ident:
-            if merged_cases.get((target, normalize_id(ident))) != "Passed":
-                print(f"reconcile refused: {target}/{ident} did not pass in merged results", file=sys.stderr)
+    if hosted_failed:
+        orig_summary_path = run_dir / "tests-summary.json"
+        orig_tree_path = run_dir / "tests-tree.json"
+        rerun_summary_path = run_dir / f"rerun-{stamp}-summary.json"
+        rerun_tree_path = run_dir / f"rerun-{stamp}-tree.json"
+        for required in (orig_summary_path, orig_tree_path, rerun_summary_path, rerun_tree_path):
+            if not required.is_file():
+                print(f"reconcile refused: missing {required.name}", file=sys.stderr)
                 return 1
 
-    _, problems = verify_judge.judge_hosted(
-        merged_tree,
-        includes_ui=not bool(meta.get("skip_ui", False)),
-        includes_snapshots=bool(meta.get("runs_snapshots", False)),
-    )
-    if problems:
-        for problem in problems:
-            print(f"reconcile refused: {problem}", file=sys.stderr)
-        return 1
+        rerun_summary = json.loads(rerun_summary_path.read_text())
+        if rerun_summary.get("failedTests", 0) != 0 or (rerun_summary.get("testFailures") or []):
+            print("reconcile refused: rerun still has test failures", file=sys.stderr)
+            return 1
+
+        orig_summary = json.loads(orig_summary_path.read_text())
+        orig_failures = orig_summary.get("testFailures") or []
+        orig_tree = json.loads(orig_tree_path.read_text())
+        rerun_tree = json.loads(rerun_tree_path.read_text())
+
+        merged_tree = merge_test_trees(orig_tree, rerun_tree, orig_failures)
+        merged_cases = {
+            (bundle, normalize_id(ident)): result for bundle, ident, result in verify_judge.collect_cases(merged_tree)
+        }
+        for failure in orig_failures:
+            target = failure.get("targetName", "")
+            ident = failure.get("testIdentifierString", "")
+            if "/" in ident:
+                if merged_cases.get((target, normalize_id(ident))) != "Passed":
+                    print(f"reconcile refused: {target}/{ident} did not pass in merged results", file=sys.stderr)
+                    return 1
+
+        _, problems = verify_judge.judge_hosted(
+            merged_tree,
+            includes_ui=not bool(meta.get("skip_ui", False)),
+            includes_snapshots=bool(meta.get("runs_snapshots", False)),
+        )
+        if problems:
+            for problem in problems:
+                print(f"reconcile refused: {problem}", file=sys.stderr)
+            return 1
+
+    if mobile_failed:
+        merged_mobile = {}
+        for device in ("phone", "pad"):
+            orig_mobile_path = run_dir / f"mobile-{device}.json"
+            if not orig_mobile_path.is_file():
+                print(f"reconcile refused: missing {orig_mobile_path.name}", file=sys.stderr)
+                return 1
+            orig_mobile_tree = json.loads(orig_mobile_path.read_text())
+            failed_cases = [
+                {"targetName": bundle, "testIdentifierString": ident}
+                for bundle, ident, result in verify_judge.collect_cases(orig_mobile_tree)
+                if result == "Failed"
+            ]
+            if not failed_cases:
+                merged_mobile[device] = orig_mobile_tree
+                continue
+            rerun_msum = run_dir / f"rerun-{stamp}-mobile-{device}-summary.json"
+            rerun_mtree = run_dir / f"rerun-{stamp}-mobile-{device}-tree.json"
+            for required in (rerun_msum, rerun_mtree):
+                if not required.is_file():
+                    print(f"reconcile refused: missing {required.name}", file=sys.stderr)
+                    return 1
+            msum = json.loads(rerun_msum.read_text())
+            if msum.get("failedTests", 0) != 0 or (msum.get("testFailures") or []):
+                print(f"reconcile refused: mobile-{device} rerun still has test failures", file=sys.stderr)
+                return 1
+            merged_tree = merge_test_trees(orig_mobile_tree, json.loads(rerun_mtree.read_text()), failed_cases)
+            merged_cases = {
+                (bundle, normalize_id(ident)): result for bundle, ident, result in verify_judge.collect_cases(merged_tree)
+            }
+            for failure in failed_cases:
+                target, ident = failure["targetName"], failure["testIdentifierString"]
+                if merged_cases.get((target, normalize_id(ident))) != "Passed":
+                    print(f"reconcile refused: mobile-{device} {target}/{ident} did not pass in merged results", file=sys.stderr)
+                    return 1
+            merged_mobile[device] = merged_tree
+        skip_ui = bool(meta.get("skip_ui", False))
+        _, problems = verify_judge.judge_mobile(
+            merged_mobile["phone"], merged_mobile["pad"], includes_ui=not skip_ui, pad_ui_only=not skip_ui
+        )
+        if problems:
+            for problem in problems:
+                print(f"reconcile refused: {problem}", file=sys.stderr)
+            return 1
 
     build_dir = repo / ".build"
     build_dir.mkdir(parents=True, exist_ok=True)

@@ -95,7 +95,18 @@ final class AppState {
         }
     }
 
-    var selectedCollectionID: UUID?
+    var selectedCollectionID: UUID? {
+        didSet {
+            if selectedCollectionID != nil { showPinnedOnly = false }
+        }
+    }
+
+    var showPinnedOnly = false {
+        didSet {
+            if showPinnedOnly { selectedCollectionID = nil }
+        }
+    }
+
     /// A clip the shelf should focus once it shows it: Show in History from a learned rule (ADR 0093).
     var pendingFocusClipID: UUID?
     /// Locked collections opened with Touch ID or the password since the shelf last closed (ADR 0081).
@@ -567,33 +578,5 @@ final class AppState {
                 self?.relockIfIdle()
             }
         }
-    }
-
-    var asShelfActions: ShelfActionDispatcher {
-        ShelfActionDispatcher(
-            writeItem: { [weak self] item in self?.writeItem(item) },
-            writeText: { [weak self] text, protected in self?.writeText(text, protected: protected) },
-            authenticateInShelf: { [weak self] reason, auth, embedded, grace in
-                guard let self else { return false }
-                return await self.authenticateInShelf(
-                    reason: reason, authenticator: auth, embeddedAvailable: embedded, grace: grace
-                )
-            },
-            performBiometricUnlock: { [weak self] in
-                await self?.performBiometricUnlock()
-            },
-            finishShelfAuthentication: { [weak self] success in
-                self?.finishShelfAuthentication(success: success)
-            },
-            checkForUpdates: { [weak self] in
-                self?.checkForUpdates?()
-            },
-            showWelcome: { [weak self] in
-                self?.showWelcome?()
-            },
-            refreshAuthentication: { [weak self] in
-                await self?.refreshAuthenticationAvailability()
-            }
-        )
     }
 }

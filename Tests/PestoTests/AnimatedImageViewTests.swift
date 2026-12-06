@@ -10,26 +10,26 @@ import Testing
 struct AnimatedImageViewTests {
     @Test("when an animated image is wide, sizeThatFits preserves its aspect ratio within bounds")
     func whenWideImage_thenSizeThatFitsPreservesAspect() {
-        let imageSize = CGSize(width: 480, height: 240) // 2:1 aspect ratio
+        let imageSize = CGSize(width: 480, height: 240)
         let proposal = ProposedViewSize(width: 288, height: 180)
         let size = AnimatedImageView.sizeThatFits(imageSize: imageSize, proposal: proposal)
 
         #expect(size != nil)
         if let size {
             #expect(size.width == 288)
-            #expect(size.height == 144) // 288 / 2 = 144, not forced 180 or forced minHeight
+            #expect(size.height == 144)
         }
     }
 
     @Test("when an animated image is tall, sizeThatFits preserves its aspect ratio within bounds")
     func whenTallImage_thenSizeThatFitsPreservesAspect() {
-        let imageSize = CGSize(width: 200, height: 400) // 1:2 aspect ratio
+        let imageSize = CGSize(width: 200, height: 400)
         let proposal = ProposedViewSize(width: 288, height: 180)
         let size = AnimatedImageView.sizeThatFits(imageSize: imageSize, proposal: proposal)
 
         #expect(size != nil)
         if let size {
-            #expect(size.width == 90) // 180 * 0.5 = 90, not forced 288
+            #expect(size.width == 90)
             #expect(size.height == 180)
         }
     }
@@ -80,5 +80,39 @@ struct AnimatedImageViewTests {
             #expect(size.width == 300)
             #expect(size.height == 150)
         }
+    }
+
+    @Test("wide GIF in square bounds scales to fill height and centers horizontally")
+    func whenWideImageInSquareBounds_thenAspectFillCoversBounds() {
+        let bounds = CGRect(x: 0, y: 0, width: 160, height: 140)
+        let rect = AnimatedImageView.aspectFillRect(imageSize: CGSize(width: 400, height: 200), in: bounds)
+        #expect(rect.height == 140)
+        #expect(rect.width == 280)
+        #expect(rect.minX == -60)
+        #expect(rect.minY == 0)
+    }
+
+    @Test("tall GIF in square bounds scales to fill width and centers vertically")
+    func whenTallImageInSquareBounds_thenAspectFillCoversBounds() {
+        let bounds = CGRect(x: 0, y: 0, width: 160, height: 140)
+        let rect = AnimatedImageView.aspectFillRect(imageSize: CGSize(width: 100, height: 200), in: bounds)
+        #expect(rect.width == 160)
+        #expect(rect.height == 320)
+        #expect(rect.minX == 0)
+        #expect(rect.minY == -90)
+    }
+
+    @Test("zero-sized image or bounds returns bounds safely")
+    func whenZeroSize_thenReturnsBounds() {
+        let bounds = CGRect(x: 0, y: 0, width: 160, height: 140)
+        #expect(AnimatedImageView.aspectFillRect(imageSize: .zero, in: bounds) == bounds)
+        #expect(AnimatedImageView.aspectFillRect(imageSize: CGSize(width: 100, height: 100), in: .zero) == .zero)
+    }
+
+    @Test("SynchronizedGIFImageView disables wantsUpdateLayer so AppKit calls draw(_:) for aspect-fill")
+    func whenCreated_thenWantsUpdateLayerIsFalse() {
+        let imageView = SynchronizedGIFImageView()
+        imageView.wantsLayer = true
+        #expect(imageView.wantsUpdateLayer == false)
     }
 }

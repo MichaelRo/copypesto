@@ -224,14 +224,26 @@ extension GridView {
         return allowed && !NSWorkspace.shared.isVoiceOverEnabled && !ShelfExperiments.shared.isOn("alwaysFull")
     }
 
+    private enum CycleTarget: Equatable {
+        case all, pinned, collection(UUID)
+    }
+
     private func applyPendingCycle() {
         let steps = pendingCycleSteps
         pendingCycleSteps = 0
         lastCycleApplied = .now
-        let ids: [UUID?] = [nil] + pinboards.map { Optional($0.id) }
+        let hasPinned = appState.showPinnedOnly || !(appState.historyStore?.searchIndex()?.matching(
+            HistoryCriteria(hidesSensitive: hidesSensitiveClips, pinnedOnly: true)
+        ).isEmpty ?? true)
+        var targets: [CycleTarget] = [.all]
+        if hasPinned { targets.append(.pinned) }
+        targets.append(contentsOf: pinboards.map { .collection($0.id) })
         guard steps != 0 else { return }
-        let current = ids.firstIndex(where: { $0 == appState.selectedCollectionID }) ?? 0
-        let next = ((current + steps) % ids.count + ids.count) % ids.count
+        let active: CycleTarget = appState.showPinnedOnly
+            ? .pinned
+            : appState.selectedCollectionID.map(CycleTarget.collection) ?? .all
+        let current = targets.firstIndex(of: active) ?? 0
+        let next = ((current + steps) % targets.count + targets.count) % targets.count
         let switching = PerfSignposts.shelf.begin("collectionSwitch")
         defer { switching.endAfterNextCommit() }
         let quality = adaptsSwitchQuality ? switchPolicy.quality(at: .now) : .full
@@ -248,7 +260,15 @@ extension GridView {
         }
         // Filtered here, in the same step as the switch: left to `onChange` the first frame built the new row from the
         // previous collection's clips and the right ones replaced them a frame later.
-        appState.selectedCollectionID = ids[next]
+        switch targets[next] {
+        case .all:
+            appState.showPinnedOnly = false
+            appState.selectedCollectionID = nil
+        case .pinned:
+            appState.showPinnedOnly = true
+        case let .collection(id):
+            appState.selectedCollectionID = id
+        }
         displayLimit = 1000
         let filtering = PerfSignposts.shelf.begin("collectionFilter")
         let filtered = computeFiltered()

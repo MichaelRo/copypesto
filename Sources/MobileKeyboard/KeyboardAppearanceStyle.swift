@@ -19,12 +19,18 @@ struct KeyboardAppearanceStyle {
     )
     -> Bool? {
         // The view's override can outlast a host field. Keep the last independently observed style across reattachment.
-        if let system = Self.isDark(requested: nil, system: screen)
-            ?? Self.isDark(requested: nil, system: inherited)
+        // Prefer the host-inherited keyboard trait over UIScreen, which ignores app overrideUserInterfaceStyle and
+        // reports stale light mode across app switches.
+        if let system = Self.isDark(requested: nil, system: inherited)
+            ?? Self.isDark(requested: nil, system: screen)
         {
             lastSystemStyle = system
         }
         return Self.isDark(requested: requested, system: nil) ?? lastSystemStyle
+    }
+
+    mutating func reset() {
+        lastSystemStyle = nil
     }
 
     static func isDark(requested appearance: UIKeyboardAppearance?, system: UIUserInterfaceStyle?) -> Bool? {

@@ -215,7 +215,8 @@ public actor StorageService: ModelActor {
            )
         {
             if popsLookalikePicture {
-                similar.bringToFront(at: now)
+                let targetDate = bumpsExistingDuplicate ? now : max(similar.timestamp, capture.timestamp)
+                if bumpsExistingDuplicate || targetDate > similar.timestamp { similar.bringToFront(at: targetDate) }
                 await updateDuplicateSource(similar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID)
                 if let resolved = try validatedManualCollectionID(collectionID),
                    try !assignCollectionOnlyIfUnfiled || isUnfiled(similar.collectionID)
@@ -285,11 +286,10 @@ public actor StorageService: ModelActor {
         // end, so the duplicate check is made again now that nothing suspends before the insert.
         let resolvedCollectionID = try validatedManualCollectionID(collectionID)
         if !keepsSameText, try await popExistingDuplicate(
-            matching: descriptor, hash: hash, now: now, bundleID: nil, collectionID: resolvedCollectionID,
+            matching: descriptor, hash: hash, now: bumpsExistingDuplicate ? now : capture.timestamp, bundleID: nil,
+            onlyAdvanceTimestamp: !bumpsExistingDuplicate, collectionID: resolvedCollectionID,
             assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
-        ) {
-            return
-        }
+        ) { return }
 
         stages.next("encrypt")
         // 7. Encrypt raw payload (use effectivePayload so rule-transformed text is stored).

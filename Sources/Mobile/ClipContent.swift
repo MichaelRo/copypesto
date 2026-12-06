@@ -12,8 +12,13 @@ enum ClipContent: Equatable {
 
     static func make(type: ClipboardType, payload: Data, mimeType: String?) -> ClipContent? {
         if type == .image {
-            let identifier = mimeType.flatMap { UTType($0) }?.identifier ?? UTType.png.identifier
-            return payload.isEmpty ? nil : .picture(payload, typeIdentifier: identifier)
+            guard !payload.isEmpty else { return nil }
+            let identifier = if payload.isGIF {
+                UTType.gif.identifier
+            } else {
+                mimeType.flatMap { UTType($0) ?? UTType(mimeType: $0) }?.identifier ?? UTType.png.identifier
+            }
+            return .picture(payload, typeIdentifier: identifier)
         }
         guard let text = String(data: payload, encoding: .utf8), !text.isEmpty else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

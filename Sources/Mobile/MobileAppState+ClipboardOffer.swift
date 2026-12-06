@@ -48,30 +48,43 @@ extension MobileAppState {
             defaults.set(count, for: Setting.lastSeenPasteboardChange)
             clipboardOfferCount = count
         case .addNow:
-            defaults.set(count, for: Setting.lastSeenPasteboardChange)
-            clipboardOfferCount = nil
-            let providers = pasteboard.itemProviders
-            guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
-            guard !providers.isEmpty else {
-                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
-                return
-            }
-            let capture: PasteboardCapture?
-            do {
-                capture = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: types)
-            } catch {
-                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
-                return
-            }
-            guard let capture else { return }
-            _ = await add(
-                capture.with(captureMethod: .paste).with(isRemote: isRemote),
-                into: resolvedDefaultPasteCollectionID(defaults: defaults),
-                assignCollectionOnlyIfUnfiled: true,
-                reportEmpty: false
+            await addClipboardOfferNow(
+                pasteboard: pasteboard,
+                count: count,
+                defaults: defaults,
+                types: types,
+                isRemote: isRemote
             )
-            recordAutomaticCapture(.working(clock()), defaults: defaults)
         }
+    }
+
+    private func addClipboardOfferNow(
+        pasteboard: UIPasteboard, count: Int, defaults: UserDefaults, types: [String], isRemote: Bool
+    ) async {
+        defaults.set(count, for: Setting.lastSeenPasteboardChange)
+        clipboardOfferCount = nil
+        let providers = pasteboard.itemProviders
+        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
+        guard !providers.isEmpty else {
+            recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+            return
+        }
+        let capture: PasteboardCapture?
+        do {
+            capture = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: types)
+        } catch {
+            recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+            return
+        }
+        guard let capture else { return }
+        _ = await add(
+            capture.with(captureMethod: .paste).with(isRemote: isRemote),
+            into: resolvedDefaultPasteCollectionID(defaults: defaults),
+            assignCollectionOnlyIfUnfiled: true,
+            reportEmpty: false,
+            bumpsExistingDuplicate: !isRemote
+        )
+        recordAutomaticCapture(.working(clock()), defaults: defaults)
     }
 
     private func recordAutomaticCapture(_ status: AutomaticCaptureStatus, defaults: UserDefaults) {

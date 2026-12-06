@@ -35,5 +35,6 @@ extension ClipboardCard: Equatable {
             && lhs.suggestedHotkeySlot == rhs.suggestedHotkeySlot
             && lhs.showsFirstCopyTime == rhs.showsFirstCopyTime
             && lhs.inCollection == rhs.inCollection
+            && lhs.isPinned == rhs.isPinned
     }
 }

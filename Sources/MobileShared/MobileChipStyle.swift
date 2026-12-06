@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Pesto's chip on the ground, as the Mac's `PestoChip` draws it: a light wash of the accent (or the collection's
-/// color), stronger and outlined when chosen, with a check mark so the choice does not rest on color alone.
+/// color), stronger and outlined when chosen, with a check mark when Differentiate Without Color is on.
 struct MobileChipStyle: ButtonStyle {
     static let horizontalInset: CGFloat = 12
 

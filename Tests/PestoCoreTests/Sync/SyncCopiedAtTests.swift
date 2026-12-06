@@ -78,7 +78,7 @@ struct SyncCopiedAtTests {
         try inbox.publish(InboxPublicKey(key.publicKey))
         world.tick()
         try inbox.deposit(#require(InboxItem.text("older", at: world.time.now)))
-        let report = await InboxDrain(inbox: inbox, privateKey: key).run(into: phone.service)
+        let report = await InboxDrain(inbox: inbox, privateKey: key, clock: { time.now }).run(into: phone.service)
 
         #expect(report.added == 1)
         #expect(try world.clips(on: phone).max(by: { $0.timestamp < $1.timestamp })?.id == id)

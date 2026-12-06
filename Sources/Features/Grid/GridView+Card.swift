@@ -108,7 +108,8 @@ extension GridView {
             isSuggested: isSuggested,
             suggestedHotkeySlot: suggestedHotkeySlot,
             showsFirstCopyTime: showsFirstCopyTime,
-            inCollection: appState.selectedCollectionID != nil
+            inCollection: appState.selectedCollectionID != nil,
+            isPinned: item.isPinned
         )
         .equatable()
         .overlay(alignment: cardInsertionBar?.target == item.id && cardInsertionBar?

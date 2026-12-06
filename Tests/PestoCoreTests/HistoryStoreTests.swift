@@ -406,4 +406,43 @@ struct HistoryStoreTests {
         #expect(store.fetchCount == fetches)
         #expect(store.items.map(\.displayPreviewText) == ["mine"])
     }
+
+    @Test("saves inside a sync batch coalesce into a single UI revision update when the batch ends")
+    func whenSavesOccurInsideSyncBatch_thenRevisionUpdatesOnceAtEnd() async throws {
+        try await ingest("initial", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        let startRevision = store.revision
+
+        NotificationCenter.default.post(name: SyncJournal.syncBatchDidBeginNotification, object: container)
+        try await ingest("first", at: 2000)
+        try await ingest("second", at: 3000)
+        try await ingest("third", at: 4000)
+        try await settle()
+
+        #expect(store.revision == startRevision, "visible store must defer updates until sync batch ends")
+
+        NotificationCenter.default.post(name: SyncJournal.syncBatchDidEndNotification, object: container)
+        #expect(store.revision == startRevision + 1)
+        #expect(store.items.map(\.displayPreviewText) == ["third", "second", "first", "initial"])
+    }
+
+    @Test("async save notifications that arrive after syncBatchDidEndNotification still coalesce into one revision")
+    func whenBatchEndsBeforeAsyncSavesDrain_thenStillCoalescesIntoOneRevision() async throws {
+        try await ingest("initial", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        let startRevision = store.revision
+
+        NotificationCenter.default.post(name: SyncJournal.syncBatchDidBeginNotification, object: container)
+        try await ingest("first", at: 2000)
+        try await ingest("second", at: 3000)
+        try await ingest("third", at: 4000)
+        // Post end immediately before async ModelSaveObserver MainActor tasks have drained.
+        NotificationCenter.default.post(name: SyncJournal.syncBatchDidEndNotification, object: container)
+        try await settle()
+
+        #expect(store.revision == startRevision + 1)
+        #expect(store.items.map(\.displayPreviewText) == ["third", "second", "first", "initial"])
+    }
 }

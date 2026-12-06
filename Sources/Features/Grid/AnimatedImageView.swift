@@ -23,9 +23,28 @@ struct AnimatedImageView: NSViewRepresentable {
         return CGSize(width: scaledWidth, height: scaledHeight)
     }
 
+    static func aspectFillRect(imageSize: CGSize, in bounds: CGRect) -> CGRect {
+        guard imageSize.width > 0, imageSize.height > 0, bounds.width > 0, bounds.height > 0 else {
+            return bounds
+        }
+        let scale = max(bounds.width / imageSize.width, bounds.height / imageSize.height)
+        let width = imageSize.width * scale
+        let height = imageSize.height * scale
+        return CGRect(
+            x: bounds.midX - width / 2,
+            y: bounds.midY - height / 2,
+            width: width,
+            height: height
+        )
+    }
+
     func makeNSView(context _: Context) -> SynchronizedGIFImageView {
         let view = SynchronizedGIFImageView()
         view.imageAlignment = .alignCenter
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        view.setContentHuggingPriority(.defaultLow, for: .vertical)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         view.wantsLayer = true
         view.layer?.masksToBounds = true
         view.configure(image: image, animates: animates, scaling: contentMode, aspectFit: aspectFit)
@@ -37,15 +56,24 @@ struct AnimatedImageView: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView _: SynchronizedGIFImageView, context _: Context) -> CGSize? {
-        guard aspectFit else { return nil }
-        return Self.sizeThatFits(imageSize: image.size, proposal: proposal)
+        if aspectFit {
+            return Self.sizeThatFits(imageSize: image.size, proposal: proposal)
+        }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? image.size.width
+        let height = proposal.height.flatMap { $0.isFinite ? $0 : nil } ?? image.size.height
+        return CGSize(width: width, height: height)
     }
 }
 
 @MainActor
 final class SynchronizedGIFImageView: NSImageView {
     private(set) var shouldAnimate = false
+    private var usesAspectFill = false
     var lastRenderedFrameIndex: Int?
+
+    override var wantsUpdateLayer: Bool {
+        false
+    }
 
     func configure(image: NSImage, animates: Bool, scaling: NSImageScaling, aspectFit: Bool = false) {
         let changedImage = self.image !== image
@@ -53,11 +81,29 @@ final class SynchronizedGIFImageView: NSImageView {
             self.image = image
             lastRenderedFrameIndex = nil
         }
+        let nextAspectFill = !aspectFit
+        if usesAspectFill != nextAspectFill {
+            usesAspectFill = nextAspectFill
+            needsDisplay = true
+        }
         imageScaling = scaling
         layer?.contentsGravity = aspectFit ? .resizeAspect : .resizeAspectFill
         super.animates = false
         shouldAnimate = animates
         AnimatedGIFClock.shared.updateMembership(for: self)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard usesAspectFill else {
+            super.draw(dirtyRect)
+            return
+        }
+        guard let image, let context = NSGraphicsContext.current else { return }
+        context.saveGraphicsState()
+        NSBezierPath(rect: bounds).addClip()
+        let targetRect = AnimatedImageView.aspectFillRect(imageSize: image.size, in: bounds)
+        image.draw(in: targetRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+        context.restoreGraphicsState()
     }
 
     override func viewDidMoveToWindow() {

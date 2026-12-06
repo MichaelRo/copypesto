@@ -9,11 +9,24 @@ struct PlainTextBody: View {
     var hasTitle = false
 
     var body: some View {
-        Text(CardPreviewText.display(text))
-            .font(isCode ? .footnote.monospaced() : .callout)
-            .foregroundStyle(.primary.opacity(0.92))
-            .lineLimit(metrics.lines(isCode ? .footnote : .callout, hasTitle: hasTitle))
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+        let display = CardPreviewText.display(text)
+        if display.isEmpty {
+            Image(systemName: "text.alignleft")
+                .scaledFont(
+                    size: metrics.isSearchCompact ? 15 : 20,
+                    weight: .regular,
+                    maxScale: CardMetrics.maxTextScale
+                )
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .accessibilityHidden(true)
+        } else {
+            Text(display)
+                .font(isCode ? .footnote.monospaced() : .callout)
+                .foregroundStyle(.primary.opacity(0.92))
+                .lineLimit(metrics.lines(isCode ? .footnote : .callout, hasTitle: hasTitle))
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
     }
 }
 

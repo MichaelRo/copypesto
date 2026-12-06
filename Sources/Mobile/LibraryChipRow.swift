@@ -9,6 +9,7 @@ struct LibraryChipRow: View {
     @Environment(LibraryModel.self) private var library
     @Environment(MobileAppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.pestoAccent) private var accent
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @AppStorage(Setting.hiddenMobileCollections) private var hiddenStored: String
@@ -23,7 +24,7 @@ struct LibraryChipRow: View {
         let railInsets = 2 * CardGridLayout.margin
         let buttonInsets = 2 * MobileChipStyle.horizontalInset
         let trailingControl = library.isSearching ? 0 : newCollectionWidth + LibraryChip.spacing
-        return max(TouchTarget.minimum, viewportWidth - railInsets - buttonInsets - trailingControl)
+        return min(220, max(TouchTarget.minimum, viewportWidth - railInsets - buttonInsets - trailingControl))
     }
 
     private var visibleCollections: [Pinboard] {
@@ -367,17 +368,24 @@ struct LibraryChipRow: View {
             withAnimation(Motion.animation(.pestoQuick)) { library.filter.choose(chip) }
         } label: {
             HStack(spacing: 4) {
-                if active {
+                if active, differentiateWithoutColor {
                     Image(systemName: "checkmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
                 }
                 CollectionIcon(symbol: symbol)
                     .foregroundStyle(tint.map { active ? $0 : $0.opacity(0.85) } ?? .primary)
                     .accessibilityHidden(true)
-                Text(label)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: labelWidth == nil, vertical: true)
+                if let labelWidth {
+                    Text(label)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: labelWidth, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
+                } else {
+                    Text(label)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: true)
+                }
             }
-            .frame(maxWidth: labelWidth)
         }
         .buttonStyle(MobileChipStyle(isActive: active, tint: tint, usesGlass: true))
         .accessibilityLabel(label)

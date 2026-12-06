@@ -34,7 +34,7 @@ struct CommandBarView: View {
     @State var chipInsertionBar: CollectionReorder.InsertionBar?
     @State var chipFrozenFrames: [UUID: CGRect]?
     @State var chipFrames: [UUID: CGRect] = [:]
-    @State private var isAllDropTarget = false
+    @State var isAllDropTarget = false
     @State private var isNewCollectionDropTarget = false
     @State var chipsContentWidth: CGFloat?
     @State var customRangeSingleDay = false
@@ -139,26 +139,8 @@ struct CommandBarView: View {
     var scrollableChips: some View {
         let creating = appState.isCreatingCollection
         return HStack(spacing: 8) {
-            CollectionChip(
-                name: "All",
-                symbolName: "tray.full",
-                color: .primary,
-                isSelected: appState.selectedCollectionID == nil,
-                spokenName: "All collections"
-            ) {
-                appState.selectedCollectionID = nil
-            }
-            .id(Self.allChipID)
-            .overlay { if isAllDropTarget, appState.isDragging { Capsule().strokeBorder(
-                Color.primary.opacity(0.5),
-                lineWidth: 1.5
-            ) } }
-            .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
-                guard let itemID = appState.draggingItemID else { return false }
-                moveItem(id: itemID, toCollectionID: nil)
-                appState.draggingItemID = nil
-                return true
-            }
+            allCollectionChip
+            if showsPinnedChip { pinnedCollectionChip }
 
             ForEach(shownPinboards) { pinboard in
                 PinboardChipView(
@@ -565,7 +547,7 @@ struct CommandBarView: View {
         searchHistoryRaw = SearchHistory.recording(query, in: searchHistoryRaw)
     }
 
-    private func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
+    func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
         if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
             return
         }

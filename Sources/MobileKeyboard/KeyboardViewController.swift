@@ -143,6 +143,9 @@ final class KeyboardViewController: UIInputViewController {
         setKey = nil
         noticeTask?.cancel()
         model.captureNotice = nil
+        appearance.reset()
+        view.overrideUserInterfaceStyle = .unspecified
+        model.appearanceIsDark = nil
     }
 
     override func selectionDidChange(_ textInput: (any UITextInput)?) {

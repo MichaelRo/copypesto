@@ -2,6 +2,7 @@
 import Foundation
 import Testing
 import UIKit
+import UniformTypeIdentifiers
 @testable import PestoMobile
 
 @Suite("A card's GIF frames are held only while the card is on screen, decoded after it settles, a few at a time")
@@ -108,5 +109,14 @@ struct GIFPlaybackTests {
             return animation()
         }
         #expect(decodes.calls == 0)
+    }
+
+    @Test("ClipContent.make preserves UTType.gif for GIF payloads regardless of mimeType")
+    func whenImagePayloadIsGIF_thenClipContentUsesGIFUTI() {
+        let gifData = Data([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00])
+        for mimeType in [nil, "image/gif", "public.png", "com.compuserve.gif"] {
+            let content = ClipContent.make(type: .image, payload: gifData, mimeType: mimeType)
+            #expect(content == .picture(gifData, typeIdentifier: UTType.gif.identifier))
+        }
     }
 }

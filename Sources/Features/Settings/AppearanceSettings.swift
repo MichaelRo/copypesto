@@ -110,7 +110,7 @@ struct AppearanceSettings: View {
                 }
                 .settingsRow("Card size")
 
-                HStack(spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
                     HStack(spacing: 4) {
                         Text("Mark style")
                         InfoPopoverButton(
@@ -122,19 +122,20 @@ struct AppearanceSettings: View {
                         )
                     }
                     Spacer(minLength: 8)
-                    Picker("Mark style", selection: Binding(
-                        get: { MarkStyleChoice(stored: markStyleRaw) },
-                        set: { markStyleRaw = $0.rawValue }
-                    )) {
-                        ForEach(MarkStyleChoice.allCases, id: \.rawValue) { choice in
-                            Text(choice.title).tag(choice)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    PreviewPicker(
+                        title: "Mark style",
+                        options: MarkStyleChoice.allCases,
+                        selection: Binding(
+                            get: { MarkStyleChoice(stored: markStyleRaw) },
+                            set: { markStyleRaw = $0.rawValue }
+                        ),
+                        label: \.title,
+                        identifier: { AccessibilityID.settingsChoice("markStyle", $0.rawValue) },
+                        tileSize: CGSize(width: 74, height: 46),
+                        cornerRadius: 9,
+                        preview: { MarkStylePreview(choice: $0) }
+                    )
                     .fixedSize()
-                    .labelsHidden()
-                    .accessibilityLabel("Mark style")
-                    .accessibilityIdentifier(AccessibilityID.settingsChoice("markStyle", "picker"))
                 }
                 .settingsRow("Mark style")
             }

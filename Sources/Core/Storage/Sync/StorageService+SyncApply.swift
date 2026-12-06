@@ -322,7 +322,7 @@ extension StorageService {
     /// non-remote copy time and source metadata from the authoritative synced record.
     private func reconcileStaleRemoteCapture(_ item: ClipboardItem, with meta: SyncItemRecord) {
         guard item.isRemote, !meta.isRemote, meta.timestamp < item.timestamp else { return }
-        item.timestamp = meta.timestamp
+        item.bringToFront(at: meta.timestamp)
         item.isRemote = false
         item.sourceBundleID = meta.sourceBundleID
         if let arrived = meta.sourceAppName, !arrived.isEmpty {

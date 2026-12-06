@@ -8,7 +8,7 @@ import UIKit
 extension MobileAppState {
     func activate(pasteboard: UIPasteboard = AppPasteboard.general, defaults: UserDefaults = AppDefaults.store) async {
         if isActivated {
-            await clipboardDidBecomeActive(pasteboard: pasteboard, defaults: defaults, permitsAutomaticCapture: false)
+            await clipboardDidBecomeActive(pasteboard: pasteboard, defaults: defaults, permitsAutomaticCapture: true)
             return
         }
         HangDiagnostics.measure("boot") { boot() }

@@ -22,7 +22,7 @@ The header shows the version and opens **About Pesto**.
 - **Shelf:** *Open a small menu at the cursor* (off by default): on, in a text field the shortcut shows your last five copies by the cursor, for the mouse only (arrow keys and Return go to the app you are typing in); off, it always opens the full shelf, which works
   fully from the keyboard. On the shelf a click only focuses a clip; a double click pastes it.
 - **Show suggestions on the shelf** (on by default): Pesto notices clips you paste often and offers a shortcut for a clip you paste on three or more different days, suggests a snippet when clips differ only in a few words, and tidies unused shortcuts. It uses the days a clip was pasted and how alike clips are, kept on this Mac. If you choose No Thanks, Pesto asks again about that clip only after you have used it twice as much and thirty days have passed, and never after a second No Thanks. Reset Suggestions re-arms all suggestions and clears past declines.
-- **Copy and paste:** sounds on copy and paste (off by default), *Save pictures to*, and *Double-press ⌘C to append to the last clip* (off by default; it needs Accessibility).
+- **Copy and paste:** Play sounds on copy and paste (off by default), *Save pictures to*, and *Double-press ⌘C to append to the last clip* (off by default; it needs Accessibility).
 - **Floating window:** *Paste from the floating window* chooses whether a click or Return in the floating window pastes the clip or only copies it.
 - **Apple Intelligence:** one switch, on by default, over every on-device AI feature: Summarize, Translate and Extract;
   Describe Image; picture screening for the content filter; and sentence understanding in Ask. It shows whether this Mac

@@ -53,13 +53,14 @@ struct KeyboardCaptureTests {
         }
     }
 
-    @Test("the keyboard pastes a PNG preview as PNG without saving its own write")
+    @Test("the keyboard pastes a PNG, JPEG, or GIF preview with its matching UTType without saving its own write")
     func whenTheKeyboardCopiesAPicture_thenOnlyTheExternalCopyIsSaved() {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x02])
         let jpeg = Data([0xFF, 0xD8, 0xFF])
-        for (thumbnail, type) in [(png, "public.png"), (jpeg, "public.jpeg")] {
-            let item = KeyboardPicturePaste.item(for: thumbnail)
-            #expect(item[type] == thumbnail)
+        let gif = Data("GIF89a\u{01}\u{00}\u{01}\u{00}\u{00}".utf8)
+        for (payload, type) in [(png, "public.png"), (jpeg, "public.jpeg"), (gif, "com.compuserve.gif")] {
+            let item = KeyboardPicturePaste.item(for: payload)
+            #expect(item[type] == payload)
             #expect(decide(.automatic, types: Array(item.keys)) == .nothing)
             #expect(decide(.button, types: Array(item.keys)) == .nothing)
             #expect(decide(.automatic, types: [type]) == .save)
@@ -84,11 +85,11 @@ struct KeyboardCaptureTests {
         #expect(!KeyboardCapture.isFromAnotherDevice(types: text))
     }
 
-    @Test("the setting reads Off, Paste Button and Automatically, defaults to the Paste button, and is backed up")
+    @Test("the setting maps legacy off to Save Button, defaults to Save Button, and is backed up")
     func whenTheSettingIsRead_thenOnlyKnownModesCount() {
         #expect(Setting.keyboardCapture.defaultValue == KeyboardCaptureMode.button.rawValue)
         #expect(KeyboardCaptureMode(stored: "automatic") == .automatic)
-        #expect(KeyboardCaptureMode(stored: "off") == .off)
+        #expect(KeyboardCaptureMode(stored: "off") == .button)
         #expect(KeyboardCaptureMode(stored: "always") == .button)
         #expect(Setting.allNames.contains(Setting.keyboardCapture.name))
     }

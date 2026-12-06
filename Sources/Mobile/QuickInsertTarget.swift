@@ -15,6 +15,10 @@ struct QuickInsertTarget {
         KeyboardAdditionsFile(root: file.root)
     }
 
+    var gifs: QuickInsertGIFStore {
+        QuickInsertGIFStore(root: file.root)
+    }
+
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0062).
     var options: @MainActor () -> QuickInsertSelection.Options = {
         QuickInsertSelection.Options(

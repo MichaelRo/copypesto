@@ -318,7 +318,11 @@ struct KeyboardRootView: View {
     }
 
     private func copyPicture(_ entry: QuickInsertEntry) {
-        guard model.menu.state == .ready, let data = entry.thumbnail else { return }
+        guard model.menu.state == .ready else { return }
+        let gifData = entry.isAnimated
+            ? QuickInsertGIFStore.current?.open(id: entry.id, keys: .shared())
+            : nil
+        guard let data = gifData ?? entry.thumbnail else { return }
         AppPasteboard.general.setItems(
             [KeyboardPicturePaste.item(for: data)],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(120)]

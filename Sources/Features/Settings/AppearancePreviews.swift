@@ -123,6 +123,7 @@ struct SettingsShelfPreview: View {
     private static let scale: CGFloat = 0.50
 
     @Environment(\.colorScheme) private var colorSchemeFallback
+    @AppStorage(Setting.markStyle) private var markStyleRaw: String
 
     private var accent: Color {
         Color.pestoAccent(stored: accentHex, theme: themeRaw, darkTheme: darkThemeRaw)
@@ -172,6 +173,7 @@ struct SettingsShelfPreview: View {
         .animation(Motion.animation(.pestoWash), value: themeRaw)
         .animation(Motion.animation(.pestoWash), value: darkThemeRaw)
         .animation(Motion.animation(.pestoWash), value: accentHex)
+        .animation(Motion.animation(.pestoWash), value: markStyleRaw)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Preview of the shelf")
         .accessibilityIdentifier(AccessibilityID.settingsPreviewShelf)

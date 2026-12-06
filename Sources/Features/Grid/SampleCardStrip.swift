@@ -134,6 +134,9 @@ struct SampleCardStrip: View {
                     sequenceNumber: Int64(index + 1)
                 )
                 item.detectedLanguage = spec.language
+                if kind == .link {
+                    item.mark = .teal
+                }
                 return item
             }
             for item in items {

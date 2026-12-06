@@ -108,8 +108,10 @@ extension GridView {
         }
         // Both writes in one turn would be one transaction that ends where it began. The return waits one frame, so the
         // row is drawn once at the start and then eased in.
-        Task { @MainActor in
+        collectionSwitchTask?.cancel()
+        collectionSwitchTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(16))
+            guard !Task.isCancelled else { return }
             withAnimation(Motion.animation(ShelfMotion.switchEase)) {
                 collectionShift = 0
                 collectionOpacity = 1

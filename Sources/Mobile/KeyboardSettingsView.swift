@@ -96,7 +96,8 @@ struct KeyboardSettingsView: View {
                 KeyboardSizePreview(
                     size: KeyboardSize(rawValue: keyboardSize) ?? .medium, entries: previewEntries,
                     chipTitles: previewChipTitles,
-                    theme: MobileAppState.widgetTheme(), showsKeys: true
+                    theme: MobileAppState.widgetTheme(), showsKeys: true,
+                    showsSaveChip: !savesAutomatically
                 )
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 Picker("Keyboard size", selection: $keyboardSize) {
@@ -143,20 +144,23 @@ struct KeyboardSettingsView: View {
         }
     }
 
-    private var captureMode: KeyboardCaptureMode {
-        KeyboardCaptureMode(stored: keyboardCapture)
+    private var savesAutomatically: Bool {
+        KeyboardCaptureMode(stored: keyboardCapture) == .automatic
+    }
+
+    private var savesAutomaticallyBinding: Binding<Bool> {
+        Binding(
+            get: { savesAutomatically },
+            set: { keyboardCapture = ($0 ? KeyboardCaptureMode.automatic : .button).rawValue }
+        )
     }
 
     /// Copies made while the keyboard is open (ADR 0104): never a password or anything an app marks private.
     private var captureSection: some View {
         Section {
-            Picker("Save copies", selection: $keyboardCapture) {
-                ForEach(KeyboardCaptureMode.allCases, id: \.self) { mode in
-                    Text(mode.title).tag(mode.rawValue)
-                }
-            }
-            .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
-            if captureMode == .automatic {
+            Toggle("Save automatically", isOn: savesAutomaticallyBinding)
+                .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
+            if savesAutomatically {
                 Button("Open iOS Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
@@ -164,19 +168,16 @@ struct KeyboardSettingsView: View {
         } header: {
             Text("Copies made while the keyboard is open")
         } footer: {
-            switch captureMode {
-            case .off:
-                Text("Pesto saves what you copy when you open it.")
-            case .button:
-                Text(
-                    "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. " +
-                        "Passwords and anything an app marks private are never saved."
-                )
-            case .automatic:
+            if savesAutomatically {
                 Text(
                     "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; " +
-                        "otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks " +
+                        "otherwise the keyboard shows a Save button. Passwords and anything an app marks " +
                         "private are never saved."
+                )
+            } else {
+                Text(
+                    "After you copy something, the keyboard shows a Save button. Use it to save the copy. " +
+                        "Passwords and anything an app marks private are never saved."
                 )
             }
         }

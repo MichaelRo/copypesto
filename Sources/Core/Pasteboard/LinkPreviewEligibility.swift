@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import Darwin
 import Foundation
 
 /// A link preview means Pesto requests the page, so the site sees the request. That is fine for an ordinary public
@@ -78,6 +79,80 @@ public enum LinkPreviewEligibility {
             return Int(label).flatMap { (0...255).contains($0) ? $0 : nil }
         }
         return octets.count == 4 ? octets : nil
+    }
+
+    /// Resolves `host` via DNS and rejects any loopback, private, link-local, CGNAT, ULA, or unspecified address.
+    /// Offline / unresolvable hosts (e.g. unit-test mocks) return `true` so `URLSession` handles them normally.
+    public static func hasOnlyPublicResolvedAddresses(_ host: String) -> Bool {
+        guard !host.isEmpty else { return false }
+        var hints = addrinfo(
+            ai_flags: 0,
+            ai_family: AF_UNSPEC,
+            ai_socktype: SOCK_STREAM,
+            ai_protocol: 0,
+            ai_addrlen: 0,
+            ai_canonname: nil,
+            ai_addr: nil,
+            ai_next: nil
+        )
+        var results: UnsafeMutablePointer<addrinfo>?
+        let status = getaddrinfo(host, nil, &hints, &results)
+        guard status == 0, let head = results else { return true }
+        defer { freeaddrinfo(head) }
+        var current: UnsafeMutablePointer<addrinfo>? = head
+        var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        while let info = current {
+            if let addr = info.pointee.ai_addr {
+                if info.pointee.ai_family == AF_INET {
+                    var sin = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
+                    if inet_ntop(AF_INET, &sin.sin_addr, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil {
+                        if let ip = String(
+                            bytes: buffer.prefix(while: { $0 != 0 }).map(UInt8.init), encoding: .utf8
+                        ), isPrivateIPv4Address(ip) { return false }
+                    }
+                } else if info.pointee.ai_family == AF_INET6 {
+                    var sin6 = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee }
+                    if inet_ntop(AF_INET6, &sin6.sin6_addr, &buffer, socklen_t(INET6_ADDRSTRLEN)) != nil {
+                        if let ip = String(
+                            bytes: buffer.prefix(while: { $0 != 0 }).map(UInt8.init), encoding: .utf8
+                        ), isPrivateIPv6Address(ip) { return false }
+                    }
+                }
+            }
+            current = info.pointee.ai_next
+        }
+        return true
+    }
+
+    public static func isPrivateIPv4Address(_ address: String) -> Bool {
+        var addr = in_addr()
+        guard inet_pton(AF_INET, address, &addr) == 1 else { return true }
+        let value = UInt32(bigEndian: addr.s_addr)
+        let octets = [
+            Int((value >> 24) & 0xFF),
+            Int((value >> 16) & 0xFF),
+            Int((value >> 8) & 0xFF),
+            Int(value & 0xFF)
+        ]
+        return isPrivate(octets) || (octets[0] == 100 && (64...127).contains(octets[1]))
+    }
+
+    public static func isPrivateIPv6Address(_ address: String) -> Bool {
+        var addr6 = in6_addr()
+        guard inet_pton(AF_INET6, address, &addr6) == 1 else { return true }
+        let bytes = withUnsafeBytes(of: addr6) { Array($0) }
+        guard bytes.count == 16 else { return true }
+        let isUnspecified = bytes.allSatisfy { $0 == 0 }
+        let isLoopback = bytes.dropLast().allSatisfy { $0 == 0 } && bytes[15] == 1
+        let isLinkLocal = bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80
+        let isULA = (bytes[0] & 0xFE) == 0xFC
+        if isUnspecified || isLoopback || isLinkLocal || isULA { return true }
+        let isV4Mapped = bytes[0..<10].allSatisfy { $0 == 0 } && bytes[10] == 0xFF && bytes[11] == 0xFF
+        if isV4Mapped {
+            let octets = [Int(bytes[12]), Int(bytes[13]), Int(bytes[14]), Int(bytes[15])]
+            return isPrivate(octets) || (octets[0] == 100 && (64...127).contains(octets[1]))
+        }
+        return false
     }
 
     private static func isPrivate(_ octets: [Int]) -> Bool {

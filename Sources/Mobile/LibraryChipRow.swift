@@ -370,7 +370,9 @@ struct LibraryChipRow: View {
                 if active {
                     Image(systemName: "checkmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
                 }
-                CollectionIcon(symbol: symbol).accessibilityHidden(true)
+                CollectionIcon(symbol: symbol)
+                    .foregroundStyle(tint.map { active ? $0 : $0.opacity(0.85) } ?? .primary)
+                    .accessibilityHidden(true)
                 Text(label)
                     .lineLimit(1)
                     .fixedSize(horizontal: labelWidth == nil, vertical: true)

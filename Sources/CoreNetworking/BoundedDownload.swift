@@ -50,7 +50,8 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
 
     /// A public page can redirect to an address on this Mac or its network, so every hop is judged like the first.
     public static func allowsRedirect(to url: URL?) -> Bool {
-        url.map(LinkPreviewEligibility.isEligible) ?? false
+        guard let url, LinkPreviewEligibility.isEligible(url) else { return false }
+        return LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "")
     }
 
     public func urlSession(

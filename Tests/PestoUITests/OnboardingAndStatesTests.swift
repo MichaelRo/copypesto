@@ -138,7 +138,7 @@ final class OnboardingAndStatesTests: PestoUITestCase {
 
         let more = element(AccessibilityID.onboardingMoreOptions)
         XCTAssertTrue(more.waitUntilExists(timeout: 5), "no More options on the last step")
-        more.click()
+        more.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).click()
 
         let menuBar = element(AccessibilityID.onboardingMenuBarToggle)
         let devices = element(AccessibilityID.onboardingDevicesToggle)

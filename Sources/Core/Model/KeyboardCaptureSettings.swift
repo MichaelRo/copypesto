@@ -8,7 +8,12 @@ public enum KeyboardCaptureMode: String, Codable, CaseIterable, Sendable {
     case automatic
 
     public init(stored: String) {
-        self = Self(rawValue: stored) ?? .button
+        switch Self(rawValue: stored) {
+        case .automatic:
+            self = .automatic
+        case .off, .button, nil:
+            self = .button
+        }
     }
 
     public var title: String {

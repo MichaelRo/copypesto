@@ -28,8 +28,12 @@ public enum ImageDownsampler {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              width * height > maxDecodedPixels else { return CGImageSourceCreateImageAtIndex(source, 0, nil) }
-        let scale = (Double(maxDecodedPixels) / Double(width * height)).squareRoot()
+              width > 0, height > 0 else { return CGImageSourceCreateImageAtIndex(source, 0, nil) }
+        let (pixelCount, overflow) = width.multipliedReportingOverflow(by: height)
+        guard overflow || pixelCount > maxDecodedPixels else {
+            return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
+        let scale = (Double(maxDecodedPixels) / (Double(width) * Double(height))).squareRoot()
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -160,7 +164,7 @@ public enum ImageDownsampler {
         ) else { return nil }
         let total = CGImageSourceGetCount(source)
         let isGIF = CGImageSourceGetType(source) as String? == UTType.gif.identifier
-        guard total > 0, isGIF || total > 1 else { return nil }
+        guard total > 0, total <= 2000, isGIF || total > 1 else { return nil }
         let step = max(1, Int((Double(total) / Double(max(1, maxFrames))).rounded(.up)))
         let kept = Array(stride(from: 0, to: total, by: step))
 

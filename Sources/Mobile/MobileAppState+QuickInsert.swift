@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import CryptoKit
 import Foundation
 import os
 import PestoCore
@@ -88,12 +89,22 @@ extension MobileAppState {
                 guard self.quickInsertGeneration == expectedGeneration,
                       let stillTarget = quickInsert, stillTarget.isEnabled(),
                       !historyLock.holdsOutsideSurfaces else { return }
-                try stillTarget.file.write(set, with: stillTarget.keys.loadOrCreate())
+                let key = try stillTarget.keys.loadOrCreate()
+                try stillTarget.file.write(set, with: key)
+                let gifsStore = stillTarget.gifs
+                do {
+                    try await Self.syncAnimatedGIFs(for: set, in: container, store: gifsStore, key: key)
+                } catch {
+                    Self.quickInsertLogger
+                        .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
+                    gifsStore.removeAll()
+                }
             } catch {
                 guard self.quickInsertGeneration == expectedGeneration else { return }
                 Self.quickInsertLogger
                     .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
                 currentTarget.file.remove()
+                currentTarget.gifs.removeAll()
             }
         }
         quickInsertWrites = next
@@ -118,6 +129,48 @@ extension MobileAppState {
     }
 
     /// What a clip's foot line and glow are read from, handed to the build off the main actor.
+    @concurrent
+    private static func syncAnimatedGIFs(
+        for set: QuickInsertSet,
+        in container: ModelContainer,
+        store: QuickInsertGIFStore,
+        key: SymmetricKey
+    ) async throws {
+        let blobs = collectAnimatedGIFs(for: set, in: ModelContext(container))
+        try store.sync(blobs: blobs, with: key)
+    }
+
+    /// Extracts up to `QuickInsertGIFStore.maxGIFCount` decrypted GIF payloads for animated entries in `set`.
+    nonisolated static func collectAnimatedGIFs(
+        for set: QuickInsertSet,
+        in context: ModelContext
+    )
+    -> [(id: UUID, data: Data)] {
+        var seen = Set<UUID>()
+        var ids: [UUID] = []
+        for entry in set.entries where entry.isAnimated {
+            if seen.insert(entry.id).inserted {
+                ids.append(entry.id)
+                if ids.count >= QuickInsertGIFStore.maxGIFCount { break }
+            }
+        }
+        guard !ids.isEmpty else { return [] }
+        var result: [(id: UUID, data: Data)] = []
+        for id in ids {
+            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+            descriptor.fetchLimit = 1
+            if let item = try? context.fetch(descriptor).first,
+               let blob = item.blob,
+               blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif",
+               let data = blob.decryptedData(),
+               data.isGIF
+            {
+                result.append((id: id, data: data))
+            }
+        }
+        return result
+    }
+
     struct QuickInsertOrigin {
         let device: CardFootLine.Device
         let peerDeviceNames: [String: String]
@@ -163,12 +216,22 @@ extension MobileAppState {
             )
             .withExpiresAt(historyLock.outsideExpiresAt(at: now))
             .attachingAppIcons(appIcon)
-            try target.file.write(set, with: target.keys.loadOrCreate())
+            let key = try target.keys.loadOrCreate()
+            try target.file.write(set, with: key)
+            let gifBlobs = Self.collectAnimatedGIFs(for: set, in: ModelContext(container))
+            do {
+                try target.gifs.sync(blobs: gifBlobs, with: key)
+            } catch {
+                Self.quickInsertLogger
+                    .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
+                target.gifs.removeAll()
+            }
         } catch {
             Self.quickInsertLogger
                 .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
             // The old set may hold a clip deleted or made secret since; no set is better than that one.
             target.file.remove()
+            target.gifs.removeAll()
         }
     }
 
@@ -181,6 +244,7 @@ extension MobileAppState {
         guard let target = quickInsert, target.isEnabled() else { return }
         // What the keyboard saved and still shows is history too: cleared with it, and hidden under the lock.
         target.additions.remove()
+        target.gifs.removeAll()
         do {
             let options = target.options()
             // Locked or emptied, the keyboard still saves copies as the person chose; it only shows none of them.
@@ -203,6 +267,7 @@ extension MobileAppState {
         guard let target = quickInsert else { return }
         target.file.remove()
         target.additions.remove()
+        target.gifs.removeAll()
         target.keys.remove()
     }
 }

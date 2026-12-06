@@ -38,7 +38,11 @@ struct CollectionDraft: Equatable {
     }
 
     var colorChoices: [String] {
-        CollectionPalette.isCustom(colorHex) ? [colorHex] + CollectionPalette.colors : CollectionPalette.colors
+        CollectionPalette.colors
+    }
+
+    var hasCustomColor: Bool {
+        CollectionPalette.isCustom(colorHex)
     }
 
     var trimmedName: String {

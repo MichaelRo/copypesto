@@ -15,6 +15,7 @@ struct QuickInsertCardFace: View {
     var inCollection = true
     var picture: UIImage?
     var backdrop: UIImage?
+    var animatedGIF: Data?
     var hasShadow = false
 
     @Environment(\.colorScheme) private var colorScheme
@@ -161,7 +162,7 @@ struct QuickInsertCardFace: View {
                 if fit.fills {
                     Color.clear
                         .overlay(alignment: fit == .fillFromTop ? .top : .center) {
-                            Image(uiImage: picture).resizable().scaledToFill()
+                            pictureContent(for: picture)
                         }
                         .clipped()
                 } else {
@@ -186,7 +187,7 @@ struct QuickInsertCardFace: View {
                             PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band, pixelSize: pixels)
                         }
                         placement {
-                            Image(uiImage: picture).resizable().scaledToFill()
+                            pictureContent(for: picture)
                         }
                     }
                 }
@@ -209,6 +210,15 @@ struct QuickInsertCardFace: View {
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 6)
+        }
+    }
+
+    @ViewBuilder
+    private func pictureContent(for image: UIImage) -> some View {
+        if let animatedGIF {
+            StreamingGIFView(data: animatedGIF)
+        } else {
+            Image(uiImage: image).resizable().scaledToFill()
         }
     }
 

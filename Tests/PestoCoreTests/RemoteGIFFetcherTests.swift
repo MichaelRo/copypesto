@@ -148,7 +148,7 @@ struct RemoteGIFFetcherTests {
     func whenTheLastCopyIsCanceled_thenItsQueuedDownloadNeverStarts() async throws {
         let downloads = Counter()
         let checks = Counter()
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .milliseconds(800))
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return false
@@ -161,7 +161,7 @@ struct RemoteGIFFetcherTests {
         #expect(await checks.waitUntil(atLeast: before + 2))
         waiting.cancel()
         #expect(await waiting.value == nil)
-        try await Task.sleep(for: .milliseconds(900))
+        try await Task.sleep(for: .milliseconds(2100))
         #expect(await downloads.value == 1)
     }
 
@@ -170,7 +170,7 @@ struct RemoteGIFFetcherTests {
     func whenOneOfTwoCopiesIsCanceled_thenTheOtherReceivesTheDownload() async throws {
         let downloads = Counter()
         let checks = Counter()
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .milliseconds(800))
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return false

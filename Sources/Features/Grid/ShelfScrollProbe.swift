@@ -61,31 +61,3 @@ private struct ScrollPhaseReporter: ViewModifier {
         }
     }
 }
-
-/// Holds the pending programmatic scroll target outside `GridView`'s `@State`, so setting it does not re-run
-/// `GridView.body`.
-@MainActor
-@Observable
-final class ShelfScrollTrigger {
-    var request: ShelfScrollRequest?
-}
-
-struct ShelfScrollObserver: View {
-    let trigger: ShelfScrollTrigger
-    let proxy: ScrollViewProxy
-
-    var body: some View {
-        Color.clear
-            .frame(width: 0, height: 0)
-            .onChange(of: trigger.request) { _, request in
-                guard let request else { return }
-                if request.animated {
-                    withAnimation(Motion.animation(.pestoMove)) {
-                        proxy.scrollTo(request.id, anchor: .center)
-                    }
-                } else {
-                    proxy.scrollTo(request.id, anchor: .center)
-                }
-            }
-    }
-}

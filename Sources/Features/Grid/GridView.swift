@@ -46,7 +46,6 @@ struct GridView: View {
     @State var pointerOrigin: CGPoint?
     @State var scrollState = ShelfScrollState()
     @State var scrollTrigger = ShelfScrollTrigger()
-    @State var scrollPosition = ScrollPosition(edge: .leading)
     @State var showRequest: ShowRequest?
     @State var flashedID: UUID?
     @State var selection = GridSelection()
@@ -256,20 +255,16 @@ struct GridView: View {
                 onQuickLook: quickLookFocused,
                 onReturnPlain: pastePlainFocused,
                 content: {
-                    ScrollViewReader { proxy in
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            cardStack
-                        }
-                        .scrollPosition($scrollPosition)
-                        .reportsScrollOffset()
-                        // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
-                        // it,
-                        // where padding on the row let the first card sit flush against the screen edge.
-                        .contentMargins(.horizontal, 16, for: .scrollContent)
-                        .offset(x: collectionShift)
-                        .opacity(collectionOpacity)
-                        .background(ShelfScrollObserver(trigger: scrollTrigger, proxy: proxy))
+                    ShelfScrollContainer(trigger: scrollTrigger) {
+                        cardStack
                     }
+                    .reportsScrollOffset()
+                    // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
+                    // it,
+                    // where padding on the row let the first card sit flush against the screen edge.
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .offset(x: collectionShift)
+                    .opacity(collectionOpacity)
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if scrollState.isScrolling != scrolling { scrollState.isScrolling = scrolling }

@@ -33,7 +33,7 @@ struct ClipCard: View {
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
     @AppStorage(Setting.markStyle) private var markStyleRaw: String
     @State var media = CardMediaState()
-    @State private var isOnScreen = false
+    @State private var isOnScreen = true
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
@@ -144,10 +144,11 @@ struct ClipCard: View {
                     }
                 )
             }
-            .onAppear { isOnScreen = true }
-            .onDisappear {
-                isOnScreen = false
-                media.dropAnimation()
+            .onScrollVisibilityChange(threshold: 0.01) { visible in
+                isOnScreen = visible
+                if !visible {
+                    media.dropAnimation()
+                }
             }
             .modifier(CardAccessibility(card: self))
             .accessibilityIdentifier(MobileAccessibilityID.clipCard)

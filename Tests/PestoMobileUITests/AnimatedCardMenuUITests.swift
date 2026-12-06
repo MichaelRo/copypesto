@@ -4,6 +4,16 @@ import XCTest
 
 @MainActor
 final class AnimatedCardMenuUITests: MobileUITestCase {
+    func test_whenAGIFAppearsInTheGrid_thenItAnimatesImmediately() {
+        let app = launch(environment: ["PESTO_UITEST_GIF": "1"], arguments: ["-UITestMotion"])
+        let gif = card(containing: "Image", in: app)
+        XCTAssertTrue(gif.waitForExistence(timeout: timeout))
+
+        withoutIdleAnimationWait(in: app) {
+            XCTAssertEqual(observedColors(), [0, 1], "a GIF card in the main grid animates immediately on appear")
+        }
+    }
+
     func test_whenAGIFIsLongPressed_thenItsPreviewShowsBothFrames() {
         let app = launch(environment: ["PESTO_UITEST_GIF": "1"], arguments: ["-UITestMotion"])
         let gif = card(containing: "Image", in: app)

@@ -137,7 +137,6 @@ struct LibraryToolbar: ToolbarContent {
                 .accessibilityLabel(Text("Paste"))
                 .accessibilityIdentifier(MobileAccessibilityID.toolbarPasteButton)
             }
-            .libraryTitleBackgroundHidden()
             if #available(iOS 26, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }

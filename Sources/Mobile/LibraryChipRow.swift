@@ -379,6 +379,7 @@ struct LibraryChipRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: labelWidth, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
                 } else {
                     Text(label)
                         .lineLimit(1)

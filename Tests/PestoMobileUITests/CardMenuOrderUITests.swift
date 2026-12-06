@@ -105,6 +105,11 @@ final class CardMenuOrderUITests: MobileUITestCase {
             XCTAssertTrue(app.buttons["Mark as Sensitive"].firstMatch.waitForExistence(timeout: timeout))
             let secret = app.buttons["Treat as Secret"].firstMatch
             XCTAssertTrue(secret.waitForExistence(timeout: timeout))
+            let deadline = Date().addingTimeInterval(timeout)
+            while !secret.isHittable, Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
             secret.tap()
         }
         XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")

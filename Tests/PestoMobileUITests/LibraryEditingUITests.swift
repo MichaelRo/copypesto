@@ -68,12 +68,10 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertLessThan(luminance(of: XCUIScreen.main.screenshot(), at: ground), 0.3, "the launch is dark")
 
         element(MobileAccessibilityID.settingsButton, in: app).tap()
-        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: timeout))
-        picker.tap()
-        let system = app.buttons["System"].firstMatch
+        let system = app.buttons["settings-appearance-system"].firstMatch
         XCTAssertTrue(system.waitForExistence(timeout: timeout))
         system.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         let sheet = XCUIScreen.main.screenshot()
         capture("iphone-settings-after-system", sheet)
         XCTAssertGreaterThan(luminance(of: sheet, at: CGPoint(x: 4, y: window.maxY - 40)), 0.7, "the sheet is light")

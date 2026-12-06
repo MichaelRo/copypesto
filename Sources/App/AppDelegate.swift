@@ -268,9 +268,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             retentionPruner = pruner
             lastRetentionPolicy = RetentionPolicy.fromDefaults(AppDefaults.store)
             Self.sweepRetention(pruner)
-            Task { await ShelfPrewarm.run(appState: appState) { [weak self] in
-                self?.ensureOverlayController().prewarmLayout()
-            } }
+            if LaunchMode.current != .uiTest {
+                scheduleShelfPrewarm()
+            }
             retentionTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
                 Self.sweepRetention(pruner)
             }
@@ -474,12 +474,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         appState.resetShelfContextIfStale(restingCollectionID: workspacePinboardID(for: frontmost?.bundleIdentifier))
-        appState.historyStore?.catchUpIfNeeded()
-        appState.shelfCatchUpGeneration &+= 1
-        ensureOverlayController().show()
+        if appState.historyStore?.catchUpIfNeeded() == true {
+            appState.shelfCatchUpGeneration &+= 1
+        }
         appState.isOverlayVisible = true
+        ensureOverlayController().show()
         appState.checkAndApplyBiometricLock()
         appState.shelfDidOpen()
+    }
+
+    func scheduleShelfPrewarm() {
+        Task { await ShelfPrewarm.run(appState: appState) { [weak self] in
+            self?.ensureOverlayController().prewarmLayout()
+        } }
     }
 
     @discardableResult

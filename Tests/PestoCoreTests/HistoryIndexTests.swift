@@ -267,6 +267,39 @@ struct HistoryIndexTests {
         #expect(index.matching(HistoryCriteria(pinnedOnly: true, query: "loose")).isEmpty)
         #expect(index.matching(HistoryCriteria()) == [snippet.id, inCollection.id, loose.id, pinned.id])
     }
+
+    @Test("hasUncollectedPinned matches uncollected non-template pinned clips and respects hidesSensitive")
+    func whenCheckingUncollectedPinned_thenMatchesCriteria() throws {
+        let fixture = try Fixture()
+        let collectionID = UUID()
+
+        let plain = try fixture.add("plain", at: 1)
+        let inCollection = try fixture.add("in collection", at: 2, collection: collectionID)
+        inCollection.isPinned = true
+        let snippet = try fixture.add("Hi {{date}}", at: 3)
+        snippet.isPinned = true
+        try fixture.context.save()
+
+        let emptyIndex = HistoryIndex(items: [plain, inCollection, snippet])
+        #expect(emptyIndex.hasUncollectedPinned(hidesSensitive: false) == false)
+        #expect(emptyIndex.hasUncollectedPinned(hidesSensitive: true) == false)
+
+        let sensitivePinned = try fixture.add("sensitive pinned", at: 4, nsfw: true)
+        sensitivePinned.isPinned = true
+        try fixture.context.save()
+
+        let sensitiveIndex = HistoryIndex(items: [plain, inCollection, snippet, sensitivePinned])
+        #expect(sensitiveIndex.hasUncollectedPinned(hidesSensitive: false) == true)
+        #expect(sensitiveIndex.hasUncollectedPinned(hidesSensitive: true) == false)
+
+        let visiblePinned = try fixture.add("visible pinned", at: 5)
+        visiblePinned.isPinned = true
+        try fixture.context.save()
+
+        let fullIndex = HistoryIndex(items: [plain, inCollection, snippet, sensitivePinned, visiblePinned])
+        #expect(fullIndex.hasUncollectedPinned(hidesSensitive: false) == true)
+        #expect(fullIndex.hasUncollectedPinned(hidesSensitive: true) == true)
+    }
 }
 
 @Suite("History save change")

@@ -193,7 +193,6 @@ extension ClipboardCard {
             }
             .clipped()
             .blur(radius: 14, opaque: true)
-            .drawingGroup(opaque: true)
             .overlay(Color.black.opacity(0.35))
             .clipped()
     }

@@ -494,7 +494,11 @@ struct ClipboardCard: View {
 
     private var accessibilityValueText: String {
         if isCoveredForPrivacy || isBlurredAsSensitive { return coverFacts.spokenValue }
-        var value = revealedSecret?.text.map { "\(accessibility.value), shown: \($0)" } ?? accessibility.value
+        var value = switch revealedSecret {
+        case let .text(shown): "\(accessibility.value), shown: \(shown)"
+        case .picture: "\(accessibility.value), picture shown"
+        case nil: accessibility.value
+        }
         if isSuggested {
             value += suggestedHotkeySlot.map { ", suggested shortcut Control \($0)" } ?? ", suggested"
         }

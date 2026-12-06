@@ -72,7 +72,9 @@ final class CardMenuOrderUITests: PestoUITestCase {
 
     func test_whenSeveralTextsAreSelected_thenPrivacyTreatsThemAllAsSecret() {
         openShelf()
-        XCTAssertTrue(card(containing: firstClip).waitUntilExists(timeout: 30))
+        let newest = "Quarterly report draft"
+        let second = "Team lunch"
+        XCTAssertTrue(card(containing: newest).waitUntilExists(timeout: 30))
         let before = cards.count
         pick([0, 1])
         let privacy = element(AccessibilityID.privacySelectedMenu)
@@ -81,7 +83,8 @@ final class CardMenuOrderUITests: PestoUITestCase {
         let secret = app.menuItems["Treat as Secret"].firstMatch
         XCTAssertTrue(secret.waitUntilExists(timeout: 5))
         secret.click()
-        XCTAssertTrue(card(containing: firstClip).waitForNonExistence(timeout: 5), "the first text is hidden")
+        XCTAssertTrue(card(containing: newest).waitForNonExistence(timeout: 5), "the first selected text is hidden")
+        XCTAssertTrue(card(containing: second).waitForNonExistence(timeout: 5), "the second selected text is hidden")
         XCTAssertEqual(cards.count, before, "hidden, not removed")
         capture("selection-treat-as-secret")
     }

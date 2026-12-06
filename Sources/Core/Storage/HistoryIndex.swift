@@ -231,6 +231,13 @@ public struct HistoryIndex: Sendable {
         return matched.map(\.id)
     }
 
+    /// Zero-allocation check for whether any uncollected, non-template pinned clip is visible.
+    public func hasUncollectedPinned(hidesSensitive: Bool) -> Bool {
+        rows.contains { row in
+            row.isPinned && row.collectionID == nil && !row.isTemplate && !(hidesSensitive && row.isNSFW)
+        }
+    }
+
     /// Hidden clips, the app chips and the collection.
     private static func inScope(
         _ row: HistoryRow, _ criteria: HistoryCriteria, _ smartCollection: ((UUID) -> Bool)?

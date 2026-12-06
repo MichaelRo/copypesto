@@ -564,7 +564,7 @@ extension GridView {
             appState.isDragging = false
             appState.draggingItemID = nil
             cardInsertionBar = nil
-            displayLimit = 1000
+            displayLimit = Self.initialDisplayLimit
             ShelfAnnouncement.opened(clipCount: cachedFilteredItems.count, isLocked: appState.isHistoryLocked)
         } else {
             firstIDAtClose = cachedFilteredIDs.first

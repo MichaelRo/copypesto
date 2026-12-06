@@ -41,8 +41,9 @@ struct MobileAppearancePicker: View {
                     .minimumScaleFactor(0.8)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .accessibilityLabel(Text(mode.label))
+        .accessibilityIdentifier("settings-appearance-\(mode.rawValue)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 

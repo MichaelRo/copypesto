@@ -79,7 +79,7 @@ struct CustomDateRangeSheet: View {
                 } label: {
                     Image(systemName: "chevron.backward")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityLabel("Previous Month")
                 Spacer()
                 Text(month.formatted(.dateTime.month(.wide).year().locale(locale)))
@@ -90,7 +90,7 @@ struct CustomDateRangeSheet: View {
                 } label: {
                     Image(systemName: "chevron.forward")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityLabel("Next Month")
                 .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
             }
@@ -136,7 +136,7 @@ struct CustomDateRangeSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(accent.opacity(endpoint ? 0.35 : selected ? 0.16 : 0), in: .rect(cornerRadius: 6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .disabled(date > .now)
         .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
         .accessibilityAddTraits(selected ? .isSelected : [])

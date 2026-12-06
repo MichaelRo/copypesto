@@ -131,8 +131,8 @@ struct AppearanceSettings: View {
                         ),
                         label: \.title,
                         identifier: { AccessibilityID.settingsChoice("markStyle", $0.rawValue) },
-                        tileSize: CGSize(width: 74, height: 46),
-                        cornerRadius: 9,
+                        tileSize: CGSize(width: 72, height: 38),
+                        cornerRadius: 8,
                         preview: { MarkStylePreview(choice: $0) }
                     )
                     .fixedSize()

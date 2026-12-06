@@ -120,7 +120,7 @@ struct CollectionEditorView: View {
                                 .strokeBorder(chosen ? (Color(hex: draft.wrappedValue.colorHex) ?? accent) : .clear)
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityLabel(CollectionSymbols.name(for: symbol))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
@@ -158,7 +158,7 @@ struct CollectionEditorView: View {
                         .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityLabel(CollectionPalette.name(forHex: hex))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }

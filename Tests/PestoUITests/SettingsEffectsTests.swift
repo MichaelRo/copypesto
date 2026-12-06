@@ -121,7 +121,8 @@ final class SettingsEffectsTests: PestoUITestCase {
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         let named = cardMenu.menuItems.allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
         let titles = Array(named.prefix(4))
-        XCTAssertEqual(titles, ["Paste", "Paste as Plain Text", "Copy", "Quick Look"])
+        XCTAssertEqual(titles, ["Paste", "Paste as Plain Text", "Copy", "Paste As…"])
+        XCTAssertTrue(named.contains("Quick Look"), "Quick Look stays in the card menu (ADR 0097)")
         cardMenu.menuItems["Paste"].firstMatch.click()
 
         XCTAssertEqual(

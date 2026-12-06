@@ -71,6 +71,7 @@ extension AppDelegate {
                     }
                 }
                 try UITestSupport.markReady(seededCount: seeded, in: directory)
+                scheduleShelfPrewarm()
             } catch {
                 Self.logger.error("UI-test setup failed: \(error.localizedDescription, privacy: .public)")
             }

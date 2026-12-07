@@ -326,7 +326,7 @@ final class StoreScreenshotTests: XCTestCase {
         value.tap()
         app.buttons["Link"].firstMatch.tap()
         let hideKeyboard = app.keyboards.buttons["Hide keyboard"]
-        if hideKeyboard.exists { hideKeyboard.tap() }
+        if hideKeyboard.exists, hideKeyboard.isHittable { hideKeyboard.tap() }
         sleep(1)
         store(rulesName)
     }

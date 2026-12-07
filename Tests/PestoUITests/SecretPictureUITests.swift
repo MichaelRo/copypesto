@@ -16,25 +16,26 @@ final class SecretPictureUITests: PestoUITestCase {
         card(containing: "4242")
     }
 
-    private var shownPicture: XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "shown-secret-picture").firstMatch
+    private var isPictureShown: Bool {
+        ((coveredPicture.value as? String) ?? "").contains("picture shown")
     }
 
     func test_aPhotoOfACard_isCoveredWithNoThumbnail_andShowDrawsThePicture() {
         openShelf(authenticationGranted: true)
         XCTAssertTrue(coveredPicture.waitUntilExists(timeout: 30), "the photo of a card is not covered on the shelf")
-        XCTAssertFalse(shownPicture.exists, "a thumbnail is drawn under the cover")
+        XCTAssertFalse(isPictureShown, "a thumbnail is drawn under the cover")
         capture("secret-picture-covered")
 
         coveredPicture.rightClick()
         app.menuItems["Show"].click()
 
-        XCTAssertTrue(shownPicture.waitUntilExists(timeout: 10), "Show did not draw the picture")
+        let shown = NSPredicate { _, _ in self.isPictureShown }
+        wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 10)
         capture("secret-picture-shown")
 
         coveredPicture.rightClick()
         chooseMenuItem("Privacy", "Hide Again")
-        let hidden = NSPredicate { _, _ in !self.shownPicture.exists }
+        let hidden = NSPredicate { _, _ in !self.isPictureShown }
         wait(for: [XCTNSPredicateExpectation(predicate: hidden, object: nil)], timeout: 5)
     }
 
@@ -46,6 +47,6 @@ final class SecretPictureUITests: PestoUITestCase {
         app.menuItems["Show"].click()
         RunLoop.current.run(until: Date().addingTimeInterval(2))
 
-        XCTAssertFalse(shownPicture.exists, "the picture was shown without authentication")
+        XCTAssertFalse(isPictureShown, "the picture was shown without authentication")
     }
 }

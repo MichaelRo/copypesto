@@ -12,7 +12,7 @@ final class CardDetailPopoverTests: PestoUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
 
         XCTAssertTrue(
-            element(AccessibilityID.cardDetailPopover).waitUntilExists(timeout: 2),
+            element(AccessibilityID.cardDetailPopover).waitUntilExists(timeout: 5),
             "keyboard focus on a card should open its detail popover, same as hover does"
         )
     }

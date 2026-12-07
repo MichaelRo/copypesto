@@ -286,9 +286,10 @@ extension GridView {
         let collections = cachedCollections
         let showsFirstCopy = cachedIsStaticCollectionSelected
         let blurred = isPrivacyBlurred
+        let indexByID = displayedIndexByID
         return LazyHStack(spacing: 8) {
-            ForEach(displayedItems.indices, id: \.self) { idx in
-                let item = displayedItems[idx]
+            ForEach(displayedItems, id: \.id) { item in
+                let idx = indexByID[item.id] ?? 0
                 cardView(
                     for: item,
                     at: idx,
@@ -307,8 +308,10 @@ extension GridView {
                     .accessibilityHidden(true)
                     .onAppear {
                         guard cachedFilteredItems.count > displayLimit else { return }
-                        displayLimit += 500
-                        displayedItems = Array(cachedFilteredItems.prefix(displayLimit))
+                        displayLimit += 200
+                        let next = Array(cachedFilteredItems.prefix(displayLimit))
+                        displayedItems = next
+                        displayedIndexByID = Dictionary(uniqueKeysWithValues: next.enumerated().map { ($1.id, $0) })
                     }
             }
         }

@@ -38,10 +38,10 @@ extension MobileAppState {
     /// Whether a clip offers Make Snippet… (ADR 0075): visible text or code, not a secret, not still being judged and
     /// not a snippet already; the Mac's Clip window asks the same question.
     func canMakeSnippet(_ item: ClipboardItem) -> Bool {
-        item.blob != nil && TextEditPolicy.offersMakeSnippet(
+        TextEditPolicy.offersMakeSnippet(
             type: item.type, analysisPending: item.analysisPending, isSecret: item.sensitivityRaw != nil,
             isSnippet: item.isTemplate, concealment: secretReveal.concealment(for: item)
-        )
+        ) && item.blob != nil
     }
 
     /// Turns the clip itself into a snippet (ADR 0075): the editor's text, with `{name}` made a fill-in, replaces

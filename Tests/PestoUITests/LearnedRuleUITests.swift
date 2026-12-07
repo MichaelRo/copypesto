@@ -27,10 +27,23 @@ final class LearnedRuleUITests: PestoUITestCase {
 
     private func scrollToLearnedRules() -> Bool {
         let add = element(AccessibilityID.addLearnedRule)
-        for _ in 0..<12 where !add.exists {
-            settingsWindow.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -400)
+        let scrollView = settingsWindow.scrollViews.allElementsBoundByIndex
+            .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
+            ?? settingsWindow.scrollViews.firstMatch
+        for _ in 0..<12 where !add.exists || !add.isHittable {
+            scrollView.scroll(byDeltaX: 0, deltaY: -400)
         }
         return add.waitUntilExists(timeout: 5)
+    }
+
+    private func clickWhenVisible(_ target: XCUIElement) {
+        let scrollView = settingsWindow.scrollViews.allElementsBoundByIndex
+            .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
+            ?? settingsWindow.scrollViews.firstMatch
+        for _ in 0..<6 where !target.isHittable {
+            scrollView.scroll(byDeltaX: 0, deltaY: -300)
+        }
+        target.click()
     }
 
     func test_whenShowingATextRuleAfterAuthentication_thenItsTextAppearsUntilHide() {
@@ -39,7 +52,7 @@ final class LearnedRuleUITests: PestoUITestCase {
         let show = button(startingWith: "settings-show-learned-")
         XCTAssertTrue(show.waitUntilExists(timeout: 10), "a text rule offers Show")
 
-        show.click()
+        clickWhenVisible(show)
 
         let text = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings-learned-text-")).firstMatch
@@ -50,7 +63,7 @@ final class LearnedRuleUITests: PestoUITestCase {
         XCTAssertTrue(button(startingWith: "settings-learned-in-history-").exists)
         capture("learned-rule-shown", of: settingsWindow)
 
-        button(startingWith: "settings-show-learned-").click()
+        clickWhenVisible(button(startingWith: "settings-show-learned-"))
         XCTAssertFalse(text.waitUntilExists(timeout: 2), "Hide puts the text away")
     }
 
@@ -60,7 +73,7 @@ final class LearnedRuleUITests: PestoUITestCase {
         let show = button(startingWith: "settings-show-learned-")
         XCTAssertTrue(show.waitUntilExists(timeout: 10))
 
-        show.click()
+        clickWhenVisible(show)
         RunLoop.current.run(until: Date().addingTimeInterval(2))
 
         let text = app.descendants(matching: .any)

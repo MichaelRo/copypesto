@@ -130,7 +130,7 @@ struct MobileAccentPicker: View {
                 )
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(id)

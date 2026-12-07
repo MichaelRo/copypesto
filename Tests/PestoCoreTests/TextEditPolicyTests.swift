@@ -41,6 +41,28 @@ struct TextEditPolicyTests {
         #expect(!offered(.text, hasBlob: false))
     }
 
+    @Test("pictures and oversized clips never evaluate hasBlob so they cannot fault external storage")
+    func whenNonEditableOrOversized_thenHasBlobIsNotEvaluated() {
+        var evaluated = false
+        let probe: () -> Bool = {
+            evaluated = true
+            return true
+        }
+        let imageOffered = TextEditPolicy.isOffered(
+            type: .image, analysisPending: false, hasBlob: probe(), byteSize: 40, concealment: open
+        )
+        let oversizedOffered = TextEditPolicy.isOffered(
+            type: .text,
+            analysisPending: false,
+            hasBlob: probe(),
+            byteSize: TextEditPolicy.maxEditableBytes + 1,
+            concealment: open
+        )
+        #expect(!imageOffered)
+        #expect(!oversizedOffered)
+        #expect(!evaluated)
+    }
+
     @Test("a text up to the editor's ceiling is offered and one past it is not")
     func whenTextIsLarge_thenTheCeilingDecides() {
         #expect(offered(.text, bytes: TextEditPolicy.maxEditableBytes))

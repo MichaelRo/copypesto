@@ -16,6 +16,16 @@ struct RemoteGIFFetcherTests {
             value += 1
         }
 
+        func waitUntil(atLeast target: Int, timeout: Duration = .seconds(5)) async -> Bool {
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: timeout)
+            while value < target {
+                if clock.now >= deadline { return false }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return true
+        }
+
         func download() async -> Data {
             active += 1
             peak = max(peak, active)
@@ -116,7 +126,7 @@ struct RemoteGIFFetcherTests {
         let downloads = Counter()
         let checks = Counter()
         let locked = Mutex(false)
-        let budget = URLMetadataFetcher(linkPreviewCache: nil)
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return locked.withLock { $0 }
@@ -127,9 +137,7 @@ struct RemoteGIFFetcherTests {
         #expect(await fetch(first) != nil)
         let before = await checks.value
         async let waiting = fetch(second)
-        for _ in 0..<150 where await checks.value < before + 2 {
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        #expect(await checks.waitUntil(atLeast: before + 2))
         locked.withLock { $0 = true }
         #expect(await waiting == nil)
         #expect(await downloads.value == 1)
@@ -140,7 +148,7 @@ struct RemoteGIFFetcherTests {
     func whenTheLastCopyIsCanceled_thenItsQueuedDownloadNeverStarts() async throws {
         let downloads = Counter()
         let checks = Counter()
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .milliseconds(500))
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return false
@@ -150,12 +158,10 @@ struct RemoteGIFFetcherTests {
         #expect(await fetch(warm) != nil)
         let before = await checks.value
         let waiting = Task { await fetch(next) }
-        for _ in 0..<150 where await checks.value < before + 2 {
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        #expect(await checks.waitUntil(atLeast: before + 2))
         waiting.cancel()
         #expect(await waiting.value == nil)
-        try await Task.sleep(for: .milliseconds(550))
+        try await Task.sleep(for: .milliseconds(2100))
         #expect(await downloads.value == 1)
     }
 
@@ -164,7 +170,7 @@ struct RemoteGIFFetcherTests {
     func whenOneOfTwoCopiesIsCanceled_thenTheOtherReceivesTheDownload() async throws {
         let downloads = Counter()
         let checks = Counter()
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .milliseconds(500))
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return false
@@ -175,9 +181,7 @@ struct RemoteGIFFetcherTests {
         let before = await checks.value
         let first = Task { await fetch(next) }
         let second = Task { await fetch(next) }
-        for _ in 0..<150 where await checks.value < before + 3 {
-            try await Task.sleep(for: .milliseconds(2))
-        }
+        #expect(await checks.waitUntil(atLeast: before + 3))
         first.cancel()
         #expect(await first.value == nil)
         #expect(await second.value != nil)

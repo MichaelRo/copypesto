@@ -24,9 +24,15 @@ extension OnboardingView {
         }
         .padding(.vertical, -8)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Steps")
         .accessibilityValue(String(localized: "Step \(current) of \(OnboardingProgress.stepCount)"))
         .accessibilityIdentifier(AccessibilityID.onboardingDots)
+        .accessibilityAction {
+            var moved = navigation
+            guard moved.adjust(.increment) else { return }
+            show(OnboardingProgress.Screen(rawValue: moved.current) ?? .shelf)
+        }
         .accessibilityAdjustableAction { direction in
             var moved = navigation
             guard moved.adjust(direction == .increment ? .increment : .decrement) else { return }

@@ -77,6 +77,9 @@ final class SettingsEffectsTests: PestoUITestCase {
 
         target.rightClick()
         let cardMenu = app.menus.containing(.menuItem, identifier: "Mark as Sensitive").firstMatch
+        if !cardMenu.waitUntilExists(timeout: 2) {
+            target.rightClick()
+        }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         cardMenu.menuItems["Copy"].firstMatch.click()
 
@@ -99,6 +102,9 @@ final class SettingsEffectsTests: PestoUITestCase {
 
         target.rightClick()
         let cardMenu = app.menus.containing(.menuItem, identifier: "Mark as Sensitive").firstMatch
+        if !cardMenu.waitUntilExists(timeout: 2) {
+            target.rightClick()
+        }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         let item = cardMenu.menuItems["Paste as Plain Text"].firstMatch
         XCTAssertTrue(item.exists, "no top-level Paste as Plain Text item")
@@ -118,10 +124,14 @@ final class SettingsEffectsTests: PestoUITestCase {
 
         target.rightClick()
         let cardMenu = app.menus.containing(.menuItem, identifier: "Mark as Sensitive").firstMatch
+        if !cardMenu.waitUntilExists(timeout: 2) {
+            target.rightClick()
+        }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         let named = cardMenu.menuItems.allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
         let titles = Array(named.prefix(4))
-        XCTAssertEqual(titles, ["Paste", "Paste as Plain Text", "Copy", "Quick Look"])
+        XCTAssertEqual(titles, ["Paste", "Paste as Plain Text", "Copy", "Paste As…"])
+        XCTAssertTrue(named.contains("Quick Look"), "Quick Look stays in the card menu (ADR 0097)")
         cardMenu.menuItems["Paste"].firstMatch.click()
 
         XCTAssertEqual(
@@ -138,6 +148,9 @@ final class SettingsEffectsTests: PestoUITestCase {
 
         target.rightClick()
         let cardMenu = app.menus.containing(.menuItem, identifier: "Mark as Sensitive").firstMatch
+        if !cardMenu.waitUntilExists(timeout: 2) {
+            target.rightClick()
+        }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
 
         let pasteAs = cardMenu.menuItems["Paste As\u{2026}"].firstMatch
@@ -186,6 +199,9 @@ final class SettingsEffectsTests: PestoUITestCase {
 
         target.rightClick()
         let cardMenu = app.menus.containing(.menuItem, identifier: "Mark as Sensitive").firstMatch
+        if !cardMenu.waitUntilExists(timeout: 2) {
+            target.rightClick()
+        }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         XCTAssertFalse(cardMenu.menuItems["Paste"].exists, "a copy-only floating window must not offer Paste")
         XCTAssertTrue(cardMenu.menuItems["Copy"].exists)

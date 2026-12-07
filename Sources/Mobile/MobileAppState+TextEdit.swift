@@ -46,12 +46,20 @@ extension MobileAppState {
     /// gone (two seconds at most), the history is read again, for the search text, and `textEdits` makes the grid give
     /// the card a new identity.
     func drawAgain(_ item: ClipboardItem, after oldHash: String) async {
-        let id = item.id
+        await drawAgain([(item, oldHash)])
+    }
+
+    func drawAgain(_ entries: [(ClipboardItem, String)]) async {
+        guard !entries.isEmpty else { return }
+        let expected = Dictionary(entries.map { ($0.0.id, $0.1) }, uniquingKeysWith: { first, _ in first })
+        let itemsByID = Dictionary(entries.map { ($0.0.id, $0.0) }, uniquingKeysWith: { first, _ in first })
         let deadline = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < deadline, !TextArrival.hasArrived([id: oldHash], current: { _ in
-            let current = historyStore?.item(for: id) ?? item
+        while ContinuousClock.now < deadline, !TextArrival.hasArrived(expected, current: { id in
+            guard let fallback = itemsByID[id] else { return nil }
+            let current = historyStore?.item(for: id) ?? fallback
             return current.modelContext == nil || current.isDeleted ? nil : TextArrival.drawnKey(of: current)
         }) {
+            historyStore?.refresh()
             try? await Task.sleep(for: .milliseconds(20))
         }
         historyStore?.refresh()

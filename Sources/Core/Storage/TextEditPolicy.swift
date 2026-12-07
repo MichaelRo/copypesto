@@ -21,14 +21,19 @@ public enum TextEditPolicy {
     public static let maxEditableBytes = 512 * 1024
 
     /// A covered card offers nothing, and a masked secret is edited only while its Show is running.
+    /// `hasBlob` is evaluated last so non-editable kinds (pictures, files, >512 KB) never fault a SwiftData blob.
     public static func isOffered(
-        type: ClipboardType, analysisPending: Bool, hasBlob: Bool, byteSize: Int, concealment: CardConcealment
+        type: ClipboardType,
+        analysisPending: Bool,
+        hasBlob: @autoclosure () -> Bool,
+        byteSize: Int,
+        concealment: CardConcealment
     )
     -> Bool {
-        hasBlob
-            && TextEditOutcome.isEditable(type: type, analysisPending: analysisPending)
+        TextEditOutcome.isEditable(type: type, analysisPending: analysisPending)
             && byteSize <= maxEditableBytes
             && !concealment.isConcealed
+            && hasBlob()
     }
 
     public static func canSave(original: String, draft: String) -> Bool {

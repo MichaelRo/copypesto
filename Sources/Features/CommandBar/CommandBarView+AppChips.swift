@@ -50,12 +50,7 @@ extension CommandBarView {
         guard let store = appState.historyStore else { return false }
         _ = store.structuralRevision
         let hidesNSFW = skipSensitiveMedia || nsfwModeRaw == NSFWMode.hide.rawValue
-        if let index = store.searchIndex() {
-            return !index.matching(HistoryCriteria(hidesSensitive: hidesNSFW, pinnedOnly: true)).isEmpty
-        }
-        return store.items.contains { item in
-            item.isPinned && item.collectionID == nil && !item.isTemplate && !(hidesNSFW && item.isNSFW)
-        }
+        return store.hasUncollectedPinned(hidesSensitive: hidesNSFW)
     }
 
     var pinnedCollectionChip: some View {

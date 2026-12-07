@@ -51,13 +51,13 @@ extension GridView {
               let index = displayedItems.firstIndex(where: { $0.id == id }) else { return }
         focusedIndex = index
         focusedID = id
-        scrollRequest = ShelfScrollRequest(id: id, animated: false)
+        scrollTrigger.request = ShelfScrollRequest(id: id, animated: false)
         appState.pendingFocusClipID = nil
     }
 
     func scrollToFocused(animated: Bool = true) {
         guard displayedItems.indices.contains(focusedIndex) else { return }
-        scrollRequest = ShelfScrollRequest(id: displayedItems[focusedIndex].id, animated: animated)
+        scrollTrigger.request = ShelfScrollRequest(id: displayedItems[focusedIndex].id, animated: animated)
     }
 
     /// UI-test only: a screen's worth of cards at a time, so each is drawn once on the way (a jump to the end draws
@@ -80,7 +80,7 @@ extension GridView {
     /// To the edge, not to the first clip's id: a clip copied while the shelf was closed arrives in the same update
     /// that opens it, and the id of the clip that *was* first left the new one off screen.
     func scrollToStart() {
-        scrollPosition.scrollTo(edge: .leading)
+        scrollTrigger.scrollToStart()
     }
 
     var cardTransition: AnyTransition {
@@ -564,7 +564,7 @@ extension GridView {
             appState.isDragging = false
             appState.draggingItemID = nil
             cardInsertionBar = nil
-            displayLimit = 1000
+            displayLimit = Self.initialDisplayLimit
             ShelfAnnouncement.opened(clipCount: cachedFilteredItems.count, isLocked: appState.isHistoryLocked)
         } else {
             firstIDAtClose = cachedFilteredIDs.first

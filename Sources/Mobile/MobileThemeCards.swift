@@ -50,7 +50,7 @@ struct MobileThemeCards: View {
                     .minimumScaleFactor(0.8)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
         .accessibilityLabel(Text(verbatim: theme.displayName))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

@@ -25,9 +25,17 @@ final class SnippetFillUITests: MobileUITestCase {
 
         let draft = card(containing: "your table is ready", in: app)
         XCTAssertTrue(draft.waitForExistence(timeout: timeout))
-        chooseContextMenuItem("Make Snippet\u{2026}", on: draft, in: app)
+        chooseContextMenuItem("Edit Details", on: draft, in: app)
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: timeout))
+        more.tap()
+        let makeSnippet = app.buttons["Make Snippet\u{2026}"].firstMatch
+        XCTAssertTrue(makeSnippet.waitForExistence(timeout: timeout))
+        makeSnippet.tap()
         XCTAssertTrue(element(MobileAccessibilityID.snippetEditor, in: app).waitForExistence(timeout: timeout))
         element(MobileAccessibilityID.snippetSaveButton, in: app).tap()
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() }
 
         let snippet = card(containing: "{{input:Name}}", in: app)
         XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the clip itself became the snippet")

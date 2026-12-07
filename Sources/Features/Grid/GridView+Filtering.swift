@@ -22,7 +22,7 @@ extension GridView {
         itemCount: 0, newestItemID: nil, newestTimestamp: nil, pinboardCount: 0,
         nsfwEnabled: false, isSearchActive: false, showHiddenNSFW: false,
         sensitiveOnly: false, remoteOnly: false, appChipFilter: [],
-        bundleID: nil, collectionID: nil, showPinnedOnly: false, searchText: "",
+        collectionID: nil, showPinnedOnly: false, searchText: "",
         searchTypeFilter: [], searchSourceFilter: [], searchDateFilter: .all,
         semanticCount: 0, editGeneration: 0, collectionRules: 0,
         collectionLock: CollectionLock(locked: [], opened: []), storeRevision: 0
@@ -40,7 +40,6 @@ extension GridView {
             sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
             remoteOnly: appState.isSearchActive && appState.searchRemoteOnly,
             appChipFilter: appState.appChipFilter,
-            bundleID: appState.frontmostAppBundleID,
             collectionID: appState.selectedCollectionID,
             showPinnedOnly: appState.showPinnedOnly,
             searchText: appState.searchText,
@@ -133,16 +132,19 @@ extension GridView {
             pinboards.first { $0.id == pid }?.isSmart == false
         } ?? false
         let sliced = Array(filtered.items.prefix(displayLimit))
+        let indexByID = Dictionary(uniqueKeysWithValues: sliced.enumerated().map { ($1.id, $0) })
         if isUpdate, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
             withAnimation(Motion.animation(.pestoMove)) {
                 cachedFilteredItems = filtered.items
                 cachedFilteredIDs = filtered.ids
                 displayedItems = sliced
+                displayedIndexByID = indexByID
             }
         } else {
             cachedFilteredItems = filtered.items
             cachedFilteredIDs = filtered.ids
             displayedItems = sliced
+            displayedIndexByID = indexByID
         }
         guard isUpdate else { return }
         focusedIndex = ShelfFocus.resolvedIndex(focusedID: focusedID, previousIndex: focusedIndex, in: filtered.ids)

@@ -45,8 +45,7 @@ struct GridView: View {
     @State var keyboardRevealedID: UUID?
     @State var pointerOrigin: CGPoint?
     @State var scrollState = ShelfScrollState()
-    @State var scrollRequest: ShelfScrollRequest?
-    @State var scrollPosition = ScrollPosition(edge: .leading)
+    @State var scrollTrigger = ShelfScrollTrigger()
     @State var showRequest: ShowRequest?
     @State var flashedID: UUID?
     @State var selection = GridSelection()
@@ -70,7 +69,8 @@ struct GridView: View {
     @State var collectionOpacity: Double = 1
     /// Number of filtered items currently shown. Extends by 500 when the user reaches the
     /// last visible card, giving infinite-scroll pagination.
-    @State var displayLimit = 1000
+    static let initialDisplayLimit = 60
+    @State var displayLimit = initialDisplayLimit
     @State var semanticSupplement: [ClipboardItem] = []
     /// The clips waiting for the person to confirm deleting them (one, or the whole selection).
     @State var pendingDelete: [UUID]?
@@ -82,6 +82,7 @@ struct GridView: View {
     @State var cachedFilteredIDs: [UUID] = []
     /// Visible slice of `cachedFilteredItems` up to `displayLimit`, stored so focus changes do not re-slice the array.
     @State var displayedItems: [ClipboardItem] = []
+    @State var displayedIndexByID: [UUID: Int] = [:]
     /// Bumped when a clip is edited in a way the filter reads (sensitive mark, collection, tags), which the other
     /// inputs of `FilterKey` do not show.
     @State var filterEditGeneration = 0
@@ -109,7 +110,6 @@ struct GridView: View {
         let sensitiveOnly: Bool
         let remoteOnly: Bool
         let appChipFilter: Set<String>
-        let bundleID: String?
         let collectionID: UUID?
         let showPinnedOnly: Bool
         let searchText: String
@@ -255,29 +255,16 @@ struct GridView: View {
                 onQuickLook: quickLookFocused,
                 onReturnPlain: pastePlainFocused,
                 content: {
-                    ScrollViewReader { proxy in
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            cardStack
-                        }
-                        .scrollPosition($scrollPosition)
-                        .reportsScrollOffset()
-                        // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
-                        // it,
-                        // where padding on the row let the first card sit flush against the screen edge.
-                        .contentMargins(.horizontal, 16, for: .scrollContent)
-                        .offset(x: collectionShift)
-                        .opacity(collectionOpacity)
-                        .onChange(of: scrollRequest) { _, request in
-                            guard let request else { return }
-                            if request.animated {
-                                withAnimation(Motion.animation(.pestoMove)) {
-                                    proxy.scrollTo(request.id, anchor: .center)
-                                }
-                            } else {
-                                proxy.scrollTo(request.id, anchor: .center)
-                            }
-                        }
+                    ShelfScrollContainer(trigger: scrollTrigger) {
+                        cardStack
                     }
+                    .reportsScrollOffset()
+                    // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
+                    // it,
+                    // where padding on the row let the first card sit flush against the screen edge.
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .offset(x: collectionShift)
+                    .opacity(collectionOpacity)
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if scrollState.isScrolling != scrolling { scrollState.isScrolling = scrolling }
@@ -372,7 +359,7 @@ struct GridView: View {
         .onChange(of: appState.textEditGeneration) { _, _ in filterEditGeneration += 1 }
         .onChange(of: appState.pendingFocusClipID) { _, _ in focusPendingClip() }
         .onChange(of: appState.searchText) { _, _ in
-            displayLimit = 1000
+            displayLimit = Self.initialDisplayLimit
             keyboardRevealedID = nil
         }
         .onChange(of: selection.count) { _, count in SelectionAnnouncement.announce(count: count) }
@@ -391,12 +378,12 @@ struct GridView: View {
         }
         .task(id: appState.searchText) { await updateSemanticResults() }
         .onChange(of: appState.selectedCollectionID) { old, new in
-            displayLimit = 1000
+            displayLimit = Self.initialDisplayLimit
             previousCollectionID = new
             collectionSwitched(from: old, to: new)
         }
         .onChange(of: appState.showPinnedOnly) { _, _ in
-            displayLimit = 1000
+            displayLimit = Self.initialDisplayLimit
             focusedIndex = 0
             scrollToStart()
         }
@@ -404,7 +391,7 @@ struct GridView: View {
             guard isPinnedHost else { return }
             if !visible { hideSecretsGeneration += 1 }
             if visible {
-                displayLimit = 1000
+                displayLimit = Self.initialDisplayLimit
                 focusedIndex = 0
                 scrollToStart()
             }

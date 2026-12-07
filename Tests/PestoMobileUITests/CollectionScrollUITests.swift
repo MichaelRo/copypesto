@@ -28,7 +28,8 @@ final class CollectionScrollUITests: MobileUITestCase {
         XCTAssertTrue(app.windows.firstMatch.frame.contains(preview.frame))
     }
 
-    func test_whenTheCollectionNameExceedsTheChip_thenHoldingItShowsTheFullName() {
+    func test_whenTheCollectionNameExceedsTheChip_thenHoldingItShowsTheFullName() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the compact chip-strip pass")
         let app = launch(environment: ["PESTO_UITEST_LONG_COLLECTION": "1"])
         waitForSeededClips(in: app)
         let fullName = "Quarterly planning and travel arrangements for the whole team"
@@ -51,8 +52,16 @@ final class CollectionScrollUITests: MobileUITestCase {
             "All is scrolled to the filed link near its end"
         )
 
-        let chipRow = element(MobileAccessibilityID.chipRow, in: app)
-        let trip = chipRow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Trip")).firstMatch
+        let trip: XCUIElement
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let chipRow = element(MobileAccessibilityID.chipRow, in: app)
+            trip = chipRow.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Trip")).firstMatch
+        } else {
+            let sidebar = element(MobileAccessibilityID.sidebar, in: app)
+            if !sidebar.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+            XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
+            trip = sidebar.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Trip")).firstMatch
+        }
         XCTAssertTrue(trip.waitForExistence(timeout: timeout))
         trip.tap()
         XCTAssertTrue(card(containing: "Filler clip 23", in: app).waitForExistence(timeout: timeout))

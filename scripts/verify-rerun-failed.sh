@@ -24,33 +24,78 @@ SUMMARY="${RUN_DIR%/}/tests-summary.json"
 
 ONLY=()
 while IFS= read -r argument; do ONLY+=("$argument"); done < <(python3 scripts/verify_failures.py "$SUMMARY" --only-testing)
-if [[ ${#ONLY[@]} -eq 0 ]]; then
+
+mobile_failed_args() {
+  local json="$1"
+  [[ -f "$json" ]] || return 0
+  python3 - "$json" <<'PY'
+import json, pathlib, sys
+sys.path.insert(0, str(pathlib.Path("scripts").resolve()))
+import verify_judge
+tree = json.loads(pathlib.Path(sys.argv[1]).read_text())
+for bundle, ident, result in verify_judge.collect_cases(tree):
+    if result == "Failed":
+        print(f"-only-testing:{bundle}/{ident.removesuffix('()')}")
+PY
+}
+
+PHONE_ONLY=()
+while IFS= read -r argument; do [[ -n "$argument" ]] && PHONE_ONLY+=("$argument"); done < <(mobile_failed_args "${RUN_DIR%/}/mobile-phone.json")
+PAD_ONLY=()
+while IFS= read -r argument; do [[ -n "$argument" ]] && PAD_ONLY+=("$argument"); done < <(mobile_failed_args "${RUN_DIR%/}/mobile-pad.json")
+
+if [[ ${#ONLY[@]} -eq 0 && ${#PHONE_ONLY[@]} -eq 0 && ${#PAD_ONLY[@]} -eq 0 ]]; then
   echo "nothing failed in $RUN_DIR"
   exit 0
 fi
-echo "re-running ${#ONLY[@]} failed test target(s) from $RUN_DIR"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
-RESULT="${RUN_DIR%/}/rerun-$STAMP.xcresult"
-LOG="${RUN_DIR%/}/rerun-$STAMP.log"
 make generate >/dev/null 2>&1
 caffeinate -u -t 3 2>/dev/null || true
-env TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/.build/ui-screenshots/rerun-$STAMP" xcodebuild \
-  -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
-  -destination 'platform=macOS' -derivedDataPath .build/xcode \
-  CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
-  "${ONLY[@]}" -resultBundlePath "$RESULT" test >"$LOG" 2>&1
-CODE=$?
+CODE=0
 
-xcrun xcresulttool get test-results summary --path "$RESULT" --compact >"${RESULT%.xcresult}-summary.json" 2>/dev/null
-xcrun xcresulttool get test-results tests --path "$RESULT" --compact >"${RESULT%.xcresult}-tree.json" 2>/dev/null
-python3 - "${RESULT%.xcresult}-summary.json" <<'PY'
+if [[ ${#ONLY[@]} -gt 0 ]]; then
+  echo "re-running ${#ONLY[@]} failed macOS test target(s) from $RUN_DIR"
+  RESULT="${RUN_DIR%/}/rerun-$STAMP.xcresult"
+  LOG="${RUN_DIR%/}/rerun-$STAMP.log"
+  env TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/.build/ui-screenshots/rerun-$STAMP" xcodebuild \
+    -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
+    -destination 'platform=macOS' -derivedDataPath .build/xcode \
+    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    "${ONLY[@]}" -resultBundlePath "$RESULT" test >"$LOG" 2>&1 || CODE=1
+  xcrun xcresulttool get test-results summary --path "$RESULT" --compact >"${RESULT%.xcresult}-summary.json" 2>/dev/null
+  xcrun xcresulttool get test-results tests --path "$RESULT" --compact >"${RESULT%.xcresult}-tree.json" 2>/dev/null
+  python3 - "${RESULT%.xcresult}-summary.json" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
-print("passed=%s failed=%s skipped=%s" % (s.get("passedTests", "?"), s.get("failedTests", "?"), s.get("skippedTests", "?")))
+print("macOS: passed=%s failed=%s skipped=%s" % (s.get("passedTests", "?"), s.get("failedTests", "?"), s.get("skippedTests", "?")))
 PY
-python3 scripts/verify_failures.py "${RESULT%.xcresult}-summary.json"
-echo "log: $LOG"
+  python3 scripts/verify_failures.py "${RESULT%.xcresult}-summary.json"
+  echo "log: $LOG"
+fi
+
+rerun_mobile() {
+  local label="$1" dest="$2"; shift 2
+  local args=("$@")
+  echo "re-running ${#args[@]} failed mobile-$label test(s) from $RUN_DIR"
+  local mresult="${RUN_DIR%/}/rerun-$STAMP-mobile-$label.xcresult"
+  local mlog="${RUN_DIR%/}/rerun-$STAMP-mobile-$label.log"
+  xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Debug \
+    -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=$dest" \
+    "${args[@]}" -resultBundlePath "$mresult" test-without-building >"$mlog" 2>&1 || CODE=1
+  xcrun xcresulttool get test-results summary --path "$mresult" --compact >"${mresult%.xcresult}-summary.json" 2>/dev/null
+  xcrun xcresulttool get test-results tests --path "$mresult" --compact >"${mresult%.xcresult}-tree.json" 2>/dev/null
+  python3 - "${mresult%.xcresult}-summary.json" "$label" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+print("mobile-%s: passed=%s failed=%s skipped=%s" % (sys.argv[2], s.get("passedTests", "?"), s.get("failedTests", "?"), s.get("skippedTests", "?")))
+PY
+  echo "log: $mlog"
+}
+
+[[ ${#PHONE_ONLY[@]} -gt 0 ]] && rerun_mobile phone "iPhone 17" "${PHONE_ONLY[@]}"
+[[ ${#PAD_ONLY[@]} -gt 0 ]] && rerun_mobile pad "iPad Air 11-inch (M4)" "${PAD_ONLY[@]}"
+
 if [[ $CODE -eq 0 ]]; then
   if python3 scripts/verify_reconcile.py --repo "$PWD" --run-dir "${RUN_DIR%/}" --stamp "$STAMP"; then
     echo "RESULT: PASS (reconciled gate receipt written)"

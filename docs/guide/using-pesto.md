@@ -99,7 +99,7 @@ clips with one mark ("Mark is Red") or with any mark. Marks sync and are backed 
 and iPad, touch and hold a card and choose **Mark**.
 
 ## Pinning
-Pin a clip to keep it forever: pinned clips are never removed by the retention limits or by *Clear History*.
+Pin a clip to keep it forever: pinned clips are never removed by the retention limits or by *Clear History*. When you have pinned clips that are not in a custom collection, a **Pinned** chip appears next to *All* in the chip bar.
 You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9**) that pastes them instantly.
 
 ## Pasting
@@ -199,11 +199,10 @@ last hour, today, or everything except pinned clips; each asks you to confirm), 
 In the iPhone and iPad keyboard, **System** matches Apple's native keyboard height (two rows of cards on upright iPhone) so switching keyboards does not shift the app.
 The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
 
-With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and choose *Save copies*:
+With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and look under *Copies made while the keyboard is open*:
 
-- **Save Button** (the default): after you copy something, Apple's paste icon appears at the top of the keyboard with *Save* beside it. Use it to save the copy to Pesto. iOS doesn't ask for permission, because you chose it.
-- **Automatically**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the save button appears instead.
-- **Off**: Pesto saves what you copied when you next open it.
+- **Save automatically off** (the default, **Save** button): after you copy something, Apple's paste icon appears at the top of the keyboard with *Save* beside it. Tap it to save the copy to Pesto. iOS doesn't ask for permission, because you chose it.
+- **Save automatically on**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the *Save* button appears instead.
 
 You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved.
 
@@ -214,5 +213,4 @@ through sync is one clip.
 
 To save text you selected in an app, use *Save Selection*, the first chip while text is selected. The keyboard's All lists your clips newest first, pinned ones included.
 
-Tapping a picture on the keyboard copies its preview without creating another clip. To copy the original picture,
-including an animated GIF, open it in Pesto and copy it there.
+Tapping an animated GIF on the keyboard copies the full animated GIF (`UTType.gif`) without creating another clip (up to 8 recent GIFs, 6 MB each, 24 MB total are kept ready for the keyboard). Tapping other pictures copies their preview; to copy the original full-resolution still picture, open it in Pesto and copy it there.

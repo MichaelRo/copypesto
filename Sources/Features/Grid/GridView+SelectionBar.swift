@@ -232,9 +232,8 @@ extension GridView {
         let steps = pendingCycleSteps
         pendingCycleSteps = 0
         lastCycleApplied = .now
-        let hasPinned = appState.showPinnedOnly || !(appState.historyStore?.searchIndex()?.matching(
-            HistoryCriteria(hidesSensitive: hidesSensitiveClips, pinnedOnly: true)
-        ).isEmpty ?? true)
+        let hasPinned = appState.showPinnedOnly
+            || (appState.historyStore?.hasUncollectedPinned(hidesSensitive: hidesSensitiveClips) ?? false)
         var targets: [CycleTarget] = [.all]
         if hasPinned { targets.append(.pinned) }
         targets.append(contentsOf: pinboards.map { .collection($0.id) })
@@ -269,7 +268,7 @@ extension GridView {
         case let .collection(id):
             appState.selectedCollectionID = id
         }
-        displayLimit = 1000
+        displayLimit = Self.initialDisplayLimit
         let filtering = PerfSignposts.shelf.begin("collectionFilter")
         let filtered = computeFiltered()
         filtering.end()

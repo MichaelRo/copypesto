@@ -128,15 +128,17 @@ public final class HistoryStore {
     }
 
     /// Applies any saves queued while hidden, or refreshes if the store is stale or its index is not ready.
-    public func catchUpIfNeeded() {
+    /// Returns `true` when any pending state was applied or refreshed.
+    @discardableResult
+    public func catchUpIfNeeded() -> Bool {
         guard !isStale else {
             refresh()
-            return
+            return true
         }
         if !pendingInserted.isEmpty || !pendingUpdated.isEmpty || !pendingDeleted.isEmpty {
             guard build == nil, index != nil else {
                 refresh()
-                return
+                return true
             }
             if pendingTouchesPinboard {
                 pendingTouchesPinboard = false
@@ -149,10 +151,13 @@ public final class HistoryStore {
             pendingUpdated.removeAll()
             pendingDeleted.removeAll()
             apply(inserted: inserted, updated: updated, deleted: deleted)
+            return true
         } else if pendingTouchesPinboard {
             pendingTouchesPinboard = false
             refreshPinboards()
+            return true
         }
+        return false
     }
 
     /// Loads the history before anyone asks for it, so the first show finds it ready. Does nothing once loaded.
@@ -180,6 +185,18 @@ public final class HistoryStore {
 
     public var hasSearchText: Bool {
         index?.hasSearchText ?? false
+    }
+
+    /// Whether any uncollected, non-template pinned clip is visible, without forcing a synchronous index build.
+    public func hasUncollectedPinned(hidesSensitive: Bool) -> Bool {
+        if let index {
+            return index.hasUncollectedPinned(hidesSensitive: hidesSensitive)
+        }
+        let descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.isPinned && $0.collectionID == nil }
+        )
+        guard let pinned = try? context.fetch(descriptor) else { return false }
+        return pinned.contains { !$0.isTemplate && !(hidesSensitive && $0.isNSFW) }
     }
 
     /// The history as rows, for filtering without touching a clip. Finishes a build still under way, and rebuilds the

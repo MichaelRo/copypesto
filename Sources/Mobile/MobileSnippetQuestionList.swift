@@ -150,7 +150,7 @@ struct MobileSnippetQuestionList: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderless)
                         .accessibilityLabel(isExpanded ? "Hide details" : "Show details")
                     } else {
                         Text(kindLabel).font(.footnote).foregroundStyle(.secondary)
@@ -161,7 +161,7 @@ struct MobileSnippetQuestionList: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
                     .accessibilityLabel("Remove \(question.label)")
                 }
                 if isExpanded { details }

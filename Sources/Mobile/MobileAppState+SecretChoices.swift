@@ -30,9 +30,7 @@ extension MobileAppState {
             .map { ($0, TextArrival.drawnKey(of: $0)) }
         do {
             guard try await service.treatAsSecret(ids: ids) > 0 else { return }
-            for (clip, key) in before {
-                await drawAgain(clip, after: key)
-            }
+            await drawAgain(before)
             offerUndo(since: mark)
         } catch {
             Self.secretChoiceLogger.error("A secret choice failed: \(error.localizedDescription, privacy: .public)")

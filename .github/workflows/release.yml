@@ -194,10 +194,13 @@ jobs:
           ditto -c -k --keepParent .build/xcode/export/Pesto.app "${RUNNER_TEMP}/release-app/Pesto.app.zip"
           SIGN_UPDATE=".build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
           if [[ ! -x "$SIGN_UPDATE" ]]; then
-            SIGN_UPDATE="$(find .build -name sign_update -type f -perm +111 | head -n 1)"
+            SIGN_UPDATE="$(find .build "${HOME}/Library/Developer/Xcode/DerivedData" -name sign_update -type f -perm +111 2>/dev/null | head -n 1 || true)"
           fi
           if [[ -n "$SIGN_UPDATE" && -x "$SIGN_UPDATE" ]]; then
             cp "$SIGN_UPDATE" "${RUNNER_TEMP}/release-app/sign_update"
+          else
+            echo "::error::Sparkle sign_update binary not found in .build or DerivedData"
+            exit 1
           fi
 
       - name: Save the signed app for a re-run

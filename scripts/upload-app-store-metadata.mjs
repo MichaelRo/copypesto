@@ -149,23 +149,29 @@ async function removeOtherLocales(app, editable, token) {
   const appInfo = selectEditableAppInfo(infos);
   if (!appInfo) fail("No app info found.");
   const infoLocs = await asc("GET", `/v1/appInfos/${appInfo.id}/appInfoLocalizations?limit=50`, token);
+  const infoTargets = localesToRemove(
+    infoLocs.data.map(x => ({ locale: x.attributes.locale, id: x.id })),
+    ALLOWED_LOCALES
+  ).map(x => ({ ...x, path: `/v1/appInfoLocalizations/${x.id}`, kind: "app info" }));
+  console.log(`Keeping ${ALLOWED_LOCALES.join(", ")} on version ${editable.attributes.versionString}.`);
+  for (const target of infoTargets) {
+    console.log(`${DRY_RUN ? "Would delete" : "Deleting"} ${target.kind} localization ${target.locale} (${target.id})`);
+    if (!DRY_RUN) await asc("DELETE", target.path, token);
+  }
   const verLocs = await asc(
     "GET",
     `/v1/appStoreVersions/${editable.id}/appStoreVersionLocalizations?limit=50`,
     token
   );
-  const targets = [
-    ...localesToRemove(infoLocs.data.map(x => ({ locale: x.attributes.locale, id: x.id })), ALLOWED_LOCALES)
-      .map(x => ({ ...x, path: `/v1/appInfoLocalizations/${x.id}`, kind: "app info" })),
-    ...localesToRemove(verLocs.data.map(x => ({ locale: x.attributes.locale, id: x.id })), ALLOWED_LOCALES)
-      .map(x => ({ ...x, path: `/v1/appStoreVersionLocalizations/${x.id}`, kind: "version" }))
-  ];
-  console.log(`Keeping ${ALLOWED_LOCALES.join(", ")} on version ${editable.attributes.versionString}.`);
-  if (targets.length === 0) {
+  const verTargets = localesToRemove(
+    verLocs.data.map(x => ({ locale: x.attributes.locale, id: x.id })),
+    ALLOWED_LOCALES
+  ).map(x => ({ ...x, path: `/v1/appStoreVersionLocalizations/${x.id}`, kind: "version" }));
+  if (infoTargets.length === 0 && verTargets.length === 0) {
     console.log("No other localizations to remove.");
     return;
   }
-  for (const target of targets) {
+  for (const target of verTargets) {
     console.log(`${DRY_RUN ? "Would delete" : "Deleting"} ${target.kind} localization ${target.locale} (${target.id})`);
     if (!DRY_RUN) await asc("DELETE", target.path, token);
   }

@@ -209,9 +209,13 @@ final class StoreScreenshotTests: XCTestCase {
         for _ in 0..<4 where !note.isHittable {
             app.swipeUp()
         }
+        sleep(1)
         XCTAssertTrue(note.isHittable, "the packing list is visible")
-        note.press(forDuration: 1.0)
         let copyAs = app.buttons["Copy As"].firstMatch
+        note.press(forDuration: 1.0)
+        if !copyAs.waitForExistence(timeout: 5) {
+            note.press(forDuration: 1.0)
+        }
         XCTAssertTrue(copyAs.waitForExistence(timeout: timeout), "a text clip's menu offers Copy As")
         copyAs.tap()
         XCTAssertTrue(app.buttons["UPPERCASE"].waitForExistence(timeout: timeout))

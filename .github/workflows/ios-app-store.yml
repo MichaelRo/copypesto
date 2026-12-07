@@ -114,8 +114,18 @@ jobs:
             tag="${pair%%:*}"; udid="${pair#*:}"
             xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
             xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            if [[ "$tag" == "iphone" ]]; then
+              store_tests=(
+                -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPhone_storePictures
+                -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPhone_storePictureOfTheWelcomeSync
+              )
+            else
+              store_tests=(
+                -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPad_storePictures
+              )
+            fi
             xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
-              -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileUITests/StoreScreenshotTests \
+              -destination "platform=iOS Simulator,id=$udid" "${store_tests[@]}" \
               -resultBundlePath ".build/pictures/gha/$tag.xcresult" test
             xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
               -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \

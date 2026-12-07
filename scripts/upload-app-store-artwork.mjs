@@ -87,7 +87,7 @@ export function buildCreateImagePayload({ libraryId, fileName, fileSize, referen
         category: "CREATIVE_ASSETS",
       },
       relationships: {
-        appAssetLibrary: {
+        assetLibrary: {
           data: {
             type: "appAssetLibraries",
             id: libraryId,

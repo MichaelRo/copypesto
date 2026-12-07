@@ -83,7 +83,7 @@ test("buildCreateImagePayload builds ASC v4.5 appAssetLibraryImages payload", ()
         category: "CREATIVE_ASSETS",
       },
       relationships: {
-        appAssetLibrary: {
+        assetLibrary: {
           data: {
             type: "appAssetLibraries",
             id: "lib-123",

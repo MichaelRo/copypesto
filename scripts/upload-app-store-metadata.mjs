@@ -202,13 +202,33 @@ async function main() {
   let editable;
   if (VERSION_STRING) {
     const matched = versions.data?.find(v => v.attributes.versionString === VERSION_STRING);
-    if (!matched) {
-      fail(`iOS App Store version ${VERSION_STRING} not found.`);
+    if (matched) {
+      if (!editableStates.has(matched.attributes.appStoreState)) {
+        fail(`iOS App Store version ${VERSION_STRING} is in non-editable state ${matched.attributes.appStoreState}.`);
+      }
+      editable = matched;
+    } else {
+      const existingEditable = versions.data?.find(v => editableStates.has(v.attributes.appStoreState));
+      if (existingEditable) {
+        editable = existingEditable;
+      } else {
+        const created = await asc("POST", "/v1/appStoreVersions", token, {
+          data: {
+            type: "appStoreVersions",
+            attributes: {
+              platform: "IOS",
+              versionString: VERSION_STRING,
+              ...(COPYRIGHT ? { copyright: COPYRIGHT } : {})
+            },
+            relationships: {
+              app: { data: { type: "apps", id: app.id } }
+            }
+          }
+        });
+        editable = created.data;
+        console.log(`Created iOS App Store version ${VERSION_STRING} (${editable.id})`);
+      }
     }
-    if (!editableStates.has(matched.attributes.appStoreState)) {
-      fail(`iOS App Store version ${VERSION_STRING} is in non-editable state ${matched.attributes.appStoreState}.`);
-    }
-    editable = matched;
   } else {
     editable = versions.data?.find(v => editableStates.has(v.attributes.appStoreState));
     if (!editable) {

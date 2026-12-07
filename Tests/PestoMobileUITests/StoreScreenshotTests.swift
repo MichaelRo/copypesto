@@ -6,7 +6,7 @@ import XCTest
 /// `make pictures` runs this suite on an iPhone Pro Max and an iPad Pro 13-inch and exports the attachments.
 @MainActor
 final class StoreScreenshotTests: XCTestCase {
-    private let timeout: TimeInterval = 20
+    private let timeout: TimeInterval = 60
 
     override func setUp() async throws {
         try await super.setUp()

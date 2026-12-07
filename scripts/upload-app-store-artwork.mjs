@@ -184,7 +184,7 @@ async function main() {
     throw new Error(`App not found for bundleId ${bundleId}`);
   }
 
-  const libRes = await ascFetch(token, `/v1/apps/${app.id}/appAssetLibrary`);
+  const libRes = await ascFetch(token, `/v1/apps/${app.id}/assetLibrary`);
   const library = libRes.data;
   if (!library?.id) {
     throw new Error(`App Asset Library not found for app ${app.id}`);

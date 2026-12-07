@@ -133,9 +133,20 @@ async function asc(method, apiPath, token, body) {
   return text ? JSON.parse(text) : null;
 }
 
+const EDITABLE_STATES = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"]);
+
+function selectEditableAppInfo(infos) {
+  const appInfoState = i => i.attributes?.appStoreState || i.attributes?.state;
+  return (
+    infos.data?.find(i => EDITABLE_STATES.has(appInfoState(i))) ||
+    infos.data?.find(i => appInfoState(i) !== "READY_FOR_SALE") ||
+    infos.data?.[0]
+  );
+}
+
 async function removeOtherLocales(app, editable, token) {
   const infos = await asc("GET", `/v1/apps/${app.id}/appInfos`, token);
-  const appInfo = infos.data?.[0];
+  const appInfo = selectEditableAppInfo(infos);
   if (!appInfo) fail("No app info found.");
   const infoLocs = await asc("GET", `/v1/appInfos/${appInfo.id}/appInfoLocalizations?limit=50`, token);
   const verLocs = await asc(
@@ -207,7 +218,7 @@ async function main() {
     `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&include=appStoreReviewDetail&limit=20`,
     token
   );
-  const editableStates = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"]);
+  const editableStates = EDITABLE_STATES;
   let editable;
   if (VERSION_STRING) {
     const matched = versions.data?.find(v => v.attributes.versionString === VERSION_STRING);
@@ -265,11 +276,7 @@ async function main() {
   }
 
   const infos = await asc("GET", `/v1/apps/${app.id}/appInfos`, token);
-  const appInfoState = i => i.attributes?.appStoreState || i.attributes?.state;
-  const appInfo =
-    infos.data?.find(i => editableStates.has(appInfoState(i))) ||
-    infos.data?.find(i => appInfoState(i) !== "READY_FOR_SALE") ||
-    infos.data?.[0];
+  const appInfo = selectEditableAppInfo(infos);
   await asc("PATCH", `/v1/appInfos/${appInfo.id}`, token, {
     data: {
       type: "appInfos",

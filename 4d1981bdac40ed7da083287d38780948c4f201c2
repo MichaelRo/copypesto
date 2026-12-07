@@ -1,0 +1,12 @@
+{
+  "tree": "059aaf0ffbfc8189c62ee7a4f61100a6bf760594",
+  "commit": "4d1981bdac40ed7da083287d38780948c4f201c2",
+  "dirty": false,
+  "full_gate": true,
+  "reconciled": true,
+  "reconciled_from": "20261207-005713",
+  "rerun_stamp": "20261207-022415",
+  "result": "PASS",
+  "run": "20261207-005713",
+  "timestamp": "2026-12-07T00:24:39Z"
+}

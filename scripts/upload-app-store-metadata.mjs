@@ -265,7 +265,11 @@ async function main() {
   }
 
   const infos = await asc("GET", `/v1/apps/${app.id}/appInfos`, token);
-  const appInfo = infos.data?.[0];
+  const appInfoState = i => i.attributes?.appStoreState || i.attributes?.state;
+  const appInfo =
+    infos.data?.find(i => editableStates.has(appInfoState(i))) ||
+    infos.data?.find(i => appInfoState(i) !== "READY_FOR_SALE") ||
+    infos.data?.[0];
   await asc("PATCH", `/v1/appInfos/${appInfo.id}`, token, {
     data: {
       type: "appInfos",

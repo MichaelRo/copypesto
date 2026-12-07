@@ -10,8 +10,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { allowedLocales, filterLocales, localesToRemove } from "./app-store-locales.mjs";
 
+function readMarketingVersion() {
+  try {
+    const yml = fs.readFileSync("Pesto.yml", "utf8");
+    return yml.match(/MARKETING_VERSION:\s*"?([0-9]+\.[0-9]+(?:\.[0-9]+)?)"?/)?.[1] || "";
+  } catch {
+    return "";
+  }
+}
+
 const BUNDLE_ID = process.env.ASC_BUNDLE_ID || "net.copypesto.pesto";
-const VERSION_STRING = process.env.ASC_VERSION || "";
+const VERSION_STRING = process.env.ASC_VERSION || readMarketingVersion();
 const COPYRIGHT = process.env.ASC_COPYRIGHT || "";
 const PRIVACY_URL = "https://copypesto.net/privacy/#ios";
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -211,6 +220,8 @@ async function main() {
       const existingEditable = versions.data?.find(v => editableStates.has(v.attributes.appStoreState));
       if (existingEditable) {
         editable = existingEditable;
+      } else if (REMOVE_OTHER_LOCALES) {
+        fail(`iOS App Store version ${VERSION_STRING} not found.`);
       } else {
         const created = await asc("POST", "/v1/appStoreVersions", token, {
           data: {

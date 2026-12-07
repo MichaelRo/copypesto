@@ -323,15 +323,22 @@ function renderBatch(specs, targetDir, { width, height, isPad }) {
         htmlPath,
         buildHtml({ dataUri: `data:image/${ext};base64,${b64}`, headline: spec.headline, subtitle: spec.subtitle, isPad })
       );
-      execFileSync(chromePath, [
-        "--headless=new",
-        "--disable-gpu",
-        "--hide-scrollbars",
-        `--window-size=${width},${height}`,
-        "--force-device-scale-factor=1",
-        `--screenshot=${outPath}`,
-        `file://${htmlPath}`,
-      ], { stdio: "pipe" });
+      try {
+        execFileSync(chromePath, [
+          "--headless=new",
+          "--disable-gpu",
+          "--hide-scrollbars",
+          `--window-size=${width},${height}`,
+          "--force-device-scale-factor=1",
+          `--screenshot=${outPath}`,
+          `file://${htmlPath}`,
+        ], { stdio: "pipe" });
+      } catch (err) {
+        if (!fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
+          throw err;
+        }
+        console.warn(`chrome exited with ${err.status ?? "error"} after writing ${path.relative(root, outPath)}; continuing validation`);
+      }
       stripAlphaToOpaquePng(outPath);
       const sipsOut = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", outPath], {
         encoding: "utf8",

@@ -570,19 +570,26 @@ if !CGImageDestinationFinalize(dest) {
 function renderOne(spec, htmlPath, outPath, tmpPngPath, { debugGuides }) {
   fs.writeFileSync(htmlPath, buildArtworkHtml(spec, { debugGuides }));
 
-  execFileSync(
-    chromePath,
-    [
-      "--headless=new",
-      "--disable-gpu",
-      "--hide-scrollbars",
-      `--window-size=${spec.width},${spec.height}`,
-      "--force-device-scale-factor=1",
-      `--screenshot=${tmpPngPath}`,
-      pathToFileURL(htmlPath).href,
-    ],
-    { stdio: "pipe" }
-  );
+  try {
+    execFileSync(
+      chromePath,
+      [
+        "--headless=new",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        `--window-size=${spec.width},${spec.height}`,
+        "--force-device-scale-factor=1",
+        `--screenshot=${tmpPngPath}`,
+        pathToFileURL(htmlPath).href,
+      ],
+      { stdio: "pipe" }
+    );
+  } catch (err) {
+    if (!fs.existsSync(tmpPngPath) || fs.statSync(tmpPngPath).size === 0) {
+      throw err;
+    }
+    console.warn(`chrome exited with ${err.status ?? "error"} after writing ${path.basename(tmpPngPath)}; continuing validation`);
+  }
   stripAlphaToOpaquePng(tmpPngPath);
   const bytes = fs.readFileSync(tmpPngPath);
   assertValidOpaquePng(bytes, spec.width, spec.height);

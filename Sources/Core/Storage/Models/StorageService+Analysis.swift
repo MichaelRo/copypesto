@@ -306,4 +306,20 @@ extension StorageService {
         }
         try? saveOrRollback()
     }
+
+    func finishIngest(
+        item: ClipboardItem, payloadString: String, gifSource: URL?,
+        judgedLater: Bool, analysisInput: IngestAnalysisInput
+    ) {
+        if let gifSource, !judgedLater {
+            startGIFUpgrade(of: item.id, from: gifSource, screens: analysisInput.screensContent && !item.isNSFW)
+        }
+        if judgedLater {
+            startAnalysis(of: item.id, input: analysisInput, gifSource: gifSource)
+        } else {
+            startEmbedding(for: item, text: payloadString)
+            noteSignature(of: item, text: payloadString)
+            mirrorToLastItemFile(item)
+        }
+    }
 }

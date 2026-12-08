@@ -1,34 +1,22 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// Mark style (ADR 0095): choosing Tint in Appearance, then marking a text card Teal from its menu, leaves the card
-/// saying it is marked teal.
+/// Color action (ADR 0110): coloring a text card Teal from its menu leaves the card saying it is colored teal.
 final class MarkStyleUITests: PestoUITestCase {
     private let firstClip = "Remember to renew the domain"
 
-    func test_whenMarkStyleIsTintAndACardIsMarkedTeal_thenTheCardSaysMarkedTeal() {
+    func test_whenACardIsColoredTeal_thenTheCardSaysColoredTeal() {
         launch(seed: "basic", defaults: ["hasOnboarded": "true"])
-        send(.openSettings)
-        XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
-        element(AccessibilityID.settingsSidebar("Appearance")).click()
-        let tint = element(AccessibilityID.settingsChoice("markStyle", "tint"))
-        XCTAssertTrue(tint.waitUntilExists(timeout: 5), "Appearance offers the Tint mark style")
-        let markStyle = settingsWindow.staticTexts["Mark style"].firstMatch
-        XCTAssertTrue(markStyle.exists)
-        tint.click()
-        capture("settings-mark-style-tint", of: settingsWindow)
-        settingsWindow.typeKey("w", modifierFlags: .command)
-
         showOverlay()
         let target = card(containing: firstClip)
         XCTAssertTrue(target.waitUntilExists(timeout: 30))
         target.rightClick()
-        chooseMenuItem("Mark", "Teal")
+        chooseMenuItem("Color", "Teal")
 
-        let marked = NSPredicate(format: "label CONTAINS[c] 'marked teal' OR value CONTAINS[c] 'marked teal'")
+        let colored = NSPredicate(format: "label CONTAINS[c] 'colored teal' OR value CONTAINS[c] 'colored teal'")
         XCTAssertTrue(
-            cards.matching(marked).firstMatch.waitUntilExists(timeout: 5), "the card says it is marked teal"
+            cards.matching(colored).firstMatch.waitUntilExists(timeout: 5), "the card says it is colored teal"
         )
-        capture("mark-style-tint-teal")
+        capture("color-teal")
     }
 }

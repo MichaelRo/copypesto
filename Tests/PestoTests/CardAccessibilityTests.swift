@@ -90,9 +90,9 @@ struct CardAccessibilityTests {
 
     @Test("a marked card says its color in the value, before the pin")
     func value_saysTheMark() {
-        let spoken = card(pinned: true, mark: "marked red")
+        let spoken = card(pinned: true, mark: "colored red")
 
-        #expect(spoken.value.hasPrefix("marked red, pinned"))
+        #expect(spoken.value.hasPrefix("colored red, pinned"))
         #expect(spoken.label == "text from Safari: hello")
     }
 

@@ -6,17 +6,10 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The mark style (ADR 0095): a text card takes the tab, the tint or both; a picture takes the tab in every style; a
+/// The color mark style (ADR 0110): a text card takes both tab and tint; a picture takes the tab and never tints; a
 /// selected card sets its tint aside; and the ten dots are shapes under Differentiate Without Color.
 @MainActor
 extension ClipboardCardTests {
-    func withMarkStyle(_ choice: MarkStyleChoice, _ body: () -> Void) {
-        let previous = AppDefaults.store.value(for: Setting.markStyle)
-        AppDefaults.store.set(choice.rawValue, for: Setting.markStyle)
-        defer { AppDefaults.store.set(previous, for: Setting.markStyle) }
-        body()
-    }
-
     private func markedText(in ctx: ModelContext, _ mark: ClipMark) -> ClipboardItem {
         let item = makeItem(in: ctx, type: .text, preview: "Send the Q4 invoice before Friday")
         item.sourceAppName = "Mail"
@@ -24,46 +17,36 @@ extension ClipboardCardTests {
         return item
     }
 
-    func test_markedTextCard_inEachStyle() throws {
+    func test_markedTextCard_inEachAppearance() throws {
         let ctx = try makeContext()
         let item = markedText(in: ctx, .teal)
-        for choice in MarkStyleChoice.allCases {
-            withMarkStyle(choice) {
-                snapshotCard(ClipboardCard(item: item, shortcutNumber: 2), named: "\(choice.rawValue)-dark")
-                snapshotCard(
-                    ClipboardCard(item: item, shortcutNumber: 2), named: "\(choice.rawValue)-light",
-                    colorScheme: .light
-                )
-            }
-        }
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 2), named: "both-dark")
+        snapshotCard(
+            ClipboardCard(item: item, shortcutNumber: 2), named: "both-light",
+            colorScheme: .light
+        )
     }
 
-    func test_markedPictureCard_showsTheTabInEveryStyleAndNeverTints() throws {
+    func test_markedPictureCard_showsTheTabAndNeverTints() throws {
         defer { ThumbnailCache.shared.clear() }
         let ctx = try makeContext()
         let item = pictureItem(in: ctx, aspect: 1.5, source: "Preview")
         item.mark = .orange
-        for choice in MarkStyleChoice.allCases {
-            withMarkStyle(choice) {
-                snapshotCard(ClipboardCard(item: item, shortcutNumber: 1), named: "\(choice.rawValue)-dark")
-                snapshotCard(
-                    ClipboardCard(item: item, shortcutNumber: 1), named: "\(choice.rawValue)-light",
-                    colorScheme: .light
-                )
-            }
-        }
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 1), named: "both-dark")
+        snapshotCard(
+            ClipboardCard(item: item, shortcutNumber: 1), named: "both-light",
+            colorScheme: .light
+        )
     }
 
-    func test_selectedTintedCard_setsItsTintAsideAndShowsTheTab() throws {
+    func test_selectedColoredCard_setsItsTintAsideAndShowsTheTab() throws {
         let ctx = try makeContext()
         let item = markedText(in: ctx, .pink)
-        withMarkStyle(.tint) {
-            snapshotCard(ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "tint-selected-dark")
-            snapshotCard(
-                ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "tint-selected-light",
-                colorScheme: .light
-            )
-        }
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "selected-dark")
+        snapshotCard(
+            ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "selected-light",
+            colorScheme: .light
+        )
     }
 
     func test_tenMarks_underDifferentiateWithoutColor_drawTenShapes() {

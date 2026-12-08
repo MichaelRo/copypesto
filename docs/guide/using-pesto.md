@@ -40,11 +40,11 @@ A text clip shows its paragraphs, with a slim dotted gap for a blank line. A car
 - Hover a clip for a moment, or move to it with the arrow keys, to see a larger preview with the whole text, a link's title, a picture's text or a file's path, and one line of facts. On a picture that has text in it, the card has a **Copy Text** button for the whole text. It closes when you move away, or on Esc; a long clip scrolls inside it when you move the pointer into it, and Quick Look shows it whole. A click focuses a card; a double click pastes it, and ⌘-click or ⇧-click selects it.
 - Animated GIFs play in the shelf when your Mac allows it (System Settings → Accessibility → Display → Auto-Play Animated Images, and Reduce Motion off); otherwise they show their first frame and play while you hover or focus them.
 - Right-click a clip for its menu, in one order: paste and copy (with *Paste As* and *Copy As* for the formats), then
-  open (Show or Quick Look, Open Link, Open With, AI Actions), then organize (Pin, *Move to Collection*, *Mark*, Rename,
+  open (Show or Quick Look, Open Link, Open With, AI Actions), then organize (Pin, *Move to Collection*, *Color*, Rename,
   Edit Text, Show Details, a paste shortcut, an expiry), then *Privacy*, and **Delete** last and alone. *Move to
   Collection* ends with **New Collection…**, which names a new collection and puts the clip in it in one step (⌘Z takes
   both back). You can also drop a clip on the **+** in the collection bar. A smart collection never takes a clip by hand.
-  With several clips selected, *Mark*, *Pin*, *Move to Collection* and the *Privacy* actions *Mark as Sensitive* and
+  With several clips selected, *Color*, *Pin*, *Move to Collection* and the *Privacy* actions *Mark as Sensitive* and
   *Treat as Secret* in the menu and in the bar act on all of them, each as one Undo step. A hidden secret is left out of
   Mark as Sensitive, and Pesto says how many it left out. *Not a Secret* stays one clip at a time, behind Touch ID.
 - **Show Details…** in a clip's menu, or ⌘I on the focused card, opens the *Clip* window above the shelf: its title (click to rename) and content on the left, and on the right its note, tags, collection, Pinned and when and where it was copied. Each detail is saved as you change it, and ⌘Z on the shelf takes it back.
@@ -83,20 +83,18 @@ Collections keep related clips together.
   in *Settings → Collections*, which can also suggest collections based on what you copy.
 - Right-click a collection chip to lock it behind Touch ID or your password (see [Locking one collection](privacy-and-security.md#locking-one-collection)), or to edit, duplicate, export or delete it. *Export Collection…* writes a `.pesto` file you choose: its text and pictures (up to 4 MB a clip), without any secret, hidden clip or file clip (a file is only a path), and it says how many it left out. Send it to anyone with Pesto; opening it asks "Import this collection?" before anything is added. To import one yourself, right-click a collection chip or the **+** button on the shelf and choose *Import Collection…*, or use *Settings → Collections → Import…*; both also take the plain `.json` files earlier versions wrote. A file holds at most 1,000 clips (the newest), and an import adds the clips as new, so Pesto tells you first if that would push your oldest clips out of your limit. The file is not encrypted. Deleting a collection does not delete its clips.
 
-## Marking
-Right-click a clip and choose **Mark** to give it one of ten colors: Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown or Graphite. The
-colors mean what you want them to mean. A marked card carries a short tab of its color on its top edge, so you can find it
+## Colors
+Right-click a clip and choose **Color** to give it one of ten colors: Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown or Graphite. The
+colors mean what you want them to mean. A colored card carries a short tab of its color on its top edge, so you can find it
 along the shelf. On a text card it also takes a light wash of the color, and a card without the wash shows a dot of the color in
-its line of facts instead. *Settings →
-Appearance → Mark style* (on iPhone and iPad, *Settings → Appearance*) chooses **Tab**, **Tint** or **Both**. Both is the
-default. Pictures and colors always show the tab, and a selected card shows its tab and sets the wash aside. With
-*Differentiate Without Color* on (*System Settings → Accessibility → Display*) every marked card shows the dot, as a shape: a
+its line of facts instead. Pictures and colors always show the tab, and a selected card shows its tab and sets the wash aside. With
+*Differentiate Without Color* on (*System Settings → Accessibility → Display*) every colored card shows the dot, as a shape: a
 circle, triangle, square, diamond, hexagon, star, heart, drop, cross or crescent.
 
-Marking several
-selected clips marks them all, **⌘Z** takes a mark back, and *Remove Mark* clears it. A smart collection can gather the
-clips with one mark ("Mark is Red") or with any mark. Marks sync and are backed up with your titles and notes. On iPhone
-and iPad, touch and hold a card and choose **Mark**.
+Coloring several
+selected clips colors them all, **⌘Z** takes a color change back, and *Remove Color* clears it. A smart collection can gather the
+clips with one color ("Color is Red") or with any color. Colors sync and are backed up with your titles and notes. On iPhone
+and iPad, touch and hold a card and choose **Color**.
 
 ## Pinning
 Pin a clip to keep it forever: pinned clips are never removed by the retention limits or by *Clear History*. When you have pinned clips that are not in a custom collection, a **Pinned** chip appears next to *All* in the chip bar.

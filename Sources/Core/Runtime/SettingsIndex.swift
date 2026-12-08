@@ -183,7 +183,6 @@ public enum SettingsIndex {
             "bottom", "top", "notch", "under the notch", "menu bar", "where the shelf opens"
         ),
         entry("Card size", "Appearance", "Card size", "compact", "large", "standard", "bigger", "smaller"),
-        entry("Mark style", "Appearance", "Mark style", "color mark", "tab", "tint", "wash", "label color"),
         entry(
             "Open the shelf shortcut",
             "Shortcuts",

@@ -16,28 +16,12 @@ struct MarkStyleTests {
         )
     }
 
-    @Test("the setting defaults to Both, reads Tab, Tint and Both, and an unknown value is Both")
+    @Test("the choice reads Tab, Tint and Both, and an unknown value is Both")
     func whenStoredValueIsRead_thenOnlyKnownOnesCount() {
-        #expect(Setting.markStyle.defaultValue == "both")
         #expect(MarkStyleChoice.allCases.map(\.title) == ["Tab", "Tint", "Both"])
         #expect(MarkStyleChoice(stored: "") == .both)
         #expect(MarkStyleChoice(stored: "glow") == .both)
         #expect(MarkStyleChoice(stored: "tint") == .tint)
-        #expect(Setting.allNames.contains(Setting.markStyle.name))
-    }
-
-    @Test("a settings backup restores a known mark style and refuses an unknown one")
-    func whenRestored_thenOnlyAKnownStyleIsApplied() throws {
-        let defaults = ThrowawayDefaults.make()
-        func restore(_ value: String) throws {
-            let payload = ["version": 1, "settings": [Setting.markStyle.name: value]] as [String: Any]
-            let data = try JSONSerialization.data(withJSONObject: payload)
-            _ = try SettingsBackupManager.restore(from: data, into: defaults, notifying: NotificationCenter())
-        }
-        try restore("tint")
-        #expect(defaults.string(forKey: Setting.markStyle.name) == "tint")
-        try restore("glow")
-        #expect(defaults.string(forKey: Setting.markStyle.name) == "tint")
     }
 
     @Test("a plain text card shows what each style names")

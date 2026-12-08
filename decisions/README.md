@@ -117,6 +117,8 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0106](0106-the-iphone-app-is-announced-once-on-the-mac.md) | The iPhone app is announced once on the Mac with a QR code, each app links to the other, and `apps.apple.com` is a host a person opens |
 | [0107](0107-ios-and-ipados-start-at-18.md) | The iPhone and iPad app, its extensions and shared Core support iOS and iPadOS 18, with native materials and Xcode-generated icons on older releases |
 | [0108](0108-data-starts-with-history.md) | History comes first in the Mac Data pane, with Backup and Sync adjacent below it |
+| [0109](0109-masked-secrets-keep-the-source-app-foot-glow.md) | Masked secret text cards keep the source app foot glow; NSFW, screen-share, pending, and secret pictures omit it |
+| [0110](0110-rename-mark-to-color-and-remove-mark-style.md) | User-facing Mark renames to Color and the Mark style setting is removed (standardized on Both) |
 
 ## Template
 

@@ -12,12 +12,15 @@ public struct CardConcealment: Equatable, Sendable {
     /// The person's own title is not part of what a cover hides (1Password and Keychain show a name and hide the
     /// value), except under the screen-share cover and Hide Clip Contents, which show no title anywhere (ADR 0094).
     public let showsPersonTitle: Bool
+    /// Masked text secrets keep their source app foot glow (ADR 0109); screen-share, NSFW, and pending covers do not.
+    public let allowsFootGlow: Bool
 
     public init(screenShareBlur: Bool, sensitiveBlur: Bool) {
         isConcealed = screenShareBlur || sensitiveBlur
         isNSFWBlurred = sensitiveBlur
         allowsDecode = false
         showsPersonTitle = !screenShareBlur
+        allowsFootGlow = !screenShareBlur && !sensitiveBlur
     }
 
     /// `nsfwBlurred` is a picture or clip blurred by the content filter; `maskedSecret` is a clip whose preview is a
@@ -32,6 +35,7 @@ public struct CardConcealment: Equatable, Sendable {
         isNSFWBlurred = nsfwBlurred
         allowsDecode = !screenShareBlur && !nsfwBlurred && !pendingAnalysis
         showsPersonTitle = !screenShareBlur
+        allowsFootGlow = !screenShareBlur && !nsfwBlurred && !pendingAnalysis
     }
 
     /// A clip saved before it was judged stays covered until its verdict (ADR 0079). A picture waits while the content
@@ -59,10 +63,6 @@ public struct CardConcealment: Equatable, Sendable {
     }
 
     public var allowsDrag: Bool {
-        !isConcealed
-    }
-
-    public var allowsFootGlow: Bool {
         !isConcealed
     }
 }

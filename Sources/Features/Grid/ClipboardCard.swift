@@ -51,7 +51,6 @@ struct ClipboardCard: View {
 
     @AppStorage(Setting.cardSize) var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) var cardWidth: Int
-    @AppStorage(Setting.markStyle) var markStyleRaw: String
 
     var cardDimensions: CGSize {
         CardSize.dimensions(sizeRaw: cardSizeRaw, customWidth: cardWidth)

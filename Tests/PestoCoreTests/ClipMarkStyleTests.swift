@@ -85,6 +85,6 @@ struct ClipMarkStyleTests {
 
         #expect(strong.tabHeight > plain.tabHeight)
         #expect(strong.dotDiameter > plain.dotDiameter)
-        #expect(plain.spoken == "marked blue")
+        #expect(plain.spoken == "colored blue")
     }
 }

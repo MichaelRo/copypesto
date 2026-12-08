@@ -39,8 +39,8 @@ enum SmartRuleWords {
         case .sensitivity: String(localized: "Hidden Clip")
         case .tags: String(localized: "Tag")
         case .contentShape: String(localized: "Shape")
-        case .mark: String(localized: "Mark")
-        case .isMarked: String(localized: "Marked")
+        case .mark: String(localized: "Color")
+        case .isMarked: String(localized: "Colored")
         }
     }
 

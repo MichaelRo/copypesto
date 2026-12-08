@@ -167,14 +167,14 @@ struct SelectionActionBar: View {
                 }
             }
             Divider()
-            Button("Remove Mark") { onMark(nil) }
+            Button("Remove Color") { onMark(nil) }
         } label: {
-            Label("Mark", systemImage: "circle.fill").labelStyle(.iconOnly)
+            Label("Color", systemImage: "circle.fill").labelStyle(.iconOnly)
         }
         .menuStyle(.button)
         .buttonStyle(.pestoCapsule(.secondary))
         .menuIndicator(.hidden)
-        .help("Mark the selected clips with a color")
+        .help("Color the selected clips")
         .accessibilityIdentifier(AccessibilityID.markSelectedMenu)
         if !sensitivityPlan.targets.isEmpty || canTreatAsSecret {
             Menu {

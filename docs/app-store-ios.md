@@ -21,37 +21,37 @@ App Store and does not change (Developer ID, notarized). Signing and the develop
 | Field | Value |
 |---|---|
 | Name | Pesto: Clipboard Manager |
-| Subtitle (30) | Encrypted, Private & Offline |
+| Subtitle (30) | Encrypted History & Mac Sync |
 | Category | Productivity (secondary: Utilities) |
 | Price | Free. Every feature, no in-app purchase (ADR 0001) |
 | Age rating | 4+ (no web browser, no user-to-user content, nothing from a server) |
 | Support URL | `https://copypesto.net/docs/` |
 | Marketing URL | `https://copypesto.net/` |
 
-**Promotional text (170):** Search everything you copy—even text in pictures. Encrypted on-device, with AutoFill, keyboard, widgets, and optional Mac folder sync. No account, no server.
+**Promotional text (170):** Search everything you copy, even text in pictures. Encrypted on your device, with AutoFill, a keyboard, widgets, and optional Mac folder sync. No account, no server.
 
 **Description:**
 
-> Everything you copy, encrypted on your iPhone or iPad—and optionally synced with your Mac through a folder you choose, such as iCloud Drive. Clips are sealed so only your own devices can open them; there is no Pesto server and no account.
+> Everything you copy, encrypted on your iPhone or iPad. Optionally sync with your Mac and other devices through a folder you choose, such as iCloud Drive. Pesto seals your clips so only your devices can open them; there is no Pesto server and no account.
 >
-> Add clips with Paste, automatic capture when Pesto opens, the share sheet in any app, or the Add Clipboard to Pesto shortcut. Find anything as a card you can search, pin, edit, transform, and organize into collections.
+> iOS does not allow background clipboard watching. Add clips with Paste, capture on open, the Share sheet, drag and drop, or the Add Clipboard to Pesto shortcut. Search, pin, edit, and organize clips into collections.
 >
-> Things that look like passwords, keys, or card numbers are masked until you ask to see them, and copies an app marks as private are never kept.
+> Pesto masks secrets (passwords, keys, and card numbers) until you ask to see them. Pesto never keeps copies an app marks as private.
 >
-> • One page of clip cards, with search that finds words inside pictures and understands natural questions on supported devices with Ask Pesto
-> • Pinned clips, collections, and smart collections
-> • Snippets with fill-ins you can complete when pasting
-> • Edit a clip's text or transform it with Copy As
-> • Insert clips in any app through AutoFill (text only, never passwords) or the optional Pesto keyboard
-> • Home Screen and Lock Screen widgets with your recent clips and collections
-> • Lock your history with Face ID, and back up anytime with encrypted `.pestobackup` files
-> • On iPad: a sidebar, keyboard shortcuts, drag and drop, and every multitasking size
+> • Search text, titles, notes, tags, and words inside pictures, or use Ask Pesto to turn a sentence into type and date filters
+> • Keep pinned clips, color-code clips, and sort them in collections and smart collections
+> • Expand snippets with fill-in fields as you paste
+> • Edit a clip's text, or format clips with Copy As (letter case, JSON, Markdown, encoding, colors, and hashes)
+> • Paste clips into any app with AutoFill (text only, never passwords) or the optional Pesto keyboard, which makes no network requests
+> • Check recent clips and collections from Home Screen and Lock Screen widgets
+> • Lock your history with Face ID or Touch ID, and back up anytime with encrypted `.pestobackup` files
+> • On iPad: browse with a sidebar, keyboard shortcuts, drag and drop, and every multitasking size
 >
-> Pesto has no analytics and no tracking. Link previews ask the linked site for its title and picture, and you can turn them off.
+> Pesto is free, with no subscription, no analytics, and no tracking. Link previews ask the linked site for its title and picture, and you can turn them off.
 
 Check each line against the build being submitted: a feature that is not in it comes out of the description.
 
-**Keywords (100):** copy,paste,pasteboard,history,snippets,templates,sync,ocr,autofill,keyboard,widget,icloud,lock,vault
+**Keywords (100):** copypesto,copy,paste,clip,snippet,ocr,text,image,search,autofill,keyboard,widget,icloud,lock,private
 
 Parked since ADR 0096 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 

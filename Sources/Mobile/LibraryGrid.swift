@@ -25,6 +25,8 @@ struct LibraryGrid: View {
     @State private var byMeaning: [UUID] = []
     @State private var listing = LibraryListing.Result(ids: [], animates: false)
     @State private var hasListed = false
+    @State private var handledSyncRevision = 0
+    @State private var suppressNextMoveAnimation = false
     @State private var position: CardIdentity?
     @State private var hasRestoredPosition = false
     @State private var listedScope: LibraryScope?
@@ -184,7 +186,7 @@ struct LibraryGrid: View {
             return .handled
         }
         .transaction(value: ids) { transaction in
-            transaction.animation = animatesChange ? Motion.animation(.pestoMove) : nil
+            transaction.animation = animatesChange && !suppressNextMoveAnimation ? Motion.animation(.pestoMove) : nil
         }
         .padding(.horizontal, CardGridLayout.margin)
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -230,6 +232,9 @@ struct LibraryGrid: View {
     }
 
     private func relist(_ key: LibraryListing.Key) {
+        let syncRev = store.syncRevision
+        suppressNextMoveAnimation = syncRev != handledSyncRevision
+        handledSyncRevision = syncRev
         listing = HangDiagnostics.measure("libraryRelist") {
             LibraryListing.list(key, in: store, order: library.order, smartRule: smartRule)
         }

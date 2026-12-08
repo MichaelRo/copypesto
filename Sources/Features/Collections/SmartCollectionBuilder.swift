@@ -247,8 +247,8 @@ extension PredicateRule.Field {
         case .sensitivity: "Sensitivity"
         case .tags: "Tag"
         case .contentShape: "Content Shape"
-        case .mark: "Mark"
-        case .isMarked: "Marked"
+        case .mark: "Color"
+        case .isMarked: "Colored"
         }
     }
 }

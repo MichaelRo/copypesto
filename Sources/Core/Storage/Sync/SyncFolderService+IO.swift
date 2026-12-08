@@ -172,6 +172,16 @@ extension SyncFolderService {
     }
 
     @concurrent
+    static func prefetchSegmentsOffMain(
+        urls: [URL], isReadable: @Sendable (URL) -> Bool
+    ) async {
+        for url in urls {
+            if Task.isCancelled { return }
+            _ = isReadable(url)
+        }
+    }
+
+    @concurrent
     static func verifySegmentOffMain(
         url: URL, found: SyncGroup, isReadable: @Sendable (URL) -> Bool
     ) async throws
@@ -197,13 +207,19 @@ extension SyncFolderService {
     -> ([SyncRecord], [String: Data])? {
         let records = try verified.records()
         var out: [String: Data] = [:]
+        var hasMissingBlob = false
         for record in records where record.kind == .item {
             guard let name = try record.decodeMetadata(SyncItemRecord.self).blobName,
                   isValidBlobName(name) else { continue }
             let url = layout.blobs(device).appendingPathComponent(SyncBlobFile.fileName(name))
-            guard isReadable(url), let data = readBoundedRegularFile(at: url) else { return nil }
-            out[name] = try SyncBlobFile.open(data, name: name, syncKey: found.key)
+            guard isReadable(url), let data = readBoundedRegularFile(at: url) else {
+                hasMissingBlob = true
+                continue
+            }
+            if !hasMissingBlob {
+                out[name] = try SyncBlobFile.open(data, name: name, syncKey: found.key)
+            }
         }
-        return (records, out)
+        return hasMissingBlob ? nil : (records, out)
     }
 }

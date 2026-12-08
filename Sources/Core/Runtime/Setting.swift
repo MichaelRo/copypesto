@@ -22,8 +22,6 @@ public enum Setting {
     public static let cardWidth = SettingKey("cardWidth", default: 0)
     public static let shelfPosition = SettingKey("shelfPosition", default: ShelfPosition.bottom.rawValue)
     public static let shelfSurface = SettingKey("shelfSurface", default: ShelfSurface.solid.rawValue)
-    /// How a card shows a clip's color mark: a tab, a tint or both (ADR 0095).
-    public static let markStyle = SettingKey("markStyle", default: MarkStyleChoice.both.rawValue)
 
     // MARK: History
 
@@ -209,7 +207,7 @@ public enum Setting {
     public static let allNames: [String] = [
         appearanceMode.name, accentColorHex.name, appTheme.name, appThemeDark.name, appIcon.name, matchesAppIcon.name,
         cardSize.name,
-        cardWidth.name, shelfPosition.name, shelfSurface.name, markStyle.name,
+        cardWidth.name, shelfPosition.name, shelfSurface.name,
         retentionDays.name, retentionMaxItems.name, clearOnScreenLock.name, clearOnQuit.name,
         ruleStripTracking.name, ruleTrimWhitespace.name, ruleNormalizeLineEndings.name,
         ruleRemoveDuplicateSpaces.name, doubleCopyAppend.name, additionalExcludedBundleIDs.name,

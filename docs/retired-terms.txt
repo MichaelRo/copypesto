@@ -10,3 +10,5 @@ Cancel Stack
 Stack complete
 capital P
 P mark
+Mark style
+Remove Mark

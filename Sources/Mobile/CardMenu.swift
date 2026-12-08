@@ -285,7 +285,7 @@ struct MarkMenu: View {
     @Environment(MobileAppState.self) private var appState
 
     var body: some View {
-        Menu("Mark", systemImage: "circle.fill") {
+        Menu("Color", systemImage: "circle.fill") {
             ForEach(ClipMark.allCases, id: \.rawValue) { mark in
                 Button {
                     appState.setMark(ClipMark.choosing(mark, over: [item.mark]), on: [item])
@@ -299,7 +299,7 @@ struct MarkMenu: View {
             }
             if item.mark != nil {
                 Divider()
-                Button("Remove Mark") { appState.setMark(nil, on: [item]) }
+                Button("Remove Color") { appState.setMark(nil, on: [item]) }
             }
         }
     }

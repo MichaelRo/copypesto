@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import CryptoKit
 import Foundation
+import os
 import SwiftData
 import Testing
 @testable import PestoCore
@@ -469,5 +470,34 @@ struct SyncFolderServiceTests {
             return false
         })
         if case .upToDate = b.service.status {} else { Issue.record("expected upToDate, got \(b.service.status)") }
+    }
+
+    @Test("pending segments are all prefetched in one pass instead of waiting one by one")
+    func whenMultipleSegmentsAreDataless_thenAllPendingSegmentsAreProbedInOnePass() async throws {
+        let probed = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let a = try SyncSite(name: "mac-a", layout: layout, time: time)
+        let b = try SyncSite(name: "mac-b", layout: layout, time: time) { url in
+            if url.pathExtension == "pestolog" {
+                probed.withLock { $0.append(url.lastPathComponent) }
+                return false
+            }
+            return SyncFileAvailability.isReadable(url)
+        }
+        let made = try SyncGroupManager.create(
+            layout: layout, identity: a.identity, keyStore: a.keyStore, now: time.now
+        )
+        try b.keyStore.saveSyncKey(made.group.key, vaultID: made.group.vault.vaultID, epoch: 1)
+
+        try await a.copy("seg1")
+        await settle(a)
+        try await a.copy("seg2")
+        await settle(a)
+        try await a.copy("seg3")
+        await settle(a)
+
+        await b.service.syncNow()
+
+        let uniqueSegments = Set(probed.withLock { $0 })
+        #expect(uniqueSegments.count >= 3, "expected all 3 segments prefetched in one pass, got \(uniqueSegments)")
     }
 }

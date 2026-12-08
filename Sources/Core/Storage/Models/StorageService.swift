@@ -61,6 +61,7 @@ public actor StorageService: ModelActor {
     /// back to the top of history.
     var lastIngestedHash: (hash: String, seenAt: Date)?
     var applyMayHaveTombstones = true
+    var pendingRemotePostIngest: (() -> Void)?
     /// The clip the last ingest created (not one it re-dated), which a double ⌘C appends away (`appendToLatest`).
     var lastInsertedClip: (id: UUID, at: Date)?
 
@@ -123,7 +124,8 @@ public actor StorageService: ModelActor {
         collectionID: UUID? = nil,
         assignCollectionOnlyIfUnfiled: Bool = false,
         knownNSFW: Bool? = nil,
-        screensExplicitLinks: Bool = true
+        screensExplicitLinks: Bool = true,
+        commit: Bool = true
     ) async throws {
         let generation = historyWipeGeneration
         if ClipSizePolicy.isTooLarge(byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier) {
@@ -363,7 +365,7 @@ public actor StorageService: ModelActor {
         stages.next("save")
         modelContext.insert(item)
         modelContext.insert(blob)
-        try saveOrRollback()
+        if commit { try saveOrRollback() }
         stages.finish()
         lastIngestedHash = (hash, now)
         lastInsertedClip = (item.id, now)
@@ -371,16 +373,11 @@ public actor StorageService: ModelActor {
         // A browser's GIF is fetched only once the picture's verdict is in (ADR 0079): by the analysis when the
         // picture is judged afterwards, here when its verdict is already known.
         let gifSource = clipType == .image && !hasGIFMagicHeader(capture.payload) ? capture.sourceImageURL : nil
-        if let gifSource, !judgedLater {
-            startGIFUpgrade(of: item.id, from: gifSource, screens: analysisInput.screensContent && !detectedNSFW)
-        }
-        if judgedLater {
-            startAnalysis(of: item.id, input: analysisInput, gifSource: gifSource)
-        } else {
-            startEmbedding(for: item, text: payloadString)
-            noteSignature(of: item, text: payloadString)
-            mirrorToLastItemFile(item)
-        }
+        let finish = { self.finishIngest(
+            item: item, payloadString: payloadString, gifSource: gifSource,
+            judgedLater: judgedLater, analysisInput: analysisInput
+        ) }
+        if commit { finish() } else { pendingRemotePostIngest = finish }
     }
 
     /// Compute the sentence embedding for a text or code clip (on-device, detached utility task) and store it for

@@ -6,7 +6,7 @@ import XCTest
 /// nothing wraps or collapses on any iPhone width or text size (ADR 0097).
 @MainActor
 final class SelectionLayoutUITests: MobileUITestCase {
-    private let barLabels = ["Copy All", "Move to Collection", "Mark", "Privacy", "Pin", "Delete"]
+    private let barLabels = ["Copy All", "Move to Collection", "Color", "Privacy", "Pin", "Delete"]
 
     private func selectTwoTextClips(arguments: [String] = []) -> XCUIApplication {
         let app = launch(arguments: arguments)

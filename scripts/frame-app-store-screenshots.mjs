@@ -31,8 +31,8 @@ const iphoneSpecs = [
   {
     id: "02-keyboard",
     source: resolveShot("iphone-keyboard.png", "ios-store-iphone-02-keyboard.png"),
-    headline: "Paste clips from any app",
-    subtitle: "Your clip shelf inside Messages, Mail, and Notes.",
+    headline: "Paste clips in any app",
+    subtitle: "Pinned clips, snippets, and collections in the keyboard.",
   },
   {
     id: "03-search-in-pictures",
@@ -56,12 +56,12 @@ const iphoneSpecs = [
     id: "06-autofill",
     source: resolveShot("iphone-autofill.png", "ios-store-iphone-06-autofill.png"),
     headline: "AutoFill text, never passwords",
-    subtitle: "Insert saved clips without enabling a third-party keyboard.",
+    subtitle: "Paste saved clips without enabling a third-party keyboard.",
   },
   {
     id: "07-copy-as",
     source: path.join(rawDir, "ios-store-iphone-06-copy-as.png"),
-    headline: "Transform text with Copy As",
+    headline: "Format text with Copy As",
     subtitle: "Uppercase, Title Case, plain text, and more.",
   },
   {
@@ -76,20 +76,20 @@ const ipadSpecs = [
   {
     id: "01-library",
     source: path.join(rawDir, "ios-store-ipad-01-library.png"),
-    headline: "Clips and collections at once",
+    headline: "Clips and collections side by side",
     subtitle: "Search, pin, and file clips across iPad and Mac.",
   },
   {
     id: "02-keyboard",
     source: resolveShot("ipad-keyboard.png", "ios-store-ipad-02-keyboard.png"),
     headline: "Paste clips in Split View",
-    subtitle: "Your clip shelf alongside Mail, Notes, and Safari.",
+    subtitle: "Keep pinned clips and snippets open below any app.",
   },
   {
     id: "03-inspector",
     source: path.join(rawDir, "ios-store-ipad-03-inspector.png"),
     headline: "Inspect and edit any clip",
-    subtitle: "Adjust text, tags, and collections without losing context.",
+    subtitle: "Edit text, add titles, notes, and collections beside the grid.",
   },
   {
     id: "04-smart-rules",
@@ -100,7 +100,7 @@ const ipadSpecs = [
   {
     id: "05-collections",
     source: path.join(rawDir, "ios-store-ipad-02-collection.png"),
-    headline: "Collections synced to your Mac",
+    headline: "Collections synced with your Mac",
     subtitle: "Everything organized and sealed under your own keys.",
   },
 ];

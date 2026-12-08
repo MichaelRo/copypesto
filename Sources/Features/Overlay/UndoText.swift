@@ -94,7 +94,7 @@ enum UndoText {
         case .sensitive: String(localized: "Change Sensitive Mark")
         case .expiry: String(localized: "Change Expiry")
         case .order: String(localized: "Reorder")
-        case .mark: String(localized: "Change Mark")
+        case .mark: String(localized: "Change Color")
         }
     }
 

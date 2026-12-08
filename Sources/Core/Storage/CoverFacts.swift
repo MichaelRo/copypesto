@@ -39,7 +39,7 @@ public struct CoverFacts: Equatable, Sendable {
     }
 
     public var spokenValue: String {
-        let markWords = mark.flatMap(\.name).map { ", " + String(localized: "marked \($0.lowercased())") } ?? ""
+        let markWords = mark.flatMap(\.name).map { ", " + String(localized: "colored \($0.lowercased())") } ?? ""
         return (number.map { "command \($0), \(spokenAge)" } ?? spokenAge) + markWords
     }
 

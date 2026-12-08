@@ -149,13 +149,4 @@ struct AppearancePreviewTests {
         #expect(leftLuminance > 0.70)
         #expect(rightLuminance < 0.30)
     }
-
-    @Test("MarkStylePreview draws distinct tiles for tab, tint, and both")
-    func whenMarkStylePreviewRendered_thenEachChoiceIsDistinct() throws {
-        let size = CGSize(width: 74, height: 46)
-        let bitmaps = try MarkStyleChoice.allCases.map { choice in
-            try #require(renderBitmap(of: MarkStylePreview(choice: choice), size: size).tiffRepresentation)
-        }
-        #expect(Set(bitmaps).count == MarkStyleChoice.allCases.count)
-    }
 }

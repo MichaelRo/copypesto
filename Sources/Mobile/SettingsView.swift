@@ -542,7 +542,6 @@ extension SettingsView {
             MobileAppearancePicker(
                 selection: $appearance, lightTheme: AppTheme(stored: theme), darkTheme: AppTheme(stored: darkTheme)
             )
-            MarkStylePicker(accent: accent).id(resolvedAccentHex)
             MobileAccentPicker(selection: $accentColorHex, theme: theme, darkTheme: darkTheme)
                 .onChange(of: accentColorHex) {
                     appState.writeQuickInsert()

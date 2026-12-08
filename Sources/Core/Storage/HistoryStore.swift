@@ -36,6 +36,8 @@ public final class HistoryStore {
     /// Changes only when clip membership, order, or non-search filter fields change, avoiding grid re-runs on
     /// background metadata saves (`linkTitle`, `detectedLanguage`).
     public private(set) var structuralRevision = 0
+    /// Increments only when a sync batch applies or refreshes changes, so views can settle without pop-in bounce.
+    public private(set) var syncRevision = 0
 
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let context: ModelContext
@@ -101,7 +103,7 @@ public final class HistoryStore {
                     if self.savesInFlight.isPending {
                         self.pendingBatchCatchUp = true
                     } else if self.isVisible {
-                        self.catchUpIfNeeded()
+                        self.catchUpIfNeeded(fromSync: true)
                     }
                 }
             }
@@ -130,14 +132,16 @@ public final class HistoryStore {
     /// Applies any saves queued while hidden, or refreshes if the store is stale or its index is not ready.
     /// Returns `true` when any pending state was applied or refreshed.
     @discardableResult
-    public func catchUpIfNeeded() -> Bool {
+    public func catchUpIfNeeded(fromSync: Bool = false) -> Bool {
         guard !isStale else {
             refresh()
+            if fromSync { syncRevision &+= 1 }
             return true
         }
         if !pendingInserted.isEmpty || !pendingUpdated.isEmpty || !pendingDeleted.isEmpty {
             guard build == nil, index != nil else {
                 refresh()
+                if fromSync { syncRevision &+= 1 }
                 return true
             }
             if pendingTouchesPinboard {
@@ -151,6 +155,7 @@ public final class HistoryStore {
             pendingUpdated.removeAll()
             pendingDeleted.removeAll()
             apply(inserted: inserted, updated: updated, deleted: deleted)
+            if fromSync { syncRevision &+= 1 }
             return true
         } else if pendingTouchesPinboard {
             pendingTouchesPinboard = false
@@ -282,7 +287,7 @@ public final class HistoryStore {
         guard pendingBatchCatchUp, syncBatchDepth == 0, !savesInFlight.isPending else { return }
         pendingBatchCatchUp = false
         if isVisible {
-            catchUpIfNeeded()
+            catchUpIfNeeded(fromSync: true)
         }
     }
 

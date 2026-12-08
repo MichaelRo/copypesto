@@ -148,7 +148,7 @@ struct MobileSelectionBar: View {
                 }
             }
             Divider()
-            Button("Remove Mark") {
+            Button("Remove Color") {
                 appState.setMark(nil, on: selected)
                 library.endSelection()
             }
@@ -157,7 +157,7 @@ struct MobileSelectionBar: View {
                 .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
         .disabled(library.selectedClipIDs.isEmpty)
-        .accessibilityLabel(String(localized: "Mark"))
+        .accessibilityLabel(String(localized: "Color"))
         .accessibilityIdentifier(MobileAccessibilityID.markSelectedMenu)
     }
 

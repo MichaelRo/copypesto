@@ -449,6 +449,7 @@ private extension SyncFolderService {
         }
 
         for (index, name) in todo.enumerated() {
+            if index == 0 { await prefetchPendingSegments(for: device, todo: todo) }
             try Task.checkCancellation()
             if todo.count > 1 { set(.receiving(done: index, total: todo.count)) }
             let url = layout.log(device).appendingPathComponent(name)
@@ -485,5 +486,11 @@ private extension SyncFolderService {
         }
         try await flushBatch()
         return (applied, false)
+    }
+
+    func prefetchPendingSegments(for device: String, todo: [String]) async {
+        guard todo.count > 1 else { return }
+        let prefetchURLs = todo.prefix(50).map { layout.log(device).appendingPathComponent($0) }
+        await Self.prefetchSegmentsOffMain(urls: prefetchURLs, isReadable: isReadable)
     }
 }

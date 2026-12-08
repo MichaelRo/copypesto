@@ -98,6 +98,26 @@ struct CardConcealmentTests {
         #expect(!CardConcealment(screenShareBlur: false, sensitiveBlur: false).allowsDecode)
     }
 
+    @Test("masked secrets keep their foot glow; NSFW, screen-share, and pending covers suppress it")
+    func footGlowPolicy() {
+        let maskedSecret = CardConcealment(
+            screenShareBlur: false, nsfwBlurred: false, maskedSecret: true, secretShown: false
+        )
+        let nsfw = CardConcealment(
+            screenShareBlur: false, nsfwBlurred: true, maskedSecret: false, secretShown: false
+        )
+        let screenShare = CardConcealment(
+            screenShareBlur: true, nsfwBlurred: false, maskedSecret: true, secretShown: false
+        )
+        let pending = CardConcealment(
+            screenShareBlur: false, nsfwBlurred: false, maskedSecret: false, secretShown: false, pendingAnalysis: true
+        )
+        #expect(maskedSecret.allowsFootGlow)
+        #expect(!nsfw.allowsFootGlow)
+        #expect(!screenShare.allowsFootGlow)
+        #expect(!pending.allowsFootGlow)
+    }
+
     @Test("a picture whose text is not read waits behind the cover only while the content filter looks at pictures")
     func whenPictureIsPending_thenItWaitsOnlyWhileFiltering() {
         for (mode, waits) in [(NSFWMode.blur, true), (.hide, true), (.show, false)] {
@@ -114,21 +134,5 @@ struct CardConcealmentTests {
             #expect(!CardConcealment.waitsForVerdict(type: .image, analysisPending: false, nsfwMode: mode))
             #expect(!CardConcealment.waitsForVerdict(type: .text, analysisPending: false, nsfwMode: mode))
         }
-    }
-
-    @Test("a covered card hides its foot glow until it is shown")
-    func whenCardIsConcealed_thenAllowsFootGlowTracksConcealment() {
-        #expect(!CardConcealment(
-            screenShareBlur: false, nsfwBlurred: false, maskedSecret: true, secretShown: false
-        ).allowsFootGlow)
-        #expect(CardConcealment(
-            screenShareBlur: false, nsfwBlurred: false, maskedSecret: true, secretShown: true
-        ).allowsFootGlow)
-        #expect(!CardConcealment(screenShareBlur: true, sensitiveBlur: false).allowsFootGlow)
-        #expect(!CardConcealment(screenShareBlur: false, sensitiveBlur: true).allowsFootGlow)
-        #expect(!CardConcealment(
-            screenShareBlur: false, nsfwBlurred: false, maskedSecret: false, secretShown: false, pendingAnalysis: true
-        ).allowsFootGlow)
-        #expect(CardConcealment(screenShareBlur: false, sensitiveBlur: false).allowsFootGlow)
     }
 }

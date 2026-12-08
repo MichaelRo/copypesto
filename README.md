@@ -52,9 +52,9 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
   **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
   A title shows above the clip's content (a link keeps its page title beneath it), and a hidden secret keeps its title.
-- **Mark** a clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from its menu.
-  A marked card carries a short tab of the color on its top edge. A text card also gets a light wash of the color. Any card
-  without the wash shows a dot of the color in its line of facts. *Settings → Appearance → Cards → Mark style* picks Tab, Tint or Both. A smart collection can gather the clips of one color.
+- **Color** a clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from its menu.
+  A colored card carries a short tab of the color on its top edge. A text card also gets a light wash of the color. Any card
+  without the wash shows a dot of the color in its line of facts. A smart collection can gather the clips of one color.
 - **Undo** (**⌘Z**) takes back a delete or an edit, and **⇧⌘Z** does it again.
 - **Secrets** such as card numbers and keys are masked on the shelf until you choose Show; so is a picture whose text
   holds one, such as a photo of a card, which shows its picture only after Touch ID or your password. **Treat as Secret** hides
@@ -64,7 +64,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 - **Copy Recognized Text** copies all the text Pesto read in a screenshot, from the menu or the hover card. The text becomes a clip of its own and the picture stays where it is.
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
 
-On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the + to file it in a new collection. A card's menu ends *Move to Collection* with *New Collection…*, and with several clips selected Mark, Pin, Move to Collection and the Privacy actions (Mark as Sensitive, Treat as Secret) act on all of them. The iPad sidebar accepts the same drop.
+On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the + to file it in a new collection. A card's menu ends *Move to Collection* with *New Collection…*, and with several clips selected Color, Pin, Move to Collection and the Privacy actions (Mark as Sensitive, Treat as Secret) act on all of them. The iPad sidebar accepts the same drop.
 Synced clips can show their source app on the card and the sending device in clip details.
 Use *Set Expiry* in a clip’s menu to keep it for one hour, 24 hours or one week.
 

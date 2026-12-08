@@ -32,7 +32,7 @@ function fail(message) {
   process.exit(1);
 }
 
-function parseEnglishDoc(docPath) {
+export function parseEnglishDoc(docPath) {
   const text = fs.readFileSync(docPath, "utf8");
   const name = text.match(/\|\s*Name\s*\|\s*([^|\n]+?)\s*\|/)?.[1]?.trim();
   const subtitle = text.match(/\|\s*Subtitle \(30\)\s*\|\s*([^|\n]+?)\s*\|/)?.[1]?.trim();
@@ -92,15 +92,28 @@ function parseLocalizationsDoc(docPath, supportUrl, marketingUrl) {
   return locales;
 }
 
-function validateAll(en, localized) {
+export function validateAll(en, localized, onFail = fail) {
   const all = { "en-US": en, ...localized };
   for (const [code, item] of Object.entries(all)) {
-    if (item.name.length > 30) fail(`${code} name exceeds 30 chars (${item.name.length}): ${item.name}`);
-    if (item.subtitle.length > 30) fail(`${code} subtitle exceeds 30 chars (${item.subtitle.length}): ${item.subtitle}`);
-    if (item.promo.length > 170) fail(`${code} promo exceeds 170 chars (${item.promo.length})`);
-    if (item.keywords.length > 100) fail(`${code} keywords exceeds 100 chars (${item.keywords.length})`);
+    if (item.name.length > 30) onFail(`${code} name exceeds 30 chars (${item.name.length}): ${item.name}`);
+    if (item.subtitle.length > 30) onFail(`${code} subtitle exceeds 30 chars (${item.subtitle.length}): ${item.subtitle}`);
+    if (item.promo.length > 170) onFail(`${code} promo exceeds 170 chars (${item.promo.length})`);
+    if (item.description.length > 4000) onFail(`${code} description exceeds 4000 chars (${item.description.length})`);
+    if (item.keywords.length > 100) onFail(`${code} keywords exceeds 100 chars (${item.keywords.length})`);
   }
-  if (en.reviewNotes.length > 4000) fail(`Review notes exceed 4000 chars (${en.reviewNotes.length})`);
+  if (en.reviewNotes.length > 4000) onFail(`Review notes exceed 4000 chars (${en.reviewNotes.length})`);
+  const emDashFields = ["name", "subtitle", "promo", "description", "keywords"].filter(f => en[f].includes("—"));
+  if (emDashFields.length > 0) {
+    onFail(`en-US fields contain em-dash (—): ${emDashFields.join(", ")}`);
+  }
+  const titleWords = new Set(
+    `${en.name} ${en.subtitle}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  );
+  const keywordTokens = en.keywords.split(",").map(k => k.trim().toLowerCase()).filter(Boolean);
+  const dupes = keywordTokens.filter(k => titleWords.has(k));
+  if (dupes.length > 0) {
+    onFail(`en-US keywords duplicate Name/Subtitle terms: ${dupes.join(", ")}`);
+  }
   return all;
 }
 
@@ -393,7 +406,9 @@ async function main() {
   console.log("All App Store Connect metadata synced.");
 }
 
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
+}

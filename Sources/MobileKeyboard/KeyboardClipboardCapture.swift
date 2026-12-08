@@ -28,15 +28,21 @@ final class KeyboardClipboardCapture {
     var offers: (Bool) -> Void = { _ in }
     var finished: (Outcome) -> Void = { _ in }
 
-    /// A copy made before the keyboard opened is not this keyboard's to save: Pesto offers it when it opens. Starting
-    /// again with the same settings keeps the running watch and what it has handled.
+    /// Opens with any supported copy already on the clipboard offered for Save, and watches for new copies while open.
     func start(settings: KeyboardCaptureSettings) {
         if timer != nil, settings == self.settings { return }
         self.settings = settings
-        handledChange = AppPasteboard.general.changeCount
+        let board = AppPasteboard.general
+        handledChange = board.changeCount
         timer?.invalidate()
         timer = nil
-        offers(false)
+        let types = board.types
+        if settings.mode != .off, KeyboardCapture.keeps(types: types, keepsRemoteCopies: settings.keepsRemoteCopies) {
+            offeredIsRemote = KeyboardCapture.isFromAnotherDevice(types: types)
+            offers(true)
+        } else {
+            offers(false)
+        }
         guard settings.mode != .off else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
@@ -80,14 +86,11 @@ final class KeyboardClipboardCapture {
             offeredIsRemote = isRemote
             offers(true)
         case .save:
-            offers(false)
+            offeredIsRemote = isRemote
+            offers(true)
             let providers = board.itemProviders
-            // Denied at iOS's prompt, the read gives nothing: the Paste button still works without asking.
-            guard !providers.isEmpty else {
-                offeredIsRemote = isRemote
-                offers(true)
-                return
-            }
+            // Denied at iOS's prompt, the read gives nothing: the Paste button remains available without asking.
+            guard !providers.isEmpty else { return }
             Task { await save(providers, isRemote: isRemote) }
         }
     }
@@ -122,6 +125,7 @@ final class KeyboardClipboardCapture {
                 return
             }
             let file = try inbox.deposit(item).lastPathComponent
+            offers(false)
             finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
         } catch InboxError.noKey {
             finished(.needsPesto)

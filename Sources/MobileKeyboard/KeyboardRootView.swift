@@ -177,6 +177,9 @@ struct KeyboardRootView: View {
             }
         case .empty:
             VStack(spacing: 8) {
+                if !showsPad {
+                    KeyboardCaptureChip(model: model, controller: controller)
+                }
                 note("No text clips yet. Clips with secrets never appear here.")
                 if let openURL = keys.openURL {
                     settingsPill("Keyboard Settings") { openURL(AppLink.url(for: .keyboardSettings)) }

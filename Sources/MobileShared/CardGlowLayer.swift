@@ -24,8 +24,8 @@ struct CardGlowLayer: View {
     /// Faces that carry their own color or a picture keep it: the glow is for faces drawn on the card's fill.
     static func shows(on face: CardFace) -> Bool {
         switch face {
-        case .text, .largeText, .code, .link, .file, .shownSecret: true
-        case .picture, .shownSecretPicture, .linkPicture, .color, .covered: false
+        case .text, .largeText, .code, .link, .file, .shownSecret, .covered(isSecret: true): true
+        case .picture, .shownSecretPicture, .linkPicture, .color, .covered(isSecret: false): false
         }
     }
 }

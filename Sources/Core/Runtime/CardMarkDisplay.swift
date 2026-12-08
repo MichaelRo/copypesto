@@ -42,6 +42,6 @@ public struct CardMarkDisplay: Equatable, Sendable {
     }
 
     public var spoken: String {
-        String(localized: "marked \(mark.name?.lowercased() ?? mark.rawValue)")
+        String(localized: "colored \(mark.name?.lowercased() ?? mark.rawValue)")
     }
 }

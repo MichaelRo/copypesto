@@ -15,7 +15,7 @@ extension ClipboardCard {
     /// Which parts of the mark this card draws (ADR 0095).
     var markStyle: MarkStyle {
         MarkStyle.decide(
-            choice: MarkStyleChoice(stored: markStyleRaw),
+            choice: .both,
             kind: MarkStyle.kind(
                 type: item.type, showsPicture: hasFullWidthBody || (item.type == .file && shownThumbnail != nil)
             ),
@@ -61,10 +61,10 @@ extension ClipboardCard {
             }
             if item.mark != nil {
                 Divider()
-                Button("Remove Mark") { setMark(item, nil) }
+                Button("Remove Color") { setMark(item, nil) }
             }
         } label: {
-            Label("Mark", systemImage: "circle.fill")
+            Label("Color", systemImage: "circle.fill")
         }
     }
 }

@@ -31,7 +31,6 @@ struct ClipCard: View {
     @Environment(\.cardClock) private var cardClock
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
-    @AppStorage(Setting.markStyle) private var markStyleRaw: String
     @State var media = CardMediaState()
     @State private var isOnScreen = true
 
@@ -185,7 +184,9 @@ struct ClipCard: View {
                         if let tint = markTint(face: face) { shape.fill(tint) }
                     }
                     .overlay {
-                        if CardGlowLayer.shows(on: face) { CardGlowLayer(glow: glow).clipShape(shape) }
+                        if concealment.allowsFootGlow, item.type != .image, CardGlowLayer.shows(on: face) {
+                            CardGlowLayer(glow: glow).clipShape(shape)
+                        }
                     }
                     .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 4, y: 2)
             }
@@ -229,7 +230,7 @@ struct ClipCard: View {
         default: (kind, covered) = (.textLike, false)
         }
         return MarkStyle.decide(
-            choice: MarkStyleChoice(stored: markStyleRaw), kind: kind, isSelected: isSelected, isCovered: covered,
+            choice: .both, kind: kind, isSelected: isSelected, isCovered: covered,
             accessibility: .init(
                 increaseContrast: contrast == .increased,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor

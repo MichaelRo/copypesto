@@ -391,6 +391,7 @@ extension StorageService {
         defer {
             lastIngestedHash = localIngest.hash
             lastInsertedClip = localIngest.clip
+            pendingRemotePostIngest = nil
         }
         let textual: Set = ["public.utf8-plain-text", "public.url", "public.file-url"]
         try await ingest(
@@ -402,9 +403,12 @@ extension StorageService {
             ),
             preferredItemID: meta.id, rewritesText: false, popsLookalikePicture: false,
             bumpsExistingDuplicate: false, keepsSameText: keepsSameText,
-            knownNSFW: meta.curation.isNSFW
+            knownNSFW: meta.curation.isNSFW, commit: false
         )
-        guard let inserted = try item(id: meta.id) else { return }
+        let inserted = modelContext.insertedModelsArray.lazy
+            .compactMap { $0 as? ClipboardItem }
+            .first { $0.id == meta.id }
+        guard let inserted = try inserted ?? item(id: meta.id) else { return }
         if let arrived = meta.sourceAppName, !arrived.isEmpty,
            inserted.sourceAppName == nil || inserted.sourceAppName == SourceAppRecord.unknownDisplayName
         {
@@ -418,6 +422,7 @@ extension StorageService {
         inserted.adoptFirstCopy(meta.curation.copiedAt)
         markApplied(inserted, stamp: stamp)
         try saveOrRollback()
+        pendingRemotePostIngest?()
     }
 
     private func recordFoldedSyncID(_ remoteID: UUID, on item: ClipboardItem) {

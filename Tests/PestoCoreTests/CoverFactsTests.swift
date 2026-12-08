@@ -127,7 +127,7 @@ struct CoverFactsTests {
         let silent = CoverFacts(item: unknown, number: 4, inCollection: false, now: now)
 
         #expect(facts.mark == .red)
-        #expect(facts.spokenValue == "command 4, 3 minutes ago, marked red")
+        #expect(facts.spokenValue == "command 4, 3 minutes ago, colored red")
         #expect(silent.mark == nil)
         #expect(silent.spokenValue == "command 4, 3 minutes ago")
     }

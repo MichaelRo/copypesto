@@ -32,11 +32,10 @@ final class KeyboardClipboardCapture {
     func start(settings: KeyboardCaptureSettings) {
         if timer != nil, settings == self.settings { return }
         self.settings = settings
-        let board = AppPasteboard.general
-        handledChange = board.changeCount
+        handledChange = AppPasteboard.general.changeCount
         timer?.invalidate()
         timer = nil
-        let types = board.types
+        let types = AppPasteboard.general.types
         if settings.mode != .off, KeyboardCapture.keeps(types: types, keepsRemoteCopies: settings.keepsRemoteCopies) {
             offeredIsRemote = KeyboardCapture.isFromAnotherDevice(types: types)
             offers(true)

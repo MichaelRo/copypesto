@@ -231,11 +231,11 @@ struct MobileQuickInsertTests {
     func whenMediumIsStored_thenTheSettingBecomesSystem() {
         let defaults = ThrowawayDefaults.make()
         defaults.set("medium", for: Setting.keyboardSize)
-        MobileAppState.migrateQuickInsertSettingsIfNeeded(defaults: defaults)
+        MobileAppState.migrateKeyboardSizeIfNeeded(defaults: defaults)
         #expect(defaults.value(for: Setting.keyboardSize) == KeyboardSize.system.rawValue)
 
         defaults.set(KeyboardSize.large.rawValue, for: Setting.keyboardSize)
-        MobileAppState.migrateQuickInsertSettingsIfNeeded(defaults: defaults)
+        MobileAppState.migrateKeyboardSizeIfNeeded(defaults: defaults)
         #expect(defaults.value(for: Setting.keyboardSize) == KeyboardSize.large.rawValue)
     }
 

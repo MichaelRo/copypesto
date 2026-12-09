@@ -84,17 +84,25 @@ struct KeyboardSearchPage: View {
     }
 
     /// The field, with the matches beside it when they share its row.
+    @ViewBuilder
     private func topRow(_ fit: KeyboardSearchLayout) -> some View {
-        HStack(spacing: 8) {
+        if fit.matches == .inline {
+            // The field keeps most of the row and never less than room for a few letters; the matches take the rest.
+            GeometryReader { row in
+                let fieldWidth = max(row.size.width * 0.55, 150).rounded()
+                HStack(spacing: 8) {
+                    field(height: fit.fieldHeight)
+                        .frame(width: fieldWidth)
+                        .environment(\.layoutDirection, searchDirection)
+                    matchRow(fit)
+                }
+                .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
+            }
+            .frame(height: fit.fieldHeight)
+        } else {
             field(height: fit.fieldHeight)
                 .environment(\.layoutDirection, searchDirection)
-            if fit.matches == .inline {
-                matchRow(fit)
-                    .frame(height: fit.fieldHeight)
-                    .containerRelativeFrame(.horizontal) { width, _ in (width * 0.42).rounded() }
-            }
         }
-        .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
     }
 
     /// Drawn like the system keyboard's own search fields: a capsule with a letter key's fill and shadow, a magnifying

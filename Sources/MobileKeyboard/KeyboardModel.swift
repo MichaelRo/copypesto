@@ -69,3 +69,13 @@ final class KeyboardModel {
         searchQuery?.clear()
     }
 }
+
+extension KeyboardModel {
+    /// The one place the keyboard's height is decided: the chosen size, taller only for the snippet fill page. The
+    /// search page keeps the shelf's height (ADR 0114), which `KeyboardSearchMetricsTests` pins through this.
+    func keyboardHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        KeyboardLayout.totalHeight(
+            size: keyboardSize, isRegular: isRegular, isLandscape: isLandscape, isFillingSnippet: isFillingSnippet
+        )
+    }
+}

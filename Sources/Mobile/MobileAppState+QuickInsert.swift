@@ -12,19 +12,22 @@ extension MobileAppState {
 
     func startQuickInsert(container: ModelContainer) {
         Self.migrateQuickInsertSettingsIfNeeded()
+        Self.migrateKeyboardSizeIfNeeded()
         quickInsertObserver = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in
             self?.quickInsertHistoryChanged()
         }
         Task { await writeQuickInsertAsync() }
     }
 
-    static func migrateQuickInsertSettingsIfNeeded(defaults: UserDefaults = AppDefaults.store) {
-        // Medium was dropped (ADR 0115): Settings' picker shows only a stored value it has a row for.
-        if let size = KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)),
-           size.rawValue != defaults.value(for: Setting.keyboardSize)
-        {
+    /// Medium was dropped (ADR 0115): Settings' picker shows only a stored value it has a row for.
+    static func migrateKeyboardSizeIfNeeded(defaults: UserDefaults = AppDefaults.store) {
+        let stored = defaults.value(for: Setting.keyboardSize)
+        if let size = KeyboardSize(rawValue: stored), size.rawValue != stored {
             defaults.set(size.rawValue, for: Setting.keyboardSize)
         }
+    }
+
+    static func migrateQuickInsertSettingsIfNeeded(defaults: UserDefaults = AppDefaults.store) {
         guard defaults.object(forKey: Setting.keyboardEnabled.name) == nil,
               defaults.object(forKey: Setting.autoFillEnabled.name) == nil,
               defaults.value(for: Setting.quickInsertEnabled) else { return }

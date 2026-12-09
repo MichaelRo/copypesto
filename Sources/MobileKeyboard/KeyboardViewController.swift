@@ -161,11 +161,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var currentHeight: CGFloat {
-        KeyboardLayout.totalHeight(
-            size: model.keyboardSize,
+        model.keyboardHeight(
             isRegular: traitCollection.horizontalSizeClass == .regular,
-            isLandscape: traitCollection.verticalSizeClass == .compact,
-            isFillingSnippet: model.isFillingSnippet
+            isLandscape: traitCollection.verticalSizeClass == .compact
         )
     }
 

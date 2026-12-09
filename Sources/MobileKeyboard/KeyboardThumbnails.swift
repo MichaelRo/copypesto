@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import CryptoKit
 import Foundation
 import ImageIO
 import UIKit
@@ -18,6 +19,10 @@ final class KeyboardThumbnails {
     }
 
     static let shared = KeyboardThumbnails()
+
+    /// The key the set was opened with (`KeyboardViewController`), so each card's sidecar opens without its own
+    /// Keychain query.
+    var setKey: SymmetricKey?
 
     /// About 60 decoded 240-pixel thumbnails, far below a keyboard extension's memory limit.
     private static let costLimit = 16 * 1024 * 1024

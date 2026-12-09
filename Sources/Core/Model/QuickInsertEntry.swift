@@ -25,7 +25,10 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public private(set) var date: Date
     public let source: String?
     public let sourceIsThisDevice: Bool
+    /// A picture's thumbnail written into the set itself: only a set from before ADR 0113 and the keyboard's own
+    /// additions carry one; every other picture's is a sidecar file named by `thumbnailRevision`.
     public let thumbnail: Data?
+    public let thumbnailRevision: String?
     public let recognizedText: String?
     public let isAnimated: Bool
     public let fieldMemory: [String: String]?
@@ -50,7 +53,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         date: Date = Date(timeIntervalSince1970: 0), source: String? = nil, sourceIsThisDevice: Bool = false,
         thumbnail: Data? = nil, recognizedText: String? = nil, isAnimated: Bool = false,
         fieldMemory: [String: String]? = nil, sourceBundleID: String? = nil, sourceColorHex: String? = nil,
-        pictureSignals: PictureSignals? = nil
+        pictureSignals: PictureSignals? = nil, thumbnailRevision: String? = nil
     ) {
         self.id = id
         self.section = section
@@ -65,6 +68,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         self.source = source
         self.sourceIsThisDevice = sourceIsThisDevice
         self.thumbnail = thumbnail
+        self.thumbnailRevision = thumbnailRevision
         self.recognizedText = recognizedText
         self.isAnimated = isAnimated
         self.fieldMemory = fieldMemory
@@ -88,6 +92,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         source = try container.decodeIfPresent(String.self, forKey: .source)
         sourceIsThisDevice = try container.decodeIfPresent(Bool.self, forKey: .sourceIsThisDevice) ?? false
         thumbnail = try container.decodeIfPresent(Data.self, forKey: .thumbnail)
+        thumbnailRevision = try container.decodeIfPresent(String.self, forKey: .thumbnailRevision)
         recognizedText = try container.decodeIfPresent(String.self, forKey: .recognizedText)
         isAnimated = try container.decodeIfPresent(Bool.self, forKey: .isAnimated) ?? false
         fieldMemory = try container.decodeIfPresent([String: String].self, forKey: .fieldMemory)

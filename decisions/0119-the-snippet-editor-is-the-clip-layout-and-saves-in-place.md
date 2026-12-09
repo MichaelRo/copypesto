@@ -27,7 +27,7 @@ agreed.
   ⌘S, the window closing, quitting; ADR 0111/0117 on iOS). Before it is written, `{name}` becomes a question
   (`FillInParser.convertingAllVariables`). The write is `updateText(id:text:ifStillAt:)`: one Undo, never over a
   change that arrived meanwhile. A text left with no placeholder is refused with "Add a placeholder, such as {{date}},
-  to make a snippet." (the guard ADR 0118's pull request adds). The window or detail stays open with the draft, so
+  to make a snippet." (the last-placeholder guard added after ADR 0118). The window or detail stays open with the draft, so
   the person can add one or press Esc again to drop it. A save never closes the window.
 - **`updateSnippet` goes.** Every edit of an existing snippet runs through the revised text write, which checks the
   revision. A snippet keeps its kind: a template whose text reads as a link or a color stays text (`updateText` keeps

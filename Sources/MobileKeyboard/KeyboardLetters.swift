@@ -23,6 +23,8 @@ struct KeyboardLetters: View {
     let layout: Layout
     /// iPad puts Done at the end of the middle row, where Return is on its keyboard.
     var done: (() -> Void)?
+    /// The search page's fit to the keyboard's height; the snippet page leaves it nil and keeps the system's keys.
+    var fit: KeyboardSearchLayout?
 
     @State private var shift = Shift.off
     @State private var lastShiftTap: Date?
@@ -35,6 +37,14 @@ struct KeyboardLetters: View {
 
     private var isLandscape: Bool {
         verticalSizeClass == .compact
+    }
+
+    private var rowGap: CGFloat {
+        fit?.rowGap ?? KeyboardSearchMetrics.rowGap(isRegular: isRegular, isLandscape: isLandscape)
+    }
+
+    private var areaHeight: CGFloat {
+        fit?.letterAreaHeight ?? KeyboardSearchMetrics.letterAreaHeight(isRegular: isRegular, isLandscape: isLandscape)
     }
 
     private var letterLayout: SearchKeyboardLayout? {
@@ -57,11 +67,9 @@ struct KeyboardLetters: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let keyHeight = KeyboardSearchMetrics.keyHeight(
-                rowCount: rows.count, isRegular: isRegular, isLandscape: isLandscape
-            )
+            let keyHeight = KeyboardSearchMetrics.keyHeight(rowCount: rows.count, area: areaHeight, rowGap: rowGap)
             let unit = unitWidth(available: geometry.size.width)
-            VStack(spacing: KeyboardSearchMetrics.rowGap(isRegular: isRegular, isLandscape: isLandscape)) {
+            VStack(spacing: rowGap) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: KeyboardSearchMetrics.keyGap(isRegular: isRegular)) {
                         if index == rows.count - 1, showsShift { shiftKey(width: unit * 1.4, height: keyHeight) }
@@ -86,7 +94,7 @@ struct KeyboardLetters: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(height: KeyboardSearchMetrics.letterAreaHeight(isRegular: isRegular, isLandscape: isLandscape))
+        .frame(height: areaHeight)
         // Keycap rows follow physical keyboard order even when the interface direction is RTL.
         .environment(\.layoutDirection, .leftToRight)
         .onChange(of: layout) { _, _ in shift = .off }

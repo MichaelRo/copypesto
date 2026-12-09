@@ -17,7 +17,6 @@ struct KeyboardSearchPage: View {
     @State private var isSpacePressed = false
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -59,23 +58,50 @@ struct KeyboardSearchPage: View {
         return Text("Search your clips")
     }
 
-    var body: some View {
-        VStack(spacing: KeyboardSearchMetrics.sectionSpacing(isRegular: isRegular, isLandscape: isLandscape)) {
-            field
-                .environment(\.layoutDirection, searchDirection)
-            resultTray
-                .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
-            KeyboardLetters(
-                model: model, layout: showsDigits ? .digits : .letters(activeLayout), done: isRegular ? close : nil
-            )
-            .zIndex(1)
-            bottomRow
-        }
-        .padding(.vertical, KeyboardSearchMetrics.verticalPadding(isRegular: isRegular, isLandscape: isLandscape))
+    private var fit: KeyboardSearchLayout {
+        KeyboardSearchLayout.fitting(size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape)
     }
 
-    private var field: some View {
-        HStack(spacing: 6) {
+    var body: some View {
+        let fit = fit
+        VStack(spacing: 0) {
+            topRow(fit).padding(.bottom, fit.sectionGap)
+            if fit.matches != .inline {
+                matchRow(fit).frame(height: fit.trayHeight).padding(.bottom, fit.sectionGap)
+            }
+            // What the keys leave above their system height sits here, so the keys stay at the bottom as iOS's do.
+            Spacer(minLength: 0)
+            VStack(spacing: fit.rowGap) {
+                KeyboardLetters(
+                    model: model, layout: showsDigits ? .digits : .letters(activeLayout),
+                    done: isRegular ? close : nil, fit: fit
+                )
+                .zIndex(1)
+                bottomRow(height: fit.keyHeight)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    /// The field, with the matches beside it when they share its row.
+    private func topRow(_ fit: KeyboardSearchLayout) -> some View {
+        HStack(spacing: 8) {
+            field(height: fit.fieldHeight)
+                .environment(\.layoutDirection, searchDirection)
+            if fit.matches == .inline {
+                matchRow(fit)
+                    .frame(height: fit.fieldHeight)
+                    .containerRelativeFrame(.horizontal) { width, _ in (width * 0.42).rounded() }
+            }
+        }
+        .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
+    }
+
+    /// Drawn like the system keyboard's own search fields: a capsule with a letter key's fill and shadow, a magnifying
+    /// glass and a placeholder, and the caret right after the last letter.
+    private func field(height: CGFloat) -> some View {
+        let dark = colorScheme == .dark
+        return HStack(spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
@@ -86,7 +112,7 @@ struct KeyboardSearchPage: View {
                         caret
                         placeholder.foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .padding(.leading, 2)
+                            .padding(.leading, 1)
                     } else {
                         Text(verbatim: query.text)
                             .foregroundStyle(.primary)
@@ -109,70 +135,70 @@ struct KeyboardSearchPage: View {
         }
         .font(isRegular ? .title3 : .body)
         .padding(.horizontal, 12)
-        .frame(height: KeyboardSearchMetrics.fieldHeight(isRegular: isRegular, isLandscape: isLandscape))
-        .background(
-            KeyboardChrome.fieldFill(dark: colorScheme == .dark, reduceTransparency: reduceTransparency),
-            in: Capsule()
-        )
-        .overlay {
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .background {
             Capsule()
-                .strokeBorder(KeyboardChrome.fieldBorder(accent: accent, dark: colorScheme == .dark), lineWidth: 1)
-                .allowsHitTesting(false)
+                .fill(KeyboardKeyStyle.fill(
+                    isAccent: false, isFunction: false, pressed: false, dark: dark, accent: accent
+                ))
+                .shadow(color: KeyboardChrome.keyShadow(dark: dark), radius: 0, x: 0, y: 1)
         }
-        .padding(.horizontal, 6)
     }
 
     private var caret: some View {
         KeyboardSearchCaret(color: accent, lastEdit: query.text)
     }
 
-    private var resultTray: some View {
-        resultRow
-            .padding(.vertical, 4)
-            .frame(
-                height: KeyboardSearchMetrics.trayHeight(
-                    size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape
-                )
-            )
-            .padding(.horizontal, 2)
-    }
-
     @ViewBuilder
-    private var resultRow: some View {
+    private func matchRow(_ fit: KeyboardSearchLayout) -> some View {
         if results.isEmpty {
             Text("No clips match.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
-                let cardSize = KeyboardSearchMetrics.landscapeAdjusted(
-                    KeyboardSearchMetrics.resultCard(size: model.keyboardSize, isRegular: isRegular),
-                    isLandscape: isLandscape
-                )
                 LazyHStack(spacing: 6) {
                     ForEach(results) { entry in
-                        KeyboardClipKey(
-                            entry: entry, cardSize: cardSize, feedback: nil, theme: model.menu.accent,
-                            appIcon: model.menu.appIcon(for: entry)
-                        )
-                        .modifier(KeyboardCardActions(
-                            entry: entry,
-                            returnsAfterInsert: model.menu.returnsAfterInsert,
-                            choose: { longPress in pick(entry, longPress) },
-                            useRecognizedText: { text in pickRecognizedText(entry, text) }
-                        ))
+                        match(entry, fit: fit)
+                            .modifier(KeyboardCardActions(
+                                entry: entry,
+                                returnsAfterInsert: model.menu.returnsAfterInsert,
+                                choose: { longPress in pick(entry, longPress) },
+                                useRecognizedText: { text in pickRecognizedText(entry, text) }
+                            ))
                     }
                 }
+                .padding(.horizontal, 3)
+                .padding(.vertical, 2)
             }
             .keyboardScrollEdgesHidden()
+            .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
             .id(query.search ?? "")
         }
     }
 
-    private var bottomRow: some View {
-        let height = KeyboardSearchMetrics.bottomKeyHeight(isRegular: isRegular, isLandscape: isLandscape)
-        return HStack(spacing: KeyboardSearchMetrics.keyGap(isRegular: isRegular)) {
+    @ViewBuilder
+    private func match(_ entry: QuickInsertEntry, fit: KeyboardSearchLayout) -> some View {
+        switch fit.matches {
+        case .cards:
+            KeyboardClipKey(
+                entry: entry,
+                cardSize: KeyboardSearchMetrics.resultCard(size: model.keyboardSize, isRegular: isRegular),
+                feedback: nil, theme: model.menu.accent, appIcon: model.menu.appIcon(for: entry)
+            )
+        case .strip:
+            KeyboardMatchPill(entry: entry, height: fit.trayHeight - 4)
+        case .inline:
+            KeyboardMatchPill(entry: entry, height: fit.fieldHeight - 4)
+        }
+    }
+
+    /// The shelf's bottom row in the same places and widths, with Done where the shelf has Return.
+    private func bottomRow(height: CGFloat) -> some View {
+        HStack(spacing: 6) {
             Button { showsDigits.toggle() } label: {
                 Text(verbatim: showsDigits ? "ABC" : "123").frame(width: isRegular ? 86 : 50, height: height)
             }
@@ -191,7 +217,6 @@ struct KeyboardSearchPage: View {
             }
         }
         .font(.body)
-        .padding(.horizontal, 3)
     }
 
     /// The next of the person's own layouts, named in two capitals. Not a globe: iOS's globe leaves Pesto for the next

@@ -80,7 +80,7 @@ struct TextEditModelTests {
             await Task.yield()
         }
         gate.release?.resume()
-        await leaving.value
+        _ = await leaving.value
         await closing.value
 
         #expect(closed)

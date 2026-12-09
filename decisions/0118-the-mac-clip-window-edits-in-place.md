@@ -5,7 +5,7 @@ Cancel and Esc-discards and ADR 0071's two panes. What may be edited, the 512 KB
 History Lock and the snippet flow (ADR 0075) stand.
 
 ## Context
-The iPhone and iPad detail redesign (pull request 359, whose record is still on its branch) put a title above the clip
+The iPhone and iPad detail redesign (ADR 0117) put a title above the clip
 shown as its Pesto card, chips and a note, all edited in place. The Mac's Clip window still had two panes, a grey text box and a Save bar, and Esc threw the text away while the
 title, note and tags beside it saved by themselves. Color, privacy and expiry were in the card menu only. A panel of
 three reviews (native craft, keyboard speed, subtraction) looked at one column against two panes and at every action a

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The clip in the detail as the Pesto card it is in the grid (ADR 0116): the theme's card fill, 12 pt continuous
+/// The clip in the detail as the Pesto card it is in the grid (ADR 0117): the theme's card fill, 12 pt continuous
 /// corners, a hairline and a soft shadow, with its facts once at its foot. The ring turns the accent while its text is
 /// being typed into, the one sign of editing on the page.
 struct ClipDetailCard<Content: View>: View {

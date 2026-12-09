@@ -1,4 +1,4 @@
-# 0116. The iPhone and iPad detail names the clip above its card and edits everything in place
+# 0117. The iPhone and iPad detail names the clip above its card and edits everything in place
 
 Status: Accepted (owner choice, 2026-12-09). Supersedes ADR 0111's editor entered by Edit Text; its saving on leaving,
 Undo, the revision check and the History Lock stand.

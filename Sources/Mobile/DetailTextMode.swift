@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// How the detail's card holds a clip's text (ADR 0116): typed into where it is shown, or only shown (a picture, a
+/// How the detail's card holds a clip's text (ADR 0117): typed into where it is shown, or only shown (a picture, a
 /// covered clip). A text too long to lay out whole shows its beginning and opens the editor only on request.
 enum DetailTextMode: Equatable {
     case inPlace

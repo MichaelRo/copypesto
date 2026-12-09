@@ -3,7 +3,7 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// The detail's page around the clip's card (ADR 0116): the title above it, then the collection and tag chips and the
+/// The detail's page around the clip's card (ADR 0117): the title above it, then the collection and tag chips and the
 /// note, every one edited where it is shown. A change is saved through `ClipEditor` (sealed, undoable, reported if it
 /// fails) when a field is submitted, loses focus or the detail closes, and only when the text really changed.
 struct ClipDetailFields<Card: View>: View {

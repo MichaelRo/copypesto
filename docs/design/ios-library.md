@@ -98,7 +98,7 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 - **Drag**: a card that nothing covers drags out as text, a URL or its picture, with its id visible to Pesto alone
   (`ClipDrag`, an exported type with `.ownProcess` visibility). A drop on a sidebar collection files the clip there; a
   drop of a card back on the grid is ignored; text, links and pictures from other apps dropped on the grid are kept.
-- **Detail** (ADR 0116): a sheet with medium and large detents on a compact width, the inspector on a regular one,
+- **Detail** (ADR 0117): a sheet with medium and large detents on a compact width, the inspector on a regular one,
   on the theme's ground, Copy, Share and More (Pin, Delete) in the toolbar. From the top: the title (`.title2` bold,
   placeholder "Title"), the clip as its Pesto card (the grid's fill, corners, hairline and shadow) with its facts once
   at the foot (`ClipDetailFoot`: the app's icon and name, when, how long), a row of chips (the collection, the tags as

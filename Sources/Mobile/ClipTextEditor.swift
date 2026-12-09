@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The clip's text, typed into where the detail's card shows it (ADR 0116). It never takes focus by itself and has no
+/// The clip's text, typed into where the detail's card shows it (ADR 0117). It never takes focus by itself and has no
 /// Save: typing starts a draft over the shown revision (`LibraryModel.type`), and leaving it (focus moving to the
 /// title or the note, Done, another clip) saves through `MobileAppState.editText` with the Undo banner (ADR 0111).
 struct ClipTextEditor: View {

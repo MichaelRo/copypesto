@@ -4,7 +4,7 @@ import Testing
 @testable import PestoCore
 @testable import PestoMobile
 
-@Suite("The detail names the clip above it and edits everything in place, with no mode to switch (ADR 0116)")
+@Suite("The detail names the clip above it and edits everything in place, with no mode to switch (ADR 0117)")
 @MainActor
 struct ClipDetailEditingTests {
     @Test("the title comes first, then the clip's card, then its collection and tags, its note and similar clips")

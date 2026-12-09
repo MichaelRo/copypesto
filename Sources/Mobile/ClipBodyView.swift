@@ -10,7 +10,7 @@ struct ClipBodyView: View {
     let concealment: CardConcealment
     let revealedText: String?
     var showsOpenLink = false
-    /// The detail's in-place editor (ADR 0116), drawn where the text would be; a link keeps its title above it and a
+    /// The detail's in-place editor (ADR 0117), drawn where the text would be; a link keeps its title above it and a
     /// color its swatch.
     var textEditor: ClipTextEditor?
     @Environment(MobileAppState.self) private var appState

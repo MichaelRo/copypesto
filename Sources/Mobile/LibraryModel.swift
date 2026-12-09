@@ -113,7 +113,7 @@ final class LibraryModel {
         openClipID = id
     }
 
-    /// The card menu's Edit Text…: the detail opens with the cursor in its card (ADR 0116), which takes the request
+    /// The card menu's Edit Text…: the detail opens with the cursor in its card (ADR 0117), which takes the request
     /// once its text is loaded.
     func openForTyping(_ id: UUID) {
         open(id)
@@ -128,7 +128,7 @@ final class LibraryModel {
         textEdit = TextEditSession(clipID: id, revision: revision, original: text, draft: text)
     }
 
-    /// Text typed into the detail's card (ADR 0116). A draft starts only once the text differs, over the revision it
+    /// Text typed into the detail's card (ADR 0117). A draft starts only once the text differs, over the revision it
     /// was shown at, and keeps that start while it runs; typing into another clip saves the open draft first.
     func type(_ text: String, in id: UUID, original: String, revision: String) {
         if let edit = textEdit, edit.clipID != id { finishTextEdit() }

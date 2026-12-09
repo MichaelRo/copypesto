@@ -103,7 +103,8 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   placeholder "Title"), the clip as its Pesto card (the grid's fill, corners, hairline and shadow) with its facts once
   at the foot (`ClipDetailFoot`: the app's icon and name, when, how long), a row of chips (the collection, the color with its
   dot or "Color", the expiry and Sensitive or Secret only once set, the tags as `#tag`, a dashed "+ Tag";
-  `ClipPropertyChips` decides which property chips show and which offer a change, the card menu's own actions make it),
+  `ClipPropertyChips` decides which property chips show and which offer a change, the card menu's own actions make it;
+  a chip with no change to offer is an outline with no fill),
   the card carrying its color's tab and wash as the grid card does, the note in a labeled box, then Similar Clips (`ClipDetailLayout`). Everything is edited
   where it is shown, with no mode: a text, code, link or color clip is typed into on the card (`ClipTextEditor`), its
   ring turning the accent while it has focus; leaving it (another field, Done, a swipe down, another clip) saves through

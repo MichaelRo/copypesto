@@ -58,7 +58,7 @@ struct ClipPropertyChipRow: View {
                 Label("Burn After Paste", systemImage: "flame")
             case let .at(date):
                 Label(
-                    "Expires \(date.formatted(.relative(presentation: .named)))",
+                    "Expires \(date.formatted(.relative(presentation: .numeric)))",
                     systemImage: "clock"
                 )
             }
@@ -105,14 +105,20 @@ struct ClipPropertyChipRow: View {
     }
 }
 
-/// A chip that only says what is set: no menu, because the card menu offers no change from here.
+/// A chip that only says what is set: no menu, because the card menu offers no change from here, so it is drawn
+/// as a status (an outline, no fill) rather than as a control that does nothing when tapped.
 private struct StaticChip<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Button(action: {}, label: content)
-            .buttonStyle(MobileChipStyle(isActive: false, tint: nil))
-            .allowsHitTesting(false)
-            .accessibilityRemoveTraits(.isButton)
+        content()
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, MobileChipStyle.horizontalInset)
+            .frame(minHeight: 34)
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(contrast == .increased ? 0.45 : 0.18), lineWidth: 1))
+            .frame(minHeight: TouchTarget.minimum)
+            .accessibilityElement(children: .combine)
     }
 }

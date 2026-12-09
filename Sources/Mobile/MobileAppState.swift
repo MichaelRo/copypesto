@@ -31,6 +31,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     var hasSupportedPasteboardContent = false
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).
     var textEdits = 0
+    /// The save of a draft left by closing its editor, chained so two closes save in order.
+    @ObservationIgnored var pendingTextEditSave: Task<Void, Never>?
     /// Sync with the person's other devices, once the history is open (`MobileAppState+Sync.swift`).
     var sync: MobileSync?
     /// The apps a Mac's clips came from, with their icons and colors (ADR 0068), read from the sync folder.

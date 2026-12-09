@@ -18,6 +18,9 @@ struct KeyboardRootView: View {
     @State private var chip: KeyboardMenu.Chip?
     @State private var feedback: (id: UUID, kind: KeyboardClipKey.Feedback)?
     @State var isScreenCaptured = false
+    #if DEBUG
+    @State private var askProbeReport: String?
+    #endif
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
@@ -89,6 +92,16 @@ struct KeyboardRootView: View {
             .allowsHitTesting(!isScreenCaptured)
             .accessibilityHidden(isScreenCaptured)
 
+            #if DEBUG
+            if let askProbeReport {
+                Text(verbatim: askProbeReport)
+                    .font(.caption)
+                    .padding(8)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 10))
+                    .onTapGesture { self.askProbeReport = nil }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            #endif
             if isScreenCaptured, model.menu.state == .ready {
                 VStack(spacing: 4) {
                     Image(systemName: "eye.slash.fill")
@@ -245,10 +258,20 @@ struct KeyboardRootView: View {
             .buttonStyle(KeyboardKeyStyle())
             .clipShape(.capsule)
             .accessibilityLabel(Text("Search Clips"))
+            #if DEBUG
+                .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in runAskProbe() })
+            #endif
         }
         .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    #if DEBUG
+    private func runAskProbe() {
+        askProbeReport = "Ask probe running…"
+        Task { askProbeReport = await KeyboardAskProbe.run().summary }
+    }
+    #endif
 
     private func setKeyboardSize(_ size: KeyboardSize) {
         if let setKeyboardSize = keys.setKeyboardSize {

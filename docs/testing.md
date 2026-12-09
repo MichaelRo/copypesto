@@ -388,6 +388,13 @@ tells the keyboard to re-open it, and `openSet`, the read AutoFill and the keybo
 UI test cannot add a keyboard in iOS Settings or grant it Full Access, so the keyboard in another app is a hand check
 on a device (below).
 
+Whether Ask can run in the keyboard (ADR 0063) is measured on a device with a Debug build: open the keyboard with Full
+Access in any app and hold the search key for a second. `KeyboardAskProbe` sends one question to the on-device model
+and shows the keyboard's memory footprint and the headroom iOS allows, before and after; tap the note to close it. The
+same line is logged under the `KeyboardAskProbe` category. A Release build has no probe (`DemoOnlyCodeTests`). In the
+simulator on 2026-12-09 the model answered in 2.6 s and the footprint grew 1.5 MB (53.4 to 54.9 MB); the simulator
+reports no headroom.
+
 The widget snapshot (ADR 0052) is tested in Core (`WidgetSnapshotSelectionTests`: what may enter, the order and the
 bounds, the fullest snapshot still sealing; `WidgetSnapshotSealingTests`: refusals, no plaintext in the file, neither
 file's key opening the other; `WidgetContentTests`: each family's clips and state and the timeline's moments;

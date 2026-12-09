@@ -16,7 +16,8 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Storage/MarketingSeed+Install.swift",
         "Sources/Core/Storage/MarketingSourceApp.swift",
         "Sources/Core/Storage/MarketingPicture.swift",
-        "Sources/Mobile/UITestLayout.swift"
+        "Sources/Mobile/UITestLayout.swift",
+        "Sources/MobileKeyboard/KeyboardAskProbe.swift"
     ]
 
     private let callers = [

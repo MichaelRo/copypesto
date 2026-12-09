@@ -1,6 +1,7 @@
 # 0119. A snippet is edited in the clip's own layout and saves in place
 
-Status: Proposed (planning session, 2026-12-10; for the owner's approval on the "Pesto Snippet Editor guide" board).
+Status: Accepted (owner choice on the "Pesto Snippet Editor guide" board, 2026-12-10: Make Question with no mode,
+quiet save when the last placeholder goes, no preview).
 Supersedes ADR 0075's Mac editor line ("Make Snippet… swaps the text for the snippet editor … the Settings one") and
 its iPhone line ("Make Snippet… opens the snippet editor"). ADR 0075's conversion, its one Undo and who is offered it
 stand, as do ADR 0117's iOS detail and ADR 0118's Clip window, which this follows.

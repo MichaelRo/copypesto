@@ -120,25 +120,64 @@ struct RemoteGIFFetcherTests {
         #expect(await counter.peak == URLMetadataFetcher.maxConcurrentFetches)
     }
 
+    /// Holds a request at its host's turn until the test lets it go, so no real interval can run out under load.
+    private final class HostTurn: Sendable {
+        private let reached = AsyncStream<Void>.makeStream()
+        private let left = AsyncStream<Bool>.makeStream()
+        private let opens = AsyncStream<Void>.makeStream()
+
+        func wait(_: Duration) async throws {
+            reached.continuation.yield(())
+            var signal = opens.stream.makeAsyncIterator()
+            _ = await signal.next()
+            left.continuation.yield(Task.isCancelled)
+            try Task.checkCancellation()
+        }
+
+        func untilReached() async {
+            var signal = reached.stream.makeAsyncIterator()
+            _ = await signal.next()
+        }
+
+        func open() {
+            opens.continuation.yield(())
+        }
+
+        /// Whether the request was canceled while it waited.
+        func untilLeft() async -> Bool? {
+            var signal = left.stream.makeAsyncIterator()
+            return await signal.next()
+        }
+    }
+
+    @MainActor
+    private func sameHostFetch(
+        turn: HostTurn, downloads: Counter, isLocked: @escaping @Sendable () -> Bool = { false }
+    )
+        -> @Sendable (URL) async -> Data?
+    {
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(60), waitForHost: turn.wait)
+        return RemoteGIFFetcher.make(
+            isHistoryLocked: { isLocked() }, isEnabled: { true }, requestBudget: budget,
+            download: { _ in await downloads.download() }
+        )
+    }
+
     @MainActor
     @Test("a browser picture waiting behind another request to the same host stops if history locks")
     func whenTheHistoryLocksWhileAnImageWaits_thenTheRequestNeverStarts() async throws {
         let downloads = Counter()
-        let checks = Counter()
+        let turn = HostTurn()
         let locked = Mutex(false)
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
-        let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
-            await checks.bump()
-            return locked.withLock { $0 }
-        }, isEnabled: { true }, requestBudget: budget, download: { _ in await downloads.download() })
+        let fetch = sameHostFetch(turn: turn, downloads: downloads) { locked.withLock { $0 } }
         let host = "https://same-host.example.com"
         let first = try #require(URL(string: "\(host)/first.gif"))
         let second = try #require(URL(string: "\(host)/second.gif"))
         #expect(await fetch(first) != nil)
-        let before = await checks.value
         async let waiting = fetch(second)
-        #expect(await checks.waitUntil(atLeast: before + 2))
+        await turn.untilReached()
         locked.withLock { $0 = true }
+        turn.open()
         #expect(await waiting == nil)
         #expect(await downloads.value == 1)
     }
@@ -147,21 +186,17 @@ struct RemoteGIFFetcherTests {
     @Test("canceling the only copy waiting for a host skips the request")
     func whenTheLastCopyIsCanceled_thenItsQueuedDownloadNeverStarts() async throws {
         let downloads = Counter()
-        let checks = Counter()
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
-        let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
-            await checks.bump()
-            return false
-        }, isEnabled: { true }, requestBudget: budget, download: { _ in await downloads.download() })
+        let turn = HostTurn()
+        let fetch = sameHostFetch(turn: turn, downloads: downloads)
         let warm = try #require(URL(string: "https://cancel.example.com/warm.gif"))
         let next = try #require(URL(string: "https://cancel.example.com/next.gif"))
         #expect(await fetch(warm) != nil)
-        let before = await checks.value
         let waiting = Task { await fetch(next) }
-        #expect(await checks.waitUntil(atLeast: before + 2))
+        await turn.untilReached()
         waiting.cancel()
         #expect(await waiting.value == nil)
-        try await Task.sleep(for: .milliseconds(2100))
+        turn.open()
+        #expect(await turn.untilLeft() == true, "the queued request was not canceled with its last copy")
         #expect(await downloads.value == 1)
     }
 
@@ -170,7 +205,8 @@ struct RemoteGIFFetcherTests {
     func whenOneOfTwoCopiesIsCanceled_thenTheOtherReceivesTheDownload() async throws {
         let downloads = Counter()
         let checks = Counter()
-        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(2))
+        let turn = HostTurn()
+        let budget = URLMetadataFetcher(linkPreviewCache: nil, hostInterval: .seconds(60), waitForHost: turn.wait)
         let fetch = RemoteGIFFetcher.make(isHistoryLocked: {
             await checks.bump()
             return false
@@ -180,10 +216,12 @@ struct RemoteGIFFetcherTests {
         #expect(await fetch(warm) != nil)
         let before = await checks.value
         let first = Task { await fetch(next) }
+        await turn.untilReached()
         let second = Task { await fetch(next) }
         #expect(await checks.waitUntil(atLeast: before + 3))
         first.cancel()
         #expect(await first.value == nil)
+        turn.open()
         #expect(await second.value != nil)
         #expect(await downloads.value == 2)
     }

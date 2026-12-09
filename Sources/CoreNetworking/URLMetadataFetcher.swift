@@ -57,6 +57,8 @@ public final class URLMetadataFetcher {
     private let linkPreviewCache: LinkPreviewCache?
     private let session: URLSession
     private let hostInterval: Duration
+    /// How a request waits for its host's turn: a sleep, except in a test that has to decide when the turn comes.
+    private let waitForHost: @Sendable (Duration) async throws -> Void
     private let loader: (@Sendable (URL) async throws -> URLPreviewResult)?
 
     public init(
@@ -64,12 +66,14 @@ public final class URLMetadataFetcher {
         linkPreviewCache: LinkPreviewCache? = LinkPreviewCache.shared,
         session: URLSession = .shared,
         hostInterval: Duration = .seconds(1),
+        waitForHost: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         loader: (@Sendable (URL) async throws -> URLPreviewResult)? = nil
     ) {
         self.isEnabled = isEnabled
         self.linkPreviewCache = linkPreviewCache
         self.session = session
         self.hostInterval = hostInterval
+        self.waitForHost = waitForHost
         self.loader = loader
     }
 
@@ -158,7 +162,7 @@ public final class URLMetadataFetcher {
         if let nextAllowed = lastHostFetchTime[host], nextAllowed > now {
             let sleepTime = now.duration(to: nextAllowed)
             lastHostFetchTime[host] = nextAllowed + hostInterval
-            try await Task.sleep(for: sleepTime)
+            try await waitForHost(sleepTime)
         } else {
             lastHostFetchTime[host] = now + hostInterval
         }

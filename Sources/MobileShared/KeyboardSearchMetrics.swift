@@ -9,7 +9,6 @@ enum KeyboardSearchMetrics {
         if isRegular { return CGSize(width: 160, height: (size == .small || size == .system) ? 80 : 92) }
         return switch size {
         case .small, .system: CGSize(width: 144, height: 68)
-        case .medium: CGSize(width: 150, height: 72)
         case .large: CGSize(width: 160, height: 74)
         }
     }

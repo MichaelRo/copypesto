@@ -22,6 +22,12 @@ extension MobileAppState {
     }
 
     static func migrateQuickInsertSettingsIfNeeded(defaults: UserDefaults = AppDefaults.store) {
+        // Medium was dropped (ADR 0115): Settings' picker shows only a stored value it has a row for.
+        if let size = KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)),
+           size.rawValue != defaults.value(for: Setting.keyboardSize)
+        {
+            defaults.set(size.rawValue, for: Setting.keyboardSize)
+        }
         guard defaults.object(forKey: Setting.keyboardEnabled.name) == nil,
               defaults.object(forKey: Setting.autoFillEnabled.name) == nil,
               defaults.value(for: Setting.quickInsertEnabled) else { return }

@@ -11,7 +11,7 @@ final class KeyboardModel {
     var menu = KeyboardMenu(hasFullAccess: false) { nil }
     var isLoadingClips = false
     var isFillingSnippet = false
-    var keyboardSize: KeyboardSize = .medium
+    var keyboardSize: KeyboardSize = .system
     var appearanceIsDark: Bool?
 
     var showsGlobeKey = true

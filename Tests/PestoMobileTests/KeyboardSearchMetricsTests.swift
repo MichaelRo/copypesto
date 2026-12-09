@@ -91,7 +91,6 @@ struct KeyboardSearchMetricsTests {
             KeyboardSearchLayout.fitting(size: size, isRegular: regular, isLandscape: landscape).matches
         }
         #expect(matches(.large) == .cards)
-        #expect(matches(.medium) == .strip)
         #expect(matches(.system) == .inline)
         #expect(matches(.small) == .inline)
         for size in KeyboardSize.allCases {

@@ -31,7 +31,7 @@ struct QuickInsertTarget {
                 .ids(from: AppDefaults.store.value(for: Setting.hiddenMobileCollections)),
             lockedCollectionIDs: LockedCollections.current(),
             returnsAfterInsert: AppDefaults.store.value(for: Setting.keyboardReturnsAfterInsert),
-            keyboardSize: KeyboardSize(rawValue: AppDefaults.store.value(for: Setting.keyboardSize)) ?? .medium,
+            keyboardSize: KeyboardSize(rawValue: AppDefaults.store.value(for: Setting.keyboardSize)) ?? .system,
             accent: MobileAppState.widgetTheme(),
             keyboardEnabled: AppDefaults.store.value(for: Setting.keyboardEnabled),
             autoFillEnabled: AppDefaults.store.value(for: Setting.autoFillEnabled),

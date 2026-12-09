@@ -19,6 +19,7 @@ final class TeaserMobileFramesTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
+        app.quietsInProcessLogging()
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "teaser-mobile-\(UUID().uuidString)"
         app.launchEnvironment["PESTO_UITEST_SEED"] = "basic"

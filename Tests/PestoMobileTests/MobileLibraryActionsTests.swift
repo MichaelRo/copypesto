@@ -27,6 +27,13 @@ extension MobilePasteboardGlobals {
             #expect(library.state.undoOffer == nil)
         }
 
+        @Test("the Undo offer stays 8 seconds, and long enough in a UI-test launch for a slow simulator to reach it")
+        func undoOfferDuration_isLongerOnlyInAUITestLaunch() {
+            #expect(MobileAppState.undoOfferDuration(for: .normal) == .seconds(8))
+            #expect(MobileAppState.undoOfferDuration(for: .hostedTests) == .seconds(8))
+            #expect(MobileAppState.undoOfferDuration(for: .uiTest) == .seconds(30))
+        }
+
         @Test("Reordering manual collection clips persists as one undoable edit")
         func whenCollectionClipsReordered_thenOrderPersistsAndUndoRestoresIt() async throws {
             let fixture = try await MobileTestLibrary()

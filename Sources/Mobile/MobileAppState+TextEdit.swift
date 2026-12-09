@@ -14,6 +14,27 @@ extension MobileAppState {
             && !secretReveal.concealment(for: item).isConcealed
     }
 
+    func connectTextEdits(to library: LibraryModel) {
+        library.saveTextEdit = { [weak self] edit in self?.saveFinishedTextEdit(edit) }
+    }
+
+    /// A draft is written only over the text it was started from: a clip changed by sync meanwhile keeps that change.
+    private func saveFinishedTextEdit(_ edit: LibraryModel.TextEditSession) {
+        guard !isHistoryLockedNow(), let item = historyStore?.item(for: edit.clipID) else { return }
+        guard item.contentHash == edit.revision else {
+            tell(
+                String(localized: "The clip changed on another device, so your edit wasn\u{2019}t saved."),
+                isProblem: true
+            )
+            return
+        }
+        let previous = pendingTextEditSave
+        pendingTextEditSave = Task { [weak self] in
+            await previous?.value
+            await self?.editText(of: item, to: edit.draft)
+        }
+    }
+
     @discardableResult
     func editText(of item: ClipboardItem, to text: String) async -> Bool {
         guard let service = storageService, canEditText(item) else { return false }

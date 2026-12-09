@@ -83,4 +83,94 @@ struct MobileTextEditTests {
         #expect(ClipCard.Revision(shown) != drawn)
         #expect(library.store.items.contains { $0.id == item.id && $0.gridPreview == "after the edit" })
     }
+
+    @Test("closing the detail with a changed draft saves it and offers Undo, with no Save button")
+    func whenDetailClosedWithChangedDraft_thenItIsSavedAndUndoIsOffered() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("old words")
+        let model = LibraryModel()
+        library.state.connectTextEdits(to: model)
+        model.open(item.id)
+        model.beginTextEdit(of: item.id, text: "old words", revision: item.contentHash)
+        model.textEdit?.draft = "new words"
+
+        model.openClipID = nil
+        await library.state.pendingTextEditSave?.value
+        try await library.refreshed()
+
+        #expect(model.textEdit == nil)
+        #expect(library.store.item(for: item.id)?.displayPreviewText == "new words")
+        #expect(library.state.undoOffer == .editText)
+    }
+
+    @Test("closing with an unchanged draft saves nothing and offers no Undo")
+    func whenDetailClosedWithUnchangedDraft_thenNothingIsSaved() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("same words")
+        let model = LibraryModel()
+        library.state.connectTextEdits(to: model)
+        model.open(item.id)
+        model.beginTextEdit(of: item.id, text: "same words", revision: item.contentHash)
+
+        model.openClipID = nil
+        await library.state.pendingTextEditSave?.value
+
+        #expect(library.state.pendingTextEditSave == nil)
+        #expect(library.state.undoOffer == nil)
+    }
+
+    @Test("leaving the editor in place (focus moves away) saves the draft and keeps the detail open")
+    func whenEditorFinishedInPlace_thenDraftIsSavedAndDetailStays() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("first draft")
+        let model = LibraryModel()
+        library.state.connectTextEdits(to: model)
+        model.open(item.id)
+        model.beginTextEdit(of: item.id, text: "first draft", revision: item.contentHash)
+        model.textEdit?.draft = "second draft"
+
+        model.finishTextEdit()
+        await library.state.pendingTextEditSave?.value
+        try await library.refreshed()
+
+        #expect(model.openClipID == item.id)
+        #expect(model.textEdit == nil)
+        #expect(library.store.item(for: item.id)?.displayPreviewText == "second draft")
+    }
+
+    @Test("the History Lock drops a draft instead of saving it")
+    func whenLibraryClosesForTheLock_thenDraftIsDropped() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("kept words")
+        let model = LibraryModel()
+        library.state.connectTextEdits(to: model)
+        model.open(item.id)
+        model.beginTextEdit(of: item.id, text: "kept words", revision: item.contentHash)
+        model.textEdit?.draft = "typed before the lock"
+
+        model.closeEverything()
+        await library.state.pendingTextEditSave?.value
+        try await library.refreshed()
+
+        #expect(library.store.item(for: item.id)?.displayPreviewText == "kept words")
+        #expect(library.state.undoOffer == nil)
+    }
+
+    @Test("a draft over a clip that changed elsewhere is not written over it, and the person is told")
+    func whenClipChangedUnderTheDraft_thenItIsNotSaved() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("synced words")
+        let model = LibraryModel()
+        library.state.connectTextEdits(to: model)
+        model.open(item.id)
+        model.beginTextEdit(of: item.id, text: "synced words", revision: "an older revision")
+        model.textEdit?.draft = "local words"
+
+        model.openClipID = nil
+        await library.state.pendingTextEditSave?.value
+        try await library.refreshed()
+
+        #expect(library.store.item(for: item.id)?.displayPreviewText == "synced words")
+        #expect(library.state.notice?.isProblem == true)
+    }
 }

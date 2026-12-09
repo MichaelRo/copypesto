@@ -94,7 +94,7 @@ struct ClipDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !concealment.isConcealed, isEditingText(item), content?.plainText != nil {
-                    ClipTextEditor(item: item, onClose: { library.endTextEdit() }, draft: draftBinding)
+                    ClipTextEditor(item: item, onFinish: { library.finishTextEdit() }, draft: draftBinding)
                 } else {
                     detailBodySection(item, concealment: concealment)
                 }

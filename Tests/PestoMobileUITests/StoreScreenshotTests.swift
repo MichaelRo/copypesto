@@ -20,6 +20,7 @@ final class StoreScreenshotTests: XCTestCase {
     )
     -> XCUIApplication {
         let app = XCUIApplication()
+        app.quietsInProcessLogging()
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "mobile-\(UUID().uuidString)"
         app.launchEnvironment["PESTO_UITEST_SEED"] = "marketing"

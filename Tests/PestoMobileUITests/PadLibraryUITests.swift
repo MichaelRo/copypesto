@@ -102,18 +102,15 @@ final class PadLibraryUITests: MobileUITestCase {
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
         openDetail(of: target, in: app)
 
-        let edit = element(MobileAccessibilityID.editTextButton, in: app)
-        XCTAssertTrue(edit.waitForExistence(timeout: timeout), "a text clip offers Edit Text")
-        edit.tap()
         let editor = element(MobileAccessibilityID.textEditor, in: app)
-        XCTAssertTrue(editor.waitForExistence(timeout: timeout))
+        XCTAssertTrue(editor.waitForExistence(timeout: timeout), "the inspector's text is typed into in place")
+        XCTAssertFalse(element(MobileAccessibilityID.editTextButton, in: app).exists)
         editor.tap()
         editor.typeText(" and sunscreen")
         let other = card(containing: "copypesto.net", in: app)
         XCTAssertTrue(other.waitForExistence(timeout: timeout))
         openDetail(of: other, in: app)
 
-        XCTAssertTrue(editor.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(
             card(containing: "sunscreen", in: app).waitForExistence(timeout: timeout),
             "moving to another clip saved the edit and the grid updates inline"

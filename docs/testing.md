@@ -493,6 +493,8 @@ Backup by hand (ADR 0078) is unit-tested in `MobileBackupTests` (a backup made o
 - **A blocking framework call on Swift's thread pool can stop the whole run.** Text recognition did: every pool thread
   waited inside Vision and no test ran again (`OCRThreadingTests`, `Sources/Core/Pasteboard/CLAUDE.md`).
 
+- **An accessibility identifier on a container hides its children's identifiers, and a test tapping `"Done"` finds the keyboard's Done key first** (2026-12-09): the iOS detail's body carried `clip-detail-body` over the text editor, so `textEditor` never existed for the test, and with the editor in place a keyboard is up when a test taps Done. Give the control its own identifier (`MobileAccessibilityID.clipDetailDone`) and put a container's identifier only where no child needs one.
+
 - **A longer line of text in the setup window can fail the accessibility audit on a label you did not touch** (2026-10-16): the audit samples pixels at each element's frame, and a callout that wrapped to two lines moved the encryption-key label to a position it flagged, as a two-line toggle caption did on the last step. After any copy change in `OnboardingView`, run `test_onboardingSteps_passTheAccessibilityAudit`.
 
 - **Audits judge what is in front.** A launched Pesto can sit behind the app the run started from, so an audit once measured another app's pixels. Every audit runs once per appearance (`auditInBothAppearances`) and calls `app.activate()` first; `PestoUITestCase.capture` photographs the screen under the window, so activate before it, and read the pictures from a `-resultBundlePath` bundle with `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>` (needs `DEVELOPER_DIR` set to Xcode).

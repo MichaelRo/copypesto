@@ -3,10 +3,10 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// The keyboard as a small Pesto shelf (ADRs 0061, 0062): chips on top like the Mac shelf's (the word typed before
-/// switching, then Recent, Pinned, Snippets and the chosen collections), the clips as cards in a row that scrolls
-/// sideways (one or two rows on iPhone, one on iPad), or the numbers pad, above Globe, 123, Search, Space, Return
-/// and Delete. The search key opens `KeyboardSearchPage` (ADR 0063).
+/// The keyboard as a small Pesto shelf (ADRs 0061, 0062): chips on top like the Mac shelf's (a search kept by Done,
+/// then Recent, Pinned, Snippets and the chosen collections), the clips as cards in a row that scrolls sideways (one
+/// or two rows on iPhone, one on iPad), or the numbers pad, above Globe, 123, Search, Space, Return and Delete. The
+/// search key opens `KeyboardSearchPage` (ADR 0063); its Done keeps a query's matches on the shelf (ADR 0112).
 struct KeyboardRootView: View {
     let model: KeyboardModel
     let keys: KeyboardKeys
@@ -63,7 +63,7 @@ struct KeyboardRootView: View {
                             setSearching(false)
                             insertRecognizedText(text, for: entry)
                         },
-                        close: { setSearching(false) }
+                        close: finishSearch
                     )
                 } else if showsSettings {
                     KeyboardSettingsPanel(
@@ -133,6 +133,7 @@ struct KeyboardRootView: View {
     }
 
     private var shown: [QuickInsertEntry] {
+        if let filter = model.shelfFilter { return model.menu.entries(matching: filter) }
         guard let selectedChip else { return [] }
         return model.menu.entries(for: selectedChip)
     }
@@ -186,7 +187,11 @@ struct KeyboardRootView: View {
                 }
             }
         case .ready:
-            shelf
+            if model.shelfFilter != nil, shown.isEmpty {
+                note("No clips match.")
+            } else {
+                shelf
+            }
         }
     }
 
@@ -222,12 +227,16 @@ struct KeyboardRootView: View {
                         ) { keys.saveSelection?(selection) }
                             .accessibilityHint(Text("Saves the selected text to Pesto"))
                     }
+                    if let filter = model.shelfFilter { termChip(filter) }
                     ForEach(model.menu.chips, id: \.chip) { label in
                         KeyboardChip(
                             title: label.title, symbolName: label.symbolName,
-                            isSelected: label.chip == selectedChip, isDimmed: false,
+                            isSelected: model.shelfFilter == nil && label.chip == selectedChip, isDimmed: false,
                             tint: label.color.isEmpty ? nil : Color(hex: label.color)
-                        ) { chip = label.chip }
+                        ) {
+                            model.clearShelfFilter()
+                            chip = label.chip
+                        }
                     }
                     KeyboardChip(title: nil, symbolName: "gearshape", isSelected: false, isDimmed: false) {
                         showsSettings = true
@@ -248,6 +257,32 @@ struct KeyboardRootView: View {
         }
         .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The search Done kept: a tap opens the search again with the term, the clear button shows the chip's clips.
+    private func termChip(_ term: String) -> some View {
+        HStack(spacing: 2) {
+            KeyboardChip(title: term, symbolName: "magnifyingglass", isSelected: true, isDimmed: false) {
+                model.reopenSearch()
+                keys.relayout()
+            }
+            .accessibilityLabel(Text("Search: \(term)"))
+            .accessibilityHint(Text("Edits the search"))
+            Button(action: model.clearShelfFilter) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, height: 30)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Clear Search"))
+        }
+    }
+
+    private func finishSearch() {
+        model.finishSearch()
+        keys.relayout()
     }
 
     private func setKeyboardSize(_ size: KeyboardSize) {
@@ -304,7 +339,7 @@ struct KeyboardRootView: View {
 
     /// A new chip or search starts the row at its first card.
     private var shownIdentity: String {
-        "\(String(describing: selectedChip))"
+        "\(String(describing: selectedChip))-\(model.shelfFilter ?? "")"
     }
 
     private func insertRecognizedText(_ text: String, for entry: QuickInsertEntry) {
@@ -325,7 +360,9 @@ struct KeyboardRootView: View {
         let gifData = entry.isAnimated
             ? QuickInsertGIFStore.current?.open(id: entry.id, keys: .shared())
             : nil
-        guard let data = gifData ?? entry.thumbnail else { return }
+        let still = QuickInsertThumbStore.current?.thumbnail(for: entry, key: KeyboardThumbnails.shared.setKey) ?? entry
+            .thumbnail
+        guard let data = gifData ?? still else { return }
         AppPasteboard.general.setItems(
             [KeyboardPicturePaste.item(for: data)],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(120)]

@@ -10,13 +10,16 @@ struct ClipBodyView: View {
     let concealment: CardConcealment
     let revealedText: String?
     var showsOpenLink = false
+    /// The detail's in-place editor (ADR 0117), drawn where the text would be; a link keeps its title above it and a
+    /// color its swatch.
+    var textEditor: ClipTextEditor?
     @Environment(MobileAppState.self) private var appState
 
     var body: some View {
         if concealment.isConcealed {
             covered
         } else if let revealedText {
-            selectable(revealedText, monospaced: true)
+            if let textEditor { textEditor } else { selectable(revealedText, monospaced: true) }
         } else {
             uncovered
         }
@@ -106,7 +109,16 @@ struct ClipBodyView: View {
         }
     }
 
+    @ViewBuilder
     private func selectable(_ text: String, monospaced: Bool) -> some View {
+        if let textEditor {
+            textEditor
+        } else {
+            shown(text, monospaced: monospaced)
+        }
+    }
+
+    private func shown(_ text: String, monospaced: Bool) -> some View {
         let detail = DetailText.make(text)
         return VStack(alignment: .leading, spacing: 8) {
             Text(detail.shown)

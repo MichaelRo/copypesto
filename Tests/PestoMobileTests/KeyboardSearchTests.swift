@@ -8,6 +8,64 @@ import Testing
 @Suite("The keyboard's search page")
 @MainActor
 struct KeyboardSearchTests {
+    @Test("Done with a query keeps its results on the shelf at the normal height, named by the term")
+    func whenDoneWithAQuery_thenTheShelfStaysFiltered() {
+        let model = KeyboardModel()
+        model.openSearch()
+        model.typeInSearch("basil ")
+        model.finishSearch()
+
+        #expect(!model.isSearching)
+        #expect(model.shelfFilter == "basil")
+    }
+
+    @Test("Done with an empty query leaves the shelf unfiltered")
+    func whenDoneWithNoQuery_thenNoFilterIsKept() {
+        let model = KeyboardModel()
+        model.openSearch()
+        model.typeInSearch("   ")
+        model.finishSearch()
+        #expect(model.shelfFilter == nil)
+    }
+
+    @Test("the term chip reopens the search with the term, and its clear button drops it")
+    func whenTermChipUsed_thenSearchReopensOrFilterClears() {
+        let model = KeyboardModel()
+        model.openSearch()
+        model.typeInSearch("gate")
+        model.finishSearch()
+
+        model.reopenSearch()
+        #expect(model.searchQuery?.text == "gate")
+        model.finishSearch()
+        #expect(model.shelfFilter == "gate")
+
+        model.clearShelfFilter()
+        #expect(model.shelfFilter == nil)
+    }
+
+    @Test("hiding the keyboard drops both the open search and a kept filter")
+    func whenKeyboardHidden_thenFilterAndSearchAreGone() {
+        let model = KeyboardModel()
+        model.openSearch()
+        model.typeInSearch("gate")
+        model.finishSearch()
+        model.openSearch()
+        model.closeSearch()
+        #expect(model.shelfFilter == nil)
+        #expect(model.searchQuery == nil)
+    }
+
+    @Test("the caret shows for half a second from each keystroke, then blinks off and on")
+    func whenTimePasses_thenTheCaretBlinksFromTheLastKeystroke() {
+        let typed = Date(timeIntervalSinceReferenceDate: 1000)
+        #expect(KeyboardSearchCaret.isShown(at: typed, editedAt: typed))
+        #expect(KeyboardSearchCaret.isShown(at: typed.addingTimeInterval(0.49), editedAt: typed))
+        #expect(!KeyboardSearchCaret.isShown(at: typed.addingTimeInterval(0.5), editedAt: typed))
+        #expect(KeyboardSearchCaret.isShown(at: typed.addingTimeInterval(1.1), editedAt: typed))
+        #expect(KeyboardSearchCaret.isShown(at: typed.addingTimeInterval(-1), editedAt: typed), "a clock step back")
+    }
+
     @Test("typing, deleting and clearing change only the page's own query, which closing drops")
     func whenTyped_thenOnlyTheQueryChanges() {
         let model = KeyboardModel()

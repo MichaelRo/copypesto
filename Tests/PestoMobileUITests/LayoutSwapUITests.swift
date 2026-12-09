@@ -41,9 +41,6 @@ final class LayoutSwapUITests: MobileUITestCase {
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
 
         openDetail(of: card(containing: "Packing list", in: app), in: app)
-        let edit = element(MobileAccessibilityID.editTextButton, in: app)
-        XCTAssertTrue(edit.waitForExistence(timeout: timeout))
-        edit.tap()
         let editor = element(MobileAccessibilityID.textEditor, in: app)
         XCTAssertTrue(editor.waitForExistence(timeout: timeout))
         editor.tap()

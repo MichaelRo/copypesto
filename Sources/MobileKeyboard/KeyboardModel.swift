@@ -11,11 +11,7 @@ final class KeyboardModel {
     var menu = KeyboardMenu(hasFullAccess: false) { nil }
     var isLoadingClips = false
     var isFillingSnippet = false
-    var keyboardSize: KeyboardSize = .medium
-    var showsExpandedPage: Bool {
-        isSearching || isFillingSnippet
-    }
-
+    var keyboardSize: KeyboardSize = .system
     var appearanceIsDark: Bool?
 
     var showsGlobeKey = true
@@ -28,6 +24,10 @@ final class KeyboardModel {
     /// has no way to reach the app's text field.
     private(set) var searchQuery: KeyboardQuery?
 
+    /// The search Done left on the shelf (ADR 0112): the shelf shows its matches under a term chip until the chip's
+    /// clear button, another chip or the keyboard hiding drops it.
+    private(set) var shelfFilter: String?
+
     var isSearching: Bool {
         searchQuery != nil
     }
@@ -36,8 +36,25 @@ final class KeyboardModel {
         searchQuery = KeyboardQuery(starting: text, limit: limit)
     }
 
+    /// Leaves the page and anything it left on the shelf: a clip picked from the page, or the keyboard hiding.
     func closeSearch() {
         searchQuery = nil
+        shelfFilter = nil
+    }
+
+    /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.
+    func finishSearch() {
+        shelfFilter = searchQuery?.search
+        searchQuery = nil
+    }
+
+    func reopenSearch() {
+        openSearch(starting: shelfFilter)
+        shelfFilter = nil
+    }
+
+    func clearShelfFilter() {
+        shelfFilter = nil
     }
 
     func typeInSearch(_ characters: String, composingHangul: Bool = false) {
@@ -50,5 +67,15 @@ final class KeyboardModel {
 
     func clearSearch() {
         searchQuery?.clear()
+    }
+}
+
+extension KeyboardModel {
+    /// The one place the keyboard's height is decided: the chosen size, taller only for the snippet fill page. The
+    /// search page keeps the shelf's height (ADR 0114), which `KeyboardSearchMetricsTests` pins through this.
+    func keyboardHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        KeyboardLayout.totalHeight(
+            size: keyboardSize, isRegular: isRegular, isLandscape: isLandscape, isFillingSnippet: isFillingSnippet
+        )
     }
 }

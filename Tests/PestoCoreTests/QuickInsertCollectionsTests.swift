@@ -218,10 +218,10 @@ struct QuickInsertCollectionsTests {
         #expect(!set.entries.contains { $0.text == "Secret note" && $0.section == .collection })
     }
 
-    @Test("at most fifty pinned clips, however many are pinned")
+    @Test("at most the pinned bound, however many are pinned")
     func whenManyArePinned_thenTheCapHolds() throws {
         let store = try Store()
-        for index in 0..<60 {
+        for index in 0..<(QuickInsertPolicy.maxPinned + 10) {
             store.add("pin \(index)", pinned: true)
         }
         let set = try store.set([])

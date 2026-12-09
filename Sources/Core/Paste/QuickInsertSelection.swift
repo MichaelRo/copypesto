@@ -11,7 +11,7 @@ public enum QuickInsertSelection {
     /// How a clip's parts are read: asked only of clips that may be offered, and within the set's size budget.
     public struct Reader {
         public var text: (ClipboardItem) -> String?
-        public var thumbnail: (ClipboardItem) -> Data?
+        public var thumbnailRevision: (ClipboardItem) -> String?
         public var recognizedText: (ClipboardItem) -> String?
         public var source: (ClipboardItem) -> (name: String?, isThisDevice: Bool)
         public var isAnimated: (ClipboardItem) -> Bool
@@ -20,7 +20,7 @@ public enum QuickInsertSelection {
 
         public init(
             text: @escaping (ClipboardItem) -> String?,
-            thumbnail: @escaping (ClipboardItem) -> Data? = { _ in nil },
+            thumbnailRevision: @escaping (ClipboardItem) -> String? = { $0.quickInsertThumbnailRevision() },
             recognizedText: @escaping (ClipboardItem) -> String? = { _ in nil },
             source: @escaping (ClipboardItem) -> (name: String?, isThisDevice: Bool) = {
                 QuickInsertSelection.defaultSource(for: $0)
@@ -34,7 +34,7 @@ public enum QuickInsertSelection {
             sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook }
         ) {
             self.text = text
-            self.thumbnail = thumbnail
+            self.thumbnailRevision = thumbnailRevision
             self.recognizedText = recognizedText
             self.source = source
             self.isAnimated = isAnimated
@@ -75,7 +75,7 @@ public enum QuickInsertSelection {
             hiddenCollectionIDs: Set<UUID> = [],
             lockedCollectionIDs: Set<UUID> = [],
             returnsAfterInsert: Bool = true,
-            keyboardSize: KeyboardSize = .medium,
+            keyboardSize: KeyboardSize = .system,
             accent: WidgetSnapshot.Theme = .brand,
             keyboardEnabled: Bool = true,
             autoFillEnabled: Bool = true,
@@ -101,7 +101,7 @@ public enum QuickInsertSelection {
             hiddenCollectionIDs: Set<UUID> = [],
             lockedCollectionIDs: Set<UUID> = [],
             returnsAfterInsert: Bool,
-            keyboardSize: KeyboardSize = .medium,
+            keyboardSize: KeyboardSize = .system,
             accent: WidgetSnapshot.Theme = .brand,
             keyboardEnabled: Bool = true,
             autoFillEnabled: Bool = true,
@@ -177,7 +177,6 @@ public enum QuickInsertSelection {
     {
         let reader = Reader(
             text: text,
-            thumbnail: { $0.quickInsertThumbnailData() },
             recognizedText: { item in
                 RecognizedText.text(of: item, store: recognizedTexts)
             },
@@ -289,6 +288,7 @@ public enum QuickInsertSelection {
     )
     -> (entries: [QuickInsertEntry], collections: [QuickInsertCollection]) {
         var budget = QuickInsertPolicy.maxTotalBytes
+        var extras = ExtraBudgets()
         var pins: [QuickInsertEntry] = []
         var snippets: [QuickInsertEntry] = []
         var latest: [QuickInsertEntry] = []
@@ -297,7 +297,8 @@ public enum QuickInsertSelection {
             guard isEligible(item, locked: locked) else { return nil }
             if item.type == .image {
                 guard !isFullSection(section, pins: pins.count, snippets: snippets.count, latest: latest.count),
-                      let made = makeImageEntry(item, section: section, reader: reader, budget: &budget) else
+                      extras.pictures < QuickInsertPolicy.maxPictures,
+                      let made = makeImageEntry(item, section: section, reader: reader, budgets: &extras) else
                 {
                     return nil
                 }
@@ -311,23 +312,26 @@ public enum QuickInsertSelection {
             let targetSection: QuickInsertEntry.Section = (section == .pinned && isSnippet) ? .snippets : section
             guard !isFullSection(targetSection, pins: pins.count, snippets: snippets.count, latest: latest.count),
                   !isSnippet || TemplateExpander.fillsWithoutSystemContext(body) else { return nil }
-            budget -= cost
+            var remaining = budget - cost
             let memory = isSnippet
                 ? safeFieldMemory(
                     for: item,
                     body: body,
                     rememberFillIns: rememberFillIns,
                     reader: reader,
-                    budget: &budget
+                    budget: &remaining
                 )
                 : nil
-            return makeTextEntry(
+            let made = makeTextEntry(
                 item,
                 draft: TextEntryDraft(
                     body: body, section: targetSection, isSnippet: isSnippet, fieldMemory: memory
                 ),
                 reader: reader
             )
+            guard extras.chargeMetadata(of: made) else { return nil }
+            budget = remaining
+            return made
         }
         for item in pinned where item.collectionID == nil {
             guard !chosen.contains(item.id), let made = entry(item, section: .pinned) else { continue }
@@ -402,33 +406,57 @@ private extension QuickInsertSelection {
     }
 
     private static func makeImageEntry(
-        _ item: ClipboardItem, section: QuickInsertEntry.Section, reader: Reader, budget: inout Int
+        _ item: ClipboardItem, section: QuickInsertEntry.Section, reader: Reader, budgets: inout ExtraBudgets
     )
     -> QuickInsertEntry? {
         guard SensitiveContentDetector.detectAnywhere(in: item.displayPreviewText) == nil else { return nil }
         let rawOCR = reader.recognizedText(item)
         if let rawOCR, SensitiveContentDetector.detectAnywhere(in: rawOCR) != nil { return nil }
-        guard let thumb = reader.thumbnail(item), !thumb.isEmpty,
-              thumb.count <= QuickInsertPolicy.maxThumbnailBytes, thumb.count <= budget else { return nil }
-        let ocr: String? = rawOCR.flatMap { value in
-            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, trimmed.utf8.count <= QuickInsertPolicy.maxEntryBytes,
-                  thumb.count + EncodedText.bytes(trimmed) <= budget else { return nil }
-            return trimmed
-        }
-        budget -= thumb.count + (ocr.map(EncodedText.bytes) ?? 0)
+        let revision = reader.thumbnailRevision(item)
+        let trimmed = rawOCR?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let ocr = trimmed.isEmpty ? nil : budgets.boundedPictureText(trimmed)
+        guard revision != nil || ocr != nil else { return nil }
         let src = trimmedSource(for: item, reader: reader)
         let look = reader.sourceApp(item)
-        return QuickInsertEntry(
+        let made = QuickInsertEntry(
             id: item.id, section: section, kind: .image,
             title: title(of: item, text: ocr ?? ""), text: "",
             expandsOnInsert: false,
             fromAnotherDevice: item.syncOrigin != nil || item.isRemote,
             customTitle: boundedTitle(item.customTitle), ogTitle: nil,
             date: item.timestamp, source: src.name, sourceIsThisDevice: src.isThisDevice,
-            thumbnail: thumb, recognizedText: ocr, isAnimated: reader.isAnimated(item),
-            sourceBundleID: look.bundleID, sourceColorHex: look.colorHex, pictureSignals: item.metadata.pictureSignals
+            recognizedText: ocr, isAnimated: reader.isAnimated(item),
+            sourceBundleID: look.bundleID, sourceColorHex: look.colorHex, pictureSignals: item.metadata.pictureSignals,
+            thumbnailRevision: revision
         )
+        guard budgets.chargeMetadata(of: made) else { return nil }
+        budgets.pictures += 1
+        budgets.recognizedText += ocr.map(EncodedText.bytes) ?? 0
+        return made
+    }
+
+    /// What a set spends beside its text budget: pictures' recognized text, every entry's titles and source, and how
+    /// many pictures it lists.
+    struct ExtraBudgets {
+        var pictures = 0
+        var recognizedText = 0
+        var metadata = 0
+
+        /// A picture's text is never dropped: past the total it is cut shorter, down to `reducedRecognizedTextBytes`.
+        func boundedPictureText(_ text: String) -> String? {
+            let full = EncodedText.prefix(text, maxBytes: QuickInsertPolicy.maxPictureTextBytes)
+            let fits = recognizedText + EncodedText.bytes(full) <= QuickInsertPolicy.maxRecognizedTextBytes
+            let cut = fits ? full : EncodedText.prefix(text, maxBytes: QuickInsertPolicy.reducedRecognizedTextBytes)
+            return cut.isEmpty ? nil : cut
+        }
+
+        mutating func chargeMetadata(of entry: QuickInsertEntry) -> Bool {
+            let cost = [entry.title, entry.customTitle, entry.ogTitle, entry.source]
+                .reduce(0) { $0 + EncodedText.bytes($1 ?? "") }
+            guard metadata + cost <= QuickInsertPolicy.maxMetadataBytes else { return false }
+            metadata += cost
+            return true
+        }
     }
 
     static func safeFieldMemory(

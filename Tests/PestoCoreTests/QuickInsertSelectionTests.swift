@@ -104,12 +104,12 @@ struct QuickInsertSelectionTests {
     @Test("at most the newest recent clips, and nothing over the total size")
     func whenThereIsMoreThanFits_thenTheBoundsHold() throws {
         let clips = try Clips()
-        for index in 0..<80 {
+        for index in 0..<(QuickInsertPolicy.maxRecent + 20) {
             clips.add("copy \(index)")
         }
         let recent = clips.entries()
         #expect(recent.count == QuickInsertPolicy.maxRecent)
-        #expect(recent.first?.text == "copy 79")
+        #expect(recent.first?.text == "copy \(QuickInsertPolicy.maxRecent + 19)")
 
         let big = try Clips()
         let chunk = String(repeating: "a", count: QuickInsertPolicy.maxEntryBytes)

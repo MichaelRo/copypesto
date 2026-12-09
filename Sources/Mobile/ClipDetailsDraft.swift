@@ -56,6 +56,15 @@ struct ClipDetailsDraft: Equatable {
         }
     }
 
+    /// Tags typed into the chip row's field, cleaned as Core's rules say and kept once.
+    mutating func addTags(_ typed: String) {
+        tags = ClipDetailsEdit.adding(typed, to: cleanTags).joined(separator: ", ")
+    }
+
+    mutating func removeTag(_ tag: String) {
+        tags = ClipDetailsEdit.removing(tag, from: cleanTags).joined(separator: ", ")
+    }
+
     var cleanTitle: String? {
         Self.clean(title)
     }

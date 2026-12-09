@@ -83,4 +83,11 @@ enum KeyboardAskProbe {
         return report
     }
 }
+
+extension KeyboardRootView {
+    func runAskProbe() {
+        askProbeReport = "Ask probe running…"
+        Task { askProbeReport = await KeyboardAskProbe.run().summary }
+    }
+}
 #endif

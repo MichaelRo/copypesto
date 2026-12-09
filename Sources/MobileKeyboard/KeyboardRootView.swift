@@ -19,7 +19,7 @@ struct KeyboardRootView: View {
     @State private var feedback: (id: UUID, kind: KeyboardClipKey.Feedback)?
     @State var isScreenCaptured = false
     #if DEBUG
-    @State private var askProbeReport: String?
+    @State var askProbeReport: String?
     #endif
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -265,13 +265,6 @@ struct KeyboardRootView: View {
         .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
         .fixedSize(horizontal: false, vertical: true)
     }
-
-    #if DEBUG
-    private func runAskProbe() {
-        askProbeReport = "Ask probe running…"
-        Task { askProbeReport = await KeyboardAskProbe.run().summary }
-    }
-    #endif
 
     private func setKeyboardSize(_ size: KeyboardSize) {
         if let setKeyboardSize = keys.setKeyboardSize {

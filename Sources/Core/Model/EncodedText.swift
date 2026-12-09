@@ -22,6 +22,15 @@ enum EncodedText {
         })
     }
 
+    /// The longest run of whole characters that costs at most `maxBytes`.
+    static func prefix(_ text: String, maxBytes: Int) -> String {
+        var room = maxBytes
+        return String(text.prefix { character in
+            room -= bytes(utf8: character.utf8)
+            return room >= 0
+        })
+    }
+
     private static func bytes(utf8: some Sequence<UInt8>) -> Int {
         utf8.reduce(0) { total, byte in
             switch byte {

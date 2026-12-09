@@ -59,6 +59,7 @@ extension MobileAppState {
         }
         Task {
             let exchanged = await work.value
+            await refreshQuickInsertAfterBackgroundSync(exchanged: exchanged)
             completion.finish(success: exchanged)
         }
     }

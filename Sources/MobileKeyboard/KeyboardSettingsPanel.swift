@@ -30,7 +30,10 @@ struct KeyboardSettingsPanel: View {
                         size: size, entries: Array(sample.prefix(8)), chipTitles: chipTitles,
                         theme: theme, appIcons: appIcons,
                         picture: { entry in
-                            entry.thumbnail
+                            (QuickInsertThumbStore.current?.thumbnail(
+                                for: entry,
+                                key: KeyboardThumbnails.shared.setKey
+                            ) ?? entry.thumbnail)
                                 .flatMap { KeyboardThumbnails.shared.picture(for: entry.id, data: $0) }
                                 .map { ($0.image, $0.backdrop) }
                         }

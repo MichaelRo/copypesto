@@ -43,14 +43,16 @@ struct ClipPropertyChipsTests {
         #expect(timed.changesExpiry)
     }
 
-    @Test("Burn After Paste, which iOS never sets, shows but offers no change; nor does a clip iOS may not time")
+    @Test(
+        "Burn After Paste, which iOS never sets, shows but offers no change; a secret's expiry changes, as on the Mac"
+    )
     func whenExpiryIsNotOursToChange_thenTheChipOnlyShowsIt() {
         let burn = chips(expiresAt: .distantPast, canSetTimedExpiry: false)
         #expect(burn.expiry == .burnAfterPaste)
         #expect(!burn.changesExpiry)
 
-        let secret = chips(expiresAt: .now + 60, sensitivityRaw: "password", canSetTimedExpiry: false)
-        #expect(!secret.changesExpiry)
+        let secret = chips(expiresAt: .now + 60, sensitivityRaw: "password")
+        #expect(secret.changesExpiry)
     }
 
     @Test("a secret the scan's heuristics or the person hid offers Not a Secret, which asks to authenticate")

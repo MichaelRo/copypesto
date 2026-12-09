@@ -89,8 +89,8 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* under
 
 Touch and hold a clip, then choose **Set Expiry**. Choose one hour, 24 hours or one week. **Clear Expiry** removes
 the deadline. A pinned clip stays until you unpin it. The deadline syncs with the clip, and a device removes the clip
-when Pesto is active. Clips with deadlines stay out of AutoFill, the keyboard and widgets. A secret or a clip marked
-Burn After Paste on the Mac keeps its existing handling.
+when Pesto is active. Clips with deadlines stay out of AutoFill, the keyboard and widgets. A secret or a sensitive
+clip can expire too, as on the Mac. A clip marked Burn After Paste on the Mac keeps that mark.
 
 ## Locking and privacy
 - **The History Lock.** Turn on *Lock history with Face ID* (or Touch ID, or your passcode) under *Privacy* in Settings.

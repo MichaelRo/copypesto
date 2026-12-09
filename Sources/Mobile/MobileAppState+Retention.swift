@@ -33,7 +33,7 @@ extension MobileAppState {
     }
 
     func canSetTimedExpiry(of item: ClipboardItem) -> Bool {
-        canUseBeforeExpiry(item) && item.expiresAt != .distantPast && item.sensitivityRaw == nil
+        canUseBeforeExpiry(item) && item.expiresAt != .distantPast
     }
 
     func setTimedExpiry(of item: ClipboardItem, after interval: TimeInterval?) {

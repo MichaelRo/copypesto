@@ -44,6 +44,33 @@ struct MobileRetentionTests {
         #expect(library.state.canUseBeforeExpiry(item))
     }
 
+    @Test("a secret or sensitive clip takes an expiry, as on the Mac")
+    func whenTheClipIsSecretOrSensitive_thenAnExpiryCanBeSet() async throws {
+        let time = TimeBox()
+        let library = try await MobileTestLibrary(clock: { time.now })
+        let secret = try #require(try await library.store.item(for: library.add("hunter2-password").id))
+        secret.sensitivityRaw = SensitivityCategory.password.rawValue
+        let sensitive = try #require(try await library.store.item(for: library.add("a private note").id))
+        library.state.toggleSensitive(sensitive)
+        #expect(sensitive.isNSFW)
+
+        for item in [secret, sensitive] {
+            #expect(library.state.canSetTimedExpiry(of: item))
+            library.state.setTimedExpiry(of: item, after: 3600)
+            #expect(item.expiresAt == time.now + 3600)
+        }
+    }
+
+    @Test("a Burn After Paste clip keeps its mark: iOS offers no way to set one back")
+    func whenTheClipBurnsAfterPaste_thenItsExpiryIsNotChanged() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try #require(try await library.store.item(for: library.add("burn me").id))
+        item.expiresAt = .distantPast
+        #expect(!library.state.canSetTimedExpiry(of: item))
+        library.state.setTimedExpiry(of: item, after: 3600)
+        #expect(item.expiresAt == .distantPast)
+    }
+
     @Test("a sweep after the age limit removes unpinned clips and keeps pinned ones")
     func whenSweptAfterTheAgeLimit_thenOnlyPinnedClipsStay() async throws {
         let time = TimeBox()

@@ -24,6 +24,7 @@ class MobileUITestCase: XCTestCase {
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launchEnvironment["PESTO_UITEST_SESSION"] = session
         app.launchEnvironment["PESTO_UITEST_SEED"] = seed
+        app.quietsInProcessLogging()
         for (key, value) in environment {
             app.launchEnvironment[key] = value
         }
@@ -138,6 +139,13 @@ class MobileUITestCase: XCTestCase {
 }
 
 extension XCUIApplication {
+    /// XCTest logs every accessibility read inside the app's process (5,114 lines in one AX3 test); iOS then
+    /// quarantined the process for its logging volume and XCTest's own fault callback crashed (December 9). With this
+    /// the same test wrote 12. Not for a benchmark that measures UIKit's signposts, which this silences too.
+    func quietsInProcessLogging() {
+        launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
+    }
+
     @MainActor
     func dismissLibrarySearch() {
         buttons.matching(NSPredicate(format: "label IN %@", ["close", "Cancel"])).firstMatch.tap()

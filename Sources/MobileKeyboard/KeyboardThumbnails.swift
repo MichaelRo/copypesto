@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import CryptoKit
 import Foundation
+import ImageIO
 import UIKit
 
 /// The keyboard's pictures, decoded once and ready to draw, with the blurred ground a picture that does not fill its
@@ -29,7 +30,16 @@ final class KeyboardThumbnails {
     /// its own blur, with no Core Image (and no GPU work) in the keyboard.
     nonisolated static let backdropPixels: CGFloat = 10
 
+    /// A match pill's picture: small enough that decoding it costs a few kilobytes, with no backdrop.
+    nonisolated static let pillPixels: CGFloat = 56
+
     private var generation = 0
+    private let smallCache: NSCache<NSUUID, UIImage> = {
+        let cache = NSCache<NSUUID, UIImage>()
+        cache.countLimit = 60
+        return cache
+    }()
+
     private let cache: NSCache<NSUUID, Picture> = {
         let cache = NSCache<NSUUID, Picture>()
         cache.totalCostLimit = costLimit
@@ -59,9 +69,38 @@ final class KeyboardThumbnails {
         return decoded
     }
 
+    func cachedSmallImage(for id: UUID) -> UIImage? {
+        cachedPicture(for: id)?.image ?? smallCache.object(forKey: id as NSUUID)
+    }
+
+    func loadSmallImage(for id: UUID, data: Data) async -> UIImage? {
+        if let cached = cachedSmallImage(for: id) { return cached }
+        let generation = self.generation
+        let decoded = await Task.detached(priority: .userInitiated) {
+            Self.downsampled(data: data, longestSide: Self.pillPixels)
+        }.value
+        guard let decoded, !Task.isCancelled, generation == self.generation else { return nil }
+        smallCache.setObject(decoded, forKey: id as NSUUID)
+        return decoded
+    }
+
     func removeAll() {
         generation += 1
         cache.removeAllObjects()
+        smallCache.removeAllObjects()
+    }
+
+    private nonisolated static func downsampled(data: Data, longestSide: CGFloat) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(
+            data as CFData,
+            [kCGImageSourceShouldCache: false] as CFDictionary
+        ),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: longestSide * 3
+            ] as CFDictionary) else { return nil }
+        return UIImage(cgImage: image, scale: 3, orientation: .up)
     }
 
     private nonisolated static func decodePicture(data: Data) -> Picture? {

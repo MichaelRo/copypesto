@@ -52,9 +52,9 @@ struct QuickInsertBatch4ATests {
         return data as Data
     }
 
-    @Test("Setting.keyboardSize defaults to medium")
-    func whenKeyboardSizeDefaultChecked_thenMedium() {
-        #expect(Setting.keyboardSize.defaultValue == KeyboardSize.medium.rawValue)
+    @Test("Setting.keyboardSize defaults to System, the system keyboard's own height")
+    func whenKeyboardSizeDefaultChecked_thenSystem() {
+        #expect(Setting.keyboardSize.defaultValue == KeyboardSize.system.rawValue)
     }
 
     @Test("QuickInsertSet, QuickInsertEntry and QuickInsertCollection carry new fields and decode legacy payloads")
@@ -81,8 +81,13 @@ struct QuickInsertBatch4ATests {
           "returnsAfterInsert": true
         }
         """
+        let mediumJSON = legacyJSON.replacingOccurrences(
+            of: #""returnsAfterInsert": true"#, with: #""returnsAfterInsert": true, "keyboardSize": "medium""#
+        )
+        let medium = try JSONDecoder().decode(QuickInsertSet.self, from: Data(mediumJSON.utf8))
+        #expect(medium.keyboardSize == .system)
         let decoded = try JSONDecoder().decode(QuickInsertSet.self, from: Data(legacyJSON.utf8))
-        #expect(decoded.keyboardSize == .medium)
+        #expect(decoded.keyboardSize == .system)
         #expect(decoded.accent == .brand)
         #expect(decoded.collections.first?.color.isEmpty == true)
         let entry = try #require(decoded.entries.first)

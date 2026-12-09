@@ -194,7 +194,7 @@ last hour, today, or everything except pinned clips; each asks you to confirm), 
 
 ## Keyboard on iPhone and iPad
 
-In the iPhone and iPad keyboard, **System** matches Apple's native keyboard height (two rows of cards on upright iPhone) so switching keyboards does not shift the app.
+The iPhone and iPad keyboard comes in three sizes: **Small**, **System** and **Large**. System, the default, matches Apple's native keyboard height (two rows of cards on upright iPhone), so switching keyboards does not shift the app. Small shows one row of cards and Large shows bigger cards. Search keeps the size you chose.
 The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
 
 With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and look under *Copies made while the keyboard is open*:

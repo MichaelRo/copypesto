@@ -181,7 +181,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
             relayout: {}
         )
         let kbHeight = KeyboardLayout.totalHeight(
-            size: .medium, isRegular: regular, isLandscape: isPad, isFillingSnippet: false
+            size: .system, isRegular: regular, isLandscape: isPad, isFillingSnippet: false
         )
         return try await renderHosted(size: size, scale: scale, regular: regular, style: style) {
             VStack(spacing: 0) {

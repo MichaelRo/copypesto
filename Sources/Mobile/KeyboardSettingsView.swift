@@ -94,7 +94,7 @@ struct KeyboardSettingsView: View {
 
             Section("Keyboard") {
                 KeyboardSizePreview(
-                    size: KeyboardSize(rawValue: keyboardSize) ?? .medium, entries: previewEntries,
+                    size: KeyboardSize(rawValue: keyboardSize) ?? .system, entries: previewEntries,
                     chipTitles: previewChipTitles,
                     theme: MobileAppState.widgetTheme(), showsKeys: true,
                     showsSaveChip: true
@@ -102,9 +102,8 @@ struct KeyboardSettingsView: View {
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 Picker("Keyboard size", selection: $keyboardSize) {
                     Text("Small").tag(KeyboardSize.small.rawValue)
-                    Text("Medium").tag(KeyboardSize.medium.rawValue)
-                    Text("Large").tag(KeyboardSize.large.rawValue)
                     Text("System").tag(KeyboardSize.system.rawValue)
+                    Text("Large").tag(KeyboardSize.large.rawValue)
                 }
                 .onChange(of: keyboardSize) { _, newValue in
                     guard let size = KeyboardSize(rawValue: newValue) else { return }
@@ -133,6 +132,7 @@ struct KeyboardSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             MobileAppState.migrateQuickInsertSettingsIfNeeded()
+            MobileAppState.migrateKeyboardSizeIfNeeded()
             appState.reconcileKeyboardSize()
         }
         .task { await refreshStatus() }

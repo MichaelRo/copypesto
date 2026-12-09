@@ -5,16 +5,19 @@ import Testing
 
 @Suite("How big the keyboard's search page is")
 struct KeyboardSearchMetricsTests {
-    @Test("results stay in a single row in every layout")
-    func whenSized_thenResultsStayInOneRow() {
+    @Test("the snippet page's answer tray is one card row, and the page is taller than the search page")
+    func whenSized_thenTheSnippetPageIsTallerThanSearch() {
         for size in KeyboardSize.allCases {
             for (regular, landscape) in [(false, false), (true, false), (false, true)] {
-                let card = KeyboardSearchMetrics.landscapeAdjusted(
+                let card = KeyboardSnippetPageMetrics.landscapeAdjusted(
                     KeyboardSearchMetrics.resultCard(size: size, isRegular: regular), isLandscape: landscape
                 )
-                #expect(KeyboardSearchMetrics.trayHeight(
+                #expect(KeyboardSnippetPageMetrics.trayHeight(
                     size: size, isRegular: regular, isLandscape: landscape
                 ) == card.height + 8)
+                let search = KeyboardSearchLayout.fitting(size: size, isRegular: regular, isLandscape: landscape)
+                let snippet = KeyboardSnippetPageMetrics.height(size: size, isRegular: regular, isLandscape: landscape)
+                #expect(snippet > search.contentHeight, "\(size) \(regular) \(landscape)")
             }
         }
     }
@@ -43,24 +46,25 @@ struct KeyboardSearchMetricsTests {
         (false, false), (false, true), (true, false), (true, true)
     ]
 
-    @Test("the search page keeps the keyboard's own height at every size, upright and sideways, iPhone and iPad")
+    @Test("the keyboard's height does not change when the search page opens, types or closes, at any size")
     @MainActor
-    func whenSearchOpens_thenTheHeightIsTheConfiguredOne() {
+    func whenSearchOpens_thenTheKeyboardHeightIsTheConfiguredOne() {
         for size in KeyboardSize.allCases {
             for geometry in Self.geometries {
                 let model = KeyboardModel()
                 model.keyboardSize = size
-                let shelf = KeyboardLayout.totalHeight(
-                    size: size, isRegular: geometry.regular, isLandscape: geometry.landscape,
-                    isFillingSnippet: model.isFillingSnippet
-                )
+                func height() -> CGFloat {
+                    model.keyboardHeight(isRegular: geometry.regular, isLandscape: geometry.landscape)
+                }
+                let shelf = height()
                 model.openSearch()
+                #expect(height() == shelf, "\(size) \(geometry) open")
                 model.typeInSearch("basil")
-                let searching = KeyboardLayout.totalHeight(
-                    size: size, isRegular: geometry.regular, isLandscape: geometry.landscape,
-                    isFillingSnippet: model.isFillingSnippet
-                )
-                #expect(searching == shelf, "\(size) \(geometry)")
+                #expect(height() == shelf, "\(size) \(geometry) typed")
+                model.finishSearch()
+                #expect(height() == shelf, "\(size) \(geometry) done")
+                model.isFillingSnippet = true
+                #expect(height() > shelf, "the snippet page, with its own letters, is the one taller page")
             }
         }
     }
@@ -75,7 +79,9 @@ struct KeyboardSearchMetricsTests {
                 let layout = KeyboardSearchLayout.fitting(
                     size: size, isRegular: geometry.regular, isLandscape: geometry.landscape
                 )
-                let native: CGFloat = geometry.regular ? 52 : geometry.landscape ? 34 : 42
+                let native = KeyboardSearchMetrics.bottomKeyHeight(
+                    isRegular: geometry.regular, isLandscape: geometry.landscape
+                )
                 #expect(layout.contentHeight + 2 * KeyboardLayout.rootVerticalPadding <= height, "\(size) \(geometry)")
                 #expect(layout.keyHeight <= native, "\(size) \(geometry)")
                 #expect(layout.keyHeight >= 24, "\(size) \(geometry)")
@@ -91,7 +97,6 @@ struct KeyboardSearchMetricsTests {
             KeyboardSearchLayout.fitting(size: size, isRegular: regular, isLandscape: landscape).matches
         }
         #expect(matches(.large) == .cards)
-        #expect(matches(.medium) == .strip)
         #expect(matches(.system) == .inline)
         #expect(matches(.small) == .inline)
         for size in KeyboardSize.allCases {

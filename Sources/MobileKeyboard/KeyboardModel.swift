@@ -28,6 +28,10 @@ final class KeyboardModel {
     /// has no way to reach the app's text field.
     private(set) var searchQuery: KeyboardQuery?
 
+    /// The search Done left on the shelf (ADR 0112): the shelf shows its matches under a term chip until the chip's
+    /// clear button, another chip or the keyboard hiding drops it.
+    private(set) var shelfFilter: String?
+
     var isSearching: Bool {
         searchQuery != nil
     }
@@ -36,8 +40,25 @@ final class KeyboardModel {
         searchQuery = KeyboardQuery(starting: text, limit: limit)
     }
 
+    /// Leaves the page and anything it left on the shelf: a clip picked from the page, or the keyboard hiding.
     func closeSearch() {
         searchQuery = nil
+        shelfFilter = nil
+    }
+
+    /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.
+    func finishSearch() {
+        shelfFilter = searchQuery?.search
+        searchQuery = nil
+    }
+
+    func reopenSearch() {
+        openSearch(starting: shelfFilter)
+        shelfFilter = nil
+    }
+
+    func clearShelfFilter() {
+        shelfFilter = nil
     }
 
     func typeInSearch(_ characters: String, composingHangul: Bool = false) {

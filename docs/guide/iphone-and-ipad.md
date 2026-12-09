@@ -60,7 +60,9 @@ A snippet that asks for answers asks right inside AutoFill.
 The keyboard is off until you add it in the iOS Settings app (*General → Keyboard → Keyboards → Add New Keyboard*).
 Without Full Access it types numbers and punctuation. With Full Access it shows your recent clips (newest first),
 pinned clips, snippets and the collections you choose under *Keyboard & AutoFill*. Its search page types only into
-Pesto's own search field, never into the app behind it. It makes no network requests.
+Pesto's own search field, never into the app behind it. Tap **Done** with a search typed to go back to the clips with
+only the matches showing; the search stays as a chip at the start of the row. Tap the chip to change the search, or
+its clear button to see all your clips again. It makes no network requests.
 [Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad) covers its size and *Save automatically*.
 
 ## Widgets

@@ -187,8 +187,9 @@ final class KeyboardViewController: UIInputViewController {
         let needsSwitch = needsInputModeSwitchKey
         if model.showsGlobeKey != needsSwitch { model.showsGlobeKey = needsSwitch }
         defer {
-            // Full Access taken away or the set emptied while searching: the page has nothing left to search.
-            if model.isSearching, model.menu.state != .ready {
+            // Full Access taken away or the set emptied while searching, or with a search kept on the shelf: there is
+            // nothing left to search.
+            if model.isSearching || model.shelfFilter != nil, model.menu.state != .ready {
                 model.closeSearch()
                 updateHeightIfNeeded()
             }

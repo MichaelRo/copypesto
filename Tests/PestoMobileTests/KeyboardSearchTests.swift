@@ -16,7 +16,7 @@ struct KeyboardSearchTests {
         model.finishSearch()
 
         #expect(!model.isSearching)
-        #expect(model.shelfFilter == "basil")
+        #expect(model.shelfFilter == .words("basil"))
     }
 
     @Test("Done with an empty query leaves the shelf unfiltered")
@@ -38,7 +38,7 @@ struct KeyboardSearchTests {
         model.reopenSearch()
         #expect(model.searchQuery?.text == "gate")
         model.finishSearch()
-        #expect(model.shelfFilter == "gate")
+        #expect(model.shelfFilter == .words("gate"))
 
         model.clearShelfFilter()
         #expect(model.shelfFilter == nil)
@@ -54,6 +54,48 @@ struct KeyboardSearchTests {
         model.closeSearch()
         #expect(model.shelfFilter == nil)
         #expect(model.searchQuery == nil)
+    }
+
+    @Test("an Ask that found filters closes the page into an asked filter; its chip reopens the question")
+    func whenAskFindsFilters_thenTheShelfKeepsTheAskedFilter() {
+        let model = KeyboardModel()
+        let query = AskPestoQuery(keywords: "address", types: [], range: .week)
+        model.openSearch()
+        model.typeInSearch("the address I copied last week ")
+        model.finishAsk(with: query)
+
+        #expect(!model.isSearching)
+        #expect(model.shelfFilter == .asked(question: "the address I copied last week", query: query))
+        model.reopenSearch()
+        #expect(model.searchQuery?.text == "the address I copied last week")
+        #expect(model.shelfFilter == nil)
+    }
+
+    @Test("an Ask that found nothing to filter by keeps the plain word search")
+    func whenAskFindsNothing_thenTheWordsAreKept() {
+        let model = KeyboardModel()
+        model.openSearch()
+        model.typeInSearch("what was that")
+        model.finishAsk(with: AskPestoQuery(keywords: "", types: [], range: .all))
+        #expect(model.shelfFilter == .words("what was that"))
+    }
+
+    @Test("an answer that arrives after the page closed changes nothing")
+    func whenTheAnswerArrivesAfterTheClose_thenNothingIsKept() {
+        let model = KeyboardModel()
+        model.openSearch()
+        model.typeInSearch("links from today")
+        model.closeSearch()
+        model.finishAsk(with: AskPestoQuery(keywords: "", types: [.url], range: .today))
+        #expect(model.shelfFilter == nil)
+        #expect(!model.isSearching)
+    }
+
+    @Test("the asked chip is named by what was found, the words chip by the words")
+    func whenAFilterIsKept_thenItsChipTitleSaysWhatItHolds() {
+        let query = AskPestoQuery(keywords: "address", types: [.url], range: .week)
+        #expect(KeyboardShelfFilter.asked(question: "q", query: query).title == query.summary)
+        #expect(KeyboardShelfFilter.words("gate").title == "gate")
     }
 
     @Test("the caret shows for half a second from each keystroke, then blinks off and on")

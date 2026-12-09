@@ -1,7 +1,7 @@
 # 0116. The keyboard asks in its own field: a question becomes filters on the shelf
 
-Status: Proposed (owner choices recorded 2026-12-09, accepted when the owner merges it). Builds on ADR 0063 (the search
-page), 0112 (Done keeps the matches under a term chip), 0113 (the measurement), 0114 (one height) and 0058 (Ask on
+Status: Proposed (owner choices recorded 2026-12-09, Done and the design settled 2026-12-10, accepted when the
+owner merges it). Builds on ADR 0063 (the search page), 0112 (Done keeps the matches under a term chip), 0113 (the measurement), 0114 (one height) and 0058 (Ask on
 iOS). Closes ADR 0063's deferral of Ask.
 
 ## Context
@@ -29,17 +29,25 @@ title and recognized text. The keyboard's word search runs over rows that `Keybo
 - **Where.** Ask lives only on the search page, and the person types the question in Pesto's own field (ADR 0063).
   Ask reads no text from the app. Once the field holds words (`AskHeuristic.offersAsk`), an **Ask** control leads the matches.
   It sits inside the match area: the first card in the cards mode, the first pill in the strip and inline modes of
-  `KeyboardSearchLayout`. The page and its keys keep the height ADR 0114 gives them. **Done** also asks when the words
-  find no clip and read like a question (`AskHeuristic.returnAsks`, the Mac's Return rule). Ask has no long press and
-  no control on the shelf.
+  `KeyboardSearchLayout`. The page and its keys keep the height ADR 0114 gives them. The control is the app's Ask chip,
+  sparkles and "Ask". It is plain while the words look like a search, accent-filled once they read like a question
+  (`AskHeuristic.looksLikeQuestion`), and a spinner while asking. **Only the control asks. Done always means Done**: it
+  keeps the word matches under the term chip, as ADR 0112 says, even when they are none. The owner chose this on
+  2026-12-10. The alternative was the Mac's Return rule (`AskHeuristic.returnAsks`): Done asks when a question finds
+  nothing, with or without the key relabelled Ask. With the control in the match area, asking from Done saves no tap.
+  A key whose meaning depends on the text surprises someone who presses Done to close. Ask has no long press
+  and no control on the shelf.
 - **What it returns: filters, never an answer.** The question becomes an `AskPestoQuery`.
-  `KeyboardMenu.entries(asked:now:calendar:)` applies it to the set by kind and by the date range on the entry's date.
-  Keywords match over `KeyboardSearchIndex`'s rows, label matches first as in the word search. The page closes, and
+  `KeyboardMenu.entries(keywords:types:range:now:calendar:)` applies it to the set by kind and by date range. The
+  edges are the shelf's (`ShelfFilter`): a clip counts from the range's start, and before its end only for Yesterday
+  and a chosen range. It takes Model types because `Core/Paste` may not import `Core/Search` (ADR 0007).
+  Keywords match as the word search does, label matches first. The page closes, and
   the shelf shows the matches under ADR 0112's term chip. The chip names the filters (`AskPestoQuery.summary`, for
   example Links · past 7 days · “address”) and VoiceOver reads it as "Asked: …". A tap reopens the page with the
   question in the field. The chip's clear button, another chip, hiding the keyboard, the set going away and a pick
   from the page drop it, as for a word search. One value carries both kinds of filter
-  (`KeyboardShelfFilter`: words, or a question with its query) and replaces `KeyboardModel.shelfFilter: String?`.
+  (`KeyboardShelfFilter` in the keyboard target: words, or a question with its query) and replaces
+  `KeyboardModel.shelfFilter: String?`. An answer that arrives after the page closed changes nothing.
   ADR 0112's lifecycle stays one lifecycle. A question that yields neither filters nor keywords searches its words
   as typed.
 - **Without the model, the rules answer**, as in the app (ADR 0058). Ask works with Apple Intelligence off and on iOS
@@ -61,15 +69,15 @@ title and recognized text. The keyboard's word search runs over rows that `Keybo
   field changes, when the page closes and when the keyboard hides. A generation number drops an answer that arrives
   after any of these. The page does not prewarm the model when it opens. Prewarming comes back only if a cold
   first question measures slow.
-- **Visual design first.** Claude Design draws the Ask control in each of the three match modes, its asking state
-  and the asked term chip, light and dark. View code starts after that.
+- **Visual design first.** Claude Design drew three options for the Ask control in each match mode, light and dark,
+  with its asking state and the asked term chip. On 2026-12-10 the owner chose option A, where Ask leads the matches. The asked chip shows sparkles where the word chip shows a magnifying glass.
 - **Built after the keyboard PRs merge.** This needs #353, #356 and #357 (the model's filter, the term chip, the page
   and its layout) and #354 (`KeyboardSearchIndex`). All four merge to `main` first, with no integration branch.
 
 ## Build order
-1. Core matching. `KeyboardMenu.entries(asked:now:calendar:)` over the index rows, and `KeyboardShelfFilter`.
+1. Core matching. `KeyboardMenu.entries(keywords:types:range:now:calendar:)`, and `KeyboardShelfFilter`.
    Tests cover each filter alone and combined, range edges at midnight and at seven days, empty keywords, no match,
-   and Hebrew and Hangul normalization. The existing Done, reopen, clear and hide tests pass unchanged for words.
+   and Hebrew normalization kept. The existing Done, reopen, clear and hide tests pass unchanged for words.
 2. The set's `asksWithModel`. Tests cover encoding, an old set decoding as false (`QuickInsertEnvelopeTests`), and a
    rewritten set when the switch flips.
 3. The `KeyboardAsk` state machine. States: idle, asking (generation), applied (query). An edit, a close, a hide, the

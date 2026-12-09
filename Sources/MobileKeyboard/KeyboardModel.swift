@@ -24,9 +24,9 @@ final class KeyboardModel {
     /// has no way to reach the app's text field.
     private(set) var searchQuery: KeyboardQuery?
 
-    /// The search Done left on the shelf (ADR 0112): the shelf shows its matches under a term chip until the chip's
-    /// clear button, another chip or the keyboard hiding drops it.
-    private(set) var shelfFilter: String?
+    /// The search Done or Ask left on the shelf (ADRs 0112, 0116): the shelf shows its matches under a term chip
+    /// until the chip's clear button, another chip or the keyboard hiding drops it.
+    private(set) var shelfFilter: KeyboardShelfFilter?
 
     var isSearching: Bool {
         searchQuery != nil
@@ -44,12 +44,22 @@ final class KeyboardModel {
 
     /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.
     func finishSearch() {
-        shelfFilter = searchQuery?.search
+        shelfFilter = searchQuery?.search.map(KeyboardShelfFilter.words)
+        searchQuery = nil
+    }
+
+    /// Ask's answer closes the page into what it found; one that found nothing keeps the words, and one that comes
+    /// back after the page closed is dropped.
+    func finishAsk(with query: AskPestoQuery) {
+        guard let question = searchQuery?.search else { return }
+        shelfFilter = query.hasFilters || !query.keywords.isEmpty
+            ? .asked(question: question, query: query)
+            : .words(question)
         searchQuery = nil
     }
 
     func reopenSearch() {
-        openSearch(starting: shelfFilter)
+        openSearch(starting: shelfFilter?.reopensWith)
         shelfFilter = nil
     }
 

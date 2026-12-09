@@ -149,6 +149,28 @@ public struct KeyboardMenu: Equatable, Sendable {
         return (leading + inside).map(\.entry)
     }
 
+    /// What a question asked for (ADR 0116): the keywords as `entries(matching:)` finds them, else every clip newest
+    /// first, narrowed to any of `types` and to `range` with the shelf's edges: from its start, and before its end
+    /// only for a finished day or a chosen range, so a clip dated a little ahead of the clock is still today's.
+    public func entries(
+        keywords: String, types: [ClipboardType], range: SearchDateFilter, now: Date, calendar: Calendar = .current
+    )
+    -> [QuickInsertEntry] {
+        let words = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        let found = words.isEmpty ? entries(for: .all) : entries(matching: words)
+        let kinds = Set(types)
+        let interval = range.interval(now: now, calendar: calendar)
+        let endsBefore: Date? = switch range {
+        case .yesterday, .custom: interval?.end
+        case .all, .today, .week, .month, .last: nil
+        }
+        return found.filter { entry in
+            (kinds.isEmpty || kinds.contains(entry.kind))
+                && interval.map { entry.date >= $0.start } ?? true
+                && endsBefore.map { entry.date < $0 } ?? true
+        }
+    }
+
     private static func belongs(_ entry: QuickInsertEntry, to chip: Chip) -> Bool {
         switch chip {
         case .pinned: entry.section == .pinned

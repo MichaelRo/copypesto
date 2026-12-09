@@ -21,7 +21,10 @@ keyboard shortcuts work as you expect.
   came from, when and how long at its foot, then its collection, its tags and a note. Tap any of them and type. A text
   clip's card is its text: tap it to put the cursor there (**Edit Text…** in the menu does the same). There is no Save
   button: a change is kept when you move to another field, tap **Done** or open another clip, and **Undo** in the
-  banner brings the old text back. Tap **+ Tag** to add a tag, and tap a tag for **Remove Tag**.
+  banner brings the old text back. Tap **+ Tag** to add a tag, and tap a tag for **Remove Tag**. Tap **Color** to
+  pick a color or **Remove Color**. The card shows the color as it does in the library. Once a clip has an expiry, or
+  is marked Sensitive or kept as a Secret, a chip says so: tap it to change or clear the expiry, or for **Mark as Not
+  Sensitive** or **Not a Secret**, which asks for Face ID or your passcode.
 - **GIFs.** Touch and hold a GIF to see it play above the menu, or choose **Preview** to see it larger. With
   Reduce Motion on, Pesto shows the first frame.
 - **Pinning and collections.** A pinned clip, or one in a collection, is kept past the retention limits and

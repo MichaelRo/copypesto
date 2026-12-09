@@ -97,7 +97,7 @@ struct ClipDetailView: View {
     private func detailScroll(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                ClipDetailFields(item: item, collections: collections) {
+                ClipDetailFields(item: item, collections: collections, isConcealed: concealment.isConcealed) {
                     VStack(alignment: .leading, spacing: 10) {
                         ClipDetailCard(
                             item: item, isShown: !concealment.isConcealed, isActive: textIsActive,

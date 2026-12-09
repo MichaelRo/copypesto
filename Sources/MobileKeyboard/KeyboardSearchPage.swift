@@ -80,16 +80,20 @@ struct KeyboardSearchPage: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                if query.text.isEmpty {
-                    caret
-                    placeholder.foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    Text(verbatim: query.text)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                    caret
+                // The caret sits on the text with no gap: the stack's spacing read as a space after the last letter.
+                HStack(spacing: 0) {
+                    if query.text.isEmpty {
+                        caret
+                        placeholder.foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .padding(.leading, 2)
+                    } else {
+                        Text(verbatim: query.text)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                        caret
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -119,10 +123,7 @@ struct KeyboardSearchPage: View {
     }
 
     private var caret: some View {
-        Capsule()
-            .fill(accent)
-            .frame(width: 2, height: 17)
-            .accessibilityHidden(true)
+        KeyboardSearchCaret(color: accent, lastEdit: query.text)
     }
 
     private var resultTray: some View {

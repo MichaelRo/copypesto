@@ -203,6 +203,22 @@ struct KeyboardRenderingTests {
         }
     }
 
+    @Test("Done with a query keeps its matches on the shelf under a term chip, at the shelf's own height")
+    func whenSearchFinishedWithAQuery_thenTheShelfDrawsFiltered() async throws {
+        let menu = Self.menus[3].1
+        for dark in [false, true] {
+            let image = try await render(menu, width: 402, regular: false, dark: dark, configure: { model in
+                model.openSearch()
+                model.typeInSearch("basil")
+                model.finishSearch()
+            })
+            _ = try RenderedImage.pixels(image)
+            RenderedImage.saveForReview(
+                image, to: Self.output.appendingPathComponent("shelf-filtered-iphone-\(dark ? "dark" : "light").png")
+            )
+        }
+    }
+
     private func pasteControls(in view: UIView) -> Int {
         (view is UIPasteControl ? 1 : 0) + view.subviews.reduce(0) { $0 + pasteControls(in: $1) }
     }

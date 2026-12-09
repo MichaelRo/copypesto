@@ -5414,6 +5414,26 @@
         }
       }
     },
+    "Search: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search: %@"
+          }
+        }
+      }
+    },
+    "Edits the search": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edits the search"
+          }
+        }
+      }
+    },
     "No clips match.": {
       "localizations": {
         "en": {

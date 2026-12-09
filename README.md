@@ -49,8 +49,9 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 
 - **Paste All** (**⌘P**) joins the selected text clips with a blank line and pastes them at once.
 - **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.
-- **Show Details…** (**⌘I**) opens any clip in a window of its own to rename it, note it, tag it or file it, and
-  **Edit Text…** fixes a typo or trims a link there; the clip keeps its place, and **⌘Z** takes a change back.
+- **Show Details…** (**⌘I**) opens any clip in a window of its own, drawn as its card, to rename it, color it, pin it,
+  tag it, note it or file it, and **Edit Text…** fixes a typo or trims a link there, saved as you leave it; the clip
+  keeps its place, and **⌘Z** takes a change back.
   A title shows above the clip's content (a link keeps its page title beneath it), and a hidden secret keeps its title.
 - **Color** a clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from its menu.
   A colored card carries a short tab of the color on its top edge. A text card also gets a light wash of the color. Any card

@@ -48,6 +48,41 @@ struct ClipTextEditTests {
         try #require(clips().first { $0.id == id })
     }
 
+    @Test("a draft saves over the content it started from and reports the clip's new content hash")
+    func whenDraftStartedAtTheCurrentContent_thenItSavesAndTheNewRevisionIsKnown() async throws {
+        let id = try await ingest("draft started here")
+        let started = try clip(id).contentHash
+
+        let write = try await service.updateText(id: id, text: "draft finished here", ifStillAt: started)
+
+        let now = try clip(id).contentHash
+        #expect(write == .written(.saved, revision: now))
+        #expect(now != started)
+    }
+
+    @Test("a draft started before another change to the clip is not written, and the other change stays")
+    func whenTheClipChangedSinceTheDraftStarted_thenTheDraftIsNotWritten() async throws {
+        let id = try await ingest("the text on this Mac")
+        let started = try clip(id).contentHash
+        try await service.updateText(id: id, text: "the text from another Mac")
+
+        let write = try await service.updateText(id: id, text: "the draft typed here", ifStillAt: started)
+
+        #expect(write == .stale)
+        #expect(try clip(id).blob?.decryptedText() == "the text from another Mac")
+    }
+
+    @Test("a draft for a clip that was deleted meanwhile is reported as gone, not as changed")
+    func whenTheClipWasDeletedSinceTheDraftStarted_thenTheWriteSaysItIsGone() async throws {
+        let id = try await ingest("a clip about to go")
+        let started = try clip(id).contentHash
+        _ = try await service.deleteItem(id: id)
+
+        let write = try await service.updateText(id: id, text: "typed after the delete", ifStillAt: started)
+
+        #expect(write == .gone)
+    }
+
     @Test("the new text is sealed under the clip's own id, with a new content hash and a sealed preview")
     func whenTextEdited_thenBlobIsResealedWithANewHash() async throws {
         let id = try await ingest("first draft of the note")

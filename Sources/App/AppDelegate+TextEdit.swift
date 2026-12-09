@@ -30,7 +30,8 @@ extension AppDelegate {
 
     /// The Clip window for any clip (ADR 0071), above the shelf without closing it. Its text is editable only when Edit
     /// Text would be (ADR 0050) and the clip is no secret or its secret is shown on its card (that Show already asked
-    /// for Touch ID): a hidden clip's text is never read here.
+    /// for Touch ID): a hidden clip's text is never read here. Only Edit Text (`secretShown`, which Show Details never
+    /// passes) puts the focus in the text (ADR 0118).
     func requestTextEdit(of item: ClipboardItem, secretShown: Bool) {
         guard !appState.isHistoryLockedNow() else { return }
         let editable = (item.sensitivityRaw == nil || secretShown)
@@ -41,9 +42,26 @@ extension AppDelegate {
         textEditController.open(
             clipID: item.id,
             text: text ?? "",
+            revision: item.contentHash,
             isMonospaced: item.type == .code || item.type == .color,
-            isEditable: text != nil
+            isEditable: text != nil,
+            focusesText: secretShown && text != nil
         )
+    }
+
+    /// What quitting waits for: the Clip window's typed text is saved (ADR 0118: there is no Save to forget), then
+    /// Clear on Quit runs. Nil when there is nothing to wait for.
+    func workBeforeQuitting() -> (@MainActor () async -> Void)? {
+        let editing = textEditController.model.flatMap { $0.hasUnsavedChanges ? $0 : nil }
+        let clears = LaunchMode.current.bootsAppServices && ClearOnQuitPolicy.shouldClear(
+            enabled: AppDefaults.store.value(for: Setting.clearOnQuit), hasStorage: storageService != nil,
+            keyUnresolved: appState.isEncryptionKeyUnresolved
+        )
+        guard editing != nil || clears else { return nil }
+        return { [weak self] in
+            if let editing { await editing.saveIfChanged() }
+            if clears { await self?.clearNonPinnedAndTempFiles("clearOnQuit deletion") }
+        }
     }
 
     func presentTextEditor(_ window: NSWindow) {

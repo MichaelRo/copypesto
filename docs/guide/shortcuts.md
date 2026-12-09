@@ -39,7 +39,7 @@ These work while the shelf is open.
 | **⌘1** to **⌘9** | Paste the clip in that position |
 | **⌘Return** | In search, ask Pesto. On a covered clip, show or hide it. |
 | **⌘E** | Show or hide the focused covered clip, in search or not |
-| **⌘I** | Show the focused clip's details (its title, note, tags and text) in the Clip window |
+| **⌘I** | Show the focused clip's details (its title, text, chips and note) in the Clip window, with nothing focused |
 | **⌘K** | Open the focused clip's actions, the same menu a right-click shows |
 | **⌘C** | Copy the focused clip to the clipboard without pasting (it moves to the front); with several text clips selected, copy them joined by a blank line as Paste All does; in the search field it copies the selected text |
 | **⌘Y** | Quick Look the focused clip (not for a covered or hidden one); **Esc** closes the preview and leaves the shelf open |
@@ -54,6 +54,15 @@ These work while the shelf is open.
 | **⌘,** | Open Settings |
 | **←** **→** **↓** **↑** | In search, move through the results. **Return** pastes the focused one. Hold **⌘**, **⌥** or **⇧** with **←** **→** to move the text cursor instead. |
 | **Tab** **⇧Tab** | In search, move through the filters (type, date, app, Sensitive). **Return** or **Space** turns the one you are on on or off, **Esc** goes back to the search field. |
+
+## In the Clip window
+
+| Keys | What they do |
+|---|---|
+| **⌘S** | Save the text and keep the window open |
+| **Esc**, **⌘W** | Save the text and close the window. After a refused save, pressing either again closes it without saving |
+| **⌘Return** | Save the text and close the window, when the text can be edited |
+| **Return** in *+ Tag* | Add the tag. **Delete** in the empty field removes the last tag |
 
 ## With the mouse
 | Action | What it does |

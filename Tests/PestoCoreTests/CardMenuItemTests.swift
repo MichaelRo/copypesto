@@ -21,7 +21,7 @@ struct CardMenuItemTests {
     func coveredCardNamesNothing() {
         let named: [CardMenuItem] = [
             .entityActions, .openLink, .showInFinder, .colorCopyFormats, .rename, .note, .setExpiry,
-            .assignShortcut, .pin, .tag, .icon, .moveToCollection, .aiActions,
+            .assignShortcut, .pin, .tag, .moveToCollection, .aiActions,
             .copyLinkPreview, .copyTransformed, .pasteTransformed, .copyAsFile, .pasteAsFile,
             .markSensitive, .quickLook
         ]

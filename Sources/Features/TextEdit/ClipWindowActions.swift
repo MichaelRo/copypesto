@@ -11,14 +11,25 @@ struct ClipWindowActions {
     let editor: ClipEditor
     let appState: AppState
     let nsfwMode: NSFWMode
+    /// Shows a refusal in the window, where the person is looking, rather than on the shelf.
+    var report: (String) -> Void = { _ in }
 
+    /// The ••• menu sets what has no chip yet; the way back is on the chip that appears (ADR 0118).
     var menuItems: [PopUpMenuItem] {
-        var items: [PopUpMenuItem] = [
-            .submenu(String(localized: "Set Expiry"), Self.expiryItems(item: item, set: setExpiry))
-        ]
-        let privacy = sensitiveItems + secretItems
-        if !privacy.isEmpty { items += [.divider] + privacy }
+        var items: [PopUpMenuItem] = []
+        if item.expiresAt == nil {
+            items.append(.submenu(String(localized: "Set Expiry"), Self.expiryItems(item: item, set: setExpiry)))
+        }
+        var privacy: [PopUpMenuItem] = []
+        if !isSensitive { privacy += sensitiveItems }
+        if item.sensitivityRaw == nil { privacy += secretItems }
+        if !privacy.isEmpty { items += (items.isEmpty ? [] : [.divider]) + privacy }
         return items
+    }
+
+    /// What the Sensitive chip and the menu both go by, so a chip never offers Mark as Sensitive.
+    var isSensitive: Bool {
+        item.isCoveredByContentFilter(in: nsfwMode)
     }
 
     static func expiryItems(item: ClipboardItem, set: @escaping (Date?) -> Void) -> [PopUpMenuItem] {
@@ -38,7 +49,7 @@ struct ClipWindowActions {
     var sensitiveItems: [PopUpMenuItem] {
         let plan = ShelfBulk.sensitivityPlan(
             [ShelfBulk.SensitivityCandidate(
-                id: item.id, type: item.type, isNSFW: item.isCoveredByContentFilter(in: nsfwMode),
+                id: item.id, type: item.type, isNSFW: isSensitive,
                 isHiddenSecret: item.sensitivityRaw != nil, isCovered: false, isConcealed: false
             )],
             platform: .mac
@@ -53,11 +64,14 @@ struct ClipWindowActions {
     var secretItems: [PopUpMenuItem] {
         let id = item.id
         let appState = appState
+        let report = report
         switch SecretChoice.offered(for: item) {
         case .treatAsSecret:
             return [.action(String(localized: "Treat as Secret")) { appState.treatAsSecret(id) }]
         case .notASecret:
-            return [.action(String(localized: "Not a Secret")) { appState.showAsNotSecret(id) }]
+            return [.action(String(localized: "Not a Secret")) {
+                Task { if let refusal = await appState.showAsNotSecret(id, inShelf: false) { report(refusal) } }
+            }]
         case nil:
             return []
         }

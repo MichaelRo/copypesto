@@ -60,7 +60,8 @@ These work while the shelf is open.
 | Keys | What they do |
 |---|---|
 | **⌘S** | Save the text and keep the window open |
-| **⌘Return**, **Esc**, **⌘W** | Save the text and close the window. After a refused save, **Esc** again closes it without saving |
+| **Esc**, **⌘W** | Save the text and close the window. After a refused save, pressing either again closes it without saving |
+| **⌘Return** | Save the text and close the window, when the text can be edited |
 | **Return** in *+ Tag* | Add the tag. **Delete** in the empty field removes the last tag |
 
 ## With the mouse

@@ -32,6 +32,8 @@ final class TextEditModel {
     @ObservationIgnored private let save: (UUID, String, String) async -> TextEditCommit
     @ObservationIgnored private let saveSnippet: (UUID, String, String) async -> TextEditSaveResult
     @ObservationIgnored var onClose: (() -> Void)?
+    /// True when a save would raise Touch ID first; a save the person did not ask for then waits (ADR 0118).
+    @ObservationIgnored var asksToUnlock: () -> Bool = { false }
     @ObservationIgnored private var pendingSave: Task<Bool, Never>?
 
     init(
@@ -74,11 +76,12 @@ final class TextEditModel {
         message = nil
     }
 
-    /// Focus leaving the text, ⌘S, or a close: a real change is saved and the window stays; a blank text gets the
-    /// stored one back. True when nothing is left unsaved. A save still running (focus left a moment before ⌘W) is
-    /// waited for first, so a close never returns early and a draft is never sent twice.
+    /// Focus leaving the text, the window losing key, ⌘S, or a close: a real change is saved and the window stays; a
+    /// blank text gets the stored one back. True when nothing is left unsaved. A save still running (focus left a
+    /// moment before ⌘W) is waited for first, so a close never returns early and a draft is never sent twice. A
+    /// `quietly` save (one the person did not ask for) keeps the draft instead of raising Touch ID.
     @discardableResult
-    func saveIfChanged() async -> Bool {
+    func saveIfChanged(quietly: Bool = false) async -> Bool {
         while let running = pendingSave {
             _ = await running.value
             if pendingSave == running { pendingSave = nil }
@@ -91,7 +94,7 @@ final class TextEditModel {
             draft = original
             return true
         case .save:
-            break
+            if quietly, asksToUnlock() { return false }
         }
         let sent = draft
         let running = Task { await send(sent) }
@@ -122,27 +125,29 @@ final class TextEditModel {
         if await saveIfChanged() { onClose?() }
     }
 
-    /// Esc steps back one level: out of the snippet editor, then (after a refused save) closing without it, then
-    /// closing with the edit kept.
-    func cancel() async {
+    /// The window's Esc steps back one level: out of the snippet editor, then (after a refused save) closing without
+    /// it, then closing with the edit kept. The steps that need no save happen at once, so the key closes the window in
+    /// the same turn; the save, when there is one, is the returned task.
+    @discardableResult
+    func escape() -> Task<Void, Never>? {
         if snippetDraft != nil {
             endSnippet()
         } else if message != nil || !hasUnsavedChanges {
             onClose?()
         } else {
-            await closeKeepingEdits()
+            return Task { await closeKeepingEdits() }
         }
+        return nil
     }
 
-    /// The window's Esc: the steps that need no save happen at once, so the key closes the window in the same turn.
-    func escape() {
-        if snippetDraft != nil {
-            endSnippet()
-        } else if message != nil || !hasUnsavedChanges {
-            onClose?()
-        } else {
-            Task { await closeKeepingEdits() }
-        }
+    /// The close button and ⌘W: never a dead end. A snippet draft is left for the text it started from, a refused save
+    /// (the clip changed or went meanwhile) lets the window go as a second Esc would, and an unsaved edit is saved
+    /// first. True when the window may close now.
+    func windowShouldClose() -> Bool {
+        if snippetDraft != nil { endSnippet() }
+        guard hasUnsavedChanges, message == nil else { return true }
+        Task { await closeKeepingEdits() }
+        return false
     }
 
     /// Turns the window to the snippet editor, seeded with the text as it is typed now, so an unsaved edit is kept.
@@ -171,6 +176,22 @@ final class TextEditModel {
         }
         snippetDraft = nil
         onClose?()
+    }
+
+    /// Words for the window from a change made elsewhere in it (Not a Secret refused).
+    func say(_ words: String) {
+        message = words
+    }
+
+    /// The clip became a secret while open (ADR 0003): what was typed is saved first, then the text leaves the window.
+    func conceal() async {
+        guard isEditable else { return }
+        snippetDraft = nil
+        await saveIfChanged()
+        isEditable = false
+        original = ""
+        draft = ""
+        message = nil
     }
 
     /// Closes the window and drops the draft: the cover's Close and the History Lock.

@@ -21,6 +21,7 @@ extension AppState {
     /// focus from the shelf (the password fallback, and Macs without Touch ID).
     func authenticateInShelf(
         reason: String,
+        inShelf: Bool = true,
         authenticator: any UserAuthenticating = UserAuthenticator.current,
         embeddedAvailable: Bool = AppState.embeddedBiometricsAvailable,
         grace: AuthenticationGrace = .shared
@@ -28,7 +29,7 @@ extension AppState {
     -> Bool {
         if grace.isActive() { return true }
         guard authenticator.canAuthenticate() else { return false }
-        guard embeddedAvailable, isOverlayVisible else {
+        guard inShelf, embeddedAvailable, isOverlayVisible else {
             let delay: Duration = LaunchMode.current.usesSystemIntegrations ? .milliseconds(200) : .zero
             return await withSystemAuthenticationDialog(settleDelay: delay) {
                 await grace.verify(using: authenticator, reason: reason)

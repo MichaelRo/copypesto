@@ -65,7 +65,7 @@ extension HostedGlobals {
         func whenSaved_thenUndoOfferedAndUndoRestores() async throws {
             let id = try await ingest("draft one")
 
-            let result = await state.saveEditedText(id: id, text: "draft two")
+            let result = await state.saveEditedText(id: id, text: "draft two", revision: nil).result
 
             #expect(result == .saved)
             #expect(try text(of: id) == "draft two")
@@ -86,7 +86,7 @@ extension HostedGlobals {
             store.refresh()
             state.historyStore = store
 
-            #expect(await state.saveEditedText(id: id, text: "after the edit") == .saved)
+            #expect(await state.saveEditedText(id: id, text: "after the edit", revision: nil).result == .saved)
             try await waitUntil { state.textEditGeneration == 1 }
             #expect(store.item(for: id)?.blob?.decryptedText() == "after the edit")
 
@@ -109,7 +109,7 @@ extension HostedGlobals {
             let first = try await ingest("first clip", at: 0)
             let second = try await ingest("second clip", at: 10)
 
-            let result = await state.saveEditedText(id: first, text: "second clip")
+            let result = await state.saveEditedText(id: first, text: "second clip", revision: nil).result
 
             #expect(result == .saved)
             #expect(try text(of: first) == "second clip")
@@ -120,9 +120,10 @@ extension HostedGlobals {
         func whenBlankOrTooLarge_thenRefused() async throws {
             let id = try await ingest("keeps its words")
 
-            #expect(await state.saveEditedText(id: id, text: "  \n") == .refused("A clip can\u{2019}t be empty."))
+            #expect(await state.saveEditedText(id: id, text: "  \n", revision: nil)
+                .result == .refused("A clip can\u{2019}t be empty."))
             let huge = String(repeating: "a", count: ClipSizePolicy.maxTextBytes + 1)
-            let result = await state.saveEditedText(id: id, text: huge)
+            let result = await state.saveEditedText(id: id, text: huge, revision: nil).result
             guard case let .refused(words) = result else {
                 Issue.record("a text over the limit was not refused: \(result)")
                 return
@@ -145,14 +146,14 @@ extension HostedGlobals {
                 AppDefaults.store.removeValue(for: Setting.uitestAuthenticationGranted)
             }
 
-            let refused = await state.saveEditedText(id: id, text: "changed while locked")
+            let refused = await state.saveEditedText(id: id, text: "changed while locked", revision: nil).result
 
             #expect(refused == .refused(TextEditPolicy.lockedMessage))
             #expect(closed == 0, "the draft stays in its window")
             #expect(try text(of: id) == "locked words")
 
             AppDefaults.store.set(true, for: Setting.uitestAuthenticationGranted)
-            let saved = await state.saveEditedText(id: id, text: "changed while locked")
+            let saved = await state.saveEditedText(id: id, text: "changed while locked", revision: nil).result
 
             #expect(saved == .saved)
             #expect(closed == 0)
@@ -167,7 +168,7 @@ extension HostedGlobals {
             #expect(initial.sensitivity == .oauthToken)
             #expect(initial.sensitivityMaskedPreview != nil)
 
-            let toPlain = await state.saveEditedText(id: id, text: "ordinary reminder note")
+            let toPlain = await state.saveEditedText(id: id, text: "ordinary reminder note", revision: nil).result
             #expect(toPlain == .saved)
             let afterPlain = try #require(clips().first { $0.id == id })
             #expect(afterPlain.sensitivity == nil)
@@ -175,7 +176,7 @@ extension HostedGlobals {
             #expect(try text(of: id) == "ordinary reminder note")
 
             let replacementSecret = "sk-ant-api03-NEWSECRET1234567890abcdef1234567890"
-            let toSecret = await state.saveEditedText(id: id, text: replacementSecret)
+            let toSecret = await state.saveEditedText(id: id, text: replacementSecret, revision: nil).result
             #expect(toSecret == .saved)
             let afterSecret = try #require(clips().first { $0.id == id })
             #expect(afterSecret.sensitivity == .oauthToken)

@@ -52,6 +52,7 @@ final class TextEditWindowController {
             }
         )
         model.onClose = { [weak self] in self?.close() }
+        model.asksToUnlock = { [appState] in appState.historyLockIsDue }
         let window = makeWindow(model: model)
         self.model = model
         self.window = window
@@ -134,9 +135,13 @@ private final class TextEditCloseGuard: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_: NSWindow) -> Bool {
-        guard let model, model.hasUnsavedChanges, model.snippetDraft == nil else { return true }
-        Task { await model.closeKeepingEdits() }
-        return false
+        model?.windowShouldClose() ?? true
+    }
+
+    /// Switching to another app keeps the edit, as leaving the text does (ADR 0118).
+    func windowDidResignKey(_: Notification) {
+        guard let model else { return }
+        Task { await model.saveIfChanged(quietly: true) }
     }
 }
 

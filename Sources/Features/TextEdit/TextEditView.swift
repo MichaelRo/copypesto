@@ -48,7 +48,7 @@ struct TextEditView: View {
                     .accessibilityIdentifier(AccessibilityID.textEditMessage)
             }
             if let item, let editor, model.snippetDraft == nil {
-                ClipWindowChips(item: item, editor: editor, collections: collections)
+                ClipWindowChips(item: item, editor: editor, collections: collections, report: model.say)
                 if showsPersonalDetails { ClipWindowNote(item: item, editor: editor) }
             }
         }
@@ -81,8 +81,9 @@ struct TextEditView: View {
         }
         .onChange(of: titleFocused) { _, isFocused in if !isFocused { saveTitle() } }
         .onChange(of: editorFocused) { wasFocused, isFocused in
-            if wasFocused, !isFocused { Task { await model.saveIfChanged() } }
+            if wasFocused, !isFocused { Task { await model.saveIfChanged(quietly: true) } }
         }
+        .onChange(of: item?.sensitivityRaw != nil) { _, isSecret in followSecrecy(isSecret) }
         .onDisappear(perform: saveTitle)
         .task(id: model.clipID) {
             // Edit Text puts the keyboard in the text; Show Details (⌘I) opens with nothing focused.
@@ -108,7 +109,7 @@ struct TextEditView: View {
             if let item, let editor, model.snippetDraft == nil {
                 PopUpMenuButton(items: ClipWindowActions(
                     item: item, editor: editor, appState: appState,
-                    nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur
+                    nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur, report: model.say
                 ).menuItems) {
                     Image(systemName: "ellipsis.circle")
                         .imageScale(.large)
@@ -161,6 +162,15 @@ struct TextEditView: View {
 
     /// Saved only when the person changed it, the clip still exists and the history is not locked (the window can
     /// close after a delete or the lock, which has already emptied Undo).
+    /// Treat as Secret takes the text out of the window; Not a Secret (after its Touch ID) brings it back (ADR 0003).
+    private func followSecrecy(_ isSecret: Bool) {
+        if isSecret {
+            Task { await model.conceal() }
+        } else if let item, !model.isEditable {
+            appState.openTextEditor?(item, false)
+        }
+    }
+
     private func saveTitle() {
         guard let item, let editor, showsPersonalDetails, !item.isDeleted, item.modelContext != nil,
               !appState.isHistoryLockedNow(), ClipDetailsEdit.personChanged(title, from: titleBaseline) else { return }

@@ -49,6 +49,21 @@ extension AppDelegate {
         )
     }
 
+    /// What quitting waits for: the Clip window's typed text is saved (ADR 0118: there is no Save to forget), then
+    /// Clear on Quit runs. Nil when there is nothing to wait for.
+    func workBeforeQuitting() -> (@MainActor () async -> Void)? {
+        let editing = textEditController.model.flatMap { $0.hasUnsavedChanges ? $0 : nil }
+        let clears = LaunchMode.current.bootsAppServices && ClearOnQuitPolicy.shouldClear(
+            enabled: AppDefaults.store.value(for: Setting.clearOnQuit), hasStorage: storageService != nil,
+            keyUnresolved: appState.isEncryptionKeyUnresolved
+        )
+        guard editing != nil || clears else { return nil }
+        return { [weak self] in
+            if let editing { await editing.saveIfChanged() }
+            if clears { await self?.clearNonPinnedAndTempFiles("clearOnQuit deletion") }
+        }
+    }
+
     func presentTextEditor(_ window: NSWindow) {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         if !appState.isOverlayVisible {

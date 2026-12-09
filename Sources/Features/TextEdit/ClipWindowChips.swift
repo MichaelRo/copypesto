@@ -9,6 +9,7 @@ struct ClipWindowChips: View {
     let item: ClipboardItem
     let editor: ClipEditor
     let collections: [Pinboard]
+    var report: (String) -> Void = { _ in }
     @Environment(AppState.self) private var appState
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -68,7 +69,6 @@ struct ClipWindowChips: View {
             .frame(minHeight: 24)
             .overlay(Capsule().strokeBorder(.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
             .focused($tagFocused)
-            .focusEffectDisabled()
             .onSubmit(addTag)
             .onKeyPress(.delete) {
                 guard newTag.isEmpty, let last = item.tags.last else { return .ignored }
@@ -145,7 +145,7 @@ struct ClipWindowChips: View {
     /// Shown only when the clip is sensitive or a secret; each chip's menu holds the one way back (ADR 0118).
     private var privacyChips: [PrivacyChip] {
         var chips: [PrivacyChip] = []
-        if item.isNSFW {
+        if actions.isSensitive {
             chips.append(PrivacyChip(
                 label: String(localized: "Sensitive"), icon: "eye.slash", items: actions.sensitiveItems
             ))
@@ -158,7 +158,8 @@ struct ClipWindowChips: View {
 
     private var actions: ClipWindowActions {
         ClipWindowActions(
-            item: item, editor: editor, appState: appState, nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur
+            item: item, editor: editor, appState: appState, nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur,
+            report: report
         )
     }
 
@@ -186,8 +187,10 @@ struct ClipWindowChips: View {
     private func togglePin() {
         guard canSave else { return }
         let id = item.id
+        let failure: String.LocalizationValue = item.isPinned
+            ? "Couldn\u{2019}t unpin the clip" : "Couldn\u{2019}t pin the clip"
         Task {
-            await appState.attempt("Couldn\u{2019}t pin the clip") {
+            await appState.attempt(failure) {
                 _ = try await appState.storageService?.togglePinned(id: id)
             }
         }

@@ -68,6 +68,18 @@ public enum TextEditPolicy {
         .refused(String(localized: "The clip changed while you were editing, so your edit wasn\u{2019}t saved."))
     }
 
+    public static var goneResult: TextEditSaveResult {
+        .refused(String(localized: "The clip was deleted, so your edit wasn\u{2019}t saved."))
+    }
+
+    public static func result(for write: RevisedTextEdit) -> TextEditSaveResult {
+        switch write {
+        case let .written(outcome, _): result(for: outcome)
+        case .stale: staleResult
+        case .gone: goneResult
+        }
+    }
+
     public static func result(for outcome: TextEditOutcome) -> TextEditSaveResult {
         switch outcome {
         case .saved: .saved

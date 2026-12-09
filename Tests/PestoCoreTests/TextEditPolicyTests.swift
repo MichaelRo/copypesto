@@ -164,4 +164,12 @@ struct TextEditPolicyTests {
         #expect(!TextEditPolicy.mayWrite(startedAt: "hash-1", current: nil))
         #expect(!TextEditPolicy.staleResult.closesEditor)
     }
+
+    @Test("a revised write says in words whether it was saved, overtaken by another change, or the clip is gone")
+    func whenARevisedWriteComesBack_thenEachAnswerHasItsOwnWords() {
+        #expect(TextEditPolicy.result(for: RevisedTextEdit.written(.saved, revision: "h2")) == .saved)
+        #expect(TextEditPolicy.result(for: RevisedTextEdit.stale) == TextEditPolicy.staleResult)
+        #expect(TextEditPolicy.result(for: RevisedTextEdit.gone) == TextEditPolicy.goneResult)
+        #expect(TextEditPolicy.goneResult != TextEditPolicy.staleResult)
+    }
 }

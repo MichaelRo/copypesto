@@ -8,10 +8,6 @@ import PestoCore
 extension AppState {
     private static let textEditLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "TextEdit")
 
-    func saveEditedText(id: UUID, text: String) async -> TextEditSaveResult {
-        await saveEditedText(id: id, text: text, revision: nil).result
-    }
-
     /// The Clip window's save (ADR 0118): written only over `revision` when one is given, and the clip's content hash
     /// after it comes back as the revision the next save starts from.
     func saveEditedText(id: UUID, text: String, revision: String?) async -> TextEditCommit {
@@ -23,12 +19,12 @@ extension AppState {
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: [id])
         let result: TextEditSaveResult
+        var next: String?
         do {
             if let revision {
-                guard let outcome = try await service.updateText(id: id, text: text, ifStillAt: revision) else {
-                    return TextEditCommit(result: TextEditPolicy.staleResult, revision: nil)
-                }
-                result = TextEditPolicy.result(for: outcome)
+                let write = try await service.updateText(id: id, text: text, ifStillAt: revision)
+                if case let .written(_, revision) = write { next = revision }
+                result = TextEditPolicy.result(for: write)
             } else {
                 result = try await TextEditPolicy.result(for: service.updateText(id: id, text: text))
             }
@@ -42,7 +38,6 @@ extension AppState {
             offerUndo(since: mark)
             Task { await redrawWhenTextArrives(changedFrom: before) }
         }
-        let next = try? await service.contentHash(ofClip: id)
         return TextEditCommit(result: result, revision: next)
     }
 

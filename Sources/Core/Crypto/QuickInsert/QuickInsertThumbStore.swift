@@ -93,7 +93,14 @@ public struct QuickInsertThumbStore: Sendable {
     /// What a card draws for `entry`: its sidecar, else the thumbnail a set from before ADR 0113 or the keyboard's
     /// additions carry inline.
     public func thumbnail(for entry: QuickInsertEntry, keys: QuickInsertKeyStore) -> Data? {
-        if let revision = entry.thumbnailRevision, let data = open(id: entry.id, revision: revision, keys: keys) {
+        thumbnail(for: entry, key: try? keys.key())
+    }
+
+    /// As `thumbnail(for:keys:)`, with the key the set was opened with, so a row of cards asks the Keychain once.
+    public func thumbnail(for entry: QuickInsertEntry, key: SymmetricKey?) -> Data? {
+        if let revision = entry.thumbnailRevision, let key,
+           let data = try? read(id: entry.id, revision: revision, with: key)
+        {
             return data
         }
         return entry.thumbnail

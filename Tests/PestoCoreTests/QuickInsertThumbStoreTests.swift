@@ -178,6 +178,9 @@ struct QuickInsertThumbStoreTests {
         #expect(store.thumbnail(for: sidecar, keys: keys)?.count == 5)
         #expect(store.thumbnail(for: inline, keys: keys) == Data([9, 9]))
         #expect(store.thumbnail(for: missing, keys: keys) == nil)
+        #expect(store.thumbnail(for: sidecar, key: key)?.count == 5, "the key the set opened with reads it too")
+        #expect(store.thumbnail(for: sidecar, key: nil) == Data([1]), "no key falls back to what the entry carries")
+        #expect(store.thumbnail(for: sidecar, key: SymmetricKey(size: .bits256)) == Data([1]))
     }
 
     @Test("a set written before sidecars, with an inline thumbnail, still opens")

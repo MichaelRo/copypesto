@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
+/// What leaving the Clip window's text asks for (ADR 0118): nothing, a save, or the stored text put back in place of a
+/// blank draft (a clip is never empty, so a cleared text is not a refusal).
+public enum TextEditLeave: Equatable, Sendable {
+    case nothing
+    case save
+    case restore
+}
+
 /// What a save from the Mac's Edit Text window came to: closed (saved, or nothing to save) or refused with words
 /// for the person, shown in the window, which stays open.
 public enum TextEditSaveResult: Equatable, Sendable {
@@ -9,8 +17,12 @@ public enum TextEditSaveResult: Equatable, Sendable {
     case refused(String)
 
     public var closesEditor: Bool {
-        if case .refused = self { return false }
-        return true
+        refusal == nil
+    }
+
+    public var refusal: String? {
+        if case let .refused(words) = self { return words }
+        return nil
     }
 }
 
@@ -38,6 +50,34 @@ public enum TextEditPolicy {
 
     public static func canSave(original: String, draft: String) -> Bool {
         draft != original && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Leaving the text (focus moving on, ⌘S, closing the window) saves only a real change (ADR 0118).
+    public static func onLeave(original: String, draft: String) -> TextEditLeave {
+        guard draft != original else { return .nothing }
+        return draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .restore : .save
+    }
+
+    /// A draft is written only over the content it was started from, so an edit that arrived meanwhile (sync, another
+    /// window) is never overwritten. A clip that is gone has no current content.
+    public static func mayWrite(startedAt revision: String, current: String?) -> Bool {
+        current == revision
+    }
+
+    public static var staleResult: TextEditSaveResult {
+        .refused(String(localized: "The clip changed while you were editing, so your edit wasn\u{2019}t saved."))
+    }
+
+    public static var goneResult: TextEditSaveResult {
+        .refused(String(localized: "The clip was deleted, so your edit wasn\u{2019}t saved."))
+    }
+
+    public static func result(for write: RevisedTextEdit) -> TextEditSaveResult {
+        switch write {
+        case let .written(outcome, _): result(for: outcome)
+        case .stale: staleResult
+        case .gone: goneResult
+        }
     }
 
     public static func result(for outcome: TextEditOutcome) -> TextEditSaveResult {

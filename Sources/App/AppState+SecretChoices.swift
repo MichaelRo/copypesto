@@ -13,7 +13,9 @@ extension AppState {
     }
 
     func treatAsSecret(_ id: UUID) {
-        Task { await applySecretChoice(.treatAsSecret, to: id) }
+        Task {
+            if let refusal = await applySecretChoice(.treatAsSecret, to: id) { showUserMessage(refusal) }
+        }
     }
 
     /// Treat as Secret on a selection: one save and one Undo step for all of it.
@@ -40,19 +42,24 @@ extension AppState {
 
     func showAsNotSecret(_ id: UUID) {
         Task {
-            if let service = storageService, await (try? service.notASecretRefusal(id: id)) == .stillSecret {
-                showUserMessage(Self.stillSecretMessage)
-                return
-            }
-            guard await authenticateInShelf(reason: String(localized: "Show a clip that is hidden on the shelf")) else {
-                return
-            }
-            await applySecretChoice(.notASecret, to: id)
+            if let refusal = await showAsNotSecret(id, inShelf: true) { showUserMessage(refusal) }
         }
     }
 
-    private func applySecretChoice(_ choice: SecretChoice, to id: UUID) async {
-        guard let service = storageService, !isHistoryLockedNow() else { return }
+    /// Not a Secret, asked for after Touch ID or the password: in the shelf when asked from it, in the system's dialog
+    /// when asked from the Clip window, which sits above the shelf. The refusal, if any, comes back in words for the
+    /// place that asked to show.
+    func showAsNotSecret(_ id: UUID, inShelf: Bool) async -> String? {
+        if let service = storageService, await (try? service.notASecretRefusal(id: id)) == .stillSecret {
+            return Self.stillSecretMessage
+        }
+        let reason = String(localized: "Show a clip that is hidden on the shelf")
+        guard await authenticateInShelf(reason: reason, inShelf: inShelf) else { return nil }
+        return await applySecretChoice(.notASecret, to: id)
+    }
+
+    private func applySecretChoice(_ choice: SecretChoice, to id: UUID) async -> String? {
+        guard let service = storageService, !isHistoryLockedNow() else { return nil }
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: clipsHoldingTheTextOf(id))
         let outcome: SecretChoiceOutcome
@@ -63,17 +70,17 @@ extension AppState {
             }
         } catch {
             Self.secretChoiceLogger.error("A secret choice failed: \(error.localizedDescription, privacy: .public)")
-            showUserMessage(String(localized: "Couldn\u{2019}t change the clip"))
-            return
+            return String(localized: "Couldn\u{2019}t change the clip")
         }
         switch outcome {
         case .saved:
             offerUndo(since: mark)
             await redrawWhenTextArrives(changedFrom: before)
+            return nil
         case .stillSecret:
-            showUserMessage(Self.stillSecretMessage)
+            return Self.stillSecretMessage
         case .unchanged, .notText, .missing:
-            break
+            return nil
         }
     }
 

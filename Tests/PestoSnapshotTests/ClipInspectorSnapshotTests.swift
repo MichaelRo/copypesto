@@ -32,14 +32,16 @@ final class ClipInspectorSnapshotTests: XCTestCase {
             item.customTitle = "Mom's arrival"
             item.userNote = "Ask about the cheese."
             item.tags = ["travel", "family"]
+            item.mark = .green
         }
         context.insert(item)
         try context.save()
         let appState = AppState()
         appState.historyContainer = container
         let model = TextEditModel(
-            clipID: item.id, text: editable ? text : "", isMonospaced: false, isEditable: editable
-        ) { _, _ in .saved }
+            clipID: item.id, text: editable ? text : "", revision: item.contentHash, isMonospaced: false,
+            isEditable: editable
+        ) { _, _, _ in TextEditCommit(result: .saved, revision: nil) }
         if makingSnippet { model.beginSnippet(title: "Mom's arrival") }
         let size = TextEditWindowController.defaultSize
         let root = ClipInspectorRoot(model: model)
@@ -92,7 +94,9 @@ final class ClipInspectorSnapshotTests: XCTestCase {
         defer { ThumbnailCache.shared.remove(for: item.id) }
         let appState = AppState()
         appState.historyContainer = container
-        let model = TextEditModel(clipID: item.id, text: "", isMonospaced: false, isEditable: false) { _, _ in .saved }
+        let model = TextEditModel(
+            clipID: item.id, text: "", revision: item.contentHash, isMonospaced: false, isEditable: false
+        ) { _, _, _ in TextEditCommit(result: .saved, revision: nil) }
         let size = TextEditWindowController.defaultSize
         let root = ClipInspectorRoot(model: model)
             .frame(width: size.width, height: size.height)

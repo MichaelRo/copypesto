@@ -110,6 +110,29 @@ struct PictureVerdictTests {
         #expect(item.analysisPending)
         await flagged.finishReading()
     }
+
+    @Test("a verdict that arrived with the picture is not set again when its reading ends, so a later uncover stays")
+    func whenAKnownVerdictIsChangedWhileTheTextIsRead_thenTheChangeStays() async throws {
+        let synced = try Self(text: nil)
+        let data = try synced.png()
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        try await synced.service.ingest(
+            PasteboardCapture(typeIdentifier: "public.png", payload: data, contentHash: hash), knownNSFW: true
+        )
+        var reading = synced.started.stream.makeAsyncIterator()
+        await reading.next()
+        let context = ModelContext(synced.container)
+        let item = try #require(try context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(item.isNSFW)
+        item.isNSFW = false
+        try context.saveOrRollback()
+
+        await synced.finishReading()
+
+        let judged = try #require(try ModelContext(synced.container).fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(!judged.analysisPending)
+        #expect(!judged.isNSFW, "Mark as Not Sensitive from another device, arriving mid-reading, must not be undone")
+    }
 }
 
 @Suite("Whether a pending picture waits for its verdict (ADR 0091)")

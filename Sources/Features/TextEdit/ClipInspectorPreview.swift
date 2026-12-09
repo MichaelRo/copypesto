@@ -94,8 +94,6 @@ struct ClipInspectorPreview: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(8)
-        .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 8))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Picture")
         .accessibilityIdentifier(AccessibilityID.clipInspectorPreview)
@@ -124,7 +122,6 @@ struct ClipInspectorPreview: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 8))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.clipInspectorPreview)
     }

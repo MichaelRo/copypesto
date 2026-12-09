@@ -126,6 +126,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0115](0115-the-keyboard-drops-medium-and-defaults-to-system.md) | The keyboard drops Medium and defaults to System |
 | [0116](0116-the-keyboard-asks-in-its-own-field.md) | Proposed: Ask in the keyboard's search field turns a question into filters on the shelf, with Apple's on-device model reading only the question and the rules answering without it; built after the keyboard PRs merge |
 | [0117](0117-ios-clip-detail-edits-in-place.md) | The iPhone and iPad detail names the clip above its card and edits everything in place |
+| [0118](0118-the-mac-clip-window-edits-in-place.md) | The Mac Clip window is one column that edits in place, and the clip’s properties live on it |
 
 ## Template
 

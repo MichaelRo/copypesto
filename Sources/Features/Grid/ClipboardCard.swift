@@ -80,7 +80,6 @@ struct ClipboardCard: View {
     @FocusState var renameFieldFocused: Bool
     @State var showNotePopover = false
     @State var noteText = ""
-    @State var showIconPopover = false
     @State var showTagPopover = false
     @State var tagText = ""
     @State var tagToRemove: String?
@@ -257,33 +256,6 @@ struct ClipboardCard: View {
                         edit { $0.userNote = trimmed.isEmpty ? nil : trimmed }
                         showNotePopover = false
                     }
-                }
-                .popover(isPresented: $showIconPopover, arrowEdge: .top) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("Clip icon")
-                                .font(.headline)
-                            Spacer()
-                            if item.customSymbolName != nil {
-                                Button("Reset") {
-                                    edit { $0.customSymbolName = nil }
-                                    showIconPopover = false
-                                }
-                                .buttonStyle(.plain)
-                                .pestoQuiet()
-                                .font(.caption)
-                            }
-                        }
-                        CollectionIconPicker(selection: Binding(
-                            get: { item.customSymbolName ?? "" },
-                            set: { newSymbol in
-                                edit { $0.customSymbolName = newSymbol.isEmpty ? nil : newSymbol }
-                                showIconPopover = false
-                            }
-                        ))
-                    }
-                    .padding(12)
-                    .frame(width: 280)
                 }
                 .popover(isPresented: $showTagPopover, arrowEdge: .top) {
                     TagPopover(tagText: $tagText) {

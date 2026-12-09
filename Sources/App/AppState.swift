@@ -516,10 +516,10 @@ final class AppState {
 
     // MARK: - Biometric lock
 
-    /// Locks the history if the lock is enabled and the idle timeout has elapsed.
-    /// Call when the overlay or floating window is shown.
-    func checkAndApplyBiometricLock(closesTextEditor: Bool = true) {
-        isHistoryLocked = HistoryLockPolicy.isLocked(
+    /// Whether the lock's interval has passed, without applying it: a save the person did not ask for (focus moving
+    /// on, the window losing key) waits rather than raising Touch ID (ADR 0118).
+    var historyLockIsDue: Bool {
+        HistoryLockPolicy.isLocked(
             enabled: AppDefaults.store.value(for: Setting.biometricLockEnabled),
             timeoutMinutes: AuthenticationGrace.minutes(),
             lastUnlock: HistoryLockPolicy.effectiveLastUnlock(
@@ -528,6 +528,12 @@ final class AppState {
             ),
             now: .now
         )
+    }
+
+    /// Locks the history if the lock is enabled and the idle timeout has elapsed.
+    /// Call when the overlay or floating window is shown.
+    func checkAndApplyBiometricLock(closesTextEditor: Bool = true) {
+        isHistoryLocked = historyLockIsDue
         // Decrypted previews must not outlive the lock, and neither may what could be undone.
         if isHistoryLocked {
             cancelAsk()

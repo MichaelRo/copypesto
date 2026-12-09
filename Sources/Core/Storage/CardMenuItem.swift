@@ -20,7 +20,6 @@ public enum CardMenuItem: CaseIterable, Sendable {
     case pin
     case rename
     case note
-    case icon
     case tag
     case copyTransformed
     case pasteTransformed

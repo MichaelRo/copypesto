@@ -33,8 +33,8 @@ final class ClipWindowUITests: PestoUITestCase {
     }
 
     private func closeWindow() {
-        button(AccessibilityID.textEditCancelButton).click()
-        waitForNonExistence(clipWindow, timeout: 5, "Close should close the Clip window")
+        clipWindow.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(clipWindow, timeout: 5, "Esc should close the Clip window")
     }
 
     private func type(_ text: String, into identifier: String) {
@@ -78,8 +78,8 @@ final class ClipWindowUITests: PestoUITestCase {
         let note = field(AccessibilityID.clipInspectorNote)
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertEqual(note.value as? String, "Ask Dana first", "the note was not kept")
-        let tag = clipWindow.descendants(matching: .staticText).matching(
-            NSPredicate(format: "label == %@ OR value == %@", "@gate", "@gate")
+        let tag = clipWindow.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Tag gate")
         ).firstMatch
         XCTAssertTrue(tag.waitForExistence(timeout: 5), "the tag was not kept")
     }

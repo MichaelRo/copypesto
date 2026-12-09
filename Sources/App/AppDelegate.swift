@@ -393,13 +393,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// thread on a semaphore for a Task that needed the main thread, so it never cleared and just hung.)
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         recordTermination("shouldTerminate")
-        guard LaunchMode.current.bootsAppServices,
-              ClearOnQuitPolicy.shouldClear(
-                  enabled: AppDefaults.store.value(for: Setting.clearOnQuit), hasStorage: storageService != nil,
-                  keyUnresolved: appState.isEncryptionKeyUnresolved
-              ) else { return .terminateNow }
+        guard let work = workBeforeQuitting() else { return .terminateNow }
         Task { @MainActor in
-            await clearNonPinnedAndTempFiles("clearOnQuit deletion")
+            await work()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

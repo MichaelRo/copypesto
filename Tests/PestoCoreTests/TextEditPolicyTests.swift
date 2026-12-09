@@ -148,4 +148,28 @@ struct TextEditPolicyTests {
         #expect(!TextEditPolicy.snippetResult(for: .notConvertible).closesEditor)
         #expect(!TextEditPolicy.snippetResult(for: .missing).closesEditor)
     }
+
+    @Test("leaving the text saves only a real, non-blank change, and a blank text puts the stored one back")
+    func whenLeavingTheText_thenOnlyARealChangeIsSaved() {
+        #expect(TextEditPolicy.onLeave(original: "a", draft: "a") == .nothing)
+        #expect(TextEditPolicy.onLeave(original: "a", draft: "b") == .save)
+        #expect(TextEditPolicy.onLeave(original: "a", draft: " \n ") == .restore)
+        #expect(TextEditPolicy.onLeave(original: "a", draft: "") == .restore)
+    }
+
+    @Test("a draft is written only over the text it started from; a clip changed meanwhile keeps that change")
+    func whenTheClipChangedMeanwhile_thenTheDraftIsNotWritten() {
+        #expect(TextEditPolicy.mayWrite(startedAt: "hash-1", current: "hash-1"))
+        #expect(!TextEditPolicy.mayWrite(startedAt: "hash-1", current: "hash-2"))
+        #expect(!TextEditPolicy.mayWrite(startedAt: "hash-1", current: nil))
+        #expect(!TextEditPolicy.staleResult.closesEditor)
+    }
+
+    @Test("a revised write says in words whether it was saved, overtaken by another change, or the clip is gone")
+    func whenARevisedWriteComesBack_thenEachAnswerHasItsOwnWords() {
+        #expect(TextEditPolicy.result(for: RevisedTextEdit.written(.saved, revision: "h2")) == .saved)
+        #expect(TextEditPolicy.result(for: RevisedTextEdit.stale) == TextEditPolicy.staleResult)
+        #expect(TextEditPolicy.result(for: RevisedTextEdit.gone) == TextEditPolicy.goneResult)
+        #expect(TextEditPolicy.goneResult != TextEditPolicy.staleResult)
+    }
 }

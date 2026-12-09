@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// ADR 0050: Edit Text from the card's menu opens a window of its own after the shelf closes; Save changes the card and
-/// ⌘Z on the shelf brings the old text back.
+/// ADRs 0050 and 0118: Edit Text from the card's menu opens the Clip window; the text is saved when the window closes
+/// (Esc, the close button) or on ⌘S, and ⌘Z on the shelf brings the old text back.
 final class EditTextUITests: PestoUITestCase {
     private var editWindow: XCUIElement {
         app.windows.matching(identifier: AccessibilityID.textEditWindow).firstMatch
@@ -29,7 +29,7 @@ final class EditTextUITests: PestoUITestCase {
         editor.typeText(text)
     }
 
-    func test_editingFromTheMenu_changesTheCard_andCommandZRestoresIt() {
+    func test_editingFromTheMenu_thenEscapeKeepsTheEdit_andCommandZRestoresIt() {
         let original = "Meet at the north gate"
         let edited = "Meet at the south gate"
         openEditor(for: original)
@@ -37,10 +37,8 @@ final class EditTextUITests: PestoUITestCase {
 
         replaceText(with: edited)
         capture("edit-text-window")
-        let save = editWindow.buttons.matching(identifier: AccessibilityID.textEditSaveButton).firstMatch
-        XCTAssertTrue(save.isEnabled, "Save should be ready for a changed text")
-        save.click()
-        waitForNonExistence(editWindow, timeout: 5, "Save should close the editor")
+        editWindow.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(editWindow, timeout: 5, "Esc should save and close the Clip window")
 
         showOverlay()
         XCTAssertTrue(card(containing: edited).waitForExistence(timeout: 10), "the card does not show the new text")
@@ -51,33 +49,29 @@ final class EditTextUITests: PestoUITestCase {
         XCTAssertEqual(cardCount(containing: edited), 0, "the edited text stayed after ⌘Z")
     }
 
-    func test_cancelLeavesTheClipAsItWas() {
+    func test_commandS_savesAndKeepsTheWindowOpen() {
         let original = "Bring the basil seedlings"
+        let edited = "Bring the basil seedlings and pots"
         openEditor(for: original)
 
-        replaceText(with: "Never saved words")
-        editWindow.buttons.matching(identifier: AccessibilityID.textEditCancelButton).firstMatch.click()
-        waitForNonExistence(editWindow, timeout: 5, "Cancel should close the editor")
-
-        showOverlay()
-        XCTAssertTrue(card(containing: original).waitForExistence(timeout: 10))
-        XCTAssertEqual(cardCount(containing: "Never saved words"), 0, "Cancel saved the draft")
+        replaceText(with: edited)
+        editWindow.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(card(containing: edited).waitForExistence(timeout: 10), "⌘S did not save the text")
+        XCTAssertTrue(editWindow.exists, "⌘S should keep the Clip window open")
     }
 
-    func test_escapeInTextEditor_cancelsWithoutSaving() {
-        let original = "Escape keeps this text"
+    func test_closeButton_keepsTheEdit() {
+        let original = "Close button keeps this"
+        let edited = "Close button kept the edit"
         openEditor(for: original)
 
-        let editor = editWindow.descendants(matching: .any).matching(identifier: AccessibilityID.textEditor).firstMatch
-        XCTAssertTrue(editor.waitUntilExists(timeout: 5), "no text view in the editor")
-        editor.click()
-        editor.typeText(" extra unsaved")
-        editor.typeKey(.escape, modifierFlags: [])
-        waitForNonExistence(editWindow, timeout: 5, "Esc in the text editor should cancel and close")
+        replaceText(with: edited)
+        editWindow.buttons[XCUIIdentifierCloseWindow].click()
+        waitForNonExistence(editWindow, timeout: 5, "the close button should save and close")
 
         showOverlay()
-        XCTAssertTrue(card(containing: original).waitUntilExists(timeout: 10))
-        XCTAssertEqual(cardCount(containing: "extra unsaved"), 0, "Esc saved the draft")
+        XCTAssertTrue(card(containing: edited).waitUntilExists(timeout: 10), "the close button lost the edit")
+        XCTAssertEqual(cardCount(containing: original), 0, "the old text is still on a card")
     }
 
     func test_editingAShownSecret_requiresShowThenSavesResealedAndReclassified() {
@@ -101,8 +95,8 @@ final class EditTextUITests: PestoUITestCase {
         XCTAssertTrue(editWindow.waitUntilExists(timeout: 10), "Edit Text window did not open")
 
         replaceText(with: "4111 1111 1111 1111")
-        editWindow.buttons.matching(identifier: AccessibilityID.textEditSaveButton).firstMatch.click()
-        waitForNonExistence(editWindow, timeout: 5, "Save should close the editor")
+        editWindow.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(editWindow, timeout: 5, "Esc should save and close the Clip window")
 
         showOverlay()
         let updated = card(containing: "1111")
@@ -114,8 +108,7 @@ final class EditTextUITests: PestoUITestCase {
     func test_contentCoverWhileEditorOpen_coversTheWindowAndPreservesDraft() {
         openEditor(for: "Clip before cover")
         replaceText(with: "Draft kept across cover")
-        let save = editWindow.buttons.matching(identifier: AccessibilityID.textEditSaveButton).firstMatch
-        XCTAssertTrue(save.isEnabled)
+        let editor = editWindow.descendants(matching: .any).matching(identifier: AccessibilityID.textEditor).firstMatch
 
         send(.toggleHideContents)
         let covered = editWindow.descendants(matching: .any).matching(
@@ -125,13 +118,11 @@ final class EditTextUITests: PestoUITestCase {
             )
         ).firstMatch
         XCTAssertTrue(covered.waitUntilExists(timeout: 5), "editor did not cover text")
-        waitForNonExistence(save, timeout: 5, "the whole Clip window is covered, Save too (ADR 0071)")
+        waitForNonExistence(editor, timeout: 5, "the whole Clip window is covered, the text too (ADR 0071)")
 
         send(.toggleHideContents)
-        let editor = editWindow.descendants(matching: .any).matching(identifier: AccessibilityID.textEditor).firstMatch
         XCTAssertTrue(editor.waitUntilExists(timeout: 5), "editor did not uncover")
         XCTAssertEqual(editor.value as? String, "Draft kept across cover", "draft was lost during cover")
-        XCTAssertTrue(save.isEnabled)
     }
 
     func test_editingFromFloatingWindow_keepsFloatingWindowOpenAndUpdatesCard() {
@@ -153,7 +144,7 @@ final class EditTextUITests: PestoUITestCase {
         XCTAssertTrue(pinned.exists, "floating window should remain open while editing")
 
         replaceText(with: "Float edit saved")
-        editWindow.buttons.matching(identifier: AccessibilityID.textEditSaveButton).firstMatch.click()
+        editWindow.typeKey(.escape, modifierFlags: [])
         waitForNonExistence(editWindow, timeout: 5)
 
         XCTAssertTrue(pinned.exists, "floating window closed after saving")

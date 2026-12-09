@@ -132,7 +132,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidDisappear(animated)
         // A keyboard process can stay warm in the background: keep no opened clips in it.
         model.menu = KeyboardMenu(hasFullAccess: false) { nil }
-        model.keyboardSize = .medium
+        model.keyboardSize = .system
         model.selection = nil
         savedSelection = nil
         model.closeSearch()
@@ -197,7 +197,7 @@ final class KeyboardViewController: UIInputViewController {
             cancelLoad()
             capture.stop()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
-            model.keyboardSize = .medium
+            model.keyboardSize = .system
             model.selection = nil
             KeyboardThumbnails.shared.removeAll()
             openedStamp = nil

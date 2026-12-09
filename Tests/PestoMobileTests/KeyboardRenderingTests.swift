@@ -289,32 +289,25 @@ struct KeyboardRenderingTests {
     @Test("KeyboardLayout matches iPhone and iPad card sizes and row counts")
     func whenKeyboardLayoutQueried_thenSizesMatchSpec() {
         #expect(KeyboardLayout.rows(size: .small, isRegular: false, isLandscape: false) == 1)
-        #expect(KeyboardLayout.rows(size: .medium, isRegular: false, isLandscape: false) == 2)
+        #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: false) == 2)
         #expect(KeyboardLayout.rows(size: .large, isRegular: false, isLandscape: false) == 2)
-        #expect(KeyboardLayout.rows(size: .medium, isRegular: false, isLandscape: true) == 1)
+        #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: true) == 1)
         #expect(KeyboardLayout.rows(size: .large, isRegular: false, isLandscape: true) == 1)
         #expect(KeyboardLayout.rows(size: .large, isRegular: true, isLandscape: false) == 1)
 
         #expect(KeyboardLayout.cardSize(size: .small, isRegular: false) == CGSize(width: 140, height: 78))
-        #expect(KeyboardLayout.cardSize(size: .medium, isRegular: false) == CGSize(width: 150, height: 88))
+        #expect(KeyboardLayout.cardSize(size: .system, isRegular: false) == CGSize(width: 144, height: 79))
         #expect(KeyboardLayout.cardSize(size: .large, isRegular: false) == CGSize(width: 180, height: 110))
         #expect(KeyboardLayout.cardSize(size: .small, isRegular: true).width == 180)
-        #expect(KeyboardLayout.cardSize(size: .medium, isRegular: true).width == 228)
+        #expect(KeyboardLayout.cardSize(size: .system, isRegular: true).width == 240)
         #expect(KeyboardLayout.cardSize(size: .large, isRegular: true).width == 260)
 
         let model = KeyboardModel()
-        #expect(model.keyboardSize == .medium)
-        let smallHeight = KeyboardLayout.totalHeight(
-            size: .small, isRegular: false, isLandscape: false, isFillingSnippet: false
-        )
-        let mediumHeight = KeyboardLayout.totalHeight(
-            size: model.keyboardSize, isRegular: false, isLandscape: false, isFillingSnippet: false
-        )
-        let largeHeight = KeyboardLayout.totalHeight(
-            size: model.keyboardSize.next, isRegular: false, isLandscape: false, isFillingSnippet: false
-        )
-        #expect(smallHeight < mediumHeight)
-        #expect(mediumHeight < largeHeight)
+        #expect(model.keyboardSize == .system)
+        let heights = KeyboardSize.allCases.map {
+            KeyboardLayout.totalHeight(size: $0, isRegular: false, isLandscape: false, isFillingSnippet: false)
+        }
+        #expect(heights == heights.sorted() && Set(heights).count == heights.count, "Small, System, Large grow")
     }
 
     private func sampleThumbnail() throws -> Data {
@@ -376,7 +369,7 @@ struct KeyboardRenderingTests {
     func whenAllSupportedKindsRendered_thenLightAndDarkRender() throws {
         try FileManager.default.createDirectory(at: Self.output, withIntermediateDirectories: true)
         let entries = try sampleEntries(now: Date(timeIntervalSince1970: 1_800_000_000), thumbnail: sampleThumbnail())
-        let cardSize = KeyboardLayout.cardSize(size: .medium, isRegular: false)
+        let cardSize = KeyboardLayout.cardSize(size: .system, isRegular: false)
 
         for (name, entry) in entries {
             var renders: [Bool: Data] = [:]

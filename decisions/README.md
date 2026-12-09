@@ -121,6 +121,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0110](0110-rename-mark-to-color-and-remove-mark-style.md) | User-facing Mark renames to Color and the Mark style setting is removed (standardized on Both) |
 | [0112](0112-keyboard-search-done-keeps-the-matches.md) | The keyboard's Done keeps a search's matches on the shelf, under a chip that names the search |
 | [0114](0114-the-keyboard-search-page-keeps-the-keyboards-height.md) | The keyboard's search page keeps the keyboard's height, with a field drawn like the system's |
+| [0115](0115-the-keyboard-drops-medium-and-defaults-to-system.md) | The keyboard drops Medium and defaults to System |
 
 ## Template
 

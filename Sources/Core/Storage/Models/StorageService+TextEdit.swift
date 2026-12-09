@@ -29,6 +29,21 @@ public extension StorageService {
         recordReplacement(of: item, before: before, kind: .text)
         return .saved
     }
+
+    /// `updateText` for a draft started at `revision` (ADR 0118): nil, and nothing written, when the clip's content
+    /// changed since (sync, another window), so a change that arrived meanwhile is never overwritten unseen. The check
+    /// and the write run in one turn of the actor.
+    func updateText(id: UUID, text: String, ifStillAt revision: String) throws -> TextEditOutcome? {
+        guard try contentHash(ofClip: id) == revision else { return nil }
+        return try updateText(id: id, text: text)
+    }
+
+    /// The clip's content hash as the store holds it now, or nil when the clip is gone: the revision a draft starts at.
+    func contentHash(ofClip id: UUID) throws -> String? {
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first?.contentHash
+    }
 }
 
 extension StorageService {

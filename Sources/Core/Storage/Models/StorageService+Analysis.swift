@@ -260,8 +260,12 @@ extension StorageService {
         if item.perceptualHash == nil, let computedHash = analysis.perceptualHash {
             item.perceptualHash = computedHash
         }
-        // A flag only adds: the browser's GIF, fetched after the first verdict, may have flagged the clip already.
-        item.isNSFW = item.isNSFW || analysis.isNSFW
+        // A flag only adds: the browser's GIF, fetched after the first verdict, may have flagged the clip already. A
+        // verdict that arrived with the clip (sync) was stored at ingest and is not set again here, so a later record
+        // or the person uncovering it while this reading ran is not undone.
+        if input.knownNSFW == nil {
+            item.isNSFW = item.isNSFW || analysis.isNSFW
+        }
         item.analysisPending = false
         keepRecognizedText(analysis.recognizedText, for: item)
         do {

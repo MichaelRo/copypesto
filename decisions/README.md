@@ -123,6 +123,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0112](0112-keyboard-search-done-keeps-the-matches.md) | The keyboard's Done keeps a search's matches on the shelf, under a chip that names the search |
 | [0113](0113-the-keyboard-carries-far-more-clips-with-thumbnails-beside-the-set.md) | The keyboard set carries 500 recent clips and every picture's text; thumbnails move to sealed sidecar files |
 | [0114](0114-the-keyboard-search-page-keeps-the-keyboards-height.md) | The keyboard's search page keeps the keyboard's height, with a field drawn like the system's |
+| [0115](0115-the-keyboard-drops-medium-and-defaults-to-system.md) | The keyboard drops Medium and defaults to System |
 
 ## Template
 

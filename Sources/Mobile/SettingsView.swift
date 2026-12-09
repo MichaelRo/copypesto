@@ -218,6 +218,7 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .onAppear {
             MobileAppState.migrateQuickInsertSettingsIfNeeded()
+            MobileAppState.migrateKeyboardSizeIfNeeded()
             Task { await refreshQuickInsertStatus() }
         }
         .task { await refreshQuickInsertStatus() }

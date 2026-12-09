@@ -119,9 +119,9 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0108](0108-data-starts-with-history.md) | History comes first in the Mac Data pane, with Backup and Sync adjacent below it |
 | [0109](0109-masked-secrets-keep-the-source-app-foot-glow.md) | Masked secret text cards keep the source app foot glow; NSFW, screen-share, pending, and secret pictures omit it |
 | [0110](0110-rename-mark-to-color-and-remove-mark-style.md) | User-facing Mark renames to Color and the Mark style setting is removed (standardized on Both) |
-| [0113](0113-the-keyboard-carries-far-more-clips-with-thumbnails-beside-the-set.md) | The keyboard set carries 500 recent clips and every picture's text; thumbnails move to sealed sidecar files |
-| [0112](0112-keyboard-search-done-keeps-the-matches.md) | The keyboard's Done keeps a search's matches on the shelf, under a chip that names the search |
 | [0111](0111-ios-text-edits-save-on-leaving-the-editor.md) | On iPhone and iPad a text edit saves when you leave the editor, and Undo takes it back |
+| [0112](0112-keyboard-search-done-keeps-the-matches.md) | The keyboard's Done keeps a search's matches on the shelf, under a chip that names the search |
+| [0113](0113-the-keyboard-carries-far-more-clips-with-thumbnails-beside-the-set.md) | The keyboard set carries 500 recent clips and every picture's text; thumbnails move to sealed sidecar files |
 
 ## Template
 

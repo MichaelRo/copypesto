@@ -112,6 +112,7 @@ enum AccessibilityID {
     static let clipInspectorPinned = "clip-inspector-pinned"
     static let clipInspectorColor = "clip-inspector-color"
     static let clipInspectorExpiry = "clip-inspector-expiry"
+    static let clipInspectorShortcut = "clip-inspector-shortcut"
     static let clipInspectorMore = "clip-inspector-more"
 
     static let accessibilityBanner = "overlay-accessibility-banner"

@@ -30,9 +30,9 @@ clip offers; the owner chose one column and the panel's action rule.
   in the snippet editor leaves the snippet draft and keeps the text typed before it. A tag still
   being typed is added as the window closes, like every other edit.
 - **Properties on the screen, verbs in menus.** The chips, in order: Pinned, the collection, Color (a dot that opens the
-  ten colors and Remove Color), Expires (only while an expiry is set), Sensitive or Secret (only while the clip is
+  ten colors and Remove Color), the paste shortcut (⌃1 to ⌃9, only while one is set), Expires (only while an expiry is set), Sensitive or Secret (only while the clip is
   covered or hidden; the chip and its menu ask the same question), the tags, and a "+ Tag" field. The window's •••
-  button sets only what has no chip yet: Set Expiry, Mark as Sensitive and Treat as Secret; each way back is on the
+  button sets only what has no chip yet: Paste Shortcut, Set Expiry, Mark as Sensitive and Treat as Secret; each way back is on the
   chip. Paste, copy, transforms, AI and delete stay in the card's menu on the shelf.
 - **Privacy keeps its rules** (ADRs 0003, 0090, 0093): a hidden secret's chip offers Not a Secret only where
   `SecretChoice` allows it, after Touch ID in the system's dialog (the window sits above the shelf, where the shelf would

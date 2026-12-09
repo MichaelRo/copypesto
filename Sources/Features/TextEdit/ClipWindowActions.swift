@@ -17,6 +17,9 @@ struct ClipWindowActions {
     /// The ••• menu sets what has no chip yet; the way back is on the chip that appears (ADR 0118).
     var menuItems: [PopUpMenuItem] {
         var items: [PopUpMenuItem] = []
+        if item.pinnedHotkeyIndex == nil {
+            items.append(.submenu(String(localized: "Paste Shortcut"), shortcutItems))
+        }
         if item.expiresAt == nil {
             items.append(.submenu(String(localized: "Set Expiry"), Self.expiryItems(item: item, set: setExpiry)))
         }
@@ -41,6 +44,27 @@ struct ClipWindowActions {
         ]
         if item.expiresAt != nil {
             items += [.divider, .action(String(localized: "Remove Expiry")) { set(nil) }]
+        }
+        return items
+    }
+
+    /// The paste shortcut's menu: ⌃1 to ⌃9 less the ones the system holds, and Remove Shortcut while one is set.
+    var shortcutItems: [PopUpMenuItem] {
+        Self.shortcutItems(
+            current: item.pinnedHotkeyIndex, unavailable: appState.hotkeyController.unavailableSlots,
+            assign: assignShortcut
+        )
+    }
+
+    static func shortcutItems(
+        current: Int?, unavailable: Set<Int>, assign: @escaping (Int?) -> Void
+    )
+    -> [PopUpMenuItem] {
+        var items: [PopUpMenuItem] = (1...9).filter { !unavailable.contains($0) }.map { slot in
+            .choice("\u{2303}\(slot)", isOn: current == slot) { if current != slot { assign(slot) } }
+        }
+        if current != nil {
+            items += [.divider, .action(String(localized: "Remove Shortcut")) { assign(nil) }]
         }
         return items
     }
@@ -79,6 +103,18 @@ struct ClipWindowActions {
 
     private var canSave: Bool {
         !item.isDeleted && item.modelContext != nil && !appState.isHistoryLockedNow()
+    }
+
+    /// Through the card menu's path: one Undo, and a slot another clip held moves here (ADR 0118).
+    func assignShortcut(_ slot: Int?) {
+        guard canSave else { return }
+        let id = item.id
+        let appState = appState
+        Task {
+            await appState.attempt("Couldn\u{2019}t save the shortcut") {
+                _ = try await appState.storageService?.assignHotkeySlot(slot, to: id)
+            }
+        }
     }
 
     func setExpiry(_ date: Date?) {

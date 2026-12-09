@@ -33,6 +33,14 @@ struct ClipWindowChips: View {
                 menuItems: colorMenu, action: {}
             )
             .accessibilityIdentifier(AccessibilityID.clipInspectorColor)
+            if let slot = item.pinnedHotkeyIndex {
+                PestoChip(
+                    label: "\u{2303}\(slot)", icon: "keyboard", isActive: false, menuItems: actions.shortcutItems,
+                    action: {}
+                )
+                .accessibilityLabel(Text("Paste shortcut Control \(slot)"))
+                .accessibilityIdentifier(AccessibilityID.clipInspectorShortcut)
+            }
             if let expiresAt = item.expiresAt {
                 PestoChip(
                     label: expiryLabel(expiresAt), icon: expiresAt == .distantPast ? "flame" : "clock",

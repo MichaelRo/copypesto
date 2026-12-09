@@ -92,15 +92,38 @@ class MobileUITestCase: XCTestCase {
     ) {
         withoutIdleAnimationWait(in: app) {
             target.press(forDuration: 1.0)
-            for title in titles {
+            for (index, title) in titles.enumerated() {
                 let item = app.buttons[title]
                 XCTAssertTrue(
                     item.waitForExistence(timeout: timeout),
                     "expected context menu item '\(title)'", file: file, line: line
                 )
-                item.tap()
+                tapWhenSettled(item, retries: index == titles.count - 1, file: file, line: line)
             }
         }
+    }
+
+    /// A menu item exists before its menu has finished moving in (most of all just after a rotation), and a tap on it
+    /// then is lost with the menu left open. Tap once its frame holds still, and again only while the menu is still
+    /// open;
+    /// a submenu's parent stays on screen, so only the last item of a path is tapped again.
+    private func tapWhenSettled(_ item: XCUIElement, retries: Bool, file: StaticString, line: UInt) {
+        for _ in 0..<(retries ? 3 : 1) {
+            var frame = item.frame
+            for _ in 0..<20 {
+                usleep(50_000)
+                let next = item.frame
+                if next == frame, item.isHittable { break }
+                frame = next
+            }
+            guard item.exists else { return }
+            item.tap()
+            guard retries else { return }
+            // Another button of the same name (a confirmation's Delete) can appear where the menu was; only the same
+            // item at the same place means the menu stayed open.
+            if item.waitForNonExistence(timeout: 1.5) || !item.exists || item.frame != frame { return }
+        }
+        XCTFail("the menu item '\(item.label)' stayed after three taps", file: file, line: line)
     }
 
     func openDetail(

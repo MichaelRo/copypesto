@@ -14,6 +14,8 @@ final class HangDiagnostics: NSObject, @unchecked Sendable {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Hangs")
     private static let signposter = OSSignposter(logger: logger)
     private static let slowMainActorThreshold = Duration.milliseconds(25)
+    private static let logFileCap = 256 * 1024
+    @MainActor private static var throttle = HangLogThrottle(interval: .seconds(5))
     private static let logFileURL: URL? = FileManager.default
         .urls(for: .cachesDirectory, in: .userDomainMask)
         .first?
@@ -29,7 +31,8 @@ final class HangDiagnostics: NSObject, @unchecked Sendable {
         #if canImport(MetricKit) && !targetEnvironment(simulator)
         MXMetricManager.shared.add(self)
         #endif
-        startWatchdog()
+        // A loaded simulator stalls all the time; a UI test gains nothing from the pings on its main thread.
+        if LaunchMode.current != .uiTest { startWatchdog() }
     }
 
     private func startWatchdog() {
@@ -66,12 +69,18 @@ final class HangDiagnostics: NSObject, @unchecked Sendable {
         return try operation()
     }
 
+    @MainActor
     private static func record(_ message: String) {
-        logger.warning("\(message, privacy: .public)")
+        guard let skipped = throttle.admit(at: .now) else { return }
+        let entry = skipped > 0 ? "\(message) (\(skipped) more since the last line)" : message
+        logger.warning("\(entry, privacy: .public)")
         guard let url = logFileURL else { return }
-        let line = "\(ISO8601DateFormatter().string(from: .now)) \(message)\n"
+        let line = "\(ISO8601DateFormatter().string(from: .now)) \(entry)\n"
         guard let data = line.data(using: .utf8) else { return }
-        if let handle = try? FileHandle(forWritingTo: url) {
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        if HangLogThrottle.appends(toFileOfSize: size, cap: logFileCap),
+           let handle = try? FileHandle(forWritingTo: url)
+        {
             defer { try? handle.close() }
             _ = try? handle.seekToEnd()
             try? handle.write(contentsOf: data)

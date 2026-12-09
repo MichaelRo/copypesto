@@ -126,7 +126,13 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored let clock: @MainActor () -> Date
 
     static let noticeDuration: Duration = .seconds(4)
-    static let undoOfferDuration: Duration = .seconds(8)
+    static let undoOfferDuration = undoOfferDuration(for: LaunchMode.current)
+
+    /// A UI test reaches Undo only after its screenshots and waits; on a loaded simulator that took the eight seconds,
+    /// and the tap landed on a banner already leaving.
+    static func undoOfferDuration(for mode: LaunchMode) -> Duration {
+        mode == .uiTest ? .seconds(30) : .seconds(8)
+    }
 
     init(
         secretReveal: SecretReveal? = nil, historyLock: MobileHistoryLock? = nil,

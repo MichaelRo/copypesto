@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
+import SwiftData
 import SwiftUI
 
-/// Title, note and tags edited where they are shown. A change is saved through `ClipEditor` (sealed, undoable, reported
-/// if it fails) when a field is submitted, loses focus or the detail closes, and only when the text really changed.
-struct ClipDetailFields: View {
+/// The detail's page around the clip's card (ADR 0117): the title above it, then the collection and tag chips and the
+/// note, every one edited where it is shown. A change is saved through `ClipEditor` (sealed, undoable, reported if it
+/// fails) when a field is submitted, loses focus or the detail closes, and only when the text really changed.
+struct ClipDetailFields<Card: View>: View {
     let item: ClipboardItem
+    let collections: [Pinboard]
+    @ViewBuilder let card: () -> Card
+
     @Environment(MobileAppState.self) private var appState
+    @Environment(\.pestoAccent) private var accent
     @State private var draft: ClipDetailsDraft
     @State private var baseline: ClipDetailsDraft
+    @State private var newTag = ""
+    @State private var addsTag = false
     @FocusState private var focused: ClipDetailsDraft.Field?
 
-    init(item: ClipboardItem) {
+    init(item: ClipboardItem, collections: [Pinboard], @ViewBuilder card: @escaping () -> Card) {
         self.item = item
+        self.collections = collections
+        self.card = card
         let stored = ClipDetailsDraft(title: item.customTitle, note: item.userNote, tags: item.tags)
         _draft = State(initialValue: stored)
         _baseline = State(initialValue: stored)
@@ -23,28 +33,119 @@ struct ClipDetailFields: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Title", text: $draft.title)
-                .font(.headline)
-                .focused($focused, equals: .title)
-            TextField("Note", text: $draft.note, axis: .vertical)
-                .lineLimit(1...8)
-                .focused($focused, equals: .note)
-            TextField("Tags, separated by commas", text: $draft.tags)
-                .textInputAutocapitalization(.never)
-                .font(.subheadline)
-                .focused($focused, equals: .tags)
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(ClipDetailLayout.sections.filter { $0 != .similar }, id: \.self) { section in
+                switch section {
+                case .title: titleField
+                case .content: card()
+                case .chips: chipRow
+                case .note: noteField
+                case .similar: EmptyView()
+                }
+            }
         }
-        .textFieldStyle(.plain)
-        .padding(14)
-        .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 12, style: .continuous))
         .onSubmit(save)
-        .onChange(of: focused) { _, _ in
+        .onChange(of: focused) { _, now in
+            if now != .tags { commitNewTag() }
             save()
             draft.reconcile(stored: stored, baseline: &baseline, editing: focused)
         }
         .onChange(of: stored) { _, latest in draft.reconcile(stored: latest, baseline: &baseline, editing: focused) }
-        .onDisappear(perform: save)
+        .onDisappear {
+            commitNewTag()
+            save()
+        }
+    }
+
+    private var titleField: some View {
+        TextField("Title", text: $draft.title)
+            .font(.title2.bold())
+            .textFieldStyle(.plain)
+            .submitLabel(.done)
+            .focused($focused, equals: .title)
+            .accessibilityIdentifier(MobileAccessibilityID.clipTitleField)
+    }
+
+    private var chipRow: some View {
+        ChipFlowLayout(spacing: 8) {
+            AddToCollectionMenu(item: item, collections: collections, namesCurrent: true)
+                .buttonStyle(MobileChipStyle(isActive: item.collectionID != nil, tint: nil))
+                .accessibilityIdentifier(MobileAccessibilityID.clipCollectionChip)
+            ForEach(draft.cleanTags, id: \.self) { tag in
+                Menu {
+                    Button("Remove Tag", systemImage: "minus.circle", role: .destructive) {
+                        draft.removeTag(tag)
+                        save()
+                    }
+                } label: {
+                    Text(verbatim: "#\(tag)")
+                }
+                .buttonStyle(MobileChipStyle(isActive: false, tint: nil))
+                .accessibilityLabel(Text("Tag \(tag)"))
+            }
+            if addsTag {
+                TextField("Tag", text: $newTag)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .font(.subheadline)
+                    .frame(minWidth: 80, maxWidth: 180)
+                    .padding(.horizontal, MobileChipStyle.horizontalInset)
+                    .frame(minHeight: 34)
+                    .overlay(Capsule().strokeBorder(accent, lineWidth: 1))
+                    .focused($focused, equals: .tags)
+                    .onSubmit(commitNewTag)
+                    .accessibilityIdentifier(MobileAccessibilityID.newTagField)
+            } else {
+                Button {
+                    addsTag = true
+                    focused = .tags
+                } label: {
+                    Label("Tag", systemImage: "plus")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, MobileChipStyle.horizontalInset)
+                        .frame(minHeight: 34)
+                        .overlay(Capsule().strokeBorder(accent, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                        .frame(minHeight: TouchTarget.minimum)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Add Tag"))
+                .accessibilityIdentifier(MobileAccessibilityID.addTagButton)
+            }
+        }
+    }
+
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Note")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Add a note", text: $draft.note, axis: .vertical)
+                .lineLimit(1...8)
+                .textFieldStyle(.plain)
+                .focused($focused, equals: .note)
+                .accessibilityLabel(Text("Note"))
+                .accessibilityIdentifier(MobileAccessibilityID.clipNoteField)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 12, style: .continuous))
+        .contentShape(.rect)
+        .onTapGesture { focused = .note }
+    }
+
+    private func commitNewTag() {
+        guard addsTag else { return }
+        addsTag = false
+        let typed = newTag
+        newTag = ""
+        guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        draft.addTags(typed)
+        save()
     }
 
     private func save() {

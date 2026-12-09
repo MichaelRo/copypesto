@@ -176,16 +176,10 @@ struct CardMenu: View {
     }
 
     private func beginTextEdit() {
-        let item = card.item
-        Task {
-            let id = item.id
-            let revision = item.contentHash
-            guard let text = await loadPlainText(item), !card.appState.isHistoryLockedNow(),
-                  let current = card.appState.historyStore?.item(for: id),
-                  current.contentHash == revision, card.appState.canEditText(current) else { return }
-            card.library.open(id)
-            card.library.beginTextEdit(of: id, text: text, revision: revision)
-        }
+        let id = card.item.id
+        guard !card.appState.isHistoryLockedNow(), let current = card.appState.historyStore?.item(for: id),
+              card.appState.canEditText(current) else { return }
+        card.library.openForTyping(id)
     }
 
     private func privacyMenu(_ facts: CardMenuFacts) -> some View {
@@ -251,12 +245,19 @@ struct CardMenu: View {
 struct AddToCollectionMenu: View {
     let item: ClipboardItem
     let collections: [Pinboard]
+    /// The detail's chip names the collection the clip is in; elsewhere the menu says what it does.
+    var namesCurrent = false
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
 
+    private var currentName: String? {
+        guard namesCurrent, let id = item.collectionID else { return nil }
+        return collections.first { $0.id == id }?.name
+    }
+
     var body: some View {
         let plain = CollectionTargets.accepting(collections)
-        Menu("Add to Collection", systemImage: "folder.badge.plus") {
+        Menu {
             ForEach(plain, id: \.id) { board in
                 Button {
                     appState.moveToCollection(item, collectionID: board.id)
@@ -275,6 +276,12 @@ struct AddToCollectionMenu: View {
             if !plain.isEmpty || item.collectionID != nil { Divider() }
             Button("New Collection\u{2026}", systemImage: "plus") { library.beginNewCollection(with: [item.id]) }
                 .accessibilityIdentifier(MobileAccessibilityID.newCollectionMenuItem)
+        } label: {
+            if let currentName {
+                Label(currentName, systemImage: "folder")
+            } else {
+                Label("Add to Collection", systemImage: "folder.badge.plus")
+            }
         }
     }
 }

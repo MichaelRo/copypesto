@@ -3,22 +3,26 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// One clip whole, in a sheet on a compact width and in the inspector on a regular one: its content at full size, its
-/// title, note and tags edited in place, its collection and one line of facts, with Copy and Share in the toolbar.
+/// One clip whole, in a sheet on a compact width and in the inspector on a regular one (ADR 0117): its title above it,
+/// the clip as its Pesto card with its text typed into in place and its facts at the foot, then its collection, tags
+/// and note, all edited where they are shown, with Copy, Share and More in the toolbar.
 struct ClipDetailView: View {
     let store: HistoryStore
     let itemID: UUID
     let isSheet: Bool
 
-    @Environment(MobileAppState.self) private var appState
-    @Environment(LibraryModel.self) private var library
+    @Environment(MobileAppState.self) var appState
+    @Environment(LibraryModel.self) var library
     @Environment(\.pestoSurface) private var ground
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var content: ClipContent?
     @State private var revealedText: String?
-    @State private var similarIDs: [UUID] = []
-    @State private var familyProposal: String?
+    @State var similarIDs: [UUID] = []
+    @State var familyProposal: String?
+    @State private var loadedID: UUID?
+    @State private var textIsActive = false
+    @State private var editsLongText = false
 
     var body: some View {
         NavigationStack {
@@ -92,48 +96,67 @@ struct ClipDetailView: View {
 
     private func detailScroll(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if !concealment.isConcealed, isEditingText(item), content?.plainText != nil {
-                    ClipTextEditor(item: item, onFinish: { library.finishTextEdit() }, draft: draftBinding)
-                } else {
-                    detailBodySection(item, concealment: concealment)
+            VStack(alignment: .leading, spacing: 24) {
+                ClipDetailFields(item: item, collections: collections) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ClipDetailCard(
+                            item: item, isShown: !concealment.isConcealed, isActive: textIsActive,
+                            fillsEdges: item.type == .image && !concealment.isConcealed
+                        ) {
+                            cardContent(item, concealment: concealment)
+                        }
+                        if item.sensitivityRaw != nil || item.isCoveredByContentFilter(in: NSFWMode.current()),
+                           !appState.secretReveal.isCoveredForPrivacy(item.id)
+                        {
+                            revealControl(item, concealment: concealment)
+                        }
+                    }
                 }
-                if item.sensitivityRaw != nil || item.isCoveredByContentFilter(in: NSFWMode.current()),
-                   !appState.secretReveal.isCoveredForPrivacy(item.id)
-                {
-                    revealControl(item, concealment: concealment)
-                }
-                ClipDetailFields(item: item).id(item.id)
-                AddToCollectionMenu(item: item, collections: collections)
-                    .buttonStyle(MobileChipStyle(isActive: item.collectionID != nil, tint: nil))
-                factsLine(item, concealment: concealment)
+                .id(item.id)
                 similarClipsSection(for: item, concealment: concealment)
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.peerDeviceNames, appState.peerDeviceNames)
             .environment(\.sourceAppCatalog, appState.sourceApps)
-            .animation(Motion.animation(.pestoQuick), value: isEditingText(item))
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
+    /// What the card holds (ADR 0117): the text typed into where it is shown, a very long one opened for editing on
+    /// request, and everything else (a picture, a covered clip, a snippet) shown as it is.
     @ViewBuilder
-    private func detailBodySection(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
-        if let text = content?.plainText {
-            if appState.canEditSnippet(item) {
-                Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
-                    library.beginSnippetEdit(of: item, text: text)
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.editSnippetButton)
-            } else if appState.canEditText(item) {
-                Button("Edit Text", systemImage: "pencil") {
-                    library.beginTextEdit(of: item.id, text: text, revision: item.contentHash)
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.editTextButton)
+    private func cardContent(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
+        let text = content?.plainText
+        let isSnippet = appState.canEditSnippet(item)
+        let mode = DetailTextMode.make(canEdit: !isSnippet && appState.canEditText(item), text: text)
+        if isSnippet, let text {
+            Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
+                library.beginSnippetEdit(of: item, text: text)
             }
+            .accessibilityIdentifier(MobileAccessibilityID.editSnippetButton)
         }
-        ClipBodyView(item: item, content: content, concealment: concealment, revealedText: revealedText)
-            .accessibilityIdentifier(MobileAccessibilityID.clipDetailBody)
+        switch mode {
+        case .inPlace:
+            if let text {
+                ClipBodyView(
+                    item: item, content: content, concealment: concealment, revealedText: revealedText,
+                    textEditor: ClipTextEditor(item: item, stored: text, isActive: $textIsActive)
+                )
+            }
+        case .onRequest:
+            if editsLongText || library.textFocusRequest == item.id, let text {
+                ClipTextEditor(item: item, stored: text, scrolls: true, startsFocused: true, isActive: $textIsActive)
+            } else {
+                ClipBodyView(item: item, content: content, concealment: concealment, revealedText: revealedText)
+                    .accessibilityIdentifier(MobileAccessibilityID.clipDetailBody)
+                Button("Edit Text", systemImage: "pencil") { editsLongText = true }
+                    .accessibilityIdentifier(MobileAccessibilityID.editTextButton)
+            }
+        case .readOnly:
+            ClipBodyView(item: item, content: content, concealment: concealment, revealedText: revealedText)
+                .accessibilityIdentifier(MobileAccessibilityID.clipDetailBody)
+        }
     }
 
     private func clearSensitiveDetailState() {
@@ -142,6 +165,9 @@ struct ClipDetailView: View {
     }
 
     private func clearLoadedDetail() {
+        loadedID = nil
+        textIsActive = false
+        editsLongText = false
         similarIDs = []
         familyProposal = nil
         content = nil
@@ -150,8 +176,10 @@ struct ClipDetailView: View {
 
     private func reloadDetail(for item: ClipboardItem, concealment: CardConcealment) async {
         guard !Task.isCancelled, library.openClipID == itemID else { return }
-        clearLoadedDetail()
         let id = item.id
+        // The same clip saved again (an edit here, a sync) keeps its card until the new text is read, so the editor
+        // stays where the person is typing instead of blinking out.
+        if loadedID != id { clearLoadedDetail() }
         let revision = item.contentHash
         guard !concealment.isConcealed, !appState.isHistoryLockedNow(),
               let container = appState.historyContainer else
@@ -163,18 +191,11 @@ struct ClipDetailView: View {
         let loaded = item.type == .image ? nil : await ClipContent.load(itemID: id, container: container)
         guard !Task.isCancelled else { return }
         content = loaded
+        loadedID = id
         revealedText = await revealed(
             id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
         )
         await loadSimilarClips(for: item)
-    }
-
-    private func isEditingText(_ item: ClipboardItem) -> Bool {
-        library.isEditingText(of: item.id) && library.textEdit?.revision == item.contentHash
-    }
-
-    private var draftBinding: Binding<String> {
-        Binding(get: { library.textEdit?.draft ?? "" }, set: { library.textEdit?.draft = $0 })
     }
 
     private func revealed(_ id: UUID, type: ClipboardType, isShown: Bool, container: ModelContainer) async -> String? {
@@ -189,141 +210,6 @@ struct ClipDetailView: View {
         let id: UUID
         let covered: Bool
         let content: String
-    }
-
-    private func factsLine(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
-        let name = item.collectionID.flatMap { id in collections.first { $0.id == id }?.name }
-        let line = ClipFacts.line(
-            for: item, collectionName: name, isShown: !concealment.isConcealed,
-            peerDeviceNames: appState.peerDeviceNames,
-            sourceApp: appState.sourceApps.entry(for: item.sourceAppLook.bundleID)
-        )
-        return Text(line)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-    }
-
-    @ViewBuilder
-    private func similarClipsSection(for item: ClipboardItem, concealment: CardConcealment) -> some View {
-        let candidates = safeSimilarItems()
-        if !concealment.isConcealed, !appState.isHistoryLocked, isSimilarAnchorEligible(item), !candidates.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        Text("Similar Clips")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        saveAsSnippetButton
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Similar Clips")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.isHeader)
-                        saveAsSnippetButton
-                    }
-                }
-                ForEach(candidates, id: \.id) { match in
-                    let matchConcealment = appState.secretReveal.concealment(for: match)
-                    let summary = ClipSummary.make(match, concealment: matchConcealment)
-                    Button {
-                        library.open(match.id)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: match.type.presentation.symbolName)
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(summary.title)
-                                    .font(.callout)
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                if let detail = summary.detail {
-                                    Text(detail)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 12)
-                        .background(
-                            .quaternary.opacity(0.4),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .accessibilityIdentifier(MobileAccessibilityID.similarClipsSection)
-        }
-    }
-
-    private func safeSimilarItems() -> [ClipboardItem] {
-        similarIDs.compactMap { id in
-            guard let candidate = store.item(for: id),
-                  !candidate.analysisPending,
-                  candidate.sensitivityRaw == nil,
-                  !candidate.isNSFW,
-                  !appState.secretReveal.concealment(for: candidate).isConcealed else { return nil }
-            return candidate
-        }
-    }
-
-    @ViewBuilder
-    private var saveAsSnippetButton: some View {
-        if let proposal = familyProposal {
-            Button("Save as Snippet\u{2026}", systemImage: "curlybraces") {
-                library.beginNewSnippet(initialText: proposal)
-            }
-            .font(.footnote)
-        }
-    }
-
-    private func isSimilarAnchorEligible(_ item: ClipboardItem) -> Bool {
-        !item.analysisPending && item.sensitivityRaw == nil && !item.isNSFW
-            && (item.type == .text || item.type == .code)
-    }
-
-    private func loadSimilarClips(for item: ClipboardItem) async {
-        guard !appState.isHistoryLockedNow(),
-              isSimilarAnchorEligible(item),
-              !appState.secretReveal.concealment(for: item).isConcealed,
-              let service = appState.storageService else
-        {
-            similarIDs = []
-            familyProposal = nil
-            return
-        }
-        let matches = await service.lookalikes(of: item.id)
-        guard !Task.isCancelled,
-              !appState.isHistoryLockedNow(),
-              isSimilarAnchorEligible(item),
-              !appState.secretReveal.concealment(for: item).isConcealed else
-        {
-            similarIDs = []
-            familyProposal = nil
-            return
-        }
-        let safeMatches: [ClipboardItem] = matches.compactMap { match in
-            guard let candidate = store.item(for: match.id),
-                  !candidate.analysisPending,
-                  candidate.sensitivityRaw == nil,
-                  !candidate.isNSFW,
-                  !appState.secretReveal.concealment(for: candidate).isConcealed else { return nil }
-            return candidate
-        }
-        similarIDs = Array(safeMatches.prefix(5).map(\.id))
-        let texts = [item.displayPreviewText] + safeMatches.prefix(8).map(\.displayPreviewText)
-        familyProposal = texts.count >= 2 ? TemplateInferrer.propose(from: texts)?.template : nil
     }
 
     @ViewBuilder
@@ -371,6 +257,7 @@ struct ClipDetailView: View {
         if isSheet {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { library.openClipID = nil }
+                    .accessibilityIdentifier(MobileAccessibilityID.clipDetailDone)
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {

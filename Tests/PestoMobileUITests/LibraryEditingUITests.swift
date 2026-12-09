@@ -32,7 +32,7 @@ final class LibraryEditingUITests: MobileUITestCase {
         return (0.2126 * CGFloat(pixel[0]) + 0.7152 * CGFloat(pixel[1]) + 0.0722 * CGFloat(pixel[2])) / 255
     }
 
-    func test_whenTextEditedInTheDetail_thenTheCardShowsItAndUndoIsOffered() {
+    func test_whenTextEditedAndDoneTapped_thenTheEditIsSavedAndUndoIsOffered() {
         let app = launch()
         let target = card(containing: "Packing list", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
@@ -48,16 +48,16 @@ final class LibraryEditingUITests: MobileUITestCase {
         editor.tap()
         editor.typeText(" and sunscreen")
         capture("iphone-text-editing")
-        let save = element(MobileAccessibilityID.saveTextButton, in: app)
-        XCTAssertTrue(save.waitForExistence(timeout: timeout))
-        save.tap()
+        XCTAssertFalse(app.buttons["Save"].exists, "the editor saves by itself; there is no second button to find")
 
-        XCTAssertTrue(editor.waitForNonExistence(timeout: timeout))
-        XCTAssertTrue(element(MobileAccessibilityID.undoButton, in: app).waitForExistence(timeout: timeout))
-        XCTAssertTrue(element(MobileAccessibilityID.editTextButton, in: app).waitForExistence(timeout: timeout))
-        capture("iphone-text-edited")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(card(containing: "sunscreen", in: app).waitForExistence(timeout: timeout))
+
+        XCTAssertTrue(card(containing: "sunscreen", in: app).waitForExistence(timeout: timeout), "Done kept the edit")
+        let undo = element(MobileAccessibilityID.undoButton, in: app)
+        XCTAssertTrue(undo.waitForExistence(timeout: timeout), "Undo is the way back")
+        capture("iphone-text-edited")
+        undo.tap()
+        XCTAssertTrue(card(containing: "sunscreen", in: app).waitForNonExistence(timeout: timeout))
     }
 
     func test_whenDarkIsSetBackToSystem_thenTheControlsAreLightAgain() {

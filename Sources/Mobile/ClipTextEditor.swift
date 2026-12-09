@@ -2,15 +2,15 @@
 import PestoCore
 import SwiftUI
 
-/// The clip's text as an editor, opened by Edit Text in the detail and closed by Save or Cancel, so that outside it a
-/// tap on the text still selects. Save goes through `MobileAppState.editText` (sealed, judged again, undoable).
+/// The clip's text as an editor, opened by Edit Text in the detail, so that outside it a tap on the text still selects.
+/// There is no Save: leaving it (focus moving away, Done, another clip) saves through `MobileAppState.editText`
+/// (sealed, judged again), and the Undo banner takes the change back (ADR 0111).
 struct ClipTextEditor: View {
     let item: ClipboardItem
-    let onClose: () -> Void
+    let onFinish: () -> Void
 
     @Environment(MobileAppState.self) private var appState
     @Binding var draft: String
-    @State private var isSaving = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -28,26 +28,10 @@ struct ClipTextEditor: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            HStack {
-                Button("Cancel", role: .cancel, action: onClose)
-                    .accessibilityIdentifier(MobileAccessibilityID.cancelTextEditButton)
-                Spacer()
-                Button("Save") { save() }
-                    .bold()
-                    .disabled(isSaving || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier(MobileAccessibilityID.saveTextButton)
-            }
         }
         .onAppear { isFocused = true }
-    }
-
-    private func save() {
-        isSaving = true
-        let text = draft
-        Task {
-            let saved = await appState.editText(of: item, to: text)
-            isSaving = false
-            if saved { onClose() }
+        .onChange(of: isFocused) { wasFocused, focused in
+            if wasFocused, !focused { onFinish() }
         }
     }
 }

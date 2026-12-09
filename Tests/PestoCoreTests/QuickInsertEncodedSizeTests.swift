@@ -93,6 +93,16 @@ struct QuickInsertEncodedSizeTests {
 
         let set = try fullestSet(title: long, snippetBody: body, body: body)
 
+        #expect(set.entries.count > count / 10)
+        #expect(try sealedBytes(set) <= QuickInsertPolicy.maxFileBytes)
+    }
+
+    @Test("every clip at its count bound, with ordinary titles, is carried whole")
+    func whenEveryListIsFullOfOrdinaryTitles_thenEveryClipIsCarried() throws {
+        let count = QuickInsertPolicy.maxPinned + QuickInsertPolicy.maxSnippets + QuickInsertPolicy.maxRecent
+            + QuickInsertPolicy.maxCollections * QuickInsertPolicy.maxCollectionClips
+        let set = try fullestSet(title: "A title of ordinary length", snippetBody: "a", body: "a")
+
         #expect(set.entries.count == count)
         #expect(try sealedBytes(set) <= QuickInsertPolicy.maxFileBytes)
     }

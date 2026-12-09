@@ -141,6 +141,7 @@ final class KeyboardViewController: UIInputViewController {
         openedSet = nil
         additions = KeyboardAdditions()
         setKey = nil
+        KeyboardThumbnails.shared.setKey = nil
         noticeTask?.cancel()
         model.captureNotice = nil
         appearance.reset()
@@ -165,7 +166,7 @@ final class KeyboardViewController: UIInputViewController {
             size: model.keyboardSize,
             isRegular: traitCollection.horizontalSizeClass == .regular,
             isLandscape: traitCollection.verticalSizeClass == .compact,
-            isSearching: model.showsExpandedPage
+            isFillingSnippet: model.isFillingSnippet
         )
     }
 
@@ -235,6 +236,7 @@ final class KeyboardViewController: UIInputViewController {
             openedSet = set
             additions = opened?.additions ?? KeyboardAdditions()
             setKey = opened?.key
+            KeyboardThumbnails.shared.setKey = opened?.key
             showSet()
             model.isLoadingClips = false
             applyMenu()

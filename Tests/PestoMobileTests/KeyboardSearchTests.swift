@@ -16,7 +16,6 @@ struct KeyboardSearchTests {
         model.finishSearch()
 
         #expect(!model.isSearching)
-        #expect(!model.showsExpandedPage, "the shelf is the normal height again")
         #expect(model.shelfFilter == "basil")
     }
 

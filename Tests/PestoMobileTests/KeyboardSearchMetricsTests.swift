@@ -39,19 +39,66 @@ struct KeyboardSearchMetricsTests {
         #expect(four >= 28)
     }
 
-    @Test("the compact result tray gives the key rows room")
-    func whenTotalled_thenBounded() {
-        let small = KeyboardSearchMetrics.totalHeight(size: .small, isRegular: false, isLandscape: false)
-        let large = KeyboardSearchMetrics.totalHeight(size: .large, isRegular: false, isLandscape: false)
-        #expect(large > small)
-        #expect(small >= 284)
-        #expect(large <= 350)
-        #expect(KeyboardSearchMetrics.totalHeight(size: .large, isRegular: false, isLandscape: true) <= 300)
-        #expect(
-            KeyboardLayout.totalHeight(size: .medium, isRegular: false, isLandscape: false, isSearching: true)
-                == KeyboardSearchMetrics.totalHeight(size: .medium, isRegular: false, isLandscape: false)
-        )
-        #expect(small <= 330)
+    private static let geometries: [(regular: Bool, landscape: Bool)] = [
+        (false, false), (false, true), (true, false), (true, true)
+    ]
+
+    @Test("the search page keeps the keyboard's own height at every size, upright and sideways, iPhone and iPad")
+    @MainActor
+    func whenSearchOpens_thenTheHeightIsTheConfiguredOne() {
+        for size in KeyboardSize.allCases {
+            for geometry in Self.geometries {
+                let model = KeyboardModel()
+                model.keyboardSize = size
+                let shelf = KeyboardLayout.totalHeight(
+                    size: size, isRegular: geometry.regular, isLandscape: geometry.landscape,
+                    isFillingSnippet: model.isFillingSnippet
+                )
+                model.openSearch()
+                model.typeInSearch("basil")
+                let searching = KeyboardLayout.totalHeight(
+                    size: size, isRegular: geometry.regular, isLandscape: geometry.landscape,
+                    isFillingSnippet: model.isFillingSnippet
+                )
+                #expect(searching == shelf, "\(size) \(geometry)")
+            }
+        }
+    }
+
+    @Test("the field, matches and four key rows fit inside that height, keys never taller than the system's")
+    func whenLaidOut_thenThePageFitsTheKeyboard() {
+        for size in KeyboardSize.allCases {
+            for geometry in Self.geometries {
+                let height = KeyboardLayout.totalHeight(
+                    size: size, isRegular: geometry.regular, isLandscape: geometry.landscape, isFillingSnippet: false
+                )
+                let layout = KeyboardSearchLayout.fitting(
+                    size: size, isRegular: geometry.regular, isLandscape: geometry.landscape
+                )
+                let native: CGFloat = geometry.regular ? 52 : geometry.landscape ? 34 : 42
+                #expect(layout.contentHeight + 2 * KeyboardLayout.rootVerticalPadding <= height, "\(size) \(geometry)")
+                #expect(layout.keyHeight <= native, "\(size) \(geometry)")
+                #expect(layout.keyHeight >= 24, "\(size) \(geometry)")
+            }
+        }
+    }
+
+    @Test("cards show where they fit beside full keys, a strip where it does, else the matches share the field's row")
+    func whenRoomVaries_thenTheMatchesAdapt() {
+        func matches(_ size: KeyboardSize, regular: Bool = false, landscape: Bool = false)
+            -> KeyboardSearchLayout.Matches
+        {
+            KeyboardSearchLayout.fitting(size: size, isRegular: regular, isLandscape: landscape).matches
+        }
+        #expect(matches(.large) == .cards)
+        #expect(matches(.medium) == .strip)
+        #expect(matches(.system) == .inline)
+        #expect(matches(.small) == .inline)
+        for size in KeyboardSize.allCases {
+            #expect(matches(size, landscape: true) != .cards, "no room for cards sideways")
+        }
+        #expect(matches(.system, regular: true) == .strip)
+        #expect(KeyboardSearchLayout.fitting(size: .system, isRegular: false, isLandscape: false).keyHeight == 42)
     }
 
     @Test("CardMetrics uses compact search insets only at or below 74 pt, leaving regular shelf cards untouched")

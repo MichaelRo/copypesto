@@ -49,6 +49,7 @@ public struct KeyboardMenu: Equatable, Sendable {
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
     private let collections: [QuickInsertCollection]
+    private let searchIndex: KeyboardSearchIndex
 
     public init(hasFullAccess: Bool, loadSet: () -> QuickInsertSet?) {
         self.init(hasFullAccess: hasFullAccess, now: .now, loadSet: loadSet)
@@ -65,6 +66,7 @@ public struct KeyboardMenu: Equatable, Sendable {
             appIcons = [:]
             entries = []
             collections = []
+            searchIndex = KeyboardSearchIndex(entries: [])
             return
         }
         let set = loadSet()
@@ -74,6 +76,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         entries = isLocked ? [] : (activeSet?.entries ?? []).filter {
             !$0.expandsOnInsert || TemplateExpander.fillsWithoutSystemContext($0.text)
         }
+        searchIndex = KeyboardSearchIndex(entries: entries)
         collections = isLocked ? [] : (activeSet?.collections ?? [])
         appIcons = isLocked ? [:] : (activeSet?.appIcons ?? [:])
         returnsAfterInsert = activeSet?.returnsAfterInsert ?? true
@@ -137,18 +140,13 @@ public struct KeyboardMenu: Equatable, Sendable {
         let needle = KeyboardQuery.normalizedForSearch(word)
         guard !needle.isEmpty else { return [] }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        var seen = Set<UUID>()
-        let uniqueEntries = entries.filter { seen.insert($0.id).inserted }
-        let leading = uniqueEntries.filter {
-            KeyboardQuery.normalizedForSearch($0.label()).range(of: needle, options: options.union(.anchored)) != nil
+        let rows = searchIndex.rows
+        let leading = rows.filter { $0.label.range(of: needle, options: options.union(.anchored)) != nil }
+        let leadingIDs = Set(leading.map(\.entry.id))
+        let inside = rows.filter { row in
+            !leadingIDs.contains(row.entry.id) && row.body.contains { $0.range(of: needle, options: options) != nil }
         }
-        let leadingIDs = Set(leading.map(\.id))
-        let inside = uniqueEntries.filter { entry in
-            !leadingIDs.contains(entry.id) && [entry.label(), entry.text, entry.recognizedText]
-                .compactMap(\.self)
-                .contains { KeyboardQuery.normalizedForSearch($0).range(of: needle, options: options) != nil }
-        }
-        return leading + inside
+        return (leading + inside).map(\.entry)
     }
 
     private static func belongs(_ entry: QuickInsertEntry, to chip: Chip) -> Bool {

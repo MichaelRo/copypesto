@@ -3,8 +3,8 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// The Clip Inspector (ADR 0071): the clip on the left, its title above it and its text editable when Edit Text would
-/// be; its details on the right, each saved as it is changed and recorded for Undo through `ClipEditor`.
+/// The Clip window (ADRs 0071, 0118): one column on the theme's ground, the clip drawn as its card with its title above
+/// and its properties below, each saved as it is changed and recorded for Undo through `ClipEditor`.
 struct ClipInspectorView: View {
     let model: TextEditModel
     @Environment(AppState.self) private var appState
@@ -14,6 +14,13 @@ struct ClipInspectorView: View {
     @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
+    @AppStorage(Setting.appTheme) private var themeRaw: String
+    @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: AppTheme {
+        AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: colorScheme == .dark)
+    }
 
     init(model: TextEditModel) {
         self.model = model
@@ -34,23 +41,18 @@ struct ClipInspectorView: View {
                 // waits in the model.
                 ClipInspectorCover { model.close() }
             } else {
-                HStack(spacing: 0) {
-                    TextEditView(
-                        model: model, item: item, editor: editor, showsPreview: item.map(showsPreview) ?? false,
-                        showsPersonalDetails: item.map(showsPersonalDetails) ?? false
-                    )
-                    if let item {
-                        Divider()
-                        ClipDetailsPane(
-                            item: item, editor: editor, collections: pinboards.filter { !$0.isSmart },
-                            showsNote: showsPersonalDetails(item)
-                        )
-                        .frame(width: 270)
-                    }
-                }
+                TextEditView(
+                    model: model, item: item, editor: editor, collections: pinboards.filter { !$0.isSmart },
+                    showsPreview: item.map(showsPreview) ?? false,
+                    showsPersonalDetails: item.map(showsPersonalDetails) ?? false
+                )
             }
         }
-        .frame(minWidth: 620, minHeight: 380)
+        .frame(minWidth: 480, minHeight: 400)
+        .background(Color(hex: theme.groundHex(dark: colorScheme == .dark)) ?? .clear)
+        // The window is a solid ground in the theme's colour, so the card takes the solid shelf's card fill.
+        .environment(\.shelfDrawsGlass, false)
+        .environment(\.pestoCardFill, Color(hex: theme.cardHex(dark: colorScheme == .dark)))
     }
 
     /// The window is a way of showing a clip, so it obeys the card's cover (`CardConcealment`, AGENTS.md): a picture

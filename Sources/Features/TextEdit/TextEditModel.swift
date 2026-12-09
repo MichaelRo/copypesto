@@ -3,36 +3,51 @@ import Foundation
 import Observation
 import PestoCore
 
-/// What the Clip window (the Clip Inspector, ADR 0071) holds for one clip: the text it opened with, the draft, and the
-/// last refusal. `isEditable` is false for a clip whose content is not text the person may edit (a picture, a file, a
-/// hidden secret); the window then shows the content as the hover card does and edits only the details.
+/// What a save of the Clip window's text came to, with the clip's content hash after it (the revision the next save
+/// starts from; nil when unknown).
+struct TextEditCommit: Equatable {
+    let result: TextEditSaveResult
+    let revision: String?
+}
+
+/// What the Clip window (ADRs 0071, 0118) holds for one clip: the text as last saved, the revision it was read at, the
+/// draft and the last refusal. There is no Save: leaving the text, ⌘S and closing the window save a real change, and a
+/// draft is written only over the revision it started from. `isEditable` is false for a clip whose content is not text
+/// the person may edit (a picture, a file, a hidden secret); the window then shows the content and edits the details.
 @MainActor
 @Observable
 final class TextEditModel {
     private(set) var clipID: UUID
     private(set) var original: String
+    private(set) var revision: String
     private(set) var isMonospaced: Bool
     private(set) var isEditable: Bool
+    /// Edit Text asks for the text's focus; Show Details (⌘I) opens with nothing focused (ADR 0118).
+    private(set) var focusesText: Bool
     var draft: String
     private(set) var message: String?
     private(set) var isSaving = false
     /// The snippet being made from this clip (ADR 0075); nil while the window edits the plain text.
     private(set) var snippetDraft: SnippetEditorDraft?
-    @ObservationIgnored private let save: (UUID, String) async -> TextEditSaveResult
+    @ObservationIgnored private let save: (UUID, String, String) async -> TextEditCommit
     @ObservationIgnored private let saveSnippet: (UUID, String, String) async -> TextEditSaveResult
     @ObservationIgnored var onClose: (() -> Void)?
+    @ObservationIgnored private var pendingSave: Task<Bool, Never>?
 
     init(
-        clipID: UUID, text: String, isMonospaced: Bool, isEditable: Bool = true,
+        clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
+        focusesText: Bool = false,
         saveSnippet: @escaping (UUID, String, String) async -> TextEditSaveResult = { _, _, _ in
             .refused(TextEditPolicy.failedMessage)
         },
-        save: @escaping (UUID, String) async -> TextEditSaveResult
+        save: @escaping (UUID, String, String) async -> TextEditCommit
     ) {
         self.clipID = clipID
         original = text
+        self.revision = revision
         self.isMonospaced = isMonospaced
         self.isEditable = isEditable
+        self.focusesText = focusesText
         draft = text
         self.saveSnippet = saveSnippet
         self.save = save
@@ -42,39 +57,92 @@ final class TextEditModel {
         draft != original || snippetDraft != nil
     }
 
-    var canSave: Bool {
-        isEditable && !isSaving && TextEditPolicy.canSave(original: original, draft: draft)
-    }
-
-    /// Puts the text back as it was opened.
-    func revert() {
-        draft = original
-        message = nil
-    }
-
     /// Gives the window another clip; only while nothing is typed, so a draft is never thrown away.
-    func load(clipID: UUID, text: String, isMonospaced: Bool, isEditable: Bool = true) {
+    func load(
+        clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
+        focusesText: Bool = false
+    ) {
         guard !hasUnsavedChanges else { return }
         snippetDraft = nil
         self.clipID = clipID
         original = text
+        self.revision = revision
         self.isMonospaced = isMonospaced
         self.isEditable = isEditable
+        self.focusesText = focusesText
         draft = text
         message = nil
     }
 
-    func commit() async {
-        guard canSave else { return }
+    /// Focus leaving the text, ⌘S, or a close: a real change is saved and the window stays; a blank text gets the
+    /// stored one back. True when nothing is left unsaved. A save still running (focus left a moment before ⌘W) is
+    /// waited for first, so a close never returns early and a draft is never sent twice.
+    @discardableResult
+    func saveIfChanged() async -> Bool {
+        while let running = pendingSave {
+            _ = await running.value
+            if pendingSave == running { pendingSave = nil }
+        }
+        guard isEditable else { return !hasUnsavedChanges }
+        switch TextEditPolicy.onLeave(original: original, draft: draft) {
+        case .nothing:
+            return true
+        case .restore:
+            draft = original
+            return true
+        case .save:
+            break
+        }
+        let sent = draft
+        let running = Task { await send(sent) }
+        pendingSave = running
+        let saved = await running.value
+        if pendingSave == running { pendingSave = nil }
+        return saved
+    }
+
+    private func send(_ sent: String) async -> Bool {
         isSaving = true
         message = nil
-        let result = await save(clipID, draft)
+        let commit = await save(clipID, sent, revision)
         isSaving = false
-        if case let .refused(words) = result {
-            message = words
-            return
+        if let refusal = commit.result.refusal {
+            message = refusal
+            return false
         }
-        onClose?()
+        original = sent
+        if let next = commit.revision { revision = next }
+        return draft == sent
+    }
+
+    /// Esc, ⌘W, ⌘Return and the close button: the edit is kept, then the window closes. A refusal keeps it open with
+    /// the reason.
+    func closeKeepingEdits() async {
+        guard snippetDraft == nil else { return }
+        if await saveIfChanged() { onClose?() }
+    }
+
+    /// Esc steps back one level: out of the snippet editor, then (after a refused save) closing without it, then
+    /// closing with the edit kept.
+    func cancel() async {
+        if snippetDraft != nil {
+            endSnippet()
+        } else if message != nil || !hasUnsavedChanges {
+            onClose?()
+        } else {
+            await closeKeepingEdits()
+        }
+    }
+
+    /// The window's Esc: the steps that need no save happen at once, so the key closes the window in the same turn.
+    func escape() {
+        if snippetDraft != nil {
+            endSnippet()
+        } else if message != nil || !hasUnsavedChanges {
+            onClose?()
+        } else {
+            Task { await closeKeepingEdits() }
+        }
     }
 
     /// Turns the window to the snippet editor, seeded with the text as it is typed now, so an unsaved edit is kept.
@@ -97,24 +165,16 @@ final class TextEditModel {
         message = nil
         let result = await saveSnippet(clipID, snippet.title, snippet.text)
         isSaving = false
-        if case let .refused(words) = result {
-            message = words
+        if let refusal = result.refusal {
+            message = refusal
             return
         }
+        snippetDraft = nil
         onClose?()
     }
 
-    /// Closes the window whatever it shows (the cover's Close): a covered window drops its draft, as before.
+    /// Closes the window and drops the draft: the cover's Close and the History Lock.
     func close() {
-        onClose?()
-    }
-
-    /// Esc and Cancel: out of the snippet editor first, then the window.
-    func cancel() {
-        if snippetDraft != nil {
-            endSnippet()
-            return
-        }
         onClose?()
     }
 }

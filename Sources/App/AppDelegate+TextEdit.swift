@@ -30,7 +30,8 @@ extension AppDelegate {
 
     /// The Clip window for any clip (ADR 0071), above the shelf without closing it. Its text is editable only when Edit
     /// Text would be (ADR 0050) and the clip is no secret or its secret is shown on its card (that Show already asked
-    /// for Touch ID): a hidden clip's text is never read here.
+    /// for Touch ID): a hidden clip's text is never read here. Only Edit Text (`secretShown`, which Show Details never
+    /// passes) puts the focus in the text (ADR 0118).
     func requestTextEdit(of item: ClipboardItem, secretShown: Bool) {
         guard !appState.isHistoryLockedNow() else { return }
         let editable = (item.sensitivityRaw == nil || secretShown)
@@ -41,8 +42,10 @@ extension AppDelegate {
         textEditController.open(
             clipID: item.id,
             text: text ?? "",
+            revision: item.contentHash,
             isMonospaced: item.type == .code || item.type == .color,
-            isEditable: text != nil
+            isEditable: text != nil,
+            focusesText: secretShown && text != nil
         )
     }
 

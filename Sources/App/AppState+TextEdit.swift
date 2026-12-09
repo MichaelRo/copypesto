@@ -9,24 +9,41 @@ extension AppState {
     private static let textEditLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "TextEdit")
 
     func saveEditedText(id: UUID, text: String) async -> TextEditSaveResult {
-        guard let service = storageService else { return .refused(TextEditPolicy.failedMessage) }
-        guard await unlockForWindowSave() else { return .refused(TextEditPolicy.lockedMessage) }
+        await saveEditedText(id: id, text: text, revision: nil).result
+    }
+
+    /// The Clip window's save (ADR 0118): written only over `revision` when one is given, and the clip's content hash
+    /// after it comes back as the revision the next save starts from.
+    func saveEditedText(id: UUID, text: String, revision: String?) async -> TextEditCommit {
+        func refused(_ words: String) -> TextEditCommit {
+            TextEditCommit(result: .refused(words), revision: nil)
+        }
+        guard let service = storageService else { return refused(TextEditPolicy.failedMessage) }
+        guard await unlockForWindowSave() else { return refused(TextEditPolicy.lockedMessage) }
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: [id])
         let result: TextEditSaveResult
         do {
-            result = try await TextEditPolicy.result(for: service.updateText(id: id, text: text))
+            if let revision {
+                guard let outcome = try await service.updateText(id: id, text: text, ifStillAt: revision) else {
+                    return TextEditCommit(result: TextEditPolicy.staleResult, revision: nil)
+                }
+                result = TextEditPolicy.result(for: outcome)
+            } else {
+                result = try await TextEditPolicy.result(for: service.updateText(id: id, text: text))
+            }
         } catch let refusal as ClipSizePolicy.TooLarge {
-            return .refused(refusal.message)
+            return refused(refusal.message)
         } catch {
             Self.textEditLogger.error("Editing a clip failed: \(error.localizedDescription, privacy: .public)")
-            return .refused(TextEditPolicy.failedMessage)
+            return refused(TextEditPolicy.failedMessage)
         }
         if result == .saved {
             offerUndo(since: mark)
             Task { await redrawWhenTextArrives(changedFrom: before) }
         }
-        return result
+        let next = try? await service.contentHash(ofClip: id)
+        return TextEditCommit(result: result, revision: next)
     }
 
     /// Saves the Clip window's snippet (ADR 0075): an existing snippet is edited, any other text clip becomes one in

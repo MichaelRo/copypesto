@@ -22,7 +22,7 @@ extension HostedGlobals {
             let editor = controller()
             let id = UUID()
 
-            editor.open(clipID: id, text: "hello", isMonospaced: true)
+            editor.open(clipID: id, text: "hello", revision: "r", isMonospaced: true)
 
             let window = try #require(editor.window)
             #expect(window.title == "Clip")
@@ -41,11 +41,11 @@ extension HostedGlobals {
         @Test("asking for another clip with nothing typed gives the same window the new clip")
         func whenOpenedAgainUntouched_thenTheSameWindowTakesTheNewClip() throws {
             let editor = controller()
-            editor.open(clipID: UUID(), text: "first", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "first", revision: "r", isMonospaced: false)
             let window = try #require(editor.window)
             let second = UUID()
 
-            editor.open(clipID: second, text: "second", isMonospaced: false)
+            editor.open(clipID: second, text: "second", revision: "r", isMonospaced: false)
 
             #expect(editor.window === window)
             #expect(editor.model?.clipID == second)
@@ -57,35 +57,39 @@ extension HostedGlobals {
         func whenOpenedAgainWithADraft_thenTheDraftStays() {
             let editor = controller()
             let first = UUID()
-            editor.open(clipID: first, text: "first", isMonospaced: false)
+            editor.open(clipID: first, text: "first", revision: "r", isMonospaced: false)
             editor.model?.draft = "first, changed"
 
-            editor.open(clipID: UUID(), text: "second", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "second", revision: "r", isMonospaced: false)
 
             #expect(editor.model?.clipID == first)
             #expect(editor.model?.draft == "first, changed")
             editor.close()
         }
 
-        @Test("Cancel closes the window, drops the draft and lets the Dock icon go")
-        func whenCanceled_thenClosedAndForgotten() {
+        @Test(
+            "Esc closes the window, keeps the edit (here refused: no store) and lets the Dock icon go on a second Esc"
+        )
+        func whenEscapedTwiceAfterARefusal_thenClosedAndForgotten() async {
             var closes = 0
             let editor = controller { closes += 1 }
-            editor.open(clipID: UUID(), text: "text", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "text", revision: "r", isMonospaced: false)
             editor.model?.draft = "unsaved"
 
-            editor.model?.cancel()
+            await editor.model?.cancel()
+            #expect(editor.window != nil, "a save this state cannot make keeps the window with its words")
+            await editor.model?.cancel()
 
             #expect(editor.window == nil)
             #expect(editor.model == nil)
             #expect(closes == 1)
         }
 
-        @Test("the window's own close button forgets it as Cancel does")
+        @Test("the window's own close button with nothing typed closes and forgets it")
         func whenClosedByTheWindow_thenForgotten() throws {
             var closes = 0
             let editor = controller { closes += 1 }
-            editor.open(clipID: UUID(), text: "text", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "text", revision: "r", isMonospaced: false)
 
             try #require(editor.window).performClose(nil)
 
@@ -93,25 +97,39 @@ extension HostedGlobals {
             #expect(closes == 1)
         }
 
-        @Test("a refused save keeps the window open with the words")
-        func whenSaveRefused_thenTheWindowStaysWithAMessage() async throws {
+        @Test("the close button with an unsaved edit saves first, so a refused save keeps the window with the words")
+        func whenClosedByTheWindowWithAnEdit_thenItTriesToSaveFirst() async throws {
             let editor = controller()
-            editor.open(clipID: UUID(), text: "text", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "text", revision: "r", isMonospaced: false)
             let model = try #require(editor.model)
             model.draft = "new text"
 
-            await model.commit()
+            try #require(editor.window).performClose(nil)
+            for _ in 0..<50 where model.message == nil {
+                try await Task.sleep(for: .milliseconds(10))
+            }
 
             #expect(editor.window != nil)
             #expect(model.message == TextEditPolicy.failedMessage)
             editor.close()
         }
 
-        @Test("unmodified Esc while the text view is first responder cancels and closes the editor")
+        @Test("Show Details opens with nothing focused; Edit Text focuses the text")
+        func whenOpened_thenOnlyEditTextAsksForFocus() {
+            let editor = controller()
+            editor.open(clipID: UUID(), text: "a", revision: "r", isMonospaced: false)
+            #expect(editor.model?.focusesText == false)
+            editor.close()
+            editor.open(clipID: UUID(), text: "a", revision: "r", isMonospaced: false, focusesText: true)
+            #expect(editor.model?.focusesText == true)
+            editor.close()
+        }
+
+        @Test("unmodified Esc while the text view is first responder closes the editor")
         func whenEscapePressedInTextView_thenCanceledAndClosed() throws {
             var closes = 0
             let editor = controller { closes += 1 }
-            editor.open(clipID: UUID(), text: "hello", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "hello", revision: "r", isMonospaced: false)
             let window = try #require(editor.window)
             window.orderBack(nil)
             window.displayIfNeeded()
@@ -143,7 +161,7 @@ extension HostedGlobals {
         func whenEscapePressedWithMarkedText_thenEditorStaysOpen() throws {
             var closes = 0
             let editor = controller { closes += 1 }
-            editor.open(clipID: UUID(), text: "hello", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "hello", revision: "r", isMonospaced: false)
             let window = try #require(editor.window)
             window.orderBack(nil)
             window.displayIfNeeded()
@@ -201,7 +219,7 @@ extension HostedGlobals {
             }
             AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
 
-            editor.open(clipID: UUID(), text: "original", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "original", revision: "r", isMonospaced: false)
             editor.model?.draft = "unsaved draft"
 
             lockState.lockHistory()
@@ -209,7 +227,7 @@ extension HostedGlobals {
             #expect(editor.model == nil)
             #expect(closes == 1)
 
-            editor.open(clipID: UUID(), text: "second", isMonospaced: false)
+            editor.open(clipID: UUID(), text: "second", revision: "r", isMonospaced: false)
             editor.model?.draft = "second draft"
             lockState.completeUnlock(at: Date(timeIntervalSince1970: 0))
             HistoryLockPolicy.lockWasSwitchedOn(at: Date().addingTimeInterval(1))
@@ -341,47 +359,147 @@ extension HostedGlobals {
     }
 }
 
-@Suite("The Edit Text draft")
+@Suite("The Clip window's text draft (ADR 0118)")
 @MainActor
 struct TextEditModelTests {
-    @Test("Save is ready only for a changed, non-blank text, and a save closes the window")
-    func whenDraftChangesAndSaves_thenItCloses() async {
-        var saved: [String] = []
-        var closed = false
-        let model = TextEditModel(clipID: UUID(), text: "old", isMonospaced: false) { _, text in
-            saved.append(text)
-            return .saved
+    private final class Store {
+        var sent: [String] = []
+        var answer = TextEditSaveResult.saved
+        var nextRevision = "r2"
+    }
+
+    private func model(_ text: String = "old", store: Store, closed: @escaping () -> Void = {}) -> TextEditModel {
+        let model = TextEditModel(clipID: UUID(), text: text, revision: "r1", isMonospaced: false) { _, draft, _ in
+            store.sent.append(draft)
+            return TextEditCommit(result: store.answer, revision: store.nextRevision)
         }
-        model.onClose = { closed = true }
-        #expect(!model.canSave)
-        model.draft = "   "
-        #expect(!model.canSave)
+        model.onClose = closed
+        return model
+    }
+
+    @Test("leaving a changed text saves it, keeps the window, and the next save starts from what was saved")
+    func whenLeavingAChangedText_thenItSavesInPlace() async {
+        let store = Store()
+        var closed = false
+        let model = model(store: store) { closed = true }
         model.draft = "new"
-        #expect(model.canSave)
 
-        await model.commit()
+        await model.saveIfChanged()
 
-        #expect(saved == ["new"])
-        #expect(closed)
+        #expect(store.sent == ["new"])
+        #expect(!closed)
+        #expect(model.original == "new")
+        #expect(model.revision == "r2")
+        #expect(!model.hasUnsavedChanges)
+    }
+
+    @Test("an unchanged text is never sent, and a blank one puts the stored text back without a word")
+    func whenUnchangedOrBlank_thenNothingIsSent() async {
+        let store = Store()
+        let model = model(store: store)
+        await model.saveIfChanged()
+        model.draft = "  \n "
+        await model.saveIfChanged()
+
+        #expect(store.sent.isEmpty)
+        #expect(model.draft == "old")
         #expect(model.message == nil)
     }
 
-    @Test("an unchanged draft is never sent")
-    func whenUnchanged_thenNothingIsSent() async {
-        var calls = 0
-        let model = TextEditModel(clipID: UUID(), text: "same", isMonospaced: false) { _, _ in
-            calls += 1
-            return .saved
+    private final class Gate {
+        var sent: [String] = []
+        var release: CheckedContinuation<Void, Never>?
+    }
+
+    @Test("a close that arrives while the focus-loss save runs waits for it, then closes without sending twice")
+    func whenClosedDuringTheFocusLossSave_thenItWaitsAndCloses() async {
+        let gate = Gate()
+        let model = TextEditModel(clipID: UUID(), text: "old", revision: "r1", isMonospaced: false) { _, draft, _ in
+            gate.sent.append(draft)
+            await withCheckedContinuation { gate.release = $0 }
+            return TextEditCommit(result: .saved, revision: "r2")
         }
-        await model.commit()
-        #expect(calls == 0)
+        var closed = false
+        model.onClose = { closed = true }
+        model.draft = "new"
+
+        let leaving = Task { await model.saveIfChanged() }
+        while gate.release == nil {
+            await Task.yield()
+        }
+        let closing = Task { await model.closeKeepingEdits() }
+        for _ in 0..<5 {
+            await Task.yield()
+        }
+        gate.release?.resume()
+        await leaving.value
+        await closing.value
+
+        #expect(closed)
+        #expect(gate.sent == ["new"])
+        #expect(!model.hasUnsavedChanges)
+    }
+
+    @Test("closing keeps the edit: it saves, then closes")
+    func whenClosedWithAnEdit_thenItSavesAndCloses() async {
+        let store = Store()
+        var closed = false
+        let model = model(store: store) { closed = true }
+        model.draft = "kept"
+
+        await model.closeKeepingEdits()
+
+        #expect(store.sent == ["kept"])
+        #expect(closed)
+    }
+
+    @Test("a refused save keeps the window with the reason, and Esc again closes it and drops the draft")
+    func whenSaveRefusedOnClose_thenSecondEscapeDropsTheDraft() async {
+        let store = Store()
+        store.answer = .refused("Too large")
+        var closed = false
+        let model = model(store: store) { closed = true }
+        model.draft = "huge"
+
+        await model.closeKeepingEdits()
+        #expect(!closed)
+        #expect(model.message == "Too large")
+
+        await model.cancel()
+        #expect(closed)
+        #expect(store.sent == ["huge"], "the second Esc sends nothing")
+    }
+
+    @Test("a clip changed elsewhere since the draft started keeps its change, and the window says so")
+    func whenTheClipChangedMeanwhile_thenTheWindowStaysWithTheWords() async {
+        let store = Store()
+        store.answer = TextEditPolicy.staleResult
+        var closed = false
+        let model = model(store: store) { closed = true }
+        model.draft = "mine"
+
+        await model.closeKeepingEdits()
+
+        #expect(!closed)
+        #expect(model.message == TextEditPolicy.staleResult.refusal)
+    }
+
+    @Test("Esc with nothing typed closes at once")
+    func whenEscapeWithNothingTyped_thenClosed() async {
+        let store = Store()
+        var closed = false
+        let model = model(store: store) { closed = true }
+
+        await model.cancel()
+
+        #expect(closed)
+        #expect(store.sent.isEmpty)
     }
 
     @Test("Make Snippet starts from the text as typed, and Esc goes back to it without closing the window")
-    func whenSnippetBegunAndCancelled_thenTheTypedTextStays() {
+    func whenSnippetBegunAndCancelled_thenTheTypedTextStays() async {
         var closed = false
-        let model = TextEditModel(clipID: UUID(), text: "Hi Anna", isMonospaced: false) { _, _ in .saved }
-        model.onClose = { closed = true }
+        let model = model("Hi Anna", store: Store()) { closed = true }
         model.draft = "Hi Anna, thanks"
 
         model.beginSnippet(title: "Reply")
@@ -389,12 +507,10 @@ struct TextEditModelTests {
         #expect(model.snippetDraft?.text == "Hi Anna, thanks")
         #expect(model.snippetDraft?.title == "Reply")
         #expect(model.snippetDraft?.clipID == model.clipID)
-        model.cancel()
+        await model.cancel()
         #expect(model.snippetDraft == nil)
         #expect(!closed)
         #expect(model.draft == "Hi Anna, thanks")
-        model.cancel()
-        #expect(closed)
     }
 
     @Test("a snippet save sends the clip, the name and the text, and a refusal keeps the editor open with its words")
@@ -409,12 +525,12 @@ struct TextEditModelTests {
         var closed = false
         let id = UUID()
         let model = TextEditModel(
-            clipID: id, text: "Hi Anna", isMonospaced: false,
+            clipID: id, text: "Hi Anna", revision: "r1", isMonospaced: false,
             saveSnippet: { clip, title, text in
                 sent.append(Sent(clip: clip, title: title, text: text))
                 return answer
             },
-            save: { _, _ in .saved }
+            save: { _, _, _ in TextEditCommit(result: .saved, revision: nil) }
         )
         model.onClose = { closed = true }
         model.beginSnippet(title: "")
@@ -438,20 +554,19 @@ struct TextEditModelTests {
 
     @Test("another clip never replaces a snippet being made")
     func whenSnippetOpen_thenLoadKeepsIt() {
-        let model = TextEditModel(clipID: UUID(), text: "first", isMonospaced: false) { _, _ in .saved }
+        let model = model("first", store: Store())
         model.beginSnippet(title: "")
 
-        model.load(clipID: UUID(), text: "second", isMonospaced: false)
+        model.load(clipID: UUID(), text: "second", revision: "x", isMonospaced: false)
 
         #expect(model.original == "first")
         #expect(model.snippetDraft != nil)
     }
 
-    @Test("closing the window (the cover's Close) closes it even while a snippet is being made")
+    @Test("closing the window (the cover's Close, the lock) closes it even while a snippet is being made")
     func whenClosedInSnippetMode_thenTheWindowCloses() {
         var closed = false
-        let model = TextEditModel(clipID: UUID(), text: "words", isMonospaced: false) { _, _ in .saved }
-        model.onClose = { closed = true }
+        let model = model("words", store: Store()) { closed = true }
         model.beginSnippet(title: "")
 
         model.close()

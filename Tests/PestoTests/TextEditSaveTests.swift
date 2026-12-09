@@ -41,6 +41,26 @@ extension HostedGlobals {
             try clips().first { $0.id == id }?.blob?.decryptedText()
         }
 
+        @Test(
+            "a window save goes over the revision it started at, returns the next one, and leaves a newer change alone"
+        )
+        func whenSavedFromTheWindow_thenTheRevisionIsChecked() async throws {
+            let id = try await ingest("as opened")
+            let opened = try #require(clips().first { $0.id == id }).contentHash
+
+            let first = await state.saveEditedText(id: id, text: "typed once", revision: opened)
+            #expect(first.result == .saved)
+            let next = try #require(first.revision)
+            #expect(next != opened)
+
+            let second = await state.saveEditedText(id: id, text: "typed twice", revision: next)
+            #expect(second.result == .saved)
+
+            let stale = await state.saveEditedText(id: id, text: "from an old draft", revision: opened)
+            #expect(stale.result == TextEditPolicy.staleResult)
+            #expect(try text(of: id) == "typed twice")
+        }
+
         @Test("a save replaces the text, offers Undo, and ⌘Z restores the old text")
         func whenSaved_thenUndoOfferedAndUndoRestores() async throws {
             let id = try await ingest("draft one")

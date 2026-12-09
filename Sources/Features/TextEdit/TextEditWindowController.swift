@@ -3,9 +3,9 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// The one Clip window, the Clip Inspector (ADRs 0050, 0071): a titled, key window, since the shelf never becomes key,
-/// opened above the shelf without closing it. Asking again brings it forward; it takes the new clip only while nothing
-/// is typed in it.
+/// The one Clip window (ADRs 0050, 0071, 0118): a titled, key window, since the shelf never becomes key, opened above
+/// the shelf without closing it. Asking again brings it forward; it takes the new clip only while nothing is typed in
+/// it. Its close button, ⌘W and Esc keep an edit: the text is saved first, and a refused save keeps the window open.
 @MainActor
 final class TextEditWindowController {
     private let appState: AppState
@@ -15,7 +15,9 @@ final class TextEditWindowController {
     private(set) var model: TextEditModel?
     private var closeObserver: (any NSObjectProtocol)?
 
-    static let defaultSize = NSSize(width: 860, height: 560)
+    static let defaultSize = NSSize(width: 640, height: 620)
+    static let minimumSize = NSSize(width: 480, height: 400)
+    static let frameName = "PestoClipWindow"
 
     init(
         appState: AppState,
@@ -27,18 +29,27 @@ final class TextEditWindowController {
         self.didClose = didClose
     }
 
-    func open(clipID: UUID, text: String, isMonospaced: Bool, isEditable: Bool = true) {
+    func open(
+        clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
+        focusesText: Bool = false
+    ) {
         if let window, let model {
-            model.load(clipID: clipID, text: text, isMonospaced: isMonospaced, isEditable: isEditable)
+            model.load(
+                clipID: clipID, text: text, revision: revision, isMonospaced: isMonospaced, isEditable: isEditable,
+                focusesText: focusesText
+            )
             present(window)
             return
         }
         let model = TextEditModel(
-            clipID: clipID, text: text, isMonospaced: isMonospaced, isEditable: isEditable,
+            clipID: clipID, text: text, revision: revision, isMonospaced: isMonospaced, isEditable: isEditable,
+            focusesText: focusesText,
             saveSnippet: { [appState] id, title, text in
                 await appState.saveClipAsSnippet(id: id, title: title, text: text)
             },
-            save: { [appState] id, draft in await appState.saveEditedText(id: id, text: draft) }
+            save: { [appState] id, draft, revision in
+                await appState.saveEditedText(id: id, text: draft, revision: revision)
+            }
         )
         model.onClose = { [weak self] in self?.close() }
         let window = makeWindow(model: model)
@@ -71,11 +82,16 @@ final class TextEditWindowController {
     private func makeWindow(model: TextEditModel) -> NSWindow {
         let window = TextEditWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        window.onEscape = { [weak model] in model?.cancel() }
+        window.onEscape = { [weak model] in model?.escape() }
+        window.closeGuard = TextEditCloseGuard(model: model)
+        window.delegate = window.closeGuard
+        // The title field names the clip; "Clip" stays the window's name for the Window menu and VoiceOver.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         // The controller owns this window; the default (true) makes AppKit release it on close as well, and the second
         // release crashes in the next display cycle (NSTouchBarFinder, macOS 27).
         window.isReleasedWhenClosed = false
@@ -84,12 +100,18 @@ final class TextEditWindowController {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         window.title = String(localized: "Clip")
         window.identifier = NSUserInterfaceItemIdentifier(AccessibilityID.textEditWindow)
-        window.contentMinSize = NSSize(width: 620, height: 380)
+        window.contentMinSize = Self.minimumSize
         let root = ClipInspectorRoot(model: model).environment(appState)
         let hosting = SafeHostingView(pesto: root)
         hosting.setAccessibilityLabel(String(localized: "Clip"))
         window.contentView = hosting
         window.setContentSize(Self.defaultSize)
+        // AppKit keeps a frame name in the real preferences, so only a normal launch remembers the size and place.
+        if LaunchMode.current.usesSystemIntegrations {
+            let restored = window.setFrameUsingName(Self.frameName)
+            window.setFrameAutosaveName(Self.frameName)
+            if restored { return window }
+        }
         if let screen = TargetScreen.current() ?? NSScreen.main {
             let frame = screen.visibleFrame
             window.setFrameOrigin(NSPoint(
@@ -102,8 +124,25 @@ final class TextEditWindowController {
     }
 }
 
+/// Routes the close button and ⌘W through the model, so an unsaved edit is saved before the window goes.
+@MainActor
+private final class TextEditCloseGuard: NSObject, NSWindowDelegate {
+    weak var model: TextEditModel?
+
+    init(model: TextEditModel) {
+        self.model = model
+    }
+
+    func windowShouldClose(_: NSWindow) -> Bool {
+        guard let model, model.hasUnsavedChanges, model.snippetDraft == nil else { return true }
+        Task { await model.closeKeepingEdits() }
+        return false
+    }
+}
+
 private final class TextEditWindow: NSWindow {
     var onEscape: (() -> Void)?
+    var closeGuard: TextEditCloseGuard?
 
     override func cancelOperation(_: Any?) {
         guard (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true else { return }

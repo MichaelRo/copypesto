@@ -132,6 +132,7 @@ struct KeyboardSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             MobileAppState.migrateQuickInsertSettingsIfNeeded()
+            MobileAppState.migrateKeyboardSizeIfNeeded()
             appState.reconcileKeyboardSize()
         }
         .task { await refreshStatus() }

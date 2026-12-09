@@ -47,7 +47,7 @@ enum KeyboardLayout {
     )
     -> CGFloat {
         if isFillingSnippet {
-            return KeyboardSearchMetrics.snippetPageHeight(
+            return KeyboardSnippetPageMetrics.height(
                 size: size,
                 isRegular: isRegular,
                 isLandscape: isLandscape

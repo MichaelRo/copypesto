@@ -11,15 +11,15 @@ struct KeyboardMatchPill: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pestoAccent) private var accent
-    @State private var loadedPicture: KeyboardThumbnails.Picture?
+    @State private var loadedImage: UIImage?
 
     var body: some View {
         let dark = colorScheme == .dark
-        let picture = KeyboardThumbnails.shared.cachedPicture(for: entry.id) ?? loadedPicture
+        let image = KeyboardThumbnails.shared.cachedSmallImage(for: entry.id) ?? loadedImage
         HStack(spacing: 6) {
             if entry.kind == .image {
                 Group {
-                    if let image = picture?.image {
+                    if let image {
                         Image(uiImage: image).resizable().scaledToFill()
                     } else {
                         Image(systemName: "photo").foregroundStyle(.secondary)
@@ -49,8 +49,8 @@ struct KeyboardMatchPill: View {
         .contentShape(Capsule())
         .task(id: entry.id) {
             guard entry.kind == .image, let data = entry.thumbnail,
-                  KeyboardThumbnails.shared.cachedPicture(for: entry.id) == nil else { return }
-            loadedPicture = await KeyboardThumbnails.shared.loadPicture(for: entry.id, data: data)
+                  KeyboardThumbnails.shared.cachedSmallImage(for: entry.id) == nil else { return }
+            loadedImage = await KeyboardThumbnails.shared.loadSmallImage(for: entry.id, data: data)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))

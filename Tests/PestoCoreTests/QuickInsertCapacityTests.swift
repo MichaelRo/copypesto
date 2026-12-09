@@ -188,7 +188,7 @@ struct QuickInsertCapacityTests {
         for _ in 0..<QuickInsertPolicy.maxSnippets {
             clips.text("{{input:Name}}" + body, pinned: true, title: title)
         }
-        let collections = try (0..<QuickInsertPolicy.maxCollections).map { order in
+        let collections = (0..<QuickInsertPolicy.maxCollections).map { order in
             let board = Pinboard(name: title, symbolName: title, colorHex: "#2F8B4C", sortOrder: order)
             clips.context.insert(board)
             let members = (0..<QuickInsertPolicy.maxCollectionClips).map { _ in clips.text(body, title: title) }
@@ -221,7 +221,7 @@ struct QuickInsertCapacityTests {
         for index in 0..<QuickInsertPolicy.maxRecent {
             clips.text("recent \(index)")
         }
-        let collections = try (0..<QuickInsertPolicy.maxCollections).map { order in
+        let collections = (0..<QuickInsertPolicy.maxCollections).map { order in
             let board = Pinboard(name: "Board \(order)", symbolName: "folder", colorHex: "#2F8B4C", sortOrder: order)
             clips.context.insert(board)
             let members = (0..<QuickInsertPolicy.maxCollectionClips).map { clips.text("member \(order) \($0)") }

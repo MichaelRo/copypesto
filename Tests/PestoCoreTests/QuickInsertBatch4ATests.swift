@@ -123,14 +123,7 @@ struct QuickInsertBatch4ATests {
             options: .init(keyboardSize: .large, accent: .brand),
             reader: .init(
                 text: { _ in nil },
-                thumbnail: { item in
-                    blobs[item.id].flatMap {
-                        ImageDownsampler.thumbnailJPEG(
-                            from: $0, maxPixel: QuickInsertPolicy.thumbnailMaxPixel,
-                            maxBytes: QuickInsertPolicy.maxThumbnailBytes
-                        )
-                    }
-                },
+                thumbnailRevision: { blobs[$0.id] == nil ? nil : "1-\($0.id.uuidString.prefix(8).lowercased())" },
                 recognizedText: { _ in nil },
                 source: { _ in ("Photos", false) },
                 isAnimated: { $0.id == gifItem.id }
@@ -141,8 +134,8 @@ struct QuickInsertBatch4ATests {
         #expect(set.entries.count == 2)
         let gifEntry = try #require(set.entries.first { $0.id == gifItem.id })
         #expect(gifEntry.isAnimated == true)
-        #expect((gifEntry.thumbnail?.count ?? 0) > 0)
-        #expect((gifEntry.thumbnail?.count ?? Int.max) <= QuickInsertPolicy.maxThumbnailBytes)
+        #expect(gifEntry.thumbnailRevision != nil)
+        #expect(gifEntry.thumbnail == nil)
         #expect(gifEntry.hasRecognizedText == false)
         #expect(gifEntry.source == "Photos")
         #expect(gifEntry.sourceIsThisDevice == false)
@@ -177,16 +170,12 @@ struct QuickInsertBatch4ATests {
             safeImage.id: "Wi-Fi Guest Pass",
             secretImage.id: "Token: \(secret)"
         ]
-        let thumb = try #require(ImageDownsampler.thumbnailJPEG(
-            from: png, maxPixel: QuickInsertPolicy.thumbnailMaxPixel, maxBytes: QuickInsertPolicy.maxThumbnailBytes
-        ))
-
         let set = try QuickInsertSelection.set(
             in: context,
             now: Date(timeIntervalSince1970: 1_800_000_300),
             reader: .init(
                 text: { _ in nil },
-                thumbnail: { _ in thumb },
+                thumbnailRevision: { _ in "1-test" },
                 recognizedText: { ocrMap[$0.id] },
                 source: { _ in ("iPhone", true) }
             )

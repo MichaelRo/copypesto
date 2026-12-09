@@ -37,8 +37,13 @@ struct KeyboardClipKey: View {
             } else {
                 loadedGIF = nil
             }
-            guard let data = entry.thumbnail else { return }
+            guard entry.kind == .image, entry.thumbnailRevision != nil || entry.thumbnail != nil else { return }
             if KeyboardThumbnails.shared.cachedPicture(for: entry.id) != nil { return }
+            let thumbnailEntry = entry
+            let data = await Task.detached(priority: .userInitiated) {
+                QuickInsertThumbStore.current?.thumbnail(for: thumbnailEntry, keys: .shared())
+            }.value
+            guard let data else { return }
             loadedPicture = await KeyboardThumbnails.shared.loadPicture(for: entry.id, data: data)
         }
         .overlay {

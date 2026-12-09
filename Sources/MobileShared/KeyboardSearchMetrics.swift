@@ -32,9 +32,17 @@ enum KeyboardSearchMetrics {
     }
 
     static func keyHeight(rowCount: Int, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        keyHeight(
+            rowCount: rowCount,
+            area: letterAreaHeight(isRegular: isRegular, isLandscape: isLandscape),
+            rowGap: rowGap(isRegular: isRegular, isLandscape: isLandscape)
+        )
+    }
+
+    /// A script with four rows (Thai) or the numbers fit the same area as three rows of letters.
+    static func keyHeight(rowCount: Int, area: CGFloat, rowGap: CGFloat) -> CGFloat {
         let rows = CGFloat(max(rowCount, 1))
-        let gaps = rowGap(isRegular: isRegular, isLandscape: isLandscape) * (rows - 1)
-        return ((letterAreaHeight(isRegular: isRegular, isLandscape: isLandscape) - gaps) / rows).rounded(.down)
+        return ((area - rowGap * (rows - 1)) / rows).rounded(.down)
     }
 
     static func bottomKeyHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
@@ -58,7 +66,7 @@ enum KeyboardSearchMetrics {
         isRegular ? 9 : isLandscape ? 4 : 4
     }
 
-    static func totalHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+    static func snippetPageHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
         let spacing = sectionSpacing(isRegular: isRegular, isLandscape: isLandscape)
         let edges = 2 * (verticalPadding(isRegular: isRegular, isLandscape: isLandscape)
             + KeyboardLayout.rootVerticalPadding)

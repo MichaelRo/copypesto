@@ -24,19 +24,20 @@ struct KeyboardRenderingTests {
         #expect(KeyboardLayout.rows(size: .system, isRegular: false, isLandscape: true) == 1)
         #expect(KeyboardLayout.rows(size: .system, isRegular: true, isLandscape: false) == 1)
         #expect(
-            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isSearching: false)
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isFillingSnippet: false)
                 == KeyboardLayout.nativeHeight(isRegular: false, isLandscape: false)
         )
         #expect(
-            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: true, isSearching: false)
+            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: true, isFillingSnippet: false)
                 == KeyboardLayout.nativeHeight(isRegular: false, isLandscape: true)
         )
         #expect(
-            KeyboardLayout.totalHeight(size: .system, isRegular: true, isLandscape: false, isSearching: false)
+            KeyboardLayout.totalHeight(size: .system, isRegular: true, isLandscape: false, isFillingSnippet: false)
                 == KeyboardLayout.nativeHeight(isRegular: true, isLandscape: false)
         )
         #expect(
-            KeyboardLayout.totalHeight(size: .system, isRegular: false, isLandscape: false, isSearching: false) == 260
+            KeyboardLayout
+                .totalHeight(size: .system, isRegular: false, isLandscape: false, isFillingSnippet: false) == 260
         )
     }
 
@@ -45,7 +46,7 @@ struct KeyboardRenderingTests {
         for size in KeyboardSize.allCases {
             for (isRegular, isLandscape) in [(false, false), (false, true), (true, false), (true, true)] {
                 let total = KeyboardLayout.totalHeight(
-                    size: size, isRegular: isRegular, isLandscape: isLandscape, isSearching: false
+                    size: size, isRegular: isRegular, isLandscape: isLandscape, isFillingSnippet: false
                 )
                 let needed = 96 + KeyboardLayout.shelfHeight(size: size, isRegular: isRegular, isLandscape: isLandscape)
                 #expect(total >= needed)
@@ -131,13 +132,17 @@ struct KeyboardRenderingTests {
             width: width,
             height: search == nil
                 ? (regular ? 300 : 280)
-                : KeyboardSearchMetrics.totalHeight(size: model.keyboardSize, isRegular: regular, isLandscape: false)
+                : KeyboardLayout.totalHeight(
+                    size: model.keyboardSize, isRegular: regular, isLandscape: false, isFillingSnippet: false
+                )
         )
         let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: keys, controller: nil))
         host.view.backgroundColor = .systemGroupedBackground
         // An input view sits below the text field, outside the status bar and home indicator insets of a window.
         host.safeAreaRegions = []
         host.traitOverrides.horizontalSizeClass = regular ? .regular : .compact
+        // An upright keyboard is wider than tall, which would otherwise read as sideways.
+        host.traitOverrides.verticalSizeClass = .regular
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -194,11 +199,33 @@ struct KeyboardRenderingTests {
         for (name, search) in [("search-empty", ""), ("search-basil", "basil")] {
             for dark in [false, true] {
                 let image = try await render(menu, width: 402, regular: false, dark: dark, search: search)
-                let data = try RenderedImage.pixels(image)
+                _ = try RenderedImage.pixels(image)
                 RenderedImage.saveForReview(
                     image,
                     to: Self.output.appendingPathComponent("\(name)-iphone-\(dark ? "dark" : "light").png")
                 )
+            }
+        }
+    }
+
+    @Test("at every keyboard size the search page draws at that size's height, with cards, a strip or one row")
+    func whenSearchingAtEachSize_thenThePageDrawsAtTheShelfHeight() async throws {
+        let menu = Self.menus[3].1
+        for size in KeyboardSize.allCases {
+            for (device, width, regular) in [("iphone", CGFloat(402), false), ("ipad", CGFloat(820), true)] {
+                for dark in [false, true] {
+                    let image = try await render(
+                        menu, width: width, regular: regular, dark: dark, search: "a",
+                        configure: { $0.keyboardSize = size }
+                    )
+                    _ = try RenderedImage.pixels(image)
+                    RenderedImage.saveForReview(
+                        image,
+                        to: Self.output.appendingPathComponent(
+                            "search-\(size.rawValue)-\(device)-\(dark ? "dark" : "light").png"
+                        )
+                    )
+                }
             }
         }
     }
@@ -278,20 +305,16 @@ struct KeyboardRenderingTests {
         let model = KeyboardModel()
         #expect(model.keyboardSize == .medium)
         let smallHeight = KeyboardLayout.totalHeight(
-            size: .small, isRegular: false, isLandscape: false, isSearching: false
+            size: .small, isRegular: false, isLandscape: false, isFillingSnippet: false
         )
         let mediumHeight = KeyboardLayout.totalHeight(
-            size: model.keyboardSize, isRegular: false, isLandscape: false, isSearching: false
+            size: model.keyboardSize, isRegular: false, isLandscape: false, isFillingSnippet: false
         )
         let largeHeight = KeyboardLayout.totalHeight(
-            size: model.keyboardSize.next, isRegular: false, isLandscape: false, isSearching: false
-        )
-        let searchHeight = KeyboardLayout.totalHeight(
-            size: .small, isRegular: false, isLandscape: false, isSearching: true
+            size: model.keyboardSize.next, isRegular: false, isLandscape: false, isFillingSnippet: false
         )
         #expect(smallHeight < mediumHeight)
         #expect(mediumHeight < largeHeight)
-        #expect(searchHeight >= 284)
     }
 
     private func sampleThumbnail() throws -> Data {

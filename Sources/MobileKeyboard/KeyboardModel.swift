@@ -12,10 +12,6 @@ final class KeyboardModel {
     var isLoadingClips = false
     var isFillingSnippet = false
     var keyboardSize: KeyboardSize = .medium
-    var showsExpandedPage: Bool {
-        isSearching || isFillingSnippet
-    }
-
     var appearanceIsDark: Bool?
 
     var showsGlobeKey = true

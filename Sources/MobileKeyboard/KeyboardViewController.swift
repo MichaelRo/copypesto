@@ -165,7 +165,7 @@ final class KeyboardViewController: UIInputViewController {
             size: model.keyboardSize,
             isRegular: traitCollection.horizontalSizeClass == .regular,
             isLandscape: traitCollection.verticalSizeClass == .compact,
-            isSearching: model.showsExpandedPage
+            isFillingSnippet: model.isFillingSnippet
         )
     }
 

@@ -21,7 +21,7 @@ and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
   Fold-specific checks (the hinge, a half-open posture) wait for a device.
 - **A change of layout** (an iPad window resized across the compact boundary, a fold or an unfold) tears down one
   layout and builds the other, so what the person is doing lives in `LibraryModel` above both: the scope, the search,
-  the open clip, the unsaved Edit Text draft (in memory for the same clip and content revision), and the first
+  the open clip, the unsaved text draft (in memory for the same clip and content revision), and the first
   visible card, which the grid scrolls back to (`scrollPosition`). `LayoutSwapUITests` flips a forced size class on the
   iPad simulator, because XCUITest cannot
   resize a window.
@@ -98,12 +98,18 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 - **Drag**: a card that nothing covers drags out as text, a URL or its picture, with its id visible to Pesto alone
   (`ClipDrag`, an exported type with `.ownProcess` visibility). A drop on a sidebar collection files the clip there; a
   drop of a card back on the grid is ignored; text, links and pictures from other apps dropped on the grid are kept.
-- **Detail**: a sheet with medium and large detents on a compact width, the inspector on a regular one: the content at
-  full size, title, note and tags edited in place (`ClipDetailFields`, saved through `ClipEditor` when a field is
-  submitted or loses focus and only when it changed), Add to Collection, one line of facts with the size, and Copy,
-  Share and More (Pin, Delete) in the toolbar. A text, code, link or color clip has Edit Text above its content, one press from the editor: an
-  editor with no Save or Cancel: leaving it (focus moving away, Done, a swipe down, another clip) saves through Core's
-  `updateText` (ADR 0048, ADR 0111), with the Undo banner in the sheet; a hidden clip only after Show.
+- **Detail** (ADR 0116): a sheet with medium and large detents on a compact width, the inspector on a regular one,
+  on the theme's ground, Copy, Share and More (Pin, Delete) in the toolbar. From the top: the title (`.title2` bold,
+  placeholder "Title"), the clip as its Pesto card (the grid's fill, corners, hairline and shadow) with its facts once
+  at the foot (`ClipDetailFoot`: the app's icon and name, when, how long), a row of chips (the collection, the tags as
+  `#tag`, a dashed "+ Tag"), the note in a labeled box, then Similar Clips (`ClipDetailLayout`). Everything is edited
+  where it is shown, with no mode: a text, code, link or color clip is typed into on the card (`ClipTextEditor`), its
+  ring turning the accent while it has focus; leaving it (another field, Done, a swipe down, another clip) saves through
+  Core's `updateText` (ADR 0048, ADR 0111), with the Undo banner in the sheet. Opening a clip never raises the
+  keyboard; Edit Text… in the card's menu opens it with the cursor in the card. A text over 20,000 characters shows its
+  beginning and opens the editor on Edit Text. A hidden clip is typed into only after Show; a picture or a file is
+  only shown. Title, note and tags save through `ClipEditor` when a field is submitted or loses focus, and only when
+  they changed.
 - **Selection mode** follows Mail and Files: the top bar holds Select All (Deselect All once everything listed is
   selected) on the left, the count ("2 clips selected") as the title and Done on the right. The bottom bar holds action
   icons only (Copy All, Move to Collection, Color, Mark as Sensitive, Pin, Delete), evenly spaced, each a labeled
@@ -130,7 +136,7 @@ at most with the Mac's choices and defaults, swept at launch and, at most hourly
 
 ## Motion
 Only `Motion.animation` with the four named curves: cards entering and leaving the grid (one clip added or removed;
-`ListChangeMotion`), the chip and the Copied ring, the toast, the detail's edit switch, and the lock screen fading in
+`ListChangeMotion`), the chip and the Copied ring, the toast, the detail card's ring, and the lock screen fading in
 (the library leaves at once, so no card stays drawn while it fades). Nothing under Reduce Motion, nothing before a tap.
 
 ## Theme

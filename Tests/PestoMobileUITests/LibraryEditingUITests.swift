@@ -38,26 +38,50 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
         openDetail(of: target, in: app)
 
-        let edit = element(MobileAccessibilityID.editTextButton, in: app)
-        XCTAssertTrue(edit.waitForExistence(timeout: timeout), "a text clip offers Edit Text")
-        XCTAssertTrue(edit.isHittable, "Edit Text is within reach at the top of the detail")
-        capture("iphone-detail-edit-text")
-        edit.tap()
         let editor = element(MobileAccessibilityID.textEditor, in: app)
-        XCTAssertTrue(editor.waitForExistence(timeout: timeout))
+        XCTAssertTrue(editor.waitForExistence(timeout: timeout), "a text clip is typed into where it is shown")
+        XCTAssertFalse(element(MobileAccessibilityID.editTextButton, in: app).exists, "no Edit Text mode to enter")
+        let title = element(MobileAccessibilityID.clipTitleField, in: app)
+        XCTAssertTrue(title.exists)
+        XCTAssertLessThan(title.frame.midY, editor.frame.minY, "the title names the clip above its text")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "opening a clip raises no keyboard")
+        capture("iphone-detail-edit-text")
         editor.tap()
         editor.typeText(" and sunscreen")
         capture("iphone-text-editing")
         XCTAssertFalse(app.buttons["Save"].exists, "the editor saves by itself; there is no second button to find")
 
+        title.tap()
+        XCTAssertTrue(editor.exists, "moving to the title keeps the text editable in place")
+        XCTAssertTrue((editor.value as? String ?? "").contains("sunscreen"), "the typed text stays on the card")
+        XCTAssertFalse(element(MobileAccessibilityID.editTextButton, in: app).exists)
+
         app.buttons["Done"].firstMatch.tap()
 
-        XCTAssertTrue(card(containing: "sunscreen", in: app).waitForExistence(timeout: timeout), "Done kept the edit")
+        XCTAssertTrue(card(containing: "sunscreen", in: app).waitForExistence(timeout: timeout), "the edit was kept")
         let undo = element(MobileAccessibilityID.undoButton, in: app)
         XCTAssertTrue(undo.waitForExistence(timeout: timeout), "Undo is the way back")
         capture("iphone-text-edited")
         undo.tap()
         XCTAssertTrue(card(containing: "sunscreen", in: app).waitForNonExistence(timeout: timeout))
+    }
+
+    func test_whenATagIsAddedInTheDetail_thenItShowsAsAChip() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        openDetail(of: target, in: app)
+
+        let add = element(MobileAccessibilityID.addTagButton, in: app)
+        XCTAssertTrue(add.waitForExistence(timeout: timeout))
+        add.tap()
+        let field = element(MobileAccessibilityID.newTagField, in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: timeout))
+        field.typeText("#genoa\n")
+
+        XCTAssertTrue(app.buttons["Tag genoa"].firstMatch.waitForExistence(timeout: timeout), "the tag is a chip")
+        XCTAssertTrue(add.waitForExistence(timeout: timeout), "+ Tag is offered again")
+        capture("iphone-detail-tag-added")
     }
 
     func test_whenDarkIsSetBackToSystem_thenTheControlsAreLightAgain() {

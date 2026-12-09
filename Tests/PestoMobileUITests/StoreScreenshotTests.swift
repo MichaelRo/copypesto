@@ -132,7 +132,7 @@ final class StoreScreenshotTests: XCTestCase {
         let (field, searchKey) = captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures")
 
         openDetail(of: card(containing: "Packing list", in: app), in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.editTextButton, in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(element(MobileAccessibilityID.textEditor, in: app).waitForExistence(timeout: timeout))
         sleep(1)
         store("ios-store-iphone-03-detail-edit-text")
         app.buttons["Done"].firstMatch.tap()

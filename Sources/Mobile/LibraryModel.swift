@@ -23,6 +23,7 @@ final class LibraryModel {
     /// The text editor open in the detail, kept here so a change of layout (the phone's sheet, the pad's inspector)
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
     var textEdit: TextEditSession?
+    var textFocusRequest: UUID?
     /// Saves a finished draft (`MobileAppState.connectTextEdits`): leaving the editor keeps what was typed (ADR 0111).
     @ObservationIgnored var saveTextEdit: ((TextEditSession) -> Void)?
     /// The first card showing in the grid, restored when the grid is drawn again by the other layout.
@@ -112,12 +113,31 @@ final class LibraryModel {
         openClipID = id
     }
 
+    /// The card menu's Edit Text…: the detail opens with the cursor in its card (ADR 0116), which takes the request
+    /// once its text is loaded.
+    func openForTyping(_ id: UUID) {
+        open(id)
+        textFocusRequest = id
+    }
+
     func preview(_ id: UUID) {
         previewClipID = id
     }
 
     func beginTextEdit(of id: UUID, text: String, revision: String) {
         textEdit = TextEditSession(clipID: id, revision: revision, original: text, draft: text)
+    }
+
+    /// Text typed into the detail's card (ADR 0116). A draft starts only once the text differs, over the revision it
+    /// was shown at, and keeps that start while it runs; typing into another clip saves the open draft first.
+    func type(_ text: String, in id: UUID, original: String, revision: String) {
+        if let edit = textEdit, edit.clipID != id { finishTextEdit() }
+        if textEdit == nil {
+            guard text != original else { return }
+            textEdit = TextEditSession(clipID: id, revision: revision, original: original, draft: text)
+        } else {
+            textEdit?.draft = text
+        }
     }
 
     /// Leaving the editor (Done, a swipe down, another clip, focus moving away) saves a changed draft; Undo takes it
@@ -254,6 +274,7 @@ final class LibraryModel {
         isSearching = false
         filter.endSearch()
         textEdit = nil
+        textFocusRequest = nil
         openClipID = nil
         previewClipID = nil
         textEdit = nil

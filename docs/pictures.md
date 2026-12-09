@@ -92,7 +92,7 @@ The iPhone website and App Store pictures open with the trip cards first (`PESTO
 | `ios-store-iphone-01-library-web-light.png`, `ios-store-iphone-01-library-dark.png` | The library with cards, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-02-search-in-pictures.png` | A search that finds words inside a picture | App Store, iPhone |
 | `ios-store-iphone-02-search-in-pictures-web-light.png`, `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-03-detail-edit-text.png` | A clip's detail with Edit Text | App Store, iPhone |
+| `ios-store-iphone-03-detail-edit-text.png` | A clip's detail, its text typed into in place | App Store, iPhone |
 | `ios-store-iphone-04-welcome-sync.png` | The welcome's sync step | App Store, iPhone |
 | `ios-store-iphone-05-filter-chips.png` | The library narrowed by an active filter chip | App Store, iPhone |
 | `ios-store-iphone-06-copy-as.png` | The Copy As transform menu on a clip | App Store, iPhone |

@@ -128,6 +128,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0117](0117-ios-clip-detail-edits-in-place.md) | The iPhone and iPad detail names the clip above its card and edits everything in place |
 | [0118](0118-the-mac-clip-window-edits-in-place.md) | The Mac Clip window is one column that edits in place, and the clip’s properties live on it |
 | [0119](0119-the-snippet-editor-is-the-clip-layout-and-saves-in-place.md) | Proposed: a snippet is edited in the clip's own layout (title, card, questions, chips, note) and saves in place; Make Snippet is a state of the card |
+| [0119](0119-the-snippet-editor-is-the-clip-layout-and-saves-in-place.md) | Proposed: a snippet is edited in the clip's own layout (title, card, questions, chips, note) and saves in place; a clip becomes a snippet by Make Question on a selection |
 
 ## Template
 

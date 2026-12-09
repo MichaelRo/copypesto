@@ -11,11 +11,14 @@ and a note, with edits saved in place and no Save bar. The snippet editor stayed
 Settings-style form that replaces the whole Clip window during Make Snippet… and closes the window after a save. On
 the iPhone it is a sheet with Cancel and Save. Both carry a Name field that repeats the clip's title and a "Pastes as"
 preview of text the card already shows. An expert review recommended the clip layout for snippets too, and the owner
-agreed.
+agreed. A panel of three reviews (native craft, keyboard speed, subtraction) then settled the preview, what happens
+when the last placeholder goes, how a clip becomes a snippet and the Settings entry point (board, "Council").
 
 ## Decision
 - **One layout.** A snippet opens like any clip: the title (the snippet's name, saved as a title is), the card, the
-  chips, the note. The editor's own Name field and the "Pastes as" (iOS "Copies as") preview and caption go.
+  chips, the note. The editor's own Name field and the "Pastes as" (iOS "Copies as") preview and caption go, with
+  nothing on demand in their place. The card covers what the preview showed: optional sections draw dimmed and
+  `{{cursor}}` shows as a caret mark.
 - **The card is the snippet's text.** Its tokens are highlighted as they are typed (`SnippetBodyEditor` on the Mac, a
   `UITextView` with the same highlighting on iOS, so iOS 18 shows it too). The card's foot gets **Insert ▾**
   (Question…, and Fill from Mac… or Automatic Fill…) where Make Snippet… sits for a plain clip.
@@ -26,18 +29,23 @@ agreed.
 - **An existing snippet saves in place** at the moments a clip does (ADR 0118: focus leaving, the window losing key,
   ⌘S, the window closing, quitting; ADR 0111/0117 on iOS). Before it is written, `{name}` becomes a question
   (`FillInParser.convertingAllVariables`). The write is `updateText(id:text:ifStillAt:)`: one Undo, never over a
-  change that arrived meanwhile. A text left with no placeholder is refused with "Add a placeholder, such as {{date}},
-  to make a snippet." (the last-placeholder guard added after ADR 0118). The window or detail stays open with the draft, so
-  the person can add one or press Esc again to drop it. A save never closes the window.
+  change that arrived meanwhile. A save never closes the window.
+- **Removing the last placeholder is an edit, not an error.** The text saves; with no placeholder left the clip is a
+  plain pinned clip (it keeps its shortcut and leaves Snippets), and a quiet line under the card (iOS: the Undo
+  banner) says "No longer a snippet" with Undo. There is no stored snippet flag: being a snippet stays derived from
+  the text (`isTemplate`). A refusal on a save the person did not ask for would punish deleting `{{date}}` to retype
+  it.
 - **`updateSnippet` goes.** Every edit of an existing snippet runs through the revised text write, which checks the
   revision. A snippet keeps its kind: a template whose text reads as a link or a color stays text (`updateText` keeps
   a pinned template text or code).
-- **Make Snippet… is a state of the same card**, not another view. The text stays where it is, and
-  highlighting and Insert ▾ appear. The questions section appears once there is something to ask. The foot shows
-  **Cancel** (Esc) and **Make Snippet** (⌘Return). Entering the state saves nothing. Make Snippet commits through
-  `convertToSnippet(id:title:text:ifStillAt:)` with the window's title, as one Undo that also takes back what was typed
-  just before. The window or detail stays open on the new snippet. Cancel goes back to the plain text as it was
-  typed.
+- **A clip becomes a snippet by Make Question, with no mode.** Selecting the part that changes and choosing Make
+  Question (the text's context menu, the iOS edit menu, Insert ▾, and a shortcut checked against `SystemShortcuts`)
+  turns it into a question, named by Apple's on-device model when it is available (`SnippetNaming`) and otherwise by the
+  selected words with the name selected to retype. On a plain clip, the foot's **Make Snippet…** does the same at the
+  caret. Either way the clip is pinned and becomes a snippet through `convertToSnippet(id:title:text:ifStillAt:)` with
+  the window's title, as one Undo that also takes back what was typed just before. There is no Cancel or ⌘Return:
+  ⌘Z and the Undo banner back it out. A snippet suggested from look-alike clips opens with its fill-ins already in
+  (`TemplateInferrer`, as today). Pesto does not underline candidate dates, numbers or names.
 - **A save that turns the text into a secret** takes it out of the window, as Treat as Secret does (ADR 0118). Make
   Snippet refuses a secret as before.
 - **Too large refuses in place.** A text over 512 KB (`ClipSizePolicy.TooLarge`) keeps the draft and shows the reason,
@@ -46,17 +54,22 @@ agreed.
   same pieces in the same order: a title field drawn like the window's title, the card with Insert ▾ and the questions
   section. The starters and "Also paste it with ⌃n" follow. Those two are offered only here. Its Save becomes **Add
   Snippet**.
-- **Settings → Snippets → Edit…** opens the snippet's Clip window instead of the inline editor. On iOS the Edit
-  Snippet… button and menu item go, because the card is the editor.
+- **Settings → Snippets → Edit…** opens the snippet's Clip window in front of Settings, which stays open. Its row
+  follows the snippet as it changes, Settings never takes key while the Clip window is editing, and closing the Clip
+  window puts focus back on the row. On iOS the Edit Snippet… button and menu item go, because the card is the
+  editor.
 
 ## Consequences
 - One way to edit a snippet's text on each platform, and it is the way a clip is edited. Nothing new to learn.
+- Option A, the Make Snippet state with Cancel and Make Snippet in a row under the card, was drawn and set aside: it
+  kept a mode and its own Undo rule for a step Undo already covers. A "Try It" that runs the fill sheet was set aside
+  too; it can come back if people ask for it.
 - Esc no longer cancels a snippet edit. The shelf's Undo (Mac) and the Undo banner (iOS) take a save back.
 - `SnippetEditorView` and `MobileSnippetEditorView` shrink to New Snippet. `SnippetEditorDraft.clipID` and the
   `.edit`/`.convert` editor targets go.
 - Tests: `SnippetStorageTests` and `SnippetConversionTests` (revision, kind kept, one Undo), `TextEditModelTests`
-  (modes, leave rules, refusals, Make Snippet keeps the window), `ClipInspectorSnapshotTests` (snippet, Make Snippet,
-  refused, light and dark), `ClipWindowUITests`, `ClipDetailEditingTests`, `MobileTextEditTests`,
+  (leave rules, refusals, Make Question keeps the window, no longer a snippet), `ClipInspectorSnapshotTests` (snippet,
+  Make Question, no longer a snippet, light and dark), `ClipWindowUITests`, `ClipDetailEditingTests`, `MobileTextEditTests`,
   `LibraryEditingUITests`. iOS 18 highlighting gets a simulator check by hand.
 
 ## Docs affected

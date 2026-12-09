@@ -137,4 +137,59 @@ struct SnippetConversionTests {
         }
         #expect(try !clip(id).isPinned)
     }
+
+    @Test("a conversion started over the current content writes it and reports the next revision, as one Undo")
+    func whenConvertedOverTheRevisionItStartedFrom_thenOneUndoAndTheNewRevision() async throws {
+        let id = try await ingest("Hi Dana, your order ships tomorrow")
+        let started = try clip(id).contentHash
+        let recorded = history.recordedCount
+
+        let outcome = try await service.convertToSnippet(
+            id: id, title: "Shipping", text: "Hi {{input:name}}, your order ships tomorrow", ifStillAt: started
+        )
+
+        let after = try clip(id)
+        #expect(outcome == .converted(revision: after.contentHash))
+        #expect(after.contentHash != started)
+        #expect(after.isTemplate)
+        #expect(history.recordedCount == recorded + 1, "a conversion is exactly one Undo")
+    }
+
+    @Test("a conversion over content that changed meanwhile writes nothing")
+    func whenClipChangedSinceTheDraft_thenStale() async throws {
+        let id = try await ingest("Hello there, see you soon")
+        let started = try clip(id).contentHash
+        _ = try await service.updateText(id: id, text: "Hello there, changed on another Mac")
+        let recorded = history.recordedCount
+
+        let outcome = try await service.convertToSnippet(
+            id: id, title: nil, text: "Hello {{input:who}}, see you soon", ifStillAt: started
+        )
+
+        #expect(outcome == .stale)
+        #expect(try !clip(id).isPinned)
+        #expect(try clip(id).blob?.decryptedText() == "Hello there, changed on another Mac")
+        #expect(history.recordedCount == recorded)
+    }
+
+    @Test("a conversion of a clip deleted meanwhile reports it gone")
+    func whenClipDeletedSinceTheDraft_thenGone() async throws {
+        let outcome = try await service.convertToSnippet(
+            id: UUID(), title: nil, text: "Hi {{input:name}}", ifStillAt: "anything"
+        )
+        #expect(outcome == .gone)
+    }
+
+    @Test("a refused conversion over the current content says why and writes nothing")
+    func whenRevisedConversionRefused_thenTheReasonComesBack() async throws {
+        let id = try await ingest("plain words only here")
+        let started = try clip(id).contentHash
+
+        let outcome = try await service.convertToSnippet(
+            id: id, title: nil, text: "plain words only here, still", ifStillAt: started
+        )
+
+        #expect(outcome == .refused(.needsPlaceholder))
+        #expect(try !clip(id).isPinned)
+    }
 }

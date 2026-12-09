@@ -309,7 +309,7 @@ extension StorageService {
         }
         guard !applied.isEmpty else { return false }
         PreviewTextCache.shared.clear()
-        if kind == .made {
+        if kind == .made || applied.contains(where: \.0.isPinned) {
             try ensureSnippetsCollection()
             try pruneEmptySnippetsCollectionIfNeeded()
         }

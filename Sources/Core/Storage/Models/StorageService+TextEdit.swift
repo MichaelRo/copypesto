@@ -26,6 +26,7 @@ public extension StorageService {
         if forms.contains(item.contentHash) { return .unchanged }
         let before = ClipSnapshot(item: item, linkPreviewFile: linkPreviews.sealedFile(for: id))
         try replaceText(of: item, with: text, plainHash: plainHash, key: key)
+        if item.isPinned { try followSnippets(after: item) }
         recordReplacement(of: item, before: before, kind: .text)
         return .saved
     }
@@ -58,7 +59,7 @@ extension StorageService {
         mimeType arrivedMimeType: String? = nil, beforeSave: (ClipboardItem) throws -> Void = { _ in }
     ) throws {
         let payload = Data(text.utf8)
-        let classified = ContentClassifier.classify(text: text)
+        let classified = Self.classifyEdit(text, of: item)
         if classified.type == .url, skipExplicitLinks() { try verifyLink(text) }
         let mimeType = arrivedMimeType ?? (classified.type == .url && item.blob?.mimeType == "public.url"
             ? "public.url" : "public.utf8-plain-text")
@@ -88,6 +89,28 @@ extension StorageService {
         mirrorIfNewest(item)
         startEmbedding(for: item, text: text)
         noteSignature(of: item, text: text)
+    }
+
+    /// A pinned clip that gained its first placeholder brings the Snippets collection; the last snippet losing its own
+    /// lets it go (ADR 0119).
+    private func followSnippets(after item: ClipboardItem) throws {
+        if item.isTemplate {
+            try ensureSnippetsCollection()
+        } else {
+            try pruneEmptySnippetsCollectionIfNeeded()
+            if modelContext.hasChanges { try saveOrRollback() }
+        }
+    }
+
+    /// A snippet stays a text snippet whatever its text reads as (ADR 0119): a template is not a link to open or a
+    /// color
+    /// to show, and only text and code are listed as snippets.
+    static func classifyEdit(_ text: String, of item: ClipboardItem) -> ContentClassifier.Result {
+        let classified = ContentClassifier.classify(text: text)
+        guard item.isPinned, text.contains("{{"), classified.type != .text, classified.type != .code else {
+            return classified
+        }
+        return ContentClassifier.Result(type: .text)
     }
 
     /// Seals `payload` as the clip's blob under its own id, dropping any rich text from the copy it replaces.

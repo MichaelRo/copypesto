@@ -61,7 +61,7 @@ public struct KeyboardMenu: Equatable, Sendable {
             chips = []
             returnsAfterInsert = true
             accent = .brand
-            keyboardSize = .medium
+            keyboardSize = .system
             setCreatedAt = nil
             appIcons = [:]
             entries = []
@@ -81,7 +81,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         appIcons = isLocked ? [:] : (activeSet?.appIcons ?? [:])
         returnsAfterInsert = activeSet?.returnsAfterInsert ?? true
         accent = activeSet?.accent ?? .brand
-        keyboardSize = activeSet?.keyboardSize ?? .medium
+        keyboardSize = activeSet?.keyboardSize ?? .system
         setCreatedAt = activeSet?.createdAt
         if activeSet == nil {
             state = .unavailable

@@ -15,10 +15,19 @@ extension MobileAppState {
 
     func startQuickInsert(container: ModelContainer) {
         Self.migrateQuickInsertSettingsIfNeeded()
+        Self.migrateKeyboardSizeIfNeeded()
         quickInsertObserver = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in
             self?.quickInsertHistoryChanged()
         }
         Task { await writeQuickInsertAsync() }
+    }
+
+    /// Medium was dropped (ADR 0115): Settings' picker shows only a stored value it has a row for.
+    static func migrateKeyboardSizeIfNeeded(defaults: UserDefaults = AppDefaults.store) {
+        let stored = defaults.value(for: Setting.keyboardSize)
+        if let size = KeyboardSize(rawValue: stored), size.rawValue != stored {
+            defaults.set(size.rawValue, for: Setting.keyboardSize)
+        }
     }
 
     static func migrateQuickInsertSettingsIfNeeded(defaults: UserDefaults = AppDefaults.store) {

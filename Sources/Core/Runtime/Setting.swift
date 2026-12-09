@@ -93,8 +93,8 @@ public enum Setting {
     public static let keyboardReturnsAfterInsert = SettingKey("keyboardReturnsAfterInsert", default: true)
     /// iOS: what the keyboard does with a copy made while it is open (`KeyboardCaptureMode`, ADR 0104).
     public static let keyboardCapture = SettingKey("keyboardCapture", default: "button")
-    /// iOS: how large the keyboard's clip cards are (Small, Medium, Large).
-    public static let keyboardSize = SettingKey("keyboardSize", default: KeyboardSize.medium.rawValue)
+    /// iOS: how tall the keyboard is (Small, System, Large; ADR 0115).
+    public static let keyboardSize = SettingKey("keyboardSize", default: KeyboardSize.system.rawValue)
     /// In the widget extension's own preferences: the clip a tile last copied in place and when, as
     /// `<UUID>@<seconds since 1970>`, so that tile shows Copied for a moment (ADR 0052). Never any content.
     public static let widgetLastCopy = SettingKey("widgetLastCopy", default: "")

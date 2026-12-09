@@ -32,8 +32,6 @@ enum MobileAccessibilityID {
     static let editTextButton = "clip-edit-text"
     static let truncatedTextNote = "clip-truncated-note"
     static let textEditor = "clip-text-editor"
-    static let saveTextButton = "clip-save-text"
-    static let cancelTextEditButton = "clip-cancel-text-edit"
     static let collectionNameField = "collection-name"
     static let collectionNamePreview = "collection-name-preview"
     static let collectionIconPicker = "collection-icon-picker"

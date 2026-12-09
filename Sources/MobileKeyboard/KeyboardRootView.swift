@@ -360,7 +360,9 @@ struct KeyboardRootView: View {
         let gifData = entry.isAnimated
             ? QuickInsertGIFStore.current?.open(id: entry.id, keys: .shared())
             : nil
-        guard let data = gifData ?? entry.thumbnail else { return }
+        let still = QuickInsertThumbStore.current?.thumbnail(for: entry, key: KeyboardThumbnails.shared.setKey) ?? entry
+            .thumbnail
+        guard let data = gifData ?? still else { return }
         AppPasteboard.general.setItems(
             [KeyboardPicturePaste.item(for: data)],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(120)]

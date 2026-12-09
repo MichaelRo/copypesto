@@ -93,7 +93,7 @@ struct ExtensionCardRenderingTests {
     @Test("the size preview shows two rows at Medium and Large on an iPhone held upright, one at Small")
     func whenPreviewed_thenRowsFollowTheSize() throws {
         let entries = KeyboardPreviewSamples.entries()
-        for (size, rows) in [(KeyboardSize.small, 1), (.system, 2), (.large, 2)] {
+        for (size, rows) in [(KeyboardSize.small, 1), (.medium, 2), (.large, 2)] {
             let card = KeyboardLayout.cardSize(size: size, isRegular: false)
             let expected = CGFloat(rows) * card.height + CGFloat(rows - 1) * 6
             let preview = KeyboardSizePreview(size: size, entries: entries, theme: .brand)

@@ -2,13 +2,14 @@
 import CoreGraphics
 import PestoCore
 
-/// The search page's fixed measures: iOS key metrics, the field and the result cards. `KeyboardSearchLayout` fits them
-/// into the keyboard's height, so a four-row script (Thai) gets shorter keys instead of a taller keyboard.
+/// The search page's sizes: iOS key metrics and a one-row results tray.
+/// The letter area has a fixed height, so a four-row script (Thai) gets shorter keys instead of a taller keyboard.
 enum KeyboardSearchMetrics {
     static func resultCard(size: KeyboardSize, isRegular: Bool) -> CGSize {
         if isRegular { return CGSize(width: 160, height: (size == .small || size == .system) ? 80 : 92) }
         return switch size {
         case .small, .system: CGSize(width: 144, height: 68)
+        case .medium: CGSize(width: 150, height: 72)
         case .large: CGSize(width: 160, height: 74)
         }
     }
@@ -46,5 +47,33 @@ enum KeyboardSearchMetrics {
 
     static func bottomKeyHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
         isRegular ? 52 : isLandscape ? 34 : 42
+    }
+
+    static func trayHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        let card = landscapeAdjusted(resultCard(size: size, isRegular: isRegular), isLandscape: isLandscape)
+        return card.height + 8
+    }
+
+    static func landscapeAdjusted(_ card: CGSize, isLandscape: Bool) -> CGSize {
+        isLandscape ? CGSize(width: 140, height: 64) : card
+    }
+
+    static func sectionSpacing(isRegular: Bool, isLandscape _: Bool) -> CGFloat {
+        isRegular ? 9 : 5
+    }
+
+    static func verticalPadding(isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        isRegular ? 9 : isLandscape ? 4 : 4
+    }
+
+    static func snippetPageHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+        let spacing = sectionSpacing(isRegular: isRegular, isLandscape: isLandscape)
+        let edges = 2 * (verticalPadding(isRegular: isRegular, isLandscape: isLandscape)
+            + KeyboardLayout.rootVerticalPadding)
+        return edges + fieldHeight(isRegular: isRegular, isLandscape: isLandscape)
+            + trayHeight(size: size, isRegular: isRegular, isLandscape: isLandscape)
+            + letterAreaHeight(isRegular: isRegular, isLandscape: isLandscape)
+            + bottomKeyHeight(isRegular: isRegular, isLandscape: isLandscape)
+            + spacing * 3
     }
 }

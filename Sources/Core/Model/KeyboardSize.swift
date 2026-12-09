@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// How tall the iOS keyboard is and how large its clip cards are (chosen in iOS Settings -> Clipboard, AutoFill &
-/// keyboard, or inside the keyboard itself). System, the default, is the system keyboard's own height.
+/// How large the iOS keyboard's clip cards are (chosen in iOS Settings -> Clipboard, AutoFill & keyboard, or inside the
+/// keyboard itself).
 public enum KeyboardSize: String, Codable, CaseIterable, Sendable {
     case small
-    case system
+    case medium
     case large
+    case system
 
-    /// Medium, dropped in ADR 0115, reads as System wherever it was stored: the setting, the shared record and the set.
-    public init?(rawValue: String) {
-        switch rawValue {
-        case "small": self = .small
-        case "system", "medium": self = .system
-        case "large": self = .large
-        default: return nil
+    public var next: KeyboardSize {
+        switch self {
+        case .small: .medium
+        case .medium: .large
+        case .large, .system: .small
         }
     }
 
     public var shortLabel: String {
         switch self {
         case .small: "S"
+        case .medium: "M"
         case .large: "L"
         case .system: "Auto"
         }
@@ -29,6 +29,7 @@ public enum KeyboardSize: String, Codable, CaseIterable, Sendable {
     public var displayName: String {
         switch self {
         case .small: String(localized: "Small")
+        case .medium: String(localized: "Medium")
         case .large: String(localized: "Large")
         case .system: String(localized: "System")
         }

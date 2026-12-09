@@ -3,31 +3,21 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("KeyboardSize and its shared group store")
+@Suite("KeyboardSize cycling and shared group store")
 struct KeyboardSizeStoreTests {
-    @Test("the sizes are Small, System and Large, in that order, with their labels")
-    func whenListed_thenSmallSystemLarge() {
-        #expect(KeyboardSize.allCases == [.small, .system, .large])
+    @Test("KeyboardSize cycles small -> medium -> large -> small with labels")
+    func whenCycled_thenFollowsSmallMediumLargeOrder() {
+        #expect(KeyboardSize.small.next == .medium)
+        #expect(KeyboardSize.medium.next == .large)
+        #expect(KeyboardSize.large.next == .small)
+
         #expect(KeyboardSize.small.shortLabel == "S")
-        #expect(KeyboardSize.system.shortLabel == "Auto")
+        #expect(KeyboardSize.medium.shortLabel == "M")
         #expect(KeyboardSize.large.shortLabel == "L")
+
         #expect(KeyboardSize.small.displayName == "Small")
-        #expect(KeyboardSize.system.displayName == "System")
+        #expect(KeyboardSize.medium.displayName == "Medium")
         #expect(KeyboardSize.large.displayName == "Large")
-    }
-
-    @Test("a Medium chosen before Medium was dropped reads as System, from a setting or a saved record")
-    func whenMediumWasStored_thenItReadsAsSystem() throws {
-        #expect(KeyboardSize(rawValue: "medium") == .system)
-        #expect(KeyboardSize(rawValue: "huge") == nil)
-
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("keyboard-size-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let store = KeyboardSizeStore(root: dir)
-        try Data(#"{"size":"medium","updatedAt":0}"#.utf8).write(to: store.url)
-        #expect(store.load()?.size == .system)
     }
 
     @Test("KeyboardSizeStore returns nil when missing or corrupt")

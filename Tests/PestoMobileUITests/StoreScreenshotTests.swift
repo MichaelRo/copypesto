@@ -20,6 +20,7 @@ final class StoreScreenshotTests: XCTestCase {
     )
     -> XCUIApplication {
         let app = XCUIApplication()
+        app.quietsInProcessLogging()
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "mobile-\(UUID().uuidString)"
         app.launchEnvironment["PESTO_UITEST_SEED"] = "marketing"
@@ -129,7 +130,7 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(card(containing: "Gate B7", in: app).isHittable)
         store("ios-store-iphone-01-library")
 
-        let field = captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures")
+        let (field, searchKey) = captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures")
 
         openDetail(of: card(containing: "Packing list", in: app), in: app)
         XCTAssertTrue(element(MobileAccessibilityID.editTextButton, in: app).waitForExistence(timeout: timeout))
@@ -137,7 +138,7 @@ final class StoreScreenshotTests: XCTestCase {
         store("ios-store-iphone-03-detail-edit-text")
         app.buttons["Done"].firstMatch.tap()
 
-        captureFilterChips(in: app, searchField: field)
+        captureFilterChips(in: app, searchField: field, searchKey: searchKey)
         captureCopyAs(in: app, name: "ios-store-iphone-06-copy-as")
         captureSnippetFill(in: app, name: "ios-store-iphone-07-snippet-fill")
     }
@@ -173,7 +174,7 @@ final class StoreScreenshotTests: XCTestCase {
         store("ios-store-iphone-08-handoff-\(suffix)")
     }
 
-    private func captureSearchInPictures(in app: XCUIApplication, name: String) -> XCUIElement {
+    private func captureSearchInPictures(in app: XCUIApplication, name: String) -> (XCUIElement, XCUIElement) {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: timeout))
         field.tap()
@@ -187,21 +188,22 @@ final class StoreScreenshotTests: XCTestCase {
         }
         XCTAssertEqual(cards(in: app).count, 2, "only the gate note and boarding pass match")
         XCTAssertTrue(gate.exists && picture.exists, "the picture's printed words are found by search")
-        app.submitSearch(in: field)
+        let searchKey = app.keyboards.buttons["Search"]
+        if searchKey.exists { searchKey.tap() }
         sleep(2)
         store(name)
         app.dismissLibrarySearch()
-        return field
+        return (field, searchKey)
     }
 
-    private func captureFilterChips(in app: XCUIApplication, searchField: XCUIElement) {
+    private func captureFilterChips(in app: XCUIApplication, searchField: XCUIElement, searchKey: XCUIElement) {
         searchField.tap()
         let linksChip = element(MobileAccessibilityID.chipRow, in: app).buttons["Links"].firstMatch
         XCTAssertTrue(linksChip.waitForExistence(timeout: timeout), "searching offers kind filter chips")
         linksChip.tap()
         XCTAssertTrue(card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout))
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout))
-        app.submitSearch(in: searchField)
+        if searchKey.exists, searchKey.isEnabled { searchKey.tap() }
         sleep(1)
         store("ios-store-iphone-05-filter-chips")
         app.dismissLibrarySearch()

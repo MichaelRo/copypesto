@@ -19,6 +19,7 @@ final class TeaserMobileFramesTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
+        app.quietsInProcessLogging()
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "teaser-mobile-\(UUID().uuidString)"
         app.launchEnvironment["PESTO_UITEST_SEED"] = "basic"
@@ -90,7 +91,8 @@ final class TeaserMobileFramesTests: XCTestCase {
         while cards(in: app).count < 2, Date.now < deadline {
             _ = cards(in: app).firstMatch.waitForExistence(timeout: 0.5)
         }
-        app.submitSearch(in: field)
+        let searchKey = app.keyboards.buttons["Search"]
+        if searchKey.exists { searchKey.tap() }
         sleep(2)
         store("mobile-iphone-search")
     }

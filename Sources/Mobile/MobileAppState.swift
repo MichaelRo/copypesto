@@ -31,6 +31,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     var hasSupportedPasteboardContent = false
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).
     var textEdits = 0
+    /// The save of a draft left by closing its editor, chained so two closes save in order.
+    @ObservationIgnored var pendingTextEditSave: Task<Void, Never>?
     /// Sync with the person's other devices, once the history is open (`MobileAppState+Sync.swift`).
     var sync: MobileSync?
     /// The apps a Mac's clips came from, with their icons and colors (ADR 0068), read from the sync folder.
@@ -124,7 +126,13 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored let clock: @MainActor () -> Date
 
     static let noticeDuration: Duration = .seconds(4)
-    static let undoOfferDuration: Duration = .seconds(8)
+    static let undoOfferDuration = undoOfferDuration(for: LaunchMode.current)
+
+    /// A UI test reaches Undo only after its screenshots and waits; on a loaded simulator that took the eight seconds,
+    /// and the tap landed on a banner already leaving.
+    static func undoOfferDuration(for mode: LaunchMode) -> Duration {
+        mode == .uiTest ? .seconds(30) : .seconds(8)
+    }
 
     init(
         secretReveal: SecretReveal? = nil, historyLock: MobileHistoryLock? = nil,

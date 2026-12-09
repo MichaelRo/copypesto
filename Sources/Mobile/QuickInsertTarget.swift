@@ -19,6 +19,10 @@ struct QuickInsertTarget {
         QuickInsertGIFStore(root: file.root)
     }
 
+    var thumbs: QuickInsertThumbStore {
+        QuickInsertThumbStore(root: file.root)
+    }
+
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0062).
     var options: @MainActor () -> QuickInsertSelection.Options = {
         QuickInsertSelection.Options(
@@ -27,7 +31,7 @@ struct QuickInsertTarget {
                 .ids(from: AppDefaults.store.value(for: Setting.hiddenMobileCollections)),
             lockedCollectionIDs: LockedCollections.current(),
             returnsAfterInsert: AppDefaults.store.value(for: Setting.keyboardReturnsAfterInsert),
-            keyboardSize: KeyboardSize(rawValue: AppDefaults.store.value(for: Setting.keyboardSize)) ?? .system,
+            keyboardSize: KeyboardSize(rawValue: AppDefaults.store.value(for: Setting.keyboardSize)) ?? .medium,
             accent: MobileAppState.widgetTheme(),
             keyboardEnabled: AppDefaults.store.value(for: Setting.keyboardEnabled),
             autoFillEnabled: AppDefaults.store.value(for: Setting.autoFillEnabled),

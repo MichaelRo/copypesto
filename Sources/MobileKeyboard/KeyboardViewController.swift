@@ -132,7 +132,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidDisappear(animated)
         // A keyboard process can stay warm in the background: keep no opened clips in it.
         model.menu = KeyboardMenu(hasFullAccess: false) { nil }
-        model.keyboardSize = .system
+        model.keyboardSize = .medium
         model.selection = nil
         savedSelection = nil
         model.closeSearch()
@@ -141,6 +141,7 @@ final class KeyboardViewController: UIInputViewController {
         openedSet = nil
         additions = KeyboardAdditions()
         setKey = nil
+        KeyboardThumbnails.shared.setKey = nil
         noticeTask?.cancel()
         model.captureNotice = nil
         appearance.reset()
@@ -161,9 +162,11 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var currentHeight: CGFloat {
-        model.keyboardHeight(
+        KeyboardLayout.totalHeight(
+            size: model.keyboardSize,
             isRegular: traitCollection.horizontalSizeClass == .regular,
-            isLandscape: traitCollection.verticalSizeClass == .compact
+            isLandscape: traitCollection.verticalSizeClass == .compact,
+            isFillingSnippet: model.isFillingSnippet
         )
     }
 
@@ -195,7 +198,7 @@ final class KeyboardViewController: UIInputViewController {
             cancelLoad()
             capture.stop()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
-            model.keyboardSize = .system
+            model.keyboardSize = .medium
             model.selection = nil
             KeyboardThumbnails.shared.removeAll()
             openedStamp = nil
@@ -233,6 +236,7 @@ final class KeyboardViewController: UIInputViewController {
             openedSet = set
             additions = opened?.additions ?? KeyboardAdditions()
             setKey = opened?.key
+            KeyboardThumbnails.shared.setKey = opened?.key
             showSet()
             model.isLoadingClips = false
             applyMenu()

@@ -24,7 +24,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
     public init(
         createdAt: Date, entries: [QuickInsertEntry], collections: [QuickInsertCollection] = [],
         returnsAfterInsert: Bool = true, accent: WidgetSnapshot.Theme = .brand,
-        keyboardSize: KeyboardSize = .system,
+        keyboardSize: KeyboardSize = .medium,
         keyboardEnabled: Bool = true, autoFillEnabled: Bool = true,
         isLocked: Bool = false, expiresAt: Date? = nil, appIcons: [String: Data] = [:],
         capture: KeyboardCaptureSettings = .off
@@ -50,7 +50,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         collections = try container.decodeIfPresent([QuickInsertCollection].self, forKey: .collections) ?? []
         returnsAfterInsert = try container.decodeIfPresent(Bool.self, forKey: .returnsAfterInsert) ?? true
         accent = try container.decodeIfPresent(WidgetSnapshot.Theme.self, forKey: .accent) ?? .brand
-        keyboardSize = try container.decodeIfPresent(KeyboardSize.self, forKey: .keyboardSize) ?? .system
+        keyboardSize = try container.decodeIfPresent(KeyboardSize.self, forKey: .keyboardSize) ?? .medium
         keyboardEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardEnabled) ?? true
         autoFillEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoFillEnabled) ?? true
         isLocked = try container.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
@@ -100,7 +100,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
 
     public static func empty(
         accent: WidgetSnapshot.Theme = .brand,
-        keyboardSize: KeyboardSize = .system
+        keyboardSize: KeyboardSize = .medium
     )
     -> QuickInsertSet {
         QuickInsertSet(
@@ -113,7 +113,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
 
     public static func locked(
         accent: WidgetSnapshot.Theme = .brand,
-        keyboardSize: KeyboardSize = .system,
+        keyboardSize: KeyboardSize = .medium,
         keyboardEnabled: Bool = true,
         autoFillEnabled: Bool = true
     )

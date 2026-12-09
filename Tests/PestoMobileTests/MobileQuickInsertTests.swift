@@ -227,18 +227,6 @@ struct MobileQuickInsertTests {
         #expect(!defaults.value(for: Setting.autoFillEnabled))
     }
 
-    @Test("a keyboard size of Medium, saved before Medium was dropped, is rewritten as System so Settings shows it")
-    func whenMediumIsStored_thenTheSettingBecomesSystem() {
-        let defaults = ThrowawayDefaults.make()
-        defaults.set("medium", for: Setting.keyboardSize)
-        MobileAppState.migrateKeyboardSizeIfNeeded(defaults: defaults)
-        #expect(defaults.value(for: Setting.keyboardSize) == KeyboardSize.system.rawValue)
-
-        defaults.set(KeyboardSize.large.rawValue, for: Setting.keyboardSize)
-        MobileAppState.migrateKeyboardSizeIfNeeded(defaults: defaults)
-        #expect(defaults.value(for: Setting.keyboardSize) == KeyboardSize.large.rawValue)
-    }
-
     @Test("when only AutoFill is enabled, the set is written for AutoFill while the keyboard menu stays unavailable")
     func whenOnlyAutoFillEnabled_thenKeyboardMenuIsUnavailable() async throws {
         let library = try await MobileTestLibrary()
@@ -268,7 +256,7 @@ struct MobileQuickInsertTests {
         var target = fixture.target
         target.options = {
             QuickInsertSelection.Options(
-                keyboardSize: KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)) ?? .system
+                keyboardSize: KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)) ?? .medium
             )
         }
         library.state.quickInsert = target

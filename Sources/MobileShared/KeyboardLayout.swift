@@ -18,6 +18,7 @@ enum KeyboardLayout {
             let width: CGFloat = switch size {
             case .small: 180
             case .system: 240
+            case .medium: 228
             case .large: 260
             }
             return CGSize(width: width, height: (width / CardGridLayout.aspectRatio).rounded())
@@ -25,6 +26,7 @@ enum KeyboardLayout {
         return switch size {
         case .small: CGSize(width: 140, height: 78)
         case .system: CGSize(width: 144, height: 79)
+        case .medium: CGSize(width: 150, height: 88)
         case .large: CGSize(width: 180, height: 110)
         }
     }
@@ -47,7 +49,7 @@ enum KeyboardLayout {
     )
     -> CGFloat {
         if isFillingSnippet {
-            return KeyboardSnippetPageMetrics.height(
+            return KeyboardSearchMetrics.snippetPageHeight(
                 size: size,
                 isRegular: isRegular,
                 isLandscape: isLandscape

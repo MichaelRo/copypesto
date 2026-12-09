@@ -80,7 +80,7 @@ struct KeyboardSearchLayout: Equatable {
         let isLandscape: Bool
 
         var fieldHeight: CGFloat {
-            KeyboardSearchMetrics.fieldHeight(isRegular: isRegular, isLandscape: isLandscape)
+            isRegular ? 40 : isLandscape ? 30 : 36
         }
 
         var stripHeight: CGFloat {
@@ -88,7 +88,7 @@ struct KeyboardSearchLayout: Equatable {
         }
 
         var nativeKeyHeight: CGFloat {
-            KeyboardSearchMetrics.bottomKeyHeight(isRegular: isRegular, isLandscape: isLandscape)
+            isRegular ? 52 : isLandscape ? 34 : 42
         }
 
         var rowGap: CGFloat {

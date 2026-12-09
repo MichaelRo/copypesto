@@ -90,8 +90,7 @@ final class TeaserMobileFramesTests: XCTestCase {
         while cards(in: app).count < 2, Date.now < deadline {
             _ = cards(in: app).firstMatch.waitForExistence(timeout: 0.5)
         }
-        let searchKey = app.keyboards.buttons["Search"]
-        if searchKey.exists { searchKey.tap() }
+        app.submitSearch(in: field)
         sleep(2)
         store("mobile-iphone-search")
     }

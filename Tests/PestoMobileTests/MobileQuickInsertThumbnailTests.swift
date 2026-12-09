@@ -61,6 +61,25 @@ struct MobileQuickInsertThumbnailTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.target.thumbs.directory.path))
     }
 
+    @Test("the written set carries Pesto's Apple Intelligence switch for the keyboard's Ask (ADR 0116)")
+    func whenTheSwitchFlips_thenTheWrittenSetFollows() async throws {
+        let library = try await MobileTestLibrary()
+        let fixture = try fixture(on: true)
+        defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
+        let previous = AppDefaults.store.value(for: Setting.appleIntelligenceEnabled)
+        defer { AppDefaults.store.set(previous, for: Setting.appleIntelligenceEnabled) }
+        library.state.quickInsert = fixture.target
+        try await library.add("a clip to carry")
+
+        AppDefaults.store.set(false, for: Setting.appleIntelligenceEnabled)
+        library.state.writeQuickInsert()
+        #expect(try !fixture.read().asksWithModel)
+
+        AppDefaults.store.set(true, for: Setting.appleIntelligenceEnabled)
+        library.state.writeQuickInsert()
+        #expect(try fixture.read().asksWithModel)
+    }
+
     @Test("emptying the set, which the History Lock does, removes the thumbnail sidecars")
     func whenTheSetIsEmptied_thenTheThumbnailsGo() async throws {
         let library = try await MobileTestLibrary()

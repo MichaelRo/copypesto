@@ -20,6 +20,9 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
     public let appIcons: [String: Data]
     /// What the keyboard does with a copy made while it is open (ADR 0104); off in a set written before it.
     public let capture: KeyboardCaptureSettings
+    /// Pesto's Apple Intelligence switch, which the keyboard cannot read itself: Ask may use the on-device model only
+    /// while it is on (ADR 0116). A set written before it decodes as off, so Ask uses the rules.
+    public let asksWithModel: Bool
 
     public init(
         createdAt: Date, entries: [QuickInsertEntry], collections: [QuickInsertCollection] = [],
@@ -27,7 +30,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         keyboardSize: KeyboardSize = .system,
         keyboardEnabled: Bool = true, autoFillEnabled: Bool = true,
         isLocked: Bool = false, expiresAt: Date? = nil, appIcons: [String: Data] = [:],
-        capture: KeyboardCaptureSettings = .off
+        capture: KeyboardCaptureSettings = .off, asksWithModel: Bool = false
     ) {
         self.createdAt = createdAt
         self.entries = entries
@@ -41,6 +44,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         self.expiresAt = expiresAt
         self.appIcons = appIcons
         self.capture = capture
+        self.asksWithModel = asksWithModel
     }
 
     public init(from decoder: any Decoder) throws {
@@ -57,6 +61,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         expiresAt = try container.decodeIfPresent(Date.self, forKey: .expiresAt)
         appIcons = try container.decodeIfPresent([String: Data].self, forKey: .appIcons) ?? [:]
         capture = try container.decodeIfPresent(KeyboardCaptureSettings.self, forKey: .capture) ?? .off
+        asksWithModel = try container.decodeIfPresent(Bool.self, forKey: .asksWithModel) ?? false
     }
 
     public func withExpiresAt(_ expiresAt: Date?) -> QuickInsertSet {
@@ -64,7 +69,8 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
             createdAt: createdAt, entries: entries, collections: collections,
             returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
             keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
-            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture
+            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture,
+            asksWithModel: asksWithModel
         )
     }
 
@@ -73,7 +79,8 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
             createdAt: createdAt, entries: entries, collections: collections,
             returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
             keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
-            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture
+            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture,
+            asksWithModel: asksWithModel
         )
     }
 
@@ -92,7 +99,7 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
                 maxApps: QuickInsertPolicy.maxAppIcons,
                 maxBytes: QuickInsertPolicy.maxAppIconBytes, icon: icon
             ),
-            capture: capture
+            capture: capture, asksWithModel: asksWithModel
         )
     }
 

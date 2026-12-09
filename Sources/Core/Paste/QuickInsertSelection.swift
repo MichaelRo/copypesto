@@ -63,6 +63,8 @@ public enum QuickInsertSelection {
         public var rememberFillIns: Bool
         /// What the keyboard does with a copy made while it is open (ADR 0104); off unless the keyboard is on.
         public var capture: KeyboardCaptureSettings
+        /// Pesto's Apple Intelligence switch, carried for the keyboard's Ask (ADR 0116).
+        public var asksWithModel: Bool
 
         public var collectionIDs: [UUID] {
             if case let .custom(ids) = collectionMode { return ids }
@@ -80,7 +82,8 @@ public enum QuickInsertSelection {
             keyboardEnabled: Bool = true,
             autoFillEnabled: Bool = true,
             rememberFillIns: Bool = true,
-            capture: KeyboardCaptureSettings = .off
+            capture: KeyboardCaptureSettings = .off,
+            asksWithModel: Bool = false
         ) {
             self.collectionMode = collectionMode ?? .custom(collectionIDs)
             self.hiddenCollectionIDs = hiddenCollectionIDs
@@ -92,6 +95,7 @@ public enum QuickInsertSelection {
             self.autoFillEnabled = autoFillEnabled
             self.rememberFillIns = rememberFillIns
             self.capture = capture
+            self.asksWithModel = asksWithModel
         }
 
         /// As the settings hold them: `Setting.keyboardCollections` is `*` for all eligible collections, or ids
@@ -106,7 +110,8 @@ public enum QuickInsertSelection {
             keyboardEnabled: Bool = true,
             autoFillEnabled: Bool = true,
             rememberFillIns: Bool = true,
-            capture: KeyboardCaptureSettings = .off
+            capture: KeyboardCaptureSettings = .off,
+            asksWithModel: Bool = false
         ) {
             let trimmed = storedCollections.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed == QuickInsertPolicy.allCollectionsToken {
@@ -127,6 +132,7 @@ public enum QuickInsertSelection {
             self.autoFillEnabled = autoFillEnabled
             self.rememberFillIns = rememberFillIns
             self.capture = capture
+            self.asksWithModel = asksWithModel
         }
 
         /// The keyboard saves nothing while it is turned off.
@@ -210,7 +216,7 @@ public enum QuickInsertSelection {
             returnsAfterInsert: options.returnsAfterInsert,
             accent: options.accent, keyboardSize: options.keyboardSize,
             keyboardEnabled: options.keyboardEnabled, autoFillEnabled: options.autoFillEnabled,
-            capture: options.keyboardCapture
+            capture: options.keyboardCapture, asksWithModel: options.asksWithModel
         )
     }
 

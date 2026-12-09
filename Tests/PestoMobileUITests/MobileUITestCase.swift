@@ -146,13 +146,14 @@ extension XCUIApplication {
         launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
     }
 
+    /// Presses the keyboard's Search key by typing Return into the focused field. Tapping the key fails on iOS 27
+    /// simulators: they report its frame below the screen, so it cannot be scrolled into view.
     @MainActor
-    /// Presses the keyboard's Search key by typing Return into the focused field. Tapping the key itself fails on iOS 27
-    /// simulators, which report its frame below the screen and so cannot scroll it into view.
     func submitSearch(in field: XCUIElement) {
         field.typeText("\n")
     }
 
+    @MainActor
     func dismissLibrarySearch() {
         buttons.matching(NSPredicate(format: "label IN %@", ["close", "Cancel"])).firstMatch.tap()
     }

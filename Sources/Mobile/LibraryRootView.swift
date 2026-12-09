@@ -52,6 +52,7 @@ struct LibraryRootView: View {
                 isLocked: appState.isHistoryLocked
             )))
             .modifier(WelcomePresentation(onDismiss: startRequestedSync))
+            .onAppear { appState.connectTextEdits(to: library) }
             .onChange(of: appState.hasBooted, initial: true) { _, booted in
                 if booted { appState.presentWelcomeOnFirstLaunch() }
             }

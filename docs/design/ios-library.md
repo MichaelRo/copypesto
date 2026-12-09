@@ -102,8 +102,8 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   full size, title, note and tags edited in place (`ClipDetailFields`, saved through `ClipEditor` when a field is
   submitted or loses focus and only when it changed), Add to Collection, one line of facts with the size, and Copy,
   Share and More (Pin, Delete) in the toolbar. A text, code, link or color clip has Edit Text above its content, one press from the editor: an
-  editor with Cancel and Save, saved through Core's `updateText` (ADR 0048) with the Undo banner in the sheet; a hidden
-  clip only after Show.
+  editor with no Save or Cancel: leaving it (focus moving away, Done, a swipe down, another clip) saves through Core's
+  `updateText` (ADR 0048, ADR 0111), with the Undo banner in the sheet; a hidden clip only after Show.
 - **Selection mode** follows Mail and Files: the top bar holds Select All (Deselect All once everything listed is
   selected) on the left, the count ("2 clips selected") as the title and Done on the right. The bottom bar holds action
   icons only (Copy All, Move to Collection, Color, Mark as Sensitive, Pin, Delete), evenly spaced, each a labeled

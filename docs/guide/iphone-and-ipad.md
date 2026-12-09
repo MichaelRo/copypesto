@@ -17,6 +17,8 @@ keyboard shortcuts work as you expect.
   [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
 - **A clip's menu.** Touch and hold a card for **Copy As**, **Edit Details** (title, note, tags), **Edit Text…**,
   **Make Snippet…**, **Color**, **Move to Collection** and the **Privacy** actions. **Delete** is last.
+- **Editing text.** **Edit Text…** opens the clip's text ready to type. There is no Save button: your change is kept
+  when you tap **Done** or move on, and **Undo** in the banner brings the old text back.
 - **GIFs.** Touch and hold a GIF to see it play above the menu, or choose **Preview** to see it larger. With
   Reduce Motion on, Pesto shows the first frame.
 - **Pinning and collections.** A pinned clip, or one in a collection, is kept past the retention limits and

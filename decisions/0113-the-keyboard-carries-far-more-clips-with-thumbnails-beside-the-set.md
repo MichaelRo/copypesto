@@ -27,7 +27,8 @@ Separately, a background sync never rewrote the set, so clips pulled while Pesto
 - The keyboard offers as many clips as the app's recent list for most people, and finds a picture by what it shows.
 - More of the person's own non-secret text sits sealed in the app group: up to 1 MB of text, 0.6 MB of picture text and 4 MB of thumbnails, under the same key, with the same eligibility rule (`ShortcutClipSearch.isOfferedOutsidePesto`; a picture whose recognized text holds a secret is excluded).
 - Reading the set costs the keyboard more memory and time than 256 KB did; the largest set is 3 MB, and thumbnails are decoded one card at a time.
-- Measured: the bounds are tested at their maximum (`QuickInsertCapacityTests`, `QuickInsertEncodedSizeTests`); on-device keyboard memory and open time with a full set are not yet measured and need a hand check.
+- Measured: the bounds are tested at their maximum (`QuickInsertCapacityTests`, `QuickInsertEncodedSizeTests`). On an iPhone 16 Pro (December 9) a full set opened with no blank shelf, picture text was found, and 500 recent clips showed.
+- Ask in the keyboard (deferred by ADR 0063 for memory): a throwaway probe measured the on-device model inside the keyboard on the same iPhone. One question took 1046 ms, the footprint went from 33.8 to 34.9 MB (peak 35.3 MB) and the headroom from 143.2 to 142.1 MB, so memory no longer rules Ask out. The probe was not kept; building Ask is a separate decision.
 
 ## Docs affected
 - `Sources/Mobile/CLAUDE.md`, `docs/design/ios-keyboard.md`, `docs/architecture.md`, `docs/guide/privacy-and-security.md`, `AGENTS.md` (security invariant 2)

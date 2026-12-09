@@ -147,6 +147,12 @@ extension XCUIApplication {
     }
 
     @MainActor
+    /// Presses the keyboard's Search key by typing Return into the focused field. Tapping the key itself fails on iOS 27
+    /// simulators, which report its frame below the screen and so cannot scroll it into view.
+    func submitSearch(in field: XCUIElement) {
+        field.typeText("\n")
+    }
+
     func dismissLibrarySearch() {
         buttons.matching(NSPredicate(format: "label IN %@", ["close", "Cancel"])).firstMatch.tap()
     }

@@ -257,6 +257,7 @@ struct ClipDetailView: View {
         if isSheet {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { library.openClipID = nil }
+                    .accessibilityIdentifier(MobileAccessibilityID.clipDetailDone)
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {

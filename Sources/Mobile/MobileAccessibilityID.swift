@@ -107,6 +107,7 @@ enum MobileAccessibilityID {
     static let aiWorking = "ai-working"
     static let aiAnswer = "ai-answer"
     static let aiDone = "ai-done"
+    static let clipDetailDone = "clip-detail-done"
     static let aiCopy = "ai-copy"
     static let collectionKindPicker = "collection-kind"
     static let smartGroupsMatch = "smart-groups-match"

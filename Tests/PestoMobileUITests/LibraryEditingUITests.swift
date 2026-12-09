@@ -56,7 +56,7 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertTrue((editor.value as? String ?? "").contains("sunscreen"), "the typed text stays on the card")
         XCTAssertFalse(element(MobileAccessibilityID.editTextButton, in: app).exists)
 
-        app.buttons["Done"].firstMatch.tap()
+        element(MobileAccessibilityID.clipDetailDone, in: app).tap()
 
         XCTAssertTrue(card(containing: "sunscreen", in: app).waitForExistence(timeout: timeout), "the edit was kept")
         let undo = element(MobileAccessibilityID.undoButton, in: app)

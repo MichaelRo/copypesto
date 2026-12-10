@@ -270,25 +270,12 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setUpCapture() {
-        pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [
-            UTType.plainText.identifier, UTType.utf8PlainText.identifier, UTType.url.identifier,
-            UTType.image.identifier
-        ])
-        capture.offers = { [weak self] waiting in
-            guard let self, model.copyWaiting != waiting else { return }
-            model.copyWaiting = waiting
-        }
         capture.finished = { [weak self] outcome in self?.captureFinished(outcome) }
     }
 
     private func showSet() {
         let shown = openedSet?.showing(additions.items)
         model.menu = KeyboardMenu(hasFullAccess: true) { shown }
-    }
-
-    /// Apple's Paste button was tapped: iOS hands over the copy without asking.
-    override func paste(itemProviders: [NSItemProvider]) {
-        capture.save(tapped: itemProviders)
     }
 
     private func captureFinished(_ outcome: KeyboardClipboardCapture.Outcome) {

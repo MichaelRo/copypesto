@@ -250,17 +250,14 @@ struct KeyboardRenderingTests {
         (view is UIPasteControl ? 1 : 0) + view.subviews.reduce(0) { $0 + pasteControls(in: $1) }
     }
 
-    @Test("Apple's Paste button shows in the chip row only while a copy waits, and a notice takes its place")
-    func whenACopyWaits_thenThePasteButtonShows() async throws {
+    @Test("the chip row never shows Apple's Paste button (ADR 0119); a save's notice still shows for a moment")
+    func whenACopyIsSaved_thenOnlyItsNoticeShows() async throws {
         let menu = Self.menus[3].1
         var counts: [String: Int] = [:]
         var pictures: [String: Data] = [:]
         let states: [(String, (KeyboardModel) -> Void)] = [
             ("idle", { _ in }),
-            ("waiting", { $0.copyWaiting = true }),
-            ("saved", { $0.copyWaiting = true
-                $0.captureNotice = .saved
-            })
+            ("saved", { $0.captureNotice = .saved })
         ]
         for (name, configure) in states {
             let image = try await render(
@@ -270,7 +267,7 @@ struct KeyboardRenderingTests {
             pictures[name] = try RenderedImage.pixels(image)
             RenderedImage.saveForReview(image, to: Self.output.appendingPathComponent("capture-\(name).png"))
         }
-        #expect(counts == ["idle": 0, "waiting": 1, "saved": 0])
+        #expect(counts == ["idle": 0, "saved": 0])
         #expect(pictures["saved"] != pictures["idle"])
     }
 

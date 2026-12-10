@@ -197,10 +197,7 @@ last hour, today, or everything except pinned clips; each asks you to confirm), 
 The iPhone and iPad keyboard comes in three sizes: **Small**, **System** and **Large**. System, the default, matches Apple's native keyboard height (two rows of cards on upright iPhone), so switching keyboards does not shift the app. Small shows one row of cards and Large shows bigger cards. Search keeps the size you chose.
 The keyboard can grow to make room for the controls. Its settings keep the size chooser above the preview.
 
-With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and look under *Copies made while the keyboard is open*:
-
-- **Save automatically off** (the default, **Save** button): after you copy something, Apple's paste icon appears at the top of the keyboard with *Save* beside it. Tap it to save the copy to Pesto. iOS doesn't ask for permission, because you chose it.
-- **Save automatically on**: the keyboard saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). If you decline, the *Save* button appears instead.
+With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and turn on *Save automatically* under *Copies made while the keyboard is open*. The keyboard then saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). With it off (the default), what you copy is saved the next time you open Pesto, and *Save Selection* saves text you select.
 
 You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved.
 

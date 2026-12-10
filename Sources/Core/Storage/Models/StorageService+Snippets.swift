@@ -61,19 +61,6 @@ public extension StorageService {
         return (item.id, before == nil)
     }
 
-    /// Replaces a snippet's title and text. The text is sealed the way ingest seals a copy (blob, preview, hash,
-    /// sensitivity masking), so an edited snippet is as private as a new one. Returns false when no such clip exists or
-    /// the text is empty; throws `ClipSizePolicy.TooLarge` for a text over the limit.
-    @discardableResult
-    func updateSnippet(id: UUID, title: String?, text: String) throws -> Bool {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        guard let item = try clip(id: id) else { return false }
-        let before = ClipSnapshot(item: item, linkPreviewFile: nil)
-        try writeSnippet(text, title: title, to: item)
-        recordReplacement(of: item, before: before, kind: .snippet)
-        return true
-    }
-
     /// Makes a text or code clip a snippet in place (ADR 0075): the same clip takes the new text and is pinned, so its
     /// note, tags, collection and place stay, and one Undo takes back both the text and the pin. The text must hold a
     /// `{{placeholder}}` (`ClipboardItem.isTemplate`); a caller turns `{name}` into fill-ins first. A secret, a clip

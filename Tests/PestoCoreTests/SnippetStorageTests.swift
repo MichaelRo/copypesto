@@ -88,66 +88,6 @@ struct SnippetStorageTests {
         try #require(ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
     }
 
-    @Test("editing a snippet replaces its text, title and preview, all sealed, and keeps it pinned")
-    func updateSnippet_replacesTextAndTitle() async throws {
-        let service = await service()
-        let id = try #require(await service.addSnippet("Hi {{cursor}},\n\nThanks", title: "Thanks"))
-        let before = try item(id).contentHash
-
-        let changed = try await service.updateSnippet(
-            id: id,
-            title: "Thank you",
-            text: "Dear {{cursor}},\n\nMany thanks"
-        )
-
-        #expect(changed)
-        let edited = try item(id)
-        #expect(edited.isPinned)
-        #expect(edited.customTitle == "Thank you")
-        #expect(edited.blob?.decryptedText() == "Dear {{cursor}},\n\nMany thanks")
-        #expect(edited.displayPreviewText == "Dear {{cursor}},\n\nMany thanks")
-        #expect(edited.previewText.isEmpty, "the preview must stay sealed")
-        #expect(edited.textLength == "Dear {{cursor}},\n\nMany thanks".count)
-        #expect(edited.contentHash != before)
-    }
-
-    @Test("an empty title removes the title; a long text keeps all of itself in the blob")
-    func updateSnippet_clearsTheTitleAndKeepsLongText() async throws {
-        let service = await service()
-        let id = try #require(await service.addSnippet("short", title: "Name"))
-        let long = String(repeating: "Dear customer, thank you. ", count: 60)
-
-        try await service.updateSnippet(id: id, title: "  ", text: long)
-
-        let edited = try item(id)
-        #expect(edited.customTitle == nil)
-        #expect(edited.blob?.decryptedText() == long)
-        #expect(edited.displayPreviewText.count == 500)
-    }
-
-    @Test("an edit that turns the text into a secret is masked like a copy would be")
-    func updateSnippet_secretIsMasked() async throws {
-        let service = await service()
-        let id = try #require(await service.addSnippet("harmless"))
-
-        try await service.updateSnippet(id: id, title: nil, text: "4111 1111 1111 1111")
-
-        let edited = try item(id)
-        #expect(edited.sensitivity == .creditCard)
-        #expect(!edited.previewText.contains("4111"))
-        #expect(edited.blob?.decryptedText() == "4111 1111 1111 1111")
-    }
-
-    @Test("editing a clip that is not there, or to nothing, changes nothing")
-    func updateSnippet_missingOrEmpty() async throws {
-        let service = await service()
-        let id = try #require(await service.addSnippet("keep me"))
-
-        #expect(try await service.updateSnippet(id: UUID(), title: nil, text: "x") == false)
-        #expect(try await service.updateSnippet(id: id, title: nil, text: "   ") == false)
-        #expect(try item(id).blob?.decryptedText() == "keep me")
-    }
-
     @Test(
         "saving or editing a snippet in the plain-text builder clears stale rich-text formatting from an earlier copy"
     )
@@ -182,7 +122,7 @@ struct SnippetStorageTests {
         })
         #expect(other.blob?.decryptedRichPayload() == rich)
 
-        try await service.updateSnippet(id: other.id, title: "Updated", text: "Updated {{date}}")
+        try await service.updateText(id: other.id, text: "Updated {{date}}")
         #expect(try item(other.id).blob?.decryptedRichPayload() == nil)
     }
 
@@ -263,9 +203,9 @@ struct SnippetStorageTests {
         #expect(boards.first?.sortOrder == 5)
     }
 
-    @Test("editing a snippet updates HistoryStore's search index immediately")
+    @Test("editing a snippet's text updates HistoryStore's search index immediately")
     @MainActor
-    func updateSnippet_refreshesHistoryStoreSearchIndexImmediately() async throws {
+    func whenSnippetTextEdited_thenSearchIndexFollows() async throws {
         let store = HistoryStore(container: container)
         store.setVisible(true)
         store.refresh()
@@ -279,12 +219,12 @@ struct SnippetStorageTests {
         #expect(index.matching(HistoryCriteria(query: "snippet")) == [id])
         #expect(index.matching(HistoryCriteria(query: "@snippet")) == [id])
 
-        try await service.updateSnippet(id: id, title: "OmegaTitle", text: "Revised {{input:Partner}} text")
+        try await service.updateText(id: id, text: "Revised {{input:Partner}} text")
         try await store.waitForRefresh()
 
         index = try #require(store.searchIndex())
-        #expect(index.matching(HistoryCriteria(query: "omegatitle")) == [id])
         #expect(index.matching(HistoryCriteria(query: "revised")) == [id])
-        #expect(index.matching(HistoryCriteria(query: "alphatitle")).isEmpty)
+        #expect(index.matching(HistoryCriteria(query: "initial")).isEmpty)
+        #expect(index.matching(HistoryCriteria(query: "@snippet")) == [id])
     }
 }

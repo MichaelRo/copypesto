@@ -9,7 +9,7 @@ public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
     case show, quickLook, preview, openLink, showInFinder, openWith, saveImage, saveToPhotos, decodeJWT, barcode
     case aiActions, share
     // Organize
-    case pin, moveToCollection, mark, rename, editText, editSnippet, showDetails, pasteShortcut
+    case pin, moveToCollection, mark, rename, editText, showDetails, pasteShortcut
     case setExpiry, selectClips
     /// The rest
     case privacy, delete
@@ -137,8 +137,7 @@ public enum CardMenuModel {
     private static func iOSOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
         guard !facts.isCovered else { return [.selectClips] }
         var organize: [CardMenuEntry] = [.moveToCollection, .mark, .showDetails]
-        if textEditable(facts), !facts.canEditSnippet { organize.append(.editText) }
-        if facts.canEditSnippet { organize.append(.editSnippet) }
+        if textEditable(facts) { organize.append(.editText) }
         return organize + [.setExpiry, .selectClips]
     }
 

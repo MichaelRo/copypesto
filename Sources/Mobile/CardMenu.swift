@@ -19,7 +19,6 @@ struct CardMenu: View {
             && { if case .openInBrowser = LinkOpenPolicy.action(for: item.displayPreviewText) { true } else { false }
             }()
         facts.canEditText = card.appState.canEditText(item)
-        facts.canEditSnippet = card.appState.canEditSnippet(item)
         facts.secretChoice = card.isCoveredForPrivacy ? nil : SecretChoice.offered(for: item).flatMap {
             $0 == .notASecret && !card.appState.secretReveal.canAuthenticate ? nil : $0
         }
@@ -158,20 +157,7 @@ struct CardMenu: View {
         case .selectClips:
             Button("Select Clips", systemImage: "checkmark.circle") { card.library.beginSelection(with: item.id) }
         default:
-            snippetRow(entry)
-        }
-    }
-
-    @ViewBuilder
-    private func snippetRow(_ entry: CardMenuEntry) -> some View {
-        let item = card.item
-        if entry == .editSnippet {
-            Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
-                Task {
-                    guard let text = await loadPlainText(item) else { return }
-                    card.library.beginSnippetEdit(of: item, text: text)
-                }
-            }
+            EmptyView()
         }
     }
 
@@ -232,13 +218,6 @@ struct CardMenu: View {
 
     static func canPreview(item: ClipboardItem, isConcealed: Bool) -> Bool {
         item.sensitivityRaw == nil && !isConcealed
-    }
-
-    private func loadPlainText(_ item: ClipboardItem) async -> String? {
-        if let container = card.appState.historyContainer {
-            return await ClipContent.load(itemID: item.id, container: container)?.plainText
-        }
-        return ClipContent.of(item)?.plainText
     }
 }
 

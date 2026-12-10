@@ -72,6 +72,7 @@ extension MobileAppState {
         storageService?.undoHistory.clear()
         undoOfferDismissal?.cancel()
         undoOffer = nil
+        undoOfferNote = nil
         clipboardOfferCount = nil
         hasSupportedPasteboardContent = false
         pendingFill = nil

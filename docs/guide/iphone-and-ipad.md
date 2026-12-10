@@ -16,7 +16,7 @@ keyboard shortcuts work as you expect.
   filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
   [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
 - **A clip's menu.** Touch and hold a card for **Copy As**, **Edit Details** (title, note, tags), **Edit Text…**,
-  **Make Snippet…**, **Color**, **Move to Collection** and the **Privacy** actions. **Delete** is last.
+  **Color**, **Move to Collection** and the **Privacy** actions. **Delete** is last.
 - **A clip's details.** Tap **Edit Details** to open the clip: its title at the top, the clip as a card with where it
   came from, when and how long at its foot, then its collection, its tags and a note. Tap any of them and type. A text
   clip's card is its text: tap it to put the cursor there (**Edit Text…** in the menu does the same). There is no Save
@@ -25,6 +25,13 @@ keyboard shortcuts work as you expect.
   pick a color or **Remove Color**. The card shows the color as it does in the library. Once a clip has an expiry, or
   is marked Sensitive or kept as a Secret, a chip says so: tap it to change or clear the expiry, or for **Mark as Not
   Sensitive** or **Not a Secret**, which asks for Face ID or your passcode.
+- **Snippets.** A snippet's card is its text too, and Pesto tints its questions as you type. **When you copy** under
+  the card lists them: rename one, give it a starting value or remove it. **Insert** adds a question or an automatic
+  fill at the cursor. To turn a text clip into a snippet, select the part that changes and choose **Make Question**
+  from the edit menu. **Make Snippet…** under the card does the same. Apple's on-device model names the question where
+  it is available; otherwise Pesto names it for the kind of value, such as a date, an email or a number. The words you
+  selected become its starting value. A snippet saves like any text. If you remove its last question, the clip stays
+  pinned and the Undo banner says *No longer a snippet*. **New Snippet** starts one from scratch.
 - **GIFs.** Touch and hold a GIF to see it play above the menu, or choose **Preview** to see it larger. With
   Reduce Motion on, Pesto shows the first frame.
 - **Pinning and collections.** A pinned clip, or one in a collection, is kept past the retention limits and

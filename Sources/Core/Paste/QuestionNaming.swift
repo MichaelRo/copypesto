@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import Synchronization
 
 /// What Make Question calls a question (ADR 0120): the on-device model's name for the blank when it answers, else the
 /// kind of value selected (a date, an email…), else a plain name; always one the text does not already ask, so two
@@ -7,6 +8,42 @@ import Foundation
 public enum QuestionNaming {
     private static let contextLength = 400
     private static let maxWords = 4
+
+    /// How long Make Question waits for the model, so it stays one write.
+    public static let limit = Duration.seconds(2)
+
+    /// The model's name for a question made from `selection`, or nil when it fails, answers with nothing usable or is
+    /// slower than `limit`.
+    public static func name(
+        in text: String, selection: NSRange, using complete: @escaping SnippetNaming.Completion,
+        limit: Duration = limit
+    ) async
+    -> String? {
+        let ask = request(in: text, selection: selection)
+        // Not a task group: a group waits for every child before it returns, so a model call that ignores cancellation
+        // would hold Make Question for as long as it ran. The first of the answer and the limit resumes; the other is
+        // cancelled and ignored.
+        let answer = Mutex<CheckedContinuation<String?, Never>?>(nil)
+        let finish: @Sendable (String?) -> Void = { name in
+            answer.withLock { waiting in
+                waiting?.resume(returning: name)
+                waiting = nil
+            }
+        }
+        var racers: [Task<Void, Never>] = []
+        let name = await withCheckedContinuation { continuation in
+            answer.withLock { $0 = continuation }
+            racers = [
+                Task { await finish((try? complete(ask.system, ask.message)).flatMap(Self.name(fromAnswer:))) },
+                Task {
+                    try? await Task.sleep(for: limit)
+                    finish(nil)
+                }
+            ]
+        }
+        racers.forEach { $0.cancel() }
+        return name
+    }
 
     public static func request(in text: String, selection: NSRange) -> SnippetNaming.Request {
         let ns = text as NSString

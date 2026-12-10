@@ -44,30 +44,52 @@ extension MobileAppState {
         ) && item.blob != nil
     }
 
-    /// Turns the clip itself into a snippet (ADR 0075): the editor's text, with `{name}` made a fill-in, replaces
-    /// the clip's and the clip is pinned; one Undo takes back both.
-    @discardableResult
-    func convertToSnippet(id: UUID, title: String?, text: String) async -> Bool {
-        guard let service = storageService, !isHistoryLockedNow(), let existingItem = historyStore?.item(for: id),
-              canMakeSnippet(existingItem) else { return false }
-        let prepared = FillInParser.convertingAllVariables(in: text)
-        let oldHash = existingItem.contentHash
-        let oldTitle = existingItem.customTitle
-        let textChanged = ClipContent.of(existingItem)?.plainText != prepared
-        let cleanTitle = Self.cleanedTitle(title)
+    /// The on-device model's name for a question made from `selection` (ADR 0120), nil when it is off, unavailable,
+    /// fails or is slower than `QuestionNaming.limit`: Make Question then names it by its kind.
+    func nameQuestion(in text: String, selection: NSRange) async -> String? {
+        guard aiAvailability().isAvailable else { return nil }
+        return await QuestionNaming.name(in: text, selection: selection, using: questionNamer)
+    }
+
+    /// Make Question in a clip's card (ADR 0120): the selection, or a question at the caret, becomes `{{input:…}}`,
+    /// named by the model, else by its kind, else *question*. In a snippet it is an edit of the draft, returned for the
+    /// card to show; a clip that is not one yet becomes a snippet in one write over `revision`, carrying what was
+    /// typed before, so one Undo takes it all back. `isStillAsked` says whether the draft is still the one asked
+    /// about once the model answered. Nil when nothing was made.
+    func makeQuestion(
+        in item: ClipboardItem, text: String, revision: String, selection: NSRange,
+        isStillAsked: @MainActor () -> Bool
+    ) async
+    -> QuestionInsertion? {
+        guard !isHistoryLockedNow(), canEditText(item) else { return nil }
+        let fallback = String(localized: "question", comment: "The name of a question made from selected text")
+        guard SnippetEditPolicy.makingQuestion(in: text, selection: selection, fallbackName: fallback) != nil else {
+            tell(String(localized: "Select text outside a question to make one."), isProblem: true)
+            return nil
+        }
+        let name = await nameQuestion(in: text, selection: selection)
+        guard isStillAsked(), !isHistoryLockedNow(), let made = SnippetEditPolicy.makingQuestion(
+            in: text, selection: selection, name: name, fallbackName: fallback
+        ) else { return nil }
+        if item.isPinned { return made }
+        guard canMakeSnippet(item) else { return nil }
+        return await makeSnippet(item, text: made.text, revision: revision) ? made : nil
+    }
+
+    private func makeSnippet(_ item: ClipboardItem, text: String, revision: String) async -> Bool {
+        guard let service = storageService else { return false }
         let mark = service.undoHistory.recordedCount
+        let before = TextArrival.drawnKey(of: item)
         do {
-            let outcome = try await service.convertToSnippet(id: id, title: cleanTitle, text: prepared)
-            if case let .refused(words) = TextEditPolicy.snippetResult(for: outcome) {
-                tell(words, isProblem: true)
+            let conversion = try await service.convertToSnippet(
+                id: item.id, title: item.customTitle, text: text, ifStillAt: revision
+            )
+            let commit = TextEditPolicy.commit(for: conversion)
+            if let refusal = commit.result.refusal {
+                tell(conversion == .stale ? Self.changedElsewhere : refusal, isProblem: true)
                 return false
             }
-            await waitForUpdatedSnippet(
-                existingItem, oldHash: oldHash, oldTitle: oldTitle, cleanTitle: cleanTitle,
-                textChanged: textChanged, becomesPinned: true
-            )
-            textEdits += 1
-            await Task.yield()
+            await drawAgain(item, after: before)
             offerUndo(since: mark)
             clipWasKept()
             return true
@@ -78,10 +100,6 @@ extension MobileAppState {
             tell(String(localized: "Couldn\u{2019}t save the snippet."), isProblem: true)
         }
         return false
-    }
-
-    func canEditSnippet(_ item: ClipboardItem) -> Bool {
-        item.isTemplate && canEditText(item)
     }
 
     @discardableResult
@@ -113,46 +131,6 @@ extension MobileAppState {
         return false
     }
 
-    @discardableResult
-    func updateSnippet(id: UUID, title: String?, text: String) async -> Bool {
-        guard let service = storageService else { return false }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            tell(String(localized: "A snippet can\u{2019}t be empty."), isProblem: true)
-            return false
-        }
-        guard let existingItem = historyStore?.item(for: id),
-              !secretReveal.concealment(for: existingItem).isConcealed else
-        {
-            return false
-        }
-        let prepared = FillInParser.convertingAllVariables(in: text)
-        let oldHash = existingItem.contentHash
-        let oldTitle = existingItem.customTitle
-        let textChanged = ClipContent.of(existingItem)?.plainText != prepared
-        let cleanTitle = Self.cleanedTitle(title)
-        let mark = service.undoHistory.recordedCount
-        do {
-            guard try await service.updateSnippet(id: id, title: cleanTitle, text: prepared) else {
-                tell(String(localized: "Couldn\u{2019}t save the snippet."), isProblem: true)
-                return false
-            }
-            await waitForUpdatedSnippet(
-                existingItem, oldHash: oldHash, oldTitle: oldTitle, cleanTitle: cleanTitle,
-                textChanged: textChanged
-            )
-            textEdits += 1
-            await Task.yield()
-            offerUndo(since: mark)
-            return true
-        } catch let refusal as ClipSizePolicy.TooLarge {
-            tell(refusal.message, isProblem: true)
-        } catch {
-            Self.snippetLogger.error("Updating a snippet failed: \(error.localizedDescription, privacy: .public)")
-            tell(String(localized: "Couldn\u{2019}t save the snippet."), isProblem: true)
-        }
-        return false
-    }
-
     private static func cleanedTitle(_ title: String?) -> String? {
         let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == false ? trimmed : nil
@@ -165,37 +143,5 @@ extension MobileAppState {
             try? await Task.sleep(for: .milliseconds(20))
             historyStore?.refresh()
         }
-    }
-
-    private func waitForUpdatedSnippet(
-        _ item: ClipboardItem,
-        oldHash: String,
-        oldTitle: String?,
-        cleanTitle: String?,
-        textChanged: Bool,
-        becomesPinned: Bool = false
-    ) async {
-        let id = item.id
-        let deadline = ContinuousClock.now + .seconds(5)
-        if textChanged {
-            while ContinuousClock.now < deadline, !TextArrival.hasArrived([id: oldHash], current: { itemID in
-                let latest = historyStore?.item(for: itemID) ?? item
-                return latest.modelContext == nil || latest.isDeleted ? nil : latest.contentHash
-            }) {
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-        } else if oldTitle != cleanTitle {
-            while ContinuousClock.now < deadline {
-                let latest = historyStore?.item(for: id) ?? item
-                if latest.modelContext == nil || latest.isDeleted || latest.customTitle == cleanTitle { break }
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-        }
-        while becomesPinned, ContinuousClock.now < deadline {
-            let latest = historyStore?.item(for: id) ?? item
-            if latest.modelContext == nil || latest.isDeleted || latest.isPinned { break }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        historyStore?.refresh()
     }
 }

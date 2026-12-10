@@ -90,8 +90,9 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   Recognized Text, Page Title and Preview Image where a clip has them), AI Actions and Save to Photos (a picture;
   add-only Photos permission); then Add to Collection (New Collection… last, which files the clip in what it creates as
   one Undo step; smart collections are not offered), Color (ten colors and Remove Color, ADR 0089, ADR 0095, ADR 0110), Edit Details, Edit Text…
-  (text and code) and Select Clips; then Privacy (Mark as Sensitive, Treat as Secret, Hide Again). Make Snippet… (ADR
-  0075) is in the detail. A text clip is the icon row and nine rows, which fit an iPhone 17 without scrolling. A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
+  (text and code) and Select Clips; then Privacy (Mark as Sensitive, Treat as Secret, Hide Again). Make Snippet… sits
+  under a text clip's card in the detail, and a snippet's card is its editor, with Insert ▾ under it and *When you
+  copy* below (ADR 0120). A text clip is the icon row and nine rows, which fit an iPhone 17 without scrolling. A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
   button for `{{clipboard}}` (never a silent read); selection and app name stay empty on iOS. The same copy actions are
   in the detail's More menu. SwiftUI gives a grid no "tap the preview" hook, so Edit Details is
   the way into the detail.

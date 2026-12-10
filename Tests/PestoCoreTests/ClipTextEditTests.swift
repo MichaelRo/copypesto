@@ -407,11 +407,15 @@ struct ClipTextEditTests {
         #expect(try clip(id).blob?.decryptedText() == "small")
     }
 
-    @Test("a snippet edited through the general path stays a snippet edit")
-    func whenSnippetEdited_thenItsLabelStays() async throws {
+    @Test("a snippet's text is edited as any text is, and stays a pinned snippet (ADR 0120)")
+    func whenSnippetEdited_thenItIsATextEditAndStaysASnippet() async throws {
         let id = try #require(try await service.addSnippet("Dear {{name}}", title: "Greeting"))
-        try await service.updateSnippet(id: id, title: "Greeting", text: "Hello {{name}}")
-        #expect(history.undoLabel == .editSnippet)
+        #expect(try await service.updateText(id: id, text: "Hello {{name}}") == .saved)
+        #expect(history.undoLabel == .editText)
+        let edited = try clip(id)
+        #expect(edited.isPinned)
+        #expect(edited.isTemplate)
+        #expect(edited.customTitle == "Greeting")
     }
 }
 

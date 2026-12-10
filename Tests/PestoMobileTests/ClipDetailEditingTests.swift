@@ -72,6 +72,50 @@ struct ClipDetailEditingTests {
         #expect(model.textEdit?.revision == saved.contentHash, "the next draft starts over the saved text")
     }
 
+    @Test("moving from the text to a question's field and back saves nothing; leaving both saves once (ADR 0120)")
+    func whenFocusMovesBetweenTextAndQuestions_thenOnlyLeavingBothSaves() async throws {
+        let model = LibraryModel()
+        var saves: [String] = []
+        model.saveTextEdit = { saves.append($0.draft) }
+        let id = UUID()
+        model.open(id)
+        model.type("Hi {{input:Name}}!", in: id, original: "Hi {{input:Name}}", revision: "r1")
+
+        model.editingFocus("text", true)
+        model.editingFocus("text", false)
+        try await Task.sleep(for: .milliseconds(20))
+        model.editingFocus("question-1", true)
+        try await Task.sleep(for: LibraryModel.focusSettling * 2)
+        #expect(saves.isEmpty, "focus moved inside the snippet: no save")
+
+        model.editingFocus("question-1", false)
+        model.editingFocus("text", true)
+        try await Task.sleep(for: LibraryModel.focusSettling * 2)
+        #expect(saves.isEmpty)
+
+        model.editingFocus("text", false)
+        try await Task.sleep(for: LibraryModel.focusSettling * 2)
+        #expect(saves == ["Hi {{input:Name}}!"])
+    }
+
+    @Test("Make Question hands the draft over, so leaving the text afterwards saves nothing again")
+    func whenDraftHandedOver_thenLeavingDoesNotSave() async throws {
+        let model = LibraryModel()
+        var saves = 0
+        model.saveTextEdit = { _ in saves += 1 }
+        let id = UUID()
+        model.open(id)
+        model.editingFocus("text", true)
+        model.type("Hello Ana", in: id, original: "Hello", revision: "r1")
+
+        model.handOverTextEdit()
+        model.editingFocus("text", false)
+        try await Task.sleep(for: LibraryModel.focusSettling * 2)
+
+        #expect(saves == 0)
+        #expect(model.textEdit == nil)
+    }
+
     @Test("a draft typed into another clip's card is not mixed with the open one")
     func whenTypedForAnotherClip_thenTheOldDraftIsSavedFirst() {
         let model = LibraryModel()

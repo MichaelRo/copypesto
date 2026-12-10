@@ -204,8 +204,8 @@ struct EveryActionUndoTests {
     @Test("editing a snippet's text is undone to the old text, and redone to the new")
     func whenSnippetEdited_thenTheTextGoesBackAndForth() async throws {
         let id = try #require(try await service.addSnippet("old {{x}}", title: "Old"))
-        try await service.updateSnippet(id: id, title: "New", text: "new {{y}} text")
-        #expect(history.undoLabel == .editSnippet)
+        try await service.updateText(id: id, text: "new {{y}} text")
+        #expect(history.undoLabel == .editText)
 
         try await service.undo()
         var snippet = try #require(clips().first)
@@ -216,7 +216,7 @@ struct EveryActionUndoTests {
         try await service.redo()
         snippet = try #require(clips().first)
         #expect(snippet.displayPreviewText == "new {{y}} text")
-        #expect(snippet.customTitle == "New")
+        #expect(snippet.customTitle == "Old")
     }
 
     @Test("an imported collection takes its clips and its collection back together")

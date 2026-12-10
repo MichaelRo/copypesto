@@ -8,6 +8,7 @@ import UIKit
 struct AppleIntelligenceSection: View {
     @AppStorage(Setting.appleIntelligenceEnabled) private var enabled: Bool
     @Environment(\.pestoAccent) private var accent
+    @Environment(MobileAppState.self) private var appState
 
     private var system: AIAvailability {
         AIAvailability.system
@@ -22,6 +23,7 @@ struct AppleIntelligenceSection: View {
             } else {
                 Toggle("Use Apple Intelligence", isOn: $enabled)
                     .accessibilityIdentifier(MobileAccessibilityID.appleIntelligenceToggle)
+                    .onChange(of: enabled) { appState.writeQuickInsert() }
                 status
             }
         } header: {

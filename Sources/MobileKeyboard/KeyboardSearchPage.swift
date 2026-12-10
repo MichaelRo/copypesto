@@ -158,34 +158,68 @@ struct KeyboardSearchPage: View {
         KeyboardSearchCaret(color: accent, lastEdit: query.text)
     }
 
+    /// The matches, led by the Ask control once the field holds words (ADR 0116). The control stays in the lead slot
+    /// while the matches scroll beside it, and Done never asks.
     @ViewBuilder
     private func matchRow(_ fit: KeyboardSearchLayout) -> some View {
-        if results.isEmpty {
-            Text("No clips match.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        let offersAsk = AskHeuristic.offersAsk(text: query.text, lastAppliedKeywords: nil)
+        if !offersAsk, results.isEmpty {
+            noMatches
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 6) {
-                    ForEach(results) { entry in
-                        match(entry, fit: fit)
-                            .modifier(KeyboardCardActions(
-                                entry: entry,
-                                returnsAfterInsert: model.menu.returnsAfterInsert,
-                                choose: { longPress in pick(entry, longPress) },
-                                useRecognizedText: { text in pickRecognizedText(entry, text) }
-                            ))
-                    }
+            HStack(spacing: 6) {
+                if offersAsk {
+                    KeyboardAskControl(
+                        form: askForm(fit), isQuestion: AskHeuristic.looksLikeQuestion(query.text),
+                        isAsking: model.isAsking, ask: { model.ask() }
+                    )
+                    .padding(.leading, 3)
                 }
-                .padding(.horizontal, 3)
-                .padding(.vertical, 2)
+                if results.isEmpty {
+                    // Beside the field there is no room for both; Ask says more than a cut-off "No clips match."
+                    if offersAsk, fit.matches == .inline { Spacer(minLength: 0) } else { noMatches }
+                } else {
+                    matches(fit)
+                }
             }
-            .keyboardScrollEdgesHidden()
             .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
-            .id(query.search ?? "")
         }
+    }
+
+    private var noMatches: some View {
+        Text("No clips match.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func askForm(_ fit: KeyboardSearchLayout) -> KeyboardAskControl.Form {
+        switch fit.matches {
+        case .cards: .card(height: KeyboardSearchMetrics.resultCard(size: model.keyboardSize, isRegular: isRegular)
+                .height)
+        case .strip: .pill(height: fit.trayHeight - 4)
+        case .inline: .pill(height: fit.fieldHeight - 4)
+        }
+    }
+
+    private func matches(_ fit: KeyboardSearchLayout) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 6) {
+                ForEach(results) { entry in
+                    match(entry, fit: fit)
+                        .modifier(KeyboardCardActions(
+                            entry: entry,
+                            returnsAfterInsert: model.menu.returnsAfterInsert,
+                            choose: { longPress in pick(entry, longPress) },
+                            useRecognizedText: { text in pickRecognizedText(entry, text) }
+                        ))
+                }
+            }
+            .padding(.horizontal, 3)
+            .padding(.vertical, 2)
+        }
+        .keyboardScrollEdgesHidden()
+        .id(query.search ?? "")
     }
 
     @ViewBuilder

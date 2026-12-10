@@ -69,7 +69,7 @@ struct KeyboardRenderingTests {
         )
     }
 
-    private static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    static let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent(".build/keyboard-renders", isDirectory: true)
 
     private static let standup = QuickInsertEntry(
@@ -98,7 +98,7 @@ struct KeyboardRenderingTests {
         QuickInsertCollection(id: UUID(), name: "Work", symbolName: "briefcase", entryIDs: [standup.id])
     ])
 
-    private static let menus: [(String, KeyboardMenu)] = [
+    static let menus: [(String, KeyboardMenu)] = [
         ("restricted", KeyboardMenu(hasFullAccess: false) { set }),
         ("unavailable", KeyboardMenu(hasFullAccess: true) { nil }),
         ("empty", KeyboardMenu(hasFullAccess: true) { .empty }),
@@ -107,7 +107,7 @@ struct KeyboardRenderingTests {
 
     /// Hosted in a real window of the app's scene: `ImageRenderer` draws the scroll views, the segmented filter and
     /// the Globe key as placeholders, because they are UIKit underneath.
-    private func render(
+    func render(
         _ menu: KeyboardMenu, width: CGFloat, regular: Bool, dark: Bool, search: String? = nil,
         configure: (KeyboardModel) -> Void = { _ in }, inspect: (UIView) -> Void = { _ in }
     ) async throws

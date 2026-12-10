@@ -45,6 +45,9 @@ public struct KeyboardMenu: Equatable, Sendable {
     public let accent: WidgetSnapshot.Theme
     public let keyboardSize: KeyboardSize
     public let setCreatedAt: Date?
+    /// The person's Apple Intelligence switch, carried by the set (ADR 0116): Ask may use the model only while it is
+    /// on.
+    public let asksWithModel: Bool
     /// The icons of the listed clips' apps (ADR 0074); none while locked.
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
@@ -63,6 +66,7 @@ public struct KeyboardMenu: Equatable, Sendable {
             accent = .brand
             keyboardSize = .system
             setCreatedAt = nil
+            asksWithModel = false
             appIcons = [:]
             entries = []
             collections = []
@@ -83,6 +87,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         accent = activeSet?.accent ?? .brand
         keyboardSize = activeSet?.keyboardSize ?? .system
         setCreatedAt = activeSet?.createdAt
+        asksWithModel = activeSet?.asksWithModel ?? false
         if activeSet == nil {
             state = .unavailable
         } else if isLocked {

@@ -170,15 +170,17 @@ public final class SyncFolderService {
             await current.value
             return status
         }
+        // The run clears `current` itself, in the same main-actor step as its last check of `again`. Cleared by this
+        // caller after `await`, a sync asked for in between would join a run that had already ended and never pass.
         let run = Task { @MainActor in
             repeat {
                 again = false
                 await pass()
             } while again && !stopped && !Task.isCancelled
+            current = nil
         }
         current = run
         await run.value
-        current = nil
         return status
     }
 

@@ -98,6 +98,173 @@ struct KeyboardSearchTests {
         #expect(KeyboardShelfFilter.words("gate").title == "gate")
     }
 
+    private actor Questions {
+        private(set) var asked: [String] = []
+
+        func note(_ question: String) {
+            asked.append(question)
+        }
+    }
+
+    /// Holds an answer until the test opens it, so an answer that should have been dropped arrives anyway.
+    private actor Gate {
+        private var isOpen = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func wait() async {
+            guard !isOpen else { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        func open() {
+            isOpen = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    private func asking(
+        _ model: KeyboardModel, answer: AskPestoQuery, gate: Gate? = nil
+    )
+    -> (questions: Questions, flags: () -> [Bool]) {
+        let questions = Questions()
+        var flags: [Bool] = []
+        model.makeAsk = { asksWithModel in
+            flags.append(asksWithModel)
+            return KeyboardAsk { question in
+                await questions.note(question)
+                await gate?.wait()
+                return answer
+            }
+        }
+        return (questions, { flags })
+    }
+
+    @Test("Ask asks the page's own words, closes into what it found and says so")
+    func whenAsked_thenTheAnswerFiltersTheShelf() async {
+        let model = KeyboardModel()
+        let query = AskPestoQuery(keywords: "address", types: [], range: .week)
+        let (questions, _) = asking(model, answer: query)
+        var spoken: [String] = []
+        model.announce = { spoken.append($0) }
+        model.openSearch()
+        model.typeInSearch("the address I copied last week ")
+
+        let task = model.ask()
+        #expect(model.isAsking)
+        await task?.value
+
+        #expect(await questions.asked == ["the address I copied last week"])
+        #expect(!model.isAsking)
+        #expect(model.shelfFilter == .asked(question: "the address I copied last week", query: query))
+        #expect(spoken == [String(localized: "Filters applied: \(query.summary)")])
+    }
+
+    @Test("an answer with nothing to filter by keeps the word search, and says so")
+    func whenTheAnswerHasNoFilters_thenTheWordsAreKeptAndSaid() async {
+        let model = KeyboardModel()
+        _ = asking(model, answer: AskPestoQuery(keywords: "", types: [], range: .all))
+        var spoken: [String] = []
+        model.announce = { spoken.append($0) }
+        model.openSearch()
+        model.typeInSearch("what was that")
+
+        await model.ask()?.value
+
+        #expect(model.shelfFilter == .words("what was that"))
+        #expect(spoken == [String(localized: "No filters found in that. Showing matches for the words.")])
+    }
+
+    @Test("Ask may use the model only when the set carries the switch on")
+    func whenAsked_thenTheSetsSwitchDecidesTheModel() async {
+        for isOn in [true, false] {
+            let model = KeyboardModel()
+            model.menu = KeyboardMenu(hasFullAccess: true) {
+                QuickInsertSet(createdAt: .now, entries: [], asksWithModel: isOn)
+            }
+            let (_, flags) = asking(model, answer: AskPestoQuery(keywords: "tea", types: [], range: .all))
+            model.openSearch()
+            model.typeInSearch("tea")
+            await model.ask()?.value
+            #expect(flags() == [isOn])
+        }
+    }
+
+    @Test("a blank field asks nothing")
+    func whenTheFieldIsBlank_thenNothingIsAsked() async {
+        let model = KeyboardModel()
+        let (questions, flags) = asking(model, answer: AskPestoQuery(keywords: "x", types: [], range: .all))
+        model.openSearch()
+        model.typeInSearch("   ")
+        #expect(model.ask() == nil)
+        #expect(!model.isAsking)
+        #expect(await questions.asked.isEmpty)
+        #expect(flags().isEmpty)
+    }
+
+    @Test("an edit, Done, reopening or closing while Ask runs drops its answer")
+    func whenThePageChangesWhileAsking_thenTheAnswerIsDropped() async {
+        let query = AskPestoQuery(keywords: "", types: [.url], range: .today)
+        struct Change {
+            let name: String
+            let act: (KeyboardModel) -> Void
+            var kept: KeyboardShelfFilter?
+        }
+        let changes = [
+            Change(name: "typing") { $0.typeInSearch("s") },
+            Change(name: "deleting") { $0.deleteInSearch() },
+            Change(name: "clearing") { $0.clearSearch() },
+            Change(name: "Done", act: { $0.finishSearch() }, kept: .words("links from today")),
+            Change(name: "closing, a pick or hiding") { $0.closeSearch() },
+            Change(name: "opening again") { $0.openSearch() }
+        ]
+        for change in changes {
+            let (name, act, kept) = (change.name, change.act, change.kept)
+            let model = KeyboardModel()
+            var spoken: [String] = []
+            model.announce = { spoken.append($0) }
+            let gate = Gate()
+            _ = asking(model, answer: query, gate: gate)
+            model.openSearch()
+            model.typeInSearch("links from today")
+            let task = model.ask()
+            act(model)
+            #expect(!model.isAsking, "\(name)")
+            await gate.open()
+            await task?.value
+            #expect(model.shelfFilter == kept, "\(name)")
+            #expect(spoken.isEmpty, "\(name)")
+        }
+    }
+
+    @Test("a second Ask replaces the first, whose answer never applies")
+    func whenAskedAgain_thenOnlyTheLastAnswerApplies() async {
+        let model = KeyboardModel()
+        var answers = [
+            AskPestoQuery(keywords: "", types: [.url], range: .today),
+            AskPestoQuery(keywords: "", types: [.image], range: .week)
+        ]
+        let gate = Gate()
+        model.makeAsk = { _ in
+            let answer = answers.removeFirst()
+            let held = answer.types == [.url] ? gate : nil
+            return KeyboardAsk { _ in
+                await held?.wait()
+                return answer
+            }
+        }
+        model.openSearch()
+        model.typeInSearch("pictures this week")
+        let first = model.ask()
+        let second = model.ask()
+        await second?.value
+        await gate.open()
+        await first?.value
+        #expect(model.shelfFilter == .asked(
+            question: "pictures this week", query: AskPestoQuery(keywords: "", types: [.image], range: .week)
+        ))
+    }
+
     @Test("the caret shows for half a second from each keystroke, then blinks off and on")
     func whenTimePasses_thenTheCaretBlinksFromTheLastKeystroke() {
         let typed = Date(timeIntervalSinceReferenceDate: 1000)
@@ -142,6 +309,28 @@ struct KeyboardSearchTests {
                 #expect(!text.contains(forbidden), "\(name) names \(forbidden)")
             }
         }
+    }
+
+    @Test("Ask is fed only the page's own query: no other text reaches the interpreter (ADR 0116)")
+    func whenScanned_thenAskReadsOnlyTheQuery() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/MobileKeyboard")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        #expect(files.count > 20, "the keyboard's sources moved")
+        var asks: [String] = []
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for forbidden in ["QueryInterpreter", "interpret("] {
+                #expect(!text.contains(forbidden), "\(file.lastPathComponent) names \(forbidden)")
+            }
+            for line in text.split(separator: "\n") where line.contains(".ask(") && !line.contains(".ask()") {
+                asks.append("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+        #expect(asks.count == 1 && asks[0].hasPrefix("KeyboardModel.swift: ") && asks[0].contains(".ask(question)"))
+        let model = try String(contentsOf: folder.appendingPathComponent("KeyboardModel.swift"), encoding: .utf8)
+        #expect(model.contains("guard let question = searchQuery?.search"))
     }
 
     @Test("the page offers the layouts of the person's own keyboards, in order, and names those it cannot type")

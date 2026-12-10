@@ -2,6 +2,7 @@
 import CoreGraphics
 import Observation
 import PestoCore
+import UIKit
 
 /// What the keyboard's view draws: the menu, the text selected in the app (ADR 0105), the search page's own query
 /// (ADR 0063) and whether iOS wants the keyboard's own switch key.
@@ -27,22 +28,38 @@ final class KeyboardModel {
     /// until the chip's clear button, another chip or the keyboard hiding drops it.
     private(set) var shelfFilter: KeyboardShelfFilter?
 
+    /// True from the Ask control's tap until its answer applies or something drops it (ADR 0116).
+    private(set) var isAsking = false
+    /// Builds the question's asker from the set's Apple Intelligence switch; a test hands in its own interpreter.
+    @ObservationIgnored var makeAsk: @MainActor (_ asksWithModel: Bool) -> KeyboardAsk = {
+        KeyboardAsk(asksWithModel: $0)
+    }
+
+    @ObservationIgnored var announce: @MainActor (String) -> Void = {
+        UIAccessibility.post(notification: .announcement, argument: $0)
+    }
+
+    @ObservationIgnored private var asker: KeyboardAsk?
+
     var isSearching: Bool {
         searchQuery != nil
     }
 
     func openSearch(starting text: String? = nil, limit: Int = KeyboardQuery.maxLength) {
+        cancelAsk()
         searchQuery = KeyboardQuery(starting: text, limit: limit)
     }
 
     /// Leaves the page and anything it left on the shelf: a clip picked from the page, or the keyboard hiding.
     func closeSearch() {
+        cancelAsk()
         searchQuery = nil
         shelfFilter = nil
     }
 
     /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.
     func finishSearch() {
+        cancelAsk()
         shelfFilter = searchQuery?.search.map(KeyboardShelfFilter.words)
         searchQuery = nil
     }
@@ -57,6 +74,30 @@ final class KeyboardModel {
         searchQuery = nil
     }
 
+    /// The Ask control: the page's own words, and nothing else, become the question (ADR 0116). Its answer closes the
+    /// page through `finishAsk`; an edit, Done, a close or a second Ask drops it first. The task is for a test to
+    /// await.
+    @discardableResult
+    func ask() -> Task<Void, Never>? {
+        guard let question = searchQuery?.search else { return nil }
+        cancelAsk()
+        let asker = makeAsk(menu.asksWithModel)
+        self.asker = asker
+        let task = asker.ask(question) { [weak self] query in
+            guard let self, searchQuery != nil else { return }
+            self.asker = nil
+            isAsking = false
+            finishAsk(with: query)
+            if case .asked = shelfFilter {
+                announce(String(localized: "Filters applied: \(query.summary)"))
+            } else {
+                announce(String(localized: "No filters found in that. Showing matches for the words."))
+            }
+        }
+        isAsking = task != nil
+        return task
+    }
+
     func reopenSearch() {
         openSearch(starting: shelfFilter?.reopensWith)
         shelfFilter = nil
@@ -67,15 +108,24 @@ final class KeyboardModel {
     }
 
     func typeInSearch(_ characters: String, composingHangul: Bool = false) {
+        cancelAsk()
         searchQuery?.type(characters, composingHangul: composingHangul)
     }
 
     func deleteInSearch(decomposingHangul: Bool = false) {
+        cancelAsk()
         searchQuery?.deleteBackward(decomposingHangul: decomposingHangul)
     }
 
     func clearSearch() {
+        cancelAsk()
         searchQuery?.clear()
+    }
+
+    private func cancelAsk() {
+        asker?.cancel()
+        asker = nil
+        isAsking = false
     }
 }
 

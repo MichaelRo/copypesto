@@ -31,7 +31,9 @@ title and recognized text. The keyboard's word search runs over rows that `Keybo
   It sits inside the match area: the first card in the cards mode, the first pill in the strip and inline modes of
   `KeyboardSearchLayout`. The page and its keys keep the height ADR 0114 gives them. The control is the app's Ask chip,
   sparkles and "Ask". It is plain while the words look like a search, accent-filled once they read like a question
-  (`AskHeuristic.looksLikeQuestion`), and a spinner while asking. **Only the control asks. Done always means Done**: it
+  (`AskHeuristic.looksLikeQuestion`), and a spinner with "Asking…" while it asks (`KeyboardAskControl`). It stays in
+  the lead slot while the matches scroll beside it. In the row beside the field, where there is no room for both, it
+  replaces "No clips match.". **Only the control asks. Done always means Done**: it
   keeps the word matches under the term chip, as ADR 0112 says, even when they are none. The owner chose this on
   2026-12-10. The alternative was the Mac's Return rule (`AskHeuristic.returnAsks`): Done asks when a question finds
   nothing, with or without the key relabelled Ask. With the control in the match area, asking from Done saves no tap.
@@ -43,7 +45,9 @@ title and recognized text. The keyboard's word search runs over rows that `Keybo
   and a chosen range. It takes Model types because `Core/Paste` may not import `Core/Search` (ADR 0007).
   Keywords match as the word search does, label matches first. The page closes, and
   the shelf shows the matches under ADR 0112's term chip. The chip names the filters (`AskPestoQuery.summary`, for
-  example Links · past 7 days · “address”) and VoiceOver reads it as "Asked: …". A tap reopens the page with the
+  example Links · past 7 days · “address”) and VoiceOver reads it as "Asked: …".
+  When the page closes, VoiceOver says "Filters applied: …", the app's words, or that no filters were found and the
+  words' matches are shown. A tap reopens the page with the
   question in the field. The chip's clear button, another chip, hiding the keyboard, the set going away and a pick
   from the page drop it, as for a word search. One value carries both kinds of filter
   (`KeyboardShelfFilter` in the keyboard target: words, or a question with its query) and replaces

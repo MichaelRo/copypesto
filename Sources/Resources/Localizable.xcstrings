@@ -5444,6 +5444,46 @@
         }
       }
     },
+    "Asking…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking…"
+          }
+        }
+      }
+    },
+    "Finds clips by what the words describe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finds clips by what the words describe"
+          }
+        }
+      }
+    },
+    "Filters applied: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filters applied: %@"
+          }
+        }
+      }
+    },
+    "No filters found in that. Showing matches for the words.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No filters found in that. Showing matches for the words."
+          }
+        }
+      }
+    },
     "Edits the search": {
       "localizations": {
         "en": {

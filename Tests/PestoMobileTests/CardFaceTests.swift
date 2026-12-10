@@ -216,10 +216,7 @@ struct CardFaceTests {
     /// Hosted in a real window of the app's scene: outside one, the face's foot line is never laid out.
     @MainActor
     private func renderFaceInWindow(_ item: ClipboardItem, showsMarkDot: Bool) async throws -> Data {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
-            "the hosted test runs inside the app, which has a window scene"
-        )
+        let scene = try await HostedScene.scene()
         let size = CGSize(width: 179, height: CardGridLayout.cardHeight(forWidth: 179))
         let view = ClipCardFace(
             item: item, face: .text, media: CardMediaState(), width: size.width,

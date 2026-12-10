@@ -28,18 +28,15 @@ final class KeyboardModel {
     /// until the chip's clear button, another chip or the keyboard hiding drops it.
     private(set) var shelfFilter: KeyboardShelfFilter?
 
-    /// True from the Ask control's tap until its answer applies or something drops it (ADR 0116).
-    private(set) var isAsking = false
-    /// Builds the question's asker from the set's Apple Intelligence switch; a test hands in its own interpreter.
-    @ObservationIgnored var makeAsk: @MainActor (_ asksWithModel: Bool) -> KeyboardAsk = {
-        KeyboardAsk(asksWithModel: $0)
-    }
+    /// The one question in flight (ADR 0116); a test hands in one with its own interpreter.
+    var asker = KeyboardAsk()
 
     @ObservationIgnored var announce: @MainActor (String) -> Void = {
         UIAccessibility.post(notification: .announcement, argument: $0)
     }
 
-    @ObservationIgnored private var asker: KeyboardAsk?
+    /// The Ask signpost (ADR 0116), from the tap until the answer applies or something drops it; it carries no text.
+    @ObservationIgnored private var asking: PerfInterval?
 
     var isSearching: Bool {
         searchQuery != nil
@@ -80,13 +77,11 @@ final class KeyboardModel {
     @discardableResult
     func ask() -> Task<Void, Never>? {
         guard let question = searchQuery?.search else { return nil }
-        cancelAsk()
-        let asker = makeAsk(menu.asksWithModel)
-        self.asker = asker
-        let task = asker.ask(question) { [weak self] query in
+        endAskInterval()
+        asking = PerfSignposts.ask.begin("Ask")
+        let task = asker.ask(question, asksWithModel: menu.asksWithModel) { [weak self] query in
             guard let self, searchQuery != nil else { return }
-            self.asker = nil
-            isAsking = false
+            endAskInterval()
             finishAsk(with: query)
             if case .asked = shelfFilter {
                 announce(String(localized: "Filters applied: \(query.summary)"))
@@ -94,7 +89,7 @@ final class KeyboardModel {
                 announce(String(localized: "No filters found in that. Showing matches for the words."))
             }
         }
-        isAsking = task != nil
+        if task == nil { endAskInterval() }
         return task
     }
 
@@ -122,10 +117,19 @@ final class KeyboardModel {
         searchQuery?.clear()
     }
 
+    /// True from the Ask control's tap until its answer applies or something drops it.
+    var isAsking: Bool {
+        asker.isAsking
+    }
+
     private func cancelAsk() {
-        asker?.cancel()
-        asker = nil
-        isAsking = false
+        asker.cancel()
+        endAskInterval()
+    }
+
+    private func endAskInterval() {
+        asking?.end()
+        asking = nil
     }
 }
 

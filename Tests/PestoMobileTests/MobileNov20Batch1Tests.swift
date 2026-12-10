@@ -128,9 +128,7 @@ extension MobilePasteboardGlobals {
             context.insert(item1)
             context.insert(item2)
 
-            let scene = try #require(
-                UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-            )
+            let scene = try await HostedScene.scene()
             let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
             let cardSize = CGSize(width: 170, height: 153)
             let stack = VStack(spacing: 12) {

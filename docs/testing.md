@@ -354,7 +354,7 @@ ingest, pins one and files one in the collection "Trip" (`MobileSeed`, Debug onl
 UICTContentSizeCategoryAccessibilityL` a large text size. The iPad test turns the simulator to landscape, where the split
 view shows its sidebar; the screenshot it attaches comes out rotated. After a long press or a sheet, XCTest waits about
 60 seconds for an "animations complete" notice that never comes (the app is idle, measured at 0% CPU), so each of the
-longer tests takes over two minutes. The tests are hosted in the iOS app, so the runtime seams keep them off real data as on the Mac. The target
+longer tests takes over two minutes. The tests are hosted in the iOS app, so the runtime seams keep them off real data as on the Mac. A test that draws in a real window gets the app's scene or windows from `HostedScene`, which waits up to 10 seconds: the test process can start before iOS connects the scene (on a loaded Mac, or when such a suite runs first), and a single read of `connectedScenes` then failed or skipped the test (`HostedSceneTests` scans for one). The target
 also compiles `Tests/PestoCoreTests/Sync`, which proves the sync format and its keys on iOS; a helper there that needs
 AppKit is left out in `Pesto.yml`. The gate does not run these tests yet. A simulator has no iCloud Keychain, no real
 iCloud Drive and no Face ID hardware: those are hand checks on a device. `LayoutSwapUITests` (iPad) forces the library's size class with `PESTO_UITEST_SIZE_CLASS` and flips it with a control only a `-UITestMode` Debug build carries (`UITestLayout`), because XCUITest cannot resize an iPad window: it proves an unsaved Edit Text draft, the search text, the open clip and the first visible card (`PESTO_UITEST_EXTRA_CLIPS` seeds filler notes so the grid scrolls) survive the swap there and back; a real Split View resize stays a hand check. `LibraryEditingUITests` (iPhone) edits a clip's
@@ -436,6 +436,13 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
 - **Search page** (ADR 0063): tap the magnifying glass: the field, a row of clips and the letters show and the keyboard
   grows; type `bas`: the row narrows and nothing appears in the app's field; 123 types digits into the search; pick a
   clip: it is inserted and the page closes; Done closes it without inserting.
+- **Ask** (ADR 0116): at the largest set (ADR 0113), with Instruments' Points of Interest (the "Ask" interval of the
+  `Ask` category, from the tap to the filters) and Xcode's memory gauge attached to `PestoKeyboard`, type
+  `links from last week` and tap Ask, once right after the keyboard opens (cold) and once again (warm). Pass: the
+  control spins with Asking…, the word matches stay on screen, the page closes into the chip with what it found,
+  VoiceOver reads the filters, and memory goes back down afterwards. Record both times in ADR 0116. Typing while it
+  asks drops the answer. Again with Pesto's Apple Intelligence switch off, and on an iOS 18 device or simulator: the
+  rules answer, with no model.
 - **Layouts and keys** (ADR 0066): with English and Hebrew keyboards added in iOS Settings, the language key names the
   layout and holding space switches to Hebrew (Delete at the end of the top row); a held key shows its callout, a longer
   hold on `e` offers é, and sliding picks one; Shift once, a double tap locks caps. Add Korean: ㅎ ㅏ ㄴ types 한 and

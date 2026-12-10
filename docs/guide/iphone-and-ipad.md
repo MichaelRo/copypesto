@@ -75,7 +75,10 @@ Without Full Access it types numbers and punctuation. With Full Access it shows 
 pinned clips, snippets and the collections you choose under *Keyboard & AutoFill*. Its search page types only into
 Pesto's own search field, never into the app behind it, and keeps the keyboard's size. Tap **Done** with a search typed to go back to the clips with
 only the matches showing; the search stays as a chip at the start of the row. Tap the chip to change the search, or
-its clear button to see all your clips again. It makes no network requests.
+its clear button to see all your clips again. Or type what you are looking for, such as "links from last week",
+and tap **Ask** in front of the matches: Pesto turns the words into filters, and the chip shows what it found. Only
+what you typed goes to Apple's on-device model, and only with Pesto's Apple Intelligence switch on; otherwise simple
+built-in rules answer. It makes no network requests.
 [Keyboard on iPhone and iPad](using-pesto.md#keyboard-on-iphone-and-ipad) covers its size and *Save automatically*.
 
 ## Widgets

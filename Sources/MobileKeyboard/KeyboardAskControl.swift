@@ -27,7 +27,7 @@ struct KeyboardAskControl: View {
         Button {
             if !isAsking { ask() }
         } label: {
-            label(ink: ink)
+            KeyboardAskLabel(isCard: isCard, isAsking: isAsking, ink: ink)
                 .frame(width: width, height: height)
                 .background { background(dark: dark, drawsAccent: drawsAccent) }
                 .contentShape(.rect)
@@ -54,24 +54,6 @@ struct KeyboardAskControl: View {
         return false
     }
 
-    private func label(ink: Color) -> some View {
-        HStack(spacing: 5) {
-            if isAsking {
-                ProgressView().controlSize(.small).tint(ink)
-            } else {
-                Image(systemName: "sparkles").imageScale(.small)
-            }
-            (isAsking ? Text("Asking…") : Text("Ask"))
-                .fontWeight(isCard ? .semibold : .regular)
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .font(.subheadline)
-        .foregroundStyle(ink)
-        .padding(.horizontal, isCard ? 8 : 12)
-        .accessibilityHidden(true)
-    }
-
     @ViewBuilder
     private func background(dark: Bool, drawsAccent: Bool) -> some View {
         let fill = KeyboardKeyStyle.fill(isAccent: false, isFunction: false, pressed: false, dark: dark, accent: accent)
@@ -86,5 +68,33 @@ struct KeyboardAskControl: View {
                 }
             }
             .shadow(color: KeyboardChrome.keyShadow(dark: dark), radius: 0, x: 0, y: 1)
+    }
+}
+
+/// The control's sparkles or spinner and its word. On a card they stack, so "Asking…" and the spinner fit the card's
+/// width; on a pill they sit in a row. A larger text size shrinks the word rather than spill out of the card.
+struct KeyboardAskLabel: View {
+    let isCard: Bool
+    let isAsking: Bool
+    let ink: Color
+
+    var body: some View {
+        let layout = isCard ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 5))
+        layout {
+            if isAsking {
+                ProgressView().controlSize(.small).tint(ink)
+            } else {
+                Image(systemName: "sparkles").imageScale(.small)
+            }
+            (isAsking ? Text("Asking…") : Text("Ask"))
+                .fontWeight(isCard ? .semibold : .regular)
+                .lineLimit(1)
+                .minimumScaleFactor(isCard ? 0.6 : 1)
+                .fixedSize(horizontal: !isCard, vertical: false)
+        }
+        .font(.subheadline)
+        .foregroundStyle(ink)
+        .padding(.horizontal, isCard ? 4 : 12)
+        .accessibilityHidden(true)
     }
 }

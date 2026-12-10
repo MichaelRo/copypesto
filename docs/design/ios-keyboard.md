@@ -262,6 +262,9 @@ Sections 5.1–5.3 describe the first version; ADRs 0062, 0063 and 0066 supersed
   shift layers, long-press accents, Korean composed by `HangulComposer`), and 123, globe, a language key with the
   layout's two capitals when there are two or more (not a globe: iOS's globe leaves Pesto; ADR 0074), space (a hold
   also moves to the next layout) and Done. iPad puts Delete on the top row and Done on the middle row, with Shift on both sides.
+  **Ask** (`KeyboardAskControl`, ADR 0116) leads the matches, a card or a pill like them: plain for words, in the
+  accent for a question, a spinner with Asking… while it asks. It closes the page into the term chip with what it
+  found; only the field's text reaches the model.
 - **Not typeable here:** Japanese and Chinese, which need an input method; the field's placeholder says so.
 - **Touches on a card** go through one UIKit recognizer (`KeyboardPressRecognizer`, decided by `KeyboardPress`), not
   SwiftUI's `onTapGesture` and `onLongPressGesture`: those held a touch that started on a card until it had moved

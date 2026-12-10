@@ -80,6 +80,20 @@ struct MobileQuickInsertThumbnailTests {
         #expect(try fixture.read().asksWithModel)
     }
 
+    @Test("the keyboard's options come only from the preferences they are read from, the theme and locks included")
+    func whenOptionsAreRead_thenEveryValueComesFromTheGivenDefaults() {
+        let defaults = ThrowawayDefaults.make()
+        let locked = UUID()
+        defaults.set(LockedCollections.encode([locked]), for: Setting.lockedCollections)
+        defaults.set(AppTheme.mortar.rawValue, for: Setting.appTheme)
+
+        let options = QuickInsertTarget.options(from: defaults)
+
+        #expect(options.lockedCollectionIDs == [locked])
+        #expect(options.accent == MobileAppState.widgetTheme(from: defaults))
+        #expect(options.accent != MobileAppState.widgetTheme(from: ThrowawayDefaults.make()))
+    }
+
     @Test("emptying the set, which the History Lock does, removes the thumbnail sidecars")
     func whenTheSetIsEmptied_thenTheThumbnailsGo() async throws {
         let library = try await MobileTestLibrary()

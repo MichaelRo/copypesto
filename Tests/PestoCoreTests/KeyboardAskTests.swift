@@ -32,7 +32,7 @@ struct KeyboardAskTests {
     private let address = AskPestoQuery(keywords: "address", types: [], range: .week)
 
     private func asker(_ answers: Answers) -> KeyboardAsk {
-        KeyboardAsk { await answers.interpret($0) }
+        KeyboardAsk { question, _ in await answers.interpret(question) }
     }
 
     @Test("an answer applies once, and the machine is idle again")
@@ -40,7 +40,7 @@ struct KeyboardAskTests {
         let answers = Answers()
         let ask = asker(answers)
         let applied = Applied()
-        let task = ask.ask("links from today") { applied.queries.append($0) }
+        let task = ask.ask("links from today", asksWithModel: false) { applied.queries.append($0) }
         #expect(ask.state == .asking(question: "links from today"))
 
         await answers.answer("links from today", with: links)
@@ -54,7 +54,7 @@ struct KeyboardAskTests {
         let answers = Answers()
         let ask = asker(answers)
         let applied = Applied()
-        let task = ask.ask("links from today") { applied.queries.append($0) }
+        let task = ask.ask("links from today", asksWithModel: false) { applied.queries.append($0) }
 
         ask.cancel()
         #expect(ask.state == .idle)
@@ -69,8 +69,8 @@ struct KeyboardAskTests {
         let answers = Answers()
         let ask = asker(answers)
         let applied = Applied()
-        let first = ask.ask("links from today") { applied.queries.append($0) }
-        let second = ask.ask("the address from last week") { applied.queries.append($0) }
+        let first = ask.ask("links from today", asksWithModel: false) { applied.queries.append($0) }
+        let second = ask.ask("the address from last week", asksWithModel: false) { applied.queries.append($0) }
         #expect(ask.state == .asking(question: "the address from last week"))
 
         await answers.answer("the address from last week", with: address)
@@ -86,8 +86,8 @@ struct KeyboardAskTests {
         let answers = Answers()
         let ask = asker(answers)
         let applied = Applied()
-        let first = ask.ask("links from today") { applied.queries.append($0) }
-        let second = ask.ask("the address from last week") { applied.queries.append($0) }
+        let first = ask.ask("links from today", asksWithModel: false) { applied.queries.append($0) }
+        let second = ask.ask("the address from last week", asksWithModel: false) { applied.queries.append($0) }
 
         await answers.answer("links from today", with: links)
         await first?.value
@@ -102,7 +102,7 @@ struct KeyboardAskTests {
     @Test("blank words ask nothing")
     func whenTheQuestionIsBlank_thenNothingIsAsked() {
         let ask = asker(Answers())
-        #expect(ask.ask("   ") { _ in Issue.record("applied") } == nil)
+        #expect(ask.ask("   ", asksWithModel: false) { _ in Issue.record("applied") } == nil)
         #expect(ask.state == .idle)
     }
 
@@ -110,25 +110,50 @@ struct KeyboardAskTests {
     func whenTheQuestionHasSpaces_thenItIsTrimmed() async {
         let answers = Answers()
         let ask = asker(answers)
-        let task = ask.ask("  links from today \n") { _ in }
+        let task = ask.ask("  links from today \n", asksWithModel: false) { _ in }
         #expect(ask.state == .asking(question: "links from today"))
         await answers.answer("links from today", with: links)
         await task?.value
     }
 
-    @Test("the model is used only with Pesto's switch on and a device that can run it")
-    func whenChoosingTheInterpreter_thenBothMustAllow() {
-        #expect(KeyboardAsk.usesModel(asksWithModel: true, system: .available))
-        #expect(!KeyboardAsk.usesModel(asksWithModel: false, system: .available))
-        #expect(!KeyboardAsk.usesModel(asksWithModel: true, system: .unavailable(.deviceNotEligible)))
-        #expect(!KeyboardAsk.usesModel(asksWithModel: false, system: .unavailable(.modelNotReady)))
+    private final class Device {
+        var availability = AIAvailability.available
+    }
+
+    private actor Models {
+        private(set) var used: [Bool] = []
+
+        func note(_ usesModel: Bool) {
+            used.append(usesModel)
+        }
+    }
+
+    @Test("the model is used only with Pesto's switch on and a device that can run it, as each question is asked")
+    func whenChoosingTheInterpreter_thenBothMustAllow() async {
+        let device = Device()
+        let models = Models()
+        let ask = KeyboardAsk(
+            interpret: { _, usesModel in
+                await models.note(usesModel)
+                return AskPestoQuery(keywords: "", types: [], range: .all)
+            },
+            availability: { device.availability }
+        )
+        for (isOn, system) in [
+            (true, AIAvailability.available), (false, .available),
+            (true, .unavailable(.deviceNotEligible)), (false, .unavailable(.modelNotReady))
+        ] {
+            device.availability = system
+            await ask.ask("links", asksWithModel: isOn) { _ in }?.value
+        }
+        #expect(await models.used == [true, false, false, false])
     }
 
     @Test("with the model off, the rules answer")
     func whenTheModelIsOff_thenTheRulesAnswer() async {
-        let ask = KeyboardAsk(asksWithModel: false, system: .available)
+        let ask = KeyboardAsk(availability: { .available })
         let applied = Applied()
-        let task = ask.ask("links from today") { applied.queries.append($0) }
+        let task = ask.ask("links from today", asksWithModel: false) { applied.queries.append($0) }
         await task?.value
         #expect(applied.queries == [RuleBasedQueryInterpreter().interpret("links from today")])
     }

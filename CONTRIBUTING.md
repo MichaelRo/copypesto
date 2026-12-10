@@ -28,7 +28,7 @@ Core tests with no project and no signing. Everything below `make setup-signing`
 git clone https://github.com/MichaelRo/copypesto.git
 cd copypesto
 export PATH="$(scripts/install-tools.sh):$PATH"   # the pinned xcodegen, swiftformat and swiftlint (a newer one can format differently)
-git config core.hooksPath .githooks           # pre-commit lint and Core tests, pre-push checks
+git config core.hooksPath .githooks           # format and lint on commit, secrets scan on push
 make setup-signing  # once, only to run the app: see "What make setup-signing changes" below
 make build          # generates Pesto.xcodeproj and builds; needs no certificate (make run does)
 make test-core      # fast SPM unit tests, no Xcode project required
@@ -122,7 +122,7 @@ Most conventions are enforced by a test, so `make test-core` tells you. The ones
 | A new setting row is in `SettingsIndex` | `SettingsIndexDriftTests` | AGENTS.md |
 | A count in a sentence has a plural entry in `Localizable.xcstrings` | `VocabularyTests` | AGENTS.md |
 | Animations go through `Motion.animation`; colors through `pestoAccent` | `MotionRoutingTests`, `AccentUsageTests` | AGENTS.md |
-| No new network host or analytics SDK | `NetworkGuardTests` (hosts); `ModuleBoundaryTests` and the pre-push hook (analytics) | AGENTS.md |
+| No new network host or analytics SDK | `NetworkGuardTests` (hosts); `ModuleBoundaryTests` and CI's `no-analytics` check (analytics) | AGENTS.md |
 | No home path or personal email in a tracked file | `PersonalDataTests` | |
 
 After adding a Swift file, run `make generate` so the Xcode project sees it.

@@ -26,16 +26,19 @@ struct VerifyReceiptTests {
         scriptURL.deletingLastPathComponent().appendingPathComponent("verify_scope.py")
     }
 
-    private func makeTempGitRepo() throws -> TempRepo {
+    private func makeTempGitRepo(
+        inheriting inherited: [String: String] = ProcessInfo.processInfo.environment
+    ) throws
+    -> TempRepo {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-verify-receipt-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        _ = try run("/usr/bin/git", ["init", "-q"], in: dir)
-        _ = try run("/usr/bin/git", ["config", "user.email", "test@copypesto.net"], in: dir)
-        _ = try run("/usr/bin/git", ["config", "user.name", "Pesto Test"], in: dir)
+        _ = try run("/usr/bin/git", ["init", "-q"], in: dir, inheriting: inherited)
+        _ = try run("/usr/bin/git", ["config", "user.email", "test@copypesto.net"], in: dir, inheriting: inherited)
+        _ = try run("/usr/bin/git", ["config", "user.name", "Pesto Test"], in: dir, inheriting: inherited)
         try Data("hello\n".utf8).write(to: dir.appendingPathComponent("README.md"))
-        _ = try run("/usr/bin/git", ["add", "README.md"], in: dir)
-        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "initial"], in: dir)
+        _ = try run("/usr/bin/git", ["add", "README.md"], in: dir, inheriting: inherited)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "initial"], in: dir, inheriting: inherited)
         let tree = try run("/usr/bin/git", ["rev-parse", "HEAD^{tree}"], in: dir).output.trimmingCharacters(
             in: .whitespacesAndNewlines
         )
@@ -75,14 +78,16 @@ struct VerifyReceiptTests {
         _ executable: String,
         _ args: [String],
         in dir: URL,
-        env: [String: String] = [:]
+        env: [String: String] = [:],
+        inheriting inherited: [String: String] = ProcessInfo.processInfo.environment
     ) throws
     -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = args
         process.currentDirectoryURL = dir
-        var environment = ProcessInfo.processInfo.environment
+        // A git hook exports GIT_DIR and friends, which would point these commands at the real repository.
+        var environment = inherited.filter { !$0.key.hasPrefix("GIT_") }
         for (key, value) in env {
             environment[key] = value
         }
@@ -94,6 +99,21 @@ struct VerifyReceiptTests {
         process.waitUntilExit()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         return (process.terminationStatus, String(data: data, encoding: .utf8) ?? "")
+    }
+
+    @Test("a caller's GIT_DIR, as a git hook sets it, never reaches the temporary repository")
+    func whenGitDirIsInherited_thenThatRepositoryIsUntouched() throws {
+        let bystander = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: bystander.dir) }
+        _ = try run("/usr/bin/git", ["config", "user.name", "Owner"], in: bystander.dir)
+        var hookEnvironment = ProcessInfo.processInfo.environment
+        hookEnvironment["GIT_DIR"] = bystander.dir.appendingPathComponent(".git").path
+
+        let repo = try makeTempGitRepo(inheriting: hookEnvironment)
+        defer { try? FileManager.default.removeItem(at: repo.dir) }
+
+        let name = try run("/usr/bin/git", ["config", "user.name"], in: bystander.dir).output
+        #expect(name == "Owner\n")
     }
 
     @Test("a clean repo with a matching full-gate PASS receipt succeeds, including after a commit with the same tree")

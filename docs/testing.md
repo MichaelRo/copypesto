@@ -60,8 +60,7 @@ step and the summary. Reading the logs is what costs time and tokens, so don't.
 - A test that fails only because the test host died ("Test crashed with signal …") is re-run once, alone; if every failure of the run was such a crash and each passes on its own, the gate passes and its summary names them, and `concurrent.log` in the run folder lists the build and test processes sampled every 5 s so the cause can be matched (do not run `make bench-latency` or another build during the gate). An assertion failure or a second crash fails the gate.
 - A hosted Swift Testing suite nested in `HostedGlobals` is selected by function, `-only-testing:'PestoTests/HostedGlobals/<Suite>/<test>()'`; the suite name alone matches nothing and the run still says `TEST SUCCEEDED`. Read the `Test run with N tests` line for the count that ran.
 - `scripts/verify.sh --stage=core`, `--stage=app` or `--stage=mobile` (with `--no-ui` as CI passes it) runs one third of the gate, the way each CI job does. It is not the gate: the receipt it writes is not a full-gate receipt, and a release still needs a full run. `VERIFY_PRINT_PLAN=1 scripts/verify.sh <flags>` prints the steps a run would take and exits.
-- `scripts/verify.sh --fast` (lint, Core tests, Debug build) is enough between commits; the pre-commit hook already
-  runs lint and the Core tests.
+- `scripts/verify.sh --fast` (lint, Core tests, Debug build) is enough between commits; the git hooks run no tests.
 
 Logs are in `.build/verify/<run>/`. Screenshots are in `.build/ui-screenshots/<run>/<Test>/<step>.png`; a failing
 step also leaves `<step>.txt` (the accessibility tree) next to them.

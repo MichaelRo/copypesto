@@ -19,15 +19,25 @@ struct DocsAgreeWithToolingTests {
         return Set(source[list].split(separator: " ").map(String.init))
     }
 
-    @Test("CI and the pre-push hook grep for the same analytics SDKs, and AGENTS.md names every one")
+    @Test("AGENTS.md names every analytics SDK that CI greps for")
     func analyticsListsAgree() throws {
         let ci = try shellList(in: ".github/workflows/ci.yml")
-        let hook = try shellList(in: ".githooks/pre-push")
-        #expect(ci == hook, "ci.yml and pre-push disagree: \(ci.symmetricDifference(hook).sorted())")
+        #expect(ci.count >= 11, "the list was not read")
         let claude = try text("AGENTS.md")
         for name in ci {
             #expect(claude.contains("`\(name)`"), "AGENTS.md does not name \(name)")
         }
+    }
+
+    @Test("the git hooks take seconds: neither builds or tests, which CI does")
+    func hooksStayFast() throws {
+        for hook in [".githooks/pre-commit", ".githooks/pre-push"] {
+            let script = try text(hook)
+            for slow in ["swift test", "swift build", "xcodebuild", "verify.sh"] {
+                #expect(!script.contains(slow), "\(hook) runs \(slow)")
+            }
+        }
+        #expect(try text(".githooks/pre-push").contains("gitleaks"), "a pushed secret is public before CI runs")
     }
 
     @Test("the full gate is described with one duration everywhere")

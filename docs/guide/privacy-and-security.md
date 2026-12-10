@@ -15,7 +15,7 @@ clips that arrive through sync. Previously saved flagged clips stay in history a
 ## Where it stays
 Your history lives in `~/Library/Application Support/net.copypesto.pesto/` on this Mac. **Pesto uploads nothing itself.** There is no
 account, no analytics and no crash reporter. The only third-party code bundled is Sparkle, which installs updates; the
-project's build files are checked by a test, and a pre-push hook and a CI check refuse an import of any of eleven well-known analytics SDKs.
+project's build files are checked by a test, and a CI check refuses an import of any of eleven well-known analytics SDKs.
 
 The only network requests Pesto makes are:
 - **Update checks** (the appcast at copypesto.net), which install only with your approval. When you accept an update, the disk image is downloaded from GitHub (github.com, the project’s release page).

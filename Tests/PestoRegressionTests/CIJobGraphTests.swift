@@ -16,7 +16,7 @@ struct CIJobGraphTests {
     func whenAPartFails_thenVerifyFails() throws {
         let workflow = try ci()
         let verify = try workflow.job("verify")
-        #expect(try workflow.needs("verify") == Set(Self.parts + ["detect-changes"]))
+        #expect(try workflow.needs("verify") == Set(Self.parts + ["detect-changes", "repo-scans"]))
         let condition = try #require(verify.components(separatedBy: "runs-on:").first)
         #expect(
             condition.contains("if: >-\n      always() && (needs.detect-changes.result != 'success'\n"),
@@ -57,7 +57,8 @@ struct CIJobGraphTests {
             #expect(try workflow.job(part).contains("runs-on: xcode-27"))
             #expect(try workflow.needs(part) == ["detect-changes"])
         }
-        #expect(Set(workflow.jobs.keys) == Set(Self.parts + ["detect-changes", "no-analytics", "verify"]))
+        let others = ["detect-changes", "no-analytics", "repo-scans", "verify"]
+        #expect(Set(workflow.jobs.keys) == Set(Self.parts + others))
     }
 
     @Test("each part runs only its own stage of scripts/verify.sh, and the stages together are the CI gate")
@@ -87,6 +88,36 @@ struct CIJobGraphTests {
             #expect(job.contains("needs.detect-changes.outputs.seen != 'true'"), "\(part) ignores the pass marker")
         }
         #expect(try workflow.job("ios-unit").contains("needs.detect-changes.outputs.ios == 'true'"))
+    }
+
+    @Test("a change to docs that skips the Core tests still runs the repository scans, which read those files")
+    func whenOnlyDocsChange_thenTheScansRun() throws {
+        let workflow = try ci()
+        let scans = try workflow.job("repo-scans")
+        #expect(scans.contains("needs.detect-changes.outputs.docs == 'true'"))
+        #expect(scans.contains(
+            "(needs.detect-changes.outputs.code != 'true' || needs.detect-changes.outputs.seen == 'true')"
+        ))
+        #expect(scans.contains("swift test --no-parallel --filter PestoRegressionTests"))
+        let pattern = try #require(workflow.job("detect-changes").components(separatedBy: "docs_pattern='")
+            .dropFirst().first?.components(separatedBy: "'").first)
+        let matcher = try NSRegularExpression(pattern: pattern)
+        for path in [
+            "docs/guide/settings.md",
+            "docs/retired-terms.txt",
+            "decisions/README.md",
+            "AGENTS.md",
+            ".githooks/pre-push",
+            ".claude/settings.json"
+        ] {
+            let range = NSRange(path.startIndex..., in: path)
+            #expect(matcher.firstMatch(in: path, range: range) != nil, "\(path) alone would run no scan")
+        }
+        let verify = try workflow.job("verify")
+        #expect(verify.contains("needs.detect-changes.outputs.docs == 'true'"), "verify skips, which reads as a pass")
+        #expect(verify.contains("REPO_SCANS: ${{ needs.repo-scans.result }}"))
+        let markers = verify.components(separatedBy: "needs.detect-changes.outputs.code == 'true' && success()")
+        #expect(markers.count == 3, "a docs-only pass must never mark the code as passed")
     }
 
     @Test("every part uploads its own logs under its own name, even when it fails")

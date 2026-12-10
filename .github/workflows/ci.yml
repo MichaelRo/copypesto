@@ -30,6 +30,7 @@ jobs:
       ios: ${{ steps.filter.outputs.ios }}
       tree: ${{ steps.filter.outputs.tree }}
       seen: ${{ steps.seen.outputs.cache-hit }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +49,7 @@ jobs:
 
           # On a push to main, always run verification.
           if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "ios=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -64,6 +66,12 @@ jobs:
             exit 0
           fi
 
+          # Files the repository scans read that are not code, so they do not change the key above.
+          docs_pattern='^(docs/|decisions/|\.claude/|\.githooks/)|\.md$'
+          if echo "$diff_files" | grep -qE "$docs_pattern"; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+          fi
+
           # The iOS tests (about 15 minutes) run only when something the iPhone and iPad app builds from changed.
           ios_pattern='^(Sources/(Mobile|Core|Shared|Widget|Resources)|Tests/(PestoMobile|PestoCoreTests/(Sync|Support))|Package\.|Pesto\.yml|Pesto\.resolved|scripts/verify|\.github/workflows/)'
           if echo "$diff_files" | grep -qE "$ios_pattern"; then
@@ -77,7 +85,7 @@ jobs:
           if echo "$diff_files" | grep -qE "$code_pattern"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Only non-code files changed (docs, markdown, designs). Skipping macOS verify."
+            echo "Only non-code files changed (docs, markdown). Only the repository scans can apply."
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -148,6 +156,8 @@ jobs:
         with:
           path: ~/Library/Caches/org.swift.swiftpm
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
+      - name: Script tests
+        run: make test-scripts
       - name: Lint and the Core tests
         run: scripts/verify.sh --no-ui --stage=core
       - name: Upload logs
@@ -229,16 +239,41 @@ jobs:
           name: verify-logs-ios-unit
           path: .build/verify/**
 
+  # The tests that read docs, decisions and hooks are in PestoRegressionTests, which `lint-core` runs with the rest.
+  # When it will not (no code changed, or this code already passed) and such a file changed, they run alone here.
+  repo-scans:
+    needs: [detect-changes]
+    if: >-
+      github.event_name != 'push' && needs.detect-changes.outputs.docs == 'true'
+      && (needs.detect-changes.outputs.code != 'true' || needs.detect-changes.outputs.seen == 'true')
+      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
+      - name: Restore SwiftPM's download store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
+      - name: Repository scans
+        run: swift test --no-parallel --filter PestoRegressionTests
+
   # The check main's ruleset waits for. It runs whenever a part could have (and when `detect-changes` itself failed,
   # which must not read as a skip), and fails unless every part that was meant to run succeeded: a part that failed or
   # was cancelled fails it, and a part that was skipped passes only because nothing it checks changed (iOS) or because
-  # this exact content already passed (`seen`). On a pull request that is stacked or changes no code it is skipped
-  # like the old single job was, which reports success. A part re-run on its own turns this red check green.
+  # this exact content already passed (`seen`). On a pull request that is stacked, or changes neither code nor docs,
+  # it is skipped like the old single job was, which reports success. A part re-run on its own turns this red check green.
   verify:
-    needs: [detect-changes, lint-core, build-hosted, ios-unit]
+    needs: [detect-changes, lint-core, build-hosted, ios-unit, repo-scans]
     if: >-
       always() && (needs.detect-changes.result != 'success'
-      || (github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'
+      || (github.event_name != 'push'
+      && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.docs == 'true')
       && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -257,14 +292,21 @@ jobs:
           IOS_UNIT: ${{ needs.ios-unit.result }}
           IOS_CHANGED: ${{ needs.detect-changes.outputs.ios }}
           SEEN: ${{ needs.detect-changes.outputs.seen }}
+          REPO_SCANS: ${{ needs.repo-scans.result }}
+          CODE_CHANGED: ${{ needs.detect-changes.outputs.code }}
+          DOCS_CHANGED: ${{ needs.detect-changes.outputs.docs }}
         run: scripts/ci-verify-gate.sh
       - name: Remember that this content passed
-        if: success() && needs.detect-changes.outputs.seen != 'true' && needs.detect-changes.outputs.tree != ''
+        if: >-
+          needs.detect-changes.outputs.code == 'true' && success()
+          && needs.detect-changes.outputs.seen != 'true' && needs.detect-changes.outputs.tree != ''
         run: |
           mkdir -p .verified
           echo "passed" > .verified/result
       - name: Save the marker
-        if: success() && needs.detect-changes.outputs.seen != 'true' && needs.detect-changes.outputs.tree != ''
+        if: >-
+          needs.detect-changes.outputs.code == 'true' && success()
+          && needs.detect-changes.outputs.seen != 'true' && needs.detect-changes.outputs.tree != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .verified

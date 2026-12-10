@@ -93,6 +93,20 @@ public extension StorageService {
         return .converted
     }
 
+    /// `convertToSnippet` for a window that showed the clip at `revision` (ADR 0120): nothing is written when the
+    /// clip's content changed since or the clip is gone. The check, the write and the new revision are one turn of
+    /// the actor.
+    func convertToSnippet(
+        id: UUID, title: String?, text: String, ifStillAt revision: String
+    ) throws
+    -> RevisedSnippetConversion {
+        guard let current = try contentHash(ofClip: id) else { return .gone }
+        guard current == revision else { return .stale }
+        let outcome = try convertToSnippet(id: id, title: title, text: text)
+        guard outcome == .converted else { return .refused(outcome) }
+        return try .converted(revision: contentHash(ofClip: id))
+    }
+
     private func clip(id: UUID) throws -> ClipboardItem? {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1

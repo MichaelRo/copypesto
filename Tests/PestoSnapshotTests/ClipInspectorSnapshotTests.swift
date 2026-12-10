@@ -7,25 +7,28 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The Clip window (ADR 0071): a text clip with a title, note and tags, editable, and as a snippet being made (ADR
-/// 0075); and a hidden secret, details only.
+/// The Clip window (ADR 0071): a text clip with a title, note and tags, editable; a snippet edited in the same card
+/// with its questions under it (ADR 0120); and a hidden secret, details only.
 @MainActor
 final class ClipInspectorSnapshotTests: XCTestCase {
     private func snapshot(
-        editable: Bool, secret: Bool, colorScheme: ColorScheme, makingSnippet: Bool = false,
+        editable: Bool, secret: Bool, colorScheme: ColorScheme, snippet: Bool = false,
         file: StaticString = #filePath, testName: String = #function, line: UInt = #line
     ) throws {
         let container = try ModelContainerSetup.makeInMemory()
         let context = ModelContext(container)
         let collection = Pinboard(name: "Travel", symbolName: "airplane", colorHex: "#4F8A5B", sortOrder: 0)
         context.insert(collection)
-        let text = secret ? "••••••••••••" : "Flight LX 1612 lands at 18:40, gate B34. Pick up at arrivals."
+        let text = secret ? "••••••••••••" : snippet
+            ? #"Hi {{input:name default="Dana"}}, your flight lands {{date}}.{{optional:gate}} Gate B34.{{/optional}}"#
+            : "Flight LX 1612 lands at 18:40, gate B34. Pick up at arrivals."
         let item = ClipboardItem(
             timestamp: Date(timeIntervalSince1970: 1_750_000_000), type: .text, sourceBundleID: "com.apple.Notes",
             sourceAppName: "Notes", previewText: text,
             contentHash: UUID().uuidString, byteSize: text.utf8.count, deviceID: "test-device", sequenceNumber: 1,
             collectionID: secret ? nil : collection.id
         )
+        item.isPinned = snippet
         if secret {
             item.sensitivityRaw = SensitivityCategory.apiKey.rawValue
         } else {
@@ -40,9 +43,8 @@ final class ClipInspectorSnapshotTests: XCTestCase {
         appState.historyContainer = container
         let model = TextEditModel(
             clipID: item.id, text: editable ? text : "", revision: item.contentHash, isMonospaced: false,
-            isEditable: editable
+            isEditable: editable, isPinned: snippet
         ) { _, _, _ in TextEditCommit(result: .saved, revision: nil) }
-        if makingSnippet { model.beginSnippet(title: "Mom's arrival") }
         let size = TextEditWindowController.defaultSize
         let root = ClipInspectorRoot(model: model)
             .frame(width: size.width, height: size.height)
@@ -66,8 +68,12 @@ final class ClipInspectorSnapshotTests: XCTestCase {
         try snapshot(editable: true, secret: false, colorScheme: .dark)
     }
 
-    func test_whenMakingSnippet_thenTheSnippetEditorTakesTheTextPane() throws {
-        try snapshot(editable: true, secret: false, colorScheme: .light, makingSnippet: true)
+    func test_whenSnippet_thenItIsEditedInTheCardWithItsQuestionsUnderIt() throws {
+        try snapshot(editable: true, secret: false, colorScheme: .light, snippet: true)
+    }
+
+    func test_whenSnippetInDark_thenItIsEditedInTheCardWithItsQuestionsUnderIt() throws {
+        try snapshot(editable: true, secret: false, colorScheme: .dark, snippet: true)
     }
 
     func test_whenHiddenSecret_thenOnlyDetailsShow() throws {

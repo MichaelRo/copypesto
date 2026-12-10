@@ -125,9 +125,9 @@ when you open the pane, so there is nothing to press. *Add Collection* is in the
 ## Snippets
 ![The Snippets pane: your saved snippets with their placeholders, and a button to add one.](../images/settings-snippets.png)
 
-Text you paste again and again. *Edit* (or a double click) opens the snippet where it sits in the list, and *Add Snippet* opens a new one at the top of the
-list, with the same editor: a name, the text, *Insert* chips for the placeholders, and a card that shows what it pastes as.
-A snippet holds at least one placeholder, which is filled in or removed when you paste it. The editor asks for one before it saves. Esc cancels and ⌘Return saves.
+Text you paste again and again. *Edit* (or a double click) opens the snippet in its Clip window, in front of Settings, which stays open and lists the change when you close the window. *Add Snippet* opens a new one at the top of the
+list: a name, the text, menus for questions and fills, and *When you paste* with the questions it asks.
+A snippet holds at least one placeholder, which is filled in or removed when you paste it. A new snippet asks for one before it is added. Esc cancels and ⌘Return adds it.
 
 | Placeholder | What it pastes | Example |
 |---|---|---|

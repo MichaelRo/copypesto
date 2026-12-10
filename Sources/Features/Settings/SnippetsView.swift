@@ -59,16 +59,12 @@ struct SnippetsView: View {
     var body: some View {
         Form {
             Section {
-                if let editor, editor.clipID == nil, editor.anchorID == nil { editorView(editor) }
+                if let editor, editor.anchorID == nil { editorView(editor) }
                 if snippets.isEmpty, editor == nil {
                     emptyState
                 }
                 ForEach(snippets) { snippet in
-                    if let editor, editor.clipID == snippet.id {
-                        editorView(editor)
-                    } else {
-                        snippetRow(snippet)
-                    }
+                    snippetRow(snippet)
                 }
                 .onDelete(perform: deleteSnippets)
             } header: {
@@ -355,14 +351,13 @@ struct SnippetsView: View {
         }
     }
 
+    /// The snippet's Clip window, in front of Settings, which stays open and gets the keyboard back (ADR 0120).
     private func edit(_ snippet: ClipboardItem) {
-        guard let text = ClipText.full(of: snippet) else {
+        guard ClipText.full(of: snippet) != nil else {
             unreadableAlert = true
             return
         }
-        editor = SnippetEditorDraft(
-            clipID: snippet.id, title: snippet.customTitle ?? "", text: text
-        )
+        appState.openTextEditor?(snippet, true)
     }
 
     // MARK: - Actions
@@ -374,14 +369,10 @@ struct SnippetsView: View {
         editor = nil
         let service = storage
         Task {
-            if let clipID = draft.clipID {
-                _ = try? await service.updateSnippet(id: clipID, title: title.isEmpty ? nil : title, text: text)
-            } else {
-                let id = try? await service.addSnippet(text, title: title.isEmpty ? nil : title)
-                if let id, let slot = draft.shortcutSlot {
-                    await appState.attempt("Couldn\u{2019}t set the shortcut") {
-                        try await service.assignFreeHotkeySlot(slot, to: id)
-                    }
+            let id = try? await service.addSnippet(text, title: title.isEmpty ? nil : title)
+            if let id, let slot = draft.shortcutSlot {
+                await appState.attempt("Couldn\u{2019}t set the shortcut") {
+                    try await service.assignFreeHotkeySlot(slot, to: id)
                 }
             }
         }

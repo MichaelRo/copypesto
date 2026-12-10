@@ -3,11 +3,9 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// A snippet being made or edited. `clipID` is nil for a new one.
+/// A new snippet being made in Settings; an existing one is edited in its Clip window (ADR 0120).
 struct SnippetEditorDraft: Identifiable, Equatable {
     let id = UUID()
-    /// The clip being edited, nil for a new snippet.
-    var clipID: UUID?
     var title: String
     var text: String
     /// The suggestion row the editor opens in place of, so it appears where the person clicked and not at the top.
@@ -16,7 +14,7 @@ struct SnippetEditorDraft: Identifiable, Equatable {
     var shortcutSlot: Int?
 
     static func new(text: String = "", title: String = "", anchorID: String? = nil) -> SnippetEditorDraft {
-        SnippetEditorDraft(clipID: nil, title: title, text: text, anchorID: anchorID)
+        SnippetEditorDraft(title: title, text: text, anchorID: anchorID)
     }
 }
 
@@ -25,9 +23,8 @@ struct SnippetInsertionRequest: Equatable {
     let token: String
 }
 
-/// Make or edit a snippet where it lives in the list: a name, the text, the placeholders to put in it, and what it will
-/// paste as, drawn like a card on the shelf with the caret where `{{cursor}}` is. The same editor serves both, so
-/// editing is the thing a person learns by adding. Designed on the "Pesto Snippet Editor" canvas.
+/// New Snippet in Settings: a name, the text, the questions it asks and an optional ⌃n shortcut. An existing snippet
+/// is edited in its Clip window (ADR 0120), and neither shows a preview.
 struct SnippetEditorView: View {
     private enum Field {
         case name, text
@@ -56,41 +53,6 @@ struct SnippetEditorView: View {
         state == .ready || hasConvertibleVariables
     }
 
-    private var preview: AttributedString {
-        var result = AttributedString()
-        var inOptional = false
-        for piece in SnippetPreview.pieces(from: draft.text) {
-            switch piece {
-            case let .text(text):
-                var run = AttributedString(text)
-                if inOptional { run.foregroundColor = .secondary }
-                result += run
-            case let .field(label, hint, kind):
-                var name = "\u{2009}\(label)"
-                if kind == .input, let hint { name += ": \(hint)" }
-                if kind == .choice { name += " \u{25BE}" }
-                name += "\u{2009}"
-                var chip = AttributedString(name)
-                let tint = kind == .context ? Color.secondary : accent
-                chip.foregroundColor = tint
-                chip.backgroundColor = tint.opacity(0.18)
-                result += chip
-            case let .optionalStart(label):
-                var tag = AttributedString("\u{2039}\(label)\u{203A} ")
-                tag.foregroundColor = .secondary
-                result += tag
-                inOptional = true
-            case .optionalEnd:
-                inOptional = false
-            case .caret:
-                var caret = AttributedString("\u{258F}")
-                caret.foregroundColor = accent
-                result += caret
-            }
-        }
-        return result
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             row("Name") {
@@ -103,20 +65,10 @@ struct SnippetEditorView: View {
             }
             textColumn
             questionsPanel
-            row("Pastes as", alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    previewCard
-                    Text(
-                        "Highlighted names are asked for when you paste. A dimmed part is optional. "
-                            + "The caret lands where {{cursor}} is, in apps that let Pesto move it."
-                    )
-                    .pestoCaption()
-                }
-            }
             footer
         }
         .padding(.vertical, 6)
-        .onAppear { focus = draft.clipID == nil && draft.text.isEmpty ? .name : .text }
+        .onAppear { focus = draft.text.isEmpty ? .name : .text }
     }
 
     private var textColumn: some View {
@@ -125,7 +77,7 @@ struct SnippetEditorView: View {
             SnippetBodyEditor(
                 text: $draft.text,
                 pendingInsertion: $pendingInsertion,
-                focusOnAppear: !(draft.clipID == nil && draft.text.isEmpty),
+                focusOnAppear: !(draft.text.isEmpty),
                 accent: NSColor(accent)
             )
             .focused($focus, equals: .text)
@@ -166,7 +118,7 @@ struct SnippetEditorView: View {
             Spacer()
             Button("Cancel", action: onCancel)
                 .keyboardShortcut(.cancelAction)
-            Button("Save", action: save)
+            Button("Add Snippet", action: save)
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(.pestoProminent)
                 .disabled(!canSave)
@@ -176,7 +128,7 @@ struct SnippetEditorView: View {
 
     @ViewBuilder
     private var shortcutRow: some View {
-        if draft.clipID == nil, let slot = freeShortcutSlot {
+        if let slot = freeShortcutSlot {
             Toggle(isOn: Binding(
                 get: { draft.shortcutSlot != nil },
                 set: { draft.shortcutSlot = $0 ? slot : nil }
@@ -229,30 +181,6 @@ struct SnippetEditorView: View {
                 namesFailed = true
             }
         }
-    }
-
-    private var previewCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Circle().fill(accent).frame(width: 8, height: 8)
-                Text("Snippet").scaledFont(size: 11, weight: .semibold)
-            }
-            .pestoQuiet()
-            ScrollView(.vertical, showsIndicators: true) {
-                Text(preview)
-                    .id(draft.text)
-                    .scaledFont(size: 11.5)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .accessibilityIdentifier(AccessibilityID.snippetPreview)
-            }
-            .frame(minHeight: 36, maxHeight: 108)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(.regularMaterial))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.14)) }
     }
 
     private func row(

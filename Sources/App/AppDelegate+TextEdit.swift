@@ -23,7 +23,12 @@ extension AppDelegate {
                 guard let self else { return }
                 self.appState.isTextEditorOpen = false
                 self.updateActivationPolicy()
-                self.appState.onRestoreKeyFocus?()
+                if let origin = self.textEditOrigin, origin.isVisible {
+                    origin.makeKeyAndOrderFront(nil)
+                } else {
+                    self.appState.onRestoreKeyFocus?()
+                }
+                self.textEditOrigin = nil
             }
         )
     }
@@ -38,6 +43,7 @@ extension AppDelegate {
             && TextEditOutcome.isEditable(type: item.type, analysisPending: item.analysisPending)
             && item.byteSize <= TextEditPolicy.maxEditableBytes
         let text = editable ? item.blob?.decryptedText() : nil
+        textEditOrigin = !appState.isOverlayVisible && NSApp.keyWindow === settingsWindow ? settingsWindow : nil
         appState.isTextEditorOpen = true
         textEditController.open(
             clipID: item.id,
@@ -45,7 +51,8 @@ extension AppDelegate {
             revision: item.contentHash,
             isMonospaced: item.type == .code || item.type == .color,
             isEditable: text != nil,
-            focusesText: secretShown && text != nil
+            focusesText: secretShown && text != nil,
+            isPinned: item.isPinned
         )
     }
 

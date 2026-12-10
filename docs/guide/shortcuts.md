@@ -62,6 +62,7 @@ These work while the shelf is open.
 | **⌘S** | Save the text and keep the window open |
 | **Esc**, **⌘W** | Save the text and close the window. After a refused save, pressing either again closes it without saving |
 | **⌘Return** | Save the text and close the window, when the text can be edited |
+| **⌥⌘/** | Turn the selected words into a question, making the clip a snippet if it is not one yet |
 | **Return** in *+ Tag* | Add the tag. **Delete** in the empty field removes the last tag |
 
 ## With the mouse

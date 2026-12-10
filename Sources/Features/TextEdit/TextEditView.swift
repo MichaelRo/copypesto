@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
+import AppKit
 import PestoCore
 import SwiftUI
 
 /// The Clip window's one column (ADR 0118): the title with the ••• menu, the clip drawn as its card, its properties
 /// as chips and the note. The text is typed in place and saved when the keyboard leaves it, on ⌘S and when the window
 /// closes; there is no Save button. A clip whose text is not editable (a picture, a file, a hidden secret) shows
-/// through `ClipInspectorPreview`. Make Snippet turns the card into the snippet editor (ADR 0075).
+/// through `ClipInspectorPreview`. A snippet is edited in the same card (ADR 0120): its tokens are highlighted, Insert
+/// sits in the foot and its questions under the card; Make Question (the foot's Make Snippet…, the text's menu, ⌥⌘/)
+/// turns the selection into one.
 struct TextEditView: View {
     @Bindable var model: TextEditModel
     let item: ClipboardItem?
@@ -16,12 +19,20 @@ struct TextEditView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
+    @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
-    @FocusState private var editorFocused: Bool
+    @State private var editorFocused = false
+    @State private var textHandle = SnippetTextHandle()
+    @State private var pendingInsertion: SnippetInsertionRequest?
     @FocusState private var titleFocused: Bool
     @State private var title = ""
     @State private var titleBaseline = ""
+
+    private var textFont: NSFont {
+        let size = NSFont.preferredFont(forTextStyle: .body).pointSize
+        return model.isMonospaced ? .monospacedSystemFont(ofSize: size, weight: .regular) : .systemFont(ofSize: size)
+    }
 
     private var isCovered: Bool {
         appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
@@ -29,25 +40,26 @@ struct TextEditView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // The snippet editor names the snippet itself.
-            if model.snippetDraft == nil { titleRow }
-            if let snippet = model.snippetDraft {
-                snippetPane(snippet)
-            } else {
-                ClipWindowCard(
-                    item: item, isFocused: editorFocused && model.isEditable, facts: facts,
-                    snippetTitle: isCovered ? nil : snippetTitle, onSnippet: { model.beginSnippet(title: title) },
-                    content: { content }
-                )
-                .frame(minHeight: 140)
-                .layoutPriority(1)
-            }
+            titleRow
+            ClipWindowCard(
+                item: item, isFocused: editorFocused && model.isEditable, facts: facts,
+                hasAccessory: !isCovered && footAccessory != .none,
+                content: { content },
+                accessory: { accessory }
+            )
+            .frame(minHeight: 140)
+            .layoutPriority(1)
             if let message = model.message {
                 Label(message, systemImage: "exclamationmark.circle")
                     .pestoCaption()
                     .accessibilityIdentifier(AccessibilityID.textEditMessage)
+            } else if model.snippetNote == .noLongerSnippet {
+                noLongerSnippetNote
             }
-            if let item, let editor, model.snippetDraft == nil {
+            if showsQuestions {
+                ClipWindowQuestions(text: $model.draft) { model.focusMoved(questions: $0) }
+            }
+            if let item, let editor {
                 ClipWindowChips(item: item, editor: editor, collections: collections, report: model.say)
                 if showsPersonalDetails { ClipWindowNote(item: item, editor: editor) }
             }
@@ -64,7 +76,7 @@ struct TextEditView: View {
                 Button("Done") { Task { await model.closeKeepingEdits() } }
                     .keyboardShortcut(.return, modifiers: .command)
             }
-            .disabled(!model.isEditable || isCovered || model.snippetDraft != nil)
+            .disabled(!model.isEditable || isCovered)
             .opacity(0)
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
@@ -80,16 +92,15 @@ struct TextEditView: View {
             titleBaseline = title
         }
         .onChange(of: titleFocused) { _, isFocused in if !isFocused { saveTitle() } }
-        .onChange(of: editorFocused) { wasFocused, isFocused in
-            if wasFocused, !isFocused { Task { await model.saveIfChanged(quietly: true) } }
-        }
         .onChange(of: item?.sensitivityRaw != nil) { _, isSecret in followSecrecy(isSecret) }
+        .onChange(of: item?.isPinned) { _, pinned in model.setPinned(pinned == true) }
+        .onChange(of: item?.contentHash) { _, stored in followStoredText(stored) }
         .onDisappear(perform: saveTitle)
         .task(id: model.clipID) {
             // Edit Text puts the keyboard in the text; Show Details (⌘I) opens with nothing focused.
             guard model.isEditable, model.focusesText else { return }
             try? await Task.sleep(for: .milliseconds(80))
-            editorFocused = true
+            textHandle.focus()
         }
     }
 
@@ -106,7 +117,7 @@ struct TextEditView: View {
             } else {
                 Spacer()
             }
-            if let item, let editor, model.snippetDraft == nil {
+            if let item, let editor {
                 PopUpMenuButton(items: ClipWindowActions(
                     item: item, editor: editor, appState: appState,
                     nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur, report: model.say
@@ -124,30 +135,75 @@ struct TextEditView: View {
         }
     }
 
-    /// The snippet editor in place of the card (ADR 0075); its Cancel and Esc go back to the text as typed.
-    private func snippetPane(_ snippet: SnippetEditorDraft) -> some View {
-        ScrollView {
-            SnippetEditorView(
-                draft: snippet, freeShortcutSlot: nil,
-                onSave: { edited in Task { await model.commitSnippet(edited) } },
-                onCancel: { model.endSnippet() }
-            )
-            .id(snippet.id)
-            .disabled(model.isSaving)
-        }
-        .frame(maxHeight: .infinity)
+    private enum FootAccessory {
+        case none, makeSnippet, insert
     }
 
-    /// Make Snippet for a text clip, Edit as Snippet for one that is already a snippet; nothing for a secret.
-    private var snippetTitle: LocalizedStringKey? {
-        guard let item, model.isEditable, item.sensitivity == nil else { return nil }
+    /// Insert for a snippet; Make Snippet… for a text clip that may become one; nothing for a secret.
+    private var footAccessory: FootAccessory {
+        guard let item, model.isEditable, item.sensitivity == nil else { return .none }
         // The whole text is already in the model; `isTemplate` would open the sealed preview on every draw.
-        if item.isPinned, model.original.contains("{{") { return "Edit as Snippet\u{2026}" }
+        if model.isSnippet { return .insert }
         let open = CardConcealment(screenShareBlur: false, nsfwBlurred: false, maskedSecret: false, secretShown: false)
         return TextEditPolicy.offersMakeSnippet(
             type: item.type, analysisPending: item.analysisPending, isSecret: false, isSnippet: false,
             concealment: open
-        ) ? "Make Snippet\u{2026}" : nil
+        ) ? .makeSnippet : .none
+    }
+
+    @ViewBuilder
+    private var accessory: some View {
+        switch footAccessory {
+        case .none:
+            EmptyView()
+        case .makeSnippet:
+            Button("Make Snippet\u{2026}") { makeQuestion(at: textHandle.selectedRange) }
+                .buttonStyle(.pestoLink)
+                .font(.caption)
+                .disabled(model.isNamingQuestion || model.isSaving)
+                .help("Turn the selected words into a question Pesto asks when you paste")
+                .accessibilityIdentifier(AccessibilityID.clipInspectorMakeSnippet)
+        case .insert:
+            SnippetFieldMenu(
+                insert: { pendingInsertion = SnippetInsertionRequest(token: $0) }, inCardFoot: true,
+                makeQuestion: { makeQuestion(at: textHandle.selectedRange) }
+            )
+        }
+    }
+
+    private var showsQuestions: Bool {
+        model.isEditable && model.isPinned && !isCovered && SnippetEditPolicy.showsQuestions(model.draft)
+    }
+
+    private var noLongerSnippetNote: some View {
+        HStack(spacing: 6) {
+            Text("No longer a snippet").pestoCaption()
+            Button("Undo") { appState.performUndo() }
+                .buttonStyle(.pestoLink)
+                .font(.caption)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.snippetNote)
+    }
+
+    private func makeQuestion(at selection: NSRange) {
+        Task {
+            let fallback = String(localized: "question", comment: "The name of a question made from selected text")
+            let made = await model.makeQuestion(selection: selection, title: title, fallbackName: fallback)
+            guard let name = made else { return }
+            textHandle.show(model.draft, selecting: name)
+        }
+    }
+
+    /// The stored text changed under the window (Undo, sync) while nothing is typed here: show it.
+    private func followStoredText(_ stored: String?) {
+        guard let item, let stored, stored != model.revision, model.isEditable, !model.hasUnsavedChanges,
+              !model.isSaving,
+              item.sensitivityRaw == nil, let text = item.blob?.decryptedText() else { return }
+        model.load(
+            clipID: item.id, text: text, revision: stored, isMonospaced: model.isMonospaced, isEditable: true,
+            isPinned: item.isPinned
+        )
     }
 
     /// The card's facts as on its hover card, without the collection, which has its own chip.
@@ -193,13 +249,17 @@ struct TextEditView: View {
         } else if !model.isEditable {
             if let item { ClipInspectorPreview(item: item) }
         } else {
-            TextEditor(text: $model.draft)
-                .font(model.isMonospaced ? .body.monospaced() : .body)
-                .scrollContentBackground(.hidden)
-                .focused($editorFocused)
-                .focusEffectDisabled()
-                .accessibilityLabel("Clip text")
-                .accessibilityIdentifier(AccessibilityID.textEditor)
+            SnippetBodyEditor(
+                text: $model.draft, pendingInsertion: $pendingInsertion, focusOnAppear: false,
+                accent: NSColor(accent), font: textFont, highlights: model.isPinned,
+                identifier: AccessibilityID.textEditor, handle: textHandle,
+                onFocus: { focused in
+                    editorFocused = focused
+                    model.focusMoved(text: focused)
+                },
+                makeQuestion: { makeQuestion(at: $0) }
+            )
+            .accessibilityLabel("Clip text")
         }
     }
 }

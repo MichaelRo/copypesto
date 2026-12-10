@@ -60,10 +60,6 @@ final class SnippetFamilySuggestionUITests: PestoUITestCase {
             "the questions should each have a row"
         )
         capture("snippet-family-editor", of: settingsWindow)
-        let preview = element(AccessibilityID.snippetPreview)
-        XCTAssertTrue(preview.waitUntilExists(timeout: 5), "the editor shows no preview")
-        let shown = (preview.value as? String) ?? preview.label
-        XCTAssertTrue(shown.contains("Number"), "the preview should show the Number field: \(shown)")
     }
 
     func test_whenTheSnippetOfferIsDeclined_thenItGoesAndStaysAwayForTheFamily() {

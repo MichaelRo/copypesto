@@ -31,21 +31,25 @@ final class TextEditWindowController {
 
     func open(
         clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
-        focusesText: Bool = false
+        focusesText: Bool = false, isPinned: Bool = false
     ) {
         if let window, let model {
             model.load(
                 clipID: clipID, text: text, revision: revision, isMonospaced: isMonospaced, isEditable: isEditable,
-                focusesText: focusesText
+                focusesText: focusesText, isPinned: isPinned
             )
             present(window)
             return
         }
         let model = TextEditModel(
             clipID: clipID, text: text, revision: revision, isMonospaced: isMonospaced, isEditable: isEditable,
-            focusesText: focusesText,
-            saveSnippet: { [appState] id, title, text in
-                await appState.saveClipAsSnippet(id: id, title: title, text: text)
+            focusesText: focusesText, isPinned: isPinned,
+            makeSnippet: { [appState] id, title, text, revision in
+                await appState.makeClipASnippet(id: id, title: title, text: text, revision: revision)
+            },
+            nameQuestion: { text, selection in
+                guard AIAvailability.current.isAvailable else { return nil }
+                return await AppState.questionName(in: text, selection: selection)
             },
             save: { [appState] id, draft, revision in
                 await appState.saveEditedText(id: id, text: draft, revision: revision)

@@ -6,6 +6,8 @@ import SwiftUI
 /// changes and removes its question everywhere it appears in the text.
 struct SnippetQuestionRows: View {
     @Binding var text: String
+    /// Whether a row's field has the keyboard, so the Clip window counts the questions and the text as one place.
+    var onFocus: (Bool) -> Void = { _ in }
     @Environment(\.pestoAccent) private var accent
 
     var body: some View {
@@ -17,7 +19,7 @@ struct SnippetQuestionRows: View {
                     .pestoCaption()
             } else {
                 ForEach(questions) { question in
-                    QuestionRow(question: question, text: $text)
+                    QuestionRow(question: question, text: $text, onFocus: onFocus)
                 }
                 if !detected.isEmpty {
                     detectedSection(detected)
@@ -90,16 +92,22 @@ struct SnippetQuestionRows: View {
 }
 
 private struct QuestionRow: View {
+    private enum RowField {
+        case name, startsWith, options
+    }
+
     let question: SnippetField
     @Binding var text: String
+    let onFocus: (Bool) -> Void
     @Environment(\.pestoAccent) private var accent
     @State private var name: String
     @State private var isOpen = false
-    @FocusState private var nameFocused: Bool
+    @FocusState private var focused: RowField?
 
-    init(question: SnippetField, text: Binding<String>) {
+    init(question: SnippetField, text: Binding<String>, onFocus: @escaping (Bool) -> Void) {
         self.question = question
         _text = text
+        self.onFocus = onFocus
         _name = State(initialValue: question.label)
     }
 
@@ -127,9 +135,9 @@ private struct QuestionRow: View {
                     .labelsHidden()
                     .textFieldStyle(.plain)
                     .scaledFont(size: 12, weight: .semibold)
-                    .focused($nameFocused)
+                    .focused($focused, equals: .name)
                     .onSubmit(commitName)
-                    .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
+                    .onChange(of: focused == .name) { _, isName in if !isName { commitName() } }
                     .accessibilityLabel("Question name")
                     .accessibilityIdentifier(AccessibilityID.snippetQuestionName)
                 Spacer(minLength: 4)
@@ -164,6 +172,7 @@ private struct QuestionRow: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(accent.opacity(0.08)))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(0.25)) }
         .onChange(of: question.label) { _, label in name = label }
+        .onChange(of: focused != nil) { _, hasFocus in onFocus(hasFocus) }
     }
 
     @ViewBuilder
@@ -173,6 +182,7 @@ private struct QuestionRow: View {
             TextField("", text: defaultBinding, prompt: Text("Starts with (optional)"))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
+                .focused($focused, equals: .startsWith)
                 .accessibilityLabel("Starts with")
             Toggle("Multiple lines", isOn: Binding(
                 get: { multiline },
@@ -195,6 +205,7 @@ private struct QuestionRow: View {
             ), prompt: Text("Hi, Hello, Dear"))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
+                .focused($focused, equals: .options)
                 .accessibilityLabel("Options, separated by commas")
         case .optional:
             EmptyView()

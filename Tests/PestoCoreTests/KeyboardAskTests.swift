@@ -116,6 +116,10 @@ struct KeyboardAskTests {
         await task?.value
     }
 
+    private final class Device {
+        var availability = AIAvailability.available
+    }
+
     private actor Models {
         private(set) var used: [Bool] = []
 
@@ -126,20 +130,20 @@ struct KeyboardAskTests {
 
     @Test("the model is used only with Pesto's switch on and a device that can run it, as each question is asked")
     func whenChoosingTheInterpreter_thenBothMustAllow() async {
-        var system = AIAvailability.available
+        let device = Device()
         let models = Models()
         let ask = KeyboardAsk(
             interpret: { _, usesModel in
                 await models.note(usesModel)
                 return AskPestoQuery(keywords: "", types: [], range: .all)
             },
-            availability: { system }
+            availability: { device.availability }
         )
-        for (isOn, device) in [
+        for (isOn, system) in [
             (true, AIAvailability.available), (false, .available),
             (true, .unavailable(.deviceNotEligible)), (false, .unavailable(.modelNotReady))
         ] {
-            system = device
+            device.availability = system
             await ask.ask("links", asksWithModel: isOn) { _ in }?.value
         }
         #expect(await models.used == [true, false, false, false])

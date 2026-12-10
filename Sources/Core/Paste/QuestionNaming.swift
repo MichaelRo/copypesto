@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What Make Question calls a question (ADR 0119): the on-device model's name for the blank when it answers, else the
+/// What Make Question calls a question (ADR 0120): the on-device model's name for the blank when it answers, else the
 /// kind of value selected (a date, an email…), else a plain name; always one the text does not already ask, so two
 /// questions never merge. The selected words are the question's default, never its name.
 public enum QuestionNaming {

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// What a snippet asks when it is pasted, under its card in the Clip window (ADR 0119). Shown only while the text asks
+/// What a snippet asks when it is pasted, under its card in the Clip window (ADR 0120). Shown only while the text asks
 /// or fills in something; its rows edit the text, which saves with it when the keyboard leaves both.
 struct ClipWindowQuestions: View {
     @Binding var text: String

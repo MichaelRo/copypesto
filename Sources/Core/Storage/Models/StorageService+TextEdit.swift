@@ -92,7 +92,7 @@ extension StorageService {
     }
 
     /// A pinned clip that gained its first placeholder brings the Snippets collection; the last snippet losing its own
-    /// lets it go (ADR 0119).
+    /// lets it go (ADR 0120).
     private func followSnippets(after item: ClipboardItem) throws {
         if item.isTemplate {
             try ensureSnippetsCollection()
@@ -102,7 +102,7 @@ extension StorageService {
         }
     }
 
-    /// A snippet stays a text snippet whatever its text reads as (ADR 0119): a template is not a link to open or a
+    /// A snippet stays a text snippet whatever its text reads as (ADR 0120): a template is not a link to open or a
     /// color to show, and only text and code are listed as snippets.
     static func classifyEdit(_ text: String, of item: ClipboardItem) -> ContentClassifier.Result {
         let classified = ContentClassifier.classify(text: text)

@@ -42,7 +42,7 @@ extension AppState {
         return TextEditCommit(result: result, revision: next)
     }
 
-    /// Make Question on a clip that is not pinned (ADR 0119): the clip becomes a snippet in place over the revision the
+    /// Make Question on a clip that is not pinned (ADR 0120): the clip becomes a snippet in place over the revision the
     /// window showed, as one Undo that takes back the text, the title and the pin together.
     func makeClipASnippet(id: UUID, title: String, text: String, revision: String) async -> TextEditCommit {
         func refused(_ words: String) -> TextEditCommit {
@@ -72,7 +72,7 @@ extension AppState {
         return commit
     }
 
-    /// The on-device model's name for a question made from `selection` (ADR 0119), or nil when the model is
+    /// The on-device model's name for a question made from `selection` (ADR 0120), or nil when the model is
     /// unavailable, fails or takes longer than `questionNamingLimit`: Make Question then names it by its kind.
     nonisolated static func questionName(
         in text: String, selection: NSRange,

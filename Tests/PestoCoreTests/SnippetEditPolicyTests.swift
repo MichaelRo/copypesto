@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("How the clip editor treats a snippet's text (ADR 0119)")
+@Suite("How the clip editor treats a snippet's text (ADR 0120)")
 struct SnippetEditPolicyTests {
     private func range(of part: String, in text: String) -> NSRange {
         (text as NSString).range(of: part)

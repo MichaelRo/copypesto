@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What a save did to a clip being a snippet (ADR 0119): a pinned clip is a snippet while its text holds `{{`.
+/// What a save did to a clip being a snippet (ADR 0120): a pinned clip is a snippet while its text holds `{{`.
 public enum SnippetChange: Equatable, Sendable {
     case notSnippet
     case stillSnippet
@@ -15,7 +15,7 @@ public struct QuestionInsertion: Equatable, Sendable {
     public let nameRange: NSRange
 }
 
-/// How the clip editor treats a snippet's text (ADR 0119): `{name}` turned into questions before a save, Make Question
+/// How the clip editor treats a snippet's text (ADR 0120): `{name}` turned into questions before a save, Make Question
 /// on a selection, whether the questions section shows, and what a save did to being a snippet.
 public enum SnippetEditPolicy {
     /// `{name}` becomes a question, but only while the text has no real token: once it does, other braces (JSON, code)

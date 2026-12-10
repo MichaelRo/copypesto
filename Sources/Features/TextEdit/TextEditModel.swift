@@ -32,13 +32,13 @@ final class TextEditModel {
     private(set) var message: String?
     /// A pinned clip is a snippet while its text holds a placeholder; its `{name}` becomes a question on save.
     private(set) var isPinned: Bool
-    /// Said quietly after a save that took a snippet's last placeholder away (ADR 0119); the next edit clears it.
+    /// Said quietly after a save that took a snippet's last placeholder away (ADR 0120); the next edit clears it.
     private(set) var snippetNote: SnippetNote?
     /// Make Question is waiting for the on-device model's name.
     private(set) var isNamingQuestion = false
     private(set) var isSaving = false
     @ObservationIgnored private let save: (UUID, String, String) async -> TextEditCommit
-    /// Make Question on a clip that is not pinned: clip, title, text, revision (ADR 0119).
+    /// Make Question on a clip that is not pinned: clip, title, text, revision (ADR 0120).
     @ObservationIgnored private let makeSnippet: (UUID, String, String, String) async -> TextEditCommit
     /// The on-device model's name for a question made from a selection, nil when it is unavailable or slow.
     @ObservationIgnored private let nameQuestion: (String, NSRange) async -> String?
@@ -150,7 +150,7 @@ final class TextEditModel {
 
     static let focusSettling = Duration.milliseconds(150)
 
-    /// The text view and the questions section report focus here. They count as one place (ADR 0119): moving between
+    /// The text view and the questions section report focus here. They count as one place (ADR 0120): moving between
     /// them saves nothing, and leaving both saves quietly once focus has settled.
     @discardableResult
     func focusMoved(text: Bool? = nil, questions: Bool? = nil) -> Task<Void, Never>? {
@@ -165,7 +165,7 @@ final class TextEditModel {
         }
     }
 
-    /// Make Question (ADR 0119): the selection, or a question at the caret, becomes `{{input:…}}`. In a pinned clip it
+    /// Make Question (ADR 0120): the selection, or a question at the caret, becomes `{{input:…}}`. In a pinned clip it
     /// is an edit like any other; a clip that is not pinned becomes a snippet in one write that also carries what was
     /// typed before, so one Undo takes it all back. Returns where the question's name now is, to select it.
     func makeQuestion(selection: NSRange, title: String, fallbackName: String) async -> NSRange? {

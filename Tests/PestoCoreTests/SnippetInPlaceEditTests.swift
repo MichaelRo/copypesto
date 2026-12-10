@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-@Suite("A snippet's text is edited in place through the revised text write (ADR 0119)", .serialized)
+@Suite("A snippet's text is edited in place through the revised text write (ADR 0120)", .serialized)
 @MainActor
 struct SnippetInPlaceEditTests {
     private let container: ModelContainer

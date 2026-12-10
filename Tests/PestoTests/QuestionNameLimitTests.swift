@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import Pesto
 
-@Suite("Make Question waits for the on-device model's name only so long (ADR 0119)")
+@Suite("Make Question waits for the on-device model's name only so long (ADR 0120)")
 struct QuestionNameLimitTests {
     @Test("a model that ignores cancellation is not waited for past the limit")
     func whenTheModelIsSlow_thenNoNameAfterTheLimit() async {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// ADRs 0071 and 0119: the Clip window saves a title, note and tags as they are changed, Make Snippet… turns the
+/// ADRs 0071 and 0120: the Clip window saves a title, note and tags as they are changed, Make Snippet… turns the
 /// selected words into a question in place, and a snippet is edited in the same card.
 final class ClipWindowUITests: PestoUITestCase {
     private var clipWindow: XCUIElement {

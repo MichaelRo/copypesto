@@ -19,7 +19,7 @@ struct SnippetFieldMenu: View {
 
     let insert: (String) -> Void
     /// The Clip window's card foot shows it as a quiet "Insert" link with Make Question first and the fills from the
-    /// Mac last (ADR 0119); Settings' New Snippet shows "Add Question…" as a button.
+    /// Mac last (ADR 0120); Settings' New Snippet shows "Add Question…" as a button.
     var inCardFoot = false
     var makeQuestion: (() -> Void)?
 

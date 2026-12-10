@@ -34,7 +34,7 @@ final class SnippetTextHandle {
     }
 }
 
-/// The text of a snippet, and in the Clip window of any text clip (ADR 0119): plain text, with a snippet's questions
+/// The text of a snippet, and in the Clip window of any text clip (ADR 0120): plain text, with a snippet's questions
 /// in the accent, the fills from the Mac quiet and an optional section dimmed.
 struct SnippetBodyEditor: NSViewRepresentable {
     @Binding var text: String
@@ -46,7 +46,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
     var identifier = AccessibilityID.snippetTextEditor
     var handle: SnippetTextHandle?
     var onFocus: ((Bool) -> Void)?
-    /// Make Question in the text's context menu, on the selection (ADR 0119); nil leaves it out.
+    /// Make Question in the text's context menu, on the selection (ADR 0120); nil leaves it out.
     var makeQuestion: ((NSRange) -> Void)?
 
     func makeCoordinator() -> Coordinator {
@@ -285,7 +285,7 @@ private final class UndoableSnippetTextView: NSTextView {
     }
 }
 
-/// ⌥⌘/ (the "?" key) makes a question from the selection (ADR 0119); neither macOS nor a text view uses it.
+/// ⌥⌘/ (the "?" key) makes a question from the selection (ADR 0120); neither macOS nor a text view uses it.
 enum MakeQuestionKey {
     static let character = "/"
     static let modifiers: NSEvent.ModifierFlags = [.command, .option]

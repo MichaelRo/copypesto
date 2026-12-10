@@ -3,7 +3,7 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// A new snippet being made in Settings; an existing one is edited in its Clip window (ADR 0119).
+/// A new snippet being made in Settings; an existing one is edited in its Clip window (ADR 0120).
 struct SnippetEditorDraft: Identifiable, Equatable {
     let id = UUID()
     var title: String
@@ -24,7 +24,7 @@ struct SnippetInsertionRequest: Equatable {
 }
 
 /// New Snippet in Settings: a name, the text, the questions it asks and an optional ⌃n shortcut. An existing snippet
-/// is edited in its Clip window (ADR 0119), and neither shows a preview.
+/// is edited in its Clip window (ADR 0120), and neither shows a preview.
 struct SnippetEditorView: View {
     private enum Field {
         case name, text

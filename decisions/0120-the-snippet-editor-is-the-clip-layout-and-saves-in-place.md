@@ -1,4 +1,4 @@
-# 0119. A snippet is edited in the clip's own layout and saves in place
+# 0120. A snippet is edited in the clip's own layout and saves in place
 
 Status: Accepted (owner choice on the "Pesto Snippet Editor guide" board, 2026-12-10: Make Question with no mode,
 quiet save when the last placeholder goes, no preview).

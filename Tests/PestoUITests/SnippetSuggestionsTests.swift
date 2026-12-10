@@ -69,7 +69,7 @@ final class SnippetSuggestionsTests: PestoUITestCase {
         waitForExpectations(timeout: 5)
     }
 
-    /// Edit… opens the snippet's Clip window in front of Settings, which stays open and lists the change (ADR 0119).
+    /// Edit… opens the snippet's Clip window in front of Settings, which stays open and lists the change (ADR 0120).
     func test_aSnippet_isEditedInItsClipWindow_andTheListShowsTheChange() {
         openSnippets()
         let add = element(AccessibilityID.addSnippetStarter("stand-up"))

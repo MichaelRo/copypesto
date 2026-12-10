@@ -116,7 +116,7 @@ public enum TextEditPolicy {
         }
     }
 
-    /// What a revised Make Question (ADR 0119) came to, in the words a text save uses, with the clip's next revision.
+    /// What a revised Make Question (ADR 0120) came to, in the words a text save uses, with the clip's next revision.
     public static func commit(for conversion: RevisedSnippetConversion) -> Commit {
         switch conversion {
         case let .converted(revision): Commit(result: .saved, revision: revision)

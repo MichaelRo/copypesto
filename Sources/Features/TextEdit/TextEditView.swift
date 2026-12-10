@@ -6,7 +6,7 @@ import SwiftUI
 /// The Clip window's one column (ADR 0118): the title with the ••• menu, the clip drawn as its card, its properties
 /// as chips and the note. The text is typed in place and saved when the keyboard leaves it, on ⌘S and when the window
 /// closes; there is no Save button. A clip whose text is not editable (a picture, a file, a hidden secret) shows
-/// through `ClipInspectorPreview`. A snippet is edited in the same card (ADR 0119): its tokens are highlighted, Insert
+/// through `ClipInspectorPreview`. A snippet is edited in the same card (ADR 0120): its tokens are highlighted, Insert
 /// sits in the foot and its questions under the card; Make Question (the foot's Make Snippet…, the text's menu, ⌥⌘/)
 /// turns the selection into one.
 struct TextEditView: View {

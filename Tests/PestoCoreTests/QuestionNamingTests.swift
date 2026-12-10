@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("What a question made from selected text is called (ADR 0119)")
+@Suite("What a question made from selected text is called (ADR 0120)")
 struct QuestionNamingTests {
     @Test(
         "the kind of value selected names the question when the on-device model cannot",

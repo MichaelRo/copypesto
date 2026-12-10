@@ -193,11 +193,10 @@ park-locales: ## [Maintenance] Move non-English translations out of the String C
 	python3 scripts/park-locales.py $(if $(filter 1 true,$(RESTORE)),--restore,)
 
 .PHONY: test-scripts
-test-scripts: ## [Test] Run the script tests (park-locales, App Store locale filter, artwork and uploader)
-	python3 -m unittest scripts/test_park_locales.py
-	node --test scripts/app-store-locales.test.mjs
-	node --test scripts/render-app-store-artwork.test.mjs
-	node --test scripts/upload-app-store-artwork.test.mjs
+test-scripts: ## [Test] Run every script test: scripts/**/test_*.py and scripts/*.test.mjs
+	python3 -m unittest discover -s scripts
+	python3 -m unittest discover -s scripts/profile-scroll
+	node --test scripts/*.test.mjs
 
 .PHONY: teaser-frames
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first

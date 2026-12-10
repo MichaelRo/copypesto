@@ -148,6 +148,8 @@ jobs:
         with:
           path: ~/Library/Caches/org.swift.swiftpm
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
+      - name: Script tests
+        run: make test-scripts
       - name: Lint and the Core tests
         run: scripts/verify.sh --no-ui --stage=core
       - name: Upload logs

@@ -15,8 +15,7 @@ final class KeyboardModel {
     var appearanceIsDark: Bool?
 
     var showsGlobeKey = true
-    /// A copy made while the keyboard is open waits for Apple's Paste button (ADR 0104).
-    var copyWaiting = false
+    /// What became of the last save, shown in the chip row for a moment.
     var captureNotice: KeyboardCaptureNotice?
     /// The text selected in the app, which the Save Selection chip saves (ADR 0105).
     var selection: String?

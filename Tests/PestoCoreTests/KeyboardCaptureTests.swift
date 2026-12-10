@@ -30,18 +30,18 @@ struct KeyboardCaptureTests {
         }
     }
 
-    @Test("the Paste button is offered for a new text, picture or link copy; Automatically saves it")
-    func whenANewSupportedCopyArrives_thenTheModeDecides() {
+    @Test("Automatically saves a new text, picture or link copy; there is no button mode to offer one (ADR 0119)")
+    func whenANewSupportedCopyArrives_thenOnlyAutomaticallySaves() {
         for types in [text, picture, link] {
-            #expect(decide(.button, types: types) == .offer, "\(types)")
             #expect(decide(.automatic, types: types) == .save, "\(types)")
+            #expect(decide(.off, types: types) == .nothing, "\(types)")
         }
+        #expect(KeyboardCaptureMode.allCases == [.off, .automatic])
     }
 
     @Test("a change already handled is handled once, never again")
     func whenTheChangeWasHandled_thenNothing() {
         #expect(decide(.automatic, types: text, change: 7, handled: 7) == .nothing)
-        #expect(decide(.button, types: text, change: 7, handled: 7) == .nothing)
     }
 
     @Test("a copy with any concealed or transient marker is left alone in every mode")
@@ -62,7 +62,6 @@ struct KeyboardCaptureTests {
             let item = KeyboardPicturePaste.item(for: payload)
             #expect(item[type] == payload)
             #expect(decide(.automatic, types: Array(item.keys)) == .nothing)
-            #expect(decide(.button, types: Array(item.keys)) == .nothing)
             #expect(decide(.automatic, types: [type]) == .save)
         }
     }
@@ -77,20 +76,22 @@ struct KeyboardCaptureTests {
     func whenTheCopyCameFromAnotherDevice_thenTheSettingDecides() {
         for marker in [remoteMarker, xcodeMarker] {
             #expect(decide(.automatic, keepsRemote: false, types: text + [marker]) == .nothing, "\(marker)")
-            #expect(decide(.button, keepsRemote: false, types: text + [marker]) == .nothing, "\(marker)")
             #expect(decide(.automatic, keepsRemote: true, types: text + [marker]) == .save, "\(marker)")
-            #expect(decide(.button, keepsRemote: true, types: text + [marker]) == .offer, "\(marker)")
         }
         #expect(KeyboardCapture.isFromAnotherDevice(types: text + [xcodeMarker]))
         #expect(!KeyboardCapture.isFromAnotherDevice(types: text))
     }
 
-    @Test("the setting maps legacy off to Save Button, defaults to Save Button, and is backed up")
-    func whenTheSettingIsRead_thenOnlyKnownModesCount() {
-        #expect(Setting.keyboardCapture.defaultValue == KeyboardCaptureMode.button.rawValue)
+    @Test("the setting defaults to off, reads the retired Save Button as off, and is backed up (ADR 0119)")
+    func whenTheSettingIsRead_thenOnlyKnownModesCount() throws {
+        #expect(Setting.keyboardCapture.defaultValue == KeyboardCaptureMode.off.rawValue)
         #expect(KeyboardCaptureMode(stored: "automatic") == .automatic)
-        #expect(KeyboardCaptureMode(stored: "off") == .button)
-        #expect(KeyboardCaptureMode(stored: "always") == .button)
+        #expect(KeyboardCaptureMode(stored: "off") == .off)
+        #expect(KeyboardCaptureMode(stored: "button") == .off)
+        #expect(KeyboardCaptureMode(stored: "always") == .off)
+        let sealedByAnOlderApp = Data(#"{"mode":"button","keepsRemoteCopies":true}"#.utf8)
+        let settings = try JSONDecoder().decode(KeyboardCaptureSettings.self, from: sealedByAnOlderApp)
+        #expect(settings == KeyboardCaptureSettings(mode: .off, keepsRemoteCopies: true))
         #expect(Setting.allNames.contains(Setting.keyboardCapture.name))
     }
 

@@ -3,12 +3,14 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// The detail's page around the clip's card (ADR 0117): the title above it, then the collection and tag chips and the
-/// note, every one edited where it is shown. A change is saved through `ClipEditor` (sealed, undoable, reported if it
-/// fails) when a field is submitted, loses focus or the detail closes, and only when the text really changed.
+/// The detail's page around the clip's card (ADR 0117): the title above it, then the collection, color, expiry,
+/// privacy and tag chips and the note, every one edited where it is shown. A change is saved through `ClipEditor`
+/// (sealed, undoable, reported if it fails) when a field is submitted, loses focus or the detail closes, and only when
+/// the text really changed.
 struct ClipDetailFields<Card: View>: View {
     let item: ClipboardItem
     let collections: [Pinboard]
+    let isConcealed: Bool
     @ViewBuilder let card: () -> Card
 
     @Environment(MobileAppState.self) private var appState
@@ -19,9 +21,12 @@ struct ClipDetailFields<Card: View>: View {
     @State private var addsTag = false
     @FocusState private var focused: ClipDetailsDraft.Field?
 
-    init(item: ClipboardItem, collections: [Pinboard], @ViewBuilder card: @escaping () -> Card) {
+    init(
+        item: ClipboardItem, collections: [Pinboard], isConcealed: Bool, @ViewBuilder card: @escaping () -> Card
+    ) {
         self.item = item
         self.collections = collections
+        self.isConcealed = isConcealed
         self.card = card
         let stored = ClipDetailsDraft(title: item.customTitle, note: item.userNote, tags: item.tags)
         _draft = State(initialValue: stored)
@@ -71,6 +76,9 @@ struct ClipDetailFields<Card: View>: View {
             AddToCollectionMenu(item: item, collections: collections, namesCurrent: true)
                 .buttonStyle(MobileChipStyle(isActive: item.collectionID != nil, tint: nil))
                 .accessibilityIdentifier(MobileAccessibilityID.clipCollectionChip)
+            ClipPropertyChipRow(
+                item: item, chips: ClipPropertyChips(item: item, state: appState, isConcealed: isConcealed)
+            )
             ForEach(draft.cleanTags, id: \.self) { tag in
                 Menu {
                     Button("Remove Tag", systemImage: "minus.circle", role: .destructive) {

@@ -267,6 +267,12 @@ extension StorageService {
             item.isNSFW = item.isNSFW || analysis.isNSFW
         }
         item.analysisPending = false
+        // A clip from another device arrived judged, with the sender's stamp. Ending this device's reading of it is
+        // not an edit: a stamp here would outrank whatever the sender changed meanwhile (last writer wins) and send the
+        // stale clip back. Only a verdict that adds something a record carries (a secret, a cover) stamps.
+        if item.syncOrigin != nil, item.syncFingerprint == item.syncFingerprintValue(analysisPending: true) {
+            item.syncFingerprint = item.syncFingerprintValue()
+        }
         keepRecognizedText(analysis.recognizedText, for: item)
         do {
             try saveOrRollback()

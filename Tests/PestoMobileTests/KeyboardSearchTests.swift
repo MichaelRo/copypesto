@@ -100,9 +100,26 @@ struct KeyboardSearchTests {
 
     private actor Questions {
         private(set) var asked: [String] = []
+        private(set) var models: [Bool] = []
 
-        func note(_ question: String) {
+        func note(_ question: String, usesModel: Bool) {
             asked.append(question)
+            models.append(usesModel)
+        }
+    }
+
+    private actor Calls {
+        private var count = 0
+
+        func next() -> Int {
+            defer { count += 1 }
+            return count
+        }
+
+        func waitUntil(_ started: Int) async {
+            while count < started {
+                await Task.yield()
+            }
         }
     }
 
@@ -126,25 +143,24 @@ struct KeyboardSearchTests {
     private func asking(
         _ model: KeyboardModel, answer: AskPestoQuery, gate: Gate? = nil
     )
-    -> (questions: Questions, flags: () -> [Bool]) {
+    -> Questions {
         let questions = Questions()
-        var flags: [Bool] = []
-        model.makeAsk = { asksWithModel in
-            flags.append(asksWithModel)
-            return KeyboardAsk { question in
-                await questions.note(question)
+        model.asker = KeyboardAsk(
+            interpret: { question, usesModel in
+                await questions.note(question, usesModel: usesModel)
                 await gate?.wait()
                 return answer
-            }
-        }
-        return (questions, { flags })
+            },
+            availability: { .available }
+        )
+        return questions
     }
 
     @Test("Ask asks the page's own words, closes into what it found and says so")
     func whenAsked_thenTheAnswerFiltersTheShelf() async {
         let model = KeyboardModel()
         let query = AskPestoQuery(keywords: "address", types: [], range: .week)
-        let (questions, _) = asking(model, answer: query)
+        let questions = asking(model, answer: query)
         var spoken: [String] = []
         model.announce = { spoken.append($0) }
         model.openSearch()
@@ -182,24 +198,23 @@ struct KeyboardSearchTests {
             model.menu = KeyboardMenu(hasFullAccess: true) {
                 QuickInsertSet(createdAt: .now, entries: [], asksWithModel: isOn)
             }
-            let (_, flags) = asking(model, answer: AskPestoQuery(keywords: "tea", types: [], range: .all))
+            let questions = asking(model, answer: AskPestoQuery(keywords: "tea", types: [], range: .all))
             model.openSearch()
             model.typeInSearch("tea")
             await model.ask()?.value
-            #expect(flags() == [isOn])
+            #expect(await questions.models == [isOn])
         }
     }
 
     @Test("a blank field asks nothing")
     func whenTheFieldIsBlank_thenNothingIsAsked() async {
         let model = KeyboardModel()
-        let (questions, flags) = asking(model, answer: AskPestoQuery(keywords: "x", types: [], range: .all))
+        let questions = asking(model, answer: AskPestoQuery(keywords: "x", types: [], range: .all))
         model.openSearch()
         model.typeInSearch("   ")
         #expect(model.ask() == nil)
         #expect(!model.isAsking)
         #expect(await questions.asked.isEmpty)
-        #expect(flags().isEmpty)
     }
 
     @Test("an edit, Done, reopening or closing while Ask runs drops its answer")
@@ -240,22 +255,19 @@ struct KeyboardSearchTests {
     @Test("a second Ask replaces the first, whose answer never applies")
     func whenAskedAgain_thenOnlyTheLastAnswerApplies() async {
         let model = KeyboardModel()
-        var answers = [
-            AskPestoQuery(keywords: "", types: [.url], range: .today),
-            AskPestoQuery(keywords: "", types: [.image], range: .week)
-        ]
+        let calls = Calls()
         let gate = Gate()
-        model.makeAsk = { _ in
-            let answer = answers.removeFirst()
-            let held = answer.types == [.url] ? gate : nil
-            return KeyboardAsk { _ in
-                await held?.wait()
-                return answer
+        model.asker = KeyboardAsk { _, _ in
+            guard await calls.next() == 0 else {
+                return AskPestoQuery(keywords: "", types: [.image], range: .week)
             }
+            await gate.wait()
+            return AskPestoQuery(keywords: "", types: [.url], range: .today)
         }
         model.openSearch()
         model.typeInSearch("pictures this week")
         let first = model.ask()
+        await calls.waitUntil(1)
         let second = model.ask()
         await second?.value
         await gate.open()
@@ -328,7 +340,7 @@ struct KeyboardSearchTests {
                 asks.append("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
             }
         }
-        #expect(asks.count == 1 && asks[0].hasPrefix("KeyboardModel.swift: ") && asks[0].contains(".ask(question)"))
+        #expect(asks.count == 1 && asks[0].hasPrefix("KeyboardModel.swift: ") && asks[0].contains(".ask(question, "))
         let model = try String(contentsOf: folder.appendingPathComponent("KeyboardModel.swift"), encoding: .utf8)
         #expect(model.contains("guard let question = searchQuery?.search"))
     }

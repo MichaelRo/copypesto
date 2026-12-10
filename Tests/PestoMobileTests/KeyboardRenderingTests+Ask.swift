@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import PestoCore
@@ -24,11 +25,9 @@ extension KeyboardRenderingTests {
                             configure: { model in
                                 model.keyboardSize = size
                                 guard asks else { return }
-                                model.makeAsk = { _ in
-                                    KeyboardAsk { _ in
-                                        try? await Task.sleep(for: .seconds(60))
-                                        return AskPestoQuery(keywords: "", types: [], range: .all)
-                                    }
+                                model.asker = KeyboardAsk { _, _ in
+                                    try? await Task.sleep(for: .seconds(60))
+                                    return AskPestoQuery(keywords: "", types: [], range: .all)
                                 }
                                 model.ask()
                                 asked = model
@@ -62,6 +61,25 @@ extension KeyboardRenderingTests {
             RenderedImage.saveForReview(
                 image, to: Self.output.appendingPathComponent("shelf-asked-iphone-\(dark ? "dark" : "light").png")
             )
+        }
+    }
+
+    @Test("the Ask card's word and spinner stay inside its width at every text size, asking or not")
+    func whenTheAskCardIsMeasured_thenItsLabelFitsTheCard() {
+        let card = KeyboardAskControl.cardWidth
+        for size in DynamicTypeSize.allCases {
+            for asking in [false, true] {
+                let host = UIHostingController(
+                    rootView: KeyboardAskLabel(isCard: true, isAsking: asking, ink: .green)
+                        .environment(\.dynamicTypeSize, size)
+                )
+                let fitted = host.sizeThatFits(in: CGSize(width: card, height: 200)).width
+                #expect(fitted <= card, "\(size) asking: \(asking) takes \(fitted) pt of \(card)")
+                if size <= .large {
+                    let natural = host.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: 200))
+                    #expect(natural.width <= card, "\(size) asking: \(asking) shrinks at the default size")
+                }
+            }
         }
     }
 }

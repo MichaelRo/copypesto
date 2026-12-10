@@ -174,9 +174,8 @@ extension MobileAppState {
         )
     }
 
-    static func widgetTheme() -> WidgetSnapshot.Theme {
-        let defaults = AppDefaults.store
-        return WidgetSnapshot.Theme.resolve(
+    static func widgetTheme(from defaults: UserDefaults = AppDefaults.store) -> WidgetSnapshot.Theme {
+        WidgetSnapshot.Theme.resolve(
             accent: defaults.value(for: Setting.accentColorHex), theme: defaults.value(for: Setting.appTheme),
             darkTheme: defaults.value(for: Setting.appThemeDark)
         )

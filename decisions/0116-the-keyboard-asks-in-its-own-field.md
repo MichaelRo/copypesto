@@ -90,9 +90,11 @@ title and recognized text. The keyboard's word search runs over rows that `Keybo
    `QueryInterpreting`. Two planted defects (no generation check, no cancel on hide) must each fail a test.
 4. The keyboard's views, following the design. Tests: `KeyboardSearchTests`, `KeyboardRenderingTests` for every mode,
    light and dark, and the asking state, and `KeyboardSearchMetricsTests` unchanged.
-5. Measurement and docs. One `os_signpost` interval named "Ask" around the interpreter. It is local and carries no
-   content. A hand check on an iPhone and an iPad asks a cold and a warm question at the largest set (ADR 0113).
-   It reads memory in Xcode's gauge and tries the switch off and iOS 18. Then this record becomes Accepted.
+5. Measurement and docs. One signpost interval named "Ask" (`PerfSignposts.ask`), from the tap until the filters
+   apply or something drops the question. It is set in `KeyboardModel`, because Core/Search may not reach
+   Core/Runtime. It is local and carries no content. A hand check on an iPhone and an iPad asks a cold and a warm
+   question at the largest set (ADR 0113), reads memory in Xcode's gauge, and tries the switch off and iOS 18 (the
+   steps are in `docs/testing.md`). Then this record becomes Accepted.
 
 ## Consequences
 - The December 8 gap closes with the app's own Ask and its own words. The keyboard reuses `FallbackQueryInterpreter`,

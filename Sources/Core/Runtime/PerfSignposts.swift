@@ -11,6 +11,8 @@ public enum PerfSignposts {
     public static let copy = PerfChannel(category: "Copy")
     public static let paste = PerfChannel(category: "Paste")
     public static let shelf = PerfChannel(category: "Shelf")
+    /// The keyboard's Ask (ADR 0116): how long a question takes to become filters. Its name is all it carries.
+    public static let ask = PerfChannel(category: "Ask")
 }
 
 public struct PerfChannel: Sendable {

@@ -40,6 +40,8 @@ final class KeyboardModel {
     }
 
     @ObservationIgnored private var asker: KeyboardAsk?
+    /// The Ask signpost (ADR 0116), from the tap until the answer applies or something drops it; it carries no text.
+    @ObservationIgnored private var asking: PerfInterval?
 
     var isSearching: Bool {
         searchQuery != nil
@@ -83,10 +85,12 @@ final class KeyboardModel {
         cancelAsk()
         let asker = makeAsk(menu.asksWithModel)
         self.asker = asker
+        asking = PerfSignposts.ask.begin("Ask")
         let task = asker.ask(question) { [weak self] query in
             guard let self, searchQuery != nil else { return }
             self.asker = nil
             isAsking = false
+            endAskInterval()
             finishAsk(with: query)
             if case .asked = shelfFilter {
                 announce(String(localized: "Filters applied: \(query.summary)"))
@@ -95,6 +99,7 @@ final class KeyboardModel {
             }
         }
         isAsking = task != nil
+        if task == nil { endAskInterval() }
         return task
     }
 
@@ -126,6 +131,12 @@ final class KeyboardModel {
         asker?.cancel()
         asker = nil
         isAsking = false
+        endAskInterval()
+    }
+
+    private func endAskInterval() {
+        asking?.end()
+        asking = nil
     }
 }
 

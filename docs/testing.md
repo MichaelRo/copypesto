@@ -436,6 +436,13 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
 - **Search page** (ADR 0063): tap the magnifying glass: the field, a row of clips and the letters show and the keyboard
   grows; type `bas`: the row narrows and nothing appears in the app's field; 123 types digits into the search; pick a
   clip: it is inserted and the page closes; Done closes it without inserting.
+- **Ask** (ADR 0116): at the largest set (ADR 0113), with Instruments' Points of Interest (the "Ask" interval of the
+  `Ask` category, from the tap to the filters) and Xcode's memory gauge attached to `PestoKeyboard`, type
+  `links from last week` and tap Ask, once right after the keyboard opens (cold) and once again (warm). Pass: the
+  control spins with Asking…, the word matches stay on screen, the page closes into the chip with what it found,
+  VoiceOver reads the filters, and memory goes back down afterwards. Record both times in ADR 0116. Typing while it
+  asks drops the answer. Again with Pesto's Apple Intelligence switch off, and on an iOS 18 device or simulator: the
+  rules answer, with no model.
 - **Layouts and keys** (ADR 0066): with English and Hebrew keyboards added in iOS Settings, the language key names the
   layout and holding space switches to Hebrew (Delete at the end of the top row); a held key shows its callout, a longer
   hold on `e` offers é, and sliding picks one; Shift once, a double tap locks caps. Add Korean: ㅎ ㅏ ㄴ types 한 and

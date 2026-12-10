@@ -77,8 +77,6 @@ extension StorageService {
             return try applyCollectionChanges(changes, undoing: undoing) ? entry : nil
         case let .clipsAdded(added):
             return try applyAddition(added, undoing: undoing).map { UndoEntry(.clipsAdded($0)) }
-        case let .snippetsReplaced(replacements):
-            return try applyReplacements(replacements, undoing: undoing) ? entry : nil
         case let .snippetsMade(replacements):
             return try applyReplacements(replacements, undoing: undoing, kind: .made) ? entry : nil
         case let .textReplaced(replacements):
@@ -271,15 +269,14 @@ extension StorageService {
 
     // MARK: Snippets
 
-    enum ReplacementKind { case snippet, made, text }
+    enum ReplacementKind { case made, text }
 
-    /// Remembers a clip whose text was replaced (a snippet's, or any text clip's), from the snapshot taken before.
+    /// Remembers a clip whose text was replaced (made a snippet, or edited), from the snapshot taken before.
     func recordReplacement(of item: ClipboardItem, before: ClipSnapshot, kind: ReplacementKind) {
         let after = ClipSnapshot(item: item, linkPreviewFile: nil)
         guard before.isHoldable, after.isHoldable else { return }
         let replacement = [ClipReplacement(before: before, after: after)]
         let entry: UndoEntry.Kind = switch kind {
-        case .snippet: .snippetsReplaced(replacement)
         case .made: .snippetsMade(replacement)
         case .text: .textReplaced(replacement)
         }
@@ -289,7 +286,7 @@ extension StorageService {
     /// A text edit may go back to a text another clip holds (ADR 0053); a `.text` replacement also refreshes the
     /// clip's link preview and similarity entry.
     private func applyReplacements(
-        _ replacements: [ClipReplacement], undoing: Bool, kind: ReplacementKind = .snippet
+        _ replacements: [ClipReplacement], undoing: Bool, kind: ReplacementKind
     ) throws
     -> Bool {
         var applied: [(ClipboardItem, ClipSnapshot)] = []

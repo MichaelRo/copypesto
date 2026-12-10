@@ -144,15 +144,17 @@ extension MobileAppState {
         }
     }
 
-    func offerUndo(since recordedCount: Int) {
+    func offerUndo(since recordedCount: Int, note: String? = nil) {
         guard let history = undoHistory, history.recordedCount > recordedCount,
               let label = history.undoLabel else { return }
         undoOffer = label
+        undoOfferNote = note
         undoOfferDismissal?.cancel()
         undoOfferDismissal = Task { [weak self] in
             try? await Task.sleep(for: Self.undoOfferDuration)
             guard !Task.isCancelled else { return }
             self?.undoOffer = nil
+            self?.undoOfferNote = nil
         }
     }
 
@@ -160,6 +162,7 @@ extension MobileAppState {
         undoOfferDismissal?.cancel()
         undoOfferDismissal = nil
         undoOffer = nil
+        undoOfferNote = nil
     }
 
     func undo() async {

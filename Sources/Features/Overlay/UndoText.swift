@@ -15,13 +15,12 @@ enum UndoText {
         case .reorderCollections: String(localized: "Reordered the collections")
         case let .importCollection(name): String(localized: "Imported the collection \u{201C}\(name)\u{201D}")
         case let .addClips(kind, count): added(kind, count)
-        case .editSnippet, .makeSnippet, .editText, .treatAsSecret, .notASecret: contentAction(label)
+        case .makeSnippet, .editText, .treatAsSecret, .notASecret: contentAction(label)
         }
     }
 
     private static func contentAction(_ label: UndoLabel) -> String {
         switch label {
-        case .editSnippet: String(localized: "Changed a snippet")
         case .makeSnippet: String(localized: "Made a snippet")
         case .treatAsSecret(1): String(localized: "Hid the clip as a secret")
         case let .treatAsSecret(count): String(localized: "Hid \(CountText.clips(count)) as secrets")
@@ -60,13 +59,12 @@ enum UndoText {
         case .reorderCollections: String(localized: "Reorder Collections")
         case .importCollection: String(localized: "Import Collection")
         case let .addClips(kind, _): addCommand(kind)
-        case .editSnippet, .makeSnippet, .editText, .treatAsSecret, .notASecret: contentCommand(label)
+        case .makeSnippet, .editText, .treatAsSecret, .notASecret: contentCommand(label)
         }
     }
 
     private static func contentCommand(_ label: UndoLabel) -> String {
         switch label {
-        case .editSnippet: String(localized: "Edit Snippet")
         case .makeSnippet: String(localized: "Make Snippet")
         case .treatAsSecret: String(localized: "Treat as Secret")
         case .notASecret: String(localized: "Not a Secret")

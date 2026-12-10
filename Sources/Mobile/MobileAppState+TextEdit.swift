@@ -19,39 +19,46 @@ extension MobileAppState {
     }
 
     /// A draft is written only over the text it was started from: a clip changed by sync meanwhile keeps that change.
+    /// A snippet's draft turns `{name}` into a question first, and one that loses its last placeholder is saved as a
+    /// plain pinned clip, said in the Undo banner (ADR 0120).
     private func saveFinishedTextEdit(_ edit: LibraryModel.TextEditSession) {
         guard !isHistoryLockedNow(), let item = historyStore?.item(for: edit.clipID) else { return }
-        guard item.contentHash == edit.revision else {
-            tell(
-                String(localized: "The clip changed on another device, so your edit wasn\u{2019}t saved."),
-                isProblem: true
-            )
-            return
-        }
+        let isSnippet = item.isPinned && edit.original.contains("{{")
+        let text = isSnippet ? SnippetEditPolicy.prepared(edit.draft) : edit.draft
+        let note = isSnippet && SnippetEditPolicy.change(from: edit.original, to: text) == .noLongerSnippet
+            ? String(localized: "No longer a snippet") : nil
         let previous = pendingTextEditSave
         pendingTextEditSave = Task { [weak self] in
             await previous?.value
-            await self?.editText(of: item, to: edit.draft)
+            await self?.editText(of: item, to: text, ifStillAt: edit.revision, note: note)
         }
     }
 
+    /// Saves `text` as the clip's, only over `revision` when one is given, and offers Undo.
     @discardableResult
-    func editText(of item: ClipboardItem, to text: String) async -> Bool {
+    func editText(of item: ClipboardItem, to text: String, ifStillAt revision: String? = nil, note: String? = nil)
+        async -> Bool
+    {
         guard let service = storageService, canEditText(item) else { return false }
         let mark = service.undoHistory.recordedCount
         let before = TextArrival.drawnKey(of: item)
         do {
-            switch try await service.updateText(id: item.id, text: text) {
+            let result: TextEditSaveResult
+            if let revision {
+                let write = try await service.updateText(id: item.id, text: text, ifStillAt: revision)
+                result = write == .stale ? .refused(Self.changedElsewhere) : TextEditPolicy.result(for: write)
+            } else {
+                result = try await TextEditPolicy.result(for: service.updateText(id: item.id, text: text))
+            }
+            switch result {
             case .saved:
                 await drawAgain(item, after: before)
-                offerUndo(since: mark)
+                offerUndo(since: mark, note: note)
                 return true
             case .unchanged:
                 return true
-            case .empty:
-                tell(String(localized: "A clip can\u{2019}t be empty."), isProblem: true)
-            case .missing, .notText:
-                tell(String(localized: "This clip can\u{2019}t be edited."), isProblem: true)
+            case let .refused(words):
+                tell(words, isProblem: true)
             }
         } catch let refusal as ClipSizePolicy.TooLarge {
             tell(refusal.message, isProblem: true)
@@ -60,6 +67,10 @@ extension MobileAppState {
             tell(String(localized: "Couldn\u{2019}t save the change."), isProblem: true)
         }
         return false
+    }
+
+    static var changedElsewhere: String {
+        String(localized: "The clip changed on another device, so your edit wasn\u{2019}t saved.")
     }
 
     /// The actor's save reaches this context's copy of the clip a moment later, and neither that merge nor a new read

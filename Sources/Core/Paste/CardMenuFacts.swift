@@ -26,7 +26,6 @@ public struct CardMenuFacts: Equatable, Sendable {
     public var hasEntityActions = false
     public var hasPasteSplit = false
     public var canEditText = false
-    public var canEditSnippet = false
     public var secretChoice: SecretChoice?
     /// The app a copy came from, when Always Cover Clips from that app is offered (ADR 0093): a known source app, no
     /// rule for it yet and "Learn from my choices" on. Nil offers nothing.

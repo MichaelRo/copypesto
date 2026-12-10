@@ -58,7 +58,7 @@ struct LibraryBanners: View {
         Group {
             if let label = appState.undoOffer {
                 banner {
-                    Text(UndoOfferText.action(label))
+                    Text(appState.undoOfferNote ?? UndoOfferText.action(label))
                     Spacer(minLength: 8)
                     Button("Undo") { Task { await appState.undo() } }
                         .bold()

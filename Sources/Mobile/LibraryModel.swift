@@ -15,7 +15,10 @@ final class LibraryModel {
 
     var openClipID: UUID? {
         didSet {
-            if textEdit?.clipID != openClipID { finishTextEdit() }
+            if textEdit?.clipID != openClipID {
+                focusedPlaces = []
+                finishTextEdit()
+            }
         }
     }
 
@@ -26,6 +29,11 @@ final class LibraryModel {
     var textFocusRequest: UUID?
     /// Saves a finished draft (`MobileAppState.connectTextEdits`): leaving the editor keeps what was typed (ADR 0111).
     @ObservationIgnored var saveTextEdit: ((TextEditSession) -> Void)?
+    /// The parts of the open clip that count as its text (the card, a question's fields) holding focus now.
+    @ObservationIgnored private var focusedPlaces: Set<String> = []
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    /// A field losing focus reports before the next one gains it, sometimes a run-loop turn apart.
+    static let focusSettling = Duration.milliseconds(150)
     /// The first card showing in the grid, restored when the grid is drawn again by the other layout.
     @ObservationIgnored var scrollAnchor: CardIdentity?
     #if DEBUG
@@ -82,18 +90,16 @@ final class LibraryModel {
     private(set) var orderVersion = 0
     @ObservationIgnored let order = GridOrder()
 
-    enum SnippetEditorTarget: Equatable, Identifiable {
-        case new(initialText: String = "")
-        case edit(id: UUID, title: String, text: String)
-        /// A text clip being made a snippet in place (ADR 0075).
-        case convert(id: UUID, title: String, text: String)
+    /// New Snippet's sheet, the one snippet editor of its own (ADR 0120): an existing snippet is edited in its card.
+    struct SnippetEditorTarget: Equatable, Identifiable {
+        var initialText = ""
 
         var id: String {
-            switch self {
-            case .new: "new"
-            case let .edit(id, _, _): id.uuidString
-            case let .convert(id, _, _): "convert-\(id.uuidString)"
-            }
+            "new"
+        }
+
+        static func new(initialText: String = "") -> Self {
+            Self(initialText: initialText)
         }
     }
 
@@ -148,6 +154,32 @@ final class LibraryModel {
         if edit.hasChanges { saveTextEdit?(edit) }
     }
 
+    /// The clip's text and its questions count as one place (ADR 0120): moving between them saves nothing, and the
+    /// draft is saved once focus has left them all.
+    func editingFocus(_ place: String, _ focused: Bool) {
+        leaving?.cancel()
+        leaving = nil
+        if focused {
+            focusedPlaces.insert(place)
+            return
+        }
+        focusedPlaces.remove(place)
+        guard focusedPlaces.isEmpty else { return }
+        leaving = Task { [weak self] in
+            try? await Task.sleep(for: Self.focusSettling)
+            guard !Task.isCancelled, let self, focusedPlaces.isEmpty else { return }
+            finishTextEdit()
+        }
+    }
+
+    /// Make Question on a clip that is not a snippet yet writes the draft itself (ADR 0120): the draft ends here so
+    /// leaving the text does not save it a second time over the old revision.
+    func handOverTextEdit() {
+        leaving?.cancel()
+        leaving = nil
+        textEdit = nil
+    }
+
     func discardTextEditIfStale(for id: UUID, revision: String) {
         guard let edit = textEdit, edit.clipID == id, edit.revision != revision else { return }
         endTextEdit()
@@ -174,14 +206,6 @@ final class LibraryModel {
         guard let pending = pendingSnippetAfterComposing else { return }
         pendingSnippetAfterComposing = nil
         snippetEditor = pending
-    }
-
-    func beginSnippetEdit(of item: ClipboardItem, text: String) {
-        snippetEditor = .edit(id: item.id, title: item.customTitle ?? "", text: text)
-    }
-
-    func beginMakeSnippet(of item: ClipboardItem, text: String) {
-        snippetEditor = .convert(id: item.id, title: item.customTitle ?? "", text: text)
     }
 
     func beginSelection(with initialID: UUID? = nil) {
@@ -273,7 +297,8 @@ final class LibraryModel {
         query = ""
         isSearching = false
         filter.endSearch()
-        textEdit = nil
+        handOverTextEdit()
+        focusedPlaces = []
         textFocusRequest = nil
         openClipID = nil
         previewClipID = nil

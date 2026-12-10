@@ -21,8 +21,10 @@ struct ClipDetailView: View {
     @State var similarIDs: [UUID] = []
     @State var familyProposal: String?
     @State private var loadedID: UUID?
-    @State private var textIsActive = false
+    @State var textIsActive = false
     @State private var editsLongText = false
+    @State var textHandle = ClipTextHandle()
+    @State var isMakingQuestion = false
 
     var body: some View {
         NavigationStack {
@@ -110,7 +112,9 @@ struct ClipDetailView: View {
                         {
                             revealControl(item, concealment: concealment)
                         }
+                        snippetAccessory(item, stored: content?.plainText, concealment: concealment)
                     }
+                    snippetQuestions(item, stored: content?.plainText, concealment: concealment)
                 }
                 .id(item.id)
                 similarClipsSection(for: item, concealment: concealment)
@@ -123,30 +127,23 @@ struct ClipDetailView: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    /// What the card holds (ADR 0117): the text typed into where it is shown, a very long one opened for editing on
-    /// request, and everything else (a picture, a covered clip, a snippet) shown as it is.
+    /// What the card holds (ADR 0117, 0120): the text typed into where it is shown (a snippet's too), a very long one
+    /// opened for editing on request, and everything else (a picture, a covered clip) shown as it is.
     @ViewBuilder
     private func cardContent(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
         let text = content?.plainText
-        let isSnippet = appState.canEditSnippet(item)
-        let mode = DetailTextMode.make(canEdit: !isSnippet && appState.canEditText(item), text: text)
-        if isSnippet, let text {
-            Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
-                library.beginSnippetEdit(of: item, text: text)
-            }
-            .accessibilityIdentifier(MobileAccessibilityID.editSnippetButton)
-        }
+        let mode = DetailTextMode.make(canEdit: appState.canEditText(item), text: text)
         switch mode {
         case .inPlace:
             if let text {
                 ClipBodyView(
                     item: item, content: content, concealment: concealment, revealedText: revealedText,
-                    textEditor: ClipTextEditor(item: item, stored: text, isActive: $textIsActive)
+                    textEditor: textEditor(item, stored: text)
                 )
             }
         case .onRequest:
             if editsLongText || library.textFocusRequest == item.id, let text {
-                ClipTextEditor(item: item, stored: text, scrolls: true, startsFocused: true, isActive: $textIsActive)
+                textEditor(item, stored: text, scrolls: true)
             } else {
                 ClipBodyView(item: item, content: content, concealment: concealment, revealedText: revealedText)
                     .accessibilityIdentifier(MobileAccessibilityID.clipDetailBody)
@@ -289,16 +286,6 @@ struct ClipDetailView: View {
                     ) {
                         appState.secretReveal.hideNSFW(item.id)
                         appState.toggleSensitive(item)
-                    }
-                }
-                if appState.canEditSnippet(item), let text = content?.plainText {
-                    Button("Edit Snippet\u{2026}", systemImage: "curlybraces") {
-                        library.beginSnippetEdit(of: item, text: text)
-                    }
-                }
-                if appState.canMakeSnippet(item), let text = content?.plainText {
-                    Button("Make Snippet\u{2026}", systemImage: "text.badge.plus") {
-                        library.beginMakeSnippet(of: item, text: text)
                     }
                 }
                 Divider()

@@ -2,73 +2,31 @@
 import PestoCore
 import SwiftUI
 
-/// Creates a new snippet or edits an existing one with fill-in questions, automatic fills, and a live preview.
+/// New Snippet (ADR 0120), the one snippet editor with a sheet of its own because there is no clip yet: a title, the
+/// text with its questions drawn as they are typed and Insert ▾ under it, then "When you copy" and the starters. An
+/// existing snippet is edited in its own card in the detail.
 struct MobileSnippetEditorView: View {
     let target: LibraryModel.SnippetEditorTarget
 
     @Environment(MobileAppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.pestoAccent) private var accent
 
-    @State private var title: String
+    @State private var title = ""
     @State private var text: String
-    @State private var selection: TextSelection?
-    @State private var pendingQuestion: QuestionChoice?
+    @State private var textHandle = ClipTextHandle()
     @State private var showsPlaceholderReference = false
     @State private var isSaving = false
+    @State private var isMakingQuestion = false
     @State private var isConfirmingDiscard = false
-    @FocusState private var focusedField: Field?
-
-    private let initialTitle: String
-    private let initialText: String
-
-    private enum Field {
-        case title, body
-    }
-
-    private enum QuestionChoice: String, CaseIterable, Identifiable {
-        case text = "Text Field"
-        case multiline = "Multi-Line Field"
-        case choice = "Choice\u{2026}"
-        case optional = "Optional Section"
-
-        var id: String {
-            rawValue
-        }
-    }
+    @FocusState private var titleFocused: Bool
 
     init(target: LibraryModel.SnippetEditorTarget) {
         self.target = target
-        switch target {
-        case let .new(initialText):
-            initialTitle = ""
-            self.initialText = initialText
-        case let .edit(_, title, text), let .convert(_, title, text):
-            initialTitle = title
-            initialText = text
-        }
-        _title = State(initialValue: initialTitle)
-        _text = State(initialValue: initialText)
-    }
-
-    private var screenTitle: LocalizedStringKey {
-        switch target {
-        case .new: "New Snippet"
-        case .edit: "Edit Snippet"
-        case .convert: "Make Snippet"
-        }
-    }
-
-    private var isNew: Bool {
-        if case .new = target { return true }
-        return false
+        _text = State(initialValue: target.initialText)
     }
 
     private var hasChanges: Bool {
-        if isNew {
-            return !title.isEmpty || !text.isEmpty
-        }
-        return title != initialTitle || text != initialText
+        !title.isEmpty || text != target.initialText
     }
 
     private var canSave: Bool {
@@ -96,7 +54,7 @@ struct MobileSnippetEditorView: View {
                     editorForm
                 }
             }
-            .navigationTitle(screenTitle)
+            .navigationTitle("New Snippet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -104,7 +62,7 @@ struct MobileSnippetEditorView: View {
                 }
                 if !appState.secretReveal.isContentCovered {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { save() }
+                        Button("Add Snippet") { save() }
                             .bold()
                             .keyboardShortcut("s", modifiers: .command)
                             .disabled(!canSave)
@@ -119,46 +77,54 @@ struct MobileSnippetEditorView: View {
 
     private var editorForm: some View {
         Form {
-            Section("Title") {
-                TextField("Thank-you reply", text: $title)
-                    .focused($focusedField, equals: .title)
+            Section {
+                TextField("Title", text: $title, prompt: Text("Thank-you reply"))
+                    .font(.title3.weight(.semibold))
+                    .focused($titleFocused)
                     .accessibilityIdentifier(MobileAccessibilityID.snippetTitleField)
             }
             Section {
-                TextEditor(text: $text, selection: $selection)
-                    .font(.body.monospaced())
-                    .frame(minHeight: 140)
-                    .focused($focusedField, equals: .body)
-                    .accessibilityIdentifier(MobileAccessibilityID.snippetBodyEditor)
-                editorMenus
-            } header: {
-                Text("Template")
+                ClipTextView(
+                    text: $text, highlights: true, identifier: MobileAccessibilityID.snippetBodyEditor,
+                    handle: textHandle, makeQuestion: { range in makeQuestion(at: range) }
+                )
+                .frame(minHeight: 136, alignment: .top)
+                .padding(ClipTextView.touchOutset)
+                HStack(spacing: 16) {
+                    SnippetInsertMenu(
+                        insert: insert,
+                        makeQuestion: { makeQuestion(at: textHandle.selection(in: text)) }
+                    )
+                    .disabled(isMakingQuestion)
+                    Menu {
+                        ForEach(SnippetStarters.all) { starter in
+                            Button(starter.name) { applyStarter(starter) }
+                        }
+                    } label: {
+                        Label("Starters", systemImage: "sparkles").font(.subheadline)
+                    }
+                    Spacer(minLength: 0)
+                    Button {
+                        showsPlaceholderReference = true
+                    } label: {
+                        Label("Placeholders", systemImage: "curlybraces").font(.subheadline)
+                    }
+                }
+                .buttonStyle(.borderless)
             } footer: {
                 if isEmptyTemplate {
                     Text(
                         "Type {{date}} for an automatic fill or {{name}} for a fill-in question, " +
-                            "or pick from the menus above."
+                            "or select words and choose Make Question."
                     )
                 } else if needsPlaceholderHint {
                     Text("Add a question or a fill, like {{date}}, so Pesto can fill it in when you copy.")
                 }
             }
-            Section("Questions") {
-                MobileSnippetQuestionList(text: $text)
-            }
-            Section {
-                Text(MobileSnippetPlaceholders.previewString(from: text, accent: accent))
-                    .font(.body)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier(MobileAccessibilityID.snippetPreview)
-            } header: {
-                Text("Copies as")
-            } footer: {
-                Text(
-                    "Highlighted names are asked for when you copy. A dimmed part is optional. " +
-                        "Copy removes {{cursor}}. The Pesto keyboard can place the caret there when it inserts."
-                )
+            if SnippetEditPolicy.showsQuestions(text) || !FillInParser.detectedVariables(in: text).isEmpty {
+                Section("When you copy") {
+                    MobileSnippetQuestionList(text: $text)
+                }
             }
             if let notice = appState.notice, notice.isProblem {
                 Section {
@@ -169,7 +135,7 @@ struct MobileSnippetEditorView: View {
             }
         }
         .onAppear {
-            focusedField = isNew && text.isEmpty ? .title : .body
+            if text.isEmpty { titleFocused = true }
         }
         .confirmationDialog(
             "Discard changes?",
@@ -179,97 +145,11 @@ struct MobileSnippetEditorView: View {
             Button("Discard", role: .destructive) { dismiss() }
             Button("Keep Editing", role: .cancel) {}
         }
-        .sheet(item: $pendingQuestion) { choice in
-            AddQuestionSheet(choice: choice) { insertion in
-                insert(insertion)
-            }
-            .presentationDetents([.medium])
-        }
         .sheet(isPresented: $showsPlaceholderReference) {
             PlaceholderReferenceSheet { token in
                 insert(token)
             }
             .presentationDetents([.medium, .large])
-        }
-    }
-
-    private struct AddQuestionSheet: View {
-        let choice: QuestionChoice
-        let onInsert: (String) -> Void
-
-        @Environment(\.dismiss) private var dismiss
-        @State private var label = ""
-        @State private var detail = ""
-        @FocusState private var focusesName: Bool
-
-        private var detailTitle: LocalizedStringKey? {
-            switch choice {
-            case .text, .multiline: "Default value (optional)"
-            case .choice: "Choices, separated by commas"
-            case .optional: nil
-            }
-        }
-
-        private var detailPrompt: String {
-            choice == .choice ? "Hi, Hello, Dear" : "Leave empty to ask blank"
-        }
-
-        private var field: SnippetField? {
-            let name = label.trimmingCharacters(in: .whitespaces)
-            let extra = detail.trimmingCharacters(in: .whitespaces)
-            let built = switch choice {
-            case .text:
-                SnippetField(label: name, kind: .text(multiline: false), defaultValue: extra.isEmpty ? nil : extra)
-            case .multiline:
-                SnippetField(label: name, kind: .text(multiline: true), defaultValue: extra.isEmpty ? nil : extra)
-            case .choice:
-                SnippetField(
-                    label: name,
-                    kind: .choice(
-                        extra.split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
-                    ),
-                    defaultValue: nil
-                )
-            case .optional:
-                SnippetField(label: name, kind: .optional, defaultValue: nil)
-            }
-            guard FillInParser.fields(in: built.insertion).first?.label == name else { return nil }
-            return built
-        }
-
-        var body: some View {
-            NavigationStack {
-                Form {
-                    Section("Question name") {
-                        TextField("Customer name", text: $label)
-                            .focused($focusesName)
-                    }
-                    if let detailTitle {
-                        Section(detailTitle) {
-                            TextField(detailPrompt, text: $detail)
-                        }
-                    }
-                }
-                .navigationTitle(String(localized: String.LocalizationValue(choice.rawValue)))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Insert") {
-                            guard let field else { return }
-                            onInsert(field.insertion)
-                            dismiss()
-                        }
-                        .bold()
-                        .disabled(field == nil)
-                    }
-                }
-                .onAppear { focusesName = true }
-            }
         }
     }
 
@@ -358,68 +238,29 @@ struct MobileSnippetEditorView: View {
 }
 
 private extension MobileSnippetEditorView {
-    var editorMenus: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(QuestionChoice.allCases) { option in
-                        Button(String(localized: String.LocalizationValue(option.rawValue))) {
-                            pendingQuestion = option
-                        }
-                    }
-                } label: {
-                    Label("Add Question\u{2026}", systemImage: "plus.bubble")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityIdentifier(MobileAccessibilityID.snippetAddQuestionMenu)
-
-                Menu {
-                    ForEach(MobileSnippetPlaceholders.automaticFills, id: \.token) { placeholder in
-                        Button {
-                            insert(placeholder.token)
-                        } label: {
-                            let meaning = String(localized: String.LocalizationValue(placeholder.meaning))
-                            Text("\(placeholder.token)  \(meaning)")
-                        }
-                    }
-                } label: {
-                    Label("Automatic Fill\u{2026}", systemImage: "wand.and.stars")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityIdentifier(MobileAccessibilityID.snippetAutomaticFillMenu)
-
-                if isNew {
-                    Menu {
-                        ForEach(SnippetStarters.all) { starter in
-                            Button(starter.name) { applyStarter(starter) }
-                        }
-                    } label: {
-                        Label("Starters\u{2026}", systemImage: "sparkles")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-
-                Button {
-                    showsPlaceholderReference = true
-                } label: {
-                    Label("Placeholders", systemImage: "curlybraces")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-            .padding(.vertical, 2)
-        }
-        .scrollIndicators(.hidden)
+    func insert(_ token: String) {
+        let step = SnippetDraft.inserting(token, into: text, at: textHandle.selection(in: text))
+        text = step.text
+        textHandle.select(NSRange(location: step.cursorLocation, length: 0), whenShowing: step.text)
     }
 
-    func insert(_ token: String) {
-        let step = MobileSnippetPlaceholders.inserting(token, into: text, selection: selection)
-        text = step.text
-        selection = step.selection
-        focusedField = .body
+    func makeQuestion(at selection: NSRange) {
+        guard !isMakingQuestion else { return }
+        let asked = text
+        let fallback = String(localized: "question", comment: "The name of a question made from selected text")
+        guard SnippetEditPolicy.makingQuestion(in: asked, selection: selection, fallbackName: fallback) != nil else {
+            return
+        }
+        isMakingQuestion = true
+        Task {
+            defer { isMakingQuestion = false }
+            let name = await appState.nameQuestion(in: asked, selection: selection)
+            guard text == asked, let made = SnippetEditPolicy.makingQuestion(
+                in: asked, selection: selection, name: name, fallbackName: fallback
+            ) else { return }
+            text = made.text
+            textHandle.select(made.nameRange, whenShowing: made.text)
+        }
     }
 
     func applyStarter(_ starter: SnippetStarter) {
@@ -428,7 +269,7 @@ private extension MobileSnippetEditorView {
             title = starter.name
         }
         text = starter.text
-        selection = TextSelection(insertionPoint: text.endIndex)
+        textHandle.select(NSRange(location: (text as NSString).length, length: 0), whenShowing: text)
     }
 
     func cancel() {
@@ -444,14 +285,7 @@ private extension MobileSnippetEditorView {
         isSaving = true
         let draftTitle = title
         Task {
-            let saved: Bool = switch target {
-            case .new:
-                await appState.createSnippet(title: draftTitle, text: prepared)
-            case let .edit(id, _, _):
-                await appState.updateSnippet(id: id, title: draftTitle, text: prepared)
-            case let .convert(id, _, _):
-                await appState.convertToSnippet(id: id, title: draftTitle, text: prepared)
-            }
+            let saved = await appState.createSnippet(title: draftTitle, text: prepared)
             isSaving = false
             if saved { dismiss() }
         }

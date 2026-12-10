@@ -2,9 +2,12 @@
 import PestoCore
 import SwiftUI
 
-/// Editable fill-in questions, detected variables, and automatic fills for the iOS snippet editor.
+/// Editable fill-in questions, detected variables, and automatic fills: "When you copy" under a snippet's card and in
+/// New Snippet.
 struct MobileSnippetQuestionList: View {
     @Binding var text: String
+    /// Reports a question's fields taking or losing focus, so the detail counts them as the text's place (ADR 0120).
+    var onFocus: (String, Bool) -> Void = { _, _ in }
     @Environment(\.pestoAccent) private var accent
 
     var body: some View {
@@ -17,7 +20,7 @@ struct MobileSnippetQuestionList: View {
                 .foregroundStyle(.secondary)
         } else {
             ForEach(questions) { question in
-                QuestionRow(question: question, text: $text)
+                QuestionRow(question: question, text: $text, onFocus: onFocus)
             }
             if !detected.isEmpty {
                 detectedRows(detected)
@@ -92,15 +95,23 @@ struct MobileSnippetQuestionList: View {
     private struct QuestionRow: View {
         let question: SnippetField
         @Binding var text: String
+        let onFocus: (String, Bool) -> Void
         @Environment(\.pestoAccent) private var accent
         @State private var name: String
         @State private var choicesText: String
         @State private var isExpanded = false
         @FocusState private var nameFocused: Bool
         @FocusState private var choicesFocused: Bool
+        @FocusState private var defaultFocused: Bool
+        @State private var place = "question-\(UUID().uuidString)"
 
-        init(question: SnippetField, text: Binding<String>) {
+        private var hasFocus: Bool {
+            nameFocused || choicesFocused || defaultFocused
+        }
+
+        init(question: SnippetField, text: Binding<String>, onFocus: @escaping (String, Bool) -> Void) {
             self.question = question
+            self.onFocus = onFocus
             _text = text
             _name = State(initialValue: question.label)
             if case let .choice(options) = question.kind {
@@ -167,6 +178,8 @@ struct MobileSnippetQuestionList: View {
                 if isExpanded { details }
             }
             .padding(.vertical, 4)
+            .onChange(of: hasFocus) { _, focused in onFocus(place, focused) }
+            .onDisappear { onFocus(place, false) }
             .onChange(of: question.label) { _, updated in name = updated }
             .onChange(of: question.kind) { _, updated in
                 if case let .choice(options) = updated, !choicesFocused {
@@ -182,6 +195,7 @@ struct MobileSnippetQuestionList: View {
                 TextField("Starts with (optional)", text: defaultBinding)
                     .font(.subheadline)
                     .textFieldStyle(.roundedBorder)
+                    .focused($defaultFocused)
                 Toggle("Multiple lines", isOn: Binding(
                     get: { multiline },
                     set: {

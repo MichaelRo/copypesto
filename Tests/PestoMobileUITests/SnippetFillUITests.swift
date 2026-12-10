@@ -2,8 +2,8 @@
 import UIKit
 import XCTest
 
-/// A text clip made a snippet from its menu (ADR 0075), then filled in: Return in a one-line field copies, as the Mac
-/// prompt and AutoFill do (`docs/design/search-and-return.md`).
+/// A text clip made a snippet under its card in the detail (ADR 0120), then filled in: Return in a one-line field
+/// copies, as the Mac prompt and AutoFill do (`docs/design/search-and-return.md`).
 @MainActor
 final class SnippetFillUITests: MobileUITestCase {
     override func setUp() async throws {
@@ -20,32 +20,29 @@ final class SnippetFillUITests: MobileUITestCase {
         let note = app.textViews.firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: timeout))
         note.tap()
-        note.typeText("Hi {Name}, your table is ready.")
+        note.typeText("Your table is ready, ")
         app.buttons["Save"].firstMatch.tap()
 
-        let draft = card(containing: "your table is ready", in: app)
+        let draft = card(containing: "Your table is ready", in: app)
         XCTAssertTrue(draft.waitForExistence(timeout: timeout))
-        chooseContextMenuItem("Edit Details", on: draft, in: app)
-        let more = app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: timeout))
-        more.tap()
-        let makeSnippet = app.buttons["Make Snippet\u{2026}"].firstMatch
-        XCTAssertTrue(makeSnippet.waitForExistence(timeout: timeout))
+        openDetail(of: draft, in: app)
+        let makeSnippet = element(MobileAccessibilityID.makeSnippetButton, in: app)
+        XCTAssertTrue(makeSnippet.waitForExistence(timeout: timeout), "Make Snippet sits under the card")
         makeSnippet.tap()
-        XCTAssertTrue(element(MobileAccessibilityID.snippetEditor, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.snippetSaveButton, in: app).tap()
-        let done = app.buttons["Done"].firstMatch
-        if done.waitForExistence(timeout: 3) { done.tap() }
-
-        let snippet = card(containing: "{{input:Name}}", in: app)
-        XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the clip itself became the snippet")
-        XCTAssertFalse(
-            card(containing: "Hi {Name}", in: app).exists, "no copy of the old text is left beside the snippet"
+        XCTAssertTrue(
+            element(MobileAccessibilityID.snippetQuestions, in: app).waitForExistence(timeout: timeout),
+            "the question it made shows under the card"
         )
+        element(MobileAccessibilityID.clipDetailDone, in: app).tap()
+
+        let snippet = card(containing: "{{input:", in: app)
+        XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the clip itself became the snippet")
+        let copies = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your table is ready"))
+        XCTAssertEqual(copies.count, 1, "the clip itself became the snippet; no copy of the old text is left")
         snippet.tap()
         let sheet = element(MobileAccessibilityID.snippetFillSheet, in: app)
         XCTAssertTrue(sheet.waitForExistence(timeout: timeout))
-        let field = app.textFields["Name"].firstMatch
+        let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: timeout))
         field.tap()
         field.typeText("Ana\n")

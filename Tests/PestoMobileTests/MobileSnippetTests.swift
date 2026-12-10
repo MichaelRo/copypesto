@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import SwiftUI
 import Testing
 @testable import PestoCore
 @testable import PestoMobile
@@ -87,39 +86,114 @@ extension MobilePasteboardGlobals {
             #expect(library.state.pendingFill?.initial.values["Name"] == "Ana")
         }
 
-        @Test("Make Snippet turns the same clip into a snippet with fill-ins and offers one Undo")
-        func whenMadeSnippet_thenTheSameClipIsPinnedWithFillIns() async throws {
+        private func ana() -> NSRange {
+            NSRange(location: 6, length: 3)
+        }
+
+        @Test("Make Question turns a clip into a snippet in one write named by the model, and one Undo takes it back")
+        func whenQuestionMade_thenTheSameClipBecomesASnippet() async throws {
             let library = try await MobileTestLibrary()
+            library.state.aiAvailability = { .available }
+            library.state.questionNamer = { _, _ in "First name." }
             let item = try await library.add("Hello Ana, welcome")
             #expect(library.state.canMakeSnippet(item))
 
-            let made = await library.state.convertToSnippet(
-                id: item.id,
-                title: "Welcome",
-                text: "Hello {Name}, welcome"
-            )
+            let made = try #require(await library.state.makeQuestion(
+                in: item, text: "Hello Ana, welcome", revision: item.contentHash, selection: ana(),
+                isStillAsked: { true }
+            ))
 
-            #expect(made)
             try await library.refreshed()
             let snippet = try #require(library.store.item(for: item.id))
             #expect(library.store.items.count == 1, "the clip becomes the snippet; no copy is left beside it")
+            #expect(snippet.isPinned)
             #expect(snippet.isTemplate)
-            #expect(snippet.customTitle == "Welcome")
-            #expect(ClipContent.of(snippet)?.plainText == "Hello {{input:Name}}, welcome")
+            let text = try #require(ClipContent.of(snippet)?.plainText)
+            #expect(text == made.text)
+            let field = try #require(FillInParser.fields(in: text).first)
+            #expect(field.label == "First name")
+            #expect(field.defaultValue == "Ana", "the selected words are the starting value, never the name")
+            #expect((text as NSString).substring(with: made.nameRange) == "First name")
             #expect(library.state.undoOffer == .makeSnippet)
-            #expect(!library.state.canMakeSnippet(snippet), "a snippet offers Edit Snippet instead")
+
+            await library.state.undo()
+            try await library.refreshed()
+            let undone = try #require(library.store.item(for: item.id))
+            #expect(!undone.isPinned)
+            #expect(ClipContent.of(undone)?.plainText == "Hello Ana, welcome")
         }
 
-        @Test("Make Snippet without a placeholder says why and leaves the clip as it was")
-        func whenNoPlaceholder_thenNothingChangesAndThePersonIsTold() async throws {
+        @Test("without the model a question is named for what was selected, else plainly")
+        func whenModelUnavailable_thenTheQuestionIsNamedWithoutIt() async throws {
             let library = try await MobileTestLibrary()
-            let item = try await library.add("plain words")
+            library.state.aiAvailability = { .unavailable(.turnedOff) }
+            library.state.questionNamer = { _, _ in Issue.record("the model must not be asked")
+                return "x"
+            }
+            let item = try await library.add("Hello Ana, welcome")
 
-            let made = await library.state.convertToSnippet(id: item.id, title: nil, text: "plain words")
+            let made = try #require(await library.state.makeQuestion(
+                in: item, text: "Hello Ana, welcome", revision: item.contentHash, selection: ana(),
+                isStillAsked: { true }
+            ))
 
-            #expect(!made)
+            #expect(FillInParser.fields(in: made.text).first?.label == "question")
+        }
+
+        @Test("in a snippet Make Question changes only the draft; the save is the card's")
+        func whenSnippet_thenMakeQuestionWritesNothing() async throws {
+            let library = try await MobileTestLibrary()
+            library.state.aiAvailability = { .unavailable(.turnedOff) }
+            let item = try await snippet(library, "Hello Ana, it is {{date}}")
+            let before = item.contentHash
+
+            let made = try #require(await library.state.makeQuestion(
+                in: item, text: "Hello Ana, it is {{date}}", revision: before, selection: ana(),
+                isStillAsked: { true }
+            ))
+
+            #expect(made.text.hasPrefix("Hello {{input:question"))
             try await library.refreshed()
-            #expect(try #require(library.store.item(for: item.id)).isPinned == false)
+            #expect(library.store.item(for: item.id)?.contentHash == before)
+            #expect(library.state.undoOffer == nil)
+        }
+
+        @Test("a clip changed since its card was drawn, or a draft typed while the model answered, makes nothing")
+        func whenStaleOrRetyped_thenNothingIsMade() async throws {
+            let library = try await MobileTestLibrary()
+            library.state.aiAvailability = { .unavailable(.turnedOff) }
+            let item = try await library.add("Hello Ana, welcome")
+
+            let stale = await library.state.makeQuestion(
+                in: item, text: "Hello Ana, welcome", revision: "an older revision", selection: ana(),
+                isStillAsked: { true }
+            )
+            let retyped = await library.state.makeQuestion(
+                in: item, text: "Hello Ana, welcome", revision: item.contentHash, selection: ana(),
+                isStillAsked: { false }
+            )
+
+            #expect(stale == nil)
+            #expect(retyped == nil)
+            #expect(library.state.notice?.isProblem == true)
+            try await library.refreshed()
+            let kept = try #require(library.store.item(for: item.id))
+            #expect(!kept.isPinned)
+            #expect(ClipContent.of(kept)?.plainText == "Hello Ana, welcome")
+        }
+
+        @Test("a selection that touches a question is refused and said")
+        func whenSelectionTouchesAToken_thenRefused() async throws {
+            let library = try await MobileTestLibrary()
+            let item = try await snippet(library, "Hi {{input:Name}}")
+
+            let made = await library.state.makeQuestion(
+                in: item, text: "Hi {{input:Name}}", revision: item.contentHash,
+                selection: NSRange(location: 5, length: 3), isStillAsked: { true }
+            )
+
+            #expect(made == nil)
+            #expect(library.state.notice?.isProblem == true)
         }
 
         @Test("while the history is locked nothing is made a snippet")
@@ -133,9 +207,12 @@ extension MobilePasteboardGlobals {
             library.state.lockHistory()
             #expect(library.state.isHistoryLockedNow())
 
-            let made = await library.state.convertToSnippet(id: item.id, title: nil, text: "Hi {{input:Name}}")
+            let made = await library.state.makeQuestion(
+                in: item, text: "Hi Ana", revision: item.contentHash, selection: NSRange(location: 3, length: 3),
+                isStillAsked: { true }
+            )
 
-            #expect(!made)
+            #expect(made == nil)
             try await library.refreshed()
             #expect(try #require(library.store.item(for: item.id)).isPinned == false)
         }
@@ -150,17 +227,6 @@ extension MobilePasteboardGlobals {
 
             #expect(item.sensitivityRaw != nil)
             #expect(!library.state.canMakeSnippet(item))
-        }
-
-        @Test("the editor opened by Make Snippet is a conversion of that clip, with its title and whole text")
-        func whenMakeSnippetBegins_thenTheEditorTargetsTheClip() async throws {
-            let library = try await MobileTestLibrary()
-            let item = try await library.add("Order 1234 ships today")
-            let model = LibraryModel()
-
-            model.beginMakeSnippet(of: item, text: "Order 1234 ships today")
-
-            #expect(model.snippetEditor == .convert(id: item.id, title: "", text: "Order 1234 ships today"))
         }
 
         @Test("createSnippet saves a pinned snippet with its title, refreshes the library, and offers Undo")
@@ -195,28 +261,74 @@ extension MobilePasteboardGlobals {
             #expect(library.state.notice?.isProblem == true)
         }
 
-        @Test("updateSnippet updates title and text, refreshes the library, and offers Undo")
-        func whenSnippetUpdated_thenLibraryRefreshesAndUndoIsOffered() async throws {
+        private func saveDraft(
+            _ draft: String, of item: ClipboardItem, stored: String, in library: MobileTestLibrary
+        ) async throws {
+            let model = LibraryModel()
+            library.state.connectTextEdits(to: model)
+            model.type(draft, in: item.id, original: stored, revision: item.contentHash)
+            model.finishTextEdit()
+            await library.state.pendingTextEditSave?.value
+            try await library.refreshed()
+        }
+
+        @Test("a snippet's text saves in place, {name} becomes a question, and Undo takes it back (ADR 0120)")
+        func whenSnippetDraftSaved_thenItIsWrittenInPlace() async throws {
             let library = try await MobileTestLibrary()
             let item = try await snippet(library, "Hi {{input:Name}}")
 
-            let updated = await library.state.updateSnippet(
-                id: item.id,
-                title: "Updated reply",
-                text: "Hey {{input:Name}} on {{isodate}}"
-            )
+            try await saveDraft("Hey {Name} on {{isodate}}", of: item, stored: "Hi {{input:Name}}", in: library)
 
-            #expect(updated)
-            let refreshed = try #require(library.store.item(for: item.id))
-            #expect(refreshed.customTitle == "Updated reply")
-            #expect(ClipContent.of(refreshed)?.plainText == "Hey {{input:Name}} on {{isodate}}")
-            #expect(library.state.undoOffer == .editSnippet)
+            let saved = try #require(library.store.item(for: item.id))
+            #expect(ClipContent.of(saved)?.plainText == "Hey {Name} on {{isodate}}", "a real token keeps braces")
+            #expect(saved.isPinned)
+            #expect(library.state.undoOffer == .editText)
+            #expect(library.state.undoOfferNote == nil)
 
             await library.state.undo()
             try await library.refreshed()
-            let undone = try #require(library.store.item(for: item.id))
-            #expect(undone.customTitle == nil)
-            #expect(ClipContent.of(undone)?.plainText == "Hi {{input:Name}}")
+            #expect(try ClipContent.of(#require(library.store.item(for: item.id)))?.plainText == "Hi {{input:Name}}")
+        }
+
+        @Test("a snippet draft of only {name} turns it into a question before it is written")
+        func whenOnlyBracedNames_thenTheyBecomeQuestions() async throws {
+            let library = try await MobileTestLibrary()
+            let item = try await snippet(library, "Hi {{input:Name}}")
+
+            try await saveDraft("Hey {Name}", of: item, stored: "Hi {{input:Name}}", in: library)
+
+            let saved = try #require(library.store.item(for: item.id))
+            #expect(ClipContent.of(saved)?.plainText == "Hey {{input:Name}}")
+        }
+
+        @Test("removing the last placeholder saves a plain pinned clip and the Undo banner says so")
+        func whenLastPlaceholderRemoved_thenNoLongerASnippet() async throws {
+            let library = try await MobileTestLibrary()
+            let item = try await snippet(library, "Today is {{date}}")
+
+            try await saveDraft("Today is Tuesday", of: item, stored: "Today is {{date}}", in: library)
+
+            let saved = try #require(library.store.item(for: item.id))
+            #expect(ClipContent.of(saved)?.plainText == "Today is Tuesday")
+            #expect(saved.isPinned)
+            #expect(!saved.isTemplate)
+            #expect(library.state.undoOffer == .editText)
+            #expect(library.state.undoOfferNote == String(localized: "No longer a snippet"))
+        }
+
+        @Test("a draft over a revision that changed meanwhile is not written")
+        func whenRevisionChanged_thenTheDraftIsRefused() async throws {
+            let library = try await MobileTestLibrary()
+            let item = try await snippet(library, "Hi {{input:Name}}")
+            let model = LibraryModel()
+            library.state.connectTextEdits(to: model)
+            model.type("Hey {{input:Name}}", in: item.id, original: "Hi {{input:Name}}", revision: "older")
+            model.finishTextEdit()
+            await library.state.pendingTextEditSave?.value
+            try await library.refreshed()
+
+            #expect(try ClipContent.of(#require(library.store.item(for: item.id)))?.plainText == "Hi {{input:Name}}")
+            #expect(library.state.notice?.isProblem == true)
         }
 
         @Test("iOS automatic fills include selection and exclude Mac-only app placeholder")
@@ -229,32 +341,6 @@ extension MobilePasteboardGlobals {
             ])
             #expect(tokens.contains("{{selection}}"))
             #expect(!tokens.contains("{{app}}"))
-        }
-
-        @Test("inserting a token replaces the selection or appends at the end")
-        func whenPlaceholderInserted_thenInsertedAtSelectionOrEnd() {
-            let initial = "Hello !"
-            let insertPoint = initial.index(initial.startIndex, offsetBy: 6)
-            let step = MobileSnippetPlaceholders.inserting(
-                "{{input:Name}}",
-                into: initial,
-                selection: TextSelection(insertionPoint: insertPoint)
-            )
-            #expect(step.text == "Hello {{input:Name}}!")
-
-            let appended = MobileSnippetPlaceholders.inserting(" {{date}}", into: "Today:", selection: nil)
-            #expect(appended.text == "Today: {{date}}")
-        }
-
-        @Test("updateSnippet fails closed when the target clip is missing from the store")
-        func whenUpdateSnippetTargetMissing_thenReturnsFalse() async throws {
-            let library = try await MobileTestLibrary()
-            let updated = await library.state.updateSnippet(
-                id: UUID(),
-                title: "Missing",
-                text: "Hello"
-            )
-            #expect(!updated)
         }
 
         @Test("snippets smart collection detection matches predicate rule regardless of name or id")

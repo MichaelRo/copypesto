@@ -2,7 +2,6 @@
 import Foundation
 import os
 import PestoCore
-import Synchronization
 
 /// The one way the Mac saves a clip's new text (ADR 0048, ADR 0050): Core seals and judges it again and records one
 /// Undo; this says what happened in words the Edit Text window shows, and offers Undo on the shelf.
@@ -72,42 +71,11 @@ extension AppState {
         return commit
     }
 
-    /// The on-device model's name for a question made from `selection` (ADR 0120), or nil when the model is
-    /// unavailable, fails or takes longer than `questionNamingLimit`: Make Question then names it by its kind.
-    nonisolated static func questionName(
-        in text: String, selection: NSRange,
-        using complete: @escaping SnippetNaming.Completion = AIActionCoordinator.onDevice,
-        limit: Duration = questionNamingLimit
-    ) async
-    -> String? {
-        let ask = QuestionNaming.request(in: text, selection: selection)
-        // Not a task group: a group waits for every child before it returns, so a model call that ignores cancellation
-        // would hold Make Question for as long as it ran. The first of the answer and the limit resumes; the other is
-        // cancelled and ignored.
-        let answer = Mutex<CheckedContinuation<String?, Never>?>(nil)
-        let finish: @Sendable (String?) -> Void = { name in
-            answer.withLock { waiting in
-                waiting?.resume(returning: name)
-                waiting = nil
-            }
-        }
-        var racers: [Task<Void, Never>] = []
-        let name = await withCheckedContinuation { continuation in
-            answer.withLock { $0 = continuation }
-            racers = [
-                Task { await finish((try? complete(ask.system, ask.message)).flatMap(QuestionNaming.name(fromAnswer:)))
-                },
-                Task {
-                    try? await Task.sleep(for: limit)
-                    finish(nil)
-                }
-            ]
-        }
-        racers.forEach { $0.cancel() }
-        return name
+    /// The on-device model's name for a question made from `selection` (ADR 0120), or nil when it is unavailable,
+    /// fails or is slower than `QuestionNaming.limit`: Make Question then names it by its kind.
+    nonisolated static func questionName(in text: String, selection: NSRange) async -> String? {
+        await QuestionNaming.name(in: text, selection: selection, using: AIActionCoordinator.onDevice)
     }
-
-    nonisolated static let questionNamingLimit = Duration.seconds(2)
 
     /// The window keeps the draft: a save asks for the unlock, and goes on once it is given.
     private func unlockForWindowSave() async -> Bool {

@@ -25,6 +25,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     var notice: Notice?
     /// The newest action Undo can take back, offered in a banner after a delete (ADR 0008).
     var undoOffer: UndoLabel?
+    /// Words the Undo banner says instead of the action's own (a snippet save that left no placeholder, ADR 0120).
+    var undoOfferNote: String?
     /// The clipboard's change count offered as "Add what you copied" (`MobileAppState+ClipboardOffer.swift`).
     var clipboardOfferCount: Int?
     var automaticCaptureStatus: AutomaticCaptureStatus
@@ -91,6 +93,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var aiCoordinator = MobileAppState.makeAICoordinator()
     /// What the menus ask before offering an action; a test names its own.
     @ObservationIgnored var aiAvailability: @Sendable () -> AIAvailability = MobileAppState.makeAIAvailability()
+    /// Names a question made by Make Question (ADR 0120); a test names its own.
+    @ObservationIgnored var questionNamer: SnippetNaming.Completion = AIActionCoordinator.onDevice
     @ObservationIgnored var aiSupportsVision: @Sendable () -> Bool = { AppleIntelligenceClient.supportsVision }
     @ObservationIgnored var aiTask: Task<Void, Never>?
     @ObservationIgnored var similarityTask: Task<Void, Never>?

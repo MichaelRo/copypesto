@@ -109,7 +109,7 @@ struct SecretChoiceTests {
         _ = try await service.convertToSnippet(id: clip.id, title: "Vault", text: "the vault code is under the mat")
         try await service.treatAsSecret(id: clip.id)
 
-        #expect(try await service.updateSnippet(id: clip.id, title: "Vault", text: "the vault code is in the drawer"))
+        #expect(try await service.updateText(id: clip.id, text: "the vault code is in the drawer") == .saved)
 
         let edited = try fresh(clip.id, container)
         #expect(edited.sensitivity == .markedSecret)

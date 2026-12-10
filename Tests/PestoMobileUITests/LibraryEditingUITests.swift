@@ -66,6 +66,31 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertTrue(card(containing: "sunscreen", in: app).waitForNonExistence(timeout: timeout))
     }
 
+    func test_whenMakeSnippetIsTapped_thenTheCardBecomesASnippetWithItsQuestionsBelow() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        openDetail(of: target, in: app)
+        XCTAssertTrue(element(MobileAccessibilityID.textEditor, in: app).waitForExistence(timeout: timeout))
+        let questions = element(MobileAccessibilityID.snippetQuestions, in: app)
+        XCTAssertFalse(questions.exists, "a plain clip has no When you copy section")
+
+        let make = element(MobileAccessibilityID.makeSnippetButton, in: app)
+        XCTAssertTrue(make.waitForExistence(timeout: timeout), "Make Snippet sits under a text clip's card")
+        make.tap()
+
+        XCTAssertTrue(questions.waitForExistence(timeout: timeout), "the question shows under the card")
+        XCTAssertTrue(element(MobileAccessibilityID.snippetInsertMenu, in: app).exists, "Insert replaces Make Snippet")
+        XCTAssertFalse(make.exists)
+        XCTAssertFalse(element(MobileAccessibilityID.snippetEditor, in: app).exists, "no editor sheet opens")
+        capture("iphone-snippet-in-card")
+        let undo = element(MobileAccessibilityID.undoButton, in: app)
+        XCTAssertTrue(undo.waitForExistence(timeout: timeout), "one Undo takes the snippet back")
+        undo.tap()
+        XCTAssertTrue(questions.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(make.waitForExistence(timeout: timeout))
+    }
+
     func test_whenATagIsAddedInTheDetail_thenItShowsAsAChip() {
         let app = launch()
         let target = card(containing: "Packing list", in: app)

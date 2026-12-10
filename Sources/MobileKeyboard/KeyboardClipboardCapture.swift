@@ -5,9 +5,9 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The keyboard's one reader of the clipboard (ADR 0104). While the keyboard is open with Full Access it looks at the
-/// change count and the types of a new copy, which iOS gives without asking, and lets `KeyboardCapture` decide:
-/// offer Apple's Paste button, save at once (only when the person chose Automatically), or leave it alone. What it
-/// saves is sealed into the app's inbox, as the share sheet's items are; it never opens the store or the history key.
+/// change count and the types of a new copy, which iOS gives without asking, and lets `KeyboardCapture` decide: save
+/// it at once (only when the person chose Automatically) or leave it alone. What it saves is sealed into the app's
+/// inbox, as the share sheet's items are; it never opens the store or the history key.
 @MainActor
 final class KeyboardClipboardCapture {
     enum Outcome: Equatable {
@@ -22,27 +22,16 @@ final class KeyboardClipboardCapture {
     private var timer: Timer?
     private var handledChange = 0
     private var settings = KeyboardCaptureSettings.off
-    /// Whether the copy the Paste button stands for came from another device; its providers may not say so.
-    private var offeredIsRemote = false
-    /// Whether a copy is waiting for the Paste button.
-    var offers: (Bool) -> Void = { _ in }
     var finished: (Outcome) -> Void = { _ in }
 
-    /// Opens with any supported copy already on the clipboard offered for Save, and watches for new copies while open.
+    /// Watches for new copies while open; a copy already on the clipboard when it opens is left alone.
     func start(settings: KeyboardCaptureSettings) {
         if timer != nil, settings == self.settings { return }
         self.settings = settings
         handledChange = AppPasteboard.general.changeCount
         timer?.invalidate()
         timer = nil
-        let types = AppPasteboard.general.types
-        if settings.mode != .off, KeyboardCapture.keeps(types: types, keepsRemoteCopies: settings.keepsRemoteCopies) {
-            offeredIsRemote = KeyboardCapture.isFromAnotherDevice(types: types)
-            offers(true)
-        } else {
-            offers(false)
-        }
-        guard settings.mode != .off else { return }
+        guard settings.mode == .automatic else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
@@ -51,21 +40,6 @@ final class KeyboardClipboardCapture {
     func stop() {
         timer?.invalidate()
         timer = nil
-        offers(false)
-    }
-
-    /// What the Paste button handed over, after the person tapped it.
-    func save(tapped providers: [NSItemProvider]) {
-        offers(false)
-        let types = providers.flatMap(\.registeredTypeIdentifiers)
-        let isRemote = offeredIsRemote || KeyboardCapture.isFromAnotherDevice(types: types)
-        guard KeyboardCapture.keeps(types: types, keepsRemoteCopies: settings.keepsRemoteCopies),
-              settings.keepsRemoteCopies || !isRemote else
-        {
-            finished(.notSaved)
-            return
-        }
-        Task { await save(providers, isRemote: isRemote) }
     }
 
     private func poll() {
@@ -78,20 +52,11 @@ final class KeyboardClipboardCapture {
         )
         handledChange = count
         let isRemote = KeyboardCapture.isFromAnotherDevice(types: types)
-        switch action {
-        case .nothing:
-            offers(false)
-        case .offer:
-            offeredIsRemote = isRemote
-            offers(true)
-        case .save:
-            offeredIsRemote = isRemote
-            offers(true)
-            let providers = board.itemProviders
-            // Denied at iOS's prompt, the read gives nothing: the Paste button remains available without asking.
-            guard !providers.isEmpty else { return }
-            Task { await save(providers, isRemote: isRemote) }
-        }
+        guard action == .save else { return }
+        let providers = board.itemProviders
+        // Denied at iOS's prompt, the read gives nothing, and the copy is left alone.
+        guard !providers.isEmpty else { return }
+        Task { await save(providers, isRemote: isRemote) }
     }
 
     /// The text the person selected in the app and chose to save (ADR 0105). It never goes through the clipboard, so
@@ -124,7 +89,6 @@ final class KeyboardClipboardCapture {
                 return
             }
             let file = try inbox.deposit(item).lastPathComponent
-            offers(false)
             finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
         } catch InboxError.noKey {
             finished(.needsPesto)

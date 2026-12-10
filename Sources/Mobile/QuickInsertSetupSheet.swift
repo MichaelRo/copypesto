@@ -94,15 +94,15 @@ struct QuickInsertSetupSheet: View {
                 Section {
                     Toggle("Save automatically", isOn: Binding(
                         get: { KeyboardCaptureMode(stored: keyboardCapture) == .automatic },
-                        set: { keyboardCapture = ($0 ? KeyboardCaptureMode.automatic : .button).rawValue }
+                        set: { keyboardCapture = ($0 ? KeyboardCaptureMode.automatic : .off).rawValue }
                     ))
                     .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
                 } header: {
                     Text("Copies made while the keyboard is open")
                 } footer: {
                     Text(
-                        "The keyboard always offers a Save button when you copy something. Turn this on to save " +
-                            "copies automatically (also set Paste from Other Apps to Allow in Pesto's iOS Settings)."
+                        "Turn this on to save what you copy while the keyboard is open. Also set Paste from Other " +
+                            "Apps to Allow in Pesto's iOS Settings, or iOS asks each time."
                     )
                 }
             }

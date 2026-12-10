@@ -92,7 +92,7 @@ public enum Setting {
     /// iOS: after a tap inserts a clip, the keyboard moves to the person's own keyboard (ADR 0062).
     public static let keyboardReturnsAfterInsert = SettingKey("keyboardReturnsAfterInsert", default: true)
     /// iOS: what the keyboard does with a copy made while it is open (`KeyboardCaptureMode`, ADR 0104).
-    public static let keyboardCapture = SettingKey("keyboardCapture", default: "button")
+    public static let keyboardCapture = SettingKey("keyboardCapture", default: "off")
     /// iOS: how tall the keyboard is (Small, System, Large; ADR 0115).
     public static let keyboardSize = SettingKey("keyboardSize", default: KeyboardSize.system.rawValue)
     /// In the widget extension's own preferences: the clip a tile last copied in place and when, as

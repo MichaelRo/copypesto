@@ -96,8 +96,7 @@ struct KeyboardSettingsView: View {
                 KeyboardSizePreview(
                     size: KeyboardSize(rawValue: keyboardSize) ?? .system, entries: previewEntries,
                     chipTitles: previewChipTitles,
-                    theme: MobileAppState.widgetTheme(), showsKeys: true,
-                    showsSaveChip: true
+                    theme: MobileAppState.widgetTheme(), showsKeys: true
                 )
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 Picker("Keyboard size", selection: $keyboardSize) {
@@ -151,7 +150,7 @@ struct KeyboardSettingsView: View {
     private var savesAutomaticallyBinding: Binding<Bool> {
         Binding(
             get: { savesAutomatically },
-            set: { keyboardCapture = ($0 ? KeyboardCaptureMode.automatic : .button).rawValue }
+            set: { keyboardCapture = ($0 ? KeyboardCaptureMode.automatic : .off).rawValue }
         )
     }
 
@@ -170,14 +169,13 @@ struct KeyboardSettingsView: View {
         } footer: {
             if savesAutomatically {
                 Text(
-                    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; " +
-                        "otherwise the keyboard shows a Save button. Passwords and anything an app marks " +
-                        "private are never saved."
+                    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow, " +
+                        "or iOS asks each time. Passwords and anything an app marks private are never saved."
                 )
             } else {
                 Text(
-                    "After you copy something, the keyboard shows a Save button. Use it to save the copy. " +
-                        "Passwords and anything an app marks private are never saved."
+                    "Pesto saves what you copied when you open it. To save text from the keyboard, select it " +
+                        "and choose Save Selection."
                 )
             }
         }

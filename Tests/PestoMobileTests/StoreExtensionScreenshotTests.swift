@@ -140,9 +140,7 @@ final class StoreExtensionScreenshotTests: XCTestCase {
         @ViewBuilder content: () -> Content
     ) async throws
     -> UIImage {
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
-            throw XCTSkip("No active UIWindowScene")
-        }
+        let scene = try await HostedScene.scene()
         let host = UIHostingController(rootView: content())
         host.view.backgroundColor = .clear
         host.safeAreaRegions = []

@@ -37,10 +37,7 @@ struct LibraryResizeHostingTests {
     }
 
     private func host(width: CGFloat, sizeClass: UIUserInterfaceSizeClass) async throws -> Hosted {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
-            "the hosted test runs inside the app, which has a window scene"
-        )
+        let scene = try await HostedScene.scene()
         let state = try await MobileTestLibrary()
         let library = LibraryModel()
         #if DEBUG

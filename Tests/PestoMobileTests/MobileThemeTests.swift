@@ -48,10 +48,9 @@ struct MobileThemeTests {
 
     @Test("applying the style sets every window of the app, and System clears it again")
     @MainActor
-    func whenStyleApplied_thenEveryWindowCarriesIt() throws {
+    func whenStyleApplied_thenEveryWindowCarriesIt() async throws {
+        let windows = try await HostedScene.windows()
         let scenes = UIApplication.shared.connectedScenes
-        let windows = scenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        try #require(!windows.isEmpty, "the hosted test runs inside the app's window")
         let before = windows.map(\.overrideUserInterfaceStyle)
         defer { zip(windows, before).forEach { $0.overrideUserInterfaceStyle = $1 } }
 
@@ -75,10 +74,9 @@ struct MobileThemeTests {
 
     @Test("applying an accent tint sets tintColor on every window of the app")
     @MainActor
-    func whenAccentTintApplied_thenEveryWindowCarriesIt() throws {
+    func whenAccentTintApplied_thenEveryWindowCarriesIt() async throws {
+        let windows = try await HostedScene.windows()
         let scenes = UIApplication.shared.connectedScenes
-        let windows = scenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        try #require(!windows.isEmpty, "the hosted test runs inside the app's window")
         let before = windows.map(\.tintColor)
         defer { zip(windows, before).forEach { $0.tintColor = $1 } }
 

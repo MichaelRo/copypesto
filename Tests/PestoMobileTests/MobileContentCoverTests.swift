@@ -97,11 +97,8 @@ struct MobileContentCoverTests {
     }
 
     @Test("SceneCaptureReader delivers trait changes when a hosting window flips sceneCaptureState")
-    func whenSceneCaptureTraitToggles_thenSceneCaptureReaderReportsChanges() throws {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
-            "the hosted test app needs a window scene"
-        )
+    func whenSceneCaptureTraitToggles_thenSceneCaptureReaderReportsChanges() async throws {
+        let scene = try await HostedScene.scene()
         var changes: [Bool] = []
         let window = UIWindow(windowScene: scene)
         window.traitOverrides.sceneCaptureState = .inactive

@@ -145,4 +145,20 @@ struct KeyboardMenuAskTests {
         }
         #expect(asked(locked).isEmpty)
     }
+
+    @Test("the menu carries the set's Apple Intelligence switch, and offers no model without Full Access or a set")
+    func whenTheSetCarriesTheSwitch_thenTheMenuDoes() {
+        let on = KeyboardMenu(hasFullAccess: true, now: now) {
+            QuickInsertSet(createdAt: now, entries: [clip("tea")], asksWithModel: true)
+        }
+        let off = KeyboardMenu(hasFullAccess: true, now: now) { QuickInsertSet(createdAt: now, entries: [clip("tea")]) }
+        let restricted = KeyboardMenu(hasFullAccess: false, now: now) {
+            QuickInsertSet(createdAt: now, entries: [clip("tea")], asksWithModel: true)
+        }
+        let none = KeyboardMenu(hasFullAccess: true, now: now) { nil }
+        #expect(on.asksWithModel)
+        #expect(!off.asksWithModel)
+        #expect(!restricted.asksWithModel)
+        #expect(!none.asksWithModel)
+    }
 }

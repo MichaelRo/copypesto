@@ -30,11 +30,14 @@ final class SyncWorld {
                 .appendingPathComponent("pesto-sync-world-recognized-\(UUID().uuidString)", isDirectory: true)
         )
 
-        init(name: String, time: TimeBox) throws {
+        init(name: String, time: TimeBox, configure: (inout StorageEnvironment) -> Void = { _ in }) throws {
             self.name = name
             container = try ModelContainerSetup.makeInMemory()
             let texts = recognizedTexts
-            service = StorageService(modelContainer: container, environment: .testing { $0.recognizedTexts = texts })
+            service = StorageService(modelContainer: container, environment: .testing {
+                $0.recognizedTexts = texts
+                configure(&$0)
+            })
             clock = SyncClock(deviceID: name, defaults: ThrowawayDefaults.make(), now: { time.now })
             SyncJournal.enable(for: container, clock: clock)
         }
@@ -48,8 +51,11 @@ final class SyncWorld {
     var log: [SyncRecord] = []
     var blobs: [String: Data] = [:]
 
-    init(_ names: [String] = ["mac-a", "mac-b", "mac-c"]) throws {
-        macs = try names.map { try Mac(name: $0, time: time) }
+    init(
+        _ names: [String] = ["mac-a", "mac-b", "mac-c"],
+        configure: (String, inout StorageEnvironment) -> Void = { _, _ in }
+    ) throws {
+        macs = try names.map { name in try Mac(name: name, time: time) { configure(name, &$0) } }
     }
 
     func tick() {

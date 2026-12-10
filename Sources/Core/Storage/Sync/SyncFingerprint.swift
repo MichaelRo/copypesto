@@ -5,11 +5,12 @@ import Foundation
 extension ClipboardItem {
     /// What a sync record would say about this clip. Anything not in here (embeddings, signatures, pop-to-top,
     /// paste days, hotkey slots, per-Mac flags) is this Mac's own business and stamps nothing. Whether the clip was
-    /// judged and what it was judged to be are in, so finishing the judgment is itself a change.
-    func syncFingerprintValue() -> String {
+    /// judged and what it was judged to be are in, so finishing the judgment of this device's own copy is itself a
+    /// change. `analysisPending` stands in for the clip's own flag, to ask whether anything else changed.
+    func syncFingerprintValue(analysisPending pending: Bool? = nil) -> String {
         let metadata = metadata
         var parts: [String] = [
-            id.uuidString, contentHash, typeRaw, String(analysisPending), sensitivityRaw ?? "",
+            id.uuidString, contentHash, typeRaw, String(pending ?? analysisPending), sensitivityRaw ?? "",
             String(isNSFW),
             String(isPinned), collectionID?.uuidString ?? "", expiresAt.map { String($0.timeIntervalSince1970) } ?? "",
             metadata.customTitle ?? "", metadata.userNote ?? "", metadata.tags.joined(separator: "\u{1F}"),

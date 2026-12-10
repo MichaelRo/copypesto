@@ -337,9 +337,6 @@ struct SyncDedupDeleteTests {
 
         let macOut = try await world.publish(from: mac)
         try await world.apply(macOut, on: iphone)
-        // The iPhone judges the arrived picture too, and finishing that is a change of its own (`analysisPending` is in
-        // the fingerprint): it must land before the Mac's next edit, or its later stamp outranks that edit.
-        await iphone.service.waitForBackgroundWork()
 
         let synced = try #require(world.clips(on: iphone).first)
         #expect(synced.isNSFW)

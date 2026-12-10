@@ -24,22 +24,24 @@ struct QuickInsertTarget {
     }
 
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0062).
-    var options: @MainActor () -> QuickInsertSelection.Options = {
+    var options: @MainActor () -> QuickInsertSelection.Options = { QuickInsertTarget.options(from: AppDefaults.store) }
+
+    static func options(from defaults: UserDefaults) -> QuickInsertSelection.Options {
         QuickInsertSelection.Options(
-            storedCollections: AppDefaults.store.value(for: Setting.keyboardCollections),
-            hiddenCollectionIDs: HiddenCollections
-                .ids(from: AppDefaults.store.value(for: Setting.hiddenMobileCollections)),
+            storedCollections: defaults.value(for: Setting.keyboardCollections),
+            hiddenCollectionIDs: HiddenCollections.ids(from: defaults.value(for: Setting.hiddenMobileCollections)),
             lockedCollectionIDs: LockedCollections.current(),
-            returnsAfterInsert: AppDefaults.store.value(for: Setting.keyboardReturnsAfterInsert),
-            keyboardSize: KeyboardSize(rawValue: AppDefaults.store.value(for: Setting.keyboardSize)) ?? .system,
+            returnsAfterInsert: defaults.value(for: Setting.keyboardReturnsAfterInsert),
+            keyboardSize: KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)) ?? .system,
             accent: MobileAppState.widgetTheme(),
-            keyboardEnabled: AppDefaults.store.value(for: Setting.keyboardEnabled),
-            autoFillEnabled: AppDefaults.store.value(for: Setting.autoFillEnabled),
-            rememberFillIns: AppDefaults.store.value(for: Setting.rememberFillIns),
+            keyboardEnabled: defaults.value(for: Setting.keyboardEnabled),
+            autoFillEnabled: defaults.value(for: Setting.autoFillEnabled),
+            rememberFillIns: defaults.value(for: Setting.rememberFillIns),
             capture: KeyboardCaptureSettings(
-                mode: KeyboardCaptureMode(stored: AppDefaults.store.value(for: Setting.keyboardCapture)),
-                keepsRemoteCopies: AppDefaults.store.value(for: Setting.keepsRemoteCopies)
-            )
+                mode: KeyboardCaptureMode(stored: defaults.value(for: Setting.keyboardCapture)),
+                keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies)
+            ),
+            asksWithModel: defaults.value(for: Setting.appleIntelligenceEnabled)
         )
     }
 

@@ -25,15 +25,16 @@ struct MobileQuickInsertThumbnailTests {
         }
     }
 
-    private func fixture(on: Bool) throws -> Fixture {
+    private func fixture(on: Bool, defaults: UserDefaults? = nil) throws -> Fixture {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-mobile-quick-insert-thumbs-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let setting = Switch(on)
-        let target = QuickInsertTarget(
+        var target = QuickInsertTarget(
             file: QuickInsertFile(root: root), keys: QuickInsertKeyStore(secrets: MemorySecrets()),
             isEnabled: { setting.isOn }
         )
+        if let defaults { target.options = { QuickInsertTarget.options(from: defaults) } }
         return Fixture(target: target, setting: setting)
     }
 
@@ -59,6 +60,24 @@ struct MobileQuickInsertThumbnailTests {
         await library.state.clearHistory()
 
         #expect(!FileManager.default.fileExists(atPath: fixture.target.thumbs.directory.path))
+    }
+
+    @Test("the written set carries Pesto's Apple Intelligence switch for the keyboard's Ask (ADR 0116)")
+    func whenTheSwitchFlips_thenTheWrittenSetFollows() async throws {
+        let library = try await MobileTestLibrary()
+        let defaults = ThrowawayDefaults.make()
+        let fixture = try fixture(on: true, defaults: defaults)
+        defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
+        library.state.quickInsert = fixture.target
+        try await library.add("a clip to carry")
+
+        defaults.set(false, for: Setting.appleIntelligenceEnabled)
+        library.state.writeQuickInsert()
+        #expect(try !fixture.read().asksWithModel)
+
+        defaults.set(true, for: Setting.appleIntelligenceEnabled)
+        library.state.writeQuickInsert()
+        #expect(try fixture.read().asksWithModel)
     }
 
     @Test("emptying the set, which the History Lock does, removes the thumbnail sidecars")

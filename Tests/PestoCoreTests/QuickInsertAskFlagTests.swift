@@ -28,7 +28,8 @@ struct QuickInsertAskFlagTests {
         #expect(set.withCapture(KeyboardCaptureSettings(mode: .automatic, keepsRemoteCopies: false)).asksWithModel)
         #expect(set.attachingAppIcons { _ in nil }.asksWithModel)
         let copied = QuickInsertEntry(
-            id: UUID(), section: .recent, kind: .text, title: "copied", text: "copied", expandsOnInsert: false, date: now
+            id: UUID(), section: .recent, kind: .text, title: "copied", text: "copied", expandsOnInsert: false,
+            date: now
         )
         #expect(set.showing([KeyboardAddition(entry: copied, inboxFile: "a")]).asksWithModel)
     }

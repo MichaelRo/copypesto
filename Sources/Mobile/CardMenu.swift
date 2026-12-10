@@ -289,26 +289,9 @@ struct AddToCollectionMenu: View {
 /// Ten colors with their own dots and a check on the clip's own; choosing it again, or Remove Mark, takes it off.
 struct MarkMenu: View {
     let item: ClipboardItem
-    @Environment(MobileAppState.self) private var appState
 
     var body: some View {
-        Menu("Color", systemImage: "circle.fill") {
-            ForEach(ClipMark.allCases, id: \.rawValue) { mark in
-                Button {
-                    appState.setMark(ClipMark.choosing(mark, over: [item.mark]), on: [item])
-                } label: {
-                    Label {
-                        Text(mark.name ?? mark.rawValue)
-                    } icon: {
-                        Image(uiImage: Self.dot(mark, isCurrent: item.mark == mark))
-                    }
-                }
-            }
-            if item.mark != nil {
-                Divider()
-                Button("Remove Color") { appState.setMark(nil, on: [item]) }
-            }
-        }
+        Menu("Color", systemImage: "circle.fill") { MarkMenuItems(item: item) }
     }
 
     /// A menu draws its icons as templates unless they are original images; a dynamic color follows the menu's
@@ -323,5 +306,31 @@ struct MarkMenu: View {
         }
         let symbol = isCurrent ? "checkmark.circle.fill" : "circle.fill"
         return UIImage(systemName: symbol)?.withTintColor(color, renderingMode: .alwaysOriginal) ?? UIImage()
+    }
+}
+
+/// The color menu's items, shared by the card menu's Color and the detail's Color chip.
+struct MarkMenuItems: View {
+    let item: ClipboardItem
+    @Environment(MobileAppState.self) private var appState
+
+    var body: some View {
+        Group {
+            ForEach(ClipMark.allCases, id: \.rawValue) { mark in
+                Button {
+                    appState.setMark(ClipMark.choosing(mark, over: [item.mark]), on: [item])
+                } label: {
+                    Label {
+                        Text(mark.name ?? mark.rawValue)
+                    } icon: {
+                        Image(uiImage: MarkMenu.dot(mark, isCurrent: item.mark == mark))
+                    }
+                }
+            }
+            if item.mark != nil {
+                Divider()
+                Button("Remove Color") { appState.setMark(nil, on: [item]) }
+            }
+        }
     }
 }

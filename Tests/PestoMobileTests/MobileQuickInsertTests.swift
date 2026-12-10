@@ -321,7 +321,7 @@ struct MobileQuickInsertTests {
         let library = try await MobileTestLibrary()
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
-        let capture = KeyboardCaptureSettings(mode: .button, keepsRemoteCopies: false)
+        let capture = KeyboardCaptureSettings(mode: .automatic, keepsRemoteCopies: false)
         var keyboardOn = true
         var target = fixture.target
         target.options = {

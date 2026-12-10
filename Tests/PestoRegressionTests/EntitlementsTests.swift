@@ -164,11 +164,12 @@ struct EntitlementsTests {
                 #expect(!text.contains(name), "\(file.lastPathComponent) names \(name)")
             }
         }
-        // The one reader asks Core what to do with each copy before it reads any content (ADR 0104).
+        // The one reader asks Core what to do with each copy before it reads any content (ADR 0104); with no paste
+        // control left (ADR 0119), `decide` is its only way in, and it checks `KeyboardCapture.keeps` itself.
         let capture = try #require(files.first { $0.lastPathComponent == captureFile })
         let text = try String(contentsOf: capture, encoding: .utf8)
         #expect(text.contains("KeyboardCapture.decide("))
-        #expect(text.contains("KeyboardCapture.keeps("))
+        #expect(!text.contains("paste(itemProviders"))
         #expect(text.contains("AppPasteboard.general.changeCount"))
     }
 

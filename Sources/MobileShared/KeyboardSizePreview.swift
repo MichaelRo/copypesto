@@ -17,7 +17,6 @@ struct KeyboardSizePreview: View {
     let theme: WidgetSnapshot.Theme
     var appIcons: [String: Data] = [:]
     var showsKeys = false
-    var showsSaveChip = false
     var picture: (QuickInsertEntry) -> (image: UIImage, backdrop: UIImage?)? = { _ in nil }
 
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -94,9 +93,6 @@ struct KeyboardSizePreview: View {
         return HStack(spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    if showsKeys, showsSaveChip {
-                        saveChipPill
-                    }
                     ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                         chipPill(title, isSelected: index == 0)
                     }
@@ -110,20 +106,6 @@ struct KeyboardSizePreview: View {
                 .background(Color.primary.opacity(0.08), in: .circle)
         }
         .frame(height: 30)
-    }
-
-    private var saveChipPill: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "doc.on.clipboard")
-                .font(.caption2.weight(.semibold))
-            Text("Save")
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-        }
-        .foregroundStyle(resolvedAccent)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(resolvedAccent.opacity(0.18), in: .capsule)
     }
 
     private func chipPill(_ title: String, isSelected: Bool) -> some View {

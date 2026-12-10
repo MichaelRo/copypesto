@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: MIT
 
-/// What the keyboard does with a copy made while it is open (ADR 0104): nothing, offer Apple's Paste button, or save it
-/// at once (iOS then asks unless Pesto may paste from other apps).
+/// What the keyboard does with a copy made while it is open: nothing, or save it at once (iOS then asks unless Pesto
+/// may paste from other apps). ADR 0119 retired the Save Button; a stored or sealed "button" reads as off.
 public enum KeyboardCaptureMode: String, Codable, CaseIterable, Sendable {
     case off
-    case button
     case automatic
 
     public init(stored: String) {
-        switch Self(rawValue: stored) {
-        case .automatic:
-            self = .automatic
-        case .off, .button, nil:
-            self = .button
-        }
+        self = Self(rawValue: stored) ?? .off
+    }
+
+    public init(from decoder: any Decoder) throws {
+        try self.init(stored: decoder.singleValueContainer().decode(String.self))
     }
 
     public var title: String {
         switch self {
         case .off: String(localized: "Off")
-        case .button: String(localized: "Save Button")
         case .automatic: String(localized: "Automatically")
         }
     }

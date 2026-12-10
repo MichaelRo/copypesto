@@ -11,6 +11,9 @@ struct CIVerifyGateScriptTests {
         let detect, lintCore, buildHosted, iosUnit: String
         var iosChanged = "true"
         var seen = "false"
+        var code = "true"
+        var docs = "false"
+        var repoScans = "skipped"
         let passes: Bool
         var testDescription: String {
             name
@@ -101,6 +104,59 @@ struct CIVerifyGateScriptTests {
             iosUnit: "skipped",
             seen: "true",
             passes: false
+        ),
+        Row(
+            name: "only docs changed and the repository scans passed",
+            detect: "success",
+            lintCore: "skipped",
+            buildHosted: "skipped",
+            iosUnit: "skipped",
+            code: "false",
+            docs: "true",
+            repoScans: "success",
+            passes: true
+        ),
+        Row(
+            name: "only docs changed and the repository scans failed",
+            detect: "success",
+            lintCore: "skipped",
+            buildHosted: "skipped",
+            iosUnit: "skipped",
+            code: "false",
+            docs: "true",
+            repoScans: "failure",
+            passes: false
+        ),
+        Row(
+            name: "only docs changed and the repository scans never ran",
+            detect: "success",
+            lintCore: "skipped",
+            buildHosted: "skipped",
+            iosUnit: "skipped",
+            code: "false",
+            docs: "true",
+            passes: false
+        ),
+        Row(
+            name: "this code already passed but its new docs were not scanned",
+            detect: "success",
+            lintCore: "skipped",
+            buildHosted: "skipped",
+            iosUnit: "skipped",
+            seen: "true",
+            docs: "true",
+            passes: false
+        ),
+        Row(
+            name: "this code already passed and its new docs were scanned",
+            detect: "success",
+            lintCore: "skipped",
+            buildHosted: "skipped",
+            iosUnit: "skipped",
+            seen: "true",
+            docs: "true",
+            repoScans: "success",
+            passes: true
         )
     ]
 
@@ -111,7 +167,8 @@ struct CIVerifyGateScriptTests {
         process.environment = [
             "PATH": "/usr/bin:/bin",
             "DETECT": row.detect, "LINT_CORE": row.lintCore, "BUILD_HOSTED": row.buildHosted,
-            "IOS_UNIT": row.iosUnit, "IOS_CHANGED": row.iosChanged, "SEEN": row.seen
+            "IOS_UNIT": row.iosUnit, "IOS_CHANGED": row.iosChanged, "SEEN": row.seen,
+            "CODE_CHANGED": row.code, "DOCS_CHANGED": row.docs, "REPO_SCANS": row.repoScans
         ]
         process.standardOutput = Pipe()
         process.standardError = Pipe()

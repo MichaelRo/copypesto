@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pesto pre-commit hook: format, lint, fast unit tests.
+# Pesto pre-commit hook: format, sort the decision index, lint. Seconds only; CI runs the tests.
 # Skipped only on explicit WIP branches matching wip/*.
 
 set -euo pipefail
@@ -62,26 +62,6 @@ if command -v swiftlint >/dev/null; then
 else
   red "[pre-commit] swiftlint not found. Run: brew install swiftlint"
   exit 1
-fi
-
-# 3. Fast unit tests (Core and Regression only — skip UI/snapshot for speed)
-if command -v swift >/dev/null; then
-  yellow "[pre-commit] swift test (Core only)..."
-  if [ -f Package.swift ]; then
-    # The whole run goes to a file: `tail` alone once lost the name of a test that failed and then passed on a retry.
-    log="$(mktemp -t pesto-precommit-tests)"
-    if ! swift test --filter "PestoCoreTests|PestoRegressionTests" > "$log" 2>&1; then
-      grep -E "^✘|error:" "$log" | head -20 || true
-      tail -5 "$log"
-      fail "Core tests failed (full log: $log)"
-    fi
-    tail -3 "$log"
-    rm -f "$log"
-  else
-    yellow "[pre-commit] Package.swift not found — skipping swift test"
-  fi
-else
-  fail "swift not found"
 fi
 
 green "[pre-commit] all checks passed"

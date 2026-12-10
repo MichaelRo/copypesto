@@ -140,6 +140,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
         var pendingString: String?
         var accent = NSColor.labelColor
         var highlights = true
+        private var isDrawnPlain = false
         /// The text's own undo, apart from the window's, so it can be emptied when the text is replaced from outside.
         let textUndo = UndoManager()
         private static let optionalSection = try? NSRegularExpression(
@@ -152,7 +153,13 @@ struct SnippetBodyEditor: NSViewRepresentable {
 
         /// Colors the questions with the accent and the fills from the Mac quietly, so the text shows what is asked.
         func highlight() {
-            guard let storage = textView?.textStorage else { return }
+            // Repainting while a keyboard composes would strip the marked text's own styling.
+            guard let textView, !textView.hasMarkedText(), let storage = textView.textStorage else { return }
+            // Plain text stays plain as it is typed: repainting all of a long clip on every keystroke would be waste.
+            if !highlights, isDrawnPlain { return }
+            isDrawnPlain = !highlights
+            textView.typingAttributes[.foregroundColor] = NSColor.labelColor
+            textView.typingAttributes[.backgroundColor] = nil
             let whole = NSRange(location: 0, length: storage.length)
             storage.beginEditing()
             storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: whole)

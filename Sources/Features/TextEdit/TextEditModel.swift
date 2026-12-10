@@ -179,29 +179,40 @@ final class TextEditModel {
         let possible = SnippetEditPolicy.makingQuestion(in: draft, selection: selection, fallbackName: fallbackName)
         guard possible != nil else { return nil }
         let asked = draft
+        let askedClip = clipID
         isNamingQuestion = true
         let name = await nameQuestion(asked, selection)
         isNamingQuestion = false
-        guard draft == asked, let made = SnippetEditPolicy.makingQuestion(
+        guard clipID == askedClip, draft == asked, let made = SnippetEditPolicy.makingQuestion(
             in: draft, selection: selection, name: name, fallbackName: fallbackName
         ) else { return nil }
         if isPinned {
             draft = made.text
             return made.nameRange
         }
+        // A save asked for while this runs (focus leaving, a close) waits for it, so nothing is sent over the old
+        // revision.
+        let running = Task { await convert(made.text, title: title, from: asked) }
+        pendingSave = running
+        let converted = await running.value
+        if pendingSave == running { pendingSave = nil }
+        return converted ? made.nameRange : nil
+    }
+
+    private func convert(_ text: String, title: String, from asked: String) async -> Bool {
         isSaving = true
         message = nil
-        let commit = await makeSnippet(clipID, title, made.text, revision)
+        let commit = await makeSnippet(clipID, title, text, revision)
         isSaving = false
         if let refusal = commit.result.refusal {
             message = refusal
-            return nil
+            return false
         }
         isPinned = true
-        original = made.text
-        draft = made.text
+        original = text
+        if draft == asked { draft = text }
         if let next = commit.revision { revision = next }
-        return made.nameRange
+        return true
     }
 
     /// The clip was pinned or unpinned elsewhere in the window (its chip) or by sync.

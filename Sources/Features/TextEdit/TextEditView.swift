@@ -187,8 +187,14 @@ struct TextEditView: View {
     }
 
     private func makeQuestion(at selection: NSRange) {
+        let fallback = String(localized: "question", comment: "The name of a question made from selected text")
+        // A selection that touches a question makes none.
+        let possible = SnippetEditPolicy.makingQuestion(in: model.draft, selection: selection, fallbackName: fallback)
+        guard possible != nil else {
+            NSSound.beep()
+            return
+        }
         Task {
-            let fallback = String(localized: "question", comment: "The name of a question made from selected text")
             let made = await model.makeQuestion(selection: selection, title: title, fallbackName: fallback)
             guard let name = made else { return }
             textHandle.show(model.draft, selecting: name)

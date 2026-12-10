@@ -176,11 +176,6 @@ render-app-store-artwork: ## [Release] Render App Store Connect Creative Assets 
 upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-artwork.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
-.PHONY: test-scripts
-test-scripts: ## [Test] Run the script tests (App Store artwork & uploader)
-	node --test scripts/render-app-store-artwork.test.mjs
-	node --test scripts/upload-app-store-artwork.test.mjs
-
 .PHONY: upload-app-store-screenshots
 upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-screenshots.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
@@ -198,9 +193,11 @@ park-locales: ## [Maintenance] Move non-English translations out of the String C
 	python3 scripts/park-locales.py $(if $(filter 1 true,$(RESTORE)),--restore,)
 
 .PHONY: test-scripts
-test-scripts: ## [Test] Run the script tests (park-locales, App Store locale filter)
+test-scripts: ## [Test] Run the script tests (park-locales, App Store locale filter, artwork and uploader)
 	python3 -m unittest scripts/test_park_locales.py
 	node --test scripts/app-store-locales.test.mjs
+	node --test scripts/render-app-store-artwork.test.mjs
+	node --test scripts/upload-app-store-artwork.test.mjs
 
 .PHONY: teaser-frames
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first

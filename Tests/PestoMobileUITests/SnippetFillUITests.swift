@@ -49,4 +49,22 @@ final class SnippetFillUITests: MobileUITestCase {
 
         XCTAssertTrue(sheet.waitForNonExistence(timeout: timeout), "Return in a one-line field copies and closes")
     }
+
+    func test_whenDoneIsTappedWhileAQuestionIsBeingRenamed_thenTheNameIsKept() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        openDetail(of: target, in: app)
+        let makeSnippet = element(MobileAccessibilityID.makeSnippetButton, in: app)
+        XCTAssertTrue(makeSnippet.waitForExistence(timeout: timeout))
+        makeSnippet.tap()
+        let name = app.textFields.matching(NSPredicate(format: "value == %@", "question")).firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: timeout))
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        name.typeText("zzz")
+
+        element(MobileAccessibilityID.clipDetailDone, in: app).tap()
+
+        XCTAssertTrue(card(containing: "zzz", in: app).waitForExistence(timeout: timeout), "the new name was saved")
+    }
 }

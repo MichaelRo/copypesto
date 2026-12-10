@@ -249,6 +249,7 @@ private extension MobileSnippetEditorView {
         let asked = text
         let fallback = String(localized: "question", comment: "The name of a question made from selected text")
         guard SnippetEditPolicy.makingQuestion(in: asked, selection: selection, fallbackName: fallback) != nil else {
+            appState.tell(String(localized: "Select text outside a question to make one."), isProblem: true)
             return
         }
         isMakingQuestion = true

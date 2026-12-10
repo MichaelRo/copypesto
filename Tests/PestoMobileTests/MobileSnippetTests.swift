@@ -123,6 +123,43 @@ extension MobilePasteboardGlobals {
             #expect(ClipContent.of(undone)?.plainText == "Hello Ana, welcome")
         }
 
+        @Test("Make Snippet on a card being typed into leaves no draft, so leaving the card saves nothing more")
+        func whenMadeWhileTyping_thenNoDraftIsLeftBehind() async throws {
+            let library = try await MobileTestLibrary()
+            library.state.aiAvailability = { .unavailable(.turnedOff) }
+            let item = try await library.add("Hello Ana")
+            let model = LibraryModel()
+            library.state.connectTextEdits(to: model)
+            model.open(item.id)
+            model.type("Hello Ana, welcome", in: item.id, original: "Hello Ana", revision: item.contentHash)
+
+            let made = try #require(await library.state.makeQuestion(
+                of: item, stored: "Hello Ana", selection: ana(), in: model
+            ))
+
+            #expect(model.textEdit == nil, "the conversion wrote the draft")
+            model.finishTextEdit()
+            await library.state.pendingTextEditSave?.value
+            try await library.refreshed()
+            #expect(library.state.notice == nil, "nothing is saved over the old revision")
+            #expect(try ClipContent.of(#require(library.store.item(for: item.id)))?.plainText == made.text)
+        }
+
+        @Test("a Make Snippet that writes nothing keeps what was typed")
+        func whenConversionRefused_thenTheDraftStays() async throws {
+            let library = try await MobileTestLibrary()
+            library.state.aiAvailability = { .unavailable(.turnedOff) }
+            let item = try await library.add("Hello Ana")
+            let model = LibraryModel()
+            library.state.connectTextEdits(to: model)
+            model.type("Hello Ana, welcome", in: item.id, original: "Hello Ana", revision: "older")
+
+            let made = await library.state.makeQuestion(of: item, stored: "Hello Ana", selection: ana(), in: model)
+
+            #expect(made == nil)
+            #expect(model.textEdit?.draft == "Hello Ana, welcome")
+        }
+
         @Test("without the model a question is named for what was selected, else plainly")
         func whenModelUnavailable_thenTheQuestionIsNamedWithoutIt() async throws {
             let library = try await MobileTestLibrary()

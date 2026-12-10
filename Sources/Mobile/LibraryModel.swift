@@ -180,6 +180,17 @@ final class LibraryModel {
         textEdit = nil
     }
 
+    func takeTextEdit(of id: UUID) -> TextEditSession? {
+        guard let edit = textEdit, edit.clipID == id else { return nil }
+        handOverTextEdit()
+        return edit
+    }
+
+    /// A draft taken for a write that did not happen; one started since wins.
+    func putBack(_ edit: TextEditSession?) {
+        if textEdit == nil { textEdit = edit }
+    }
+
     func discardTextEditIfStale(for id: UUID, revision: String) {
         guard let edit = textEdit, edit.clipID == id, edit.revision != revision else { return }
         endTextEdit()
@@ -187,6 +198,12 @@ final class LibraryModel {
 
     func endTextEdit() {
         textEdit = nil
+    }
+
+    /// The text the clip's card shows now: the draft while one is typed, else what the clip holds.
+    func shownText(of id: UUID, stored: String) -> String {
+        if let edit = textEdit, edit.clipID == id { return edit.draft }
+        return stored
     }
 
     func isEditingText(of id: UUID) -> Bool {

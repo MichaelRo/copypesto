@@ -15,8 +15,7 @@ extension ClipDetailView {
 
     /// The text the card shows now: the draft while one is typed, else what the clip holds.
     func shownText(of item: ClipboardItem, stored: String) -> String {
-        if let edit = library.textEdit, edit.clipID == item.id { return edit.draft }
-        return stored
+        library.shownText(of: item.id, stored: stored)
     }
 
     @ViewBuilder
@@ -87,20 +86,9 @@ extension ClipDetailView {
         isMakingQuestion = true
         Task {
             defer { isMakingQuestion = false }
-            await appState.pendingTextEditSave?.value
-            let asked = shownText(of: item, stored: stored)
-            let revision = library.textEdit?.clipID == item.id ? library.textEdit?.revision : item.contentHash
-            guard let revision else { return }
-            let made = await appState.makeQuestion(
-                in: item, text: asked, revision: revision, selection: selection,
-                isStillAsked: { shownText(of: item, stored: stored) == asked }
-            )
-            guard let made else { return }
-            if item.isPinned {
-                library.type(made.text, in: item.id, original: stored, revision: item.contentHash)
-            } else {
-                library.handOverTextEdit()
-            }
+            guard let made = await appState.makeQuestion(
+                of: item, stored: stored, selection: selection, in: library
+            ) else { return }
             textHandle.select(made.nameRange, whenShowing: made.text)
         }
     }

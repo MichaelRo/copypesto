@@ -58,9 +58,10 @@ extension MobileAppState {
     /// about once the model answered. Nil when nothing was made.
     func makeQuestion(
         in item: ClipboardItem, text: String, revision: String, selection: NSRange,
-        isStillAsked: @MainActor () -> Bool
+        isStillAsked: @MainActor () -> Bool, willWrite: @MainActor () -> Void = {}
     ) async
-    -> QuestionInsertion? {
+        -> QuestionInsertion?
+    {
         guard !isHistoryLockedNow(), canEditText(item) else { return nil }
         let fallback = String(localized: "question", comment: "The name of a question made from selected text")
         guard SnippetEditPolicy.makingQuestion(in: text, selection: selection, fallbackName: fallback) != nil else {
@@ -73,7 +74,36 @@ extension MobileAppState {
         ) else { return nil }
         if item.isPinned { return made }
         guard canMakeSnippet(item) else { return nil }
+        willWrite()
         return await makeSnippet(item, text: made.text, revision: revision) ? made : nil
+    }
+
+    /// Make Question on the clip's card, with the draft being typed into it (`library`).
+    func makeQuestion(
+        of item: ClipboardItem, stored: String, selection: NSRange, in library: LibraryModel
+    ) async
+    -> QuestionInsertion? {
+        await pendingTextEditSave?.value
+        let asked = library.shownText(of: item.id, stored: stored)
+        let revision = library.textEdit?.clipID == item.id ? library.textEdit?.revision : item.contentHash
+        guard let revision else { return nil }
+        // Read before anything is written: the conversion pins the clip.
+        let wasSnippet = item.isPinned
+        // The conversion writes the draft, so it is taken out first: focus leaving meanwhile must not save it too.
+        var held: LibraryModel.TextEditSession?
+        let made = await makeQuestion(
+            in: item, text: asked, revision: revision, selection: selection,
+            isStillAsked: { library.shownText(of: item.id, stored: stored) == asked },
+            willWrite: { held = library.takeTextEdit(of: item.id) }
+        )
+        guard let made else {
+            library.putBack(held)
+            return nil
+        }
+        if wasSnippet {
+            library.type(made.text, in: item.id, original: stored, revision: item.contentHash)
+        }
+        return made
     }
 
     private func makeSnippet(_ item: ClipboardItem, text: String, revision: String) async -> Bool {

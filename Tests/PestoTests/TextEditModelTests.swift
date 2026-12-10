@@ -229,6 +229,43 @@ struct TextEditModelTests {
         )
     }
 
+    @Test("focus leaving while Make Question writes sends nothing over the old revision, and keeps later typing")
+    func whenLeftDuringTheConversion_thenTheSaveWaitsForIt() async {
+        let gate = Gate()
+        var saved: [String] = []
+        let model = TextEditModel(
+            clipID: UUID(), text: "Hi Dana", revision: "r1", isMonospaced: false,
+            makeSnippet: { _, _, _, _ in
+                await withCheckedContinuation { gate.release = $0 }
+                return TextEditCommit(result: .saved, revision: "r2")
+            },
+            save: { _, draft, revision in
+                saved.append("\(revision) \(draft)")
+                return TextEditCommit(result: .saved, revision: "r3")
+            }
+        )
+        model.draft = "Hi Dana, thanks"
+        let making = Task {
+            await model.makeQuestion(selection: NSRange(location: 3, length: 4), title: "", fallbackName: "question")
+        }
+        while gate.release == nil {
+            await Task.yield()
+        }
+        let leaving = Task { await model.saveIfChanged() }
+        for _ in 0..<5 {
+            await Task.yield()
+        }
+        #expect(saved.isEmpty, "the save waits for the conversion")
+        model.draft = "Hi Dana, thanks!"
+
+        gate.release?.resume()
+        _ = await making.value
+        _ = await leaving.value
+
+        #expect(model.draft.hasSuffix("thanks!"), "what was typed meanwhile is never overwritten")
+        #expect(saved == ["r2 Hi Dana, thanks!"])
+    }
+
     @Test("a snippet's {name} becomes a question before it is written, and the card shows what was saved")
     func whenSnippetSaves_thenBracesBecomeQuestions() async {
         let store = Store()

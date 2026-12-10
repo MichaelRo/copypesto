@@ -40,10 +40,10 @@ public enum SnippetEditPolicy {
         }
     }
 
-    /// The selection turned into a text question. Its name is `name` (the on-device model's, when it answered), else
-    /// the selected words when they can name a question, else `fallbackName`; the words stay as its default when they
-    /// fit on one line. With nothing selected the question goes in at the caret, named `name` or `fallbackName`. Nil
-    /// when there is nothing to name it or the selection touches a token, so tokens never nest.
+    /// The selection turned into a text question, its words kept as the default when they fit on one line (a token is
+    /// one line). It is named `name` (the on-device model's, when it answered), else for the kind of value selected,
+    /// else `fallbackName`, numbered when the text already asks that name. Nil when nothing can name it or the
+    /// selection touches a token, so tokens never nest.
     public static func makingQuestion(
         in text: String, selection: NSRange, name: String? = nil, fallbackName: String? = nil
     )
@@ -54,10 +54,15 @@ public enum SnippetEditPolicy {
         guard !selected.contains("{{"), !selected.contains("}}"), !touchesToken(selection, in: text) else { return nil }
         let words = selected.trimmingCharacters(in: .whitespacesAndNewlines)
         let isLine = !words.isEmpty && !words.contains(where: \.isNewline)
-        let candidates = [name, isLine ? words : nil, fallbackName].compactMap { $0?.trimmed }.filter { !$0.isEmpty }
         let multiline = words.contains(where: \.isNewline)
+        let taken = FillInParser.fields(in: text).map(\.label)
+        let candidates = [name, isLine ? QuestionNaming.kindName(for: words) : nil, fallbackName]
+            .compactMap { $0?.trimmed }.filter { !$0.isEmpty }
         let field = candidates.lazy.map { label in
-            SnippetField(label: label, kind: .text(multiline: multiline), defaultValue: isLine ? words : nil)
+            SnippetField(
+                label: QuestionNaming.unique(label, among: taken), kind: .text(multiline: multiline),
+                defaultValue: isLine ? words : nil
+            )
         }
         .first { FillInParser.fields(in: $0.token).first == $0 }
         guard let field else { return nil }

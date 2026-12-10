@@ -4,14 +4,14 @@ import SwiftUI
 
 /// The clip in the Clip window, drawn as its card on the shelf (ADR 0118): the card's fill, hairline and shadow, the
 /// color's tab and wash, an accent ring while the text has the keyboard, and the card's facts in its foot with Make
-/// Snippet at the end.
-struct ClipWindowCard<Content: View>: View {
+/// Snippet… or a snippet's Insert at the end (ADR 0119).
+struct ClipWindowCard<Content: View, Accessory: View>: View {
     let item: ClipboardItem?
     let isFocused: Bool
     let facts: String?
-    let snippetTitle: LocalizedStringKey?
-    let onSnippet: () -> Void
+    let hasAccessory: Bool
     @ViewBuilder let content: () -> Content
+    @ViewBuilder let accessory: () -> Accessory
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -29,7 +29,7 @@ struct ClipWindowCard<Content: View>: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 14)
                 .padding(.bottom, 8)
-            if facts != nil || snippetTitle != nil { foot }
+            if facts != nil || hasAccessory { foot }
         }
         .background {
             ZStack {
@@ -59,12 +59,7 @@ struct ClipWindowCard<Content: View>: View {
                     .textSelection(.enabled)
             }
             Spacer(minLength: 8)
-            if let snippetTitle {
-                Button(snippetTitle, action: onSnippet)
-                    .buttonStyle(.pestoLink)
-                    .font(.caption)
-                    .accessibilityIdentifier(AccessibilityID.clipInspectorMakeSnippet)
-            }
+            if hasAccessory { accessory() }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

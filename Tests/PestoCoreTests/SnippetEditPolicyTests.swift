@@ -9,14 +9,36 @@ struct SnippetEditPolicyTests {
         (text as NSString).range(of: part)
     }
 
-    @Test("a selection becomes a question named for it, keeping the words as its default, with the name selected")
+    @Test("a selection keeps its words as the default; without the model's name the question is named for its kind")
     func whenSelectionMadeAQuestion_thenItIsATokenWithItsNameSelected() throws {
         let text = "Hi Dana, thanks"
-        let made = try #require(SnippetEditPolicy.makingQuestion(in: text, selection: range(of: "Dana", in: text)))
+        let made = try #require(SnippetEditPolicy.makingQuestion(
+            in: text, selection: range(of: "Dana", in: text), fallbackName: "question"
+        ))
 
-        #expect(made.text == #"Hi {{input:Dana default="Dana"}}, thanks"#)
-        #expect((made.text as NSString).substring(with: made.nameRange) == "Dana")
-        #expect(FillInParser.fields(in: made.text).map(\.label) == ["Dana"])
+        #expect(made.text == #"Hi {{input:question default="Dana"}}, thanks"#)
+        #expect((made.text as NSString).substring(with: made.nameRange) == "question")
+    }
+
+    @Test("a recognised kind names the question when the model gave no name")
+    func whenSelectionIsADate_thenTheQuestionIsNamedDate() throws {
+        let text = "Due 2026-12-10, thanks"
+        let made = try #require(SnippetEditPolicy.makingQuestion(
+            in: text, selection: range(of: "2026-12-10", in: text), fallbackName: "question"
+        ))
+
+        #expect(FillInParser.fields(in: made.text).map(\.label) == ["date"])
+    }
+
+    @Test("a name already asked in the text gets a number, so two questions never merge into one")
+    func whenNameIsTaken_thenItIsNumbered() throws {
+        let text = "{{input:question}} and Dana"
+        let made = try #require(SnippetEditPolicy.makingQuestion(
+            in: text, selection: range(of: "Dana", in: text), fallbackName: "question"
+        ))
+
+        #expect(FillInParser.fields(in: made.text).map(\.label) == ["question", "question 2"])
+        #expect((made.text as NSString).substring(with: made.nameRange) == "question 2")
     }
 
     @Test("a name from the on-device model names the question; the selected words stay its default")

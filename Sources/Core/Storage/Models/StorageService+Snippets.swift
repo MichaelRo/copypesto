@@ -94,8 +94,8 @@ public extension StorageService {
     }
 
     /// `convertToSnippet` for a window that showed the clip at `revision` (ADR 0119): nothing is written when the
-    /// clip's
-    /// content changed since or the clip is gone. The check, the write and the new revision are one turn of the actor.
+    /// clip's content changed since or the clip is gone. The check, the write and the new revision are one turn of
+    /// the actor.
     func convertToSnippet(
         id: UUID, title: String?, text: String, ifStillAt revision: String
     ) throws

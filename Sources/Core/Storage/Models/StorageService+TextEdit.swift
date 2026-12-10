@@ -103,8 +103,7 @@ extension StorageService {
     }
 
     /// A snippet stays a text snippet whatever its text reads as (ADR 0119): a template is not a link to open or a
-    /// color
-    /// to show, and only text and code are listed as snippets.
+    /// color to show, and only text and code are listed as snippets.
     static func classifyEdit(_ text: String, of item: ClipboardItem) -> ContentClassifier.Result {
         let classified = ContentClassifier.classify(text: text)
         guard item.isPinned, text.contains("{{"), classified.type != .text, classified.type != .code else {

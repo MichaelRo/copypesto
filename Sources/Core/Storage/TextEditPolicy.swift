@@ -106,6 +106,26 @@ public enum TextEditPolicy {
         }
     }
 
+    public struct Commit: Equatable, Sendable {
+        public let result: TextEditSaveResult
+        public let revision: String?
+
+        public init(result: TextEditSaveResult, revision: String?) {
+            self.result = result
+            self.revision = revision
+        }
+    }
+
+    /// What a revised Make Question (ADR 0119) came to, in the words a text save uses, with the clip's next revision.
+    public static func commit(for conversion: RevisedSnippetConversion) -> Commit {
+        switch conversion {
+        case let .converted(revision): Commit(result: .saved, revision: revision)
+        case let .refused(reason): Commit(result: snippetResult(for: reason), revision: nil)
+        case .stale: Commit(result: staleResult, revision: nil)
+        case .gone: Commit(result: goneResult, revision: nil)
+        }
+    }
+
     public static var lockedMessage: String {
         String(localized: "Your history is locked. Unlock it, then save again.")
     }

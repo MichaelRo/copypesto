@@ -18,20 +18,52 @@ struct SnippetFieldMenu: View {
     }
 
     let insert: (String) -> Void
+    /// The Clip window's card foot shows it as a quiet "Insert" link with Make Question first and the fills from the
+    /// Mac last (ADR 0119); Settings' New Snippet shows "Add Question…" as a button.
+    var inCardFoot = false
+    var makeQuestion: (() -> Void)?
 
     @State private var choice: Choice?
     @State private var label = ""
     @State private var detail = ""
 
-    var body: some View {
-        PopUpMenuButton(items: Choice.allCases.map { option in
+    private var items: [PopUpMenuItem] {
+        let kinds: [PopUpMenuItem] = Choice.allCases.map { option in
             .action(String(localized: String.LocalizationValue(option.rawValue))) { open(option) }
-        }) {
-            Text("Add Question\u{2026}")
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .controlSize(.small)
+        guard inCardFoot else { return kinds }
+        var all: [PopUpMenuItem] = []
+        if let makeQuestion {
+            all += [.action(String(localized: "Make Question from Selection"), makeQuestion), .divider]
+        }
+        all += kinds
+        all += [.divider, .submenu(String(localized: "Fill From Mac"), SnippetDraft.placeholders.map { placeholder in
+            .action("\(placeholder.token)  \(placeholder.meaning)") { insert(placeholder.token) }
+        })]
+        return all
+    }
+
+    var body: some View {
+        Group {
+            if inCardFoot {
+                PopUpMenuButton(items: items) {
+                    HStack(spacing: 2) {
+                        Text("Insert")
+                        Image(systemName: "chevron.down").imageScale(.small)
+                    }
+                }
+                .buttonStyle(.pestoLink)
+                .font(.caption)
+                .accessibilityIdentifier(AccessibilityID.clipCardInsertMenu)
+            } else {
+                PopUpMenuButton(items: items) {
+                    Text("Add Question\u{2026}")
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+            }
+        }
         .fixedSize()
         .help("Ask for a value when you paste")
         .popover(isPresented: Binding(get: { choice != nil }, set: { if !$0 { choice = nil } })) {

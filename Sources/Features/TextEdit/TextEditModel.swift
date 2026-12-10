@@ -3,12 +3,13 @@ import Foundation
 import Observation
 import PestoCore
 
+enum SnippetNote: Equatable {
+    case noLongerSnippet
+}
+
 /// What a save of the Clip window's text came to, with the clip's content hash after it (the revision the next save
 /// starts from; nil when unknown).
-struct TextEditCommit: Equatable {
-    let result: TextEditSaveResult
-    let revision: String?
-}
+typealias TextEditCommit = TextEditPolicy.Commit
 
 /// What the Clip window (ADRs 0071, 0118) holds for one clip: the text as last saved, the revision it was read at, the
 /// draft and the last refusal. There is no Save: leaving the text, ⌘S and closing the window save a real change, and a
@@ -24,13 +25,25 @@ final class TextEditModel {
     private(set) var isEditable: Bool
     /// Edit Text asks for the text's focus; Show Details (⌘I) opens with nothing focused (ADR 0118).
     private(set) var focusesText: Bool
-    var draft: String
+    var draft: String {
+        didSet { if draft != oldValue { snippetNote = nil } }
+    }
+
     private(set) var message: String?
+    /// A pinned clip is a snippet while its text holds a placeholder; its `{name}` becomes a question on save.
+    private(set) var isPinned: Bool
+    /// Said quietly after a save that took a snippet's last placeholder away (ADR 0119); the next edit clears it.
+    private(set) var snippetNote: SnippetNote?
+    /// Make Question is waiting for the on-device model's name.
+    private(set) var isNamingQuestion = false
     private(set) var isSaving = false
-    /// The snippet being made from this clip (ADR 0075); nil while the window edits the plain text.
-    private(set) var snippetDraft: SnippetEditorDraft?
     @ObservationIgnored private let save: (UUID, String, String) async -> TextEditCommit
-    @ObservationIgnored private let saveSnippet: (UUID, String, String) async -> TextEditSaveResult
+    /// Make Question on a clip that is not pinned: clip, title, text, revision (ADR 0119).
+    @ObservationIgnored private let makeSnippet: (UUID, String, String, String) async -> TextEditCommit
+    /// The on-device model's name for a question made from a selection, nil when it is unavailable or slow.
+    @ObservationIgnored private let nameQuestion: (String, NSRange) async -> String?
+    @ObservationIgnored private var textHasFocus = false
+    @ObservationIgnored private var questionsHaveFocus = false
     @ObservationIgnored var onClose: (() -> Void)?
     /// True when a save would raise Touch ID first; a save the person did not ask for then waits (ADR 0118).
     @ObservationIgnored var asksToUnlock: () -> Bool = { false }
@@ -38,10 +51,11 @@ final class TextEditModel {
 
     init(
         clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
-        focusesText: Bool = false,
-        saveSnippet: @escaping (UUID, String, String) async -> TextEditSaveResult = { _, _, _ in
-            .refused(TextEditPolicy.failedMessage)
+        focusesText: Bool = false, isPinned: Bool = false,
+        makeSnippet: @escaping (UUID, String, String, String) async -> TextEditCommit = { _, _, _, _ in
+            TextEditCommit(result: .refused(TextEditPolicy.failedMessage), revision: nil)
         },
+        nameQuestion: @escaping (String, NSRange) async -> String? = { _, _ in nil },
         save: @escaping (UUID, String, String) async -> TextEditCommit
     ) {
         self.clipID = clipID
@@ -51,22 +65,30 @@ final class TextEditModel {
         self.isEditable = isEditable
         self.focusesText = focusesText
         draft = text
-        self.saveSnippet = saveSnippet
+        self.isPinned = isPinned
+        self.makeSnippet = makeSnippet
+        self.nameQuestion = nameQuestion
         self.save = save
     }
 
     var hasUnsavedChanges: Bool {
-        draft != original || snippetDraft != nil
+        draft != original
+    }
+
+    /// The card edits a snippet: the tokens are highlighted and Insert is offered.
+    var isSnippet: Bool {
+        isPinned && original.contains("{{")
     }
 
     /// Gives the window another clip; only while nothing is typed, so a draft is never thrown away.
     func load(
         clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
-        focusesText: Bool = false
+        focusesText: Bool = false, isPinned: Bool = false
     ) {
         guard !hasUnsavedChanges else { return }
-        snippetDraft = nil
         self.clipID = clipID
+        self.isPinned = isPinned
+        snippetNote = nil
         original = text
         self.revision = revision
         self.isMonospaced = isMonospaced
@@ -104,7 +126,9 @@ final class TextEditModel {
         return saved
     }
 
-    private func send(_ sent: String) async -> Bool {
+    private func send(_ typed: String) async -> Bool {
+        // Only a snippet's braces become questions: a pinned clip of code keeps `{name}` as it was typed.
+        let sent = isSnippet ? SnippetEditPolicy.prepared(typed) : typed
         isSaving = true
         message = nil
         let commit = await save(clipID, sent, revision)
@@ -113,26 +137,88 @@ final class TextEditModel {
             message = refusal
             return false
         }
+        let before = original
         original = sent
         if let next = commit.revision { revision = next }
-        return draft == sent
+        guard draft == typed else { return false }
+        draft = sent
+        if isPinned, SnippetEditPolicy.change(from: before, to: sent) == .noLongerSnippet {
+            snippetNote = .noLongerSnippet
+        }
+        return true
+    }
+
+    static let focusSettling = Duration.milliseconds(150)
+
+    /// The text view and the questions section report focus here. They count as one place (ADR 0119): moving between
+    /// them saves nothing, and leaving both saves quietly once focus has settled.
+    @discardableResult
+    func focusMoved(text: Bool? = nil, questions: Bool? = nil) -> Task<Void, Never>? {
+        if let text { textHasFocus = text }
+        if let questions { questionsHaveFocus = questions }
+        guard !textHasFocus, !questionsHaveFocus else { return nil }
+        return Task {
+            // A field losing focus reports before the next one gains it, sometimes a run-loop turn apart.
+            try? await Task.sleep(for: Self.focusSettling)
+            guard !textHasFocus, !questionsHaveFocus else { return }
+            await saveIfChanged(quietly: true)
+        }
+    }
+
+    /// Make Question (ADR 0119): the selection, or a question at the caret, becomes `{{input:…}}`. In a pinned clip it
+    /// is an edit like any other; a clip that is not pinned becomes a snippet in one write that also carries what was
+    /// typed before, so one Undo takes it all back. Returns where the question's name now is, to select it.
+    func makeQuestion(selection: NSRange, title: String, fallbackName: String) async -> NSRange? {
+        guard isEditable, !isSaving, !isNamingQuestion else { return nil }
+        while let running = pendingSave {
+            _ = await running.value
+            if pendingSave == running { pendingSave = nil }
+        }
+        let possible = SnippetEditPolicy.makingQuestion(in: draft, selection: selection, fallbackName: fallbackName)
+        guard possible != nil else { return nil }
+        let asked = draft
+        isNamingQuestion = true
+        let name = await nameQuestion(asked, selection)
+        isNamingQuestion = false
+        guard draft == asked, let made = SnippetEditPolicy.makingQuestion(
+            in: draft, selection: selection, name: name, fallbackName: fallbackName
+        ) else { return nil }
+        if isPinned {
+            draft = made.text
+            return made.nameRange
+        }
+        isSaving = true
+        message = nil
+        let commit = await makeSnippet(clipID, title, made.text, revision)
+        isSaving = false
+        if let refusal = commit.result.refusal {
+            message = refusal
+            return nil
+        }
+        isPinned = true
+        original = made.text
+        draft = made.text
+        if let next = commit.revision { revision = next }
+        return made.nameRange
+    }
+
+    /// The clip was pinned or unpinned elsewhere in the window (its chip) or by sync.
+    func setPinned(_ pinned: Bool) {
+        isPinned = pinned
     }
 
     /// Esc, ⌘W, ⌘Return and the close button: the edit is kept, then the window closes. A refusal keeps it open with
     /// the reason.
     func closeKeepingEdits() async {
-        guard snippetDraft == nil else { return }
         if await saveIfChanged() { onClose?() }
     }
 
-    /// The window's Esc steps back one level: out of the snippet editor, then (after a refused save) closing without
-    /// it, then closing with the edit kept. The steps that need no save happen at once, so the key closes the window in
-    /// the same turn; the save, when there is one, is the returned task.
+    /// The window's Esc: after a refused save it closes without the draft, otherwise it closes with the edit kept. The
+    /// steps that need no save happen at once, so the key closes the window in the same turn; the save, when there is
+    /// one, is the returned task.
     @discardableResult
     func escape() -> Task<Void, Never>? {
-        if snippetDraft != nil {
-            endSnippet()
-        } else if message != nil || !hasUnsavedChanges {
+        if message != nil || !hasUnsavedChanges {
             onClose?()
         } else {
             return Task { await closeKeepingEdits() }
@@ -140,42 +226,12 @@ final class TextEditModel {
         return nil
     }
 
-    /// The close button and ⌘W: never a dead end. A snippet draft is left for the text it started from, a refused save
-    /// (the clip changed or went meanwhile) lets the window go as a second Esc would, and an unsaved edit is saved
-    /// first. True when the window may close now.
+    /// The close button and ⌘W: never a dead end. A refused save (the clip changed or went meanwhile) lets the window
+    /// go as a second Esc would, and an unsaved edit is saved first. True when the window may close now.
     func windowShouldClose() -> Bool {
-        if snippetDraft != nil { endSnippet() }
         guard hasUnsavedChanges, message == nil else { return true }
         Task { await closeKeepingEdits() }
         return false
-    }
-
-    /// Turns the window to the snippet editor, seeded with the text as it is typed now, so an unsaved edit is kept.
-    func beginSnippet(title: String) {
-        guard isEditable, !isSaving else { return }
-        snippetDraft = SnippetEditorDraft(clipID: clipID, title: title, text: draft)
-        message = nil
-    }
-
-    /// Back to the plain text, as it was typed before the snippet editor opened.
-    func endSnippet() {
-        snippetDraft = nil
-        message = nil
-    }
-
-    func commitSnippet(_ snippet: SnippetEditorDraft) async {
-        guard snippetDraft != nil, !isSaving else { return }
-        snippetDraft = snippet
-        isSaving = true
-        message = nil
-        let result = await saveSnippet(clipID, snippet.title, snippet.text)
-        isSaving = false
-        if let refusal = result.refusal {
-            message = refusal
-            return
-        }
-        snippetDraft = nil
-        onClose?()
     }
 
     /// Words for the window from a change made elsewhere in it (Not a Secret refused).
@@ -186,7 +242,6 @@ final class TextEditModel {
     /// The clip became a secret while open (ADR 0003): what was typed is saved first, then the text leaves the window.
     func conceal() async {
         guard isEditable else { return }
-        snippetDraft = nil
         await saveIfChanged()
         isEditable = false
         original = ""

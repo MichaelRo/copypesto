@@ -3,11 +3,51 @@ import AppKit
 import PestoCore
 import SwiftUI
 
+/// The Clip window's way into its text view: the selection Make Snippet… works on, and selecting a question's name.
+@MainActor
+final class SnippetTextHandle {
+    fileprivate weak var textView: NSTextView?
+
+    var selectedRange: NSRange {
+        textView?.selectedRange() ?? NSRange(location: NSNotFound, length: 0)
+    }
+
+    func focus() {
+        guard let textView else { return }
+        textView.window?.makeFirstResponder(textView)
+    }
+
+    /// Shows `text` at once, as one step ⌘Z in the text takes back (the binding catches up on the next update), and
+    /// selects `range` in it.
+    func show(_ text: String, selecting range: NSRange) {
+        guard let textView else { return }
+        let whole = NSRange(location: 0, length: (textView.string as NSString).length)
+        if textView.string != text, textView.shouldChangeText(in: whole, replacementString: text) {
+            textView.replaceCharacters(in: whole, with: text)
+            textView.didChangeText()
+        }
+        textView.window?.makeFirstResponder(textView)
+        let length = (text as NSString).length
+        guard NSMaxRange(range) <= length else { return }
+        textView.setSelectedRange(range)
+        textView.scrollRangeToVisible(range)
+    }
+}
+
+/// The text of a snippet, and in the Clip window of any text clip (ADR 0119): plain text, with a snippet's questions
+/// in the accent, the fills from the Mac quiet and an optional section dimmed.
 struct SnippetBodyEditor: NSViewRepresentable {
     @Binding var text: String
     @Binding var pendingInsertion: SnippetInsertionRequest?
     let focusOnAppear: Bool
     let accent: NSColor
+    var font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+    var highlights = true
+    var identifier = AccessibilityID.snippetTextEditor
+    var handle: SnippetTextHandle?
+    var onFocus: ((Bool) -> Void)?
+    /// Make Question in the text's context menu, on the selection (ADR 0119); nil leaves it out.
+    var makeQuestion: ((NSRange) -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -29,7 +69,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
-        textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        textView.font = font
         textView.textColor = .labelColor
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
@@ -39,7 +79,10 @@ struct SnippetBodyEditor: NSViewRepresentable {
             width: scrollView.contentSize.width,
             height: .greatestFiniteMagnitude
         )
-        textView.setAccessibilityIdentifier(AccessibilityID.snippetTextEditor)
+        textView.setAccessibilityIdentifier(identifier)
+        textView.onFocus = onFocus
+        textView.makeQuestion = makeQuestion
+        handle?.textView = textView
         textView.string = text
         textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
         textView.focusOnFirstWindowMove = focusOnAppear
@@ -47,6 +90,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
         scrollView.documentView = textView
         context.coordinator.textView = textView
         context.coordinator.accent = accent
+        context.coordinator.highlights = highlights
         context.coordinator.highlight()
         return scrollView
     }
@@ -55,8 +99,16 @@ struct SnippetBodyEditor: NSViewRepresentable {
         guard let textView = scrollView.documentView as? UndoableSnippetTextView else { return }
         context.coordinator.textBinding = $text
         context.coordinator.accent = accent
+        context.coordinator.highlights = highlights
+        textView.onFocus = onFocus
+        textView.makeQuestion = makeQuestion
+        handle?.textView = textView
+        if textView.font != font { textView.font = font }
         if context.coordinator.pendingString == nil, textView.string != text {
             let previousRange = textView.selectedRange()
+            // Text set from outside (a reload after Undo or sync) is not a step of this view's undo: the old steps'
+            // ranges would no longer match it, and ⌘Z would garble the text.
+            context.coordinator.textUndo.removeAllActions()
             textView.string = text
             let clampedLocation = min(previousRange.location, (text as NSString).length)
             textView.setSelectedRange(NSRange(location: clampedLocation, length: 0))
@@ -87,6 +139,12 @@ struct SnippetBodyEditor: NSViewRepresentable {
         /// overwrite it, or fast typing loses characters.
         var pendingString: String?
         var accent = NSColor.labelColor
+        var highlights = true
+        /// The text's own undo, apart from the window's, so it can be emptied when the text is replaced from outside.
+        let textUndo = UndoManager()
+        private static let optionalSection = try? NSRegularExpression(
+            pattern: #"\{\{optional:[^}\n]*\}\}([\s\S]*?)\{\{/optional\}\}"#
+        )
 
         init(text: Binding<String>) {
             textBinding = text
@@ -99,6 +157,13 @@ struct SnippetBodyEditor: NSViewRepresentable {
             storage.beginEditing()
             storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: whole)
             storage.removeAttribute(.backgroundColor, range: whole)
+            guard highlights else {
+                storage.endEditing()
+                return
+            }
+            for section in Self.optionalSection?.matches(in: storage.string, range: whole) ?? [] {
+                storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: section.range(at: 1))
+            }
             for item in FillInParser.highlights(in: storage.string) {
                 switch item.kind {
                 case .question:
@@ -109,6 +174,10 @@ struct SnippetBodyEditor: NSViewRepresentable {
                 }
             }
             storage.endEditing()
+        }
+
+        func undoManager(for _: NSTextView) -> UndoManager? {
+            textUndo
         }
 
         func textDidChange(_ notification: Notification) {
@@ -129,6 +198,40 @@ struct SnippetBodyEditor: NSViewRepresentable {
 
 private final class UndoableSnippetTextView: NSTextView {
     var focusOnFirstWindowMove = false
+    var onFocus: ((Bool) -> Void)?
+    var makeQuestion: ((NSRange) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { onFocus?(true) }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { onFocus?(false) }
+        return resigned
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event) ?? NSMenu()
+        guard makeQuestion != nil, isEditable else { return menu }
+        let item = NSMenuItem(
+            title: String(localized: "Make Question"), action: #selector(makeQuestionFromMenu),
+            keyEquivalent: MakeQuestionKey.character
+        )
+        item.keyEquivalentModifierMask = MakeQuestionKey.modifiers
+        item.target = self
+        item.setAccessibilityIdentifier(AccessibilityID.makeQuestionMenuItem)
+        menu.insertItem(item, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
+
+    @objc
+    private func makeQuestionFromMenu() {
+        makeQuestion?(selectedRange())
+    }
 
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
         [.string]
@@ -142,8 +245,16 @@ private final class UndoableSnippetTextView: NSTextView {
         }
     }
 
+    /// AppKit offers a key equivalent to every view in the window, so this acts only while the text has the keyboard:
+    /// otherwise ⌘V in the title or a question would paste into the text.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.type == .keyDown else { return super.performKeyEquivalent(with: event) }
+        guard event.type == .keyDown, window?.firstResponder === self else {
+            return super.performKeyEquivalent(with: event)
+        }
+        if makeQuestion != nil, isEditable, MakeQuestionKey.matches(event) {
+            makeQuestion?(selectedRange())
+            return true
+        }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = event.charactersIgnoringModifiers?.lowercased()
         if flags == .command {
@@ -171,5 +282,16 @@ private final class UndoableSnippetTextView: NSTextView {
             return true
         }
         return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// ⌥⌘/ (the "?" key) makes a question from the selection (ADR 0119); neither macOS nor a text view uses it.
+enum MakeQuestionKey {
+    static let character = "/"
+    static let modifiers: NSEvent.ModifierFlags = [.command, .option]
+
+    static func matches(_ event: NSEvent) -> Bool {
+        event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
+            == modifiers && event.charactersIgnoringModifiers == character
     }
 }

@@ -40,10 +40,13 @@ when the last placeholder goes, how a clip becomes a snippet and the Settings en
   revision. A snippet keeps its kind: a template whose text reads as a link or a color stays text (`updateText` keeps
   a pinned template text or code).
 - **A clip becomes a snippet by Make Question, with no mode.** Selecting the part that changes and choosing Make
-  Question (the text's context menu, the iOS edit menu, Insert ▾, and a shortcut checked against `SystemShortcuts`)
-  turns it into a question, named by Apple's on-device model when it is available (`SnippetNaming`) and otherwise by the
-  selected words with the name selected to retype. On a plain clip, the foot's **Make Snippet…** does the same at the
-  caret. Either way the clip is pinned and becomes a snippet through `convertToSnippet(id:title:text:ifStillAt:)` with
+  Question (the text's context menu, the iOS edit menu, Insert ▾, and ⌥⌘/ on the Mac: the "?" key, used by neither
+  macOS nor a text view; ⌘E and ⇧⌘Q are taken) turns it into a question. The selected words become its starting
+  value, never its name. It is named by Apple's on-device model when it is available (`QuestionNaming`, waited for at
+  most two seconds so Make Question stays one write), otherwise by the kind of value selected (date, email, phone,
+  link, amount, number), otherwise *question*; a name the text already asks is numbered, so two questions never merge.
+  The name is selected to retype. There is no setting to turn the model off. On a plain clip, the foot's **Make
+  Snippet…** does the same on the selection or at the caret. Either way the clip is pinned and becomes a snippet through `convertToSnippet(id:title:text:ifStillAt:)` with
   the window's title, as one Undo that also takes back what was typed just before. There is no Cancel or ⌘Return:
   ⌘Z and the Undo banner back it out. A snippet suggested from look-alike clips opens with its fill-ins already in
   (`TemplateInferrer`, as today). Pesto does not underline candidate dates, numbers or names.

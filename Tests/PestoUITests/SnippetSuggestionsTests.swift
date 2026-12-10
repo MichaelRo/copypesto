@@ -69,8 +69,8 @@ final class SnippetSuggestionsTests: PestoUITestCase {
         waitForExpectations(timeout: 5)
     }
 
-    /// A snippet used to be add-or-delete only: the list gives Edit, and the editor shows what will paste.
-    func test_aSnippet_canBeEdited_andTheListShowsTheChange() {
+    /// Edit… opens the snippet's Clip window in front of Settings, which stays open and lists the change (ADR 0119).
+    func test_aSnippet_isEditedInItsClipWindow_andTheListShowsTheChange() {
         openSnippets()
         let add = element(AccessibilityID.addSnippetStarter("stand-up"))
         XCTAssertTrue(add.waitUntilExists(timeout: 10))
@@ -79,15 +79,17 @@ final class SnippetSuggestionsTests: PestoUITestCase {
         XCTAssertTrue(edit.waitUntilExists(timeout: 8), "a snippet in the list should offer Edit")
 
         edit.click()
-        let text = element(AccessibilityID.snippetTextEditor)
-        XCTAssertTrue(text.waitUntilExists(timeout: 5), "Edit did not open the editor")
+        let clipWindow = app.windows.matching(identifier: AccessibilityID.textEditWindow).firstMatch
+        XCTAssertTrue(clipWindow.waitUntilExists(timeout: 10), "Edit did not open the Clip window")
+        XCTAssertTrue(settingsWindow.exists, "Settings should stay open behind the Clip window")
+        let text = clipWindow.descendants(matching: .any).matching(identifier: AccessibilityID.textEditor).firstMatch
+        XCTAssertTrue(text.waitUntilExists(timeout: 5))
         text.click()
         text.typeKey("a", modifierFlags: .command)
         text.typeText("Updated: {{date}} {{cursor}}done")
-        let preview = element(AccessibilityID.snippetPreview)
-        XCTAssertTrue(preview.waitUntilExists(timeout: 5), "the editor shows what the snippet pastes")
-        capture("settings-snippet-editor", of: settingsWindow)
-        element(AccessibilityID.snippetSaveButton).click()
+        capture("clip-window-snippet-from-settings", of: clipWindow)
+        clipWindow.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(clipWindow, timeout: 5, "Esc should close the Clip window")
 
         XCTAssertTrue(
             settingsWindow.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Updated'")).firstMatch

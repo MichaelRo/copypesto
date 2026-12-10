@@ -172,4 +172,16 @@ struct TextEditPolicyTests {
         #expect(TextEditPolicy.result(for: RevisedTextEdit.gone) == TextEditPolicy.goneResult)
         #expect(TextEditPolicy.goneResult != TextEditPolicy.staleResult)
     }
+
+    @Test("a revised Make Question says what happened in the words a text save uses, with the next revision")
+    func whenRevisedConversionEnds_thenTheWindowGetsAResultAndRevision() {
+        #expect(TextEditPolicy.commit(for: .converted(revision: "r2")) == TextEditPolicy.Commit(
+            result: .saved, revision: "r2"
+        ))
+        #expect(TextEditPolicy.commit(for: .stale).result == TextEditPolicy.staleResult)
+        #expect(TextEditPolicy.commit(for: .gone).result == TextEditPolicy.goneResult)
+        #expect(TextEditPolicy.commit(for: .refused(.notConvertible)).result
+            == TextEditPolicy.snippetResult(for: .notConvertible))
+        #expect(TextEditPolicy.commit(for: .stale).revision == nil)
+    }
 }

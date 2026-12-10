@@ -62,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var quickMenuController = QuickMenuWindowController(appState: appState)
     lazy var pinnedWindowController = PinnedWindowController(appState: appState)
     lazy var textEditController = makeTextEditController()
+    /// The window the Clip window was opened from (Settings → Snippets → Edit…), given the keyboard back on close.
+    weak var textEditOrigin: NSWindow?
     private lazy var urlSchemeHandler = AutomationURLHandler(host: self)
     var widgetKeeper: WidgetSnapshotKeeper?
     var widgetPresenceTimer: Timer?

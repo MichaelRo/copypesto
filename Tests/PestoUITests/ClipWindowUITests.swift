@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// ADRs 0071 and 0075: the Clip window saves a title, note and tags as they are changed, and Make Snippet turns the
-/// clip into a snippet in place.
+/// ADRs 0071 and 0119: the Clip window saves a title, note and tags as they are changed, Make Snippet… turns the
+/// selected words into a question in place, and a snippet is edited in the same card.
 final class ClipWindowUITests: PestoUITestCase {
     private var clipWindow: XCUIElement {
         app.windows.matching(identifier: AccessibilityID.textEditWindow).firstMatch
@@ -84,64 +84,70 @@ final class ClipWindowUITests: PestoUITestCase {
         XCTAssertTrue(tag.waitForExistence(timeout: 5), "the tag was not kept")
     }
 
-    func test_whenMakeSnippetIsSaved_thenTheClipIsPinnedAndCommandZTakesItBack() {
+    private func selectAllText() -> XCUIElement {
+        let text = field(AccessibilityID.textEditor)
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "the Clip window has no text")
+        text.click()
+        text.typeKey("a", modifierFlags: .command)
+        return text
+    }
+
+    func test_whenMakeSnippetIsPressedOnSelectedWords_thenTheClipIsASnippetInPlaceAndCommandZTakesItBack() {
         let original = "Dear team plain"
-        let templated = "Dear team on {{date}}"
         launch()
         copyToClipboard(original)
         showOverlay()
         openWindowFromMenu(containing: original)
 
+        _ = selectAllText()
         let make = button(AccessibilityID.clipInspectorMakeSnippet)
         XCTAssertTrue(make.waitForExistence(timeout: 5), "no Make Snippet button")
         make.click()
 
-        let snippetText = field(AccessibilityID.snippetTextEditor)
-        XCTAssertTrue(snippetText.waitForExistence(timeout: 5), "the snippet editor did not appear in the window")
-        XCTAssertTrue(clipWindow.exists)
-        snippetText.click()
-        snippetText.typeKey("a", modifierFlags: .command)
-        snippetText.typeText(templated)
-        capture("clip-window-snippet-editor")
-
-        let save = button(AccessibilityID.snippetSaveButton)
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        wait(
-            for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: save)],
-            timeout: 5
+        XCTAssertTrue(
+            field(AccessibilityID.clipWindowQuestions).waitForExistence(timeout: 10),
+            "the questions did not appear under the card"
         )
-        save.click()
-        waitForNonExistence(clipWindow, timeout: 10, "Saving the snippet should close the window")
+        XCTAssertTrue(button(AccessibilityID.clipCardInsertMenu).exists, "the foot did not turn into Insert")
+        XCTAssertTrue(clipWindow.exists, "Make Snippet closed the window")
+        capture("clip-window-snippet")
+        closeWindow()
 
         showOverlay()
-        let snippet = card(containing: templated)
-        XCTAssertTrue(snippet.waitForExistence(timeout: 10), "the card does not show the snippet text")
+        let snippet = card(containing: "{{input:")
+        XCTAssertTrue(snippet.waitForExistence(timeout: 10), "the card does not show the question")
         XCTAssertTrue(
             (snippet.label + " " + (snippet.value as? String ?? "")).contains("pinned"),
             "the snippet is not pinned: \(snippet.label) / \(String(describing: snippet.value))"
         )
-        XCTAssertEqual(cardCount(containing: original), 0, "the clip became the snippet; no copy is left beside it")
+        XCTAssertEqual(cardCount(containing: original), 1, "the clip became the snippet; no copy is left beside it")
 
         overlay.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(card(containing: original).waitForExistence(timeout: 5), "⌘Z did not bring the plain text back")
-        XCTAssertEqual(cardCount(containing: templated), 0, "the snippet stayed after ⌘Z")
+        XCTAssertEqual(cardCount(containing: "{{input:"), 0, "the snippet stayed after ⌘Z")
     }
 
-    func test_whenEscapeIsPressedInTheSnippetEditor_thenTheTextEditorReturnsAndTheWindowStays() {
-        let original = "Escape snippet clip"
+    func test_whenTheLastQuestionIsTypedAway_thenItSavesAndTheNoteOffersUndo() {
+        let original = "Thanks for the call"
         launch()
         copyToClipboard(original)
         showOverlay()
         openWindowFromMenu(containing: original)
 
-        button(AccessibilityID.clipInspectorMakeSnippet).click()
-        let snippetText = field(AccessibilityID.snippetTextEditor)
-        XCTAssertTrue(snippetText.waitForExistence(timeout: 5), "the snippet editor did not appear")
-        snippetText.click()
-        snippetText.typeKey(.escape, modifierFlags: [])
+        let text = selectAllText()
+        text.typeKey("/", modifierFlags: [.command, .option])
+        XCTAssertTrue(
+            field(AccessibilityID.clipWindowQuestions).waitForExistence(timeout: 10), "⌥⌘/ made no question"
+        )
+        text.typeKey("a", modifierFlags: .command)
+        text.typeText("Thanks for the chat")
+        type("", into: AccessibilityID.clipInspectorTitle)
 
-        XCTAssertTrue(field(AccessibilityID.textEditor).waitForExistence(timeout: 5), "Esc did not return to the text")
-        XCTAssertTrue(clipWindow.exists, "Esc in the snippet editor closed the window")
-        XCTAssertFalse(field(AccessibilityID.snippetTextEditor).exists, "the snippet editor stayed open")
+        XCTAssertTrue(
+            field(AccessibilityID.snippetNote).waitForExistence(timeout: 10),
+            "leaving the text should save it and say it is no longer a snippet"
+        )
+        XCTAssertFalse(field(AccessibilityID.textEditMessage).exists, "removing the last question is not an error")
+        XCTAssertTrue(clipWindow.exists)
     }
 }

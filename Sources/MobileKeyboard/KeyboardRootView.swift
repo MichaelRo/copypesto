@@ -179,7 +179,7 @@ struct KeyboardRootView: View {
         case .empty:
             VStack(spacing: 8) {
                 if !showsPad {
-                    KeyboardCaptureChip(model: model, controller: controller)
+                    KeyboardCaptureChip(model: model)
                 }
                 note("No text clips yet. Clips with secrets never appear here.")
                 if let openURL = keys.openURL {
@@ -217,7 +217,7 @@ struct KeyboardRootView: View {
 
     private var chipRow: some View {
         HStack(spacing: 6) {
-            KeyboardCaptureChip(model: model, controller: controller)
+            KeyboardCaptureChip(model: model)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     if let selection = model.selection {

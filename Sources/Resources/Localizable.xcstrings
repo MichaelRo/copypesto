@@ -5424,6 +5424,26 @@
         }
       }
     },
+    "Asked: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked: %@"
+          }
+        }
+      }
+    },
+    "Edits the question": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edits the question"
+          }
+        }
+      }
+    },
     "Edits the search": {
       "localizations": {
         "en": {

@@ -49,9 +49,22 @@ clip offers; the owner chose one column and the panel's action rule.
   window.
 - Tab in the text types a tab, as in every Mac text view; ⌃Tab moves on to the chips.
 - Esc changed meaning: it now keeps an edit. The shelf's Undo is the way back.
-- Expiry rules still differ: iOS refuses an expiry on a sensitive clip, the Mac does not. One rule in Core is a
-  follow-up.
+- Expiry rules match: iOS sets an expiry on a secret or sensitive clip, as the Mac does (see iPhone and iPad below).
+
+## iPhone and iPad
+- The detail's chip row (`ClipPropertyChipRow`, decided by `ClipPropertyChips`) follows the collection: Color (the
+  mark's dot, or "Color"; its menu is the card menu's ten colors and Remove Color), Expires (only while an expiry is
+  set; "Expires in 1 day" or "Burn After Paste"), and Sensitive or Secret (only while the clip is covered or hidden;
+  Secret wins). The detail card shows the mark's tab and wash, as the library's card does.
+- A chip's menu offers only what the card menu would: Mark as Not Sensitive once the clip is shown, Not a Secret where
+  `SecretChoice` allows it and the device can authenticate (Face ID or the passcode). A chip with nothing to offer is
+  an outline with no fill.
+- A secret or sensitive clip takes an expiry, as on the Mac (owner choice, 2026-12-10). `canSetTimedExpiry` refuses
+  only a clip already gone and Burn After Paste. iOS does not offer Burn After Paste, so it never changes one.
+- Setting an expiry, Mark as Sensitive and Treat as Secret stay in the card menu and the detail's More menu.
+  `ClipPropertyChipsTests` and `MobileRetentionTests` pin them.
 
 ## Docs affected
 `README.md`, `docs/guide/using-pesto.md`, `docs/guide/shortcuts.md`, `docs/feature-reference.md`,
-`decisions/README.md`, `Sources/Features/Overlay/CLAUDE.md`.
+`decisions/README.md`, `Sources/Features/Overlay/CLAUDE.md`, `docs/guide/iphone-and-ipad.md`,
+`docs/design/ios-library.md`.

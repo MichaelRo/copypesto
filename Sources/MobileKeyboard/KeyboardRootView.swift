@@ -133,7 +133,7 @@ struct KeyboardRootView: View {
     }
 
     private var shown: [QuickInsertEntry] {
-        if let filter = model.shelfFilter { return model.menu.entries(matching: filter) }
+        if let filter = model.shelfFilter { return filter.entries(in: model.menu) }
         guard let selectedChip else { return [] }
         return model.menu.entries(for: selectedChip)
     }
@@ -260,14 +260,18 @@ struct KeyboardRootView: View {
     }
 
     /// The search Done kept: a tap opens the search again with the term, the clear button shows the chip's clips.
-    private func termChip(_ term: String) -> some View {
-        HStack(spacing: 2) {
-            KeyboardChip(title: term, symbolName: "magnifyingglass", isSelected: true, isDimmed: false) {
+    private func termChip(_ filter: KeyboardShelfFilter) -> some View {
+        let isAsked = if case .asked = filter { true } else { false }
+        return HStack(spacing: 2) {
+            KeyboardChip(
+                title: filter.title, symbolName: isAsked ? "sparkles" : "magnifyingglass", isSelected: true,
+                isDimmed: false
+            ) {
                 model.reopenSearch()
                 keys.relayout()
             }
-            .accessibilityLabel(Text("Search: \(term)"))
-            .accessibilityHint(Text("Edits the search"))
+            .accessibilityLabel(isAsked ? Text("Asked: \(filter.title)") : Text("Search: \(filter.title)"))
+            .accessibilityHint(isAsked ? Text("Edits the question") : Text("Edits the search"))
             Button(action: model.clearShelfFilter) {
                 Image(systemName: "xmark.circle.fill")
                     .font(.subheadline)
@@ -339,7 +343,7 @@ struct KeyboardRootView: View {
 
     /// A new chip or search starts the row at its first card.
     private var shownIdentity: String {
-        "\(String(describing: selectedChip))-\(model.shelfFilter ?? "")"
+        "\(String(describing: selectedChip))-\(model.shelfFilter?.title ?? "")"
     }
 
     private func insertRecognizedText(_ text: String, for entry: QuickInsertEntry) {

@@ -101,8 +101,11 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 - **Detail** (ADR 0117): a sheet with medium and large detents on a compact width, the inspector on a regular one,
   on the theme's ground, Copy, Share and More (Pin, Delete) in the toolbar. From the top: the title (`.title2` bold,
   placeholder "Title"), the clip as its Pesto card (the grid's fill, corners, hairline and shadow) with its facts once
-  at the foot (`ClipDetailFoot`: the app's icon and name, when, how long), a row of chips (the collection, the tags as
-  `#tag`, a dashed "+ Tag"), the note in a labeled box, then Similar Clips (`ClipDetailLayout`). Everything is edited
+  at the foot (`ClipDetailFoot`: the app's icon and name, when, how long), a row of chips (the collection, the color with its
+  dot or "Color", the expiry and Sensitive or Secret only once set, the tags as `#tag`, a dashed "+ Tag";
+  `ClipPropertyChips` decides which property chips show and which offer a change, the card menu's own actions make it;
+  a chip with no change to offer is an outline with no fill),
+  the card carrying its color's tab and wash as the grid card does, the note in a labeled box, then Similar Clips (`ClipDetailLayout`). Everything is edited
   where it is shown, with no mode: a text, code, link or color clip is typed into on the card (`ClipTextEditor`), its
   ring turning the accent while it has focus; leaving it (another field, Done, a swipe down, another clip) saves through
   Core's `updateText` (ADR 0048, ADR 0111), with the Undo banner in the sheet. Opening a clip never raises the

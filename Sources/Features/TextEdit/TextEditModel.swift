@@ -48,6 +48,8 @@ final class TextEditModel {
     /// True when a save would raise Touch ID first; a save the person did not ask for then waits (ADR 0118).
     @ObservationIgnored var asksToUnlock: () -> Bool = { false }
     @ObservationIgnored private var pendingSave: Task<Bool, Never>?
+    /// The save the close button started, which closes the window when it succeeds.
+    @ObservationIgnored private(set) var closing: Task<Void, Never>?
 
     init(
         clipID: UUID, text: String, revision: String, isMonospaced: Bool, isEditable: Bool = true,
@@ -230,7 +232,7 @@ final class TextEditModel {
     /// go as a second Esc would, and an unsaved edit is saved first. True when the window may close now.
     func windowShouldClose() -> Bool {
         guard hasUnsavedChanges, message == nil else { return true }
-        Task { await closeKeepingEdits() }
+        closing = Task { await closeKeepingEdits() }
         return false
     }
 

@@ -152,7 +152,7 @@ struct TextEditModelTests {
         model.draft = "typed"
 
         #expect(!model.windowShouldClose())
-        await model.saveIfChanged()
+        await model.closing?.value
 
         #expect(store.sent == ["typed"])
         #expect(closed)

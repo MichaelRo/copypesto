@@ -688,6 +688,10 @@ verify-fast: ## [Test] Lint, Core tests and a Debug build only (scripts/verify.s
 clean: ## [Maintenance] Delete local build artifacts (.build/xcode, xcode-release, xcode-profile)
 	rm -rf $(BUILD_DIR) .build/xcode-release .build/xcode-profile
 
+.PHONY: prune
+prune: ## [Maintenance] List old worktrees and build output that could go (APPLY=1 deletes them)
+	python3 scripts/prune.py $(if $(filter 1,$(APPLY)),--apply)
+
 .PHONY: clean-test-defaults
 clean-test-defaults: ## [Maintenance] Remove leftover test preference files from ~/Library/Preferences
 	scripts/clean-test-defaults.sh

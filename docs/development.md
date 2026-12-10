@@ -82,10 +82,13 @@ make verify     # the full gate: lint, Core + hosted + UI tests, screenshots (do
 make lint       # swiftformat --lint + swiftlint --strict
 make format     # auto-format all Swift sources
 make clean      # remove .build/xcode
+make prune      # list what old work left on disk; APPLY=1 deletes it (see below)
 
 # Open in Xcode (for UI work or debugging)
 open Pesto.xcodeproj
 ```
+
+Every checkout builds into its own `.build`, so old worktrees add up to many gigabytes. `make prune` lists four things and deletes nothing: worktrees that are merged, clean and unused for two days; folders under `.build` that nothing has written to for seven days (SwiftPM's downloaded dependencies stay); gate runs and screenshots beyond the newest three; and Pesto's DerivedData folders whose project is gone. `make prune APPLY=1` deletes what it lists. Branches stay. A worktree or build folder with an archive or a disk image in it is kept, as is a worktree with an ignored file that is not build output. Simulators are not touched.
 
 The git hooks run only what takes seconds: `pre-commit` formats the staged Swift files, sorts the decision index and runs SwiftLint; `pre-push` scans the new commits for secrets (`brew install gitleaks`). They run no tests, which CI does. Turn them on:
 

@@ -87,7 +87,7 @@ make clean      # remove .build/xcode
 open Pesto.xcodeproj
 ```
 
-Git hooks (`pre-commit`, `pre-push`) run SwiftFormat, SwiftLint, and the Core test suite automatically. Install them:
+The git hooks run only what takes seconds: `pre-commit` formats the staged Swift files, sorts the decision index and runs SwiftLint; `pre-push` scans the new commits for secrets (`brew install gitleaks`). They run no tests, which CI does. Turn them on:
 
 ```bash
 git config core.hooksPath .githooks
@@ -113,9 +113,9 @@ To bring a language back:
 
 ## CI
 
-The gate is `scripts/verify.sh` (and the `.githooks/pre-push` hook). The GitHub Actions workflow runs the Linux analytics
+The gate is `scripts/verify.sh`. The GitHub Actions workflow runs the Linux analytics
 check on every push and pull request; the macOS gate (three parts, summed up by the `verify` check) runs on a pull request that changes code, tests, scripts or project files and whose base is `main`
-(a stacked pull request runs it once retargeted; a docs-only one never), and by hand (Actions tab, CI, Run workflow), on the
+(a stacked pull request runs it once retargeted; a docs-only one runs only the repository scans, `repo-scans`), and by hand (Actions tab, CI, Run workflow), on the
 Xcode 27 runner image. A green run leaves a marker keyed by the pull request's tree, so a rebase or re-run that changed no
 file skips the twenty minutes and reports success. The branch ruleset does not require branches to be up to date, so a merge
 never re-runs another pull request's check. There the card snapshots, text recognition and a few hardware budgets are skipped (named in

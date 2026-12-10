@@ -49,6 +49,14 @@ struct DevToolingSafetyTests {
         }
     }
 
+    @Test("no make target has two recipes, since only the last one would run")
+    func recipesAreNotOverridden() throws {
+        let names = try Self.makefileTargets().filter { !$0.recipe.isEmpty }.map(\.name)
+        #expect(names.count > 20, "the Makefile was not parsed")
+        let repeated = Dictionary(grouping: names, by: \.self).filter { $0.value.count > 1 }.keys.sorted()
+        #expect(repeated.isEmpty, "defined twice: \(repeated.joined(separator: ", "))")
+    }
+
     @Test("the guard refuses unless PESTO_DEV_RESET=1")
     func guardRefusesByDefault() throws {
         let targets = try Self.makefileTargets()

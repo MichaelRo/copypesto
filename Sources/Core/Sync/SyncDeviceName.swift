@@ -15,6 +15,11 @@ public enum SyncDeviceName {
         "\u{201C}\u{2068}\(shown(name))\u{2069}\u{201D}"
     }
 
+    /// The shown name isolated without quotes, for a list row (ADR 0122).
+    public static func isolated(_ name: String) -> String {
+        "\u{2068}\(shown(name))\u{2069}"
+    }
+
     public static func shown(_ name: String) -> String {
         let kept = name.precomposedStringWithCanonicalMapping.unicodeScalars.map { scalar -> String in
             switch scalar.properties.generalCategory {

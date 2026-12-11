@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import Testing
+@testable import PestoCore
+
+@Suite("Devices in This Sync: only what this device verified (ADR 0122)", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+final class SyncDeviceListTests {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-devices-\(UUID().uuidString)")
+    let time = TimeBox()
+    var layout: SyncFolderLayout {
+        SyncFolderLayout(root: folder)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func settle(_ macs: SyncMac...) async {
+        for _ in 0..<2 {
+            for mac in macs {
+                time.advance()
+                await mac.controller.syncNow()
+            }
+        }
+    }
+
+    private func first() async throws -> SyncMac {
+        let a = try SyncMac(name: "mac-a", folder: folder, time: time)
+        await a.controller.turnOn()
+        a.controller.cancelFlow()
+        await settle(a)
+        return a
+    }
+
+    private func joinByWords(_ name: String, approver a: SyncMac) async throws -> SyncMac {
+        let b = try SyncMac(name: name, folder: folder, time: time)
+        await b.controller.turnOn()
+        b.controller.askAnotherMac()
+        a.controller.refresh()
+        try a.controller.allow(#require(a.controller.pendingJoin))
+        b.controller.refresh()
+        b.controller.confirmJoin()
+        await settle(a, b)
+        return b
+    }
+
+    private func joinByCode(_ name: String, kind: SyncDeviceKind, approver a: SyncMac) async throws -> SyncMac {
+        let c = try SyncMac(name: name, folder: folder, time: time, deviceKind: kind)
+        await c.controller.turnOn()
+        a.controller.showPairingCode()
+        guard case let .showingCode(payload, _) = a.controller.flow else { throw CocoaError(.featureUnsupported) }
+        c.controller.joinWithCode(payload)
+        a.controller.refresh()
+        try a.controller.allow(#require(a.controller.pendingJoin))
+        c.controller.refresh()
+        c.controller.confirmJoin()
+        await settle(a, c)
+        return c
+    }
+
+    private func entry(_ id: String, in mac: SyncMac) -> SyncDeviceEntry? {
+        mac.controller.devices.first { $0.id == id }
+    }
+
+    @Test("this device comes first, then each verified member with its kind and last change")
+    func whenTwoDevicesShareTheSync_thenEachListsBoth() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        try await b.site.copy("from b")
+        await settle(a, b)
+        #expect(a.controller.devices.map(\.id) == ["mac-a", "mac-b"])
+        #expect(b.controller.devices.map(\.id) == ["mac-b", "mac-a"])
+        #expect(a.controller.devices.first?.isThisDevice == true)
+        let seenFromA = try #require(entry("mac-b", in: a))
+        #expect(seenFromA.name == "mac-b’s Mac" && seenFromA.kind == .mac && !seenFromA.isThisDevice)
+        #expect(try #require(seenFromA.lastChange) <= time.now)
+        #expect(!seenFromA.isVanished && seenFromA.hasDetails)
+    }
+
+    @Test("who allowed a device, and how, is shown only from the allowing device's verified file")
+    func whenADeviceWasAllowed_thenItsListSaysByWhomAndHow() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        let c = try await joinByCode("iphone-c", kind: .iPhone, approver: a)
+        await settle(a, b, c)
+        let byWords = try #require(entry("mac-b", in: c)?.addedBy)
+        #expect(byWords == SyncDeviceEntry.Admission(
+            approverName: "mac-a’s Mac",
+            approverIsThisDevice: false,
+            byCode: false
+        ))
+        let byCode = try #require(entry("iphone-c", in: b)?.addedBy)
+        #expect(byCode.byCode && byCode.approverName == "mac-a’s Mac")
+        #expect(entry("iphone-c", in: a)?.addedBy?.approverIsThisDevice == true)
+        #expect(entry("iphone-c", in: b)?.kind == .iPhone)
+        #expect(entry("mac-a", in: b)?.addedBy == nil, "the device that made the group was allowed by no one")
+    }
+
+    @Test("a planted identity, join request or a device of an older epoch is never listed")
+    func whenTheProviderPlantsDevices_thenNoneIsListed() async throws {
+        let a = try await first()
+        let fake = SyncDeviceKeys.generate()
+        try FileManager.default.createDirectory(at: layout.device("mac-x"), withIntermediateDirectories: true)
+        try SyncPublicIdentity(deviceID: "mac-x", name: "Planted", keys: fake.publicKeys)
+            .serialized(signedBy: fake).write(to: layout.identity("mac-x"))
+        let y = try SyncMac(name: "mac-y", folder: folder, time: time)
+        await y.controller.turnOn()
+        y.controller.askAnotherMac()
+        let oldEpoch = SyncDeviceRecord(
+            deviceID: "mac-z", name: "Old", keys: fake.publicKeys, epoch: 0, createdAt: time.now
+        )
+        try FileManager.default.createDirectory(at: layout.device("mac-z"), withIntermediateDirectories: true)
+        try oldEpoch.sealed(syncKey: SyncKey.generate(), vaultID: Data(count: 16), signedBy: fake)
+            .write(to: layout.deviceRecord("mac-z"))
+        await settle(a)
+        #expect(a.controller.devices.map(\.id) == ["mac-a"])
+    }
+
+    @Test("a device whose files vanish without leaving stays listed with the last change received")
+    func whenAMembersFilesVanish_thenItStaysListed() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        try await b.site.copy("from b")
+        await settle(a, b)
+        let before = try #require(entry("mac-b", in: a)?.lastChange)
+        b.controller.suspend()
+        try FileManager.default.removeItem(at: layout.device("mac-b"))
+        await settle(a)
+        let gone = try #require(entry("mac-b", in: a))
+        #expect(gone.isVanished && gone.lastChange == before && gone.kind == .mac)
+    }
+
+    @Test("a device that used Leave Sync is no longer listed")
+    func whenAMemberLeaves_thenItIsGone() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        await settle(a, b)
+        b.controller.leave()
+        await settle(a)
+        #expect(entry("mac-b", in: a) == nil)
+    }
+
+    @Test("a device's file that is missing, or signed by other keys, leaves the pinned details and adds nothing")
+    func whenADevicesFileIsMissingOrForged_thenThePinsStay() async throws {
+        let a = try await first()
+        let c = try await joinByCode("iphone-c", kind: .iPhone, approver: a)
+        await settle(a, c)
+        c.controller.suspend()
+        try FileManager.default.removeItem(at: layout.about("iphone-c"))
+        await settle(a)
+        let missing = try #require(entry("iphone-c", in: a))
+        #expect(!missing.hasDetails && missing.kind == .iPhone)
+
+        let group = try #require(try SyncGroupManager.open(layout: layout, keyStore: a.keyStore, preferring: nil).ready)
+        let forger = SyncDeviceKeys.generate()
+        let forged = SyncDeviceAbout(
+            deviceID: "iphone-c", kind: "iPad", epoch: group.epoch, createdAt: time.now,
+            admitted: [.init(deviceID: "mac-a", byCode: true, at: time.now)]
+        )
+        try forged.sealed(syncKey: group.key, vaultID: group.vault.vaultID, signedBy: forger)
+            .write(to: layout.about("iphone-c"))
+        await settle(a)
+        #expect(entry("iphone-c", in: a)?.kind == .iPhone)
+        #expect(entry("mac-a", in: a)?.addedBy == nil)
+    }
+
+    @Test("rows that share a name each say when they were first seen")
+    func whenTwoDevicesShareAName_thenBothAreMarked() {
+        let now = Date(timeIntervalSince1970: 0)
+        let rows = SyncDeviceEntry.markingSharedNames([
+            SyncDeviceEntry(id: "a", name: "iPhone", kind: .iPhone, isThisDevice: true, firstSeen: now),
+            SyncDeviceEntry(id: "b", name: "iPhone", kind: .iPhone, isThisDevice: false, firstSeen: now),
+            SyncDeviceEntry(id: "c", name: "Mac", kind: .mac, isThisDevice: false, firstSeen: now)
+        ])
+        #expect(rows.map(\.sharesName) == [true, true, false])
+    }
+
+    @Test("a row says what is known and nothing that sounds like presence")
+    func whenARowIsWorded_thenItSaysOnlyWhatIsKnown() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let en = Locale(identifier: "en_US")
+        let me = SyncDeviceEntry(id: "a", name: "Mac", kind: .mac, isThisDevice: true, firstSeen: now)
+        #expect(me.detail(thisDevice: .mac, now: now, locale: en) == "This Mac")
+        let quiet = SyncDeviceEntry(id: "b", name: "iPad", kind: .iPad, isThisDevice: false, firstSeen: now)
+        #expect(quiet.detail(thisDevice: .mac, now: now, locale: en) == "iPad · No changes received yet")
+        var recent = quiet
+        recent.lastChange = now.addingTimeInterval(-300)
+        #expect(recent.detail(thisDevice: .mac, now: now, locale: en) == "iPad · Last change received 5 minutes ago")
+        var gone = quiet
+        gone.isVanished = true
+        gone.lastChange = now
+        #expect(gone.detail(thisDevice: .mac, now: now, locale: en).hasPrefix("iPad · No changes received since "))
+        var unknown = quiet
+        unknown.hasDetails = false
+        unknown.addedBy = .init(approverName: "Mac", approverIsThisDevice: true, byCode: true)
+        #expect(unknown.detail(thisDevice: .mac, now: now, locale: en)
+            == "iPad · details unavailable · No changes received yet · Added by this Mac")
+        #expect(me.symbolName == "laptopcomputer" && quiet.symbolName == "ipad")
+        var unknownKind = quiet
+        unknownKind.kind = nil
+        #expect(unknownKind.symbolName == "questionmark.circle")
+        for row in [me, quiet, gone, unknown] {
+            let text = row.detail(thisDevice: .mac, now: now, locale: en).lowercased()
+            #expect(!["online", "connected", "last seen", "active"].contains { text.contains($0) })
+        }
+    }
+}
+
+private extension SyncGroupOpening {
+    var ready: SyncGroup? {
+        if case let .ready(group) = self { return group }
+        return nil
+    }
+}

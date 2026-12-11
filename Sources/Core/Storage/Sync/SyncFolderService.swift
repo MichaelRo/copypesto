@@ -34,11 +34,14 @@ public final class SyncFolderService {
     let folderProbe: FolderProbe
     let now: @Sendable () -> Date
     let timing: Timing
-    private let deviceKind: SyncDeviceKind
+    let deviceKind: SyncDeviceKind
 
     public private(set) var status: SyncStatus = .off
     public var onStatusChange: (@MainActor (SyncStatus) -> Void)?
     public var onPeerDevicesChange: (@MainActor ([String: String]) -> Void)?
+    /// Devices in This Sync (ADR 0122), after each pass; empty when stopped or locked.
+    public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
+    var writtenAbout: WrittenAbout?
     /// The apps another device's clips came from (ADR 0068), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -131,6 +134,7 @@ public final class SyncFolderService {
         observer = nil
         group = nil
         onPeerDevicesChange?([:])
+        onDevicesChange?([])
         set(.off)
     }
 
@@ -142,7 +146,7 @@ public final class SyncFolderService {
         savedWater = water
     }
 
-    private func scheduleSoon() {
+    func scheduleSoon() {
         guard !stopped else { return }
         pending?.cancel()
         pending = Task { [weak self] in
@@ -187,9 +191,16 @@ public final class SyncFolderService {
     private func pass() async {
         if isLocked() {
             onPeerDevicesChange?([:])
+            onDevicesChange?([])
             return set(.paused)
         }
         guard await Self.rootExists(at: layout.root.path) else { return set(.folderMissing) }
+        defer {
+            if let group, !stopped, !Task.isCancelled, !isLocked() {
+                writeAboutIfNeeded(group)
+                publishDevices(group)
+            }
+        }
         do {
             try Task.checkCancellation()
             guard let opened = try await openGroup() else { return }
@@ -442,7 +453,7 @@ private extension SyncFolderService {
             applied += summary.added + summary.updated + summary.removed
             if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
             guard !stopped else { return }
-            water = pendingWater
+            water.adoptMark(of: device, from: pendingWater)
             saveWater()
             batchRecords.removeAll(keepingCapacity: true)
             batchBlobs.removeAll(keepingCapacity: true)

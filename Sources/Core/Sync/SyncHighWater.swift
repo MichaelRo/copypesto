@@ -8,6 +8,17 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         public var epoch: UInt32
         public var sequence: UInt64
         public var manifestHash: String
+        /// When the newest applied segment was written, by the writer's own clock (ADR 0122).
+        public var lastChange: Date?
+    }
+
+    /// A device this one verified in the current epoch (ADR 0122), kept so a device whose files vanish stays listed.
+    public struct Pin: Codable, Equatable, Sendable {
+        public var name: String
+        public var kind: String?
+        public var firstSeen: Date
+        public var addedBy: String?
+        public var addedByCode: Bool?
     }
 
     public enum Decision: Equatable, Sendable {
@@ -31,6 +42,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     /// a record written before the repair existed, which is exactly the device that needs it; set once, so a clip
     /// copied during Pause Sync never leaves later.
     var sentUnstampedHistory: Bool?
+    public private(set) var pins: [String: Pin]?
+    /// The devices this one allowed in the current epoch, for its own details file.
+    public private(set) var admitted: [SyncDeviceAbout.Admission]?
 
     public init() {}
 
@@ -49,6 +63,8 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
 
     public mutating func resetMarks() {
         marks = [:]
+        pins = nil
+        admitted = nil
     }
 
     public func mark(for deviceID: String) -> Mark? {
@@ -73,11 +89,30 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
 
     public mutating func record(_ manifest: SyncManifest) throws {
         marks[manifest.deviceID] = try Mark(
-            epoch: manifest.epoch, sequence: manifest.lastSequence, manifestHash: manifest.hash()
+            epoch: manifest.epoch, sequence: manifest.lastSequence, manifestHash: manifest.hash(),
+            lastChange: manifest.createdAt
         )
     }
 
     public mutating func forget(_ deviceID: String) {
         marks[deviceID] = nil
+        pins?[deviceID] = nil
+    }
+
+    /// Takes one device's mark from a copy that read ahead, leaving everything else as it is now.
+    public mutating func adoptMark(of deviceID: String, from other: SyncHighWater) {
+        marks[deviceID] = other.marks[deviceID]
+    }
+
+    public mutating func pin(_ deviceID: String, _ pin: Pin) {
+        var all = pins ?? [:]
+        all[deviceID] = pin
+        pins = all
+    }
+
+    public mutating func noteAdmission(_ admission: SyncDeviceAbout.Admission) {
+        var all = (admitted ?? []).filter { $0.deviceID != admission.deviceID }
+        all.append(admission)
+        admitted = Array(all.suffix(SyncDeviceAbout.maxAdmissions))
     }
 }

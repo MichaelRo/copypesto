@@ -92,12 +92,14 @@ public final class SyncController {
     public private(set) var keepsHere = 0
     public internal(set) var pendingJoin: SyncPendingJoin?
     public private(set) var peerDeviceNames: [String: String] = [:]
+    /// Devices in This Sync (ADR 0122): this device first, then every device it verified in this epoch.
+    public private(set) var devices: [SyncDeviceEntry] = []
     /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0068).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     var env: Environment
     private let baseDeviceID: String
-    private var service: SyncFolderService?
+    private(set) var service: SyncFolderService?
     var identity: SyncIdentity?
     var approverID: String?
     /// The pairing code this device shows, and when it began showing it; in memory only, never written (ADR 0121).
@@ -269,6 +271,10 @@ public final class SyncController {
         )
         created.onStatusChange = { [weak self] new in self?.status = new }
         created.onAppCatalog = { [weak self] entries in self?.onAppCatalog?(entries) }
+        created.onDevicesChange = { [weak self] entries in
+            guard let self, devices != entries else { return }
+            devices = entries
+        }
         created.onPeerDevicesChange = { [weak self] names in
             guard let self, peerDeviceNames != names else { return }
             peerDeviceNames = names
@@ -430,6 +436,7 @@ public final class SyncController {
         service?.stop()
         service = nil
         peerDeviceNames = [:]
+        devices = []
         SyncJournal.disable(for: env.container)
         env.highWater.save(SyncHighWater())
         pairingWords.removeAll()
@@ -469,6 +476,7 @@ public final class SyncController {
         service?.stop()
         service = nil
         peerDeviceNames = [:]
+        devices = []
     }
 
     public var deviceKind: SyncDeviceKind {
@@ -481,6 +489,7 @@ public final class SyncController {
         service?.stop()
         service = nil
         peerDeviceNames = [:]
+        devices = []
         SyncJournal.disable(for: env.container)
         env.defaults.set(false, for: Setting.syncEnabled)
         isEnabled = false

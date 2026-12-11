@@ -405,6 +405,10 @@ public enum SettingsIndex {
             "Show Pairing Code", "Data", "Show Pairing Code",
             "pairing code", "qr code", "scan", "add a device", "add iphone", "add ipad", "join sync", "camera"
         ),
+        entry(
+            "Devices in This Sync", "Data", "Devices in This Sync",
+            "devices", "my devices", "which devices", "synced devices", "other macs", "remove a device"
+        ),
         entry("Rebuild search index", "Data", "Rebuild search index", "semantic", "search", "embeddings"),
         entry("Activity insights", "Data", "Insights", "statistics", "charts", "most pasted", "sources")
     ]

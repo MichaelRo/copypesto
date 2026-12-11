@@ -149,6 +149,7 @@ private struct SyncSettingsForm: View {
                 get: { includesSecrets }, set: { on in Task { await sync.setIncludesSecrets(on) } }
             ))
         }
+        if !sync.devices.isEmpty { SyncDevicesSection(devices: sync.devices, thisDevice: device) }
         Section {
             Button("Scan Pairing Code\u{2026}") { scans = true }
             Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }

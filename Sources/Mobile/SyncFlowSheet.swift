@@ -9,7 +9,9 @@ struct SyncFlowSheet: View {
     @State private var recoveryKey = ""
     @State private var copiedRecoveryKey = false
     @State private var confirmsReset = false
-    @State private var scans = false
+    /// Set by Settings to open on the scanner; the needs-key step opens it here.
+    var scanning: Binding<Bool> = .constant(false)
+    @State private var scansHere = false
 
     private var device: SyncDeviceKind {
         sync.deviceKind
@@ -19,15 +21,35 @@ struct SyncFlowSheet: View {
         sync.keyMode ?? .thisDevice
     }
 
+    private var showsScanner: Bool {
+        (scansHere || scanning.wrappedValue) && (sync.flow == .idle || sync.flow == .needsKey)
+    }
+
     var body: some View {
-        NavigationStack {
-            Form { content }
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { toolbar }
+        Group {
+            if showsScanner {
+                PairingScanStep(sync: sync) {
+                    scansHere = false
+                    scanning.wrappedValue = false
+                }
+            } else {
+                NavigationStack {
+                    Form { content }
+                        .navigationTitle(title)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { toolbar }
+                }
+            }
         }
         .interactiveDismissDisabled(sync.flow.isRecoveryKey || sync.flow.isAllowingByCode(sync.pendingJoin))
-        .sheet(isPresented: $scans) { PairingScanSheet(sync: sync) }
+        .onChange(of: sync.flow) { _, flow in
+            if let line = SyncCopy
+                .pairingAnnouncement(flow, device: device) { Announcer.announce(line, priority: .high) }
+        }
+        .onChange(of: sync.pendingJoin?.byCode == true) { _, byCode in
+            guard byCode, let pending = sync.pendingJoin else { return }
+            Announcer.announce(SyncCopy.pairingRequestAnnouncement(pending.request.name), priority: .high)
+        }
         .confirmationDialog("Reset Sync?", isPresented: $confirmsReset, titleVisibility: .visible) {
             Button("Reset Sync", role: .destructive) { Task { await sync.reset() } }
         } message: {
@@ -73,7 +95,7 @@ struct SyncFlowSheet: View {
         case .needsKey:
             Section { Text(verbatim: SyncCopy.needsKeyLead(mode, device: device)) }
             Section {
-                Button("Scan Pairing Code\u{2026}") { scans = true }
+                Button("Scan Pairing Code\u{2026}") { scansHere = true }
                 Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
             } footer: {
                 Text(
@@ -200,14 +222,20 @@ struct SyncFlowSheet: View {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { sync.cancelFlow() } }
         case .showingCode:
             if let pending = sync.pendingJoin, pending.byCode, !sync.showsCodeToJoin {
-                ToolbarItem(placement: .cancellationAction) { Button("Don\u{2019}t Allow") { sync.deny(pending) } }
-                ToolbarItem(placement: .confirmationAction) { Button("Allow") { sync.approve(pending) } }
+                if !pending.nameInUse {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Don\u{2019}t Allow") { sync.deny(pending) }
+                    }
+                    ToolbarItem(placement: .confirmationAction) { Button("Allow") { sync.approve(pending) } }
+                }
             } else {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { sync.cancelFlow() } }
             }
-        case .allowScanned:
-            ToolbarItem(placement: .cancellationAction) { Button("Don\u{2019}t Allow") { sync.cancelFlow() } }
-            ToolbarItem(placement: .confirmationAction) { Button("Allow") { sync.allowScanned() } }
+        case let .allowScanned(_, nameInUse):
+            if !nameInUse {
+                ToolbarItem(placement: .cancellationAction) { Button("Don\u{2019}t Allow") { sync.cancelFlow() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Allow") { sync.allowScanned() } }
+            }
         case .codeExpired, .codeScannedTwice:
             ToolbarItem(placement: .cancellationAction) { Button("Close") { sync.cancelFlow() } }
             ToolbarItem(placement: .confirmationAction) { Button("Show New Code") { sync.showPairingCode() } }

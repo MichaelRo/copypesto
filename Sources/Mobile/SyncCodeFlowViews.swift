@@ -42,13 +42,14 @@ struct SyncCodeFlowContent: View {
             Text(
                 sync.showsCodeToJoin
                     ? "Scan it with Pesto on an iPhone or iPad that\u{2019}s already in your sync. This "
-                    + "\(device.name) joins as soon as it allows it."
+                    + "\(device.name) joins as soon as that device allows it."
                     : "Scan it with Pesto on your other iPhone or iPad. To add a Mac, show the code on the Mac and "
                     + "scan it with this \(device.name)."
             )
         }
     }
 
+    @ViewBuilder
     private func allow(name: String, nameInUse: Bool) -> some View {
         Section {
             Text(
@@ -64,6 +65,25 @@ struct SyncCodeFlowContent: View {
                 .foregroundStyle(Color.statusBad)
             }
         }
+        if nameInUse {
+            // With the warning up, the safe answer is the prominent one; Allow stays, but plain.
+            Section {
+                Button { decline() } label: {
+                    Text("Don\u{2019}t Allow").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.pestoProminent)
+                Button("Allow") { accept() }.frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private func decline() {
+        if let pending = sync.pendingJoin, pending.byCode { sync.deny(pending) } else { sync.cancelFlow() }
+    }
+
+    private func accept() {
+        if let pending = sync.pendingJoin, pending.byCode { sync.approve(pending) } else { sync.allowScanned() }
     }
 }
 
@@ -96,7 +116,11 @@ private struct SyncCodeWaiting: View {
         }
         .task {
             try? await Task.sleep(for: .seconds(120))
-            if !Task.isCancelled { timedOut = true }
+            guard !Task.isCancelled else { return }
+            timedOut = true
+            Announcer.announce(
+                String(localized: "\(SyncDeviceName.quoted(name)) didn\u{2019}t answer."), priority: .high
+            )
         }
     }
 }
@@ -112,6 +136,7 @@ struct MobilePairingCode: View {
     @State private var image: UIImage?
     @State private var isCaptured = false
     @State private var shownAnyway = false
+    @State private var asksToShow = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -119,30 +144,30 @@ struct MobilePairingCode: View {
                 if isCaptured, !shownAnyway {
                     VStack(spacing: 10) {
                         Image(systemName: "eye.slash").font(.title2).accessibilityHidden(true)
-                        Text("Hidden while your screen is recorded")
-                        Button("Show Code") { shownAnyway = true }
+                        Text("Hidden while your screen is recorded").multilineTextAlignment(.center)
+                        Button("Show Code\u{2026}") { asksToShow = true }
                     }
+                    .frame(minWidth: Self.side, minHeight: Self.side)
                 } else if let image {
                     Image(uiImage: image).interpolation(.none)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Pairing code")
                         .accessibilityAddTraits(.isImage)
+                        .frame(width: Self.side, height: Self.side)
                 } else {
-                    Color.clear
+                    Color.clear.frame(width: Self.side, height: Self.side)
                 }
             }
-            .frame(width: Self.side, height: Self.side)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let left = max(0, Int(expiresAt.timeIntervalSince(context.date).rounded(.up)))
-                Text(
-                    "Expires in \(Duration.seconds(left).formatted(.time(pattern: .minuteSecond))) \u{00B7} Works once"
-                )
-                .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-                .accessibilityLabel(Text(CountText.pairingCodeMinutesLeft((left + 59) / 60)))
-            }
+            PairingCountdown(expiresAt: expiresAt).font(.footnote).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .background(SceneCaptureReader { isCaptured = $0 })
+        .confirmationDialog("Show the Pairing Code?", isPresented: $asksToShow, titleVisibility: .visible) {
+            Button("Show Code") { shownAnyway = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Anyone watching your screen can scan this code.")
+        }
         .task(id: "\(scheme) \(payload)") {
             let jar = UIImage(named: "QRJar")?.cgImage
             image = PestoQRCode.image(

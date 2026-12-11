@@ -30,6 +30,7 @@ struct PairingScannerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
         context.coordinator.onScan = onScan
+        context.coordinator.onUnavailable = onUnavailable
         guard !scanner.isScanning, !context.coordinator.failedToStart else { return }
         do {
             try scanner.startScanning()
@@ -57,6 +58,15 @@ struct PairingScannerView: UIViewControllerRepresentable {
 
         init(onScan: @escaping @MainActor (String) -> Bool) {
             self.onScan = onScan
+        }
+
+        var onUnavailable: @MainActor () -> Void = {}
+
+        func dataScanner(
+            _: DataScannerViewController,
+            becameUnavailableWithError _: DataScannerViewController.ScanningUnavailable
+        ) {
+            onUnavailable()
         }
 
         func dataScanner(_: DataScannerViewController, didAdd added: [RecognizedItem], allItems _: [RecognizedItem]) {

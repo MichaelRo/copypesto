@@ -93,6 +93,21 @@ public enum SyncCopy {
         "There is no Pesto sync in this folder."
     }
 
+    /// What VoiceOver hears when a pairing-code step replaces the sheet in place; nil for a step that is no news.
+    public static func pairingAnnouncement(_ flow: SyncFlow, device: SyncDeviceKind) -> String? {
+        switch flow {
+        case .codeExpired: "The pairing code expired."
+        case .codeScannedTwice: "Two devices scanned this code, so Pesto allowed neither."
+        case let .allowScanned(name, _): "Allow \(SyncDeviceName.quoted(name)) to join?"
+        case let .waitingForApproval(name): "Waiting for \(SyncDeviceName.quoted(name)) to allow this \(device.name)."
+        default: nil
+        }
+    }
+
+    public static func pairingRequestAnnouncement(_ name: String) -> String {
+        "\(SyncDeviceName.quoted(name)) wants to join your sync."
+    }
+
     public static func twoDevicesScannedCode(_: SyncDeviceKind = .mac) -> String {
         "Two devices scanned this code, so Pesto allowed neither. "
             + "Show a new code and scan it only with a device you’re holding."

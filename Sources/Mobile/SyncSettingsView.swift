@@ -71,7 +71,6 @@ private struct SyncSettingsForm: View {
             }
             if sync.isEnabled { enabledSections } else { offSections }
         }
-        .sheet(isPresented: $scans) { PairingScanSheet(sync: sync) }
         .sheet(isPresented: $picksFolder) {
             SyncFolderPicker(
                 initialDirectory: BookmarkedSyncFolder.suggestedPickerDirectory(),
@@ -83,8 +82,13 @@ private struct SyncSettingsForm: View {
             )
             .ignoresSafeArea()
         }
-        .sheet(isPresented: Binding(get: { sync.flow != .idle }, set: { if !$0 { sync.cancelFlow() } })) {
-            SyncFlowSheet(sync: sync)
+        .sheet(isPresented: Binding(get: { sync.flow != .idle || scans }, set: { shown in
+            if !shown {
+                scans = false
+                sync.cancelFlow()
+            }
+        })) {
+            SyncFlowSheet(sync: sync, scanning: $scans)
         }
         .sheet(isPresented: Binding(
             get: { sync.pendingJoin != nil && sync.flow == .idle }, set: { _ in }
@@ -149,7 +153,7 @@ private struct SyncSettingsForm: View {
             Button("Scan Pairing Code\u{2026}") { scans = true }
             Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
         } header: {
-            Text("Add a Device")
+            Text("Add a device")
         } footer: {
             Text(
                 "To add a Mac, show the code on the Mac and scan it with this \(device.name). To add an iPhone or "

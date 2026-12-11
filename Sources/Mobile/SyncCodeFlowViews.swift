@@ -75,6 +75,7 @@ struct SyncCodeFlowContent: View {
                 Button("Allow") { accept() }.frame(maxWidth: .infinity, minHeight: 44)
             }
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 

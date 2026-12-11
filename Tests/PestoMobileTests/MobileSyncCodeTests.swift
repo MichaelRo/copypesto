@@ -162,4 +162,56 @@ struct MobileSyncCodeTests {
         #expect(!SyncFlow.showingCode(payload: "p", expiresAt: .now).isAllowingByCode(nil))
         #expect(!SyncFlow.needsKey.isAllowingByCode(nil))
     }
+
+    /// A phone that made the group, with its Mac still to join.
+    private func phoneWithAGroup(lock: MobileHistoryLock? = nil) async throws -> MobileSyncDevice {
+        let phone = try await MobileSyncDevice(time: time, lock: lock)
+        phone.sync.activate()
+        phone.sync.useFolder(picked)
+        await phone.sync.turnOn()
+        phone.sync.cancelFlow()
+        time.advance()
+        await phone.sync.syncNow()
+        return phone
+    }
+
+    @Test("the History Lock ends a pairing code on the iPhone at once")
+    func whenTheHistoryLocks_thenTheShownCodeEnds() async throws {
+        defer { try? FileManager.default.removeItem(at: picked) }
+        let defaults = ThrowawayDefaults.make()
+        let phone = try await phoneWithAGroup(lock: MobileHistoryLock(
+            authenticator: StubUserAuthenticator(available: true, grants: true), grace: AuthenticationGrace(),
+            isEnabled: { defaults.value(for: Setting.biometricLockEnabled) }
+        ))
+        phone.library.state.sync = phone.sync
+        phone.sync.showPairingCode()
+        _ = try payload(phone.sync.flow)
+
+        defaults.set(true, for: Setting.biometricLockEnabled)
+        phone.library.state.lockHistory()
+
+        #expect(phone.sync.flow == .codeExpired)
+    }
+
+    @Test("a scanned Mac whose name is already in the sync is flagged, and Don't Allow seals nothing")
+    func whenTheScannedNameIsInUse_thenDecliningGrantsNothing() async throws {
+        defer { try? FileManager.default.removeItem(at: picked) }
+        let phone = try await phoneWithAGroup()
+        let layout = SyncFolderLayout(root: root)
+        let other = SyncDeviceKeys.generate()
+        try FileManager.default.createDirectory(at: layout.device("mac-x"), withIntermediateDirectories: true)
+        try SyncPublicIdentity(deviceID: "mac-x", name: "mac-a’s Mac", keys: other.publicKeys)
+            .serialized(signedBy: other).write(to: layout.identity("mac-x"))
+        let mac = try SyncMac(name: "mac-a", folder: root, time: time)
+        await mac.controller.turnOn()
+        mac.controller.showPairingCode()
+
+        #expect(try phone.sync.scanPairingCode(payload(mac.controller.flow)) == nil)
+        #expect(phone.sync.flow == .allowScanned(name: "mac-a’s Mac", nameInUse: true))
+        #expect(phone.sync.flow.isAllowingByCode(phone.sync.pendingJoin), "a swipe must not answer it")
+        phone.sync.cancelFlow()
+
+        let grants = (try? FileManager.default.subpathsOfDirectory(atPath: layout.devices.path)) ?? []
+        #expect(!grants.contains { $0.hasSuffix(".pestogrant") })
+    }
 }

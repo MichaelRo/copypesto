@@ -187,6 +187,26 @@ struct SyncPairingCodeControllerTests {
         #expect(pending.byCode && pending.request.deviceID == "iphone-b")
     }
 
+    @Test("flow A: iCloud's duplicate of a request, beside it or in a copied folder, is one device, not two")
+    func whenICloudDuplicatesTheRequest_thenItIsStillOneDevice() async throws {
+        let macs = try await groupAndNewcomer("iphone-b")
+        let (a, b) = (macs[0], macs[1])
+        a.controller.showPairingCode()
+        try b.controller.joinWithCode(payload(a))
+        let request = layout.joinRequest("iphone-b")
+        try FileManager.default.copyItem(
+            at: request, to: request.deletingLastPathComponent().appendingPathComponent("join 2.pestojoin")
+        )
+        try FileManager.default.copyItem(at: layout.device("iphone-b"), to: layout.device("iphone-b 2"))
+
+        a.controller.refresh()
+        let pending = try #require(a.controller.pendingJoin)
+        #expect(pending.byCode && pending.request.deviceID == "iphone-b")
+        a.controller.allow(pending)
+        #expect(a.controller.flow == .idle)
+        #expect(try await joined(b))
+    }
+
     @Test("flow A: a scanner that cancels takes its tagged request back, so nothing is allowed by code")
     func whenTheScannerCancels_thenItsRequestGoes() async throws {
         let macs = try await groupAndNewcomer("iphone-b")

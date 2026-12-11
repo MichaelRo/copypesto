@@ -21,7 +21,7 @@ struct SyncPairingOfferTests {
     -> SyncJoinRequest {
         let keys = keys ?? joiner
         var request = SyncJoinRequest(
-            deviceID: "iphone-b", name: "Michael’s iPhone", keys: keys.publicKeys, vaultID: vaultID,
+            deviceID: "iphone-b", name: "Studio iPhone", keys: keys.publicKeys, vaultID: vaultID,
             approverKeyID: approver.publicKeys.keyID, createdAt: now
         )
         if let offer {

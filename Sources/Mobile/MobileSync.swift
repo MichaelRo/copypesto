@@ -57,6 +57,11 @@ final class MobileSync {
         controller?.keyMode
     }
 
+    /// Devices in This Sync (ADR 0122), only while sync runs.
+    var devices: [SyncDeviceEntry] {
+        controller?.devices ?? []
+    }
+
     var peerDeviceNames: [String: String] {
         controller?.peerDeviceNames ?? [:]
     }

@@ -130,6 +130,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0119](0119-the-keyboard-drops-its-save-button.md) | The keyboard drops its Save button; saving copies is Off or Automatically |
 | [0120](0120-the-snippet-editor-is-the-clip-layout-and-saves-in-place.md) | A snippet is edited in the clip's own layout (title, card, questions, chips, note) and saves in place; a clip becomes a snippet by Make Question on a selection |
 | [0121](0121-pairing-by-code.md) | A device joins by scanning a one-time pairing code, which carries no key |
+| [0122](0122-devices-in-this-sync.md) | Settings list the devices in this sync, read-only, from what this device verified |
 
 ## Template
 

@@ -62,6 +62,7 @@ public extension SyncController {
                 options: .atomic
             )
             pendingJoin = nil
+            service?.noteAdmission(of: pending.request.deviceID, byCode: pending.byCode)
             if pending.byCode, let offer = shownOffer {
                 consumedOffer = (offer, pending.request.deviceID)
                 shownOffer = nil

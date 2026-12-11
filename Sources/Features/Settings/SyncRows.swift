@@ -3,8 +3,8 @@ import PestoCore
 import SwiftUI
 
 /// The Sync half of the Backup and Sync group: the switch with what it is not, the real state, where the copies live,
-/// where the key lives, adding a device by a pairing code, and Reset Sync and Leave Sync. There is no list of Macs
-/// here.
+/// where the key lives, the devices this Mac verified (read-only, ADR 0122), adding a device by a pairing code, and
+/// Reset Sync and Leave Sync.
 struct SyncRows: View {
     let controller: SyncController
     var sharesBackupFolder = false
@@ -99,6 +99,7 @@ struct SyncRows: View {
                     .accessibilityIdentifier(AccessibilityID.syncChangeFolderButton)
             }
         }
+        if !controller.devices.isEmpty { SyncDeviceRows(devices: controller.devices) }
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Add a device")
@@ -109,6 +110,9 @@ struct SyncRows: View {
                 .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
         }
         .settingsRow("Show Pairing Code")
+        if !controller.devices.isEmpty {
+            Text(verbatim: SyncDeviceEntry.footer(.mac)).pestoCaption()
+        }
         HStack(spacing: 8) {
             Text("Sync key")
             Spacer(minLength: 12)

@@ -120,6 +120,28 @@ final class SyncSheetsTests: XCTestCase {
         )
     }
 
+    func test_deviceList() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let devices = SyncDeviceEntry.markingSharedNames([
+            SyncDeviceEntry(id: "a", name: "Studio Mac", kind: .mac, isThisDevice: true, firstSeen: now),
+            SyncDeviceEntry(
+                id: "b", name: "iPhone", kind: .iPhone, isThisDevice: false, firstSeen: now,
+                lastChange: now.addingTimeInterval(-300),
+                addedBy: .init(approverName: "Studio Mac", approverIsThisDevice: true, byCode: true)
+            ),
+            SyncDeviceEntry(
+                id: "c", name: "iPhone", kind: .iPhone, isThisDevice: false,
+                firstSeen: now.addingTimeInterval(-86_400 * 30),
+                lastChange: now.addingTimeInterval(-86_400 * 9), isVanished: true
+            ),
+            SyncDeviceEntry(id: "d", name: "iPad", kind: .iPad, isThisDevice: false, firstSeen: now, hasDetails: false)
+        ])
+        snapshot(
+            SyncDeviceRows(devices: devices, now: now).environment(\.locale, Locale(identifier: "en_US")).padding(),
+            size: CGSize(width: 520, height: 260)
+        )
+    }
+
     func test_codeExpired() throws {
         try snapshot(
             SyncCodeEndedSheet(controller: makeController(), scannedTwice: false), size: CGSize(width: 520, height: 180)

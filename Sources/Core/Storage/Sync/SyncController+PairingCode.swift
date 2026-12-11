@@ -309,6 +309,7 @@ extension SyncController {
                 to: layout.grants(me.deviceID).appendingPathComponent("\(request.deviceID).pestogrant"),
                 options: .atomic
             )
+            service?.noteAdmission(of: request.deviceID, byCode: true)
             flow = .idle
         } catch {
             flow = .failed(Self.describe(error, device: env.deviceKind))

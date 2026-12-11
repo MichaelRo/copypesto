@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import os
+
+private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "SyncDevices")
+
+/// Devices in This Sync (ADR 0122). A device is listed only once its record opened under the current key with a valid
+/// signature (`SyncGroup.devices`); it is then pinned in the sealed high-water record, so a provider that hides its
+/// files cannot hide it from the list, only make it "vanished". Kind and "added by" come only from details files that
+/// open under the keys of a verified record.
+extension SyncFolderService {
+    /// Reads and writes the files off the main actor, then lists on it.
+    func listDevices(_ current: SyncGroup) async {
+        let files = await Self.exchangeDeviceFiles(
+            context: WriteContext(
+                found: current, layout: layout, identity: identity, folderProbe: folderProbe, now: now
+            ),
+            kind: deviceKind, admitted: water.admitted ?? []
+        )
+        guard !isStopped, !Task.isCancelled else { return }
+        publishDevices(current, files)
+    }
+
+    private func publishDevices(_ current: SyncGroup, _ files: DeviceFiles) {
+        notePins(current, files.abouts)
+        noteDepartures(current, files.markers)
+        saveWater()
+        let departed = water.departed ?? []
+        let present = Set(current.devices.map(\.deviceID))
+        let pins = (water.pins ?? [:]).filter { !departed.contains($0.key) }
+        let entries: [SyncDeviceEntry] = pins.map { id, pin in
+            let isMe = id == identity.deviceID
+            let approver = pin.addedBy.flatMap { approver in
+                pins[approver].map {
+                    SyncDeviceEntry.Admission(
+                        approverName: $0.name, approverIsThisDevice: approver == identity.deviceID,
+                        byCode: pin.addedByCode ?? false
+                    )
+                }
+            }
+            return SyncDeviceEntry(
+                id: id, name: pin.name, kind: isMe ? deviceKind : pin.kind.flatMap(SyncDeviceKind.init(rawValue:)),
+                isThisDevice: isMe, firstSeen: pin.firstSeen,
+                lastChange: isMe ? nil : mark(id, current)?.lastChange.map { min($0, now()) },
+                hasReceived: !isMe && mark(id, current) != nil,
+                isVanished: !present.contains(id), hasDetails: isMe || files.abouts[id] != nil, addedBy: approver
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.isThisDevice != rhs.isThisDevice { return lhs.isThisDevice }
+            let order = lhs.name.localizedStandardCompare(rhs.name)
+            return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
+        }
+        onDevicesChange?(SyncDeviceEntry.markingSharedNames(entries))
+    }
+
+    private func mark(_ deviceID: String, _ current: SyncGroup) -> SyncHighWater.Mark? {
+        water.mark(for: deviceID).flatMap { $0.epoch == current.epoch ? $0 : nil }
+    }
+
+    /// Pins every verified record, with what the verified details files say.
+    private func notePins(_ current: SyncGroup, _ abouts: [String: SyncDeviceAbout]) {
+        var admittedBy: [String: (approver: String, admission: SyncDeviceAbout.Admission)] = [:]
+        for (approver, about) in abouts {
+            for admission in about.admitted where admission.deviceID != approver {
+                if let known = admittedBy[admission.deviceID], known.admission.at <= admission.at { continue }
+                admittedBy[admission.deviceID] = (approver, admission)
+            }
+        }
+        for record in current.devices where !(water.departed ?? []).contains(record.deviceID) {
+            let old = water.pins?[record.deviceID]
+            let added = admittedBy[record.deviceID]
+            water.pin(record.deviceID, SyncHighWater.Pin(
+                name: SyncDeviceName.shown(record.name),
+                kind: abouts[record.deviceID]?.kind ?? old?.kind,
+                firstSeen: old?.firstSeen ?? now(),
+                addedBy: added?.approver ?? old?.addedBy,
+                addedByCode: added?.admission.byCode ?? old?.addedByCode,
+                keys: record.keys
+            ))
+        }
+    }
+
+    /// Only a marker signed by the device's own keys removes it: anyone with the folder can create the file.
+    private func noteDepartures(_ current: SyncGroup, _ markers: [String: Data]) {
+        for (id, marker) in markers where id != identity.deviceID {
+            guard let keys = water.pins?[id]?.keys, SyncDeparture.verifies(
+                marker, vaultID: current.vault.vaultID, epoch: current.epoch, deviceID: id, keys: keys
+            ) else { continue }
+            water.depart(id)
+        }
+    }
+
+    struct DeviceFiles {
+        var abouts: [String: SyncDeviceAbout] = [:]
+        var markers: [String: Data] = [:]
+    }
+
+    /// Writes this device's details file when what is on disk says something else, then reads everyone's. Comparing
+    /// with the disk, not with memory, keeps a relaunch from uploading an unchanged file.
+    @concurrent
+    static func exchangeDeviceFiles(
+        context: WriteContext, kind: SyncDeviceKind, admitted: [SyncDeviceAbout.Admission]
+    ) async
+    -> DeviceFiles {
+        let found = context.found
+        let me = context.identity.deviceID
+        var files = DeviceFiles()
+        for record in found.devices {
+            guard let data = SyncSmallFile.read(context.layout.about(record.deviceID)),
+                  let about = try? SyncDeviceAbout.open(
+                      data, syncKey: found.key, vaultID: found.vault.vaultID, epoch: found.epoch, signer: record
+                  ) else { continue }
+            files.abouts[record.deviceID] = about
+        }
+        let mine = SyncDeviceAbout(
+            deviceID: me, kind: kind.rawValue, epoch: found.epoch, createdAt: context.now(), admitted: admitted
+        )
+        if files.abouts[me]?.says(sameAs: mine) != true {
+            do {
+                let url = context.layout.about(me)
+                try context.folderProbe.willWrite(url)
+                try context.folderProbe.writeData(
+                    mine.sealed(syncKey: found.key, vaultID: found.vault.vaultID, signedBy: context.identity.keys), url
+                )
+                files.abouts[me] = mine
+            } catch {
+                logger.error("This device's details were not written: \(String(describing: error), privacy: .public)")
+            }
+        }
+        for id in context.layout.leftDeviceIDs() {
+            files.markers[id] = SyncSmallFile.read(context.layout.leftMarker(id))
+        }
+        return files
+    }
+
+    /// The controller allowed a device: this device's details file says so on the next pass.
+    public func noteAdmission(of deviceID: String, byCode: Bool) {
+        water.noteAdmission(.init(deviceID: deviceID, byCode: byCode, at: now()))
+        saveWater()
+        scheduleSoon()
+    }
+}

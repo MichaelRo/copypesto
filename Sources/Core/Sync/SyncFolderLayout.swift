@@ -26,6 +26,10 @@ public struct SyncFolderLayout: Sendable, Equatable {
         device(id).appendingPathComponent("device.pestodev")
     }
 
+    public func about(_ id: String) -> URL {
+        device(id).appendingPathComponent("about.pestoinfo")
+    }
+
     public func log(_ id: String) -> URL {
         device(id).appendingPathComponent("log", isDirectory: true)
     }

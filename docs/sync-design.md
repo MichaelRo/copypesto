@@ -20,7 +20,7 @@ Compaction and snapshots are built. Still open: `make bench-sync`, the measured 
 Decided in [ADR 0018](../decisions/0018-multi-device-sync.md): one encrypted, append-only log per Mac in a
 folder the person picks, merged by content hash, clocks and tombstones; a separate sync key (in iCloud Keychain once Pesto has a
 Team ID and keychain access group, joined by recovery key or approval from another Mac until then); Reset Sync as the only
-management action, no list of Macs; no server of ours and an unchanged `NetworkGuardTests` allowlist.
+management action; a read-only list of the devices this one verified (ADR 0122); no server of ours and an unchanged `NetworkGuardTests` allowlist.
 
 Sync is off by default, per Mac, and never nudged on (ADR 0018). Prior art for the experience is in the ADR.
 
@@ -42,7 +42,7 @@ One PR per phase, tests green in each, the full gate once before merging the las
 5. **Transport** (`SyncFolderService` actor): writer with a 2 s batch window, FSEvents reader with a poll fallback,
    compaction, status states; starts only when `LaunchMode.current.usesSystemIntegrations`; tests use a temp folder.
 6. **UI and pairing**: Settings → Data → Sync (set up, join, sensitive opt-in, Reset Sync, real
-   state), `SettingsIndex` entries, `Setting.syncEnabled` (default false, added to `Setting.allNames`, not in the export), first-sync progress that never blocks the shelf, approval with the eight-word code, or a scanned one-time pairing code (ADR 0121). No Mac list; Reset Sync is the one action. UI and snapshot tests first.
+   state), `SettingsIndex` entries, `Setting.syncEnabled` (default false, added to `Setting.allNames`, not in the export), first-sync progress that never blocks the shelf, approval with the eight-word code, or a scanned one-time pairing code (ADR 0121). A read-only device list (ADR 0122); Reset Sync is the one action. UI and snapshot tests first.
 7. **Ship**: two-Mac check, `make bench-sync` within budget, ADR to
    Accepted, README, guide and website.
 

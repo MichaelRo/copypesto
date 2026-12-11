@@ -3,8 +3,8 @@ import PestoCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Sync on this iPhone or iPad: the real state, the folder, the key, and Reset Sync as the one repair. There is no
-/// list of devices here or anywhere (ADR 0018).
+/// Sync on this iPhone or iPad: the real state, the folder, the key, and the devices this one verified (read-only,
+/// ADR 0122), and Reset Sync as the one repair.
 struct SyncSettingsView: View {
     @Environment(MobileAppState.self) private var appState
 
@@ -149,6 +149,7 @@ private struct SyncSettingsForm: View {
                 get: { includesSecrets }, set: { on in Task { await sync.setIncludesSecrets(on) } }
             ))
         }
+        if !sync.devices.isEmpty { SyncDevicesSection(devices: sync.devices, thisDevice: device) }
         Section {
             Button("Scan Pairing Code\u{2026}") { scans = true }
             Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }

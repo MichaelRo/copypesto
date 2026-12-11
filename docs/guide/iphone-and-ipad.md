@@ -97,6 +97,9 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* under
   *Allow*. To add another iPhone or iPad, tap *Show Pairing Code…* here and scan it there. A code works once, for five
   minutes, holds no key, and steps aside while the screen is recorded until you tap *Show Code*. Without a camera, use
   *Compare Words with Another Device…* or the recovery key.
+- **Devices in This Sync.** The *Sync* settings list this device first, then each device whose signed details it has
+  checked, with its kind, when its last change arrived and which device added it. A device whose files disappear without
+  leaving stays listed with *No changes received since* a date. The list is read-only: to remove a device, reset sync.
 - **Backup.** Open *Backup* under *Data* in Settings and choose *Back Up Now…* or *Restore from Backup…*. Files saves
   the backup, encrypted with a passphrase or your recovery key. It opens on any iPhone, iPad or Mac, and settings stay
   on each device. Pesto never backs up in the background on iPhone and iPad.

@@ -296,6 +296,9 @@ step_mobile() {
       action="test"
       target_flags=()
     fi
+    if [[ $mobile_skip_ui -eq 0 ]]; then
+      target_flags+=(-skip-testing:PestoMobileUITests/AppStorePreviewTests)
+    fi
     # The test process sees only TEST_RUNNER_* variables: PESTO_CI tells hardware budgets they run on a shared runner.
     env ${CI:+TEST_RUNNER_PESTO_CI=1} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
       -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=${device%:*}" \

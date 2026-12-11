@@ -18,7 +18,7 @@ Yes, if you turn it on, on each device (*Settings → Data → Sync with my othe
 
 ## How does a second device get the key?
 
-When the build carries Apple's iCloud Keychain entitlement, the key travels in iCloud Keychain and a new device needs nothing typed. Otherwise the new device asks for the recovery key shown when you set sync up, or you press *Ask Another Device…* and approve it from a device that is already syncing after checking that both show the same eight words.
+When the build carries Apple's iCloud Keychain entitlement, the key travels in iCloud Keychain and a new device needs nothing typed. Otherwise the new device asks for the recovery key shown when you set sync up, or you let a device that is already syncing hand it over: show a pairing code on one and scan it with Pesto on an iPhone or iPad, or compare eight words on both screens. The code holds no key and works once, for five minutes.
 
 ## I lost a device or want to start over. What do I do?
 

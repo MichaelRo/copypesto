@@ -128,7 +128,8 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
 - **Sync between your devices.** *Sync with my other devices* is off until you turn it on, and per device: Macs,
   iPhones and iPads. Each device writes its own encrypted files into a folder in iCloud Drive and merges the others',
   with a key separate from the one that protects your history, no list of devices to manage, *Reset Sync* if one is
-  lost, and secrets staying on the device that copied them unless you choose. Deleting a clip on one device deletes it
+  lost, and secrets staying on the device that copied them unless you choose. An iPhone or iPad joins by scanning a
+  one-time pairing code in Pesto, which holds no key. Deleting a clip on one device deletes it
   on all, so it is not a backup. Pesto has no server that receives the files.
 - **Collections**, each of which can be locked on a device behind Touch ID or Face ID (its clips then show only on its own chip and never leave Pesto), shared as `.pesto` files that carry pictures (never secrets or file paths), imported from the shelf or by opening the file; paste as plain text, and drag a clip into any app or onto the Desktop. A click picks a clip and a
   double click pastes it.

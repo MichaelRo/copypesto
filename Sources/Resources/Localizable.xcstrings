@@ -984,6 +984,28 @@
         }
       }
     },
+    "Pairing code expires in %lld minutes": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pairing code expires in %1$lld minute"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pairing code expires in %1$lld minutes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Pasted %lld times": {
       "localizations": {
         "en": {

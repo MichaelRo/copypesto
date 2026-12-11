@@ -20,6 +20,8 @@ public enum SyncFlow: Equatable, Sendable {
     /// This device shows a one-time pairing code (ADR 0121).
     case showingCode(payload: String, expiresAt: Date)
     case codeExpired
+    /// Two devices sent a request under one code, so neither was allowed and the code ended.
+    case codeScannedTwice
     /// This device scanned an approver's code and waits for its grant.
     case waitingForApproval(name: String)
     /// This device scanned the code of a device that needs the key; one tap allows it.

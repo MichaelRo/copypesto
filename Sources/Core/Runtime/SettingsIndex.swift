@@ -401,6 +401,10 @@ public enum SettingsIndex {
             "recovery key", "sync key", "reset sync", "leave sync", "pause sync", "pairing", "pairing words",
             "where your copies live", "secrets"
         ),
+        entry(
+            "Show Pairing Code", "Data", "Show Pairing Code",
+            "pairing code", "qr code", "scan", "add a device", "add iphone", "add ipad", "join sync", "camera"
+        ),
         entry("Rebuild search index", "Data", "Rebuild search index", "semantic", "search", "embeddings"),
         entry("Activity insights", "Data", "Insights", "statistics", "charts", "most pasted", "sources")
     ]

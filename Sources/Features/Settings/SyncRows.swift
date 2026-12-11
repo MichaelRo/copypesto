@@ -3,7 +3,8 @@ import PestoCore
 import SwiftUI
 
 /// The Sync half of the Backup and Sync group: the switch with what it is not, the real state, where the copies live,
-/// where the key lives, and Reset Sync and Leave Sync. There is no list of Macs here or anywhere.
+/// where the key lives, adding a device by a pairing code, and Reset Sync and Leave Sync. There is no list of Macs
+/// here.
 struct SyncRows: View {
     let controller: SyncController
     var sharesBackupFolder = false
@@ -99,6 +100,16 @@ struct SyncRows: View {
             }
         }
         HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Add a device")
+                Text("Scan the code with Pesto on your iPhone or iPad.").pestoCaption()
+            }
+            Spacer(minLength: 12)
+            Button("Show Pairing Code\u{2026}") { controller.showPairingCode() }
+                .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
+        }
+        .settingsRow("Show Pairing Code")
+        HStack(spacing: 8) {
             Text("Sync key")
             Spacer(minLength: 12)
             Text(controller.keyMode == .iCloudKeychain ? "iCloud Keychain" : "This Mac").pestoQuiet()
@@ -181,7 +192,20 @@ struct SyncSheetHost: ViewModifier {
         case .enterRecoveryKey: SyncEnterKeySheet(controller: controller)
         case let .recoveryKey(key): SyncRecoveryKeySheet(controller: controller, key: key)
         case let .failed(message): SyncFailedSheet(controller: controller, message: message)
-        case .showingCode, .codeExpired, .waitingForApproval, .allowScanned: EmptyView()
+        case .showingCode, .codeExpired, .codeScannedTwice, .waitingForApproval, .allowScanned:
+            codeSheet(controller)
+        }
+    }
+
+    @ViewBuilder
+    private func codeSheet(_ controller: SyncController) -> some View {
+        switch controller.flow {
+        case let .showingCode(payload, expiresAt):
+            SyncShowCodeSheet(controller: controller, payload: payload, expiresAt: expiresAt)
+        case .codeExpired: SyncCodeEndedSheet(controller: controller, scannedTwice: false)
+        case .codeScannedTwice: SyncCodeEndedSheet(controller: controller, scannedTwice: true)
+        // A Mac never scans a code (ADR 0121), so it is never waiting for one or asked about one it scanned.
+        default: EmptyView()
         }
     }
 }

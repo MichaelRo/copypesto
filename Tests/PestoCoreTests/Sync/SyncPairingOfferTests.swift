@@ -41,6 +41,43 @@ struct SyncPairingOfferTests {
         #expect(made.payload.utf8.count < 256, "small enough for a QR code a camera reads at arm's length")
     }
 
+    @Test("a device id that could leave the sync folder is refused in a code, a request and a grant")
+    func whenADeviceIDHoldsPathCharacters_thenParsingRefusesIt() throws {
+        for bad in [
+            "../a",
+            "a/b",
+            ".hidden",
+            "a\\b",
+            "a b",
+            "-a",
+            "_a",
+            "café",
+            String(repeating: "a", count: 65),
+            ""
+        ] {
+            if bad.utf8.count <= SyncPairingOffer.maxDeviceIDBytes {
+                #expect(throws: (any Error).self) { try SyncPairingOffer.parse(offer(deviceID: bad).payload) }
+            }
+            let request = try SyncJoinRequest(
+                deviceID: bad, name: "x", keys: joiner.publicKeys, vaultID: vaultID,
+                approverKeyID: approver.publicKeys.keyID, createdAt: now
+            ).signed(by: joiner)
+            #expect(throws: (any Error).self) { try SyncJoinRequest.parse(request.serialized()) }
+            var grant = try SyncGrant.seal(
+                key: SyncKey.generate(), vaultID: vaultID, epoch: 1, to: self.request(), approver: approver
+            )
+            grant.forDeviceID = bad
+            #expect(throws: (any Error).self) { try SyncGrant.parse(grant.serialized()) }
+        }
+        #expect(SyncPairingOffer.make(
+            role: .approve, vaultID: vaultID, deviceID: String(repeating: "a", count: 90),
+            keys: approver.publicKeys, now: now
+        ).deviceID.utf8.count == SyncPairingOffer.maxDeviceIDBytes)
+        for good in ["mac-a", UUID().uuidString] {
+            #expect(try SyncPairingOffer.parse(offer(deviceID: good).payload).deviceID == good)
+        }
+    }
+
     @Test("two offers never share a secret")
     func whenTwoOffersAreMade_thenTheirSecretsDiffer() {
         #expect(offer().secret != offer().secret)
@@ -113,6 +150,12 @@ struct SyncPairingOfferTests {
         var moved = tagged
         moved.deviceID = "iphone-c"
         #expect(!SyncPairingTag.verifies(moved, approver: approver.publicKeys, offer: made), "another device id")
+        var otherGroup = tagged
+        otherGroup.vaultID = Data(repeating: 9, count: 16).hexString
+        #expect(!SyncPairingTag.verifies(otherGroup, approver: approver.publicKeys, offer: made), "another group")
+        var undecodable = tagged
+        undecodable.vaultID = "not hex"
+        #expect(!SyncPairingTag.verifies(undecodable, approver: approver.publicKeys, offer: made), "a damaged id")
         var empty = tagged
         empty.pairingTag = ""
         #expect(!SyncPairingTag.verifies(empty, approver: approver.publicKeys, offer: made))
@@ -134,6 +177,21 @@ struct SyncPairingOfferTests {
         otherKey.sealedKey = Data(repeating: 7, count: grant.sealedKey.count)
         #expect(!SyncPairingTag.verifies(otherKey, joiner: request.keys, offer: made))
         #expect(!SyncPairingTag.verifies(grant, joiner: request.keys, offer: offer(.join)))
+        #expect(!SyncPairingTag.verifies(grant, joiner: SyncDeviceKeys.generate().publicKeys, offer: made))
+        var otherEncapsulation = grant
+        otherEncapsulation.encapsulatedKey = Data(repeating: 5, count: grant.encapsulatedKey.count)
+        var otherDevice = grant
+        otherDevice.forDeviceID = "iphone-c"
+        var otherApprover = grant
+        otherApprover.approver = SyncDeviceKeys.generate().publicKeys
+        var otherGroup = grant
+        otherGroup.vaultID = Data(repeating: 9, count: 16).hexString
+        for (label, changed) in [
+            ("encapsulated key", otherEncapsulation), ("device", otherDevice), ("approver", otherApprover),
+            ("group", otherGroup)
+        ] {
+            #expect(!SyncPairingTag.verifies(changed, joiner: request.keys, offer: made), "\(label)")
+        }
     }
 
     @Test("an untagged request and grant serialize to exactly the bytes they always had")

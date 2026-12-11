@@ -67,7 +67,8 @@ public struct SyncPairingOffer: Equatable, Sendable {
               let role = SyncPairingRole(rawValue: raw[1]) else { throw ParseError.malformed }
         let idLength = Int(raw[fixedBytes - 1])
         guard idLength > 0, idLength <= maxDeviceIDBytes, raw.count == fixedBytes + idLength,
-              let deviceID = String(data: raw.suffix(idLength), encoding: .utf8) else { throw ParseError.malformed }
+              let deviceID = String(data: raw.suffix(idLength), encoding: .utf8),
+              SyncDeviceID.isValid(deviceID) else { throw ParseError.malformed }
         let expiry = raw[82..<86].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
         return SyncPairingOffer(
             role: role, vaultID: Data(raw[2..<18]), deviceID: deviceID, fingerprint: Data(raw[18..<50]),

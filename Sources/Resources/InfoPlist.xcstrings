@@ -51,6 +51,16 @@
         }
       }
     },
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesto uses the camera only to scan a pairing code from your other device."
+          }
+        }
+      }
+    },
     "NSPhotoLibraryAddUsageDescription": {
       "localizations": {
         "en": {

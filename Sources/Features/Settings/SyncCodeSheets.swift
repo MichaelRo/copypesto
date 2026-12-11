@@ -84,19 +84,14 @@ struct SyncShowCodeSheet: View {
     }
 
     private var countdown: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = max(0, Int(expiresAt.timeIntervalSince(now ?? context.date).rounded(.up)))
-            let clock = String(format: "%d:%02d", left / 60, left % 60)
-            Text("Expires in \(clock) \u{00B7} Works once")
-                .pestoCaption()
-                .monospacedDigit()
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(Text(CountText.pairingCodeMinutesLeft((left + 59) / 60)))
-        }
+        PairingCountdown(expiresAt: expiresAt, now: now)
+            .pestoCaption()
+            .frame(maxWidth: .infinity)
     }
 }
 
 /// The one tap after a device scanned this Mac's code: what allowing it means, and a warning when the name is taken.
+/// With the warning up, Don't Allow is the default and sits trailing, and Esc declines.
 struct SyncCodeAllowSheet: View {
     let controller: SyncController
     let pending: SyncPendingJoin
@@ -121,18 +116,26 @@ struct SyncCodeAllowSheet: View {
                 .font(.callout)
             }
         } actions: {
-            Button("Don\u{2019}t Allow", role: .cancel) { controller.deny(pending) }
-                .keyboardShortcut(pending.nameInUse ? .defaultAction : .cancelAction)
-                .accessibilityIdentifier(AccessibilityID.syncDenyButton)
             if pending.nameInUse {
                 Button("Allow") { controller.allow(pending) }
                     .accessibilityIdentifier(AccessibilityID.syncAllowButton)
+                Button("Don\u{2019}t Allow") { controller.deny(pending) }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.pestoProminent)
+                    .accessibilityIdentifier(AccessibilityID.syncDenyButton)
             } else {
+                Button("Don\u{2019}t Allow", role: .cancel) { controller.deny(pending) }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(AccessibilityID.syncDenyButton)
                 Button("Allow") { controller.allow(pending) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.pestoProminent)
                     .accessibilityIdentifier(AccessibilityID.syncAllowButton)
             }
+        }
+        .onExitCommand { controller.deny(pending) }
+        .onAppear {
+            Announcer.announce(SyncCopy.pairingRequestAnnouncement(pending.request.name), priority: .high)
         }
     }
 }
@@ -183,6 +186,10 @@ struct SyncCodeEndedSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.pestoProminent)
                 .accessibilityIdentifier(AccessibilityID.syncShowNewCodeButton)
+        }
+        .onAppear {
+            let flow: SyncFlow = scannedTwice ? .codeScannedTwice : .codeExpired
+            if let line = SyncCopy.pairingAnnouncement(flow, device: .mac) { Announcer.announce(line, priority: .high) }
         }
     }
 }

@@ -123,4 +123,17 @@ struct SyncCopyTests {
         #expect(SyncCopy.keyLine(.iCloudKeychain, device: device).contains("needs nothing typed"))
         #expect(!SyncCopy.keyLine(.thisDevice, device: device).contains("needs nothing typed"))
     }
+
+    @Test("each pairing-code step that replaces the sheet in place has a sentence for VoiceOver")
+    func whenAPairingStepChangesInPlace_thenVoiceOverHearsIt() {
+        let name = "Studio iPhone"
+        #expect(SyncCopy.pairingAnnouncement(.codeExpired, device: .iPhone) == "The pairing code expired.")
+        #expect(SyncCopy.pairingAnnouncement(.codeScannedTwice, device: .mac)?.hasPrefix("Two devices scanned") == true)
+        #expect(SyncCopy.pairingAnnouncement(.allowScanned(name: name, nameInUse: false), device: .iPhone)?
+            .contains(name) == true)
+        #expect(SyncCopy.pairingAnnouncement(.waitingForApproval(name: name), device: .iPad)?
+            .contains("this iPad") == true)
+        #expect(SyncCopy.pairingAnnouncement(.idle, device: .mac) == nil)
+        #expect(SyncCopy.pairingRequestAnnouncement(name).contains(name))
+    }
 }

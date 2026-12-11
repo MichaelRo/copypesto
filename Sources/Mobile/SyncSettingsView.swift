@@ -30,6 +30,7 @@ private struct SyncSettingsForm: View {
     @State private var confirmsReset = false
     @State private var confirmsLeave = false
     @State private var isSyncingNow = false
+    @State private var scans = false
 
     private var device: SyncDeviceKind {
         sync.deviceKind
@@ -81,8 +82,13 @@ private struct SyncSettingsForm: View {
             )
             .ignoresSafeArea()
         }
-        .sheet(isPresented: Binding(get: { sync.flow != .idle }, set: { if !$0 { sync.cancelFlow() } })) {
-            SyncFlowSheet(sync: sync)
+        .sheet(isPresented: Binding(get: { sync.flow != .idle || scans }, set: { shown in
+            if !shown {
+                scans = false
+                sync.cancelFlow()
+            }
+        })) {
+            SyncFlowSheet(sync: sync, scanning: $scans)
         }
         .sheet(isPresented: Binding(
             get: { sync.pendingJoin != nil && sync.flow == .idle }, set: { _ in }
@@ -142,6 +148,17 @@ private struct SyncSettingsForm: View {
             Toggle("Also sync clips with secrets", isOn: Binding(
                 get: { includesSecrets }, set: { on in Task { await sync.setIncludesSecrets(on) } }
             ))
+        }
+        Section {
+            Button("Scan Pairing Code\u{2026}") { scans = true }
+            Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
+        } header: {
+            Text("Add a device")
+        } footer: {
+            Text(
+                "To add a Mac, show the code on the Mac and scan it with this \(device.name). To add an iPhone or "
+                    + "iPad, show the code here and scan it there."
+            )
         }
         Section {
             LabeledContent(

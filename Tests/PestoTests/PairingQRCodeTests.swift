@@ -59,4 +59,13 @@ struct PairingQRCodeTests {
         let image = try #require(CompanionQRCode.image(for: CompanionApps.iPhoneAppStore, side: 188))
         #expect(image.size == CGSize(width: 188, height: 188))
     }
+
+    @Test("the countdown's spoken minutes round up and never say zero while the code lives")
+    func whenSecondsRemain_thenTheSpokenMinutesRoundUp() {
+        #expect(PairingCountdown.minutesLeft(300) == 5)
+        #expect(PairingCountdown.minutesLeft(241) == 5)
+        #expect(PairingCountdown.minutesLeft(240) == 4)
+        #expect(PairingCountdown.minutesLeft(1) == 1)
+        #expect(PairingCountdown.minutesLeft(0) == 1)
+    }
 }

@@ -14,7 +14,8 @@ public extension SyncController {
                   let request = try? SyncJoinRequest.parse(data),
                   request.approverKeyID == me.keys.publicKeys.keyID, !ignored.contains(request.deviceID),
                   Self.isFresh(request, now: env.now()) else { continue }
-            if request.pairingTag != nil, let codeOffer {
+            if request.pairingTag != nil {
+                guard let codeOffer else { continue }
                 // A planted file can carry any tag. Every one is checked (an HMAC costs microseconds), so planted files
                 // that sort first cannot crowd out the real request; a bad tag is ignored, never counted against the
                 // code.
@@ -22,6 +23,8 @@ public extension SyncController {
                    isInsideShownWindow(request.createdAt) { byCode.append(request) }
                 continue
             }
+            // Right after a one-tap Allow the person expects no words; a word request then waits for the code to end.
+            guard consumedOffer == nil else { continue }
             guard byWords == nil, !FileManager.default.fileExists(atPath: layout.grants(me.deviceID)
                 .appendingPathComponent("\(request.deviceID).pestogrant").path) else { continue }
             byWords = request

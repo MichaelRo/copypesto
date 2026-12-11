@@ -70,6 +70,7 @@ extension MobileAppState {
         decodedJWT = nil
         closeAI()
         storageService?.undoHistory.clear()
+        sync?.endPairingCode()
         undoOfferDismissal?.cancel()
         undoOffer = nil
         undoOfferNote = nil

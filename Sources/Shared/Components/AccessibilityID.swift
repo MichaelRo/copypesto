@@ -16,6 +16,7 @@ enum AccessibilityID {
     static let syncTurnOnButton = "sync-turn-on"
     static let syncJoinButton = "sync-join"
     static let syncAskAnotherMacButton = "sync-ask-another-mac"
+    static let syncEnterRecoveryKeyButton = "sync-enter-recovery-key"
     static let syncShowPairingCodeButton = "sync-show-pairing-code"
     static let syncPairingCodeImage = "sync-pairing-code-image"
     static let syncShowNewCodeButton = "sync-show-new-code"

@@ -37,7 +37,8 @@ struct SyncNeedsKeySheet: View {
                 symbol: "text.word.spacing", id: AccessibilityID.syncAskAnotherMacButton
             ) { controller.askAnotherMac() }
             option(
-                "Enter a recovery key", "The key you saved when sync was turned on.", symbol: "key", id: nil
+                "Enter a recovery key", "The key you saved when sync was turned on.", symbol: "key",
+                id: AccessibilityID.syncEnterRecoveryKeyButton
             ) { controller.beginRecoveryKeyEntry() }
         } actions: {
             Button("Cancel", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)
@@ -45,7 +46,7 @@ struct SyncNeedsKeySheet: View {
     }
 
     private func option(
-        _ title: LocalizedStringKey, _ detail: LocalizedStringKey, symbol: String, id: String?,
+        _ title: LocalizedStringKey, _ detail: LocalizedStringKey, symbol: String, id: String,
         action: @escaping () -> Void
     )
     -> some View {
@@ -65,7 +66,7 @@ struct SyncNeedsKeySheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(id ?? "")
+        .accessibilityIdentifier(id)
     }
 }
 

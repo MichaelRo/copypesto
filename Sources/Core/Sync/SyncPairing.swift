@@ -53,6 +53,7 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
         decoder.dateDecodingStrategy = .millisecondsSince1970
         let request = try decoder.decode(SyncJoinRequest.self, from: data)
         guard request.pairingTag?.isEmpty != true else { throw SyncError.malformed("pairing tag") }
+        guard SyncDeviceID.isValid(request.deviceID) else { throw SyncError.malformed("device id") }
         guard let signature = Data(base64Encoded: request.signature), let signer = try? request.keys.signingKey(),
               try signer.isValidSignature(signature, for: request.signingBytes()) else { throw SyncError.badSignature }
         return request
@@ -120,6 +121,7 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     public static func parse(_ data: Data) throws -> SyncGrant {
         let grant = try JSONDecoder().decode(SyncGrant.self, from: data)
         guard grant.pairingTag?.isEmpty != true else { throw SyncError.malformed("pairing tag") }
+        guard SyncDeviceID.isValid(grant.forDeviceID) else { throw SyncError.malformed("device id") }
         return grant
     }
 

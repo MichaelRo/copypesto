@@ -30,6 +30,7 @@ public struct SyncPublicIdentity: Codable, Equatable, Sendable {
 
     public static func parse(_ data: Data) throws -> SyncPublicIdentity {
         let identity = try JSONDecoder().decode(SyncPublicIdentity.self, from: data)
+        guard SyncDeviceID.isValid(identity.deviceID) else { throw SyncError.malformed("device id") }
         guard let signature = Data(base64Encoded: identity.signature), let signer = try? identity.keys.signingKey(),
               try signer.isValidSignature(signature, for: identity.signingBytes()) else { throw SyncError.badSignature }
         return identity

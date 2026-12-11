@@ -32,6 +32,7 @@ extension AppState {
         clipboardBeforeLastItemWrite = ""
         aiResult = nil
         storageService?.undoHistory.clear()
+        syncController?.endPairingCode()
         stopSimilarityWork()
         dismissUndoOffer()
         suppressShelfSuggestions()

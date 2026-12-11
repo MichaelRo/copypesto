@@ -75,7 +75,9 @@ Search matches words, meaning (in English) and the text inside pictures, all on 
 “links from today”, press **Ask**, and Pesto turns your words into filters. It uses Apple Intelligence when your Mac
 has it, and simple rules when it does not.
 
-<p align="center"><img alt="Searching the shelf" src="docs/images/search.png"></p>
+[![The search “gate” finds a boarding pass with Gate B7 printed on it.](docs/video/search.webp)](https://copypesto.net/features/#find)
+
+[Watch the nine-second picture search](https://copypesto.net/features/#find)
 
 <p align="center"><img alt="Ask Pesto turning a sentence into filters" src="docs/images/ask-pesto.png"></p>
 

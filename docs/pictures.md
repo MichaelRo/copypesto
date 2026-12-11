@@ -15,7 +15,7 @@ pair of pull requests.
 | `shelf-light.png` | `DocScreenshotTests` | README, guide (`README.md`, `using-pesto.md`) |
 | `shelf-dark.png` | `DocScreenshotTests` | README |
 | `shelf-glass.png` | `DocScreenshotTests` (`test_shelf_glass`: the shelf on Glass; every other picture shows the default, Solid) | guide (`settings.md`) |
-| `search.png` | `DocScreenshotTests` | README, guide (`using-pesto.md`) |
+| `search.png` | `DocScreenshotTests` | guide (`using-pesto.md`) |
 | `ask-pesto.png` | `DocScreenshotTests` | README |
 | `collections.png` | `DocScreenshotTests` | guide (`using-pesto.md`) |
 | `settings-collections.png` | `DocScreenshotTests` | guide (`settings.md`) |
@@ -116,3 +116,11 @@ The extension captures (`keyboard`, `widget`, and `autofill`, light and dark) ar
 
 `make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) when Google Chrome is installed to render App Store Connect Creative Assets (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
 
+
+## Search recording
+
+Run `scripts/search-movie.sh` on an unlocked Retina Mac with Xcode, XcodeGen, FFmpeg, WebP and screen recording permission. Quit the Mac app, silence notifications and keep the keyboard and pointer free. The test opens the isolated Lunch Rush shelf over the marketing backdrop and reads the boarding pass with OCR. It types “gate,” checks the only match and closes search. The recorder captures a region of the display, so keep other windows and notifications out of that region.
+
+Each take has its own `.build/motion/search.*` directory with the original recording, test log, app revision, poster and silent nine-second loop. The script requires a 2× capture and checks the frame count, a changed result and the return to the opening shot. Watch the complete MP4 for unexpected content, check the search and gate at phone width, and compare the poster with the result before copying anything.
+
+Copy the reviewed `search.webp` to `docs/video/` here and both `search.webp` and `search.mp4` to `src/assets/demos/` in the website repo. Run the site verification after syncing the guide. The README poster and guide link point to the player in the Find chapter. Keep the full-width still in the guide for readers who want to zoom in.

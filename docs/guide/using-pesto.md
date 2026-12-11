@@ -57,6 +57,8 @@ A text clip shows its paragraphs, with a slim dotted gap for a blank line. A car
 - **Open With** appears for text that contains something actionable: a phone number (Call: a North American number, or any number that starts with +), an email (Compose), an address (Open in Maps), a date (**Add to Calendar**, which opens a calendar file so Calendar asks you; Pesto needs no calendar permission), a carrier tracking number (**Track with UPS, USPS, FedEx or DHL**, opened in your browser; most numbers are checked by their check digit, so a typo is usually not offered, and a FedEx, DHL or 20-digit USPS number needs the carrier's name in the text), a place (**Open in Maps** for an address or for coordinates written as `37.7749, -122.4194`, with a semicolon or a space between, or in degrees, minutes and seconds) and web links inside text.
 
 ## Search
+[Watch a nine-second search](https://copypesto.net/features/#find). Typing “gate” finds a boarding pass because the picture says “Gate B7.”
+
 ![The shelf narrowed to matching clips as a search is typed.](../images/search.png)
 
 Type to filter. Longer queries (more than eight characters) also find clips that *mean* something similar, not only

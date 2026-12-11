@@ -323,6 +323,7 @@ step_hosted_and_ui() {
     -skip-testing:PestoUITests/MarketingScreenshotTests
     -skip-testing:PestoUITests/DocScreenshotTests
     -skip-testing:PestoUITests/TeaserFramesTests
+    -skip-testing:PestoUITests/SearchMovieTests
   )
   TEST_LABEL="hosted + UI tests"
   if [[ $SKIP_UI -eq 1 ]]; then

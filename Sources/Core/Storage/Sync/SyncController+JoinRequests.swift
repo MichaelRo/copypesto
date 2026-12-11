@@ -72,5 +72,9 @@ public extension SyncController {
     func deny(_ pending: SyncPendingJoin) {
         ignored.insert(pending.request.deviceID)
         pendingJoin = nil
+        if pending.byCode {
+            cancelPairingCode()
+            if case .showingCode = flow { flow = .idle }
+        }
     }
 }

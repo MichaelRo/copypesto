@@ -71,6 +71,67 @@ final class SyncSheetsTests: XCTestCase {
         try snapshot(SyncEnterKeySheet(controller: makeController()), size: CGSize(width: 520, height: 230))
     }
 
+    // MARK: Pairing by code (ADR 0121)
+
+    /// A fixed payload, so the drawn code is the same every run; a real one holds a random secret.
+    private let codePayload = "PESTO-PAIR:1:" + String(repeating: "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_", count: 4)
+    private let codeNow = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func codeSheet(_ controller: SyncController) -> some View {
+        SyncShowCodeSheet(
+            controller: controller, payload: codePayload, expiresAt: codeNow.addingTimeInterval(272), now: codeNow
+        )
+    }
+
+    func test_showCode() throws {
+        try snapshot(codeSheet(makeController()), size: CGSize(width: 520, height: 440))
+    }
+
+    func test_showCode_light() throws {
+        try snapshot(codeSheet(makeController()), size: CGSize(width: 520, height: 440), scheme: .light)
+    }
+
+    func test_showCode_coveredWhileShared() throws {
+        let state = AppState()
+        state.isContentHiddenManually = true
+        try snapshot(codeSheet(makeController()).environment(state), size: CGSize(width: 520, height: 440))
+    }
+
+    private func pendingByCode(nameInUse: Bool) -> SyncPendingJoin {
+        let keys = SyncDeviceKeys.generate()
+        let request = SyncJoinRequest(
+            deviceID: "iphone-b", name: "Studio iPhone", keys: keys.publicKeys,
+            vaultID: Data(count: 16), approverKeyID: "", createdAt: codeNow
+        )
+        return SyncPendingJoin(request: request, words: [], byCode: true, nameInUse: nameInUse)
+    }
+
+    func test_codeAllow() throws {
+        try snapshot(
+            SyncCodeAllowSheet(controller: makeController(), pending: pendingByCode(nameInUse: false)),
+            size: CGSize(width: 520, height: 220)
+        )
+    }
+
+    func test_codeAllow_nameInUse_light() throws {
+        try snapshot(
+            SyncCodeAllowSheet(controller: makeController(), pending: pendingByCode(nameInUse: true)),
+            size: CGSize(width: 520, height: 260), scheme: .light
+        )
+    }
+
+    func test_codeExpired() throws {
+        try snapshot(
+            SyncCodeEndedSheet(controller: makeController(), scannedTwice: false), size: CGSize(width: 520, height: 180)
+        )
+    }
+
+    func test_codeScannedTwice() throws {
+        try snapshot(
+            SyncCodeEndedSheet(controller: makeController(), scannedTwice: true), size: CGSize(width: 520, height: 200)
+        )
+    }
+
     func test_pairing() throws {
         let words = ["amber", "fern", "marble", "river", "quilt", "lantern", "ginger", "copper"]
         try snapshot(

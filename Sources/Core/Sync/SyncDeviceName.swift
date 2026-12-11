@@ -10,6 +10,11 @@ public enum SyncDeviceName {
         String(localized: "Unnamed Device")
     }
 
+    /// The shown name in curly quotes, isolated so a right-to-left name cannot reorder the sentence around it.
+    public static func quoted(_ name: String) -> String {
+        "\u{201C}\u{2068}\(shown(name))\u{2069}\u{201D}"
+    }
+
     public static func shown(_ name: String) -> String {
         let kept = name.precomposedStringWithCanonicalMapping.unicodeScalars.map { scalar -> String in
             switch scalar.properties.generalCategory {

@@ -123,7 +123,7 @@ struct SyncPairingCodeControllerTests {
 
         a.controller.refresh()
         #expect(a.controller.pendingJoin == nil)
-        #expect(a.controller.flow == .failed(SyncCopy.twoDevicesScannedCode()))
+        #expect(a.controller.flow == .codeScannedTwice)
         a.controller.refresh()
         #expect(a.controller.pendingJoin == nil, "neither comes back as a word request")
     }
@@ -140,7 +140,7 @@ struct SyncPairingCodeControllerTests {
         c.controller.joinWithCode(code)
 
         a.controller.refresh()
-        #expect(a.controller.flow == .failed(SyncCopy.twoDevicesScannedCode()))
+        #expect(a.controller.flow == .codeScannedTwice)
         #expect(!FileManager.default.fileExists(
             atPath: layout.grants("mac-a").appendingPathComponent("iphone-b.pestogrant").path
         ))
@@ -205,6 +205,20 @@ struct SyncPairingCodeControllerTests {
         a.controller.allow(pending)
         #expect(a.controller.flow == .idle)
         #expect(try await joined(b))
+    }
+
+    @Test("flow A: Don’t Allow on a scanned request ends the code, so it cannot be used again")
+    func whenTheShowerDeclines_thenTheCodeEnds() async throws {
+        let macs = try await groupAndNewcomer("iphone-b")
+        let (a, b) = (macs[0], macs[1])
+        a.controller.showPairingCode()
+        #expect(!a.controller.showsCodeToJoin)
+        try b.controller.joinWithCode(payload(a))
+        a.controller.refresh()
+        try a.controller.deny(#require(a.controller.pendingJoin))
+        #expect(a.controller.flow == .idle && a.controller.pendingJoin == nil)
+        a.controller.refresh()
+        #expect(a.controller.pendingJoin == nil)
     }
 
     @Test("flow A: a scanner that cancels takes its tagged request back, so nothing is allowed by code")

@@ -173,4 +173,9 @@ struct SyncPairingOfferTests {
         #expect(SyncDeviceName.shown(String(repeating: "a", count: 300)).count == SyncDeviceName.maxLength)
         #expect(SyncDeviceName.shown("Cafe\u{301}") == "Caf\u{E9}")
     }
+
+    @Test("a quoted name is isolated, so a right-to-left name cannot reorder the sentence around it")
+    func whenANameIsQuoted_thenItIsIsolated() {
+        #expect(SyncDeviceName.quoted("Studio\u{202E}Mac") == "\u{201C}\u{2068}StudioMac\u{2069}\u{201D}")
+    }
 }

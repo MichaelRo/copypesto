@@ -38,6 +38,11 @@ extension SyncController {
         }
     }
 
+    /// The code on screen is for this device to join (Flow B), not to add another device (Flow A).
+    public var showsCodeToJoin: Bool {
+        shownOffer?.role == .join
+    }
+
     private func startShowing(_ role: SyncPairingRole, vaultID: Data, me: SyncIdentity) {
         let now = env.now()
         let offer = SyncPairingOffer.make(
@@ -125,7 +130,7 @@ extension SyncController {
         ignored.formUnion(devices)
         cancelPairingCode()
         pendingJoin = nil
-        flow = .failed(SyncCopy.twoDevicesScannedCode(env.deviceKind))
+        flow = .codeScannedTwice
     }
 
     func nameInUse(_ request: SyncJoinRequest, layout: SyncFolderLayout) -> Bool {

@@ -21,6 +21,10 @@ enum CountText {
         String(localized: "\(count) clips stay here")
     }
 
+    static func pairingCodeMinutesLeft(_ count: Int) -> String {
+        String(localized: "Pairing code expires in \(count) minutes")
+    }
+
     static func alreadyHere(_ count: Int) -> String {
         String(localized: "\(count) were already here.")
     }

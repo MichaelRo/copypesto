@@ -15,6 +15,9 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
     /// can allow it.
     public var approverKeyID: String
     public var createdAt: Date
+    /// Set only when the joiner scanned the approver's pairing code (ADR 0121); absent, the bytes are what they always
+    /// were.
+    public var pairingTag: String?
     public var signature: String = ""
 
     public init(
@@ -49,6 +52,7 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         let request = try decoder.decode(SyncJoinRequest.self, from: data)
+        guard request.pairingTag?.isEmpty != true else { throw SyncError.malformed("pairing tag") }
         guard let signature = Data(base64Encoded: request.signature), let signer = try? request.keys.signingKey(),
               try signer.isValidSignature(signature, for: request.signingBytes()) else { throw SyncError.badSignature }
         return request
@@ -72,6 +76,8 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     public var approver: SyncDevicePublicKeys
     public var encapsulatedKey: Data
     public var sealedKey: Data
+    /// Set only when the approver scanned the joiner's pairing code (ADR 0121).
+    public var pairingTag: String?
     public var signature: String = ""
 
     private static let suite = HPKE.Ciphersuite.Curve25519_SHA256_ChachaPoly
@@ -90,7 +96,8 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     }
 
     public static func seal(
-        key: SyncKey, vaultID: Data, epoch: UInt32, to request: SyncJoinRequest, approver: SyncDeviceKeys
+        key: SyncKey, vaultID: Data, epoch: UInt32, to request: SyncJoinRequest, approver: SyncDeviceKeys,
+        pairing offer: SyncPairingOffer? = nil
     ) throws
     -> SyncGrant {
         let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: request.keys.agreement)
@@ -101,6 +108,7 @@ public struct SyncGrant: Codable, Equatable, Sendable {
             vaultID: vaultID.hexString, epoch: epoch, forDeviceID: request.deviceID,
             approver: approver.publicKeys, encapsulatedKey: Data(sender.encapsulatedKey), sealedKey: Data(sealed)
         )
+        if let offer { grant.pairingTag = SyncPairingTag.forGrant(grant, joiner: request.keys, offer: offer) }
         grant.signature = try approver.signing.signature(for: grant.signingBytes()).base64EncodedString()
         return grant
     }
@@ -110,7 +118,9 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     }
 
     public static func parse(_ data: Data) throws -> SyncGrant {
-        try JSONDecoder().decode(SyncGrant.self, from: data)
+        let grant = try JSONDecoder().decode(SyncGrant.self, from: data)
+        guard grant.pairingTag?.isEmpty != true else { throw SyncError.malformed("pairing tag") }
+        return grant
     }
 
     /// The words the joining Mac shows for this grant, to be compared with the approving Mac's screen.

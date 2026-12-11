@@ -17,15 +17,32 @@ public enum SyncFlow: Equatable, Sendable {
     case enterRecoveryKey
     case recoveryKey(String)
     case failed(String)
+    /// This device shows a one-time pairing code (ADR 0121).
+    case showingCode(payload: String, expiresAt: Date)
+    case codeExpired
+    /// This device scanned an approver's code and waits for its grant.
+    case waitingForApproval(name: String)
+    /// This device scanned the code of a device that needs the key; one tap allows it.
+    case allowScanned(name: String, nameInUse: Bool)
 }
 
 public struct SyncPendingJoin: Equatable, Sendable {
     public let request: SyncJoinRequest
     public let words: [String]
+    /// The request carried a tag made with the code this device shows: one tap allows it, with no words (ADR 0121).
+    public let byCode: Bool
+    /// Another device in the sync already has this name.
+    public let nameInUse: Bool
 
-    public init(request: SyncJoinRequest, words: [String]) {
+    public var name: String {
+        SyncDeviceName.shown(request.name)
+    }
+
+    public init(request: SyncJoinRequest, words: [String], byCode: Bool = false, nameInUse: Bool = false) {
         self.request = request
         self.words = words
+        self.byCode = byCode
+        self.nameInUse = nameInUse
     }
 }
 
@@ -68,19 +85,27 @@ public final class SyncController {
     }
 
     public private(set) var status: SyncStatus = .off
-    public private(set) var flow: SyncFlow = .idle
-    public private(set) var isEnabled: Bool
+    public internal(set) var flow: SyncFlow = .idle
+    public internal(set) var isEnabled: Bool
     public private(set) var keepsHere = 0
-    public private(set) var pendingJoin: SyncPendingJoin?
+    public internal(set) var pendingJoin: SyncPendingJoin?
     public private(set) var peerDeviceNames: [String: String] = [:]
     /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0068).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
-    private var env: Environment
+    var env: Environment
     private let baseDeviceID: String
     private var service: SyncFolderService?
-    private var identity: SyncIdentity?
-    private var approverID: String?
+    var identity: SyncIdentity?
+    var approverID: String?
+    /// The pairing code this device shows, and when it began showing it; in memory only, never written (ADR 0121).
+    @ObservationIgnored var shownOffer: SyncPairingOffer?
+    @ObservationIgnored var shownOfferStartedAt: Date?
+    /// The code a joiner already used, kept until it expires so a second device that scanned it is noticed.
+    @ObservationIgnored var consumedOffer: (offer: SyncPairingOffer, joinerID: String)?
+    /// The code this device scanned, and for Flow B the request it pinned.
+    @ObservationIgnored var scannedOffer: SyncPairingOffer?
+    @ObservationIgnored var scannedRequest: SyncJoinRequest?
     /// A join request is shown to the approving Mac for this long. Someone who plants requests cannot wear the person
     /// down at the prompt forever, and an old one is not an answer to anyone who is waiting.
     public static let joinRequestLifetime: TimeInterval = 24 * 3600
@@ -88,9 +113,9 @@ public final class SyncController {
     /// in the future would otherwise never expire.
     public static let joinRequestClockSkew: TimeInterval = 10 * 60
 
-    private var ignored: Set<String> = []
+    var ignored: Set<String> = []
     /// The words of a request, kept because deriving them is deliberately slow and a refresh asks again and again.
-    private var pairingWords: [String: [String]] = [:]
+    var pairingWords: [String: [String]] = [:]
 
     /// "Pesto \u{203A} Pesto Sync": the last two parts of the folder, how a person would say where it is.
     public var folderDisplayName: String {
@@ -143,6 +168,7 @@ public final class SyncController {
     }
 
     public func cancelFlow() {
+        cancelPairingCode()
         flow = .idle
         approverID = nil
     }
@@ -208,7 +234,7 @@ public final class SyncController {
         enable()
     }
 
-    private func loadIdentity() throws -> SyncIdentity {
+    func loadIdentity() throws -> SyncIdentity {
         if let identity { return identity }
         let keys: SyncDeviceKeys
         if let stored = try env.deviceKeys.deviceKeys() {
@@ -308,7 +334,11 @@ public final class SyncController {
     public func refresh() {
         refreshHeldCount()
         let layout = SyncFolderLayout(root: env.folder)
-        if case .pairing = flow { collectGrant(layout) }
+        refreshPairingCode(layout)
+        switch flow {
+        case .pairing, .waitingForApproval: collectGrant(layout)
+        default: break
+        }
         pendingJoin = isEnabled ? findJoinRequest(layout) : nil
     }
 
@@ -317,6 +347,7 @@ public final class SyncController {
         let url = layout.grants(approverID).appendingPathComponent("\(me.deviceID).pestogrant")
         guard let data = SyncSmallFile.read(url), let grant = try? SyncGrant.parse(data),
               let approver = Self.publicIdentities(layout).first(where: { $0.deviceID == approverID }),
+              scannedOffer.map({ SyncPairingTag.fingerprint(of: approver.keys, matches: $0.fingerprint) }) ?? true,
               case let .needsKey(vault) = try? openGroup() else { return }
         do {
             let opened = try grant.open(
@@ -326,6 +357,7 @@ public final class SyncController {
             try env.keyStore.saveSyncKey(opened.key, vaultID: vault.vaultID, epoch: opened.epoch)
             try? FileManager.default.removeItem(at: layout.joinRequest(me.deviceID))
             self.approverID = nil
+            scannedOffer = nil
             Task { await turnOn() }
         } catch {
             flow = .failed(SyncCopy.grantDidNotOpen(env.deviceKind))
@@ -335,48 +367,6 @@ public final class SyncController {
     static func isFresh(_ request: SyncJoinRequest, now: Date) -> Bool {
         let age = now.timeIntervalSince(request.createdAt)
         return age <= joinRequestLifetime && age >= -joinRequestClockSkew
-    }
-
-    private func findJoinRequest(_ layout: SyncFolderLayout) -> SyncPendingJoin? {
-        guard let me = identity else { return nil }
-        for id in layout.deviceIDs() where id != me.deviceID {
-            guard let data = SyncSmallFile.read(layout.joinRequest(id)),
-                  let request = try? SyncJoinRequest.parse(data),
-                  request.approverKeyID == me.keys.publicKeys.keyID, !ignored.contains(request.deviceID),
-                  Self.isFresh(request, now: env.now()),
-                  !FileManager.default.fileExists(atPath: layout.grants(me.deviceID)
-                      .appendingPathComponent("\(request.deviceID).pestogrant").path) else { continue }
-            let words = pairingWords[request.signature]
-                ?? request.pairingWords(approver: me.keys.publicKeys)
-            if pairingWords.count >= 16 { pairingWords.removeAll() }
-            pairingWords[request.signature] = words
-            return SyncPendingJoin(request: request, words: words)
-        }
-        return nil
-    }
-
-    public func allow(_ pending: SyncPendingJoin) {
-        guard let me = identity else { return }
-        let layout = SyncFolderLayout(root: env.folder)
-        do {
-            guard case let .ready(group) = try openGroup() else { return }
-            let grant = try SyncGrant.seal(
-                key: group.key, vaultID: group.vault.vaultID, epoch: group.epoch, to: pending.request, approver: me.keys
-            )
-            try FileManager.default.createDirectory(at: layout.grants(me.deviceID), withIntermediateDirectories: true)
-            try grant.serialized().write(
-                to: layout.grants(me.deviceID).appendingPathComponent("\(pending.request.deviceID).pestogrant"),
-                options: .atomic
-            )
-            pendingJoin = nil
-        } catch {
-            flow = .failed(Self.describe(error, device: env.deviceKind))
-        }
-    }
-
-    public func deny(_ pending: SyncPendingJoin) {
-        ignored.insert(pending.request.deviceID)
-        pendingJoin = nil
     }
 
     // MARK: Settings
@@ -400,6 +390,7 @@ public final class SyncController {
     }
 
     public func reset() async {
+        cancelPairingCode()
         do {
             let me = try loadIdentity()
             let layout = SyncFolderLayout(root: env.folder)
@@ -426,6 +417,7 @@ public final class SyncController {
     /// Turns sync off and leaves the group: this Mac's own files go from the folder and its marks are forgotten. The
     /// other Macs keep everything, and clips already on this Mac stay.
     public func leave() {
+        cancelPairingCode()
         if let me = identity ?? (try? loadIdentity()) {
             if let message = removeThisMacFromFolder(me.deviceID) {
                 flow = .failed(message)
@@ -470,6 +462,7 @@ public final class SyncController {
     /// Stops reading and writing while the app is away (an iPhone app in the background) without turning sync off:
     /// the journal keeps stamping, and `resumeIfEnabled` starts again from where it was.
     public func suspend() {
+        cancelPairingCode()
         service?.stop()
         service = nil
         peerDeviceNames = [:]
@@ -481,6 +474,7 @@ public final class SyncController {
 
     /// Stops reading and writing now and leaves the folder alone.
     public func pause() {
+        cancelPairingCode()
         service?.stop()
         service = nil
         peerDeviceNames = [:]
@@ -492,7 +486,7 @@ public final class SyncController {
 }
 
 extension SyncController {
-    private func openGroup() throws -> SyncGroupOpening {
+    func openGroup() throws -> SyncGroupOpening {
         let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
         return try SyncGroupManager.open(
             layout: SyncFolderLayout(root: env.folder), keyStore: env.keyStore, preferring: joined
@@ -512,7 +506,7 @@ extension SyncController {
         keepsHere = (try? context.fetchCount(descriptor)) ?? 0
     }
 
-    private static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
+    static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
         layout.deviceIDs().compactMap { id in
             SyncSmallFile.read(layout.identity(id)).flatMap { try? SyncPublicIdentity.parse($0) }
         }

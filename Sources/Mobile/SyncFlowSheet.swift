@@ -38,7 +38,8 @@ struct SyncFlowSheet: View {
         case .idle, .setUp: String(localized: "Turn On Sync")
         case .joinOffer: String(localized: "Join Your Sync")
         case .iCloudKeychainOff: String(localized: "iCloud Keychain Is Off")
-        case .needsKey: String(localized: "This \(device.name) Needs the Key")
+        case .needsKey, .showingCode, .codeExpired, .waitingForApproval, .allowScanned:
+            String(localized: "This \(device.name) Needs the Key")
         case .pairing: String(localized: "Check These Words")
         case .enterRecoveryKey: String(localized: "Recovery Key")
         case .recoveryKey: String(localized: "Your Recovery Key")
@@ -125,6 +126,8 @@ struct SyncFlowSheet: View {
             }
         case let .failed(message):
             Section { Text(message) }
+        case .showingCode, .codeExpired, .waitingForApproval, .allowScanned:
+            EmptyView()
         }
     }
 
@@ -176,7 +179,8 @@ struct SyncFlowSheet: View {
             }
         case .recoveryKey, .failed:
             ToolbarItem(placement: .confirmationAction) { Button("Done") { sync.cancelFlow() } }
-        case .idle, .iCloudKeychainOff, .needsKey, .pairing:
+        case .idle, .iCloudKeychainOff, .needsKey, .pairing, .showingCode, .codeExpired, .waitingForApproval,
+             .allowScanned:
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sync.cancelFlow() } }
         }
     }

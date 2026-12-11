@@ -13,6 +13,7 @@ final class SyncMac {
     let keyStore: SyncKeyStoring
     let controller: SyncController
     let site: SyncSite
+    let lock = HistoryLockSwitch()
     private let environment: SyncController.Environment
 
     init(
@@ -28,6 +29,8 @@ final class SyncMac {
             deviceID: name, deviceName: "\(name)’s Mac"
         )
         environment.now = { time.now }
+        let lock = lock
+        environment.isLocked = { lock.isOn }
         environment.deviceKind = deviceKind
         environment.timing.batchWindow = .milliseconds(20)
         environment.timing.pollInterval = .seconds(3600)
@@ -40,6 +43,11 @@ final class SyncMac {
     func relaunched() -> SyncController {
         controller.suspend()
         return SyncController(environment)
+    }
+
+    /// A new controller over the same state with no clean-up from the old one, as after the app was killed.
+    func relaunchedAfterKill() -> SyncController {
+        SyncController(environment)
     }
 
     /// The high-water record as a Pesto from before the unsent-history repair wrote it.

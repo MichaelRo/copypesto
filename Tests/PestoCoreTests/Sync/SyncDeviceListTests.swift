@@ -205,6 +205,95 @@ final class SyncDeviceListTests {
             #expect(!["online", "connected", "last seen", "active"].contains { text.contains($0) })
         }
     }
+
+    @Test("after Reset Sync a device that rejoins starts a fresh list, even in a new run")
+    func whenSyncIsReset_thenARejoiningDeviceForgetsTheOldList() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        let c = try await joinByWords("mac-c", approver: a)
+        await settle(a, b, c)
+        #expect(b.controller.devices.map(\.id).contains("mac-c"))
+        c.controller.suspend()
+        await a.controller.reset()
+        guard case let .recoveryKey(key) = a.controller.flow else {
+            Issue.record("expected the new recovery key, got \(a.controller.flow)")
+            return
+        }
+        await settle(b)
+        #expect(b.controller.devices.isEmpty, "a device that needs the new key lists nothing")
+        let relaunched = b.relaunched()
+        await relaunched.useRecoveryKey(key)
+        relaunched.confirmJoin()
+        for _ in 0..<2 {
+            time.advance()
+            await a.controller.syncNow()
+            await relaunched.syncNow()
+        }
+        #expect(relaunched.devices.map(\.id).sorted() == ["mac-a", "mac-b"])
+    }
+
+    @Test("a left marker without the leaving device's signature never removes a row")
+    func whenALeftMarkerIsPlanted_thenTheDeviceStaysListed() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        try await b.site.copy("from b")
+        await settle(a, b)
+        b.controller.suspend()
+        try FileManager.default.removeItem(at: layout.device("mac-b"))
+        try FileManager.default.createDirectory(
+            at: layout.leftMarker("mac-b").deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try Data().write(to: layout.leftMarker("mac-b"))
+        await settle(a)
+        #expect(entry("mac-b", in: a)?.isVanished == true)
+        try Data(count: 64).write(to: layout.leftMarker("mac-b"))
+        await settle(a)
+        #expect(entry("mac-b", in: a)?.isVanished == true)
+    }
+
+    @Test("a device that left stays off the list when its old files are put back")
+    func whenADepartedDevicesFilesReturn_thenItIsNotListedAgain() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        await settle(a, b)
+        let kept = folder.appendingPathExtension("kept")
+        defer { try? FileManager.default.removeItem(at: kept) }
+        try FileManager.default.copyItem(at: layout.device("mac-b"), to: kept)
+        b.controller.leave()
+        await settle(a)
+        #expect(entry("mac-b", in: a) == nil)
+        try FileManager.default.copyItem(at: kept, to: layout.device("mac-b"))
+        try FileManager.default.removeItem(at: layout.leftMarker("mac-b"))
+        await settle(a)
+        #expect(entry("mac-b", in: a) == nil)
+    }
+
+    @Test("a details file from a newer Pesto, with a field this one does not know, still opens")
+    func whenTheDetailsGainAField_thenAnOlderReaderStillOpensThem() throws {
+        let keys = SyncDeviceKeys.generate()
+        let key = SyncKey.generate()
+        let vault = Data(count: 16)
+        let record = SyncDeviceRecord(
+            deviceID: "mac-b",
+            name: "B",
+            keys: keys.publicKeys,
+            epoch: 1,
+            createdAt: time.now
+        )
+        let payload = Data(
+            #"{"admitted":[],"createdAt":0,"deviceID":"mac-b","epoch":1,"kind":"mac","later":true}"#.utf8
+        )
+        let header = SyncDeviceAbout(deviceID: "mac-b", kind: "", epoch: 1, createdAt: time.now, admitted: [])
+        let sealed = try header.sealed(payload: payload, syncKey: key, vaultID: vault, signedBy: keys)
+        let opened = try SyncDeviceAbout.open(sealed, syncKey: key, vaultID: vault, epoch: 1, signer: record)
+        #expect(opened.kind == "mac")
+        let forged = try header.sealed(
+            payload: payload, syncKey: key, vaultID: vault, signedBy: SyncDeviceKeys.generate()
+        )
+        #expect(throws: (any Error).self) {
+            try SyncDeviceAbout.open(forged, syncKey: key, vaultID: vault, epoch: 1, signer: record)
+        }
+    }
 }
 
 private extension SyncGroupOpening {

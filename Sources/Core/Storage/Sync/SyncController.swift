@@ -461,7 +461,14 @@ public final class SyncController {
                 at: marker.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            try Data().write(to: marker, options: .atomic)
+            // Signed when this device still holds the key; an unsigned marker only lets others adopt its clips.
+            var signature = Data()
+            if let me = identity ?? (try? loadIdentity()), case let .ready(group) = try? openGroup() {
+                signature = try SyncDeparture.signed(
+                    vaultID: group.vault.vaultID, epoch: group.epoch, deviceID: deviceID, by: me.keys
+                )
+            }
+            try signature.write(to: marker, options: .atomic)
             if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
             return nil
         } catch {

@@ -195,10 +195,16 @@ public final class SyncFolderService {
             return set(.paused)
         }
         guard await Self.rootExists(at: layout.root.path) else { return set(.folderMissing) }
+        // Only a pass that opened the group lists it: a stale one would show devices a Reset Sync removed.
+        var reached: SyncGroup?
         defer {
-            if let group, !stopped, !Task.isCancelled, !isLocked() {
-                writeAboutIfNeeded(group)
-                publishDevices(group)
+            if !stopped, !Task.isCancelled, !isLocked() {
+                if let reached {
+                    writeAboutIfNeeded(reached)
+                    publishDevices(reached)
+                } else {
+                    onDevicesChange?([])
+                }
             }
         }
         do {
@@ -206,6 +212,7 @@ public final class SyncFolderService {
             guard let opened = try await openGroup() else { return }
             try await switchEpochIfNeeded(opened)
             let current = group ?? opened
+            reached = current
             try await adoptClipsOfMacsThatLeft()
             guard try await recoverOwnLogIfNeeded(current) else { return set(.waitingForFolder) }
             try Task.checkCancellation()

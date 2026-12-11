@@ -4,7 +4,8 @@ import Foundation
 
 /// `devices/<id>/about.pestoinfo` (ADR 0122): what a device says about itself, its kind and the devices it allowed,
 /// sealed under the epoch's sync key and signed by the device. A file of its own, so `SyncDeviceRecord` gains no field
-/// an older reader would refuse; a reader opens it only with the keys of the device's verified record.
+/// an older reader would refuse; a reader opens it only with the keys of the device's verified record. The signature
+/// covers the payload's exact bytes, so a later version may add a field without older readers refusing the file.
 public struct SyncDeviceAbout: Codable, Equatable, Sendable {
     public struct Admission: Codable, Equatable, Sendable {
         public var deviceID: String
@@ -25,7 +26,6 @@ public struct SyncDeviceAbout: Codable, Equatable, Sendable {
     public var epoch: UInt32
     public var createdAt: Date
     public var admitted: [Admission]
-    public var signature: String = ""
 
     public init(deviceID: String, kind: String, epoch: UInt32, createdAt: Date, admitted: [Admission]) {
         self.deviceID = deviceID
@@ -35,12 +35,16 @@ public struct SyncDeviceAbout: Codable, Equatable, Sendable {
         self.admitted = Array(admitted.suffix(Self.maxAdmissions))
     }
 
+    private var hasValidAdmissions: Bool {
+        admitted.count <= Self.maxAdmissions && admitted.allSatisfy { SyncDeviceID.isValid($0.deviceID) }
+    }
+
     private static let magic = Data("PSTOINF1".utf8)
 
-    private func signingBytes() throws -> Data {
-        var unsigned = self
-        unsigned.signature = ""
-        return try SyncManifest.canonical(unsigned)
+    private static let signatureLength = 64
+
+    private static func signedBytes(_ payload: Data, vaultID: Data) -> Data {
+        Data("pesto.sync.about.signature.v1".utf8) + vaultID + payload
     }
 
     private static func key(_ syncKey: SyncKey, vaultID: Data) -> SymmetricKey {
@@ -55,10 +59,13 @@ public struct SyncDeviceAbout: Codable, Equatable, Sendable {
     }
 
     public func sealed(syncKey: SyncKey, vaultID: Data, signedBy device: SyncDeviceKeys) throws -> Data {
-        var copy = self
-        copy.signature = try device.signing.signature(for: signingBytes()).base64EncodedString()
+        try sealed(payload: SyncManifest.canonical(self), syncKey: syncKey, vaultID: vaultID, signedBy: device)
+    }
+
+    func sealed(payload: Data, syncKey: SyncKey, vaultID: Data, signedBy device: SyncDeviceKeys) throws -> Data {
+        let signature = try device.signing.signature(for: Self.signedBytes(payload, vaultID: vaultID))
         let box = try AES.GCM.seal(
-            SyncManifest.canonical(copy), using: Self.key(syncKey, vaultID: vaultID),
+            signature + payload, using: Self.key(syncKey, vaultID: vaultID),
             authenticating: Self.associatedData(vaultID: vaultID, epoch: epoch, deviceID: deviceID)
         )
         guard let combined = box.combined else { throw SyncError.malformed("device details") }
@@ -81,14 +88,17 @@ public struct SyncDeviceAbout: Codable, Equatable, Sendable {
         } catch {
             throw SyncError.wrongKey
         }
+        guard plain.count > signatureLength else { throw SyncError.malformed("device details") }
+        let signature = Data(plain.prefix(signatureLength))
+        let payload = Data(plain.dropFirst(signatureLength))
+        let signed = signedBytes(payload, vaultID: vaultID)
+        guard let key = try? signer.keys.signingKey(),
+              key.isValidSignature(signature, for: signed) else { throw SyncError.badSignature }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
-        let about = try decoder.decode(SyncDeviceAbout.self, from: plain)
-        guard about.deviceID == signer.deviceID, about.epoch == epoch, about.admitted.count <= maxAdmissions,
-              about.admitted.allSatisfy({ SyncDeviceID.isValid($0.deviceID) }),
-              let signature = Data(base64Encoded: about.signature),
-              let key = try? signer.keys.signingKey(),
-              try key.isValidSignature(signature, for: about.signingBytes()) else { throw SyncError.badSignature }
+        let about = try decoder.decode(SyncDeviceAbout.self, from: payload)
+        guard about.deviceID == signer.deviceID, about.epoch == epoch,
+              about.hasValidAdmissions else { throw SyncError.badSignature }
         return about
     }
 }

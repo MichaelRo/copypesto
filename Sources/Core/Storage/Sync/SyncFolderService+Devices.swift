@@ -10,8 +10,40 @@ private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Sync
 /// open under the keys of a verified record.
 extension SyncFolderService {
     func publishDevices(_ current: SyncGroup) {
-        let left = layout.leftDeviceIDs()
+        let detailed = notePins(current)
+        noteDepartures(current)
+        saveWater()
+        let departed = water.departed ?? []
         let present = Set(current.devices.map(\.deviceID))
+        let pins = (water.pins ?? [:]).filter { !departed.contains($0.key) }
+        let entries: [SyncDeviceEntry] = pins.map { id, pin in
+            let isMe = id == identity.deviceID
+            let approver = pin.addedBy.flatMap { approver in
+                pins[approver].map {
+                    SyncDeviceEntry.Admission(
+                        approverName: $0.name, approverIsThisDevice: approver == identity.deviceID,
+                        byCode: pin.addedByCode ?? false
+                    )
+                }
+            }
+            return SyncDeviceEntry(
+                id: id, name: pin.name, kind: isMe ? deviceKind : pin.kind.flatMap(SyncDeviceKind.init(rawValue:)),
+                isThisDevice: isMe, firstSeen: pin.firstSeen,
+                lastChange: isMe ? nil : water.mark(for: id).flatMap { $0.epoch == current.epoch ? $0.lastChange : nil }
+                    .map { min($0, now()) },
+                isVanished: !present.contains(id), hasDetails: isMe || detailed.contains(id), addedBy: approver
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.isThisDevice != rhs.isThisDevice { return lhs.isThisDevice }
+            let order = lhs.name.localizedStandardCompare(rhs.name)
+            return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
+        }
+        onDevicesChange?(SyncDeviceEntry.markingSharedNames(entries))
+    }
+
+    /// Pins every verified record, with what the verified details files say. Returns the devices whose file opened.
+    private func notePins(_ current: SyncGroup) -> Set<String> {
         var abouts: [String: SyncDeviceAbout] = [:]
         for record in current.devices {
             guard let data = SyncSmallFile.read(layout.about(record.deviceID)),
@@ -27,7 +59,7 @@ extension SyncFolderService {
                 admittedBy[admission.deviceID] = (approver, admission)
             }
         }
-        for record in current.devices {
+        for record in current.devices where !(water.departed ?? []).contains(record.deviceID) {
             let old = water.pins?[record.deviceID]
             let added = admittedBy[record.deviceID]
             water.pin(record.deviceID, SyncHighWater.Pin(
@@ -35,38 +67,22 @@ extension SyncFolderService {
                 kind: abouts[record.deviceID]?.kind ?? old?.kind,
                 firstSeen: old?.firstSeen ?? now(),
                 addedBy: added?.approver ?? old?.addedBy,
-                addedByCode: added?.admission.byCode ?? old?.addedByCode
+                addedByCode: added?.admission.byCode ?? old?.addedByCode,
+                keys: record.keys
             ))
         }
-        for id in (water.pins ?? [:]).keys where !present.contains(id) && left.contains(id) {
-            water.forget(id)
-        }
-        saveWater()
+        return Set(abouts.keys)
+    }
 
-        let pins = water.pins ?? [:]
-        let entries: [SyncDeviceEntry] = pins.map { id, pin in
-            let isMe = id == identity.deviceID
-            let approver = pin.addedBy.flatMap { approver in
-                pins[approver].map {
-                    SyncDeviceEntry.Admission(
-                        approverName: $0.name, approverIsThisDevice: approver == identity.deviceID,
-                        byCode: pin.addedByCode ?? false
-                    )
-                }
-            }
-            return SyncDeviceEntry(
-                id: id, name: pin.name, kind: isMe ? deviceKind : pin.kind.flatMap(SyncDeviceKind.init(rawValue:)),
-                isThisDevice: isMe, firstSeen: pin.firstSeen,
-                lastChange: isMe ? nil : water.mark(for: id)?.lastChange.map { min($0, now()) },
-                isVanished: !present.contains(id), hasDetails: isMe || abouts[id] != nil, addedBy: approver
-            )
+    /// Only a marker signed by the device's own keys removes it: anyone with the folder can create the file.
+    private func noteDepartures(_ current: SyncGroup) {
+        for id in layout.leftDeviceIDs() where id != identity.deviceID {
+            guard let keys = water.pins?[id]?.keys, let marker = SyncSmallFile.read(layout.leftMarker(id)),
+                  SyncDeparture.verifies(
+                      marker, vaultID: current.vault.vaultID, epoch: current.epoch, deviceID: id, keys: keys
+                  ) else { continue }
+            water.depart(id)
         }
-        .sorted { lhs, rhs in
-            if lhs.isThisDevice != rhs.isThisDevice { return lhs.isThisDevice }
-            let order = lhs.name.localizedStandardCompare(rhs.name)
-            return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
-        }
-        onDevicesChange?(SyncDeviceEntry.markingSharedNames(entries))
     }
 
     /// Writes this device's details file when what it says changed in this run, or it is missing.

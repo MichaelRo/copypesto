@@ -19,6 +19,8 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         public var firstSeen: Date
         public var addedBy: String?
         public var addedByCode: Bool?
+        /// The keys of its verified record, to check that a departure marker is its own.
+        public var keys: SyncDevicePublicKeys?
     }
 
     public enum Decision: Equatable, Sendable {
@@ -45,6 +47,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     public private(set) var pins: [String: Pin]?
     /// The devices this one allowed in the current epoch, for its own details file.
     public private(set) var admitted: [SyncDeviceAbout.Admission]?
+    /// Devices whose signed departure was seen in this epoch. A device that rejoins takes a new id, so one listed
+    /// here is never listed again, even if its old files are put back.
+    public private(set) var departed: Set<String>?
 
     public init() {}
 
@@ -58,13 +63,14 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     /// Checks, then remembers the group and epoch this Mac has now opened.
     public mutating func admit(vaultID: Data, epoch: UInt32) throws {
         try check(vaultID: vaultID, epoch: epoch)
+        // Reset Sync starts the list again. The floor is persisted, so this holds across launches and rejoins.
+        if let floor = vaultFloor, epoch > floor.epoch { forgetDeviceList() }
         vaultFloor = VaultFloor(vaultID: vaultID.hexString, epoch: epoch)
     }
 
     public mutating func resetMarks() {
         marks = [:]
-        pins = nil
-        admitted = nil
+        forgetDeviceList()
     }
 
     public func mark(for deviceID: String) -> Mark? {
@@ -96,7 +102,6 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
 
     public mutating func forget(_ deviceID: String) {
         marks[deviceID] = nil
-        pins?[deviceID] = nil
     }
 
     /// Takes one device's mark from a copy that read ahead, leaving everything else as it is now.
@@ -108,6 +113,17 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         var all = pins ?? [:]
         all[deviceID] = pin
         pins = all
+    }
+
+    public mutating func depart(_ deviceID: String) {
+        pins?[deviceID] = nil
+        departed = (departed ?? []).union([deviceID])
+    }
+
+    private mutating func forgetDeviceList() {
+        pins = nil
+        admitted = nil
+        departed = nil
     }
 
     public mutating func noteAdmission(_ admission: SyncDeviceAbout.Admission) {

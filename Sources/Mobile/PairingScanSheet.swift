@@ -40,12 +40,14 @@ struct PairingScanSheet: View {
         case .ready:
             PairingScannerView { text in
                 if let reason = sync.scanPairingCode(text) {
+                    if reason != refusal { Announcer.announce(reason, priority: .high) }
                     refusal = reason
-                    Announcer.announce(reason, priority: .high)
                     return false
                 }
                 dismiss()
                 return true
+            } onUnavailable: {
+                availability = .busy
             }
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(alignment: .bottom) {

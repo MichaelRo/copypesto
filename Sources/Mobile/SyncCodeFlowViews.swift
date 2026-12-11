@@ -134,9 +134,11 @@ struct MobilePairingCode: View {
             .frame(width: Self.side, height: Self.side)
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = max(0, Int(expiresAt.timeIntervalSince(context.date).rounded(.up)))
-                Text("Expires in \(String(format: "%d:%02d", left / 60, left % 60)) \u{00B7} Works once")
-                    .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-                    .accessibilityLabel(Text(CountText.pairingCodeMinutesLeft((left + 59) / 60)))
+                Text(
+                    "Expires in \(Duration.seconds(left).formatted(.time(pattern: .minuteSecond))) \u{00B7} Works once"
+                )
+                .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                .accessibilityLabel(Text(CountText.pairingCodeMinutesLeft((left + 59) / 60)))
             }
         }
         .frame(maxWidth: .infinity)

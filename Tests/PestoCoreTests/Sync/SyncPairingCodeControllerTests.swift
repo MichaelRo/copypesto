@@ -327,6 +327,41 @@ struct SyncPairingCodeControllerTests {
         #expect(b.controller.flow == .codeExpired)
     }
 
+    @Test("flow B: a scanned code expires on the scanner too, so a late Allow seals nothing")
+    func whenTheScannerWaitsPastTheCode_thenAllowSealsNothing() async throws {
+        let macs = try await groupAndNewcomer("mac-b")
+        let (a, b) = (macs[0], macs[1])
+        b.controller.showPairingCode()
+        try a.controller.joinWithCode(payload(b))
+        time.advance(by: SyncPairingOffer.lifetime + SyncController.joinRequestClockSkew + 1)
+        a.controller.allowScanned()
+        #expect(a.controller.flow == .codeExpired)
+        let grant = layout.grants("mac-a").appendingPathComponent("mac-b.pestogrant")
+        #expect(!FileManager.default.fileExists(atPath: grant.path))
+    }
+
+    @Test("flow A: a scanner still waiting when the code runs out stops waiting and takes its request back")
+    func whenTheScannerWaitsPastTheCode_thenItStopsWaiting() async throws {
+        let macs = try await groupAndNewcomer("iphone-b")
+        let (a, b) = (macs[0], macs[1])
+        a.controller.showPairingCode()
+        try b.controller.joinWithCode(payload(a))
+        #expect(b.controller.flow == .waitingForApproval(name: "mac-a’s Mac"))
+        time.advance(by: SyncPairingOffer.lifetime + SyncController.joinRequestClockSkew + 1)
+        b.controller.refresh()
+        #expect(b.controller.flow == .codeExpired)
+        #expect(!FileManager.default.fileExists(atPath: layout.joinRequest("iphone-b").path))
+    }
+
+    @Test("a refused scan on a device that shows a code never leaves a code on screen with nothing behind it")
+    func whenAScanIsRefusedWhileShowingACode_thenNoGhostCodeStays() async throws {
+        let macs = try await groupAndNewcomer()
+        let a = macs[0]
+        a.controller.showPairingCode()
+        #expect(a.controller.scanPairingCode("not a code") == SyncCopy.notAPairingCode(.mac))
+        #expect(a.controller.flow == .idle)
+    }
+
     @Test("a code that expired cannot be allowed by code, even if its request arrives late")
     func whenTheCodeExpiredBeforeTheRequest_thenNoOneTapAllow() async throws {
         let macs = try await groupAndNewcomer("iphone-b")

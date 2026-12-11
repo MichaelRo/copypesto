@@ -86,7 +86,7 @@ struct SyncShowCodeSheet: View {
     private var countdown: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let left = max(0, Int(expiresAt.timeIntervalSince(now ?? context.date).rounded(.up)))
-            let clock = String(format: "%d:%02d", left / 60, left % 60)
+            let clock = Duration.seconds(left).formatted(.time(pattern: .minuteSecond))
             Text("Expires in \(clock) \u{00B7} Works once")
                 .pestoCaption()
                 .monospacedDigit()

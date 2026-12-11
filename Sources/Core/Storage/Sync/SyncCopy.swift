@@ -121,7 +121,7 @@ public enum SyncCopy {
 
     public static func codeDeviceNotFound(_: SyncDeviceKind = .mac) -> String {
         "Pesto can’t find the device that shows this code in the sync folder yet. "
-            + "Keep Pesto open on both devices and scan again."
+            + "Keep Pesto open on both devices and the code in view; it may still be arriving."
     }
 
     public static func scannedCodeExpired(_: SyncDeviceKind = .mac) -> String {

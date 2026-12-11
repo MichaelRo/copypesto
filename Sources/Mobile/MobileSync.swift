@@ -193,7 +193,7 @@ final class MobileSync {
 
     /// The scanner hands over what it read; nil means it was used, otherwise the sentence to show while scanning on.
     func scanPairingCode(_ text: String) -> String? {
-        guard let controller else { return SyncCopy.notAPairingCode(deviceKind) }
+        guard let controller else { return SyncCopy.pairingNeedsSyncOn(deviceKind) }
         return controller.scanPairingCode(text)
     }
 

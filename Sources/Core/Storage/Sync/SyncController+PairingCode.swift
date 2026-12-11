@@ -75,6 +75,12 @@ extension SyncController {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// A scanned code's own expiry, judged on this device's clock with the same allowance a scan gets, so the scanner
+    /// stops waiting or allowing within minutes of the code running out on the device that showed it.
+    private func isPast(_ offer: SyncPairingOffer) -> Bool {
+        offer.expiresAt.addingTimeInterval(Self.joinRequestClockSkew) < env.now()
+    }
+
     func isInsideShownWindow(_ date: Date) -> Bool {
         guard let start = shownOfferStartedAt else { return false }
         let skew = Self.joinRequestClockSkew
@@ -94,6 +100,11 @@ extension SyncController {
             let wasShowing = shownOffer != nil
             cancelPairingCode()
             if wasShowing, case .showingCode = flow { flow = .codeExpired }
+            return
+        }
+        if let scanned = scannedOffer, isPast(scanned) {
+            cancelPairingCode()
+            flow = .codeExpired
             return
         }
         if shownOffer?.role == .join { collectCodeGrant(layout) }
@@ -154,7 +165,7 @@ extension SyncController {
             flow = .failed(SyncCopy.notAPairingCode(env.deviceKind))
             return
         }
-        guard offer.expiresAt.addingTimeInterval(Self.joinRequestClockSkew) >= env.now() else {
+        guard !isPast(offer) else {
             flow = .codeExpired
             return
         }
@@ -189,13 +200,21 @@ extension SyncController {
         joinWithCode(text)
         switch flow {
         case let .failed(message):
-            flow = before
+            flow = Self.flowAfterRefusedScan(before)
             return message
         case .codeExpired:
-            flow = before
+            flow = Self.flowAfterRefusedScan(before)
             return SyncCopy.scannedCodeExpired(env.deviceKind)
         default:
             return nil
+        }
+    }
+
+    /// The scan ended any code this device showed, so that step cannot come back with nothing behind it.
+    private static func flowAfterRefusedScan(_ before: SyncFlow) -> SyncFlow {
+        switch before {
+        case .showingCode, .waitingForApproval, .allowScanned: .idle
+        default: before
         }
     }
 
@@ -250,6 +269,10 @@ extension SyncController {
         guard let offer = scannedOffer, let request = scannedRequest, let me = identity else { return }
         scannedOffer = nil
         scannedRequest = nil
+        guard !isPast(offer) else {
+            flow = .codeExpired
+            return
+        }
         let layout = SyncFolderLayout(root: env.folder)
         do {
             guard case let .ready(group) = try openGroup(), group.vault.vaultID == offer.vaultID else {

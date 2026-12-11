@@ -14,9 +14,11 @@ struct SyncDevicesSection: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: SyncDeviceName.shown(device.name)).lineLimit(1).truncationMode(.middle)
-                        Text(verbatim: device.detail(thisDevice: thisDevice, now: .now, locale: locale))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            Text(verbatim: device.detail(thisDevice: thisDevice, now: context.date, locale: locale))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } icon: {
                     Image(systemName: device.symbolName).foregroundStyle(.secondary)

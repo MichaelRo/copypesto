@@ -120,7 +120,7 @@ final class SyncSheetsTests: XCTestCase {
         )
     }
 
-    func test_deviceList() throws {
+    func test_deviceList() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let devices = SyncDeviceEntry.markingSharedNames([
             SyncDeviceEntry(id: "a", name: "Studio Mac", kind: .mac, isThisDevice: true, firstSeen: now),
@@ -136,7 +136,7 @@ final class SyncSheetsTests: XCTestCase {
             ),
             SyncDeviceEntry(id: "d", name: "iPad", kind: .iPad, isThisDevice: false, firstSeen: now, hasDetails: false)
         ])
-        try snapshot(
+        snapshot(
             SyncDeviceRows(devices: devices, now: now).environment(\.locale, Locale(identifier: "en_US")).padding(),
             size: CGSize(width: 520, height: 260)
         )

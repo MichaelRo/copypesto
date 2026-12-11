@@ -6,7 +6,8 @@ import SwiftUI
 struct SyncDeviceRows: View {
     let devices: [SyncDeviceEntry]
     var thisDevice: SyncDeviceKind = .mac
-    var now: Date = .now
+    /// Fixed only in a snapshot test; otherwise the relative dates move once a minute.
+    var now: Date?
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -20,7 +21,12 @@ struct SyncDeviceRows: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: SyncDeviceName.shown(device.name)).lineLimit(1).truncationMode(.middle)
-                        Text(verbatim: device.detail(thisDevice: thisDevice, now: now, locale: locale)).pestoCaption()
+                        TimelineView(.periodic(from: .now, by: 60)) { context in
+                            Text(verbatim: device.detail(
+                                thisDevice: thisDevice, now: now ?? context.date, locale: locale
+                            ))
+                            .pestoCaption()
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -30,6 +36,7 @@ struct SyncDeviceRows: View {
             }
         }
         .settingsRow("Devices in This Sync")
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.syncDeviceList)
     }
 }

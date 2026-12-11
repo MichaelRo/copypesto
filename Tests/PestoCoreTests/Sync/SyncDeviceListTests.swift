@@ -294,6 +294,55 @@ final class SyncDeviceListTests {
             try SyncDeviceAbout.open(forged, syncKey: key, vaultID: vault, epoch: 1, signer: record)
         }
     }
+
+    @Test("the list empties when this device is paused, locked or its folder is gone")
+    func whenSyncCannotLook_thenNothingIsListed() async throws {
+        let a = try await first()
+        #expect(a.controller.devices.map(\.id) == ["mac-a"])
+        a.lock.isOn = true
+        await settle(a)
+        #expect(a.controller.devices.isEmpty)
+        a.lock.isOn = false
+        await settle(a)
+        #expect(a.controller.devices.map(\.id) == ["mac-a"])
+        try FileManager.default.removeItem(at: folder)
+        await settle(a)
+        #expect(a.controller.devices.isEmpty)
+        a.controller.pause()
+        #expect(a.controller.devices.isEmpty)
+    }
+
+    @Test("an unchanged details file is not written again by a new run")
+    func whenTheAppRelaunches_thenTheDetailsFileStays() async throws {
+        let a = try await first()
+        let before = try Data(contentsOf: layout.about("mac-a"))
+        let relaunched = a.relaunched()
+        relaunched.resumeIfEnabled()
+        time.advance()
+        await relaunched.syncNow()
+        #expect(try Data(contentsOf: layout.about("mac-a")) == before)
+        #expect(relaunched.devices.map(\.id) == ["mac-a"])
+    }
+
+    @Test("a mark from before changes were dated never reads as nothing received")
+    func whenAnOldMarkHasNoDate_thenTheRowDoesNotSayNothingArrived() {
+        let now = Date(timeIntervalSince1970: 0)
+        var row = SyncDeviceEntry(
+            id: "b", name: "iPad", kind: .iPad, isThisDevice: false, firstSeen: now, hasReceived: true
+        )
+        #expect(row.detail(thisDevice: .mac, now: now) == "iPad")
+        row.isVanished = true
+        #expect(row.detail(thisDevice: .mac, now: now) == "iPad · No longer in the sync folder")
+    }
+
+    @Test("taking a device's mark from a read-ahead copy keeps what was noted meanwhile")
+    func whenAnAdmissionArrivesDuringARead_thenItSurvivesTheMark() {
+        var water = SyncHighWater()
+        let readAhead = water
+        water.noteAdmission(.init(deviceID: "mac-b", byCode: true, at: .now))
+        water.adoptMark(of: "mac-c", from: readAhead)
+        #expect(water.admitted?.map(\.deviceID) == ["mac-b"])
+    }
 }
 
 private extension SyncGroupOpening {

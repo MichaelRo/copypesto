@@ -23,6 +23,8 @@ public struct SyncDeviceEntry: Equatable, Sendable, Identifiable {
     /// When the newest change received from it was written, never later than now; nil for this device and for one that
     /// has sent nothing yet.
     public var lastChange: Date?
+    /// Something was received from it. A mark made before changes were dated has no `lastChange`.
+    public var hasReceived: Bool
     /// Its files are gone from the folder although it never used Leave Sync.
     public var isVanished: Bool
     /// Its details file opened under its verified keys on the last pass.
@@ -33,7 +35,8 @@ public struct SyncDeviceEntry: Equatable, Sendable, Identifiable {
 
     public init(
         id: String, name: String, kind: SyncDeviceKind?, isThisDevice: Bool, firstSeen: Date, lastChange: Date? = nil,
-        isVanished: Bool = false, hasDetails: Bool = true, addedBy: Admission? = nil, sharesName: Bool = false
+        hasReceived: Bool = false, isVanished: Bool = false, hasDetails: Bool = true, addedBy: Admission? = nil,
+        sharesName: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -41,6 +44,7 @@ public struct SyncDeviceEntry: Equatable, Sendable, Identifiable {
         self.isThisDevice = isThisDevice
         self.firstSeen = firstSeen
         self.lastChange = lastChange
+        self.hasReceived = hasReceived || lastChange != nil
         self.isVanished = isVanished
         self.hasDetails = hasDetails
         self.addedBy = addedBy

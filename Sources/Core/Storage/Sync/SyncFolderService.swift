@@ -41,7 +41,6 @@ public final class SyncFolderService {
     public var onPeerDevicesChange: (@MainActor ([String: String]) -> Void)?
     /// Devices in This Sync (ADR 0122), after each pass; empty when stopped or locked.
     public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
-    var writtenAbout: WrittenAbout?
     /// The apps another device's clips came from (ADR 0068), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -49,6 +48,10 @@ public final class SyncFolderService {
     var water: SyncHighWater
     private var savedWater: SyncHighWater
     private var stopped = false
+    var isStopped: Bool {
+        stopped
+    }
+
     var ownLast: (sequence: UInt64, hash: String) = (0, SyncManifest.zeroHash)
     private var ownLogRecovered = false
     private var lastReceived: Date?
@@ -194,27 +197,34 @@ public final class SyncFolderService {
             onDevicesChange?([])
             return set(.paused)
         }
-        guard await Self.rootExists(at: layout.root.path) else { return set(.folderMissing) }
-        // Only a pass that opened the group lists it: a stale one would show devices a Reset Sync removed.
-        var reached: SyncGroup?
-        defer {
-            if !stopped, !Task.isCancelled, !isLocked() {
-                if let reached {
-                    writeAboutIfNeeded(reached)
-                    publishDevices(reached)
-                } else {
-                    onDevicesChange?([])
-                }
-            }
+        guard await Self.rootExists(at: layout.root.path) else {
+            onDevicesChange?([])
+            return set(.folderMissing)
         }
+        // Only a pass that opened the group lists it: a stale one would show devices a Reset Sync removed.
+        let reached = await exchange()
+        guard !stopped, !Task.isCancelled, !isLocked() else { return }
+        if let reached {
+            await listDevices(reached)
+        } else {
+            onDevicesChange?([])
+        }
+    }
+
+    /// One exchange with the folder. Returns the group it opened, also when a later step failed.
+    private func exchange() async -> SyncGroup? {
+        var reached: SyncGroup?
         do {
             try Task.checkCancellation()
-            guard let opened = try await openGroup() else { return }
+            guard let opened = try await openGroup() else { return nil }
             try await switchEpochIfNeeded(opened)
             let current = group ?? opened
             reached = current
             try await adoptClipsOfMacsThatLeft()
-            guard try await recoverOwnLogIfNeeded(current) else { return set(.waitingForFolder) }
+            guard try await recoverOwnLogIfNeeded(current) else {
+                set(.waitingForFolder)
+                return reached
+            }
             try Task.checkCancellation()
             try await write(current)
             try Task.checkCancellation()
@@ -223,7 +233,7 @@ public final class SyncFolderService {
             try Task.checkCancellation()
             try await read(current)
         } catch is CancellationError {
-            return
+            return nil
         } catch let error as SyncError {
             set(.refused(SyncCopy.refusal(error, device: deviceKind)))
         } catch {
@@ -233,6 +243,7 @@ public final class SyncFolderService {
                 set(.refused("Sync stopped: \(error.localizedDescription)"))
             }
         }
+        return reached
     }
 
     private func openGroup() async throws -> SyncGroup? {

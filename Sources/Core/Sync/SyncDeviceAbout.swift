@@ -35,6 +35,13 @@ public struct SyncDeviceAbout: Codable, Equatable, Sendable {
         self.admitted = Array(admitted.suffix(Self.maxAdmissions))
     }
 
+    /// The same facts, whenever they were written: dates lose precision on disk.
+    func says(sameAs other: SyncDeviceAbout) -> Bool {
+        deviceID == other.deviceID && kind == other.kind && epoch == other.epoch
+            && admitted.map(\.deviceID) == other.admitted.map(\.deviceID)
+            && admitted.map(\.byCode) == other.admitted.map(\.byCode)
+    }
+
     private var hasValidAdmissions: Bool {
         admitted.count <= Self.maxAdmissions && admitted.allSatisfy { SyncDeviceID.isValid($0.deviceID) }
     }

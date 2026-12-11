@@ -5,9 +5,13 @@ import Testing
 
 @Suite("Sync controller: pairing by a scanned code (ADR 0121)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
-struct SyncPairingCodeControllerTests: PairingCodeSuite {
+final class SyncPairingCodeControllerTests: PairingCodeSuite {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-pair-code-\(UUID().uuidString)")
     let time = TimeBox()
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     // MARK: Flow A: the device in the group shows, the newcomer scans
 
@@ -241,9 +245,13 @@ struct SyncPairingCodeControllerTests: PairingCodeSuite {
         let otherCode = SyncPairingOffer.make(
             role: .join, vaultID: vaultID, deviceID: "mac-b", keys: request.keys, now: time.now
         )
+        // The provider's own group under the same id, newer, so a grant for it would open and be accepted.
+        let providerKey = SyncKey.generate()
+        let plantedVault = SyncVault.create(vaultID: vaultID, epoch: 2, syncKey: providerKey, creator: provider)
+        try plantedVault.serialized(signedBy: provider).write(to: layout.vault(epoch: 2))
         for (index, tag) in [nil, otherCode].enumerated() {
             let grant = try SyncGrant.seal(
-                key: SyncKey.generate(), vaultID: vaultID, epoch: 1, to: request, approver: provider, pairing: tag
+                key: providerKey, vaultID: vaultID, epoch: 2, to: request, approver: provider, pairing: tag
             )
             let dir = layout.grants("planted-\(index)")
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -5,9 +5,13 @@ import Testing
 
 @Suite("Sync controller: when a pairing code ends (ADR 0121)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
-struct SyncPairingCodeTimingTests: PairingCodeSuite {
+final class SyncPairingCodeTimingTests: PairingCodeSuite {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-pair-time-\(UUID().uuidString)")
     let time = TimeBox()
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     @Test("a code expires after five minutes on the device that shows it, and the scanner refuses a stale one")
     func whenFiveMinutesPass_thenTheCodeExpires() async throws {
@@ -70,8 +74,22 @@ struct SyncPairingCodeTimingTests: PairingCodeSuite {
         #expect(try await joined(b))
     }
 
+    @Test("flow B: a code scanned near its end expires on the scanner by the expiry it states")
+    func whenAScanComesLate_thenTheStatedExpiryEndsTheAllow() async throws {
+        let macs = try await groupAndNewcomer("mac-b")
+        let (a, b) = (macs[0], macs[1])
+        b.controller.showPairingCode()
+        let code = try payload(b)
+        time.advance(by: SyncPairingOffer.lifetime + SyncController.joinRequestClockSkew - 10)
+        a.controller.joinWithCode(code)
+        #expect(a.controller.flow == .allowScanned(name: "mac-b’s Mac", nameInUse: false))
+        time.advance(by: 20)
+        a.controller.allowScanned()
+        #expect(a.controller.flow == .codeExpired)
+    }
+
     @Test("flow B: the scanner's own clock bounds its Allow to the code's lifetime after the scan")
-    func whenTheScannersClockRunsSlow_thenItsAllowStillEnds() async throws {
+    func whenTheLifetimeAfterTheScanPasses_thenTheAllowEnds() async throws {
         let macs = try await groupAndNewcomer("mac-b")
         let (a, b) = (macs[0], macs[1])
         b.controller.showPairingCode()

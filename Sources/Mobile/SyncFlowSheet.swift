@@ -21,8 +21,13 @@ struct SyncFlowSheet: View {
         sync.keyMode ?? .thisDevice
     }
 
+    /// The scanner is a step of this sheet only before a scan has moved the flow on.
+    static func showsScanner(requested: Bool, flow: SyncFlow) -> Bool {
+        requested && (flow == .idle || flow == .needsKey)
+    }
+
     private var showsScanner: Bool {
-        (scansHere || scanning.wrappedValue) && (sync.flow == .idle || sync.flow == .needsKey)
+        Self.showsScanner(requested: scansHere || scanning.wrappedValue, flow: sync.flow)
     }
 
     var body: some View {
@@ -245,8 +250,8 @@ struct SyncFlowSheet: View {
     }
 }
 
-private extension SyncFlow {
-    var isRecoveryKey: Bool {
+extension SyncFlow {
+    fileprivate var isRecoveryKey: Bool {
         if case .recoveryKey = self { return true }
         return false
     }

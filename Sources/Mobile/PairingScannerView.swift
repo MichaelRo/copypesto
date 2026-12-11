@@ -50,11 +50,9 @@ struct PairingScannerView: UIViewControllerRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        static let retryAfter: TimeInterval = 2
         var onScan: @MainActor (String) -> Bool
         var failedToStart = false
-        private var refusedAt: [String: Date] = [:]
-        private var used = false
+        private var gate = PairingScanGate()
 
         init(onScan: @escaping @MainActor (String) -> Bool) {
             self.onScan = onScan
@@ -81,15 +79,13 @@ struct PairingScannerView: UIViewControllerRepresentable {
 
         private func consider(_ items: [RecognizedItem]) {
             for item in items {
-                guard !used, case let .barcode(code) = item, let text = code.payloadStringValue else { continue }
-                if let refused = refusedAt[text], Date.now.timeIntervalSince(refused) < Self.retryAfter { continue }
-                if onScan(text) {
-                    used = true
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                } else {
-                    let again = refusedAt[text] != nil
-                    refusedAt[text] = .now
-                    if !again { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+                guard case let .barcode(code) = item, let text = code.payloadStringValue, gate.admits(text) else {
+                    continue
+                }
+                switch gate.record(text, used: onScan(text)) {
+                case .used: UINotificationFeedbackGenerator().notificationOccurred(.success)
+                case .refusedFirst: UINotificationFeedbackGenerator().notificationOccurred(.error)
+                case .refusedAgain: break
                 }
             }
         }

@@ -44,10 +44,15 @@ extension PairingCodeSuite {
         return false
     }
 
+    /// Looks for up to two seconds, so a join that happens is never missed under load; a test that expects no join
+    /// also checks what is on disk or on screen, which a slow look cannot fake.
     func joined(_ mac: SyncMac) async throws -> Bool {
-        mac.controller.refresh()
-        try await Task.sleep(for: .milliseconds(200))
-        return try hasKey(mac)
+        for _ in 0..<40 {
+            mac.controller.refresh()
+            if try hasKey(mac) { return true }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return false
     }
 }
 

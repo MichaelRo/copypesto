@@ -133,4 +133,33 @@ struct MobileSyncCodeTests {
         #expect(PairingScanAvailability.denied.offersSettings)
         #expect(!PairingScanAvailability.restricted.offersSettings)
     }
+
+    @Test("the scanner hands on a refused code again only after a pause, and nothing after one was used")
+    func whenACodeIsHeldInView_thenTheGateSpacesItsRetries() {
+        var clock = Date(timeIntervalSince1970: 0)
+        var gate = PairingScanGate { clock }
+        #expect(gate.admits("x"))
+        #expect(gate.record("x", used: false) == .refusedFirst)
+        #expect(!gate.admits("x"))
+        #expect(gate.admits("y"))
+        clock = clock.addingTimeInterval(PairingScanGate.retryAfter)
+        #expect(gate.admits("x"))
+        #expect(gate.record("x", used: false) == .refusedAgain)
+        #expect(gate.record("y", used: true) == .used)
+        clock = clock.addingTimeInterval(60)
+        #expect(!gate.admits("x") && !gate.admits("z"))
+    }
+
+    @Test("the scanner shows only until a scan moves the flow on, and a one-tap decision cannot be swiped away")
+    func whenTheFlowMovesOn_thenTheScannerStepEnds() {
+        #expect(SyncFlowSheet.showsScanner(requested: true, flow: .idle))
+        #expect(SyncFlowSheet.showsScanner(requested: true, flow: .needsKey))
+        #expect(!SyncFlowSheet.showsScanner(requested: true, flow: .waitingForApproval(name: "Mac")))
+        #expect(!SyncFlowSheet.showsScanner(requested: true, flow: .allowScanned(name: "Mac", nameInUse: false)))
+        #expect(!SyncFlowSheet.showsScanner(requested: false, flow: .needsKey))
+
+        #expect(SyncFlow.allowScanned(name: "Mac", nameInUse: false).isAllowingByCode(nil))
+        #expect(!SyncFlow.showingCode(payload: "p", expiresAt: .now).isAllowingByCode(nil))
+        #expect(!SyncFlow.needsKey.isAllowingByCode(nil))
+    }
 }

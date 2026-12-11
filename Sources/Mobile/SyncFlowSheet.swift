@@ -9,6 +9,7 @@ struct SyncFlowSheet: View {
     @State private var recoveryKey = ""
     @State private var copiedRecoveryKey = false
     @State private var confirmsReset = false
+    @State private var scans = false
 
     private var device: SyncDeviceKind {
         sync.deviceKind
@@ -25,7 +26,8 @@ struct SyncFlowSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
         }
-        .interactiveDismissDisabled(sync.flow.isRecoveryKey)
+        .interactiveDismissDisabled(sync.flow.isRecoveryKey || sync.flow.isAllowingByCode(sync.pendingJoin))
+        .sheet(isPresented: $scans) { PairingScanSheet(sync: sync) }
         .confirmationDialog("Reset Sync?", isPresented: $confirmsReset, titleVisibility: .visible) {
             Button("Reset Sync", role: .destructive) { Task { await sync.reset() } }
         } message: {
@@ -38,8 +40,16 @@ struct SyncFlowSheet: View {
         case .idle, .setUp: String(localized: "Turn On Sync")
         case .joinOffer: String(localized: "Join Your Sync")
         case .iCloudKeychainOff: String(localized: "iCloud Keychain Is Off")
-        case .needsKey, .showingCode, .codeExpired, .codeScannedTwice, .waitingForApproval, .allowScanned:
-            String(localized: "This \(device.name) Needs the Key")
+        case .needsKey, .waitingForApproval: String(localized: "This \(device.name) Needs the Key")
+        case .showingCode:
+            if let pending = sync.pendingJoin, pending.byCode, !sync.showsCodeToJoin {
+                String(localized: "Allow \(SyncDeviceName.quoted(pending.request.name)) to Join?")
+            } else {
+                String(localized: "Pairing Code")
+            }
+        case let .allowScanned(name, _): String(localized: "Allow \(SyncDeviceName.quoted(name)) to Join?")
+        case .codeExpired: String(localized: "Code Expired")
+        case .codeScannedTwice: String(localized: "Two Devices Scanned This Code")
         case .pairing: String(localized: "Check These Words")
         case .enterRecoveryKey: String(localized: "Recovery Key")
         case .recoveryKey: String(localized: "Your Recovery Key")
@@ -63,7 +73,16 @@ struct SyncFlowSheet: View {
         case .needsKey:
             Section { Text(verbatim: SyncCopy.needsKeyLead(mode, device: device)) }
             Section {
-                Button("Ask Another Device\u{2026}") { sync.askAnotherDevice() }
+                Button("Scan Pairing Code\u{2026}") { scans = true }
+                Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
+            } footer: {
+                Text(
+                    "Scan the code your Mac shows in Settings \u{203A} Data \u{203A} Sync, or show a code for an "
+                        + "iPhone or iPad that\u{2019}s already in your sync."
+                )
+            }
+            Section {
+                Button("Compare Words with Another Device\u{2026}") { sync.askAnotherDevice() }
                 Button("Enter Recovery Key\u{2026}") { sync.beginRecoveryKeyEntry() }
             } footer: {
                 Text("Another device shows a request, and you check that the words on both screens match.")
@@ -126,10 +145,8 @@ struct SyncFlowSheet: View {
             }
         case let .failed(message):
             Section { Text(message) }
-        case .codeScannedTwice:
-            Section { Text(verbatim: SyncCopy.twoDevicesScannedCode(device)) }
-        case .showingCode, .codeExpired, .waitingForApproval, .allowScanned:
-            EmptyView()
+        case .showingCode, .codeExpired, .codeScannedTwice, .waitingForApproval, .allowScanned:
+            SyncCodeFlowContent(sync: sync)
         }
     }
 
@@ -181,8 +198,20 @@ struct SyncFlowSheet: View {
             }
         case .recoveryKey, .failed:
             ToolbarItem(placement: .confirmationAction) { Button("Done") { sync.cancelFlow() } }
-        case .idle, .iCloudKeychainOff, .needsKey, .pairing, .showingCode, .codeExpired, .codeScannedTwice,
-             .waitingForApproval, .allowScanned:
+        case .showingCode:
+            if let pending = sync.pendingJoin, pending.byCode, !sync.showsCodeToJoin {
+                ToolbarItem(placement: .cancellationAction) { Button("Don\u{2019}t Allow") { sync.deny(pending) } }
+                ToolbarItem(placement: .confirmationAction) { Button("Allow") { sync.approve(pending) } }
+            } else {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { sync.cancelFlow() } }
+            }
+        case .allowScanned:
+            ToolbarItem(placement: .cancellationAction) { Button("Don\u{2019}t Allow") { sync.cancelFlow() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Allow") { sync.allowScanned() } }
+        case .codeExpired, .codeScannedTwice:
+            ToolbarItem(placement: .cancellationAction) { Button("Close") { sync.cancelFlow() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Show New Code") { sync.showPairingCode() } }
+        case .idle, .iCloudKeychainOff, .needsKey, .pairing, .waitingForApproval:
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sync.cancelFlow() } }
         }
     }
@@ -191,6 +220,13 @@ struct SyncFlowSheet: View {
 private extension SyncFlow {
     var isRecoveryKey: Bool {
         if case .recoveryKey = self { return true }
+        return false
+    }
+
+    /// A one-tap decision is on screen: it is answered with a button, never swiped away by accident.
+    func isAllowingByCode(_ pending: SyncPendingJoin?) -> Bool {
+        if case .allowScanned = self { return true }
+        if case .showingCode = self { return pending?.byCode == true }
         return false
     }
 }

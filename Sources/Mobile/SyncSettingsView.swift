@@ -30,6 +30,7 @@ private struct SyncSettingsForm: View {
     @State private var confirmsReset = false
     @State private var confirmsLeave = false
     @State private var isSyncingNow = false
+    @State private var scans = false
 
     private var device: SyncDeviceKind {
         sync.deviceKind
@@ -70,6 +71,7 @@ private struct SyncSettingsForm: View {
             }
             if sync.isEnabled { enabledSections } else { offSections }
         }
+        .sheet(isPresented: $scans) { PairingScanSheet(sync: sync) }
         .sheet(isPresented: $picksFolder) {
             SyncFolderPicker(
                 initialDirectory: BookmarkedSyncFolder.suggestedPickerDirectory(),
@@ -142,6 +144,17 @@ private struct SyncSettingsForm: View {
             Toggle("Also sync clips with secrets", isOn: Binding(
                 get: { includesSecrets }, set: { on in Task { await sync.setIncludesSecrets(on) } }
             ))
+        }
+        Section {
+            Button("Scan Pairing Code\u{2026}") { scans = true }
+            Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
+        } header: {
+            Text("Add a Device")
+        } footer: {
+            Text(
+                "To add a Mac, show the code on the Mac and scan it with this \(device.name). To add an iPhone or "
+                    + "iPad, show the code here and scan it there."
+            )
         }
         Section {
             LabeledContent(

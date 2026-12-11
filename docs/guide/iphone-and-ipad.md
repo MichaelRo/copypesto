@@ -91,6 +91,12 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* under
 - **Sync.** Open *Sync* in Pesto's settings, turn it on and choose a folder, such as one in iCloud Drive. Each device
   writes encrypted files there and merges the others'. There is no server and no account. Deleting a clip deletes it on
   every device, so sync is not a backup.
+- **Adding a device with a pairing code.** If this iPhone needs the sync key, tap *Scan Pairing Code…* and point the
+  camera at the code your Mac shows (Settings → Data → Sync → *Show Pairing Code…*); the Camera app can't read it.
+  Click *Allow* on the Mac, and your clips arrive. To add a new Mac, show the code on the Mac and scan it here, then tap
+  *Allow*. To add another iPhone or iPad, tap *Show Pairing Code…* here and scan it there. A code works once, for five
+  minutes, holds no key, and steps aside while the screen is recorded until you tap *Show Code*. Without a camera, use
+  *Compare Words with Another Device…* or the recovery key.
 - **Backup.** Open *Backup* under *Data* in Settings and choose *Back Up Now…* or *Restore from Backup…*. Files saves
   the backup, encrypted with a passphrase or your recovery key. It opens on any iPhone, iPad or Mac, and settings stay
   on each device. Pesto never backs up in the background on iPhone and iPad.

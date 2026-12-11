@@ -181,6 +181,24 @@ extension SyncController {
         }
     }
 
+    /// A scan from the iPhone or iPad scanner: a code that cannot be used leaves the flow where it was and returns why,
+    /// so the scanner says so in place and keeps scanning.
+    @discardableResult
+    public func scanPairingCode(_ text: String) -> String? {
+        let before = flow
+        joinWithCode(text)
+        switch flow {
+        case let .failed(message):
+            flow = before
+            return message
+        case .codeExpired:
+            flow = before
+            return SyncCopy.scannedCodeExpired(env.deviceKind)
+        default:
+            return nil
+        }
+    }
+
     private func scanApproverCode(_ offer: SyncPairingOffer, vault: SyncVault, me: SyncIdentity) throws {
         guard vault.vaultID == offer.vaultID else {
             flow = .failed(SyncCopy.codeForAnotherSync(env.deviceKind))

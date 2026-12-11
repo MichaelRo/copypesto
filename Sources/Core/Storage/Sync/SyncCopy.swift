@@ -124,6 +124,10 @@ public enum SyncCopy {
             + "Keep Pesto open on both devices and scan again."
     }
 
+    public static func scannedCodeExpired(_: SyncDeviceKind = .mac) -> String {
+        "This code expired. Show a new one on the other device."
+    }
+
     public static func syncWasReset(_: SyncDeviceKind = .mac) -> String {
         "Sync was reset. Show a new code."
     }

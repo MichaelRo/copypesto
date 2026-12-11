@@ -185,6 +185,26 @@ final class MobileSync {
         controller?.refresh()
     }
 
+    // MARK: Pairing by code (ADR 0121)
+
+    func showPairingCode() {
+        controller?.showPairingCode()
+    }
+
+    /// The scanner hands over what it read; nil means it was used, otherwise the sentence to show while scanning on.
+    func scanPairingCode(_ text: String) -> String? {
+        guard let controller else { return SyncCopy.notAPairingCode(deviceKind) }
+        return controller.scanPairingCode(text)
+    }
+
+    func allowScanned() {
+        controller?.allowScanned()
+    }
+
+    var showsCodeToJoin: Bool {
+        controller?.showsCodeToJoin ?? false
+    }
+
     func approve(_ pending: SyncPendingJoin) {
         controller?.allow(pending)
     }

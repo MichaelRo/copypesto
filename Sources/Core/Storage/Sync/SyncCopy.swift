@@ -83,6 +83,51 @@ public enum SyncCopy {
         "No other device has announced itself in this folder yet. Open Pesto on the other device first."
     }
 
+    // MARK: Pairing by code (ADR 0121)
+
+    public static func pairingNeedsSyncOn(_ device: SyncDeviceKind = .mac) -> String {
+        "Turn sync on for \(device.thisDevice) to show or scan a pairing code."
+    }
+
+    public static func noSyncHere(_: SyncDeviceKind = .mac) -> String {
+        "There is no Pesto sync in this folder."
+    }
+
+    public static func twoDevicesScannedCode(_: SyncDeviceKind = .mac) -> String {
+        "Two devices scanned this code, so Pesto allowed neither. "
+            + "Show a new code and scan it only with a device you’re holding."
+    }
+
+    public static func codeFromNewerPesto(_ device: SyncDeviceKind = .mac) -> String {
+        "This code comes from a newer Pesto. Update Pesto on \(device.thisDevice) to use it."
+    }
+
+    public static func notAPairingCode(_: SyncDeviceKind = .mac) -> String {
+        "This isn’t a Pesto pairing code."
+    }
+
+    public static func alreadyInSync(_ device: SyncDeviceKind = .mac) -> String {
+        "This \(device.name) is already in your sync."
+    }
+
+    public static func bothNeedTheKey(_ device: SyncDeviceKind = .mac) -> String {
+        "This \(device.name) needs the key too. "
+            + "Scan the code with a device that’s already in your sync."
+    }
+
+    public static func codeForAnotherSync(_: SyncDeviceKind = .mac) -> String {
+        "This code is from a different sync."
+    }
+
+    public static func codeDeviceNotFound(_: SyncDeviceKind = .mac) -> String {
+        "Pesto can’t find the device that shows this code in the sync folder yet. "
+            + "Keep Pesto open on both devices and scan again."
+    }
+
+    public static func syncWasReset(_: SyncDeviceKind = .mac) -> String {
+        "Sync was reset. Show a new code."
+    }
+
     public static func grantDidNotOpen(_: SyncDeviceKind = .mac) -> String {
         "The key from the other device did not open. Ask again."
     }

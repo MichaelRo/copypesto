@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+
+/// The approver's side of a join: the request it finds in the folder, by words or by a code, and its answer.
+public extension SyncController {
+    internal func findJoinRequest(_ layout: SyncFolderLayout) -> SyncPendingJoin? {
+        guard let me = identity else { return nil }
+        let liveOffer = shownOffer?.role == .approve ? shownOffer : nil
+        let codeOffer = liveOffer ?? consumedOffer?.offer
+        var byWords: SyncJoinRequest?
+        var byCode: [SyncJoinRequest] = []
+        for id in layout.deviceIDs() where id != me.deviceID {
+            guard let data = SyncSmallFile.read(layout.joinRequest(id)),
+                  let request = try? SyncJoinRequest.parse(data),
+                  request.approverKeyID == me.keys.publicKeys.keyID, !ignored.contains(request.deviceID),
+                  Self.isFresh(request, now: env.now()) else { continue }
+            if request.pairingTag != nil, let codeOffer {
+                // A planted file can carry any tag. Every one is checked (an HMAC costs microseconds), so planted files
+                // that sort first cannot crowd out the real request; a bad tag is ignored, never counted against the
+                // code.
+                if SyncPairingTag.verifies(request, approver: me.keys.publicKeys, offer: codeOffer),
+                   isInsideShownWindow(request.createdAt) { byCode.append(request) }
+                continue
+            }
+            guard byWords == nil, !FileManager.default.fileExists(atPath: layout.grants(me.deviceID)
+                .appendingPathComponent("\(request.deviceID).pestogrant").path) else { continue }
+            byWords = request
+        }
+        if let pending = codedJoin(byCode, layout: layout) { return pending }
+        guard let request = byWords else { return nil }
+        let words = pairingWords[request.signature] ?? request.pairingWords(approver: me.keys.publicKeys)
+        if pairingWords.count >= 16 { pairingWords.removeAll() }
+        pairingWords[request.signature] = words
+        return SyncPendingJoin(request: request, words: words, nameInUse: nameInUse(request, layout: layout))
+    }
+
+    func allow(_ pending: SyncPendingJoin) {
+        guard let me = identity else { return }
+        let layout = SyncFolderLayout(root: env.folder)
+        if pending.byCode {
+            guard let offer = shownOffer, SyncPairingTag.verifies(
+                pending.request,
+                approver: me.keys.publicKeys,
+                offer: offer
+            ) else {
+                pendingJoin = nil
+                flow = .codeExpired
+                return
+            }
+        }
+        do {
+            guard case let .ready(group) = try openGroup() else { return }
+            let grant = try SyncGrant.seal(
+                key: group.key, vaultID: group.vault.vaultID, epoch: group.epoch, to: pending.request, approver: me.keys
+            )
+            try FileManager.default.createDirectory(at: layout.grants(me.deviceID), withIntermediateDirectories: true)
+            try grant.serialized().write(
+                to: layout.grants(me.deviceID).appendingPathComponent("\(pending.request.deviceID).pestogrant"),
+                options: .atomic
+            )
+            pendingJoin = nil
+            if pending.byCode, let offer = shownOffer {
+                consumedOffer = (offer, pending.request.deviceID)
+                shownOffer = nil
+                flow = .idle
+            }
+        } catch {
+            flow = .failed(Self.describe(error, device: env.deviceKind))
+        }
+    }
+
+    func deny(_ pending: SyncPendingJoin) {
+        ignored.insert(pending.request.deviceID)
+        pendingJoin = nil
+    }
+}

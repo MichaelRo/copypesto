@@ -28,7 +28,7 @@ public enum SyncPairingTag {
     )
     -> String {
         Data(HMAC<SHA256>.authenticationCode(
-            for: requestTranscript(request, approver: approver), using: key(offer)
+            for: requestTranscript(request, approver: approver, vaultID: offer.vaultID), using: key(offer)
         )).base64EncodedString()
     }
 
@@ -36,22 +36,25 @@ public enum SyncPairingTag {
         _ request: SyncJoinRequest, approver: SyncDevicePublicKeys, offer: SyncPairingOffer
     )
     -> Bool {
-        guard let text = request.pairingTag, let tag = Data(base64Encoded: text), tag.count == 32 else { return false }
+        guard let text = request.pairingTag, let tag = Data(base64Encoded: text), tag.count == 32,
+              Data(hexString: request.vaultID) == offer.vaultID else { return false }
         return HMAC<SHA256>.isValidAuthenticationCode(
-            tag, authenticating: requestTranscript(request, approver: approver), using: key(offer)
+            tag, authenticating: requestTranscript(request, approver: approver, vaultID: offer.vaultID),
+            using: key(offer)
         )
     }
 
     static func forGrant(_ grant: SyncGrant, joiner: SyncDevicePublicKeys, offer: SyncPairingOffer) -> String {
         Data(HMAC<SHA256>.authenticationCode(
-            for: grantTranscript(grant, joiner: joiner), using: key(offer)
+            for: grantTranscript(grant, joiner: joiner, vaultID: offer.vaultID), using: key(offer)
         )).base64EncodedString()
     }
 
     public static func verifies(_ grant: SyncGrant, joiner: SyncDevicePublicKeys, offer: SyncPairingOffer) -> Bool {
-        guard let text = grant.pairingTag, let tag = Data(base64Encoded: text), tag.count == 32 else { return false }
+        guard let text = grant.pairingTag, let tag = Data(base64Encoded: text), tag.count == 32,
+              Data(hexString: grant.vaultID) == offer.vaultID else { return false }
         return HMAC<SHA256>.isValidAuthenticationCode(
-            tag, authenticating: grantTranscript(grant, joiner: joiner), using: key(offer)
+            tag, authenticating: grantTranscript(grant, joiner: joiner, vaultID: offer.vaultID), using: key(offer)
         )
     }
 
@@ -67,21 +70,26 @@ public enum SyncPairingTag {
         )
     }
 
-    private static func requestTranscript(_ request: SyncJoinRequest, approver: SyncDevicePublicKeys) -> Data {
+    /// Every variable-length field is length-prefixed; the vault is the offer's own, which `verifies` has matched
+    /// against the artifact's, so a vault id that does not decode fails closed.
+    private static func requestTranscript(
+        _ request: SyncJoinRequest, approver: SyncDevicePublicKeys, vaultID: Data
+    )
+    -> Data {
         var out = Data("req".utf8)
-        out.append(Data(hexString: request.vaultID) ?? Data())
+        out.appendLengthPrefixed(vaultID)
         out.appendLengthPrefixed(Data(request.deviceID.utf8))
-        out.append(request.keys.signing + request.keys.agreement)
-        out.append(approver.signing + approver.agreement)
+        out.appendKeys(request.keys)
+        out.appendKeys(approver)
         return out
     }
 
-    private static func grantTranscript(_ grant: SyncGrant, joiner: SyncDevicePublicKeys) -> Data {
+    private static func grantTranscript(_ grant: SyncGrant, joiner: SyncDevicePublicKeys, vaultID: Data) -> Data {
         var out = Data("grant".utf8)
-        out.append(Data(hexString: grant.vaultID) ?? Data())
+        out.appendLengthPrefixed(vaultID)
         out.appendLengthPrefixed(Data(grant.forDeviceID.utf8))
-        out.append(joiner.signing + joiner.agreement)
-        out.append(grant.approver.signing + grant.approver.agreement)
+        out.appendKeys(joiner)
+        out.appendKeys(grant.approver)
         out.appendBigEndian(grant.epoch)
         out.append(Data(SHA256.hash(data: grant.encapsulatedKey + grant.sealedKey)))
         return out
@@ -92,5 +100,10 @@ extension Data {
     mutating func appendLengthPrefixed(_ bytes: Data) {
         appendBigEndian(UInt32(bytes.count))
         append(bytes)
+    }
+
+    fileprivate mutating func appendKeys(_ keys: SyncDevicePublicKeys) {
+        appendLengthPrefixed(keys.signing)
+        appendLengthPrefixed(keys.agreement)
     }
 }

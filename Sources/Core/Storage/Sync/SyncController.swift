@@ -108,6 +108,7 @@ public final class SyncController {
     /// The code this device scanned, and for Flow B the request it pinned.
     @ObservationIgnored var scannedOffer: SyncPairingOffer?
     @ObservationIgnored var scannedRequest: SyncJoinRequest?
+    @ObservationIgnored var scannedAt: Date?
     /// A join request is shown to the approving Mac for this long. Someone who plants requests cannot wear the person
     /// down at the prompt forever, and an old one is not an answer to anyone who is waiting.
     public static let joinRequestLifetime: TimeInterval = 24 * 3600

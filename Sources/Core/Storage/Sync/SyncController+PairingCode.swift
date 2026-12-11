@@ -38,6 +38,17 @@ extension SyncController {
         }
     }
 
+    /// The History Lock ends any code at once, shown or scanned, without waiting for the next look at the folder.
+    public func endPairingCode() {
+        let showing = shownOffer != nil || consumedOffer != nil
+        guard showing || scannedOffer != nil else { return }
+        cancelPairingCode()
+        switch flow {
+        case .showingCode, .waitingForApproval, .allowScanned: flow = .codeExpired
+        default: break
+        }
+    }
+
     /// The code on screen is for this device to join (Flow B), not to add another device (Flow A).
     public var showsCodeToJoin: Bool {
         shownOffer?.role == .join
@@ -62,6 +73,7 @@ extension SyncController {
         consumedOffer = nil
         scannedOffer = nil
         scannedRequest = nil
+        scannedAt = nil
     }
 
     /// This device's own request made for a code (tagged in Flow A, addressed to no one in Flow B). Without the code in
@@ -81,6 +93,14 @@ extension SyncController {
         offer.expiresAt.addingTimeInterval(Self.joinRequestClockSkew) < env.now()
     }
 
+    /// The code this device scanned, judged twice: by the expiry it states, and by this device's own clock since the
+    /// scan, so a clock far behind the other device's still ends the wait.
+    private func scanHasRunOut() -> Bool {
+        guard let offer = scannedOffer else { return true }
+        let sinceScan = scannedAt.map { env.now().timeIntervalSince($0) } ?? .infinity
+        return isPast(offer) || sinceScan > SyncPairingOffer.lifetime
+    }
+
     func isInsideShownWindow(_ date: Date) -> Bool {
         guard let start = shownOfferStartedAt else { return false }
         let skew = Self.joinRequestClockSkew
@@ -90,24 +110,23 @@ extension SyncController {
 
     /// Ends an expired or locked-out code, then looks for the grant a Flow B code is waiting for.
     func refreshPairingCode(_ layout: SyncFolderLayout) {
-        let showing = shownOffer != nil || consumedOffer != nil
-        if showing || scannedOffer != nil, env.isLocked() {
-            cancelPairingCode()
-            if showing { flow = .codeExpired }
+        if env.isLocked(), shownOffer != nil || consumedOffer != nil || scannedOffer != nil {
+            endPairingCode()
             return
         }
+        // A grant that arrived before the code ran out is collected even when this look comes after it.
+        if shownOffer?.role == .join { collectCodeGrant(layout) }
         if let start = shownOfferStartedAt, env.now() > start.addingTimeInterval(SyncPairingOffer.lifetime) {
             let wasShowing = shownOffer != nil
             cancelPairingCode()
             if wasShowing, case .showingCode = flow { flow = .codeExpired }
             return
         }
-        if let scanned = scannedOffer, isPast(scanned) {
+        if scannedOffer != nil, scanHasRunOut() {
             cancelPairingCode()
             flow = .codeExpired
             return
         }
-        if shownOffer?.role == .join { collectCodeGrant(layout) }
         if shownOffer == nil, scannedOffer == nil { withdrawCodeRequest() }
     }
 
@@ -239,6 +258,7 @@ extension SyncController {
         try request.signed(by: me.keys).serialized().write(to: layout.joinRequest(me.deviceID), options: .atomic)
         approverID = approver.deviceID
         scannedOffer = offer
+        scannedAt = env.now()
         flow = .waitingForApproval(name: SyncDeviceName.shown(approver.name))
     }
 
@@ -259,6 +279,7 @@ extension SyncController {
         }
         scannedOffer = offer
         scannedRequest = request
+        scannedAt = env.now()
         flow = .allowScanned(name: request.displayName, nameInUse: nameInUse(request, layout: layout))
     }
 
@@ -267,9 +288,9 @@ extension SyncController {
     /// with a tag only the holder of the code's secret could make.
     public func allowScanned() {
         guard let offer = scannedOffer, let request = scannedRequest, let me = identity else { return }
-        scannedOffer = nil
-        scannedRequest = nil
-        guard !isPast(offer) else {
+        let runOut = scanHasRunOut()
+        cancelPairingCode()
+        guard !runOut else {
             flow = .codeExpired
             return
         }

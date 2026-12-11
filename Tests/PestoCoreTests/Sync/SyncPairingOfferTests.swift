@@ -41,6 +41,21 @@ struct SyncPairingOfferTests {
         #expect(made.payload.utf8.count < 256, "small enough for a QR code a camera reads at arm's length")
     }
 
+    @Test("a device id that could leave the sync folder is refused in a code, a request and a grant")
+    func whenADeviceIDHoldsPathCharacters_thenParsingRefusesIt() throws {
+        for bad in ["../a", "a/b", ".hidden", "a\\b", "a b"] {
+            #expect(throws: (any Error).self) { try SyncPairingOffer.parse(offer(deviceID: bad).payload) }
+            let request = try SyncJoinRequest(
+                deviceID: bad, name: "x", keys: joiner.publicKeys, vaultID: vaultID,
+                approverKeyID: approver.publicKeys.keyID, createdAt: now
+            ).signed(by: joiner)
+            #expect(throws: (any Error).self) { try SyncJoinRequest.parse(request.serialized()) }
+        }
+        for good in ["mac-a", UUID().uuidString] {
+            #expect(try SyncPairingOffer.parse(offer(deviceID: good).payload).deviceID == good)
+        }
+    }
+
     @Test("two offers never share a secret")
     func whenTwoOffersAreMade_thenTheirSecretsDiffer() {
         #expect(offer().secret != offer().secret)

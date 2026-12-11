@@ -44,7 +44,7 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
   iPhone or iPad names itself and calls the others devices. A new sync sentence takes the kind too.
 - **A pairing code carries no key and lives only in memory** (`SyncPairingOffer`, ADR 0121): a fingerprint of the
   shower's keys and a one-time secret, five minutes, one use. Only a tag that verifies under the live code opens the
-  one-tap path; an untagged request stays on the words, a request addressed to no one (Flow B) is never offered to
-  the word flow, and a bad tag is ignored, never counted (a cap let planted files hide the real request). Flow A tags
+  one-tap path; an untagged request stays on the words, neither a tagged request nor one addressed to no one (Flow B) is
+  ever offered to the word flow, and a bad tag is ignored, never counted (a cap let planted files hide the real request). Flow A tags
   the request, Flow B the grant. `pairingTag` is optional and absent from untagged bytes; never give it a default.
 - **A Mac keeps the group and epoch it joined** (`SyncHighWater.vaultFloor`, ADR 0039): `open(preferring:)` ignores a vault planted beside the real one, and an older epoch or another group is refused. Leave Sync and a folder change clear the floor (they reset the high-water state); Reset Sync resets only the marks (`resetMarks`), never the floor. The pairing words are eight and stretched; change the derivation and the fixed vector in `SyncFormatTests` fails on purpose.

@@ -5,51 +5,9 @@ import Testing
 
 @Suite("Sync controller: pairing by a scanned code (ADR 0121)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
-struct SyncPairingCodeControllerTests {
+struct SyncPairingCodeControllerTests: PairingCodeSuite {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-pair-code-\(UUID().uuidString)")
     let time = TimeBox()
-    var layout: SyncFolderLayout {
-        SyncFolderLayout(root: folder)
-    }
-
-    private func groupAndNewcomer(_ names: String...) async throws -> [SyncMac] {
-        let a = try SyncMac(name: "mac-a", folder: folder, time: time)
-        await a.controller.turnOn()
-        time.advance()
-        await a.controller.syncNow()
-        var macs = [a]
-        for name in names {
-            let mac = try SyncMac(name: name, folder: folder, time: time)
-            await mac.controller.turnOn()
-            #expect(mac.controller.flow == .needsKey)
-            macs.append(mac)
-        }
-        return macs
-    }
-
-    private func payload(_ mac: SyncMac) throws -> String {
-        guard case let .showingCode(payload, _) = mac.controller.flow else {
-            throw ExpectedFlow(flow: mac.controller.flow)
-        }
-        return payload
-    }
-
-    private func hasKey(_ mac: SyncMac) throws -> Bool {
-        if case .ready = try SyncGroupManager.open(layout: layout, keyStore: mac.keyStore, preferring: nil) {
-            return true
-        }
-        return false
-    }
-
-    private func joined(_ mac: SyncMac) async throws -> Bool {
-        mac.controller.refresh()
-        try await Task.sleep(for: .milliseconds(200))
-        return try hasKey(mac)
-    }
-
-    struct ExpectedFlow: Error {
-        let flow: SyncFlow
-    }
 
     // MARK: Flow A: the device in the group shows, the newcomer scans
 
@@ -312,80 +270,29 @@ struct SyncPairingCodeControllerTests {
 
     // MARK: The code itself
 
-    @Test("a code expires after five minutes on the device that shows it, and the scanner refuses a stale one")
-    func whenFiveMinutesPass_thenTheCodeExpires() async throws {
-        let macs = try await groupAndNewcomer("iphone-b")
-        let (a, b) = (macs[0], macs[1])
+    @Test("flow A: after a one-tap Allow, a word request in the same moment is held back")
+    func whenAWordRequestFollowsAnAllowByCode_thenItIsHeldBack() async throws {
+        let macs = try await groupAndNewcomer("iphone-b", "mac-c")
+        let (a, b, c) = (macs[0], macs[1], macs[2])
         a.controller.showPairingCode()
-        let code = try payload(a)
-        time.advance(by: SyncPairingOffer.lifetime + 1)
+        try b.controller.joinWithCode(payload(a))
         a.controller.refresh()
-        #expect(a.controller.flow == .codeExpired)
-
-        time.advance(by: SyncController.joinRequestClockSkew)
-        b.controller.joinWithCode(code)
-        #expect(b.controller.flow == .codeExpired)
+        try a.controller.allow(#require(a.controller.pendingJoin))
+        c.controller.askAnotherMac()
+        a.controller.refresh()
+        #expect(a.controller.pendingJoin == nil)
     }
 
-    @Test("flow B: a scanned code expires on the scanner too, so a late Allow seals nothing")
-    func whenTheScannerWaitsPastTheCode_thenAllowSealsNothing() async throws {
-        let macs = try await groupAndNewcomer("mac-b")
-        let (a, b) = (macs[0], macs[1])
-        b.controller.showPairingCode()
-        try a.controller.joinWithCode(payload(b))
-        time.advance(by: SyncPairingOffer.lifetime + SyncController.joinRequestClockSkew + 1)
-        a.controller.allowScanned()
-        #expect(a.controller.flow == .codeExpired)
-        let grant = layout.grants("mac-a").appendingPathComponent("mac-b.pestogrant")
-        #expect(!FileManager.default.fileExists(atPath: grant.path))
-    }
-
-    @Test("flow A: a scanner still waiting when the code runs out stops waiting and takes its request back")
-    func whenTheScannerWaitsPastTheCode_thenItStopsWaiting() async throws {
+    @Test("flow A: a tagged request with no code behind it is never offered as a word request")
+    func whenATaggedRequestOutlivesItsCode_thenNoWordsAreOffered() async throws {
         let macs = try await groupAndNewcomer("iphone-b")
         let (a, b) = (macs[0], macs[1])
         a.controller.showPairingCode()
         try b.controller.joinWithCode(payload(a))
-        #expect(b.controller.flow == .waitingForApproval(name: "mac-a’s Mac"))
-        time.advance(by: SyncPairingOffer.lifetime + SyncController.joinRequestClockSkew + 1)
-        b.controller.refresh()
-        #expect(b.controller.flow == .codeExpired)
-        #expect(!FileManager.default.fileExists(atPath: layout.joinRequest("iphone-b").path))
-    }
-
-    @Test("a refused scan on a device that shows a code never leaves a code on screen with nothing behind it")
-    func whenAScanIsRefusedWhileShowingACode_thenNoGhostCodeStays() async throws {
-        let macs = try await groupAndNewcomer()
-        let a = macs[0]
-        a.controller.showPairingCode()
-        #expect(a.controller.scanPairingCode("not a code") == SyncCopy.notAPairingCode(.mac))
-        #expect(a.controller.flow == .idle)
-    }
-
-    @Test("a code that expired cannot be allowed by code, even if its request arrives late")
-    func whenTheCodeExpiredBeforeTheRequest_thenNoOneTapAllow() async throws {
-        let macs = try await groupAndNewcomer("iphone-b")
-        let (a, b) = (macs[0], macs[1])
-        a.controller.showPairingCode()
-        try b.controller.joinWithCode(payload(a))
-        time.advance(by: SyncPairingOffer.lifetime + 1)
-        a.controller.refresh()
-        #expect(a.controller.pendingJoin?.byCode != true)
-    }
-
-    @Test("the History Lock ends a code that is showing")
-    func whenTheHistoryLocks_thenTheCodeEnds() async throws {
-        let macs = try await groupAndNewcomer("iphone-b")
-        let (a, b) = (macs[0], macs[1])
-        a.controller.showPairingCode()
-        let code = try payload(a)
-        a.lock.isOn = true
-        a.controller.refresh()
-        #expect(a.controller.flow == .codeExpired)
-        a.lock.isOn = false
-        b.controller.joinWithCode(code)
-        a.controller.refresh()
-        #expect(a.controller.pendingJoin?.byCode != true)
+        let relaunched = a.relaunchedAfterKill()
+        await relaunched.turnOn()
+        relaunched.refresh()
+        #expect(relaunched.pendingJoin == nil)
     }
 
     @Test("scanning refuses the wrong things with a sentence: another sync, a device already in, a foreign code")

@@ -23,6 +23,23 @@ private final class ThreadRecordingAuthenticator: UserAuthenticating, @unchecked
     }
 }
 
+private final class LockTestSecrets: SecretStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String: Data] = [:]
+
+    func read(service: String, account: String) throws -> Data? {
+        lock.withLock { items["\(service)|\(account)"] }
+    }
+
+    func write(_ data: Data, service: String, account: String) throws {
+        lock.withLock { items["\(service)|\(account)"] = data }
+    }
+
+    func delete(service: String, account: String) {
+        lock.withLock { _ = items.removeValue(forKey: "\(service)|\(account)") }
+    }
+}
+
 extension HostedGlobals {
     @Suite("History lock in the app", .serialized)
     @MainActor
@@ -58,6 +75,41 @@ extension HostedGlobals {
             HistoryLockPolicy.lockWasSwitchedOn(at: Date().addingTimeInterval(1))
 
             #expect(state.isHistoryLockedNow())
+        }
+
+        @Test("locking the history ends a pairing code on screen at once (ADR 0121)")
+        func lock_endsAShownPairingCode() async throws {
+            AppDefaults.store.set(true, forKey: key)
+            defer { AppDefaults.store.removeObject(forKey: key) }
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-lock-code-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let container = try ModelContainerSetup.makeInMemory()
+            let secrets = LockTestSecrets()
+            var environment = SyncController.Environment(
+                container: container, storage: StorageService(modelContainer: container), folder: folder,
+                keyStore: ThisDeviceSyncKeyStore(secrets: secrets),
+                deviceKeys: KeychainDeviceKeyStore(secrets: secrets),
+                highWater: SealedHighWaterStore(url: folder.appendingPathComponent("high-water")),
+                defaults: ThrowawayDefaults.make(), deviceID: "mac-a", deviceName: "Mac"
+            )
+            environment.timing.pollInterval = .seconds(3600)
+            let controller = SyncController(environment)
+            defer { controller.suspend() }
+            await controller.turnOn()
+            controller.cancelFlow()
+            controller.showPairingCode()
+            guard case .showingCode = controller.flow else {
+                Issue.record("expected a code on screen, got \(controller.flow)")
+                return
+            }
+            let state = AppState()
+            state.syncController = controller
+
+            state.lockHistory()
+
+            #expect(controller.flow == .codeExpired)
         }
 
         @Test("with the lock off, history is not locked")

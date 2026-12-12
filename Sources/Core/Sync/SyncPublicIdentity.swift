@@ -9,6 +9,7 @@ public struct SyncPublicIdentity: Codable, Equatable, Sendable {
     public var name: String
     public var keys: SyncDevicePublicKeys
     public var signature: String = ""
+    public var pqSignature: String?
 
     public init(deviceID: String, name: String, keys: SyncDevicePublicKeys) {
         self.deviceID = deviceID
@@ -19,20 +20,39 @@ public struct SyncPublicIdentity: Codable, Equatable, Sendable {
     private func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try SyncManifest.canonical(unsigned)
     }
 
     public func serialized(signedBy device: SyncDeviceKeys) throws -> Data {
         var copy = self
-        copy.signature = try device.signing.signature(for: signingBytes()).base64EncodedString()
+        let sigs = try device.signHybrid(signingBytes(), context: "public-identity")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
         return try SyncManifest.canonical(copy)
     }
 
-    public static func parse(_ data: Data) throws -> SyncPublicIdentity {
+    public static func parse(_ data: Data, enforcePostQuantum: Bool = PostQuantumSupport.isAvailable) throws
+        -> SyncPublicIdentity
+    {
         let identity = try JSONDecoder().decode(SyncPublicIdentity.self, from: data)
         guard SyncDeviceID.isValid(identity.deviceID) else { throw SyncError.malformed("device id") }
-        guard let signature = Data(base64Encoded: identity.signature), let signer = try? identity.keys.signingKey(),
-              try signer.isValidSignature(signature, for: identity.signingBytes()) else { throw SyncError.badSignature }
+        try identity.keys.validatePostQuantumKeys()
+        guard let signature = Data(base64Encoded: identity.signature) else { throw SyncError.badSignature }
+        let pqSig: Data?
+        if let encodedPQ = identity.pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try identity.keys.verifyHybrid(
+            classical: signature,
+            pq: pqSig,
+            over: identity.signingBytes(),
+            context: "public-identity",
+            enforcePostQuantum: enforcePostQuantum
+        )
         return identity
     }
 }

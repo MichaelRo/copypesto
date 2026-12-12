@@ -16,6 +16,7 @@ public struct SyncHead: Codable, Equatable, Sendable {
     public var writtenAt: Date
     public var signerKeyID: String
     public var signature: String = ""
+    public var pqSignature: String?
 
     public init(
         deviceID: String, epoch: UInt32, lastSequence: UInt64, lastManifestHash: String,
@@ -35,6 +36,7 @@ public struct SyncHead: Codable, Equatable, Sendable {
     private func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try SyncManifest.canonical(unsigned)
     }
 
@@ -50,7 +52,9 @@ public struct SyncHead: Codable, Equatable, Sendable {
 
     public func sealed(syncKey: SyncKey, signedBy keys: SyncDeviceKeys) throws -> Data {
         var copy = self
-        copy.signature = try keys.signing.signature(for: signingBytes()).base64EncodedString()
+        let sigs = try keys.signHybrid(signingBytes(), context: "head")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
         let box = try AES.GCM.seal(
             SyncManifest.canonical(copy), using: Self.key(syncKey, deviceID: deviceID),
             authenticating: Self.associatedData(deviceID: deviceID, epoch: epoch)
@@ -84,7 +88,20 @@ public struct SyncHead: Codable, Equatable, Sendable {
         guard head.deviceID == deviceID, head.epoch == epoch, let signature = Data(base64Encoded: head.signature) else {
             throw SyncError.malformed("head fields")
         }
-        try trust.verify(signature, over: head.signingBytes(), signerID: head.signerKeyID)
+        let pqSig: Data?
+        if let encodedPQ = head.pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try trust.verify(
+            signature,
+            pqSignature: pqSig,
+            over: head.signingBytes(),
+            context: "head",
+            signerID: head.signerKeyID
+        )
         return head
     }
 }

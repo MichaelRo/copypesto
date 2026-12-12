@@ -105,7 +105,10 @@ struct SyncFormatTests {
 
     @Test("device keys survive their 64-byte form, and a key id names the signing key")
     func deviceKeys() throws {
-        let restored = try SyncDeviceKeys(rawRepresentation: device.rawRepresentation)
+        var restored = try SyncDeviceKeys(rawRepresentation: device.rawRepresentation)
+        if let pq = device.pqRawRepresentation {
+            restored = try restored.withPostQuantum(rawRepresentation: pq)
+        }
         #expect(restored.publicKeys == device.publicKeys)
         #expect(device.publicKeys.keyID != other.publicKeys.keyID)
     }
@@ -236,9 +239,11 @@ struct SyncFormatTests {
             writtenAt: now, signerKeyID: device.publicKeys.keyID
         )
         let data = try head.sealed(syncKey: key, signedBy: device)
+        let opened = try SyncHead.open(data, syncKey: key, trust: trust, deviceID: "mac-a", epoch: 1)
         var expected = head
-        expected.signature = try SyncHead.open(data, syncKey: key, trust: trust, deviceID: "mac-a", epoch: 1).signature
-        #expect(try SyncHead.open(data, syncKey: key, trust: trust, deviceID: "mac-a", epoch: 1) == expected)
+        expected.signature = opened.signature
+        expected.pqSignature = opened.pqSignature
+        #expect(opened == expected)
         #expect(throws: SyncError.wrongKey) {
             try SyncHead.open(data, syncKey: .generate(), trust: trust, deviceID: "mac-a", epoch: 1)
         }

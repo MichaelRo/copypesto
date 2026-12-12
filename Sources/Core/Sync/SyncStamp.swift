@@ -13,6 +13,7 @@ public enum SyncError: Error, Equatable, Sendable {
     case fork
     case brokenChain
     case unsupportedVersion
+    case downgradeRefused
     case deviceUnknown
     /// The folder holds an older epoch of the group than this Mac has already seen.
     case vaultWentBack

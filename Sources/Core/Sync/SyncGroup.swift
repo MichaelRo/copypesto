@@ -89,6 +89,10 @@ public enum SyncGroupManager {
         let key = SyncKey.generate()
         let (epoch, vaultID) = start
         let device = identity.keys
+        if epoch > 1 {
+            // Remove this device's own old-epoch grants so stale X25519 grants do not linger after Reset Sync.
+            try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
+        }
         let vault = vaultID.map { SyncVault.create(vaultID: $0, epoch: epoch, syncKey: key, creator: device) }
             ?? SyncVault.create(epoch: epoch, syncKey: key, creator: device)
         try FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)

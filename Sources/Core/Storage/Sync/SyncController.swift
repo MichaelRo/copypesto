@@ -243,7 +243,22 @@ public final class SyncController {
         if let identity { return identity }
         let keys: SyncDeviceKeys
         if let stored = try env.deviceKeys.deviceKeys() {
-            keys = stored
+            if PostQuantumSupport.isAvailable, !stored.hasPostQuantumSigning || !stored.hasPostQuantumAgreement,
+               #available(macOS 26.0, iOS 26.0, *),
+               let pqSigning = try? MLDSA65PrivateKeyBox(),
+               let pqAgreement = try? XWingPrivateKeyBox()
+            {
+                let upgraded = SyncDeviceKeys(
+                    signing: stored.signing,
+                    agreement: stored.agreement,
+                    pqSigning: stored.pqSigning ?? pqSigning,
+                    pqAgreement: stored.pqAgreement ?? pqAgreement
+                )
+                try env.deviceKeys.saveDeviceKeys(upgraded)
+                keys = upgraded
+            } else {
+                keys = stored
+            }
         } else {
             keys = .generate()
             try env.deviceKeys.saveDeviceKeys(keys)

@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+output="$PWD/.build/motion"
+derived="$PWD/.build/xcode-ios-app"
+simulator_version="27.2"
+runtime="com.apple.CoreSimulator.SimRuntime.iOS-${simulator_version/./-}"
+architecture="$(uname -m)"
+sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+copy="Meet at Gate B7 at noon"
+devices=()
+recording_pid=""
+test_pid=""
+mkdir -p "$output"
+
+cleanup() {
+    if [[ -n "$recording_pid" ]]; then
+        kill -INT "$recording_pid" 2>/dev/null || true
+        wait "$recording_pid" || true
+    fi
+    if [[ -n "$test_pid" ]]; then
+        kill -TERM "$test_pid" 2>/dev/null || true
+        wait "$test_pid" || true
+    fi
+    for device in "${devices[@]+${devices[@]}}"; do
+        xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
+        xcrun simctl delete "$device" || true
+    done
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+for tool in xcodegen ffmpeg ffprobe python3 rg cwebp; do
+    command -v "$tool" >/dev/null || { echo "Install $tool before capturing previews." >&2; exit 1; }
+done
+
+case "${1:-all}" in
+    all) layouts=(iphone ipad) ;;
+    iphone|ipad) layouts=("$1") ;;
+    *) echo "Usage: $0 [iphone|ipad|all]" >&2; exit 2 ;;
+esac
+
+phone="iPhone-18-Pro-Max"
+pad="iPad-Pro-13-inch-M5-12GB"
+runtimes=$(xcrun simctl list runtimes available)
+if ! grep -Fq "$runtime" <<<"$runtimes"; then
+    echo "Install the iOS $simulator_version Simulator runtime in Xcode Settings > Components." >&2
+    exit 1
+fi
+types=$(xcrun simctl list devicetypes)
+for layout in "${layouts[@]}"; do
+    type=$phone
+    if [[ "$layout" == ipad ]]; then type=$pad; fi
+    if ! grep -Fq "com.apple.CoreSimulator.SimDeviceType.$type)" <<<"$types"; then
+        echo "Xcode is missing the $type simulator device type." >&2
+        exit 1
+    fi
+done
+
+take="$(mktemp -d "$output/app-store-take.XXXXXXXX")"
+echo "Keeping this recording and its logs in $take"
+
+git rev-parse HEAD > "$take/SOURCE"
+make generate
+xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Debug \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived" ARCHS="$architecture" \
+    -only-testing:PestoMobileUITests/AppStorePreviewTests build-for-testing \
+    > "$take/build.log" 2>&1 || { tail -80 "$take/build.log"; exit 1; }
+test_run="$derived/Build/Products/PestoMobile_iphonesimulator$sdk_version-$architecture.xctestrun"
+[[ -f "$test_run" ]] || { echo "No test runner found at $test_run" >&2; exit 1; }
+
+wait_for_test_marker() {
+    local marker="$1" log="$2" deadline=$((SECONDS + 300))
+    while [[ ! -e "$log" ]] || ! rg -q "$marker" "$log"; do
+        (( SECONDS < deadline )) && kill -0 "$test_pid" 2>/dev/null || { tail -100 "$log"; return 1; }
+        sleep 0.1
+    done
+}
+
+capture() {
+    local layout="$1" type test device prefix
+    prefix="$take/$layout"
+    if [[ "$layout" == iphone ]]; then
+        type=$phone
+        test="test_whenPreviewRuns_thenPasteAndPictureSearchWork"
+    else
+        type=$pad
+        test="test_whenPreviewRunsOnIPad_thenTripAndPictureSearchWork"
+    fi
+
+    device=$(xcrun simctl create "Pesto App Store Preview $layout" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime")
+    devices+=("$device")
+    xcrun simctl boot "$device"
+    xcrun simctl bootstatus "$device" -b
+    xcrun simctl ui "$device" appearance light
+    xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 \
+        --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+
+    if [[ "$layout" == iphone ]]; then
+        # UIKit's system Paste control reads this disposable simulator's clipboard. The app's test seam separately
+        # signals the presence of the same fictional copy, without touching a host clipboard or live app store.
+        printf '%s' "$copy" | xcrun simctl pbcopy "$device"
+    fi
+
+    echo "Capturing $layout on $device"
+    TEST_RUNNER_PESTO_STORE_PREVIEW=1 TEST_RUNNER_PESTO_STORE_PREVIEW_COPY="$copy" xcodebuild \
+        -xctestrun "$test_run" -destination "platform=iOS Simulator,id=$device" \
+        -resultBundlePath "$prefix.xcresult" -parallel-testing-enabled NO -only-testing:"PestoMobileUITests/AppStorePreviewTests/$test" \
+        test-without-building > "$prefix.test.log" 2>&1 &
+    test_pid=$!
+    wait_for_test_marker '^PESTO_FOOTAGE_START$' "$prefix.test.log"
+
+    xcrun simctl io "$device" recordVideo --codec=h264 --mask=ignored --force "$prefix.raw.mov" \
+        > "$prefix.record.log" 2>&1 &
+    recording_pid=$!
+    wait_for_test_marker '^PESTO_FOOTAGE_END$' "$prefix.test.log"
+    kill -INT "$recording_pid"
+    wait "$recording_pid" || true
+    recording_pid=""
+    if ! wait "$test_pid"; then
+        tail -100 "$prefix.test.log"
+        return 1
+    fi
+    test_pid=""
+    rg -q 'Recording started' "$prefix.record.log" || { cat "$prefix.record.log"; return 1; }
+
+    python3 scripts/preview_edit.py "$prefix.raw.mov" "$output/app-store-$layout.mp4" "$layout"
+    xcrun simctl shutdown "$device"
+    python3 scripts/preview_edit.py "$prefix.raw.mov" "$output/app-store-$layout.mp4" "$layout" --web
+}
+
+for layout in "${layouts[@]}"; do
+    capture "$layout"
+done

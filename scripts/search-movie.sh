@@ -11,6 +11,7 @@ fi
 make generate
 mkdir -p .build/motion
 take=$(mktemp -d "$PWD/.build/motion/search.XXXXXXXX")
+xcrun swiftc -parse-as-library scripts/record-search.swift -o .build/motion/record-search
 echo "Recording in $take"
 export TEST_RUNNER_PESTO_SEARCH_MOVIE=1
 xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug -destination 'platform=macOS' \
@@ -27,23 +28,26 @@ until grep -q 'Recording region ' "$take/build.log"; do
 done
 region=$(sed -nE 's/.*Recording region ([0-9,]+).*/\1/p' "$take/build.log" | head -1)
 [[ "$region" =~ ^[0-9]+,[0-9]+,652,366$ ]] || exit 1
-screencapture -x -v -V10 -R"$region" "$take/raw.mov" &
-recorder=$!
-wait "$recorder"
+.build/motion/record-search "$region" "$take/raw.mov"
 trap - EXIT
 wait "$runner" || { tail -30 "$take/build.log"; exit 1; }
 cd "$take"
-ffmpeg -v error -i raw.mov -vf 'crop=1280:720:0:12,fps=30' -frames:v 270 -an -map_metadata -1 \
+ffmpeg -v error -i raw.mov -vf 'crop=1280:720:0:12,fps=60' -frames:v 540 -an -map_metadata -1 \
     -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p -movflags +faststart search.mp4
 ffmpeg -v error -ss 6 -i raw.mov -vf "crop=1280:720:0:12" -frames:v 1 poster.png
 cwebp -quiet -q 95 -m 6 -sharp_yuv poster.png -o search.webp
-ffprobe -v error -show_entries stream=width,height,nb_frames,codec_name -of json search.mp4 > streams.json
+ffprobe -v error -show_entries stream=width,height,nb_frames,codec_name,avg_frame_rate -of json search.mp4 > streams.json
 python3 - <<'PY'
 import json
 import pathlib
 import subprocess
+timestamps = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
+    "-show_entries", "frame=best_effort_timestamp_time", "-of", "csv=p=0", "raw.mov"], text=True)
+times = [float(line.split(",")[0]) for line in timestamps.splitlines() if line and line[0].isdigit()]
+if not any(0 < last - first <= 0.24 for first, last in zip(times, times[14:])):
+    raise SystemExit("No 60 Hz burst in the original. Check display refresh and retake.")
 streams = json.loads(pathlib.Path("streams.json").read_text())["streams"]
-if len(streams) != 1 or streams[0] != dict(codec_name="h264", width=1280, height=720, nb_frames="270"):
+if len(streams) != 1 or streams[0] != dict(codec_name="h264", width=1280, height=720, nb_frames="540", avg_frame_rate="60/1"):
     raise SystemExit("Expected nine seconds of silent Retina footage.")
 def frame(at):
     return subprocess.check_output(["ffmpeg", "-v", "error", "-ss", at, "-i", "search.mp4",

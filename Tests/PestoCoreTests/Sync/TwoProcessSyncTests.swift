@@ -122,6 +122,20 @@ private func pollUntil(
 
 @Suite("Two-process sync via SyncPeerTool and FSEvents", .serialized, .timeLimit(.minutes(2)))
 struct TwoProcessSyncTests {
+    @Test("SyncPeerTool rejects a normal launch before it can open any storage")
+    func whenSessionIsMissing_thenPeerRejectsLaunch() throws {
+        let peer = Process()
+        peer.executableURL = try syncPeerToolURL()
+        peer.environment = [:]
+        peer.arguments = ["-UITestMode"]
+        let exited = DispatchSemaphore(value: 0)
+        peer.terminationHandler = { _ in exited.signal() }
+        try peer.run()
+        defer { if peer.isRunning { peer.terminate() } }
+        try #require(exited.wait(timeout: .now() + 10) == .success)
+        #expect(peer.terminationStatus == 77)
+    }
+
     @Test("8-word pairing, H1 clip lifecycle + tombstone vs backup + repairs + corrupt refusal, and H5 copiedAt order")
     func whenTwoProcessesSync_thenPairingH1LifecycleAndH5OrderHold() async throws {
         let exe = try syncPeerToolURL()

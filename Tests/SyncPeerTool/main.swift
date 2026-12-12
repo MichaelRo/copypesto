@@ -365,6 +365,13 @@ final class PeerHost {
     }
 }
 
+guard LaunchMode.current == .hostedTests,
+      let session = ProcessInfo.processInfo.environment["XCTestSessionIdentifier"], !session.isEmpty else
+{
+    fputs("SyncPeerTool requires an isolated XCTest session.\n", stderr)
+    exit(77)
+}
+
 let args = CommandLine.arguments
 guard let storePath = parseArg("--store-dir", in: args),
       let syncPath = parseArg("--sync-dir", in: args),

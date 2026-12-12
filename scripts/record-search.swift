@@ -34,7 +34,14 @@ enum RecordSearch {
               let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else { exit(1) }
         let rect = CGRect(x: region[0], y: region[1], width: region[2], height: region[3])
         guard display.frame.contains(rect) else { exit(1) }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let filter: SCContentFilter
+        if let bundleID = ProcessInfo.processInfo.environment["PESTO_RECORDING_BUNDLE_ID"] {
+            let apps = content.applications.filter { $0.bundleIdentifier == bundleID }
+            guard !apps.isEmpty else { exit(1) }
+            filter = SCContentFilter(display: display, including: apps, exceptingWindows: [])
+        } else {
+            filter = SCContentFilter(display: display, excludingWindows: [])
+        }
         let config = SCStreamConfiguration()
         guard filter.pointPixelScale == 2 else { exit(1) }
         config.sourceRect = rect

@@ -124,3 +124,15 @@ Run `scripts/search-movie.sh` on an unlocked Retina Mac with Xcode, XcodeGen, FF
 Each take has its own `.build/motion/search.*` directory with the original recording, test log, app revision, poster and silent nine-second loop. The source is variable rate during still holds. The script requires a 2× capture, a 60 Hz burst and a 540-frame 60 fps export. It checks the frame count, a changed result and the return to the opening shot. Watch the complete MP4 for unexpected content, check the search and gate at phone width, and compare the poster with the result before copying anything.
 
 Copy the reviewed `search.webp` to `docs/video/` here and both `search.webp` and `search.mp4` to `src/assets/demos/` in the website repo. Run the site verification after syncing the guide. The README poster and guide link point to the player in the Find chapter. Keep the full-width still in the guide for readers who want to zoom in.
+
+## Mac workflow recordings
+
+With the search recording prerequisites, run one take at a time on a 1512 × 982 point Retina display with the menu bar visible. Each command launches the isolated app, records only Pesto over the marketing backdrop, then writes a silent 1280 × 720 MP4 at 60 fps and a WebP poster beside the original under `.build/motion/`.
+
+| Command | What to check |
+| --- | --- |
+| `scripts/feature-movie.sh stacks` | Three ingredients selected in order, then Pasting 2/3, Pasting 3/3 and All pasted. The test sends the successive paste events through the stack test command. |
+| `scripts/feature-movie.sh fill-in` | Order reply opens, Maya and 6 appear, Thursday stays selected and Paste submits. The test checks the full reply in its private paste log. |
+| `scripts/feature-movie.sh sync` | A second local process joins the temporary encrypted folder. The Gate B7 message arrives beside the flight and pastes verbatim. This exercises Pesto sync locally. It does not measure iCloud latency. |
+
+The recorder needs a 3024 × 1898 pixel backdrop for these crops. The editor keeps the original if geometry, frame rate, duration or a sampled transition fails. To recut an existing recording run `scripts/edit-feature-movie.sh sync <take-directory>`, substituting `stacks` or `fill-in` as needed. Inspect the whole edit, including the cut to the stack indicator or form. Timing and crops can shift with Xcode, display settings and app changes. Only copy approved pairs into the website’s `src/assets/demos/`. Match chapter times in `public/video/` and durations in `ClipMovie.astro` to the new edit.

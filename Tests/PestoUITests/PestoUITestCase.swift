@@ -9,6 +9,10 @@ import XCTest
 /// user's real clipboard, store or preferences.
 @MainActor
 class PestoUITestCase: XCTestCase {
+    var movieAppearance: String {
+        ProcessInfo.processInfo.environment["PESTO_MOVIE_APPEARANCE"] == "dark" ? "dark" : "light"
+    }
+
     var app = XCUIApplication()
     private(set) var session = ""
     private(set) var workDirectory = URL(fileURLWithPath: NSTemporaryDirectory())

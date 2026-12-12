@@ -18,7 +18,7 @@ case "$1" in
         ;;
     fill-in)
         name=snippet-fill-in
-        filter='[0:v]fps=60,split[a][b];[a]trim=start=1.05:end=2.65,setpts=PTS-STARTPTS,crop=1280:720:0:1176[first];[b]trim=start=2.65:end=7.25,setpts=PTS-STARTPTS,crop=1280:720:1212:578[second]'
+        filter='[0:v]fps=60,tpad=stop_mode=clone:stop_duration=1,split[a][b];[a]trim=start=1.05:end=2.65,setpts=PTS-STARTPTS,crop=1280:720:0:1176[first];[b]trim=start=2.65:end=7.25,setpts=PTS-STARTPTS,crop=1280:720:1212:578[second]'
         poster_time=5.6
         poster_crop='crop=1280:720:1212:578'
         ;;

@@ -34,15 +34,33 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for tool in xcodegen ffmpeg ffprobe python3 rg cwebp; do
-    command -v "$tool" >/dev/null || { echo "Install $tool before capturing previews." >&2; exit 1; }
-done
+usage() {
+    echo "Usage: $0 [iphone|ipad|all] [--web [light|dark|both]]" >&2
+    exit 2
+}
 
 case "${1:-all}" in
     all) layouts=(iphone ipad) ;;
     iphone|ipad) layouts=("$1") ;;
-    *) echo "Usage: $0 [iphone|ipad|all]" >&2; exit 2 ;;
+    *) usage ;;
 esac
+mode=store
+appearances=(light)
+if [[ $# -gt 1 ]]; then
+    [[ "$2" == --web && $# -le 3 ]] || usage
+    mode=web
+    case "${3:-both}" in
+        both) appearances=(light dark) ;;
+        light|dark) appearances=("$3") ;;
+        *) usage ;;
+    esac
+fi
+
+tools=(xcodegen ffmpeg ffprobe python3 rg)
+if [[ "$mode" == web ]]; then tools+=(cwebp); fi
+for tool in "${tools[@]}"; do
+    command -v "$tool" >/dev/null || { echo "Install $tool before capturing previews." >&2; exit 1; }
+done
 
 phone="iPhone-18-Pro-Max"
 pad="iPad-Pro-13-inch-M5-12GB"
@@ -61,7 +79,9 @@ for layout in "${layouts[@]}"; do
     fi
 done
 
-take="$(mktemp -d "$output/app-store-take.XXXXXXXX")"
+take_name=app-store-take
+if [[ "$mode" == web ]]; then take_name=web-take; fi
+take="$(mktemp -d "$output/$take_name.XXXXXXXX")"
 echo "Keeping this recording and its logs in $take"
 
 git rev-parse HEAD > "$take/SOURCE"
@@ -82,8 +102,12 @@ wait_for_test_marker() {
 }
 
 capture() {
-    local layout="$1" type test device prefix
+    local layout="$1" appearance="$2" type test device prefix web=0
     prefix="$take/$layout"
+    if [[ "$mode" == web ]]; then
+        web=1
+        prefix="$prefix-$appearance"
+    fi
     if [[ "$layout" == iphone ]]; then
         type=$phone
         test="test_whenPreviewRuns_thenPasteAndPictureSearchWork"
@@ -92,11 +116,11 @@ capture() {
         test="test_whenPreviewRunsOnIPad_thenTripAndPictureSearchWork"
     fi
 
-    device=$(xcrun simctl create "Pesto App Store Preview $layout" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime")
+    device=$(xcrun simctl create "Pesto Preview $layout $appearance" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime")
     devices+=("$device")
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b
-    xcrun simctl ui "$device" appearance light
+    xcrun simctl ui "$device" appearance "$appearance"
     xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 \
         --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 
@@ -106,8 +130,9 @@ capture() {
         printf '%s' "$copy" | xcrun simctl pbcopy "$device"
     fi
 
-    echo "Capturing $layout on $device"
-    TEST_RUNNER_PESTO_STORE_PREVIEW=1 TEST_RUNNER_PESTO_STORE_PREVIEW_COPY="$copy" xcodebuild \
+    echo "Capturing $layout in $appearance on $device"
+    TEST_RUNNER_PESTO_STORE_PREVIEW=1 TEST_RUNNER_PESTO_STORE_PREVIEW_COPY="$copy" \
+        TEST_RUNNER_PESTO_PREVIEW_APPEARANCE="$appearance" TEST_RUNNER_PESTO_WEB_PREVIEW="$web" xcodebuild \
         -xctestrun "$test_run" -destination "platform=iOS Simulator,id=$device" \
         -resultBundlePath "$prefix.xcresult" -parallel-testing-enabled NO -only-testing:"PestoMobileUITests/AppStorePreviewTests/$test" \
         test-without-building > "$prefix.test.log" 2>&1 &
@@ -128,11 +153,21 @@ capture() {
     test_pid=""
     rg -q 'Recording started' "$prefix.record.log" || { cat "$prefix.record.log"; return 1; }
 
-    python3 scripts/preview_edit.py "$prefix.raw.mov" "$output/app-store-$layout.mp4" "$layout"
     xcrun simctl shutdown "$device"
-    python3 scripts/preview_edit.py "$prefix.raw.mov" "$output/app-store-$layout.mp4" "$layout" --web
 }
 
 for layout in "${layouts[@]}"; do
-    capture "$layout"
+    for appearance in "${appearances[@]}"; do
+        capture "$layout" "$appearance"
+    done
+done
+
+for layout in "${layouts[@]}"; do
+    for appearance in "${appearances[@]}"; do
+        if [[ "$mode" == web ]]; then
+            python3 scripts/preview_edit.py "$take/$layout-$appearance.raw.mov" "$output/web-$layout-$appearance.mp4" "$layout" --web
+        else
+            python3 scripts/preview_edit.py "$take/$layout.raw.mov" "$output/app-store-$layout.mp4" "$layout"
+        fi
+    done
 done

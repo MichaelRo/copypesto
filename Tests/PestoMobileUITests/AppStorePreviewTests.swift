@@ -4,6 +4,10 @@ import XCTest
 
 @MainActor
 final class AppStorePreviewTests: MobileUITestCase {
+    private var isWebPreview: Bool {
+        ProcessInfo.processInfo.environment["PESTO_WEB_PREVIEW"] == "1"
+    }
+
     func test_whenPreviewRuns_thenPasteAndPictureSearchWork() throws {
         try requirePreview(on: .phone)
         let copy = try XCTUnwrap(ProcessInfo.processInfo.environment["PESTO_STORE_PREVIEW_COPY"])
@@ -18,11 +22,11 @@ final class AppStorePreviewTests: MobileUITestCase {
         paste.tap()
         XCTAssertTrue(added.exists || added.waitForExistence(timeout: timeout))
         XCTAssertFalse(banner.exists)
-        sleep(3)
+        pause(store: 3, web: 0.45)
 
         searchForGate(in: app, matchCount: 3)
         XCTAssertTrue(added.exists, "the newly saved note is a search result")
-        sleep(2)
+        pause(store: 2, web: 0.55)
         let pictures = element(MobileAccessibilityID.chipRow, in: app).buttons["Pictures"].firstMatch
         XCTAssertTrue(pictures.exists)
         pictures.tap()
@@ -41,10 +45,15 @@ final class AppStorePreviewTests: MobileUITestCase {
         trip.tap()
         let packing = card(containing: "Packing list", in: app)
         XCTAssertTrue(packing.exists || packing.waitForExistence(timeout: timeout))
-        sleep(2)
+        pause(store: 2, web: 0.45)
         searchForGate(in: app, matchCount: 2)
-        sleep(2)
-        openDetail(of: card(containing: "Image", in: app), in: app)
+        pause(store: 2, web: 0.55)
+        let image = card(containing: "Image", in: app)
+        if isWebPreview {
+            openWebDetail(of: image, in: app)
+        } else {
+            openDetail(of: image, in: app)
+        }
         finishFootage()
     }
 
@@ -55,7 +64,8 @@ final class AppStorePreviewTests: MobileUITestCase {
 
     private func launchPreview(copy: String? = nil) -> XCUIApplication {
         var environment = [
-            "PESTO_UITEST_DEFAULT_appearanceMode": "light",
+            "PESTO_UITEST_DEFAULT_appearanceMode": ProcessInfo.processInfo
+                .environment["PESTO_PREVIEW_APPEARANCE"] ?? "light",
             "PESTO_UITEST_MARKETING_OPENING": "appStore",
             "PESTO_UITEST_READ_PICTURES": "1"
         ]
@@ -75,9 +85,13 @@ final class AppStorePreviewTests: MobileUITestCase {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.exists || field.waitForExistence(timeout: timeout), app.debugDescription)
         field.tap()
-        for character in "Gate" {
-            field.typeText(String(character))
-            Thread.sleep(forTimeInterval: 0.25)
+        if isWebPreview {
+            field.typeText("Gate")
+        } else {
+            for character in "Gate" {
+                field.typeText(String(character))
+                Thread.sleep(forTimeInterval: 0.25)
+            }
         }
         let note = card(containing: "Gate B7", in: app)
         let image = card(containing: "Image", in: app)
@@ -89,6 +103,25 @@ final class AppStorePreviewTests: MobileUITestCase {
         app.submitSearch(in: field)
     }
 
+    private func openWebDetail(of target: XCUIElement, in app: XCUIApplication) {
+        withoutIdleAnimationWait(in: app) {
+            target.press(forDuration: 0.7)
+            let edit = app.buttons["Edit Details"]
+            XCTAssertTrue(edit.exists || edit.waitForExistence(timeout: timeout))
+            edit.tap()
+        }
+        let detail = element(MobileAccessibilityID.clipDetail, in: app)
+        XCTAssertTrue(detail.exists || detail.waitForExistence(timeout: timeout))
+    }
+
+    private func pause(store: UInt32, web: TimeInterval) {
+        if isWebPreview {
+            Thread.sleep(forTimeInterval: web)
+        } else {
+            sleep(store)
+        }
+    }
+
     private func startFootage() {
         sleep(2)
         markFootage("START")
@@ -96,9 +129,9 @@ final class AppStorePreviewTests: MobileUITestCase {
     }
 
     private func finishFootage() {
-        sleep(4)
+        pause(store: 4, web: 2.0)
         markFootage("END")
-        sleep(6)
+        pause(store: 6, web: 0.3)
     }
 
     private func markFootage(_ name: String) {

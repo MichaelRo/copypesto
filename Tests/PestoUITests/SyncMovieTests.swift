@@ -17,7 +17,7 @@ final class SyncMovieTests: PestoUITestCase {
     private func setUpLibrary() -> String {
         launch(
             seed: "empty",
-            defaults: ["hasOnboarded": "true", "appearanceMode": "light", "cardSize": "large"],
+            defaults: ["hasOnboarded": "true", "appearanceMode": movieAppearance, "cardSize": "large"],
             backdrop: "plain",
             motion: true
         )

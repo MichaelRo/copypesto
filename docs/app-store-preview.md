@@ -1,6 +1,6 @@
 # Record the iPhone and iPad app previews
 
-Run `scripts/app-store-preview.sh` on a Mac with Xcode, the iOS 27.2 Simulator runtime, XcodeGen, FFmpeg with AudioToolbox support, cwebp, ripgrep, and Python 3. Pass `iphone` or `ipad` to regenerate one preview. The script builds the Debug app and its UI tests, creates a disposable simulator for each layout, and deletes the created simulators when it exits. It does not need the Simulator window open.
+Run `scripts/app-store-preview.sh` on a Mac with Xcode, the iOS 27.2 Simulator runtime, XcodeGen, FFmpeg with AudioToolbox support, ripgrep, and Python 3. Pass `iphone` or `ipad` to regenerate one preview. The script builds the Debug app and its UI tests, creates a disposable simulator for each layout, and deletes the created simulators when it exits. It does not need the Simulator window open.
 
 - **iPhone** shows the clipboard offer, taps the system Paste button, confirms the new note appears, and searches for “Gate” to find it again alongside the gate number and the matching boarding pass. The Pictures filter isolates the pass.
 - **iPad** opens Trip in the landscape library sidebar, then searches for “Gate” to show the text and the picture together and opens the boarding pass in the inspector.
@@ -15,6 +15,8 @@ Before uploading, play both exports from beginning to end and confirm that each 
 
 ## Web editions
 
-The same run also produces silent `.web.mp4` and `.web.webp` siblings. The Simulator writes variable-rate frames as the display changes. The editor checks for a burst at 60 Hz in the original and creates a 60 fps web cut directly from that recording. Still images hold until the next change. A failed web check leaves the 30 fps App Store export intact. To repeat the web step, use the same editing command as above and append `--web` after generating the Store MP4 and PNG.
+Run `scripts/app-store-preview.sh all --web` with `cwebp` installed to record both layouts in Light and Dark. Use `iphone` or `ipad` for one layout, and add `light` or `dark` after `--web` for one appearance. Each take sets the simulator and Pesto to the requested appearance. It keeps the same actions and gives the search and the inspector a quicker pace.
 
-Review both sizes before copying the web editions to the website's `src/assets/demos/` as `iphone.mp4`, `iphone.webp`, `ipad.mp4` and `ipad.webp`. Keep the App Store files separate. [Apple’s preview specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/) limit them to 30 fps.
+The silent H.264 editions in `.build/motion/web-<layout>-<appearance>.mp4` preserve the simulator’s full display at 880 × 1912 for iPhone and 1440 × 1080 for iPad. The editor shortens still holds and preserves the original speed of each action. It checks the source timestamps and decodes the 60 fps output to confirm that the images change at that cadence during motion. Each companion WebP poster uses the opening frame of its own take.
+
+To edit a web take again, run `python3 scripts/preview_edit.py <take>/iphone-dark.raw.mov <output>.mp4 iphone --web`. Review the opening, actions and ending in each appearance before copying the web editions to the website. [Apple’s preview specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/) limit the Store files to 30 fps.

@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: MIT
 import argparse
 import json
+import math
 import pathlib
 import subprocess
 
 
-def changes(raw):
+WEB_RATE = 60
+
+
+def changes(raw, rate=4, threshold=2):
     # A simulator may emit no frames during a hold. Sample by time before measuring changes.
     pixels = subprocess.check_output([
-        "ffmpeg", "-v", "error", "-i", raw, "-t", "40", "-vf", "fps=4,scale=96:96",
+        "ffmpeg", "-v", "error", "-i", raw, "-t", "40", "-vf", f"fps={rate},scale=96:96",
         "-pix_fmt", "gray", "-f", "rawvideo", "-"
     ])
     size = 96 * 96
     frames = [pixels[i:i + size] for i in range(0, len(pixels), size)]
-    return [index / 4 for index, (a, b) in enumerate(zip(frames, frames[1:]))
-            if sum(abs(x - y) for x, y in zip(a, b)) > size * 2]
+    return [index / rate for index, (a, b) in enumerate(zip(frames, frames[1:]))
+            if sum(abs(x - y) for x, y in zip(a, b)) > size * threshold]
 
 
 def timing(transitions):
@@ -27,12 +31,38 @@ def timing(transitions):
     return start, duration
 
 
-def has_motion_samples(times):
-    # Simulator timestamps are sparse during still holds. Check for 15 samples spanning 14 refresh intervals.
-    return any(0 < end - start <= 0.24 for start, end in zip(times, times[14:]))
+def has_motion_samples(times, samples=15, span=0.24):
+    # Simulator timestamps are sparse during still holds.
+    return any(0 < end - start <= span for start, end in zip(times, times[samples - 1:]))
 
 
-def web_cut(raw, output, video_filter, duration, poster):
+def web_timing(transitions, source_duration, layout):
+    if not transitions or transitions[-1][1] - transitions[0][0] < 2.5:
+        raise ValueError("Missing interaction or incomplete web recording")
+    segments = []
+    for index, (start, end) in enumerate(transitions):
+        start = max(0, start - (1 if index == 0 else 0.5))
+        end = min(source_duration, end + 0.75)
+        if segments and start <= segments[-1][1]:
+            segments[-1] = (segments[-1][0], end)
+        else:
+            segments.append((start, end))
+    duration = 7.5 if layout == "iphone" else 9
+    tail = duration - sum(end - start for start, end in segments)
+    if tail < 0:
+        raise ValueError("Web actions do not fit at their original speed. Retake on a less busy simulator.")
+    return segments, tail
+
+
+def web_dimensions(source_width, source_height, layout):
+    divisor = math.gcd(source_width, source_height)
+    unit_width, unit_height = source_width // divisor, source_height // divisor
+    preferred_width = 900 if layout == "iphone" else 1440
+    scale = max(1, min(divisor // 2, preferred_width // (unit_width * 2))) * 2
+    return unit_width * scale, unit_height * scale
+
+
+def web_cut(raw, output, layout, source_duration, orientation, width, height):
     timestamps = subprocess.check_output([
         "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
         "frame=best_effort_timestamp_time", "-of", "csv=p=0", raw
@@ -40,21 +70,43 @@ def web_cut(raw, output, video_filter, duration, poster):
     times = [float(line.split(",")[0]) for line in timestamps.splitlines() if line and line[0].isdigit()]
     if not has_motion_samples(times):
         raise SystemExit("The source lacks a 60 Hz burst. Keep the Store preview and retake for the web.")
-    path = pathlib.Path(output).with_suffix(".web.mp4")
+    transitions = [(time, time + 1 / WEB_RATE) for time in changes(raw, rate=WEB_RATE, threshold=0.3)]
+    segments, tail = web_timing(transitions, source_duration, layout)
+    frames = round((sum(end - start for start, end in segments) + tail) * WEB_RATE)
+    inputs = "".join(f"[frame{index}]" for index in range(len(segments)))
+    trims = []
+    for index, (start, end) in enumerate(segments):
+        trims.append(f"[frame{index}]trim=start_frame={round(start * WEB_RATE)}:"
+                     f"end_frame={round(end * WEB_RATE)},setpts=PTS-STARTPTS[cut{index}]")
+    cuts = "".join(f"[cut{index}]" for index in range(len(segments)))
+    filter_graph = ";".join([
+        f"[0:v]fps={WEB_RATE},split={len(segments)}{inputs}",
+        *trims,
+        f"{cuts}concat=n={len(segments)}:v=1:a=0,fps={WEB_RATE},{orientation}"
+        f"scale={width}:{height}:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration={tail + 0.1}[video]",
+    ])
+    path = pathlib.Path(output)
     partial = raw + ".web.partial.mp4"
+    poster = raw + ".web.poster.png"
     subprocess.run([
-        "ffmpeg", "-v", "error", "-y", "-i", raw, "-vf", video_filter,
-        "-an", "-map_metadata", "-1", "-t", str(duration), "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "ffmpeg", "-v", "error", "-y", "-i", raw, "-filter_complex", filter_graph,
+        "-map", "[video]", "-an", "-map_metadata", "-1", "-frames:v", str(frames), "-c:v", "libx264", "-pix_fmt", "yuv420p",
         "-preset", "slow", "-crf", "17", "-movflags", "+faststart", partial
     ], check=True)
     streams = json.loads(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", partial
     ]))["streams"]
-    if len(streams) != 1 or streams[0]["avg_frame_rate"] != "60/1" or int(streams[0]["nb_frames"]) != round(duration * 60):
+    if (len(streams) != 1 or streams[0]["avg_frame_rate"] != f"{WEB_RATE}/1"
+            or int(streams[0]["nb_frames"]) != frames
+            or (streams[0]["width"], streams[0]["height"]) != (width, height)):
         raise SystemExit("Unexpected web timing")
-    subprocess.run(["cwebp", "-quiet", "-resize", "720", "0", "-q", "90", "-sharp_yuv",
-                    str(poster), "-o", str(path.with_suffix(".webp"))], check=True)
+    if not has_motion_samples(changes(partial, rate=WEB_RATE, threshold=0.1), samples=10, span=0.17):
+        raise SystemExit("The web export lacks a burst of changing decoded frames at 60 Hz")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", partial, "-frames:v", "1", poster], check=True)
+    subprocess.run(["cwebp", "-quiet", "-resize", "720", "0", "-q", "90", "-sharp_yuv", poster,
+                    "-o", str(path.with_suffix(".webp"))], check=True)
     pathlib.Path(partial).replace(path)
+    print(f"{path} ({width}×{height}, {frames / WEB_RATE:g} seconds, {WEB_RATE} fps) from {segments}")
 
 
 def export(raw, output, layout, web=False):
@@ -62,7 +114,6 @@ def export(raw, output, layout, web=False):
     temporary_output = raw + ".partial.mp4"
     source = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", raw]))
     video = next(stream for stream in source["streams"] if stream["codec_type"] == "video")
-    start, target = timing(changes(raw))
     rotation = next((data.get("rotation", 0) for data in video.get("side_data_list", [])), 0)
     source_width, source_height = video["width"], video["height"]
     if rotation % 180:
@@ -73,14 +124,17 @@ def export(raw, output, layout, web=False):
             raise SystemExit("Expected a portrait simulator recording.")
         # The iPad test rotates the device to landscapeLeft. CoreSimulator records the native portrait display.
         transpose = "transpose=cclock,"
+        source_width, source_height = source_height, source_width
+    if web:
+        width, height = web_dimensions(source_width, source_height, layout)
+        web_cut(raw, output, layout, float(video["duration"]), transpose, width, height)
+        return
+    start, target = timing(changes(raw))
     video_filter = (
-        f"fps={60 if web else 30},trim=start={start},setpts=PTS-STARTPTS,"
+        f"fps=30,trim=start={start},setpts=PTS-STARTPTS,"
         f"{transpose}scale={width}:{height}:flags=lanczos:force_original_aspect_ratio=increase"
         f",crop={width}:{height},setsar=1,tpad=stop_mode=clone:stop_duration={target:.3f}"
     )
-    if web:
-        web_cut(raw, output, video_filter, target, pathlib.Path(output).with_suffix(".png"))
-        return
     subprocess.run([
         "ffmpeg", "-loglevel", "error", "-y", "-i", raw,
         "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-vf", video_filter,
@@ -119,5 +173,5 @@ if __name__ == "__main__":
     parser.add_argument("raw")
     parser.add_argument("output")
     parser.add_argument("layout", choices=["iphone", "ipad"])
-    parser.add_argument("--web", action="store_true", help="Use the same raw recording and the Store poster for a silent 60 fps web cut")
+    parser.add_argument("--web", action="store_true", help="Produce a silent 60 fps web cut and WebP poster")
     export(**vars(parser.parse_args()))

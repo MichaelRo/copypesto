@@ -29,6 +29,11 @@ class PreviewEditTests(unittest.TestCase):
         self.assertEqual(segments, [(2, 4.25), (6, 9.25), (10.5, 12.75)])
         self.assertEqual(tail, 1.25)
 
+    def test_when_a_phone_clip_is_saved_then_allow_time_to_read_it_before_search(self):
+        segments, tail = web_timing([(4, 4.5), (8, 9), (9.5, 10)], 12, "iphone")
+        self.assertEqual(segments, [(2.5, 5.75), (7.625, 10.375)])
+        self.assertEqual(tail, 3)
+
     def test_when_a_web_take_has_a_native_screen_ratio_then_scale_without_cropping(self):
         self.assertEqual(web_dimensions(1320, 2868, "iphone"), (880, 1912))
         self.assertEqual(web_dimensions(2752, 2064, "ipad"), (1440, 1080))

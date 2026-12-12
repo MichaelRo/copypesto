@@ -15,7 +15,7 @@ Before uploading, play both exports from beginning to end and confirm that each 
 
 ## Web editions
 
-Run `scripts/app-store-preview.sh all --web` with `cwebp` installed to record both layouts in Light and Dark. Use `iphone` or `ipad` for one layout, and add `light` or `dark` after `--web` for one appearance. Each take sets the simulator and Pesto to the requested appearance. It keeps the same actions and gives the search and the inspector a quicker pace.
+Run `scripts/app-store-preview.sh all --web` with `cwebp` installed to record both layouts in Light and Dark. Use `iphone` or `ipad` for one layout, and add `light` or `dark` after `--web` for one appearance. Each take sets the simulator and Pesto to the requested appearance. On iPhone, the nine-second web cut follows the saved note. It searches for “noon” one character at a time and verifies that the new note is the only result. The iPad cut keeps the Trip search and inspector. The Store cuts still end on the boarding pass.
 
 The silent H.264 editions in `.build/motion/web-<layout>-<appearance>.mp4` preserve the simulator’s full display at 880 × 1912 for iPhone and 1440 × 1080 for iPad. The editor shortens still holds and preserves the original speed of each action. It checks the source timestamps and decodes the 60 fps output to confirm that the images change at that cadence during motion. Each companion WebP poster uses the opening frame of its own take.
 

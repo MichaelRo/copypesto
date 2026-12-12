@@ -22,7 +22,12 @@ final class AppStorePreviewTests: MobileUITestCase {
         paste.tap()
         XCTAssertTrue(added.exists || added.waitForExistence(timeout: timeout))
         XCTAssertFalse(banner.exists)
-        pause(store: 3, web: 0.45)
+        if isWebPreview {
+            findSavedNote(added, in: app)
+            finishFootage()
+            return
+        }
+        sleep(3)
 
         searchForGate(in: app, matchCount: 3)
         XCTAssertTrue(added.exists, "the newly saved note is a search result")
@@ -79,6 +84,21 @@ final class AppStorePreviewTests: MobileUITestCase {
         app.launch()
         XCTAssertTrue(card(containing: "Image", in: app).waitForExistence(timeout: timeout))
         return app
+    }
+
+    private func findSavedNote(_ added: XCUIElement, in app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 1.65)
+        let field = app.searchFields.firstMatch
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+        for character in "noon" {
+            field.typeText(String(character))
+        }
+        XCTAssertEqual(field.value as? String, "noon")
+        XCTAssertTrue(card(containing: "Image", in: app).waitForNonExistence(timeout: timeout))
+        app.submitSearch(in: field)
+        XCTAssertEqual(cards(in: app).count, 1)
+        XCTAssertTrue(added.exists)
     }
 
     private func searchForGate(in app: XCUIApplication, matchCount: Int) {

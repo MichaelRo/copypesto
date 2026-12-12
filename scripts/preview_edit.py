@@ -40,14 +40,17 @@ def web_timing(transitions, source_duration, layout):
     if not transitions or transitions[-1][1] - transitions[0][0] < 2.5:
         raise ValueError("Missing interaction or incomplete web recording")
     segments = []
+    phone = layout == "iphone"
+    first_lead, lead, hold = (1.5, 0.375, 0.375) if phone else (1, 0.5, 0.75)
+    first_end = transitions[0][1]
     for index, (start, end) in enumerate(transitions):
-        start = max(0, start - (1 if index == 0 else 0.5))
-        end = min(source_duration, end + 0.75)
+        start = max(0, start - (first_lead if index == 0 else lead))
+        end = min(source_duration, end + (1.25 if phone and end - first_end < 0.6 else hold))
         if segments and start <= segments[-1][1]:
             segments[-1] = (segments[-1][0], end)
         else:
             segments.append((start, end))
-    duration = 7.5 if layout == "iphone" else 9
+    duration = 9
     tail = duration - sum(end - start for start, end in segments)
     if tail < 0:
         raise ValueError("Web actions do not fit at their original speed. Retake on a less busy simulator.")
@@ -70,7 +73,9 @@ def web_cut(raw, output, layout, source_duration, orientation, width, height):
     times = [float(line.split(",")[0]) for line in timestamps.splitlines() if line and line[0].isdigit()]
     if not has_motion_samples(times):
         raise SystemExit("The source lacks a 60 Hz burst. Keep the Store preview and retake for the web.")
-    transitions = [(time, time + 1 / WEB_RATE) for time in changes(raw, rate=WEB_RATE, threshold=0.3)]
+    # Ignore the blinking insertion point when trimming gaps between keyboard actions.
+    threshold = 1 if layout == "iphone" else 0.3
+    transitions = [(time, time + 1 / WEB_RATE) for time in changes(raw, rate=WEB_RATE, threshold=threshold)]
     segments, tail = web_timing(transitions, source_duration, layout)
     frames = round((sum(end - start for start, end in segments) + tail) * WEB_RATE)
     inputs = "".join(f"[frame{index}]" for index in range(len(segments)))

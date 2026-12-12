@@ -48,7 +48,7 @@ final class KeyboardMovieUITests: MobileUITestCase {
         if skip.exists || skip.waitForExistence(timeout: 1) { skip.tap() }
         let newNote = element(MobileAccessibilityID.newNoteButton, in: app)
         XCTAssertTrue(newNote.waitForExistence(timeout: 8), app.debugDescription)
-        let text = "Gate B7 at noon"
+        let text = "Boarding at Gate B7"
         if !card(containing: text, in: app).exists {
             newNote.tap()
             let editor = app.textViews.firstMatch
@@ -59,26 +59,35 @@ final class KeyboardMovieUITests: MobileUITestCase {
             XCTAssertTrue(card(containing: text, in: app).waitForExistence(timeout: 6))
         }
         configureKeyboard()
-        let host = XCUIApplication(bundleIdentifier: "net.copypesto.demo.draft")
+        let host = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
         let rehearsal = prepareDraft(in: host, text: text)
         rehearsal.tap()
         let tip = host.buttons["Continue"].firstMatch
         if tip.waitForExistence(timeout: 2) { tip.tap() }
 
         let key = prepareDraft(in: host, text: text)
-        XCTContext.runActivity(named: "Keyboard movie ready") { _ in }
+        let frame = key.frame
+        let x = Int(1000 * frame.midX / host.frame.width)
+        let y = Int(1000 * frame.midY / host.frame.height)
+        XCTContext.runActivity(named: "Keyboard movie ready \(x) \(y)") { _ in }
         sleep(3)
         key.tap()
-        XCTAssertEqual(host.textViews.firstMatch.value as? String, text)
+        XCTAssertEqual(host.textViews["title-field"].firstMatch.value as? String, text)
         sleep(5)
         XCTAssertFalse(tip.exists)
     }
 
     private func prepareDraft(in host: XCUIApplication, text: String) -> XCUIElement {
         host.launch()
-        let draft = host.textViews.firstMatch
-        XCTAssertTrue(draft.waitForExistence(timeout: 6))
-        XCTAssertEqual(draft.value as? String, "")
+        if host.buttons["Continue"].firstMatch
+            .waitForExistence(timeout: 1) { host.buttons["Continue"].firstMatch.tap() }
+        let compose = host.buttons["add-plus-button"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout: 2), host.debugDescription)
+        compose.tap()
+        let draft = host.textViews["title-field"].firstMatch
+        XCTAssertTrue(draft.waitForExistence(timeout: 4), host.debugDescription)
+        XCTAssertTrue([nil, "", "Title"].contains(draft.value as? String))
+        if !host.keyboards.firstMatch.exists { draft.tap() }
         let key = host.buttons.matching(NSPredicate(format: "label == %@", text)).firstMatch
         if !key.exists {
             let globe = host.buttons["Next keyboard"].firstMatch

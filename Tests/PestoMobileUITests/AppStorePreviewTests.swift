@@ -27,16 +27,18 @@ final class AppStorePreviewTests: MobileUITestCase {
             finishFootage()
             return
         }
-        sleep(3)
+        sleep(1)
 
         searchForGate(in: app, matchCount: 3)
         XCTAssertTrue(added.exists, "the newly saved note is a search result")
-        pause(store: 2, web: 0.55)
+        sleep(1)
         let pictures = element(MobileAccessibilityID.chipRow, in: app).buttons["Pictures"].firstMatch
         XCTAssertTrue(pictures.exists)
         pictures.tap()
         XCTAssertTrue(added.waitForNonExistence(timeout: timeout))
-        XCTAssertTrue(card(containing: "Image", in: app).exists)
+        let pass = card(containing: "Image", in: app)
+        XCTAssertTrue(pass.exists)
+        openDetail(of: pass, in: app)
         finishFootage()
     }
 
@@ -50,7 +52,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         trip.tap()
         let packing = card(containing: "Packing list", in: app)
         XCTAssertTrue(packing.exists || packing.waitForExistence(timeout: timeout))
-        pause(store: 2, web: 0.45)
+        pause(store: 1, web: 0.45)
         searchForGate(in: app, matchCount: 2)
         pause(store: 2, web: 0.55)
         let image = card(containing: "Image", in: app)
@@ -110,7 +112,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         } else {
             for character in "Gate" {
                 field.typeText(String(character))
-                Thread.sleep(forTimeInterval: 0.25)
+                Thread.sleep(forTimeInterval: 0.1)
             }
         }
         let note = card(containing: "Gate B7", in: app)

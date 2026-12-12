@@ -24,8 +24,8 @@ def changes(raw, rate=4, threshold=2):
 def timing(transitions):
     if len(transitions) < 3 or transitions[-1] - transitions[0] < 8:
         raise ValueError("Missing interaction or incomplete recording")
-    start = max(0, transitions[0] - 2)
-    duration = max(16, transitions[-1] - start + 3)
+    start = max(0, transitions[0] - 1)
+    duration = max(15.25, transitions[-1] - start + 2)
     if duration > 25:
         raise ValueError("Retake on a less busy simulator")
     return start, duration
@@ -159,7 +159,7 @@ def export(raw, output, layout, web=False):
         and video["codec_name"] == "h264" and video["profile"] == "High" and video["level"] == 40
         and video["avg_frame_rate"] == "30/1" and 10_000_000 <= int(video["bit_rate"]) <= 12_000_000
         and audio["codec_name"] == "aac" and audio["channels"] == 2 and audio["sample_rate"] == "48000"
-        and 16 <= float(video["duration"]) <= 25.05
+        and 15.25 <= float(video["duration"]) <= 25.05
         and 245000 <= int(audio["bit_rate"]) <= 265000
         and int(probe["format"]["size"]) < 500000000
         and abs(float(video["duration"]) - float(audio["duration"])) < 0.05

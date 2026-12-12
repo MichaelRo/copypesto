@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 cd "$(dirname "$0")/.."
+case "${PESTO_MOVIE_APPEARANCE:-light}" in
+    light|dark) export TEST_RUNNER_PESTO_MOVIE_APPEARANCE="${PESTO_MOVIE_APPEARANCE:-light}" ;;
+    *) echo "Choose light or dark" >&2; exit 2 ;;
+esac
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 suite=FeatureMovieTests
 case "${1:-}" in

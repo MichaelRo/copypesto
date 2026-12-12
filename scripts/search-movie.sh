@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 cd "$(dirname "$0")/.."
+case "${PESTO_MOVIE_APPEARANCE:-light}" in
+    light|dark) export TEST_RUNNER_PESTO_MOVIE_APPEARANCE="${PESTO_MOVIE_APPEARANCE:-light}" ;;
+    *) echo "Choose light or dark" >&2; exit 2 ;;
+esac
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 for tool in ffmpeg ffprobe xcodegen cwebp; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }; done
 if pgrep -f "^.*/Pesto[.]app/Contents/MacOS/Pesto( |$)" >/dev/null; then
@@ -28,7 +32,7 @@ until grep -q 'Recording region ' "$take/build.log"; do
 done
 region=$(sed -nE 's/.*Recording region ([0-9,]+).*/\1/p' "$take/build.log" | head -1)
 [[ "$region" =~ ^[0-9]+,[0-9]+,652,366$ ]] || exit 1
-.build/motion/record-search "$region" "$take/raw.mov"
+PESTO_RECORDING_BUNDLE_ID=net.copypesto.pesto .build/motion/record-search "$region" "$take/raw.mov"
 trap - EXIT
 wait "$runner" || { tail -30 "$take/build.log"; exit 1; }
 cd "$take"

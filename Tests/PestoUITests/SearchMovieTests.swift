@@ -9,7 +9,7 @@ final class SearchMovieTests: PestoUITestCase {
             seed: "lunchRush",
             defaults: [
                 "hasOnboarded": "true", "cardSize": "large", "accentColorHex": "brand",
-                "linkPreviewsEnabled": "false", "appearanceMode": "light"
+                "linkPreviewsEnabled": "false", "appearanceMode": movieAppearance
             ],
             backdrop: "plain", motion: true
         )

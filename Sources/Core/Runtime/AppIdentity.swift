@@ -18,6 +18,8 @@ public enum AppIdentity {
     public static let blobKeyAccount = "\(bundleID).blobKey"
     public static let deviceIDAccount = "\(bundleID).deviceID"
     public static let inboxKeyAccount = "\(bundleID).inboxKey"
+    public static let inboxPQKeyAccount = "\(bundleID).inboxPQKey"
+    public static let syncDevicePQKeysAccount = "\(bundleID).syncDevicePQKeys"
     public static let inboxDirectoryName = "inbox"
     public static let inboxPublicKeyFileName = "inbox-key.pestokey"
     public static let inboxFileExtension = "pestoinbox"

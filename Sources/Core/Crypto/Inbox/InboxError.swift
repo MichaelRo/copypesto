@@ -12,4 +12,6 @@ public enum InboxError: Error, Equatable, Sendable {
     /// Sealed to another key, or changed after it was sealed.
     case wrongKey
     case damaged
+    case unsupportedVersion
+    case downgradeRefused
 }

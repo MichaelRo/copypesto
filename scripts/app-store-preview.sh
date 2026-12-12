@@ -34,7 +34,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for tool in xcodegen ffmpeg ffprobe python3 rg; do
+for tool in xcodegen ffmpeg ffprobe python3 rg cwebp; do
     command -v "$tool" >/dev/null || { echo "Install $tool before capturing previews." >&2; exit 1; }
 done
 
@@ -130,6 +130,7 @@ capture() {
 
     python3 scripts/preview_edit.py "$prefix.raw.mov" "$output/app-store-$layout.mp4" "$layout"
     xcrun simctl shutdown "$device"
+    python3 scripts/preview_edit.py "$prefix.raw.mov" "$output/app-store-$layout.mp4" "$layout" --web
 }
 
 for layout in "${layouts[@]}"; do

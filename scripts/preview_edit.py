@@ -27,7 +27,37 @@ def timing(transitions):
     return start, duration
 
 
-def export(raw, output, layout):
+def has_motion_samples(times):
+    # Simulator timestamps are sparse during still holds. Check for 15 samples spanning 14 refresh intervals.
+    return any(0 < end - start <= 0.24 for start, end in zip(times, times[14:]))
+
+
+def web_cut(raw, output, video_filter, duration, poster):
+    timestamps = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "frame=best_effort_timestamp_time", "-of", "csv=p=0", raw
+    ], text=True)
+    times = [float(line.split(",")[0]) for line in timestamps.splitlines() if line and line[0].isdigit()]
+    if not has_motion_samples(times):
+        raise SystemExit("The source lacks a 60 Hz burst. Keep the Store preview and retake for the web.")
+    path = pathlib.Path(output).with_suffix(".web.mp4")
+    partial = raw + ".web.partial.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-i", raw, "-vf", video_filter,
+        "-an", "-map_metadata", "-1", "-t", str(duration), "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-preset", "slow", "-crf", "17", "-movflags", "+faststart", partial
+    ], check=True)
+    streams = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_streams", "-of", "json", partial
+    ]))["streams"]
+    if len(streams) != 1 or streams[0]["avg_frame_rate"] != "60/1" or int(streams[0]["nb_frames"]) != round(duration * 60):
+        raise SystemExit("Unexpected web timing")
+    subprocess.run(["cwebp", "-quiet", "-resize", "720", "0", "-q", "90", "-sharp_yuv",
+                    str(poster), "-o", str(path.with_suffix(".webp"))], check=True)
+    pathlib.Path(partial).replace(path)
+
+
+def export(raw, output, layout, web=False):
     width, height = (886, 1920) if layout == "iphone" else (1600, 1200)
     temporary_output = raw + ".partial.mp4"
     source = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", raw]))
@@ -44,10 +74,13 @@ def export(raw, output, layout):
         # The iPad test rotates the device to landscapeLeft. CoreSimulator records the native portrait display.
         transpose = "transpose=cclock,"
     video_filter = (
-        f"fps=30,trim=start={start},setpts=PTS-STARTPTS,"
+        f"fps={60 if web else 30},trim=start={start},setpts=PTS-STARTPTS,"
         f"{transpose}scale={width}:{height}:flags=lanczos:force_original_aspect_ratio=increase"
         f",crop={width}:{height},setsar=1,tpad=stop_mode=clone:stop_duration={target:.3f}"
     )
+    if web:
+        web_cut(raw, output, video_filter, target, pathlib.Path(output).with_suffix(".png"))
+        return
     subprocess.run([
         "ffmpeg", "-loglevel", "error", "-y", "-i", raw,
         "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-vf", video_filter,
@@ -86,4 +119,5 @@ if __name__ == "__main__":
     parser.add_argument("raw")
     parser.add_argument("output")
     parser.add_argument("layout", choices=["iphone", "ipad"])
+    parser.add_argument("--web", action="store_true", help="Use the same raw recording and the Store poster for a silent 60 fps web cut")
     export(**vars(parser.parse_args()))

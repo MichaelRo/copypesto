@@ -58,6 +58,7 @@ class PestoUITestCase: XCTestCase {
         importFixture: String? = nil,
         keyLoss: Bool = false,
         aiFixture: Bool = false,
+        backupFixture: Bool = false,
         suggestionsLive: Bool = false,
         updates: Bool = false,
         recordsPerfTimeline: Bool = false,
@@ -96,6 +97,7 @@ class PestoUITestCase: XCTestCase {
         )
         if let importFixture { environment["PESTO_UITEST_IMPORT_FIXTURE"] = importFixture }
         if keyLoss { environment["PESTO_UITEST_KEYLOSS"] = "1" }
+        environment["PESTO_UITEST_BACKUP_FIXTURE"] = backupFixture ? "1" : nil
         if aiFixture { environment["PESTO_UITEST_AI_FIXTURE"] = "1" }
         if suggestionsLive { environment["PESTO_UITEST_SUGGESTIONS_LIVE"] = "1" }
         if updates { environment["PESTO_UITEST_UPDATES"] = "1" }
@@ -105,6 +107,7 @@ class PestoUITestCase: XCTestCase {
             && importFixture == nil
             && linkStubMillis == nil
             && !aiFixture
+            && !backupFixture
             && !realDevice
             && !suggestionsLive
             && !updates

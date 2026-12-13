@@ -76,4 +76,53 @@ struct VerifyFailuresScriptTests {
         let result = try run(["failedTests": 2, "testFailures": [failure, runnerError]], args: ["--only-testing"])
         #expect(result.output.trimmingCharacters(in: .whitespacesAndNewlines) == "-only-testing:PestoUITests")
     }
+
+    @Test("--mobile-tree extracts per-case counts and exact failed identifiers from xcresult test tree")
+    func whenMobileTreeHasFailures_thenCountsAndIdentifiersAreExtracted() throws {
+        let tree: [String: Any] = [
+            "testNodes": [
+                [
+                    "nodeType": "Unit test bundle",
+                    "name": "PestoMobileTests",
+                    "children": [
+                        [
+                            "nodeType": "Test Case",
+                            "nodeIdentifier": "SyncTests/whenValid_thenPasses()",
+                            "result": "Passed"
+                        ],
+                        [
+                            "nodeType": "Test Case",
+                            "nodeIdentifier": "KeyboardAskTests/whenTimeout_thenShowsError()",
+                            "result": "Failed",
+                            "children": [
+                                ["nodeType": "Failure Message", "name": "Expectation failed: (status == .error)"]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ]
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mobile-tree-\(UUID().uuidString).json")
+        try JSONSerialization.data(withJSONObject: tree).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = [
+            "python3",
+            SourceTree.repositoryRoot.appendingPathComponent("scripts/verify_failures.py").path,
+            "--mobile-tree",
+            file.path
+        ]
+        let output = Pipe()
+        process.standardOutput = output
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+        let text = String(bytes: data, encoding: .utf8) ?? ""
+        #expect(text.contains("passed=1 failed=1 skipped=0"))
+        #expect(text.contains("PestoMobileTests/KeyboardAskTests/whenTimeout_thenShowsError"))
+        #expect(text.contains("Expectation failed"))
+    }
 }

@@ -28,12 +28,27 @@ fi
 FAST=0
 SKIP_UI=0
 SCOPED=0
+FAIL_FAST=1
+VERBOSE="${VERIFY_VERBOSE:-0}"
+RESUME_DIR=""
 STAGE=""
-for argument in "$@"; do
+while [[ $# -gt 0 ]]; do
+  argument="$1"
   case "$argument" in
     --fast) FAST=1 ;;
     --no-ui) SKIP_UI=1 ;;
     --scoped) SCOPED=1 ;;
+    --keep-going) FAIL_FAST=0 ;;
+    --fail-fast) FAIL_FAST=1 ;;
+    --verbose) VERBOSE=1 ;;
+    --resume=*) RESUME_DIR="${argument#--resume=}" ;;
+    --resume)
+      if [[ $# -gt 1 && "${2:-}" != --* ]]; then
+        RESUME_DIR="$2"; shift
+      else
+        RESUME_DIR="__LATEST__"
+      fi
+      ;;
     --stage=core|--stage=app|--stage=mobile) STAGE="${argument#--stage=}" ;;
     # Any other spelling (`--stage`, `--stage core`, `--stage=`) would otherwise plan the whole gate.
     --stage*)
@@ -42,9 +57,14 @@ for argument in "$@"; do
       ;;
     *) ;;
   esac
+  shift
 done
 if [[ -n "$STAGE" && ($FAST -eq 1 || $SCOPED -eq 1) ]]; then
   echo "verify.sh: --stage cannot be combined with --fast or --scoped" >&2
+  exit 2
+fi
+if [[ -n "$RESUME_DIR" && ($FAST -eq 1 || $SCOPED -eq 1 || -n "$STAGE") ]]; then
+  echo "verify.sh: --resume cannot be combined with --fast, --scoped or --stage" >&2
   exit 2
 fi
 RUNS_SNAPSHOTS=0
@@ -80,6 +100,65 @@ if [[ -n "${VERIFY_PRINT_PLAN:-}" ]]; then
   exit 0
 fi
 wants() { [[ " $PLAN " == *" $1 "* ]]; }
+
+RESUME_PASSED_FILE=""
+if [[ -n "$RESUME_DIR" ]]; then
+  if [[ "$RESUME_DIR" == "__LATEST__" ]]; then
+    RESUME_DIR="$(ls -td .build/verify/*/ 2>/dev/null | head -1 || true)"
+  fi
+  RESUME_DIR="${RESUME_DIR%/}"
+  if [[ -z "$RESUME_DIR" || ! -f "$RESUME_DIR/run-meta.json" ]]; then
+    echo "verify.sh: --resume requires a run directory with run-meta.json (got '${RESUME_DIR:-none}')" >&2
+    exit 2
+  fi
+  if [[ -n "$(git status --porcelain -uno 2>/dev/null)" ]]; then
+    echo "verify.sh: --resume requires a clean working tree" >&2
+    exit 2
+  fi
+  CURRENT_TREE="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")"
+  RESUME_PASSED_FILE="$RESUME_DIR/resumed-passed.txt"
+  if ! python3 - "$RESUME_DIR/run-meta.json" "$CURRENT_TREE" "$SKIP_UI" >"$RESUME_PASSED_FILE" <<'PY'
+import json, sys
+meta = json.load(open(sys.argv[1]))
+current_tree, skip_ui = sys.argv[2], sys.argv[3] == "1"
+if meta.get("dirty"):
+    sys.stderr.write("verify.sh: cannot resume from a dirty run\n"); sys.exit(2)
+if meta.get("tree") != current_tree:
+    sys.stderr.write("verify.sh: HEAD^{tree} changed since %s; cannot resume\n" % sys.argv[1]); sys.exit(2)
+if bool(meta.get("skip_ui")) != skip_ui:
+    sys.stderr.write("verify.sh: --no-ui flag does not match the prior run\n"); sys.exit(2)
+for step in meta.get("steps", []):
+    if step.get("status") == "PASS":
+        print(step.get("name", ""))
+PY
+  then
+    rm -f "$RESUME_PASSED_FILE"
+    exit 2
+  fi
+fi
+
+step_label_for_resume() {
+  case "$1" in
+    lint) echo "lint" ;;
+    build) echo "build (Debug, warnings as errors)" ;;
+    release) echo "release build (hardened runtime)" ;;
+    core) echo "core tests" ;;
+    memory) echo "memory budget" ;;
+    memory_pictures) echo "memory budget, pictures" ;;
+    shelf_bench) echo "shelf bench, imported" ;;
+    first_open) echo "first open, imported" ;;
+    hosted) [[ $SKIP_UI -eq 1 ]] && echo "hosted tests (UI skipped)" || echo "hosted + UI tests" ;;
+    mobile) [[ $SKIP_UI -eq 1 ]] && echo "iOS unit tests (iPhone, iPad)" || echo "iOS unit + UI tests (iPhone, iPad)" ;;
+    *) return 1 ;;
+  esac
+}
+
+already_passed() {
+  [[ -n "$RESUME_PASSED_FILE" && -f "$RESUME_PASSED_FILE" ]] || return 1
+  local label
+  label="$(step_label_for_resume "$1")" || return 1
+  grep -qxF "$label" "$RESUME_PASSED_FILE"
+}
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 # A running Pesto answers for the tests' windows and makes some of them skip, so the gate will not start next to one.
@@ -118,6 +197,25 @@ ingest_records() {
   done
 }
 
+any_failed() {
+  local st
+  for st in "${STATUS[@]+"${STATUS[@]}"}"; do
+    [[ "$st" == "FAIL" ]] && return 0
+  done
+  return 1
+}
+
+run_logged() {
+  local logfile="$1"; shift
+  if [[ "$VERBOSE" -eq 1 ]]; then
+    "$@" 2>&1 | tee "$logfile" | { grep --line-buffered -E 'Test Case|Test Suite|Testing started|Executed [0-9]+ tests|✘|✔|FAILED:|error:' || true; }
+    return "${PIPESTATUS[0]}"
+  else
+    "$@" >"$logfile" 2>&1
+    return $?
+  fi
+}
+
 step_lint() {
   if make lint >"$LOGS/lint.log" 2>&1; then
     record "lint" "PASS" "$(grep -E 'Found [0-9]+ violations' "$LOGS/lint.log" | tail -1 | sed 's/^Done linting! //')"
@@ -133,8 +231,12 @@ project_warnings() {
 }
 
 step_core() {
+  printf '==> [%s] core tests\n' "$(date '+%H:%M:%S')"
   # On a hosted runner (3 cores) the parallel tests starve each other's timers; serial takes about a minute.
-  swift test ${CI:+--no-parallel} >"$LOGS/core.log" 2>&1
+  # Keep PR CI fast by scaling SyncPerformanceTests to 200 clips (benchmarks.yml and local gates run 2,000).
+  local core_clips=()
+  [[ -n "${CI:-}" ]] && core_clips=(PESTO_SYNC_PERF_CLIPS="${PESTO_SYNC_PERF_CLIPS:-200}")
+  run_logged "$LOGS/core.log" env ${core_clips[@]+"${core_clips[@]}"} swift test ${CI:+--no-parallel}
   local code=$?
   sed -i '' 's/\x1b\[[0-9;]*m//g' "$LOGS/core.log"
   local warnings
@@ -287,6 +389,11 @@ step_mobile() {
   if [[ $mobile_skip_ui -eq 0 && -z "${CI:-}" ]]; then
     extra+=(--pad-ui-only)
   fi
+  local mobile_env=()
+  if [[ -n "${CI:-}" ]]; then
+    mobile_env=(TEST_RUNNER_PESTO_CI=1 "TEST_RUNNER_PESTO_SYNC_PERF_CLIPS=${PESTO_SYNC_PERF_CLIPS:-200}")
+  fi
+  local mobile_summaries=() mobile_failures=()
   for device in "${devices[@]}"; do
     name="${device##*:}"
     if [[ "$name" == "pad" && $mobile_skip_ui -eq 0 ]]; then
@@ -299,24 +406,43 @@ step_mobile() {
     if [[ $mobile_skip_ui -eq 0 ]]; then
       target_flags+=(-skip-testing:PestoMobileUITests/AppStorePreviewTests)
     fi
+    printf '==> [%s] mobile (%s, %s)\n' "$(date '+%H:%M:%S')" "${device%:*}" "$action"
     # The test process sees only TEST_RUNNER_* variables: PESTO_CI tells hardware budgets they run on a shared runner.
-    env ${CI:+TEST_RUNNER_PESTO_CI=1} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
+    local mcode=0
+    run_logged "$LOGS/mobile-$name.log" env ${mobile_env[@]+"${mobile_env[@]}"} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
       -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=${device%:*}" \
       ${target_flags[@]+"${target_flags[@]}"} \
-      -resultBundlePath "$LOGS/mobile-$name.xcresult" "$action" >"$LOGS/mobile-$name.log" 2>&1 || failed=1
+      -resultBundlePath "$LOGS/mobile-$name.xcresult" "$action" || { mcode=$?; failed=1; }
     xcrun xcresulttool get test-results tests --path "$LOGS/mobile-$name.xcresult" --compact \
       >"$LOGS/mobile-$name.json" 2>/dev/null || echo '{}' >"$LOGS/mobile-$name.json"
+    local parsed_mobile
+    parsed_mobile="$(python3 scripts/verify_failures.py --mobile-tree "$LOGS/mobile-$name.json" 2>/dev/null || true)"
+    local counts
+    counts="$(head -1 <<<"$parsed_mobile")"
+    [[ -n "$counts" ]] && mobile_summaries+=("$name: $counts")
+    while IFS= read -r fline; do
+      [[ -n "$fline" ]] && mobile_failures+=("$name: $fline")
+    done < <(grep '^FAILED:' <<<"$parsed_mobile" || true)
+    if [[ $mcode -ne 0 && $FAIL_FAST -eq 1 && "$name" == "phone" ]]; then
+      echo '{}' >"$LOGS/mobile-pad.json"
+      break
+    fi
   done
   local judged judged_code
   judged="$(python3 scripts/verify_judge.py mobile "$LOGS/mobile-phone.json" "$LOGS/mobile-pad.json" ${extra[@]+"${extra[@]}"})"
   judged_code=$?
   if [[ $failed -ne 0 ]]; then
-    grep -hE 'error:|Test Case .* failed' "$LOGS"/mobile-*.log | cut -c1-240 >>"$LOGS/failures.txt"
-    record "$label" "FAIL" "$(grep -hE 'error:|Test Case .* failed' "$LOGS"/mobile-*.log | head -3 | tr '\n' ' ')"
+    if [[ ${#mobile_failures[@]} -gt 0 ]]; then
+      printf '%s\n' "${mobile_failures[@]}" >>"$LOGS/failures.txt"
+      record "$label" "FAIL" "${mobile_summaries[*]} | $(printf '%s; ' "${mobile_failures[@]:0:3}")"
+    else
+      grep -hE '^/.*error:|xcodebuild: error:' "$LOGS"/mobile-*.log | head -n 20 | cut -c1-240 >>"$LOGS/failures.txt"
+      record "$label" "FAIL" "$(grep -hE '^/.*error:|xcodebuild: error:' "$LOGS"/mobile-*.log | head -3 | tr '\n' ' ')"
+    fi
   elif [[ $judged_code -ne 0 ]]; then
     record "$label" "FAIL" "$(echo "$judged" | tr '\n' ' ')"
   else
-    record "$label" "PASS" "$judged"
+    record "$label" "PASS" "$judged${mobile_summaries:+ (${mobile_summaries[*]})}"
   fi
 }
 
@@ -523,39 +649,72 @@ step_scoped() {
 
 if [[ $SCOPED -eq 1 ]]; then
   step_lint
-  step_scoped
+  if [[ $FAIL_FAST -eq 1 ]] && any_failed; then
+    record "early exit" "SKIP" "stopped after first failure (pass --keep-going to run all steps)"
+  else
+    step_scoped
+  fi
 else
   make generate >"$LOGS/generate.log" 2>&1
   export PESTO_SKIP_GENERATE=1
 
   parallel_pids=()
   if wants lint; then
-    RECORD_FILE="$LOGS/rec-lint" step_lint &
-    parallel_pids+=($!)
+    if already_passed lint; then
+      RECORD_FILE="$LOGS/rec-lint" record "lint" "PASS" "resumed from $RESUME_DIR"
+    else
+      RECORD_FILE="$LOGS/rec-lint" step_lint &
+      parallel_pids+=($!)
+    fi
   fi
   if wants build; then
-    RECORD_FILE="$LOGS/rec-build" step_build &
-    parallel_pids+=($!)
+    if already_passed build; then
+      RECORD_FILE="$LOGS/rec-build" record "build (Debug, warnings as errors)" "PASS" "resumed from $RESUME_DIR"
+    else
+      RECORD_FILE="$LOGS/rec-build" step_build &
+      parallel_pids+=($!)
+    fi
   fi
   if wants release; then
-    RECORD_FILE="$LOGS/rec-release" step_release_build &
-    parallel_pids+=($!)
+    if already_passed release; then
+      RECORD_FILE="$LOGS/rec-release" record "release build (hardened runtime)" "PASS" "resumed from $RESUME_DIR"
+    else
+      RECORD_FILE="$LOGS/rec-release" step_release_build &
+      parallel_pids+=($!)
+    fi
   fi
 
   [[ ${#parallel_pids[@]} -gt 0 ]] && wait "${parallel_pids[@]}"
+  ingest_records "$LOGS/rec-lint" "$LOGS/rec-build" "$LOGS/rec-release"
   # Run Core tests after xcodebuild finishes so Release -O compilation never starves sub-100ms timing checks.
-  wants core && RECORD_FILE="$LOGS/rec-core" step_core
-  ingest_records "$LOGS/rec-lint" "$LOGS/rec-core" "$LOGS/rec-build" "$LOGS/rec-release"
-
-  if wants memory; then step_memory; fi
-  if wants memory_pictures; then
-    export PESTO_SKIP_PROFILE_BUILD=1
-    step_memory_pictures
+  if [[ $FAIL_FAST -eq 1 ]] && any_failed; then
+    record "early exit" "SKIP" "stopped after first failure (pass --keep-going to run all steps)"
+  else
+    if wants core; then
+      if already_passed core; then
+        record "core tests" "PASS" "resumed from $RESUME_DIR"
+      else
+        RECORD_FILE="$LOGS/rec-core" step_core
+        ingest_records "$LOGS/rec-core"
+      fi
+    fi
+    for step_pair in "memory:step_memory" "memory_pictures:step_memory_pictures" "shelf_bench:step_shelf_bench" "first_open:step_first_open" "hosted:step_hosted_and_ui" "mobile:step_mobile"; do
+      if [[ $FAIL_FAST -eq 1 ]] && any_failed; then
+        record "early exit" "SKIP" "stopped after first failure (pass --keep-going to run all steps)"
+        break
+      fi
+      local_step="${step_pair%%:*}"
+      local_fn="${step_pair#*:}"
+      if wants "$local_step"; then
+        if already_passed "$local_step"; then
+          record "$(step_label_for_resume "$local_step")" "PASS" "resumed from $RESUME_DIR"
+        else
+          [[ "$local_step" == "memory_pictures" ]] && export PESTO_SKIP_PROFILE_BUILD=1
+          "$local_fn"
+        fi
+      fi
+    done
   fi
-  if wants shelf_bench; then step_shelf_bench; fi
-  if wants first_open; then step_first_open; fi
-  if wants hosted; then step_hosted_and_ui; fi
-  if wants mobile; then step_mobile; fi
 fi
 
 summarize() {

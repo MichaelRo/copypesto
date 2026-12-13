@@ -107,4 +107,38 @@ struct VerifyStagesTests {
               record "$label" "SKIP"
         """), "a missing simulator may skip only outside the iOS part")
     }
+
+    @Test("verify.sh fails fast by default and supports --keep-going and --verbose")
+    func whenStepFails_thenVerifyStopsEarlyUnlessKeepGoing() throws {
+        let script = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("scripts/verify.sh"), encoding: .utf8
+        )
+        #expect(script.contains("--keep-going"))
+        #expect(script.contains("--verbose"))
+        #expect(script.contains("verify_failures.py --mobile-tree"))
+        #expect(try plan(["--fast", "--verbose"]).steps == ["lint", "build", "core"])
+        #expect(try plan(["--fast", "--keep-going"]).steps == ["lint", "build", "core"])
+    }
+
+    @Test("verify-rerun-failed.sh selects PestoMobileCITests when run-meta.json has skip_ui=true")
+    func whenRerunningNoUIMobile_thenCITestsSchemeIsUsed() throws {
+        let rerun = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("scripts/verify-rerun-failed.sh"),
+            encoding: .utf8
+        )
+        #expect(rerun.contains("PestoMobileCITests"))
+        #expect(rerun.contains("run-meta.json"))
+    }
+
+    @Test("--resume cannot be combined with --fast, --scoped or --stage")
+    func whenResumeCombinedWithPartialFlags_thenItExitsWithUsage() throws {
+        for arguments in [
+            ["--resume", "--fast"],
+            ["--resume=.build/verify/123", "--scoped"],
+            ["--resume", "--stage=core"]
+        ] {
+            let result = try plan(arguments)
+            #expect(result.code == 2, "\(arguments): \(result.output)")
+        }
+    }
 }

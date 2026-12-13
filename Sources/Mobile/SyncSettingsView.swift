@@ -180,19 +180,22 @@ private struct SyncSettingsForm: View {
                 Task { if await sync.permitsProtectedAction() { confirmsLeave = true } }
             }
         } footer: {
-            switch sync.postQuantumReadiness {
-            case .readyToRotate:
-                Text(
-                    "All devices in this sync support post-quantum encryption. "
-                        + "Use Reset Sync\u{2026} to rotate your sync key and remove older pairing grants."
-                )
-            case .waitingForPeers:
-                Text(
-                    "Update your other devices to macOS 26 or iOS and iPadOS 26 or later "
-                        + "before rotating to post-quantum sync keys."
-                )
-            case .notApplicable, .upToDate:
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Turning sync off keeps this device in your sync, so turning it on again needs nothing.")
+                switch sync.postQuantumReadiness {
+                case .readyToRotate:
+                    Text("""
+                    All devices in this sync support post-quantum encryption. \
+                    Use Reset Sync\u{2026} to rotate your sync key and remove older pairing grants.
+                    """)
+                case .waitingForPeers:
+                    Text("""
+                    Update your other devices to macOS 26 or iOS and iPadOS 26 or later \
+                    before rotating to post-quantum sync keys.
+                    """)
+                case .notApplicable, .upToDate:
+                    EmptyView()
+                }
             }
         }
     }

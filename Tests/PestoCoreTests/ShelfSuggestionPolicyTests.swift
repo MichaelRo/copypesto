@@ -427,4 +427,23 @@ struct ShelfSuggestionPolicyTests {
             #expect(ShelfSuggestionPolicy.next(context: ctx, facts: facts, ledger: ledger) == nil)
         }
     }
+
+    @Test("when post-quantum sync suggestion is blocked, policy falls through to shortcut offer")
+    func whenSyncPQBlocked_thenFallsThroughToShortcutOffer() {
+        var ctx = context()
+        ctx.syncPostQuantumReadyEpoch = 1
+        let clip = makeClip(pasteCount: 6, shelfPastesThisRun: 1)
+        let facts = ShelfSuggestionFacts(clips: [clip], assignedSlots: [], unavailableSlots: [])
+
+        var ledger = SuggestionLedger(serialized: "")
+        ledger.resolve(
+            .syncPostQuantumUpgrade,
+            ShelfSuggestion.syncPostQuantumUpgrade(epoch: 1).ledgerID,
+            as: .declined(atPasteCount: 0),
+            now: now
+        )
+
+        let res = ShelfSuggestionPolicy.next(context: ctx, facts: facts, ledger: ledger)
+        #expect(res == .shortcutOffer(clip: clip.id, slot: 1, pasteCount: 6, isPinned: false))
+    }
 }

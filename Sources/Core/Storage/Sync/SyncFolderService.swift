@@ -324,7 +324,16 @@ public final class SyncFolderService {
             uniquingKeysWith: { _, latest in latest }
         )
         onPeerDevicesChange?(names)
-        onPostQuantumReadinessChange?(SyncPostQuantumReadiness.evaluate(group: current, layout: layout))
+
+        let capturedLayout = layout
+        let capturedEpoch = current.epoch
+        Task.detached(priority: .utility) { [weak self] in
+            let readiness = SyncPostQuantumReadiness.evaluate(group: current, layout: capturedLayout)
+            await MainActor.run {
+                guard let self, !self.stopped, self.group?.epoch == capturedEpoch else { return }
+                self.onPostQuantumReadinessChange?(readiness)
+            }
+        }
     }
 
     /// A device announced before turn-on stamped its history (ADR 0056) never sent what it held from before. Once per

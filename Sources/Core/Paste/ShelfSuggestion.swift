@@ -60,11 +60,10 @@ public enum ShelfSuggestion: Equatable, Sendable {
         if let clipID { return clipID }
         switch self {
         case let .syncPostQuantumUpgrade(epoch):
-            let e = epoch.bigEndian
-            let b12 = UInt8((e >> 0) & 0xFF)
-            let b13 = UInt8((e >> 8) & 0xFF)
-            let b14 = UInt8((e >> 16) & 0xFF)
-            let b15 = UInt8((e >> 24) & 0xFF)
+            let b12 = UInt8((epoch >> 24) & 0xFF)
+            let b13 = UInt8((epoch >> 16) & 0xFF)
+            let b14 = UInt8((epoch >> 8) & 0xFF)
+            let b15 = UInt8(epoch & 0xFF)
             return UUID(uuid: (
                 0x50, 0x51, 0x53, 0x59, 0x4E, 0x43, 0x40, 0x01,
                 0x80, 0x00, 0x00, 0x00, b12, b13, b14, b15

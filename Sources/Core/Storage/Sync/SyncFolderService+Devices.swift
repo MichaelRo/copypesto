@@ -15,7 +15,9 @@ extension SyncFolderService {
             context: WriteContext(
                 found: current, layout: layout, identity: identity, folderProbe: folderProbe, now: now
             ),
-            kind: deviceKind, admitted: water.admitted ?? []
+            kind: deviceKind,
+            admitted: water.admitted ?? [],
+            pinnedKeys: (water.pins ?? [:]).compactMapValues(\.keys)
         )
         guard !isStopped, !Task.isCancelled else { return }
         publishDevices(current, files)
@@ -100,16 +102,28 @@ extension SyncFolderService {
     /// with the disk, not with memory, keeps a relaunch from uploading an unchanged file.
     @concurrent
     static func exchangeDeviceFiles(
-        context: WriteContext, kind: SyncDeviceKind, admitted: [SyncDeviceAbout.Admission]
+        context: WriteContext,
+        kind: SyncDeviceKind,
+        admitted: [SyncDeviceAbout.Admission],
+        pinnedKeys: [String: SyncDevicePublicKeys] = [:]
     ) async
     -> DeviceFiles {
         let found = context.found
         let me = context.identity.deviceID
         var files = DeviceFiles()
         for record in found.devices {
+            var effectiveRecord = record
+            if let pinned = pinnedKeys[record.deviceID],
+               pinned.keyID == record.keys.keyID,
+               (pinned.pqSigning != nil && record.keys.pqSigning == nil)
+               || (pinned.pqAgreement != nil && record.keys.pqAgreement == nil)
+            {
+                effectiveRecord.keys = pinned
+            }
             guard let data = SyncSmallFile.read(context.layout.about(record.deviceID)),
                   let about = try? SyncDeviceAbout.open(
-                      data, syncKey: found.key, vaultID: found.vault.vaultID, epoch: found.epoch, signer: record
+                      data, syncKey: found.key, vaultID: found.vault.vaultID, epoch: found.epoch,
+                      signer: effectiveRecord
                   ) else { continue }
             files.abouts[record.deviceID] = about
         }

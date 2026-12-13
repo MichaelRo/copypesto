@@ -146,6 +146,9 @@ public struct SyncDevicePublicKeys: Codable, Equatable, Sendable {
     }
 
     func validatePostQuantumKeys() throws {
+        guard (pqSigning == nil) == (pqAgreement == nil) else {
+            throw SyncError.malformed("pq keys")
+        }
         if let pqSigning {
             guard pqSigning.count == PostQuantumSupport.mldsa65PublicKeyBytes else {
                 throw SyncError.malformed("pq signing key")

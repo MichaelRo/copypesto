@@ -102,6 +102,7 @@ public final class SyncController {
     private(set) var service: SyncFolderService?
     var identity: SyncIdentity?
     var approverID: String?
+    var expectedApproverKeys: SyncDevicePublicKeys?
     /// The pairing code this device shows, and when it began showing it; in memory only, never written (ADR 0121).
     @ObservationIgnored var shownOffer: SyncPairingOffer?
     @ObservationIgnored var shownOfferStartedAt: Date?
@@ -255,7 +256,7 @@ public final class SyncController {
                     pqAgreement: stored.pqAgreement ?? pqAgreement
                 )
                 try env.deviceKeys.saveDeviceKeys(upgraded)
-                keys = upgraded
+                keys = (try? env.deviceKeys.deviceKeys()) ?? upgraded
             } else {
                 keys = stored
             }
@@ -347,6 +348,7 @@ public final class SyncController {
             try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)
             try request.serialized().write(to: layout.joinRequest(me.deviceID), options: .atomic)
             approverID = approver.deviceID
+            expectedApproverKeys = approver.keys
             flow = .pairing(words: request.pairingWords(approver: approver.keys), approver: approver.name)
         } catch {
             flow = .failed(Self.describe(error, device: env.deviceKind))
@@ -371,6 +373,7 @@ public final class SyncController {
         let url = layout.grants(approverID).appendingPathComponent("\(me.deviceID).pestogrant")
         guard let data = SyncSmallFile.read(url), let grant = try? SyncGrant.parse(data),
               let approver = Self.publicIdentities(layout).first(where: { $0.deviceID == approverID }),
+              expectedApproverKeys.map({ approver.keys == $0 }) ?? true,
               scannedOffer.map({ SyncPairingTag.fingerprint(of: approver.keys, matches: $0.fingerprint) }) ?? true,
               case let .needsKey(vault) = try? openGroup() else { return }
         do {
@@ -381,6 +384,7 @@ public final class SyncController {
             try env.keyStore.saveSyncKey(opened.key, vaultID: vault.vaultID, epoch: opened.epoch)
             try? FileManager.default.removeItem(at: layout.joinRequest(me.deviceID))
             self.approverID = nil
+            expectedApproverKeys = nil
             scannedOffer = nil
             Task { await turnOn() }
         } catch {

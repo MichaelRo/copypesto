@@ -100,7 +100,8 @@ public struct SyncHead: Codable, Equatable, Sendable {
             pqSignature: pqSig,
             over: head.signingBytes(),
             context: "head",
-            signerID: head.signerKeyID
+            signerID: head.signerKeyID,
+            deviceID: deviceID
         )
         return head
     }

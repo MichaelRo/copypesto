@@ -183,13 +183,13 @@ extension SyncFolderService {
 
     @concurrent
     static func verifySegmentOffMain(
-        url: URL, found: SyncGroup, isReadable: @Sendable (URL) -> Bool
+        url: URL, found: SyncGroup, trust: SyncTrust, isReadable: @Sendable (URL) -> Bool
     ) async throws
     -> VerifiedSyncSegment?? {
         guard isReadable(url), let data = readBoundedRegularFile(at: url) else { return nil }
         do {
             return try .some(SyncSegmentReader.verify(
-                data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
+                data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
             ))
         } catch SyncError.wrongEpoch {
             return .some(nil)

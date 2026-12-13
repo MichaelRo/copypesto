@@ -269,13 +269,25 @@ public final class SyncFolderService {
     /// key. A Mac that is already announced writes nothing again, so a restart never re-stamps (and so never overrides)
     /// an edit another Mac made meanwhile.
     private func switchEpochIfNeeded(_ found: SyncGroup) async throws {
-        let announced = found.devices.contains { $0.deviceID == identity.deviceID }
+        let ownRecord = found.devices.first { $0.deviceID == identity.deviceID }
+        let announced = ownRecord != nil
         let epochChanged = group.map { $0.epoch != found.epoch } ?? false
         if announced, !epochChanged {
-            group = found
-            publishPeerDevices(found)
+            if let ownRecord, ownRecord.keys != identity.keys.publicKeys {
+                // Device upgraded from OS 15/18 to OS 26+: re-publish PQ public keys without re-stamping history.
+                try SyncGroupManager.writeDeviceRecord(
+                    layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
+                )
+                group = try SyncGroupManager.openGroup(layout: layout, keyStore: keyStore) ?? found
+            } else {
+                group = found
+            }
+            publishPeerDevices(group ?? found)
             await sendUnstampedOnce()
             return
+        }
+        if epochChanged {
+            try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
         }
         try SyncGroupManager.writeDeviceRecord(
             layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
@@ -291,6 +303,10 @@ public final class SyncFolderService {
         let updated = try SyncGroupManager.openGroup(layout: layout, keyStore: keyStore) ?? found
         group = updated
         publishPeerDevices(updated)
+    }
+
+    var pinnedKeys: [String: SyncDevicePublicKeys] {
+        (water.pins ?? [:]).compactMapValues(\.keys)
     }
 
     private func publishPeerDevices(_ current: SyncGroup) {
@@ -485,7 +501,7 @@ private extension SyncFolderService {
             if todo.count > 1 { set(.receiving(done: index, total: todo.count)) }
             let url = layout.log(device).appendingPathComponent(name)
             guard let verified = try await Self.verifySegmentOffMain(
-                url: url, found: found, isReadable: isReadable
+                url: url, found: found, trust: found.trust(pinnedKeys: pinnedKeys), isReadable: isReadable
             ) else {
                 // Waiting on iCloud placeholder or wrongEpoch? verifySegmentOffMain distinguishes via enum.
                 try await flushBatch()

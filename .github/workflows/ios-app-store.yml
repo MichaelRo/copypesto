@@ -42,6 +42,11 @@ on:
         type: string
         required: false
         default: ""
+      whats_new:
+        description: "Override en-US What's New text for App Store updates (optional)"
+        type: string
+        required: false
+        default: ""
       build_number:
         description: "Override iOS CFBundleVersion (CURRENT_PROJECT_VERSION) for archive-build (optional)"
         type: string
@@ -63,11 +68,165 @@ concurrency:
 # Actions are pinned to commit SHAs (tags can move).
 
 jobs:
-  screenshots:
-    name: Capture & frame App Store screenshots
+  capture-iphone:
+    name: Capture iPhone App Store screenshots
     if: inputs.capture_screenshots || inputs.upload_screenshots
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the newest Xcode
+        run: |
+          developer_dir="$(scripts/select-xcode.sh --print-developer-dir)"
+          echo "DEVELOPER_DIR=$developer_dir" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$developer_dir" xcodebuild -version
+
+      - name: Install pinned tools (XcodeGen, SwiftFormat, SwiftLint; checksummed)
+        run: |
+          tools="$(scripts/install-tools.sh)"
+          echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project
+        run: make generate
+
+      - name: Capture iPhone App Store screenshots
+        run: |
+          set -euo pipefail
+          rm -rf .build/app-store/raw .build/pictures/gha && mkdir -p .build/app-store/raw .build/pictures/gha
+          UDID="$(python3 - <<'PY'
+          import json, subprocess
+          wanted = ["iPhone 18 Pro Max", "iPhone 17 Pro Max", "iPhone 16 Pro Max"]
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          for name in wanted:
+              for runtime, items in sorted(devices.items(), reverse=True):
+                  for d in items:
+                      if d["name"] == name and d.get("isAvailable", True):
+                          print(d["udid"]); raise SystemExit
+          raise SystemExit(1)
+          PY
+          )"
+          xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+            -destination "platform=iOS Simulator,id=$UDID" build-for-testing
+          xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPhone_storePictures \
+            -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPhone_storePictureOfTheWelcomeSync \
+            -resultBundlePath .build/pictures/gha/iphone.xcresult test-without-building
+          xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \
+            -resultBundlePath .build/pictures/gha/ext-iphone.xcresult test-without-building
+          xcrun simctl status_bar "$UDID" clear || true
+          xcrun xcresulttool export attachments --path .build/pictures/gha/iphone.xcresult --output-path .build/pictures/gha/iphone-att >/dev/null
+          xcrun xcresulttool export attachments --path .build/pictures/gha/ext-iphone.xcresult --output-path .build/pictures/gha/ext-iphone-att >/dev/null
+          python3 - .build/pictures/gha/iphone-att .build/pictures/gha/ext-iphone-att .build/app-store/raw <<'PY'
+          import json, os, re, shutil, sys
+          out = sys.argv[-1]
+          for raw in sys.argv[1:-1]:
+              for test in json.load(open(os.path.join(raw, "manifest.json"))):
+                  for att in test.get("attachments", []):
+                      name = re.sub(r"_0_[0-9A-F-]{36}(\.\w+)?$", "", att.get("suggestedHumanReadableName", ""))
+                      src = os.path.join(raw, att["exportedFileName"])
+                      if name.startswith("ios-store-iphone-") and src.endswith(".png"):
+                          shutil.copyfile(src, os.path.join(out, name + ".png"))
+          PY
+
+      - name: Upload raw iPhone screenshots artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-raw-iphone
+          path: .build/app-store/raw/
+          retention-days: 1
+
+  capture-ipad:
+    name: Capture iPad App Store screenshots
+    if: inputs.capture_screenshots || inputs.upload_screenshots
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the newest Xcode
+        run: |
+          developer_dir="$(scripts/select-xcode.sh --print-developer-dir)"
+          echo "DEVELOPER_DIR=$developer_dir" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$developer_dir" xcodebuild -version
+
+      - name: Install pinned tools (XcodeGen, SwiftFormat, SwiftLint; checksummed)
+        run: |
+          tools="$(scripts/install-tools.sh)"
+          echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project
+        run: make generate
+
+      - name: Capture iPad App Store screenshots
+        run: |
+          set -euo pipefail
+          rm -rf .build/app-store/raw .build/pictures/gha && mkdir -p .build/app-store/raw .build/pictures/gha
+          UDID="$(python3 - <<'PY'
+          import json, subprocess
+          wanted = ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)"]
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          for name in wanted:
+              for runtime, items in sorted(devices.items(), reverse=True):
+                  for d in items:
+                      if d["name"] == name and d.get("isAvailable", True):
+                          print(d["udid"]); raise SystemExit
+          raise SystemExit(1)
+          PY
+          )"
+          xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+            -destination "platform=iOS Simulator,id=$UDID" build-for-testing
+          xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPad_storePictures \
+            -resultBundlePath .build/pictures/gha/ipad.xcresult test-without-building
+          xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \
+            -resultBundlePath .build/pictures/gha/ext-ipad.xcresult test-without-building
+          xcrun simctl status_bar "$UDID" clear || true
+          xcrun xcresulttool export attachments --path .build/pictures/gha/ipad.xcresult --output-path .build/pictures/gha/ipad-att >/dev/null
+          xcrun xcresulttool export attachments --path .build/pictures/gha/ext-ipad.xcresult --output-path .build/pictures/gha/ext-ipad-att >/dev/null
+          python3 - .build/pictures/gha/ipad-att .build/pictures/gha/ext-ipad-att .build/app-store/raw <<'PY'
+          import json, os, re, shutil, sys
+          out = sys.argv[-1]
+          for raw in sys.argv[1:-1]:
+              for test in json.load(open(os.path.join(raw, "manifest.json"))):
+                  for att in test.get("attachments", []):
+                      name = re.sub(r"_0_[0-9A-F-]{36}(\.\w+)?$", "", att.get("suggestedHumanReadableName", ""))
+                      src = os.path.join(raw, att["exportedFileName"])
+                      if name.startswith("ios-store-ipad-") and src.endswith(".png"):
+                          shutil.copyfile(src, os.path.join(out, name + ".png"))
+          PY
+
+      - name: Upload raw iPad screenshots artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-raw-ipad
+          path: .build/app-store/raw/
+          retention-days: 1
+
+  frame-screenshots:
+    name: Frame App Store screenshots & render artwork
+    needs: [capture-iphone, capture-ipad]
+    if: >-
+      ${{ always() && !cancelled()
+      && (inputs.capture_screenshots || inputs.upload_screenshots || inputs.upload_artwork)
+      && (needs.capture-iphone.result == 'success' || needs.capture-iphone.result == 'skipped')
+      && (needs.capture-ipad.result == 'success' || needs.capture-ipad.result == 'skipped') }}
+    runs-on: xcode-27
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,68 +242,19 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install pinned tools (XcodeGen, SwiftFormat, SwiftLint; checksummed)
-        run: |
-          tools="$(scripts/install-tools.sh)"
-          echo "$tools" >> "$GITHUB_PATH"
+      - name: Download raw iPhone screenshots artifact
+        if: inputs.capture_screenshots || inputs.upload_screenshots
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-store-raw-iphone
+          path: .build/app-store/raw
 
-      - name: Generate Xcode project
-        run: make generate
-
-      - name: Capture iPhone & iPad App Store screenshots
-        run: |
-          set -euo pipefail
-          rm -rf .build/app-store/raw .build/pictures/gha && mkdir -p .build/app-store/raw .build/pictures/gha
-          find_sim() {
-            python3 - "$1" <<'PY'
-          import json, subprocess, sys
-          wanted = sys.argv[1].split("|")
-          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
-          for name in wanted:
-              for runtime, items in sorted(devices.items(), reverse=True):
-                  for d in items:
-                      if d["name"] == name and d.get("isAvailable", True):
-                          print(d["udid"]); raise SystemExit
-          raise SystemExit(1)
-          PY
-          }
-          IPHONE_UDID="$(find_sim 'iPhone 18 Pro Max|iPhone 17 Pro Max|iPhone 16 Pro Max')"
-          IPAD_UDID="$(find_sim 'iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)')"
-          for pair in "iphone:$IPHONE_UDID" "ipad:$IPAD_UDID"; do
-            tag="${pair%%:*}"; udid="${pair#*:}"
-            xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
-            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-            if [[ "$tag" == "iphone" ]]; then
-              store_tests=(
-                -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPhone_storePictures
-                -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPhone_storePictureOfTheWelcomeSync
-              )
-            else
-              store_tests=(
-                -only-testing:PestoMobileUITests/StoreScreenshotTests/test_onIPad_storePictures
-              )
-            fi
-            xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
-              -destination "platform=iOS Simulator,id=$udid" "${store_tests[@]}" \
-              -resultBundlePath ".build/pictures/gha/$tag.xcresult" test
-            xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
-              -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \
-              -resultBundlePath ".build/pictures/gha/ext-$tag.xcresult" test
-            xcrun simctl status_bar "$udid" clear || true
-            xcrun xcresulttool export attachments --path ".build/pictures/gha/$tag.xcresult" --output-path ".build/pictures/gha/$tag-att" >/dev/null
-            xcrun xcresulttool export attachments --path ".build/pictures/gha/ext-$tag.xcresult" --output-path ".build/pictures/gha/ext-$tag-att" >/dev/null
-            python3 - ".build/pictures/gha/$tag-att" ".build/pictures/gha/ext-$tag-att" .build/app-store/raw <<'PY'
-          import json, os, re, shutil, sys
-          out = sys.argv[-1]
-          for raw in sys.argv[1:-1]:
-              for test in json.load(open(os.path.join(raw, "manifest.json"))):
-                  for att in test.get("attachments", []):
-                      name = re.sub(r"_0_[0-9A-F-]{36}(\.\w+)?$", "", att.get("suggestedHumanReadableName", ""))
-                      src = os.path.join(raw, att["exportedFileName"])
-                      if name.startswith("ios-store-") and src.endswith(".png"):
-                          shutil.copyfile(src, os.path.join(out, name + ".png"))
-          PY
-          done
+      - name: Download raw iPad screenshots artifact
+        if: inputs.capture_screenshots || inputs.upload_screenshots
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-store-raw-ipad
+          path: .build/app-store/raw
 
       - name: Frame screenshots & validate
         run: |
@@ -153,12 +263,15 @@ jobs:
             exit 1
           }
           make test-scripts
-          make frame-app-store-screenshots
+          if [[ "${{ inputs.capture_screenshots || inputs.upload_screenshots }}" == "true" ]]; then
+            make frame-app-store-screenshots
+            make upload-app-store-screenshots DRY_RUN=1
+          fi
           make render-app-store-artwork
-          make upload-app-store-screenshots DRY_RUN=1
           make upload-app-store-artwork DRY_RUN=1
 
       - name: Upload framed screenshots artifact
+        if: inputs.capture_screenshots || inputs.upload_screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-store-framed-screenshots
@@ -174,7 +287,7 @@ jobs:
 
   upload-screenshots:
     name: Upload framed screenshots to ASC
-    needs: [screenshots]
+    needs: [frame-screenshots]
     if: inputs.upload_screenshots
     runs-on: ubuntu-24.04
     environment: release
@@ -219,7 +332,7 @@ jobs:
 
   upload-artwork:
     name: Upload Creative Assets to ASC Asset Library
-    needs: [screenshots]
+    needs: [frame-screenshots]
     if: inputs.upload_artwork
     runs-on: ubuntu-24.04
     environment: release
@@ -290,6 +403,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_VERSION: ${{ inputs.version }}
+          ASC_WHATS_NEW: ${{ inputs.whats_new }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: make upload-app-store-metadata
 

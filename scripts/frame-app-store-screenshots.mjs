@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,17 +11,12 @@ const manualDir = path.join(root, ".build", "app-store", "manual");
 const outBase = path.join(root, ".build", "app-store", "framed");
 const chromePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-if (!fs.existsSync(chromePath)) {
-  console.error(`Chrome not found at ${chromePath}`);
-  process.exit(1);
-}
-
 function resolveShot(manualName, rawName) {
   const manualPath = path.join(manualDir, manualName);
   return fs.existsSync(manualPath) ? manualPath : path.join(rawDir, rawName);
 }
 
-const iphoneSpecs = [
+export const iphoneSpecs = [
   {
     id: "01-library",
     source: path.join(rawDir, "ios-store-iphone-01-library.png"),
@@ -72,7 +67,7 @@ const iphoneSpecs = [
   },
 ];
 
-const ipadSpecs = [
+export const ipadSpecs = [
   {
     id: "01-library",
     source: path.join(rawDir, "ios-store-ipad-01-library.png"),
@@ -140,7 +135,7 @@ function brandGround(width, height) {
   </svg>`;
 }
 
-function buildHtml({ dataUri, headline, subtitle, isPad }) {
+export function buildHtml({ dataUri, headline, subtitle, isPad }) {
   const width = isPad ? 2752 : 1320;
   const height = isPad ? 2064 : 2868;
   const padTop = isPad ? 72 : 104;
@@ -269,48 +264,182 @@ function buildHtml({ dataUri, headline, subtitle, isPad }) {
 </html>`;
 }
 
-function stripAlphaToOpaquePng(pngPath) {
+export function parseDevToolsWsUrl(stderrText) {
+  const match = String(stderrText).match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/);
+  return match ? match[1] : null;
+}
+
+function stripAlphaToOpaquePngBatch(pngPaths) {
+  if (pngPaths.length === 0) return;
   const swiftCode = `
 import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
-let url = URL(fileURLWithPath: CommandLine.arguments[1])
-guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
-    fputs("Failed to load \\(url.path)\\n", stderr)
-    exit(1)
+for arg in CommandLine.arguments.dropFirst() {
+    let url = URL(fileURLWithPath: arg)
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+          let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+        fputs("Failed to load \\(url.path)\\n", stderr)
+        exit(1)
+    }
+    let width = img.width
+    let height = img.height
+    let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    guard let ctx = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ) else {
+        fputs("Failed to create CGContext\\n", stderr)
+        exit(1)
+    }
+    ctx.setFillColor(CGColor(red: 250/255, green: 247/255, blue: 238/255, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
+    guard let opaque = ctx.makeImage(),
+          let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+        fputs("Failed to write opaque PNG\\n", stderr)
+        exit(1)
+    }
+    CGImageDestinationAddImage(dest, opaque, nil)
+    if !CGImageDestinationFinalize(dest) { exit(1) }
 }
-let width = img.width
-let height = img.height
-let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-guard let ctx = CGContext(
-    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-    space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-) else {
-    fputs("Failed to create CGContext\\n", stderr)
-    exit(1)
-}
-ctx.setFillColor(CGColor(red: 250/255, green: 247/255, blue: 238/255, alpha: 1))
-ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-ctx.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
-guard let opaque = ctx.makeImage(),
-      let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-    fputs("Failed to write opaque PNG\\n", stderr)
-    exit(1)
-}
-CGImageDestinationAddImage(dest, opaque, nil)
-if !CGImageDestinationFinalize(dest) { exit(1) }
 `;
-  execFileSync("swift", ["-e", swiftCode, pngPath], { stdio: "inherit" });
+  execFileSync("swift", ["-e", swiftCode, ...pngPaths], { stdio: "inherit" });
 }
 
-function renderBatch(specs, targetDir, { width, height, isPad }) {
+class CdpClient {
+  #ws;
+  #nextId = 1;
+  #pending = new Map();
+  #waiters = new Map();
+
+  constructor(ws) {
+    this.#ws = ws;
+    const failAll = err => {
+      for (const { reject } of this.#pending.values()) reject(err);
+      this.#pending.clear();
+      for (const list of this.#waiters.values()) {
+        for (const reject of list.map(w => w.reject)) reject(err);
+      }
+      this.#waiters.clear();
+    };
+    ws.addEventListener("error", event => failAll(event.error || new Error("Chrome DevTools WebSocket error")));
+    ws.addEventListener("close", () => failAll(new Error("Chrome DevTools WebSocket closed unexpectedly")));
+    ws.addEventListener("message", event => {
+      const msg = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
+      if (msg.id && this.#pending.has(msg.id)) {
+        const { resolve, reject } = this.#pending.get(msg.id);
+        this.#pending.delete(msg.id);
+        if (msg.error) reject(new Error(`${msg.error.code}: ${msg.error.message}`));
+        else resolve(msg.result);
+      } else if (msg.method && this.#waiters.has(msg.method)) {
+        const list = this.#waiters.get(msg.method);
+        this.#waiters.delete(msg.method);
+        for (const w of list) w.resolve(msg.params);
+      }
+    });
+  }
+
+  send(method, params = {}) {
+    const id = this.#nextId++;
+    return new Promise((resolve, reject) => {
+      this.#pending.set(id, { resolve, reject });
+      this.#ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  waitFor(method, timeoutMs = 15000) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Timed out waiting for CDP event ${method}`)), timeoutMs);
+      const list = this.#waiters.get(method) || [];
+      list.push({
+        resolve: params => {
+          clearTimeout(timer);
+          resolve(params);
+        },
+        reject: err => {
+          clearTimeout(timer);
+          reject(err);
+        }
+      });
+      this.#waiters.set(method, list);
+    });
+  }
+
+  close() {
+    this.#ws.close();
+  }
+}
+
+async function launchPersistentChrome(userDataDir) {
+  const proc = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--hide-scrollbars",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--remote-debugging-port=0",
+      "--remote-debugging-address=127.0.0.1",
+      `--user-data-dir=${userDataDir}`,
+      "about:blank"
+    ],
+    { stdio: ["ignore", "ignore", "pipe"] }
+  );
+
+  const browserWsUrl = await new Promise((resolve, reject) => {
+    let stderr = "";
+    const timer = setTimeout(() => reject(new Error(`Chrome DevTools failed to start:\n${stderr}`)), 15000);
+    proc.stderr.on("data", chunk => {
+      stderr += chunk.toString("utf8");
+      const url = parseDevToolsWsUrl(stderr);
+      if (url) {
+        clearTimeout(timer);
+        resolve(url);
+      }
+    });
+    proc.once("exit", code => {
+      clearTimeout(timer);
+      reject(new Error(`Chrome exited early (${code}):\n${stderr}`));
+    });
+  });
+
+  try {
+    const { origin } = new URL(browserWsUrl.replace(/^ws:/, "http:"));
+    const targets = await fetch(`${origin}/json/list`).then(r => r.json());
+    const pageTarget = targets.find(t => t.type === "page" && t.webSocketDebuggerUrl) || targets[0];
+    if (!pageTarget?.webSocketDebuggerUrl) {
+      throw new Error("No page target exposed by headless Chrome");
+    }
+
+    const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", err => reject(err.error || new Error("WebSocket connection failed")), { once: true });
+    });
+    const cdp = new CdpClient(ws);
+    await cdp.send("Page.enable");
+    return { proc, cdp };
+  } catch (err) {
+    if (!proc.killed) proc.kill("SIGKILL");
+    throw err;
+  }
+}
+
+async function renderBatch(cdp, specs, targetDir, { width, height, isPad }) {
   fs.mkdirSync(targetDir, { recursive: true });
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pesto-frame-"));
-  let count = 0;
+  const outPaths = [];
   try {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
     for (const spec of specs) {
       if (!fs.existsSync(spec.source)) {
         throw new Error(`Missing required screenshot: ${spec.source}`);
@@ -323,23 +452,15 @@ function renderBatch(specs, targetDir, { width, height, isPad }) {
         htmlPath,
         buildHtml({ dataUri: `data:image/${ext};base64,${b64}`, headline: spec.headline, subtitle: spec.subtitle, isPad })
       );
-      try {
-        execFileSync(chromePath, [
-          "--headless=new",
-          "--disable-gpu",
-          "--hide-scrollbars",
-          `--window-size=${width},${height}`,
-          "--force-device-scale-factor=1",
-          `--screenshot=${outPath}`,
-          `file://${htmlPath}`,
-        ], { stdio: "pipe" });
-      } catch (err) {
-        if (!fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
-          throw err;
-        }
-        console.warn(`chrome exited with ${err.status ?? "error"} after writing ${path.relative(root, outPath)}; continuing validation`);
-      }
-      stripAlphaToOpaquePng(outPath);
+      const loaded = cdp.waitFor("Page.loadEventFired");
+      await cdp.send("Page.navigate", { url: `file://${htmlPath}` });
+      await loaded;
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+      fs.writeFileSync(outPath, Buffer.from(shot.data, "base64"));
+      outPaths.push(outPath);
+    }
+    stripAlphaToOpaquePngBatch(outPaths);
+    for (const outPath of outPaths) {
       const sipsOut = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", outPath], {
         encoding: "utf8",
       });
@@ -347,15 +468,52 @@ function renderBatch(specs, targetDir, { width, height, isPad }) {
         throw new Error(`Invalid output for ${outPath}:\n${sipsOut}`);
       }
       console.log(`framed ${path.relative(root, outPath)} (${width}x${height}, opaque RGB)`);
-      count++;
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-  return count;
+  return outPaths.length;
 }
 
-fs.rmSync(outBase, { recursive: true, force: true });
-const iphoneCount = renderBatch(iphoneSpecs, path.join(outBase, "iphone"), { width: 1320, height: 2868, isPad: false });
-const ipadCount = renderBatch(ipadSpecs, path.join(outBase, "ipad"), { width: 2752, height: 2064, isPad: true });
-console.log(`Done: ${iphoneCount} iPhone + ${ipadCount} iPad framed screenshots in ${path.relative(root, outBase)}`);
+async function main() {
+  if (!fs.existsSync(chromePath)) {
+    console.error(`Chrome not found at ${chromePath}`);
+    process.exit(1);
+  }
+  fs.rmSync(outBase, { recursive: true, force: true });
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "pesto-chrome-profile-"));
+  let proc = null;
+  let cdp = null;
+  try {
+    ({ proc, cdp } = await launchPersistentChrome(profileDir));
+    const iphoneCount = await renderBatch(cdp, iphoneSpecs, path.join(outBase, "iphone"), {
+      width: 1320,
+      height: 2868,
+      isPad: false
+    });
+    const ipadCount = await renderBatch(cdp, ipadSpecs, path.join(outBase, "ipad"), {
+      width: 2752,
+      height: 2064,
+      isPad: true
+    });
+    console.log(`Done: ${iphoneCount} iPhone + ${ipadCount} iPad framed screenshots in ${path.relative(root, outBase)}`);
+  } finally {
+    try {
+      cdp?.close();
+    } catch {}
+    if (proc && !proc.killed) {
+      proc.kill("SIGTERM");
+      setTimeout(() => {
+        if (!proc.killed) proc.kill("SIGKILL");
+      }, 1500).unref();
+    }
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
+}

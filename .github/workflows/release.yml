@@ -25,6 +25,10 @@ on:
         description: "Provisioning profile name for Mac widget (optional; requires sync_profile)"
         type: string
         default: ""
+      dry_run:
+        description: "Build, sign, notarize, and Sparkle-sign DMG without publishing a GitHub Release"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -267,15 +271,20 @@ jobs:
             exit 0
           fi
           SIGN_UPDATE="${RUNNER_TEMP}/release-app/sign_update"
+          if [[ ! -f "$SIGN_UPDATE" ]]; then
+            echo "::error::Sparkle sign_update binary missing from release-app artifact"
+            exit 1
+          fi
           [[ -x "$SIGN_UPDATE" ]] || chmod +x "$SIGN_UPDATE"
           SPARKLE_KEY_PATH="${RUNNER_TEMP}/sparkle.key"
-          echo "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH"
+          (umask 077 && printf '%s\n' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH")
           SPARKLE_SIG="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_PATH" "$DMG")"
           rm -f "$SPARKLE_KEY_PATH"
           echo "SPARKLE_SIG=$SPARKLE_SIG" >> "$GITHUB_ENV"
           echo "$SPARKLE_SIG"
 
       - name: Create GitHub Release
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -314,6 +323,7 @@ jobs:
             --target "${{ github.sha }}"
 
       - name: Trigger downstream website & Homebrew tap updates (optional)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_DISPATCH_TOKEN }}
         run: |

@@ -32,9 +32,11 @@ public enum SyncPostQuantumReadiness: Equatable, Sendable {
 
     private static func containsActiveEpochV1Grant(group: SyncGroup, layout: SyncFolderLayout) -> Bool {
         let expectedVaultHex = group.vault.vaultID.hexString
+        let trust = group.trust
+        let leftIDs = layout.leftDeviceIDs()
         let fm = FileManager.default
-        for deviceID in layout.deviceIDs() {
-            let grantsDir = layout.grants(deviceID)
+        for record in group.devices where !leftIDs.contains(record.deviceID) {
+            let grantsDir = layout.grants(record.deviceID)
             guard let names = try? fm.contentsOfDirectory(atPath: grantsDir.path) else { continue }
             for name in names where name.hasSuffix(".pestogrant") && !name.hasPrefix(".") {
                 let url = grantsDir.appendingPathComponent(name)
@@ -42,7 +44,8 @@ public enum SyncPostQuantumReadiness: Equatable, Sendable {
                       let grant = try? SyncGrant.parse(data) else { continue }
                 if grant.epoch == group.epoch,
                    (grant.version ?? 1) == 1,
-                   grant.vaultID == expectedVaultHex
+                   grant.vaultID == expectedVaultHex,
+                   grant.verifySignature(against: trust, deviceID: record.deviceID, enforcePostQuantum: false)
                 {
                     return true
                 }

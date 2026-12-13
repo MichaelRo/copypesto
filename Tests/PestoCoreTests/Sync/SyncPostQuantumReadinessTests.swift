@@ -85,13 +85,14 @@ struct SyncPostQuantumReadinessTests {
         #expect(readiness == .waitingForPeers(count: 1))
     }
 
-    @Test("v2 vault with a lingering v1 grant for current epoch is readyToRotate")
+    @Test("v2 vault with a verified lingering v1 grant for current epoch is readyToRotate")
     func whenV2VaultHasActiveEpochV1Grant_thenReadyToRotate() throws {
         let layout = try makeTempLayout()
         defer { try? FileManager.default.removeItem(at: layout.root) }
 
-        let approverClassical = SyncDeviceKeys.generate(includePostQuantum: false)
         let approverPQ = try pqKeys()
+        // Same classical identity before upgrading to OS 26 PQ keys (same keyID).
+        let approverClassical = SyncDeviceKeys(signing: approverPQ.signing, agreement: approverPQ.agreement)
         let joinerPQ = try pqKeys()
         let syncKey = SyncKey.generate()
         let vault = SyncVault.create(epoch: 2, syncKey: syncKey, creator: approverPQ)
@@ -120,6 +121,45 @@ struct SyncPostQuantumReadinessTests {
             group: group, layout: layout, postQuantumAvailable: true
         )
         #expect(readiness == .readyToRotate(epoch: 2))
+    }
+
+    @Test("untrusted or forged v1 grant on v2 vault is ignored and stays upToDate")
+    func whenUntrustedOrForgedV1GrantPresent_thenIgnoredAndUpToDate() throws {
+        let layout = try makeTempLayout()
+        defer { try? FileManager.default.removeItem(at: layout.root) }
+
+        let creator = try pqKeys()
+        let peer = try pqKeys()
+        let attacker = SyncDeviceKeys.generate(includePostQuantum: false)
+        let syncKey = SyncKey.generate()
+        let vault = SyncVault.create(epoch: 2, syncKey: syncKey, creator: creator)
+
+        let request = try SyncJoinRequest(
+            deviceID: "ios-1",
+            name: "iPhone",
+            keys: peer.publicKeys,
+            vaultID: vault.vaultID,
+            approverKeyID: attacker.publicKeys.keyID,
+            createdAt: now
+        ).signed(by: peer)
+        let forgedGrant = try SyncGrant.seal(
+            key: syncKey, vaultID: vault.vaultID, epoch: 2, to: request, approver: attacker
+        )
+        try FileManager.default.createDirectory(at: layout.grants("mac-1"), withIntermediateDirectories: true)
+        try forgedGrant.serialized().write(to: layout.grants("mac-1").appendingPathComponent("spoof.pestogrant"))
+        try FileManager.default.createDirectory(at: layout.grants("rogue-1"), withIntermediateDirectories: true)
+        try forgedGrant.serialized().write(to: layout.grants("rogue-1").appendingPathComponent("spoof2.pestogrant"))
+
+        let devices = [
+            SyncDeviceRecord(deviceID: "mac-1", name: "Mac", keys: creator.publicKeys, epoch: 2, createdAt: now),
+            SyncDeviceRecord(deviceID: "ios-1", name: "iPhone", keys: peer.publicKeys, epoch: 2, createdAt: now)
+        ]
+        let group = SyncGroup(vault: vault, key: syncKey, devices: devices)
+
+        let readiness = SyncPostQuantumReadiness.evaluate(
+            group: group, layout: layout, postQuantumAvailable: true
+        )
+        #expect(readiness == .upToDate)
     }
 
     @Test("below OS 26 returns notApplicable")

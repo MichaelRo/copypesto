@@ -374,9 +374,10 @@ the bounds; `QuickInsertEnvelopeTests`: sealing, refusals, no plaintext in the b
 picker's sections, search and empty states) and in the iOS app (`MobileQuickInsertTests`: off means no file and no
 Keychain read, a history change and leaving the foreground write it, Clear History empties it, a clip made secret
 leaves it, and the extension's read path opens what the app wrote), with a temp folder and `MemorySecrets`.
-`PestoAutoFill` has no test target. In the iOS 27.2 simulator the extension is registered (`pluginkit`) and the edit
-menu offers AutoFill, but Settings > General > AutoFill & Passwords did not list Pesto (nor with `ProvidesPasswords`
-added as an experiment), so picking a clip through the real AutoFill sheet is a hand check on a signed device build.
+The AutoFill extension has no dedicated test target. In disposable iOS 18 and 27.2 Simulators, Settings > General >
+AutoFill & Passwords listed Pesto and accepted the switch. Calendar offered AutoFill but did not list Pesto in that
+menu. Verify end-to-end insertion on a signed test device. A hosted picker demo checks the selection and text
+insertion callback in a sample form. It cannot confirm system integration.
 
 The keyboard (ADR 0061) reads the same set. Its decisions are tested in Core (`KeyboardMenuTests`: the four states,
 that without Full Access the set is never loaded and the order of sections; `QuickInsertEntryLabelTests`: a snippet

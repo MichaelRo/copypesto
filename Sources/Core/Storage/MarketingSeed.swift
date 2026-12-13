@@ -3,11 +3,12 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// One screenshot library. A capture opening changes where clips start in All.
+/// Web and Store stills share one library. The preview adds a full collection.
 public enum MarketingSeed {
     public enum Opening: String, Sendable {
         case web
         case appStore
+        case storePreview
     }
 
     public struct Collection: Sendable {
@@ -57,11 +58,52 @@ public enum MarketingSeed {
     private static let storeLead: [Clip] = [.gate, .pass, .basil, .packing, .secret, .jar, .guide, .swift, .snippet]
 
     public static func captures(opening: Opening, now: Date = .now) -> [Entry] {
+        if opening == .storePreview { return previewEntries(now: now) }
         let lead = opening == .web ? webLead : storeLead
         let newestFirst = lead + Clip.allCases.filter { !lead.contains($0) }
         return newestFirst.enumerated().reversed().map { index, clip in
             clip.entry(at: now.addingTimeInterval(-Double(index) * 300))
         }
+    }
+
+    private static func previewEntries(now: Date) -> [Entry] {
+        let details: [(String, MarketingSourceApp)] = [
+            ("Meet outside Gate B7 after security.", .messages),
+            ("Hotel check-in from 3 PM. Ask for a room facing the harbor.", .notes),
+            ("Gate closes 20 minutes before departure.", .browser),
+            ("The train to Brignole leaves from platform 4.", .messages),
+            ("Gate 2 for the ferry to Camogli", .notes),
+            ("Via Garibaldi, Genoa", .browser),
+            ("Table for four at 8 PM on the terrace", .messages),
+            ("Saturday walk · Boccadasse to Nervi", .notes),
+            ("Buongiorno, avete un tavolo per quattro?", .notes),
+            ("Market opens at 7 AM. Bring a tote for the picnic.", .messages),
+            ("Palazzo Rosso · Tickets at the entrance", .browser),
+            ("Pick up the bikes by the lighthouse.", .messages),
+            ("Return train · Sunday at 5:15 PM", .notes),
+            ("Save room for focaccia at the bakery near the station.", .messages),
+            ("Aquarium tickets · Sunday at 10 AM", .browser)
+        ]
+        let base = captures(opening: .appStore, now: now).map { entry in
+            entry.id == Clip.guide.id
+                ? Entry(id: entry.id, collectionID: Board.work.style.id, capture: entry.capture)
+                : entry
+        }
+        let extra = details.enumerated().map { index, detail in
+            let (text, source) = detail
+            let data = Data(text.utf8)
+            let capture = PasteboardCapture(
+                typeIdentifier: UTType.utf8PlainText.identifier, payload: data, payloadString: text,
+                frontmostBundleID: source.bundleID, timestamp: now.addingTimeInterval(-Double(index + 21) * 300),
+                contentHash: data.sha256Hex
+            ).with(captureMethod: .paste)
+            return Entry(
+                id: makeID(group: 3, number: UInt8(index)),
+                collectionID: Board.trip.style.id,
+                capture: capture
+            )
+        }
+        return extra.reversed() + base
     }
 
     private static func makeID(group: UInt8, number: UInt8) -> UUID {

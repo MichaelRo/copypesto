@@ -35,7 +35,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 usage() {
-    echo "Usage: $0 [iphone|ipad|all] [--store-both | --store-dark | --web [light|dark|both]]" >&2
+    echo "Usage: $0 [iphone|ipad|all] [--trip | --store-both | --store-dark | --web [light|dark|both]]" >&2
     exit 2
 }
 
@@ -46,7 +46,9 @@ case "${1:-all}" in
 esac
 mode=store
 appearances=(light)
-if [[ $# -eq 2 && "$2" == --store-both ]]; then
+if [[ $# -eq 2 && "$2" == --trip ]]; then
+    mode=trip
+elif [[ $# -eq 2 && "$2" == --store-both ]]; then
     appearances=(light dark)
 elif [[ $# -eq 2 && "$2" == --store-dark ]]; then
     appearances=(dark)
@@ -121,6 +123,8 @@ capture() {
         test="test_whenPreviewRunsOnIPad_thenTripAndPictureSearchWork"
     fi
 
+    if [[ "$mode" == trip ]]; then test="test_whenOrganizingATrip_thenCopyFlightAndGateTogether"; fi
+
     device=$(xcrun simctl create "Pesto Preview $layout $appearance" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime")
     devices+=("$device")
     xcrun simctl boot "$device"
@@ -129,7 +133,7 @@ capture() {
     xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 \
         --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 
-    if [[ "$layout" == iphone ]]; then
+    if [[ "$layout" == iphone && "$mode" != trip ]]; then
         # UIKit's system Paste control reads this disposable simulator's clipboard. The app's test seam separately
         # signals the presence of the same fictional copy, without touching a host clipboard or live app store.
         printf '%s' "$copy" | xcrun simctl pbcopy "$device"
@@ -174,7 +178,12 @@ for layout in "${layouts[@]}"; do
         else
             name="$layout"
             if [[ "$appearance" == dark ]]; then name="$name-dark"; fi
-            python3 scripts/preview_edit.py "$take/$name.raw.mov" "$output/app-store-$name.mp4" "$layout"
+            destination="$output/app-store-$name.mp4"
+            if [[ "$mode" == trip ]]; then
+                python3 scripts/preview_edit.py "$take/$name.raw.mov" "$output/app-store-trip-$name.mp4" "$layout" --trip
+            else
+                python3 scripts/preview_edit.py "$take/$name.raw.mov" "$destination" "$layout"
+            fi
         fi
     done
 done

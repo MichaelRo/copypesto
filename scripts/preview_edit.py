@@ -9,10 +9,10 @@ import subprocess
 WEB_RATE = 60
 
 
-def changes(raw, rate=4, threshold=2):
+def changes(raw, rate=4, threshold=2, limit=40):
     # A simulator may emit no frames during a hold. Sample by time before measuring changes.
     pixels = subprocess.check_output([
-        "ffmpeg", "-v", "error", "-i", raw, "-t", "40", "-vf", f"fps={rate},scale=96:96",
+        "ffmpeg", "-v", "error", "-i", raw, "-t", str(limit), "-vf", f"fps={rate},scale=96:96",
         "-pix_fmt", "gray", "-f", "rawvideo", "-"
     ])
     size = 96 * 96
@@ -29,6 +29,13 @@ def timing(transitions):
     if duration > 25:
         raise ValueError("Retake on a less busy simulator")
     return start, duration
+
+
+def trip_timing(transitions):
+    # XCTest can wait a minute for the context menu to report idle. Keep both sides of each hold.
+    gaps = [(left + 1, right - 0.5) for left, right in zip(transitions, transitions[1:]) if right - left > 15]
+    edited = [t - sum(end - start for start, end in gaps if end < t) for t in transitions]
+    return (*timing(edited), gaps)
 
 
 def has_motion_samples(times, samples=15, span=0.24):
@@ -119,7 +126,7 @@ def web_cut(raw, output, layout, source_duration, orientation, width, height):
     print(f"{path} ({width}×{height}, {frames / WEB_RATE:g} seconds, {WEB_RATE} fps) from {segments}")
 
 
-def export(raw, output, layout, web=False):
+def export(raw, output, layout, web=False, trip=False):
     width, height = (886, 1920) if layout == "iphone" else (1600, 1200)
     temporary_output = raw + ".partial.mp4"
     source = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", raw]))
@@ -139,9 +146,16 @@ def export(raw, output, layout, web=False):
         width, height = web_dimensions(source_width, source_height, layout)
         web_cut(raw, output, layout, float(video["duration"]), transpose, width, height)
         return
-    start, target = timing(changes(raw))
+    cuts = ""
+    if trip:
+        start, target, gaps = trip_timing(changes(raw, rate=8, threshold=0.45, limit=310))
+        if gaps:
+            skip = "+".join(f"between(t,{a},{b})" for a, b in gaps)
+            cuts = f"select='not({skip})',setpts=N/(30*TB),"
+    else:
+        start, target = timing(changes(raw))
     video_filter = (
-        f"fps=30,trim=start={start},setpts=PTS-STARTPTS,"
+        f"fps=30,trim=start={start},{cuts}setpts=PTS-STARTPTS,"
         f"{transpose}scale={width}:{height}:flags=lanczos:force_original_aspect_ratio=increase"
         f",crop={width}:{height},setsar=1,tpad=stop_mode=clone:stop_duration={target:.3f}"
     )
@@ -184,4 +198,5 @@ if __name__ == "__main__":
     parser.add_argument("output")
     parser.add_argument("layout", choices=["iphone", "ipad"])
     parser.add_argument("--web", action="store_true", help="Produce a silent 60 fps web cut and WebP poster")
+    parser.add_argument("--trip", action="store_true", help="Trim long collection menu waits")
     export(**vars(parser.parse_args()))

@@ -29,7 +29,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         }
         sleep(1)
 
-        searchForGate(in: app, matchCount: 3)
+        searchForGate(in: app, matchCount: 6)
         XCTAssertTrue(added.exists, "the newly saved note is a search result")
         sleep(1)
         let pictures = element(MobileAccessibilityID.chipRow, in: app).buttons["Pictures"].firstMatch
@@ -53,7 +53,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         let packing = card(containing: "Packing list", in: app)
         XCTAssertTrue(packing.exists || packing.waitForExistence(timeout: timeout))
         pause(store: 1, web: 0.45)
-        searchForGate(in: app, matchCount: 2)
+        searchForGate(in: app, matchCount: isWebPreview ? 2 : 5)
         pause(store: 2, web: 0.55)
         let image = card(containing: "Image", in: app)
         if isWebPreview {
@@ -64,24 +64,70 @@ final class AppStorePreviewTests: MobileUITestCase {
         finishFootage()
     }
 
+    func test_whenOrganizingATrip_thenCopyFlightAndGateTogether() throws {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        try requirePreview(on: pad ? .pad : .phone)
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
+        let app = launchPreview()
+        let flight = "Flight PS 142 to Genoa at 2:05 PM"
+        element(MobileAccessibilityID.newNoteButton, in: app).tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: timeout), app.debugDescription)
+        editor.tap()
+        editor.typeText(flight)
+        app.buttons["Save"].firstMatch.tap()
+        let booking = card(containing: flight, in: app)
+        XCTAssertTrue(booking.waitForExistence(timeout: timeout), app.debugDescription)
+        let trip = pad ? element(MobileAccessibilityID.sidebar, in: app).staticTexts["Trip"].firstMatch
+            : element(MobileAccessibilityID.chipRow, in: app).buttons["Trip"].firstMatch
+        XCTAssertTrue(trip.exists)
+        startFootage()
+        withoutIdleAnimationWait(in: app) {
+            booking.press(forDuration: 1)
+            movieTap(app.buttons["Add to Collection"].firstMatch, in: app)
+            movieTap(app.buttons["Trip"].firstMatch, in: app)
+        }
+        movieTap(trip, in: app)
+        XCTAssertTrue(booking.exists)
+        XCTAssertFalse(card(containing: "#2F7A49", in: app).exists)
+        movieTap(element(MobileAccessibilityID.selectClipsButton, in: app), in: app)
+        movieTap(booking, in: app)
+        movieTap(pinnedGate(in: app), in: app)
+        XCTAssertTrue(app.staticTexts["2 clips selected"].exists, app.debugDescription)
+        movieTap(element(MobileAccessibilityID.copyAllButton, in: app), in: app)
+        XCTAssertTrue(app.staticTexts["Copied"].firstMatch.waitForExistence(timeout: 2), app.debugDescription)
+        finishFootage()
+    }
+
+    private func movieTap(_ target: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(target.exists || target.waitForExistence(timeout: 3), app.debugDescription)
+        Thread.sleep(forTimeInterval: 0.8)
+        let frame = target.frame
+        markFootage("TAP \(Int(frame.midX)) \(Int(frame.midY))")
+        target.tap()
+    }
+
     private func requirePreview(on idiom: UIUserInterfaceIdiom) throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PESTO_STORE_PREVIEW"] == "1", "run the preview script")
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == idiom, "requires the matching preview device")
+    }
+
+    private func pinnedGate(in app: XCUIApplication) -> XCUIElement {
+        cards(in: app).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label ENDSWITH %@", "Gate B7", "Pinned"
+        )).firstMatch
     }
 
     private func launchPreview(copy: String? = nil) -> XCUIApplication {
         var environment = [
             "PESTO_UITEST_DEFAULT_appearanceMode": ProcessInfo.processInfo
                 .environment["PESTO_PREVIEW_APPEARANCE"] ?? "light",
-            "PESTO_UITEST_MARKETING_OPENING": "appStore",
+            "PESTO_UITEST_MARKETING_OPENING": isWebPreview ? "appStore" : "storePreview",
             "PESTO_UITEST_READ_PICTURES": "1"
         ]
         environment["PESTO_UITEST_CLIPBOARD"] = copy
         let app = launch(environment: environment, arguments: ["-UITestMotion"], seed: "marketing")
-        let pinned = cards(in: app).matching(NSPredicate(
-            format: "label CONTAINS %@ AND label ENDSWITH %@", "Gate B7", "Pinned"
-        )).firstMatch
-        XCTAssertTrue(pinned.waitForExistence(timeout: 60))
+        XCTAssertTrue(pinnedGate(in: app).waitForExistence(timeout: 120))
         app.terminate()
         app.launch()
         XCTAssertTrue(card(containing: "Image", in: app).waitForExistence(timeout: timeout))
@@ -121,7 +167,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         XCTAssertTrue(field.exists || field.waitForExistence(timeout: timeout), app.debugDescription)
         field.tap()
         typeQuery("Gate", into: field, in: app)
-        let note = card(containing: "Gate B7", in: app)
+        let note = pinnedGate(in: app)
         let image = card(containing: "Image", in: app)
         XCTAssertTrue(note.exists || note.waitForExistence(timeout: timeout))
         XCTAssertTrue(image.exists || image.waitForExistence(timeout: timeout))

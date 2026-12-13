@@ -220,7 +220,11 @@ jobs:
   frame-screenshots:
     name: Frame App Store screenshots & render artwork
     needs: [capture-iphone, capture-ipad]
-    if: inputs.capture_screenshots || inputs.upload_screenshots
+    if: >-
+      ${{ always() && !cancelled()
+      && (inputs.capture_screenshots || inputs.upload_screenshots || inputs.upload_artwork)
+      && (needs.capture-iphone.result == 'success' || needs.capture-iphone.result == 'skipped')
+      && (needs.capture-ipad.result == 'success' || needs.capture-ipad.result == 'skipped') }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -239,12 +243,14 @@ jobs:
           node-version: "24"
 
       - name: Download raw iPhone screenshots artifact
+        if: inputs.capture_screenshots || inputs.upload_screenshots
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-store-raw-iphone
           path: .build/app-store/raw
 
       - name: Download raw iPad screenshots artifact
+        if: inputs.capture_screenshots || inputs.upload_screenshots
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-store-raw-ipad
@@ -257,12 +263,15 @@ jobs:
             exit 1
           }
           make test-scripts
-          make frame-app-store-screenshots
+          if [[ "${{ inputs.capture_screenshots || inputs.upload_screenshots }}" == "true" ]]; then
+            make frame-app-store-screenshots
+            make upload-app-store-screenshots DRY_RUN=1
+          fi
           make render-app-store-artwork
-          make upload-app-store-screenshots DRY_RUN=1
           make upload-app-store-artwork DRY_RUN=1
 
       - name: Upload framed screenshots artifact
+        if: inputs.capture_screenshots || inputs.upload_screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-store-framed-screenshots

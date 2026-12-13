@@ -273,7 +273,7 @@ jobs:
           fi
           [[ -x "$SIGN_UPDATE" ]] || chmod +x "$SIGN_UPDATE"
           SPARKLE_KEY_PATH="${RUNNER_TEMP}/sparkle.key"
-          echo "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH"
+          (umask 077 && printf '%s\n' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH")
           SPARKLE_SIG="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_PATH" "$DMG")"
           rm -f "$SPARKLE_KEY_PATH"
           echo "SPARKLE_SIG=$SPARKLE_SIG" >> "$GITHUB_ENV"

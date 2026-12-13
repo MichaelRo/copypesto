@@ -317,6 +317,16 @@ class CdpClient {
 
   constructor(ws) {
     this.#ws = ws;
+    const failAll = err => {
+      for (const { reject } of this.#pending.values()) reject(err);
+      this.#pending.clear();
+      for (const list of this.#waiters.values()) {
+        for (const reject of list.map(w => w.reject)) reject(err);
+      }
+      this.#waiters.clear();
+    };
+    ws.addEventListener("error", event => failAll(event.error || new Error("Chrome DevTools WebSocket error")));
+    ws.addEventListener("close", () => failAll(new Error("Chrome DevTools WebSocket closed unexpectedly")));
     ws.addEventListener("message", event => {
       const msg = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
       if (msg.id && this.#pending.has(msg.id)) {
@@ -327,7 +337,7 @@ class CdpClient {
       } else if (msg.method && this.#waiters.has(msg.method)) {
         const list = this.#waiters.get(msg.method);
         this.#waiters.delete(msg.method);
-        for (const resolve of list) resolve(msg.params);
+        for (const w of list) w.resolve(msg.params);
       }
     });
   }
@@ -344,9 +354,15 @@ class CdpClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Timed out waiting for CDP event ${method}`)), timeoutMs);
       const list = this.#waiters.get(method) || [];
-      list.push(params => {
-        clearTimeout(timer);
-        resolve(params);
+      list.push({
+        resolve: params => {
+          clearTimeout(timer);
+          resolve(params);
+        },
+        reject: err => {
+          clearTimeout(timer);
+          reject(err);
+        }
       });
       this.#waiters.set(method, list);
     });
@@ -391,21 +407,26 @@ async function launchPersistentChrome(userDataDir) {
     });
   });
 
-  const { origin } = new URL(browserWsUrl.replace(/^ws:/, "http:"));
-  const targets = await fetch(`${origin}/json/list`).then(r => r.json());
-  const pageTarget = targets.find(t => t.type === "page" && t.webSocketDebuggerUrl) || targets[0];
-  if (!pageTarget?.webSocketDebuggerUrl) {
-    throw new Error("No page target exposed by headless Chrome");
-  }
+  try {
+    const { origin } = new URL(browserWsUrl.replace(/^ws:/, "http:"));
+    const targets = await fetch(`${origin}/json/list`).then(r => r.json());
+    const pageTarget = targets.find(t => t.type === "page" && t.webSocketDebuggerUrl) || targets[0];
+    if (!pageTarget?.webSocketDebuggerUrl) {
+      throw new Error("No page target exposed by headless Chrome");
+    }
 
-  const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    ws.addEventListener("open", resolve, { once: true });
-    ws.addEventListener("error", err => reject(err.error || new Error("WebSocket connection failed")), { once: true });
-  });
-  const cdp = new CdpClient(ws);
-  await cdp.send("Page.enable");
-  return { proc, cdp };
+    const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", err => reject(err.error || new Error("WebSocket connection failed")), { once: true });
+    });
+    const cdp = new CdpClient(ws);
+    await cdp.send("Page.enable");
+    return { proc, cdp };
+  } catch (err) {
+    if (!proc.killed) proc.kill("SIGKILL");
+    throw err;
+  }
 }
 
 async function renderBatch(cdp, specs, targetDir, { width, height, isPad }) {
@@ -461,8 +482,10 @@ async function main() {
   }
   fs.rmSync(outBase, { recursive: true, force: true });
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "pesto-chrome-profile-"));
-  const { proc, cdp } = await launchPersistentChrome(profileDir);
+  let proc = null;
+  let cdp = null;
   try {
+    ({ proc, cdp } = await launchPersistentChrome(profileDir));
     const iphoneCount = await renderBatch(cdp, iphoneSpecs, path.join(outBase, "iphone"), {
       width: 1320,
       height: 2868,
@@ -476,9 +499,9 @@ async function main() {
     console.log(`Done: ${iphoneCount} iPhone + ${ipadCount} iPad framed screenshots in ${path.relative(root, outBase)}`);
   } finally {
     try {
-      cdp.close();
+      cdp?.close();
     } catch {}
-    if (!proc.killed) {
+    if (proc && !proc.killed) {
       proc.kill("SIGTERM");
       setTimeout(() => {
         if (!proc.killed) proc.kill("SIGKILL");

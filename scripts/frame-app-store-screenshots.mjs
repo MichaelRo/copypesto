@@ -343,6 +343,12 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
   .bezel-paired img {
     max-height: ${1620 - bezelWidth * 2}px;
   }
+  .bezel-paired .dynamic-island {
+    width: 185px;
+    height: 51px;
+    top: 34px;
+    border-radius: 26px;
+  }
 </style>
 </head>
 <body>
@@ -635,11 +641,18 @@ async function main() {
     try {
       cdp?.close();
     } catch {}
-    if (proc && !proc.killed) {
-      proc.kill("SIGTERM");
-      setTimeout(() => {
-        if (!proc.killed) proc.kill("SIGKILL");
-      }, 1500).unref();
+    if (proc && proc.exitCode === null && !proc.killed) {
+      await new Promise(resolve => {
+        const timer = setTimeout(() => {
+          if (proc.exitCode === null && !proc.killed) proc.kill("SIGKILL");
+        }, 1500);
+        timer.unref();
+        proc.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        proc.kill("SIGTERM");
+      });
     }
     try {
       fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

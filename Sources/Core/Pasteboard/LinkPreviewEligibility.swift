@@ -124,6 +124,18 @@ public enum LinkPreviewEligibility {
         return true
     }
 
+    public static func isPrivateIPAddress(_ address: String) -> Bool {
+        var cleaned = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleaned.hasPrefix("["), cleaned.hasSuffix("]") {
+            cleaned = String(cleaned.dropFirst().dropLast())
+        }
+        if let zone = cleaned.firstIndex(of: "%") {
+            cleaned = String(cleaned[..<zone])
+        }
+        guard !cleaned.isEmpty else { return true }
+        return cleaned.contains(":") ? isPrivateIPv6Address(cleaned) : isPrivateIPv4Address(cleaned)
+    }
+
     public static func isPrivateIPv4Address(_ address: String) -> Bool {
         var addr = in_addr()
         guard inet_pton(AF_INET, address, &addr) == 1 else { return true }

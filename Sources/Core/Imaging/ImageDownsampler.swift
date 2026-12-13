@@ -21,7 +21,7 @@ public enum ImageDownsampler {
     /// The most pixels anything decodes at full size: a full 6K screen (6016 x 3384). A decoded picture costs 4 bytes
     /// a pixel and the readers on top of it (text recognition, the duplicate check) roughly 8 more, which holds one
     /// decode near 300 MB; a flat 400-megapixel PNG is 7 MB on disk and took 3.9 GB. See ADR 0006.
-    static let maxDecodedPixels = 24 * 1_048_576
+    public static let maxDecodedPixels = 24 * 1_048_576
 
     /// The first image of `source`, decoded at full size, or scaled down to `maxDecodedPixels` when it is larger.
     static func boundedImage(from source: CGImageSource) -> CGImage? {

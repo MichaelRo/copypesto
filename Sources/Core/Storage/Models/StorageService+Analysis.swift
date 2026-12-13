@@ -170,6 +170,13 @@ extension StorageService {
                 if !Task.isCancelled {
                     await finishAnalysis(of: itemID, input: input, analysis: analysis)
                 }
+                if !Task.isCancelled, input.clipType == .image, let imageData = input.image,
+                   let contentHash = input.contentHash
+                {
+                    _ = await BarcodeDetector.detect(
+                        id: itemID, contentHash: contentHash, imageData: { imageData }
+                    )
+                }
                 judging.end()
             }
             await releaseAnalysisSlot()

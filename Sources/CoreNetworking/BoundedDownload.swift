@@ -11,6 +11,7 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         var data = Data()
         var continuation: CheckedContinuation<Data?, Never>?
         var finished = false
+        var ssrfBlocked = false
     }
 
     private let limit: Int
@@ -54,6 +55,14 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         return LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "")
     }
 
+    /// Rejects DNS-rebinding TOCTOU where `URLSession` connects to a private/loopback/link-local peer IP.
+    public static func hasPrivateRemoteAddress(in addresses: [String?]) -> Bool {
+        addresses.contains { address in
+            guard let address, !address.isEmpty else { return false }
+            return LinkPreviewEligibility.isPrivateIPAddress(address)
+        }
+    }
+
     public func urlSession(
         _: URLSession,
         task _: URLSessionTask,
@@ -79,8 +88,25 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         dataTask.cancel()
     }
 
+    public func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        didFinishCollecting metrics: URLSessionTaskMetrics
+    ) {
+        let addresses = metrics.transactionMetrics.map(\.remoteAddress)
+        guard Self.hasPrivateRemoteAddress(in: addresses) else { return }
+        state.withLock { state in
+            state.ssrfBlocked = true
+            state.data = Data()
+        }
+    }
+
     public func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        finish(error == nil ? state.withLock { $0.data } : nil)
+        let result: Data? = state.withLock { state in
+            guard error == nil, !state.ssrfBlocked else { return nil }
+            return state.data
+        }
+        finish(result)
     }
 
     private func finish(_ result: Data?) {

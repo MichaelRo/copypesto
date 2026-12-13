@@ -5,6 +5,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 @testable import PestoCore
+@testable import PestoCoreNetworking
 
 @Suite("Untrusted image and PDF decoding bounds")
 struct UntrustedDecodeHardeningTests {
@@ -134,5 +135,27 @@ struct UntrustedDecodeHardeningTests {
         let sample = try Self.solidPNG(width: 16, height: 16)
         #expect(await OCRService().recognize(imageData: sample) == nil)
         #expect(await BarcodeDetector.detect(in: sample).isEmpty)
+    }
+
+    @Test("LinkPreviewEligibility and BoundedDownload reject private peer IPv4/IPv6 addresses")
+    func whenPeerAddressIsPrivate_thenSSRFCheckBlocksIt() {
+        let blocked = [
+            "127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254",
+            "100.64.0.1", "192.0.0.1", "198.18.0.1", "224.0.0.1", "240.0.0.1",
+            "::1", "[fe80::1%en0]", "fc00::1", "fd12:3456::1", "64:ff9b::127.0.0.1",
+            "2002:7f00:0001::", "2001:0000::1", "::ffff:127.0.0.1", "ff02::1"
+        ]
+        for address in blocked {
+            #expect(LinkPreviewEligibility.isPrivateIPAddress(address), "Expected blocked: \(address)")
+            #expect(BoundedDownload.hasPrivateRemoteAddress(in: [address]))
+        }
+
+        let allowed = ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"]
+        for address in allowed {
+            #expect(!LinkPreviewEligibility.isPrivateIPAddress(address), "Expected allowed: \(address)")
+            #expect(!BoundedDownload.hasPrivateRemoteAddress(in: [address]))
+        }
+        #expect(!BoundedDownload.hasPrivateRemoteAddress(in: [nil, ""]))
+        #expect(BoundedDownload.hasPrivateRemoteAddress(in: ["93.184.216.34", "127.0.0.1"]))
     }
 }

@@ -89,7 +89,16 @@ final class KeyboardClipboardCapture {
                 return
             }
             let file = try inbox.deposit(item).lastPathComponent
-            finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
+            if item.text != nil {
+                finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
+            } else {
+                Task.detached(priority: .userInitiated) {
+                    let addition = Self.addition(for: item, isRemote: isRemote, inboxFile: file)
+                    await MainActor.run { [weak self] in
+                        self?.finished(.saved(addition))
+                    }
+                }
+            }
         } catch InboxError.noKey {
             finished(.needsPesto)
         } catch InboxError.full {
@@ -101,7 +110,12 @@ final class KeyboardClipboardCapture {
     }
 
     /// The card the keyboard shows until Pesto has the clip: the text, or a thumbnail as the set carries one.
-    private static func addition(for item: InboxItem, isRemote: Bool, inboxFile: String) -> KeyboardAddition? {
+    private nonisolated static func addition(
+        for item: InboxItem,
+        isRemote: Bool,
+        inboxFile: String
+    )
+    -> KeyboardAddition? {
         if let text = item.text {
             return KeyboardAddition.text(text, isRemote: isRemote, date: item.createdAt, inboxFile: inboxFile)
         }

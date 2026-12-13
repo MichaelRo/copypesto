@@ -47,11 +47,20 @@ public enum BarcodeDetector {
         }
     }
 
-    public static func cachedOrDetect(id: UUID, contentHash: String, imageData: () -> Data?) -> [BarcodePayload] {
+    public static func cached(id: UUID, contentHash: String) -> [BarcodePayload]? {
+        cache.withLock { $0[CacheKey(id: id, contentHash: contentHash)] }
+    }
+
+    public static func detect(
+        id: UUID,
+        contentHash: String,
+        imageData: @Sendable () -> Data?
+    ) async
+    -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
         if let hit = cache.withLock({ $0[key] }) { return hit }
         guard let data = imageData() else { return [] }
-        let detected = detectSync(in: data)
+        let detected = await detect(in: data)
         cache.withLock { store in
             if store.count > 128 { store.removeAll() }
             store[key] = detected

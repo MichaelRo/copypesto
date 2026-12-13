@@ -119,6 +119,22 @@ struct SyncRows: View {
             Text(controller.keyMode == .iCloudKeychain ? "iCloud Keychain" : "This Mac").pestoQuiet()
             Button("Show Recovery Key\u{2026}") { Task { await showRecoveryKey() } }
         }
+        switch controller.postQuantumReadiness {
+        case .readyToRotate:
+            Text(
+                "All devices in this sync support post-quantum encryption. " +
+                    "Use Reset Sync\u{2026} to rotate your sync key and remove older pairing grants."
+            )
+            .pestoCaption()
+        case .waitingForPeers:
+            Text(
+                "Update your other devices to macOS 26 or iOS and iPadOS 26 or later " +
+                    "before rotating to post-quantum sync keys."
+            )
+            .pestoCaption()
+        case .notApplicable, .upToDate:
+            EmptyView()
+        }
         HStack(spacing: 8) {
             Button("Pause Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
             Spacer()

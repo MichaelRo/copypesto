@@ -135,4 +135,32 @@ struct SuggestionLedgerTests {
         #expect(ledger.shows(.snippet, keep) == 1)
         #expect(ledger.shows(.snippet, gone) == 0)
     }
+
+    @Test("pruning missing clips preserves system suggestions")
+    func whenClipLedgerPruned_thenSystemEntriesSurvive() {
+        var ledger = SuggestionLedger(serialized: "")
+        let clipID = UUID()
+        let sysID = ShelfSuggestion.syncPostQuantumUpgrade(epoch: 1).ledgerID
+        ledger.resolve(.shortcutOffer, clipID, as: .accepted, now: .now)
+        ledger.resolve(.syncPostQuantumUpgrade, sysID, as: .declined(atPasteCount: 0), now: .now)
+
+        ledger.prune(existingClipIDs: [])
+        #expect(ledger.shows(.shortcutOffer, clipID) == 0)
+        #expect(ledger.isBlocked(.syncPostQuantumUpgrade, sysID, pastes: 0, now: .now))
+    }
+
+    @Test("system suggestion backs off thirty days on first decline and blocks permanently on second")
+    func whenSystemSuggestionDeclined_thenBacksOffAndThenPermanent() {
+        var ledger = SuggestionLedger(serialized: "")
+        let sysID = ShelfSuggestion.syncPostQuantumUpgrade(epoch: 1).ledgerID
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        ledger.resolve(.syncPostQuantumUpgrade, sysID, as: .declined(atPasteCount: 0), now: t0)
+
+        #expect(ledger.isBlocked(.syncPostQuantumUpgrade, sysID, pastes: 0, now: t0.addingTimeInterval(29 * 86_400)))
+        #expect(!ledger.isBlocked(.syncPostQuantumUpgrade, sysID, pastes: 0, now: t0.addingTimeInterval(30 * 86_400)))
+
+        let t1 = t0.addingTimeInterval(31 * 86_400)
+        ledger.resolve(.syncPostQuantumUpgrade, sysID, as: .declined(atPasteCount: 0), now: t1)
+        #expect(ledger.isBlocked(.syncPostQuantumUpgrade, sysID, pastes: 0, now: t1.addingTimeInterval(365 * 86_400)))
+    }
 }

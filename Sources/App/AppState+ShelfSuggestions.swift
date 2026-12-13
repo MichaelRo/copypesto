@@ -59,8 +59,10 @@ extension AppState {
 
         if let suggestion = shelfSuggestion?.suggestion {
             var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
-            let pastes = shelfSuggestionFacts?.clips.first(where: { $0.id == suggestion.clipID })?.pasteCount ?? 0
-            ledger.noteShown(suggestion.kind, suggestion.clipID, pastes: pastes, now: Date())
+            let pastes = suggestion.clipID.flatMap { id in
+                shelfSuggestionFacts?.clips.first(where: { $0.id == id })?.pasteCount
+            } ?? 0
+            ledger.noteShown(suggestion.kind, suggestion.ledgerID, pastes: pastes, now: Date())
             AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
         }
         shelfSuggestion = nil
@@ -115,7 +117,7 @@ extension AppState {
 
         shelfSuggestion = ShelfSuggestionPresentation(
             suggestion: suggestion,
-            clipTitle: suggestionClipTitle(for: suggestion.clipID)
+            clipTitle: suggestion.clipID.flatMap { suggestionClipTitle(for: $0) }
         )
         announceSuggestion(suggestion)
     }
@@ -189,8 +191,21 @@ extension AppState {
             isStackActive: activeStack != nil,
             isSearching: isSearching,
             otherBannerVisible: otherBannerVisible,
-            focusedClipID: focusedClipID
+            focusedClipID: focusedClipID,
+            syncPostQuantumReadyEpoch: activeSyncPostQuantumReadyEpoch
         )
+    }
+
+    private var activeSyncPostQuantumReadyEpoch: UInt32? {
+        guard let syncController, syncController.isEnabled else { return nil }
+        switch syncController.status {
+        case .upToDate, .receiving, .nothingNew:
+            break
+        case .off, .paused, .waitingForFolder, .folderMissing, .needsKey, .storageFull, .refused:
+            return nil
+        }
+        guard case let .readyToRotate(epoch) = syncController.postQuantumReadiness else { return nil }
+        return epoch
     }
 
     private func announceSuggestion(_ suggestion: ShelfSuggestion) {
@@ -208,6 +223,8 @@ extension AppState {
                 + "Remove the shortcut? The clip stays pinned."
         case .snippet:
             "Suggestion. These clips look alike. Make one snippet with a fill-in for what changes?"
+        case .syncPostQuantumUpgrade:
+            "Sync update. Sync now supports post-quantum encryption. Reset Sync in Settings to rotate your sync key."
         }
         Announcer.announce(announcement)
     }
@@ -230,6 +247,13 @@ extension AppState {
             return
         case .shortcutReminder:
             acknowledgeShelfSuggestion()
+            return
+        case .syncPostQuantumUpgrade:
+            ledger.resolve(.syncPostQuantumUpgrade, suggestion.ledgerID, as: .accepted)
+            AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+            pendingSettingsSection = SettingsSection.data.rawValue
+            close()
+            openSettingsFromOverlay?()
             return
         default:
             break
@@ -266,7 +290,7 @@ extension AppState {
                 AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
                 Announcer.announce("Control \(slot) is free.")
                 self.offerUndo(since: beforeUndoCount)
-            case .shortcutReminder, .snippet:
+            case .shortcutReminder, .snippet, .syncPostQuantumUpgrade:
                 break
             }
         }
@@ -279,9 +303,16 @@ extension AppState {
         }
 
         var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
-        let currentPastes = shelfSuggestionFacts?.clips.first(where: { $0.id == suggestion.clipID })?.pasteCount ?? 0
-        ledger.resolve(suggestion.kind, suggestion.clipID, as: .declined(atPasteCount: currentPastes), now: Date())
+        let currentPastes = suggestion.clipID.flatMap { id in
+            shelfSuggestionFacts?.clips.first(where: { $0.id == id })?.pasteCount
+        } ?? 0
+        ledger.resolve(suggestion.kind, suggestion.ledgerID, as: .declined(atPasteCount: currentPastes), now: Date())
         AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+
+        guard suggestion.kind.countsTowardAutoDisable else {
+            shelfSuggestion = nil
+            return
+        }
 
         let declines = AppDefaults.store.value(for: Setting.shelfSuggestionDeclines) + 1
         AppDefaults.store.set(declines, for: Setting.shelfSuggestionDeclines)
@@ -306,7 +337,7 @@ extension AppState {
             return
         }
         var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
-        ledger.resolve(suggestion.kind, suggestion.clipID, as: .acknowledged)
+        ledger.resolve(suggestion.kind, suggestion.ledgerID, as: .acknowledged)
         AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
         shelfSuggestion = nil
     }

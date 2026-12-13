@@ -393,4 +393,38 @@ struct ShelfSuggestionPolicyTests {
 
         #expect(res == .shortcutOffer(clip: focusedEligible.id, slot: 1, pasteCount: 4, isPinned: false))
     }
+
+    @Test("post-quantum sync upgrade suggestion fires when epoch is ready, even without Accessibility")
+    func whenSyncPQReadyWithoutAccessibility_thenSuggestsSyncUpgrade() {
+        var ctx = context(hotkeysLive: false, hasAccessibility: false)
+        ctx.syncPostQuantumReadyEpoch = 1
+        let facts = ShelfSuggestionFacts(clips: [], assignedSlots: [], unavailableSlots: [])
+
+        let res = ShelfSuggestionPolicy.next(context: ctx, facts: facts, ledger: SuggestionLedger(serialized: ""))
+        #expect(res == .syncPostQuantumUpgrade(epoch: 1))
+        #expect(res?.clipID == nil)
+        #expect(ShelfSuggestionKind.syncPostQuantumUpgrade.scope == .system)
+        #expect(!ShelfSuggestionKind.syncPostQuantumUpgrade.countsTowardAutoDisable)
+        #expect(ShelfSuggestionKind.syncPostQuantumUpgrade.isTemporary)
+    }
+
+    @Test("post-quantum sync upgrade suggestion is suppressed when locked, covered, searching, or disabled")
+    func whenSyncPQSuppressed_thenNil() {
+        let facts = ShelfSuggestionFacts(clips: [], assignedSlots: [], unavailableSlots: [])
+        let ledger = SuggestionLedger(serialized: "")
+
+        for flag in ["locked", "covered", "searching", "disabled", "banner"] {
+            var ctx = context()
+            ctx.syncPostQuantumReadyEpoch = 1
+            switch flag {
+            case "locked": ctx.isHistoryLocked = true
+            case "covered": ctx.isContentCovered = true
+            case "searching": ctx.isSearching = true
+            case "disabled": ctx.isEnabled = false
+            case "banner": ctx.otherBannerVisible = true
+            default: break
+            }
+            #expect(ShelfSuggestionPolicy.next(context: ctx, facts: facts, ledger: ledger) == nil)
+        }
+    }
 }

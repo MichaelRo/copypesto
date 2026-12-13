@@ -62,6 +62,10 @@ final class MobileSync {
         controller?.devices ?? []
     }
 
+    var postQuantumReadiness: SyncPostQuantumReadiness {
+        controller?.postQuantumReadiness ?? .notApplicable
+    }
+
     var peerDeviceNames: [String: String] {
         controller?.peerDeviceNames ?? [:]
     }

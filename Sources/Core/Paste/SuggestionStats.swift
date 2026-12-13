@@ -38,6 +38,7 @@ public struct SuggestionStats: Equatable, Sendable {
         case .shortcutReminder: "Shortcut reminders"
         case .shortcutRelease: "Shortcut releases"
         case .snippet: "Snippets"
+        case .syncPostQuantumUpgrade: "Sync encryption updates"
         }
     }
 }

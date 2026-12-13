@@ -24,7 +24,8 @@ jobs:
           # Passed through the environment, never pasted into the script: a branch name is the author's text.
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$HEAD_REF" >/dev/null 2>&1; then
+          ENCODED_REF="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["HEAD_REF"], safe="/"))')"
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$ENCODED_REF" >/dev/null 2>&1; then
             echo "Head branch '$HEAD_REF' no longer exists; skipping CI dispatch."
             exit 0
           fi

@@ -311,11 +311,12 @@ extension GridView {
                     .frame(width: 1, height: 1)
                     .accessibilityHidden(true)
                     .onAppear {
-                        guard cachedFilteredItems.count > displayLimit else { return }
-                        displayLimit += 200
-                        let next = Array(cachedFilteredItems.prefix(displayLimit))
-                        displayedItems = next
-                        displayedIndexByID = Dictionary(uniqueKeysWithValues: next.enumerated().map { ($1.id, $0) })
+                        let nextLimit = ShelfPagination.nextLimit(
+                            after: displayLimit,
+                            total: cachedFilteredItems.count
+                        )
+                        guard nextLimit > displayLimit else { return }
+                        setDisplayLimit(nextLimit)
                     }
             }
         }

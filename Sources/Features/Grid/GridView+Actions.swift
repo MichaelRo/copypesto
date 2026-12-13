@@ -48,11 +48,22 @@ extension GridView {
     /// Show in History from a learned rule: focuses and scrolls to the clip once the shelf holds it (ADR 0093).
     func focusPendingClip() {
         guard !isPinnedHost, let id = appState.pendingFocusClipID,
-              let index = displayedItems.firstIndex(where: { $0.id == id }) else { return }
+              let index = cachedFilteredIDs.firstIndex(of: id) else { return }
+        setDisplayLimit(ShelfPagination.limitToInclude(index: index, currentLimit: displayLimit))
         focusedIndex = index
         focusedID = id
         scrollTrigger.request = ShelfScrollRequest(id: id, animated: false)
         appState.pendingFocusClipID = nil
+    }
+
+    func setDisplayLimit(_ limit: Int) {
+        displayLimit = limit
+        let expectedCount = min(cachedFilteredItems.count, limit)
+        if displayedItems.count != expectedCount {
+            let next = Array(cachedFilteredItems.prefix(limit))
+            displayedItems = next
+            displayedIndexByID = Dictionary(uniqueKeysWithValues: next.enumerated().map { ($1.id, $0) })
+        }
     }
 
     func scrollToFocused(animated: Bool = true) {
@@ -543,6 +554,7 @@ extension GridView {
         pointerOrigin = nil
         scrollState.pointerHasMoved = false
         if visible {
+            displayLimit = Self.initialDisplayLimit
             syncFilterIfNeeded(isUpdate: false)
             if appState.shelfContextWasStale
                 || focusedID == nil
@@ -557,6 +569,7 @@ extension GridView {
                     in: cachedFilteredIDs
                 )
             }
+            setDisplayLimit(ShelfPagination.limitToInclude(index: focusedIndex, currentLimit: displayLimit))
             let initialFocused = cachedFilteredIDs.indices.contains(focusedIndex)
                 ? cachedFilteredIDs[focusedIndex] : nil
             appState.focusedClipID = initialFocused
@@ -564,7 +577,6 @@ extension GridView {
             appState.isDragging = false
             appState.draggingItemID = nil
             cardInsertionBar = nil
-            displayLimit = Self.initialDisplayLimit
             ShelfAnnouncement.opened(clipCount: cachedFilteredItems.count, isLocked: appState.isHistoryLocked)
         } else {
             firstIDAtClose = cachedFilteredIDs.first

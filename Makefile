@@ -115,6 +115,12 @@ check-other-pesto:
 .PHONY: run
 run: check-signing check-other-pesto build ## [Develop] Build, sign for stable Accessibility permission, and launch Pesto.app
 	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
+		--entitlements Sources/MediaHelper/PestoMediaHelper.entitlements \
+		"$(APP)/Contents/XPCServices/PestoMediaHelper.xpc"
+	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
+		--entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements \
+		"$(APP)/Contents/XPCServices/PestoImageDecoder.xpc"
+	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
 		--entitlements Sources/Controls/PestoControls.entitlements \
 		"$(APP)/Contents/PlugIns/PestoControls.appex"
 	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
@@ -133,6 +139,12 @@ install: check-signing check-other-pesto generate ## [Develop] Build an optimise
 		-destination 'platform=macOS' -derivedDataPath $(RELEASE_BUILD_DIR) \
 		PESTO_DEV_BUILD=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 	rm -rf "$(RELEASE_APP)"/Contents/PlugIns/*.xctest "$(RELEASE_APP)"/Contents/PlugIns/*.xctest.dSYM
+	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
+		--entitlements Sources/MediaHelper/PestoMediaHelper.entitlements \
+		"$(RELEASE_APP)/Contents/XPCServices/PestoMediaHelper.xpc"
+	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
+		--entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements \
+		"$(RELEASE_APP)/Contents/XPCServices/PestoImageDecoder.xpc"
 	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
 		--entitlements Sources/Controls/PestoControls.entitlements \
 		"$(RELEASE_APP)/Contents/PlugIns/PestoControls.appex"

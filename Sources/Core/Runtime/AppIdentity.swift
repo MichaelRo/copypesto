@@ -6,6 +6,8 @@ public enum AppIdentity {
     public static let legacyBundleID = "io.pesto.app"
 
     public static let controlsBundleID = "\(bundleID).controls"
+    public static let mediaHelperBundleID = "\(bundleID).media-helper"
+    public static let imageDecoderBundleID = "\(bundleID).image-decoder"
     public static let cliBundleID = "\(bundleID).cli"
     public static let shareBundleID = "\(bundleID).share"
     public static let appGroupID = "group.\(bundleID)"

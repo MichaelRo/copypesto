@@ -15,6 +15,8 @@ xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Profile -destin
   -derivedDataPath .build/xcode-profile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build >"$OUT/build.log" 2>&1
 APP="$OUT/Pesto.app"; ditto .build/xcode-profile/Build/Products/Profile/Pesto.app "$APP"
 rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
+codesign -f -s "Pesto Development" --entitlements Sources/MediaHelper/PestoMediaHelper.entitlements "$APP/Contents/XPCServices/PestoMediaHelper.xpc" >/dev/null 2>&1
+codesign -f -s "Pesto Development" --entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements "$APP/Contents/XPCServices/PestoImageDecoder.xpc" >/dev/null 2>&1
 codesign -f -s "Pesto Development" --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex" >/dev/null 2>&1
 codesign -f -s "Pesto Development" --entitlements Sources/Resources/Pesto.entitlements "$APP" >/dev/null 2>&1
 swiftc -O "$HERE/profile-scroll/scroll.swift" -o "$OUT/scroll"

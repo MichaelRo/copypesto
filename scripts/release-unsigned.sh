@@ -36,6 +36,8 @@ for piece in "$SPARKLE"/XPCServices/*.xpc "$SPARKLE/Autoupdate" "$SPARKLE/Update
   [[ -e "$piece" ]] && sign_one "$piece"
 done
 sign_one "$APP/Contents/Frameworks/Sparkle.framework"
+sign_one --entitlements Sources/MediaHelper/PestoMediaHelper.entitlements "$APP/Contents/XPCServices/PestoMediaHelper.xpc"
+sign_one --entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements "$APP/Contents/XPCServices/PestoImageDecoder.xpc"
 sign_one --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex"
 sign_one --entitlements "$ENTITLEMENTS" "$APP"
 

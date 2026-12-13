@@ -31,7 +31,7 @@ One PR per phase, tests green in each, the full gate once before merging the las
    Wi-Fi, B after sleep, Low Power Mode, Optimize Mac Storage (dataless files). Also check that FSEvents fires on a
    download into `com~apple~CloudDocs`, that `startDownloadingUbiquitousItem` works outside an app container, and what
    `pread` does on a dataless file. Output `docs/perf/sync-latency-2026-11.md` with p50 and p95; it sets the budget.
-1. **Format** (`Core/Sync`): `SyncSegment` on the `BackupFile` framing, records, hash chain, Ed25519 signatures, high-water
+1. **Format** (`Core/Sync`): `SyncSegment` on the `BackupFile` framing, records, hash chain, hybrid Ed25519 + ML-DSA-65 signatures (`MLDSA65`, with Ed25519 fallback on macOS 15 / iOS 18 and downgrade refusal), X-Wing HPKE grants (`SyncGrant` v2, [ADR 0123](../decisions/0123-post-quantum-sync-and-inbox.md)), high-water
    marks. Make `SequenceCounter` use `AppDefaults.store` and never reuse a number; refuse to start on device id `unknown`.
 2. **Change journal** (`Core/Storage`): hybrid logical clock, `changeClock` on items and collections set only in
    `StorageService`, `ClipEditor` and `CollectionStore`; emit after judgment; secrets and credentials filtered; migration

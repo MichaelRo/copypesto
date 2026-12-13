@@ -12,7 +12,7 @@
 set -euo pipefail
 
 APP="${1:-${MOBILE_SIZE_DIR:-.build/size}/Pesto.xcarchive/Products/Applications/Pesto.app}"
-BUDGET_MB="${2:-${IOS_SIZE_BUDGET_MB:-32}}"
+BUDGET_MB="${2:-${IOS_SIZE_BUDGET_MB:-30}}"
 
 [ -d "$APP" ] || { echo "error: no app at $APP (run make check-mobile-size)" >&2; exit 2; }
 

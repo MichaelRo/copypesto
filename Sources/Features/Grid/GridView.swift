@@ -67,9 +67,9 @@ struct GridView: View {
     @State var cycleTask: Task<Void, Never>?
     @State var collectionSwitchTask: Task<Void, Never>?
     @State var collectionOpacity: Double = 1
-    /// Number of filtered items currently shown. Extends by 500 when the user reaches the
+    /// Number of filtered items currently shown. Extends by 200 when the user reaches the
     /// last visible card, giving infinite-scroll pagination.
-    static let initialDisplayLimit = 60
+    static let initialDisplayLimit = ShelfPagination.initialLimit
     @State var displayLimit = initialDisplayLimit
     @State var semanticSupplement: [ClipboardItem] = []
     /// The clips waiting for the person to confirm deleting them (one, or the whole selection).
@@ -391,7 +391,7 @@ struct GridView: View {
             guard isPinnedHost else { return }
             if !visible { hideSecretsGeneration += 1 }
             if visible {
-                displayLimit = Self.initialDisplayLimit
+                setDisplayLimit(Self.initialDisplayLimit)
                 focusedIndex = 0
                 scrollToStart()
             }

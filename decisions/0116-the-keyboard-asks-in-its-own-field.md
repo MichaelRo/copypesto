@@ -1,8 +1,7 @@
 # 0116. The keyboard asks in its own field: a question becomes filters on the shelf
 
-Status: Proposed (owner choices recorded 2026-12-09, Done and the design settled 2026-12-10, accepted when the
-owner merges it). Builds on ADR 0063 (the search page), 0112 (Done keeps the matches under a term chip), 0113 (the measurement), 0114 (one height) and 0058 (Ask on
-iOS). Closes ADR 0063's deferral of Ask.
+Status: Accepted (2026-12-13, after the iPhone hand check; builds on ADR 0063, 0112, 0113, 0114 and 0058).
+Closes ADR 0063's deferral of Ask.
 
 ## Context
 The December 8 iOS test list said Ask was missing from the keyboard's search. It never shipped there. ADR 0063 put it
@@ -99,9 +98,10 @@ title and recognized text. The keyboard's word search runs over rows that `Keybo
 ## Consequences
 - The December 8 gap closes with the app's own Ask and its own words. The keyboard reuses `FallbackQueryInterpreter`,
   `AskPestoQuery` and `AskHeuristic` unchanged.
-- Cost: about one second for a warm question (a cold one is not yet measured) and about 1.1 MB more memory while it
-  runs. The Ask control shows progress, and the word matches stay on screen meanwhile. If iOS ends the keyboard under
-  memory pressure, nothing is lost: the question was only in memory.
+- Cost: on an iPhone hand check (2026-12-13, `os_signpost` `Ask` interval), a cold question took 2.76 s and a warm question
+  took 1.11 s (1.94 s average across both runs), and `PestoKeyboard` memory measured 44.4 MB before, 46.6 MB during,
+  and 46.9 MB after (+2.2–2.5 MB). The Ask control shows progress, and the word matches stay on screen meanwhile. If
+  iOS ends the keyboard under memory pressure, nothing is lost: the question was only in memory.
 - No probe code remains. To measure memory and time again, use the signpost and the hand check in
   `docs/testing.md`.
 - Search by meaning stays out of the keyboard. It would need the clips' vectors in the set, which would cost memory

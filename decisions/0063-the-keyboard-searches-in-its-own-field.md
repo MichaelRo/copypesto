@@ -1,6 +1,6 @@
 # 0063. The keyboard searches in its own field
 
-Status: Accepted (owner request, 2026-11-19)
+Status: Accepted (owner request, 2026-11-19); Ask deferral closed by ADR 0116 (Accepted 2026-12-13)
 
 Amends ADR 0061 ("no letter keys") and ADR 0062 (search only by the word before the caret). Everything else they
 decide stands.

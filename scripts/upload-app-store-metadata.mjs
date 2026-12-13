@@ -21,6 +21,7 @@ function readMarketingVersion() {
 
 const BUNDLE_ID = process.env.ASC_BUNDLE_ID || "net.copypesto.pesto";
 const VERSION_STRING = process.env.ASC_VERSION || readMarketingVersion();
+const OVERRIDE_WHATS_NEW = (process.env.ASC_WHATS_NEW || "").trim();
 const COPYRIGHT = process.env.ASC_COPYRIGHT || "";
 const PRIVACY_URL = "https://copypesto.net/privacy/#ios";
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -41,6 +42,7 @@ export function parseEnglishDoc(docPath) {
   const promo = text.match(/\*\*Promotional text \(170\):\*\*\s*(.+)/)?.[1]?.trim();
   const keywords = text.match(/\*\*Keywords \(100\):\*\*\s*(.+)/)?.[1]?.trim();
   const descMatch = text.match(/\*\*Description:\*\*\n\n((?:>.*\n)+)/);
+  const whatsNewMatch = text.match(/\*\*What's New \(4000\):\*\*\n\n((?:>.*\n?)+)/);
   const notesMatch = text.match(/## Notes for the reviewer\n\n((?:>.*\n?)+)/);
 
   if (!name || !subtitle || !supportUrl || !marketingUrl || !promo || !keywords || !descMatch || !notesMatch) {
@@ -58,6 +60,7 @@ export function parseEnglishDoc(docPath) {
     promo,
     keywords,
     description: stripQuote(descMatch[1]).replace(/`\.pestobackup`/g, ".pestobackup"),
+    whatsNew: whatsNewMatch ? stripQuote(whatsNewMatch[1]) : "",
     reviewNotes: stripQuote(notesMatch[1]).replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
   };
 }
@@ -75,16 +78,19 @@ function parseLocalizationsDoc(docPath, supportUrl, marketingUrl) {
     const promo = section.match(/- \*\*Promotional text \(170\):\*\*\s*(.+)/)?.[1]?.trim();
     const keywords = section.match(/- \*\*Keywords \(100\):\*\*\s*(.+)/)?.[1]?.trim();
     const descMatch = section.match(/- \*\*Description:\*\*\n((?:>.*\n?)+)/);
+    const whatsNewMatch = section.match(/- \*\*What's New \(4000\):\*\*\n((?:>.*\n?)+)/);
     if (!name || !subtitle || !promo || !keywords || !descMatch) {
       fail(`Incomplete localization section for ${code} in ${docPath}`);
     }
+    const stripQuote = block => block.split("\n").map(l => l.replace(/^>\s?/, "")).join("\n").trim();
     locales[code] = {
       locale: code,
       name,
       subtitle,
       promo,
       keywords,
-      description: descMatch[1].split("\n").map(l => l.replace(/^>\s?/, "")).join("\n").trim(),
+      description: stripQuote(descMatch[1]),
+      whatsNew: whatsNewMatch ? stripQuote(whatsNewMatch[1]) : "",
       supportUrl,
       marketingUrl
     };
@@ -100,9 +106,14 @@ export function validateAll(en, localized, onFail = fail) {
     if (item.promo.length > 170) onFail(`${code} promo exceeds 170 chars (${item.promo.length})`);
     if (item.description.length > 4000) onFail(`${code} description exceeds 4000 chars (${item.description.length})`);
     if (item.keywords.length > 100) onFail(`${code} keywords exceeds 100 chars (${item.keywords.length})`);
+    if (item.whatsNew && item.whatsNew.length > 4000) {
+      onFail(`${code} whatsNew exceeds 4000 chars (${item.whatsNew.length})`);
+    }
   }
   if (en.reviewNotes.length > 4000) onFail(`Review notes exceed 4000 chars (${en.reviewNotes.length})`);
-  const emDashFields = ["name", "subtitle", "promo", "description", "keywords"].filter(f => en[f].includes("—"));
+  const emDashFields = ["name", "subtitle", "promo", "description", "keywords", "whatsNew"].filter(
+    f => (en[f] || "").includes("—")
+  );
   if (emDashFields.length > 0) {
     onFail(`en-US fields contain em-dash (—): ${emDashFields.join(", ")}`);
   }
@@ -144,6 +155,27 @@ async function asc(method, apiPath, token, body) {
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${apiPath} -> HTTP ${res.status}: ${text}`);
   return text ? JSON.parse(text) : null;
+}
+
+export function hasReleasedVersion(versionsData = []) {
+  return versionsData.some(v => v.attributes?.appStoreState === "READY_FOR_SALE");
+}
+
+export function buildVersionLocalizationAttributes(item, { isUpdate = false, overrideWhatsNew = "" } = {}) {
+  const verAttrs = {
+    promotionalText: item.promo,
+    description: item.description,
+    keywords: item.keywords,
+    supportUrl: item.supportUrl,
+    marketingUrl: item.marketingUrl
+  };
+  if (isUpdate) {
+    const resolved = (overrideWhatsNew || item.whatsNew || "").trim();
+    if (resolved) {
+      verAttrs.whatsNew = resolved;
+    }
+  }
+  return verAttrs;
 }
 
 const EDITABLE_STATES = new Set(["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"]);
@@ -202,8 +234,15 @@ async function main() {
   const allLocales = filterLocales(validateAll(en, localized), ALLOWED_LOCALES);
   if (!allLocales["en-US"] && ALLOWED_LOCALES.includes("en-US")) fail("en-US is missing from the listing.");
   const codes = Object.keys(allLocales);
+  if (OVERRIDE_WHATS_NEW && OVERRIDE_WHATS_NEW.length > 4000) {
+    fail(`ASC_WHATS_NEW exceeds 4000 chars (${OVERRIDE_WHATS_NEW.length}).`);
+  }
   console.log(`Validated ${codes.length} App Store localizations (${codes.join(", ")})`);
   console.log(`Validated reviewer notes (${en.reviewNotes.length}/4000 chars)`);
+  if (OVERRIDE_WHATS_NEW || en.whatsNew) {
+    const activeWhatsNew = OVERRIDE_WHATS_NEW || en.whatsNew;
+    console.log(`Validated What's New (${activeWhatsNew.length}/4000 chars)`);
+  }
 
   if (DRY_RUN && !REMOVE_OTHER_LOCALES) {
     console.log("Dry run complete (no network requests made).");
@@ -335,6 +374,11 @@ async function main() {
   );
   const verByLoc = Object.fromEntries(existingVerLocs.data.map(x => [x.attributes.locale, x.id]));
 
+  const isUpdate = hasReleasedVersion(versions.data || []);
+  if (isUpdate && ALLOWED_LOCALES.includes("en-US") && !(OVERRIDE_WHATS_NEW || en.whatsNew || "").trim()) {
+    fail("Updating an existing App Store app requires What's New text (set **What's New (4000):** or ASC_WHATS_NEW).");
+  }
+
   for (const [locale, item] of Object.entries(allLocales)) {
     const infoAttrs = { name: item.name, subtitle: item.subtitle, privacyPolicyUrl: PRIVACY_URL };
     try {
@@ -372,13 +416,10 @@ async function main() {
       }
     }
 
-    const verAttrs = {
-      promotionalText: item.promo,
-      description: item.description,
-      keywords: item.keywords,
-      supportUrl: item.supportUrl,
-      marketingUrl: item.marketingUrl
-    };
+    const verAttrs = buildVersionLocalizationAttributes(item, {
+      isUpdate,
+      overrideWhatsNew: locale === "en-US" ? OVERRIDE_WHATS_NEW : ""
+    });
     if (verByLoc[locale]) {
       await asc("PATCH", `/v1/appStoreVersionLocalizations/${verByLoc[locale]}`, token, {
         data: { type: "appStoreVersionLocalizations", id: verByLoc[locale], attributes: verAttrs }

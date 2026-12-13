@@ -340,9 +340,17 @@ struct ReleasePipelineTests {
         #expect(workflow.contains("scripts/install-tools.sh"))
         #expect(workflow.contains("cancel-in-progress: false"))
 
-        for job in ["upload-screenshots:", "upload-artwork:", "upload-metadata:", "archive-build:", "upload-build:"] {
+        let expectedJobs = [
+            "capture-iphone:", "capture-ipad:", "frame-screenshots:",
+            "upload-screenshots:", "upload-artwork:", "upload-metadata:",
+            "archive-build:", "upload-build:"
+        ]
+        for job in expectedJobs {
             #expect(workflow.contains(job), "missing job \(job)")
         }
+        #expect(workflow.contains("build-for-testing"))
+        #expect(workflow.contains("test-without-building"))
+        #expect(workflow.contains("ASC_WHATS_NEW"))
         let releaseEnvCount = workflow.components(separatedBy: "environment: release").count - 1
         #expect(releaseEnvCount == 5, "all 5 ASC/signing jobs must require environment: release")
         #expect(workflow.contains("if: always()"), "must clean up ephemeral ASC keys with if: always()")

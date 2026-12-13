@@ -267,6 +267,10 @@ jobs:
             exit 0
           fi
           SIGN_UPDATE="${RUNNER_TEMP}/release-app/sign_update"
+          if [[ ! -f "$SIGN_UPDATE" ]]; then
+            echo "::error::Sparkle sign_update binary missing from release-app artifact"
+            exit 1
+          fi
           [[ -x "$SIGN_UPDATE" ]] || chmod +x "$SIGN_UPDATE"
           SPARKLE_KEY_PATH="${RUNNER_TEMP}/sparkle.key"
           echo "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH"

@@ -53,6 +53,13 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **Keywords (100):** copypesto,copy,paste,clip,snippet,ocr,text,image,search,autofill,keyboard,widget,icloud,lock,private
 
+**What's New (4000):**
+
+> • Pair a new device in seconds by scanning a one-time sync code, and review connected sync devices in Settings
+> • Ask Pesto in the keyboard using on-device Apple Intelligence on supported devices
+> • Edit snippets and fill-in questions directly in the clip view, with smoother grid redraws and layout updates
+> • Bug fixes and reliability improvements across sync, extensions, and iPad multitasking
+
 Parked since ADR 0096 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 
 ## App Privacy (the "nutrition label")

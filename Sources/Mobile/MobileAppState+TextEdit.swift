@@ -9,9 +9,13 @@ extension MobileAppState {
     private static let editLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileTextEdit")
 
     func canEditText(_ item: ClipboardItem) -> Bool {
-        item.blob != nil
-            && TextEditOutcome.isEditable(type: item.type, analysisPending: item.analysisPending)
-            && !secretReveal.concealment(for: item).isConcealed
+        TextEditPolicy.isOffered(
+            type: item.type,
+            analysisPending: item.analysisPending,
+            hasBlob: item.blob != nil,
+            byteSize: item.byteSize,
+            concealment: secretReveal.concealment(for: item)
+        )
     }
 
     func connectTextEdits(to library: LibraryModel) {

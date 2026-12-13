@@ -160,6 +160,27 @@ jobs:
         run: make test-scripts
       - name: Lint and the Core tests
         run: scripts/verify.sh --no-ui --stage=core
+      - name: Publish verify summary
+        if: always()
+        run: |
+          summary="$(ls -t .build/verify/*/SUMMARY.txt 2>/dev/null | head -n 1 || true)"
+          failures="$(ls -t .build/verify/*/failures.txt 2>/dev/null | head -n 1 || true)"
+          if [[ -n "$summary" && -s "$summary" ]]; then
+            {
+              echo "### lint-core summary"
+              echo '```'
+              cat "$summary"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "$failures" && -s "$failures" ]]; then
+            {
+              echo "#### Failures (first 80 lines)"
+              echo '```'
+              head -n 80 "$failures"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -196,6 +217,27 @@ jobs:
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
       - name: Debug build and the hosted tests
         run: scripts/verify.sh --no-ui --stage=app
+      - name: Publish verify summary
+        if: always()
+        run: |
+          summary="$(ls -t .build/verify/*/SUMMARY.txt 2>/dev/null | head -n 1 || true)"
+          failures="$(ls -t .build/verify/*/failures.txt 2>/dev/null | head -n 1 || true)"
+          if [[ -n "$summary" && -s "$summary" ]]; then
+            {
+              echo "### build-hosted summary"
+              echo '```'
+              cat "$summary"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "$failures" && -s "$failures" ]]; then
+            {
+              echo "#### Failures (first 80 lines)"
+              echo '```'
+              head -n 80 "$failures"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -232,6 +274,27 @@ jobs:
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
       - name: iOS unit tests
         run: scripts/verify.sh --no-ui --stage=mobile
+      - name: Publish verify summary
+        if: always()
+        run: |
+          summary="$(ls -t .build/verify/*/SUMMARY.txt 2>/dev/null | head -n 1 || true)"
+          failures="$(ls -t .build/verify/*/failures.txt 2>/dev/null | head -n 1 || true)"
+          if [[ -n "$summary" && -s "$summary" ]]; then
+            {
+              echo "### ios-unit summary"
+              echo '```'
+              cat "$summary"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "$failures" && -s "$failures" ]]; then
+            {
+              echo "#### Failures (first 80 lines)"
+              echo '```'
+              head -n 80 "$failures"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   rerun-verify:
-    if: github.event.changes.base && github.base_ref == github.event.repository.default_branch
+    if: github.event.changes.base && github.base_ref == github.event.repository.default_branch && github.event.pull_request.state == 'open'
     runs-on: ubuntu-24.04
     steps:
       - name: Run CI on the retargeted branch
@@ -23,4 +23,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Passed through the environment, never pasted into the script: a branch name is the author's text.
           HEAD_REF: ${{ github.head_ref }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_REF"
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$HEAD_REF" >/dev/null 2>&1; then
+            echo "Head branch '$HEAD_REF' no longer exists; skipping CI dispatch."
+            exit 0
+          fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_REF"

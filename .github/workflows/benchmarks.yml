@@ -50,8 +50,13 @@ jobs:
         run: |
           console_user="$(stat -f '%Su' /dev/console)"
           if [[ "$console_user" != "$(id -un)" ]]; then
-            echo "::error::Profile benchmarks need a runner running as the logged-in desktop user. Set PESTO_BENCH_PROFILE_RUNNER to its runner label."
-            exit 1
+            if [[ -z "${{ vars.PESTO_BENCH_PROFILE_RUNNER }}" && "${{ github.event_name }}" == "push" ]]; then
+              echo "::notice::No PESTO_BENCH_PROFILE_RUNNER configured; skipping desktop profile checks on hosted xcode-27 runner."
+              echo "PESTO_BENCH_SKIP_PROFILE=1" >> "$GITHUB_ENV"
+            else
+              echo "::error::Profile benchmarks need a runner running as the logged-in desktop user. Set PESTO_BENCH_PROFILE_RUNNER to its runner label."
+              exit 1
+            fi
           fi
       - name: Select the newest Xcode
         run: |

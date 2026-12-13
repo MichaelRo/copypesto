@@ -32,9 +32,18 @@ if [ "${SEEN:-}" = "true" ] || [ "${CODE_CHANGED:-}" = "false" ]; then
     check lint-core "${LINT_CORE:-}" yes
     check build-hosted "${BUILD_HOSTED:-}" yes
     check ios-unit "${IOS_UNIT:-}" yes
+    check ios-size "${IOS_SIZE:-}" yes
+    check macos-size "${MACOS_SIZE:-}" yes
 else
     check lint-core "${LINT_CORE:-}" no
     check build-hosted "${BUILD_HOSTED:-}" no
-    if [ "${IOS_CHANGED:-}" = "true" ]; then check ios-unit "${IOS_UNIT:-}" no; else check ios-unit "${IOS_UNIT:-}" yes; fi
+    check macos-size "${MACOS_SIZE:-}" no
+    if [ "${IOS_CHANGED:-}" = "true" ]; then
+        check ios-unit "${IOS_UNIT:-}" no
+        check ios-size "${IOS_SIZE:-}" no
+    else
+        check ios-unit "${IOS_UNIT:-}" yes
+        check ios-size "${IOS_SIZE:-}" yes
+    fi
 fi
 exit "$fail"

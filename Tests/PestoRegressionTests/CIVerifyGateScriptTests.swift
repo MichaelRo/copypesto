@@ -9,6 +9,8 @@ struct CIVerifyGateScriptTests {
     struct Row: CustomTestStringConvertible {
         let name: String
         let detect, lintCore, buildHosted, iosUnit: String
+        var iosSize = "success"
+        var macosSize = "success"
         var iosChanged = "true"
         var seen = "false"
         var code = "true"
@@ -67,6 +69,7 @@ struct CIVerifyGateScriptTests {
             lintCore: "success",
             buildHosted: "success",
             iosUnit: "skipped",
+            iosSize: "skipped",
             iosChanged: "false",
             passes: true
         ),
@@ -79,11 +82,39 @@ struct CIVerifyGateScriptTests {
             passes: false
         ),
         Row(
+            name: "the iOS size job was skipped although its code changed",
+            detect: "success",
+            lintCore: "success",
+            buildHosted: "success",
+            iosUnit: "success",
+            iosSize: "skipped",
+            passes: false
+        ),
+        Row(
+            name: "the iOS size job failed",
+            detect: "success",
+            lintCore: "success",
+            buildHosted: "success",
+            iosUnit: "success",
+            iosSize: "failure",
+            passes: false
+        ),
+        Row(
+            name: "the macOS size job failed",
+            detect: "success",
+            lintCore: "success",
+            buildHosted: "success",
+            iosUnit: "success",
+            macosSize: "failure",
+            passes: false
+        ),
+        Row(
             name: "the iOS part failed although nothing it builds changed",
             detect: "success",
             lintCore: "success",
             buildHosted: "success",
             iosUnit: "failure",
+            iosSize: "skipped",
             iosChanged: "false",
             passes: false
         ),
@@ -93,6 +124,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "skipped",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             seen: "true",
             passes: true
         ),
@@ -102,6 +135,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "failure",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             seen: "true",
             passes: false
         ),
@@ -111,6 +146,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "skipped",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             code: "false",
             docs: "true",
             repoScans: "success",
@@ -122,6 +159,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "skipped",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             code: "false",
             docs: "true",
             repoScans: "failure",
@@ -133,6 +172,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "skipped",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             code: "false",
             docs: "true",
             passes: false
@@ -143,6 +184,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "skipped",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             seen: "true",
             docs: "true",
             passes: false
@@ -153,6 +196,8 @@ struct CIVerifyGateScriptTests {
             lintCore: "skipped",
             buildHosted: "skipped",
             iosUnit: "skipped",
+            iosSize: "skipped",
+            macosSize: "skipped",
             seen: "true",
             docs: "true",
             repoScans: "success",
@@ -167,7 +212,8 @@ struct CIVerifyGateScriptTests {
         process.environment = [
             "PATH": "/usr/bin:/bin",
             "DETECT": row.detect, "LINT_CORE": row.lintCore, "BUILD_HOSTED": row.buildHosted,
-            "IOS_UNIT": row.iosUnit, "IOS_CHANGED": row.iosChanged, "SEEN": row.seen,
+            "IOS_UNIT": row.iosUnit, "IOS_SIZE": row.iosSize, "MACOS_SIZE": row.macosSize,
+            "IOS_CHANGED": row.iosChanged, "SEEN": row.seen,
             "CODE_CHANGED": row.code, "DOCS_CHANGED": row.docs, "REPO_SCANS": row.repoScans
         ]
         process.standardOutput = Pipe()

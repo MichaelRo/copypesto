@@ -298,6 +298,8 @@ test-core: ## [Test] Run Core/ unit tests via SPM — fast, no Xcode project nee
 build-mobile: generate ## [Develop] Build the iPhone and iPad app for the simulator
 	$(XCODEBUILD_MOBILE) -destination 'generic/platform=iOS Simulator' build
 
+MACOS_SIZE_DIR ?= .build/size-mac
+
 .PHONY: check-mobile-size
 check-mobile-size: generate ## [Develop] Archive the iOS app unsigned (Release, device) and check its size budget and that Core is one shared framework (docs/development.md, "iOS app size")
 	rm -rf $(MOBILE_SIZE_DIR)/Pesto.xcarchive
@@ -305,6 +307,14 @@ check-mobile-size: generate ## [Develop] Archive the iOS app unsigned (Release, 
 		-destination 'generic/platform=iOS' -archivePath $(MOBILE_SIZE_DIR)/Pesto.xcarchive \
 		-derivedDataPath $(MOBILE_SIZE_DIR)/derived CODE_SIGNING_ALLOWED=NO archive
 	MOBILE_SIZE_DIR=$(MOBILE_SIZE_DIR) scripts/check-ios-size.sh
+
+.PHONY: check-macos-size
+check-macos-size: generate ## [Develop] Archive the macOS app unsigned (Release) and check its size budget and networkless image decoder
+	rm -rf $(MACOS_SIZE_DIR)/Pesto.xcarchive
+	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Release \
+		-archivePath $(MACOS_SIZE_DIR)/Pesto.xcarchive \
+		-derivedDataPath $(MACOS_SIZE_DIR)/derived CODE_SIGNING_ALLOWED=NO archive
+	MACOS_SIZE_DIR=$(MACOS_SIZE_DIR) scripts/check-macos-size.sh
 
 .PHONY: build-mobile-device
 build-mobile-device: generate ## [Develop] Build the iPhone and iPad app for a connected device, signed for APPLE_TEAM_ID (DEVICE="name" or DEVICE_ID=<udid>; docs/ios-signing.md)

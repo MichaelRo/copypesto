@@ -6,7 +6,7 @@ import Testing
 /// `verify` is now the name of an aggregating job (main's ruleset waits for it) over three parts that re-run alone.
 @Suite("CI job graph")
 struct CIJobGraphTests {
-    private static let parts = ["lint-core", "build-hosted", "ios-unit"]
+    private static let parts = ["lint-core", "build-hosted", "ios-unit", "ios-size", "macos-size"]
 
     private func ci() throws -> WorkflowJobs {
         try WorkflowJobs(file: "ci.yml")
@@ -67,12 +67,19 @@ struct CIJobGraphTests {
         let commands = [
             "lint-core": "scripts/verify.sh --no-ui --stage=core",
             "build-hosted": "scripts/verify.sh --no-ui --stage=app",
-            "ios-unit": "scripts/verify.sh --no-ui --stage=mobile"
+            "ios-unit": "scripts/verify.sh --no-ui --stage=mobile",
+            "ios-size": "make check-mobile-size",
+            "macos-size": "make check-macos-size"
         ]
         for (part, command) in commands {
             let job = try workflow.job(part)
-            #expect(job.contains("run: \(command)\n"), "\(part) does not run \(command)")
-            #expect(job.components(separatedBy: "scripts/verify.sh").count == 2, "\(part) runs more than one stage")
+            #expect(job.contains(command), "\(part) does not run \(command)")
+            if command.contains("scripts/verify.sh") {
+                #expect(
+                    job.components(separatedBy: "scripts/verify.sh").count == 2,
+                    "\(part) runs more than one stage"
+                )
+            }
         }
         #expect(try !(workflow.job("ios-unit")).contains("PESTO_SKIP_MOBILE"), "the iOS part is the one that runs it")
     }
@@ -88,6 +95,17 @@ struct CIJobGraphTests {
             #expect(job.contains("needs.detect-changes.outputs.seen != 'true'"), "\(part) ignores the pass marker")
         }
         #expect(try workflow.job("ios-unit").contains("needs.detect-changes.outputs.ios == 'true'"))
+        #expect(try workflow.job("ios-size").contains("needs.detect-changes.outputs.ios == 'true'"))
+        let iosPattern = try #require(workflow.job("detect-changes").components(separatedBy: "ios_pattern='")
+            .dropFirst().first?.components(separatedBy: "'").first)
+        let iosMatcher = try NSRegularExpression(pattern: iosPattern)
+        let checkIosSize = "scripts/check-ios-size.sh"
+        #expect(
+            iosMatcher.firstMatch(
+                in: checkIosSize, range: NSRange(checkIosSize.startIndex..., in: checkIosSize)
+            ) != nil,
+            "scripts/check-ios-size.sh must trigger iOS CI jobs"
+        )
     }
 
     @Test("a change to docs that skips the Core tests still runs the repository scans, which read those files")

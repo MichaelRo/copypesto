@@ -115,6 +115,21 @@ struct ReleaseJobGraphTests {
         #expect(job.contains("gh release create"))
     }
 
+    @Test("workflow_dispatch dry_run signs and notarizes without creating a GitHub release")
+    func whenDryRun_thenReleasePublishAndDispatchAreSkipped() throws {
+        let workflow = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/release.yml"),
+            encoding: .utf8
+        )
+        #expect(workflow.contains("dry_run:"))
+        let job = try release().job("release")
+        let gate = "!(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)"
+        #expect(
+            job.components(separatedBy: gate).count == 3,
+            "both release creation and downstream dispatch must check dry_run"
+        )
+    }
+
     @Test("the Makefile's notarize and DMG steps run alone, and the full release still chains them")
     func makefileStepsStandAlone() throws {
         let makefile = try String(

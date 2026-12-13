@@ -25,6 +25,10 @@ on:
         description: "Provisioning profile name for Mac widget (optional; requires sync_profile)"
         type: string
         default: ""
+      dry_run:
+        description: "Build, sign, notarize, and Sparkle-sign DMG without publishing a GitHub Release"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -280,6 +284,7 @@ jobs:
           echo "$SPARKLE_SIG"
 
       - name: Create GitHub Release
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -318,6 +323,7 @@ jobs:
             --target "${{ github.sha }}"
 
       - name: Trigger downstream website & Homebrew tap updates (optional)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_DISPATCH_TOKEN }}
         run: |

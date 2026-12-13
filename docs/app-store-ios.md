@@ -115,7 +115,8 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 > - Ask Pesto: Uses on-device Apple Intelligence when available and hides automatically on unsupported devices or when
 >   Apple Intelligence is off.
 > - Sync is optional: any two devices with Pesto (iPhone, iPad, Mac) and a folder both can open (such as iCloud Drive).
->   It goes through files in that folder; there is no server. It can be skipped on the welcome screen.
+>   It goes through files in that folder; there is no server. Testing pairing by one-time QR code requires a second
+>   device (iPhone, iPad, or Mac) running Pesto; sync can also be skipped on the welcome screen.
 > - The History Lock (Settings, or the welcome's second step) asks for Face ID before clips show.
 > - The widget: add "Recent Clips" from the Home Screen's widget gallery. Tap a clip to copy it.
 > - Privacy / Network: Pesto has no server, no analytics, and no telemetry. The only outbound network request the app

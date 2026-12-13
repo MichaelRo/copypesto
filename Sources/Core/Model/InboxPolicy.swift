@@ -24,9 +24,9 @@ public enum InboxPolicy {
     public static let maxAge: TimeInterval = 7 * 86_400
     static let maxTypeIdentifierBytes = 128
 
-    /// Header, plaintext framing and the AEAD tag around the largest payload.
+    /// Header (including X-Wing v2 encapsulated key), plaintext framing and the AEAD tag around the largest payload.
     public static var maxFileBytes: Int {
-        maxPictureBytes + 1024
+        maxPictureBytes + 4096
     }
 
     /// What happens to a picture of a stored format that the share sheet read from a file.

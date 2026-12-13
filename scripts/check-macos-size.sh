@@ -33,9 +33,18 @@ if [ ! -f "$decoder_bin" ]; then
     echo "error: PestoImageDecoder.xpc binary missing from $APP/Contents/XPCServices" >&2
     failed=1
 else
-    decoder_symbols=$(nm "$decoder_bin" 2>/dev/null || true)
-    if grep -Eq 'URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession' <<<"$decoder_symbols"; then
+    if ! decoder_symbols=$(nm "$decoder_bin" 2>&1); then
+        echo "error: nm failed on PestoImageDecoder.xpc: $decoder_symbols" >&2
+        failed=1
+    elif grep -Eq 'URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession|NSURLConnection|nw_connection_|URLSession' <<<"$decoder_symbols"; then
         echo "error: PestoImageDecoder.xpc carries network symbols" >&2
+        failed=1
+    fi
+    if ! decoder_libs=$(otool -L "$decoder_bin" 2>&1); then
+        echo "error: otool failed on PestoImageDecoder.xpc: $decoder_libs" >&2
+        failed=1
+    elif grep -Eq 'CFNetwork\.framework|Network\.framework' <<<"$decoder_libs"; then
+        echo "error: PestoImageDecoder.xpc links a network framework" >&2
         failed=1
     fi
 fi

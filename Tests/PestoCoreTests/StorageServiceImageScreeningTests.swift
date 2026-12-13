@@ -95,13 +95,25 @@ struct StorageServiceImageScreeningTests {
         })
     }
 
-    private func png() throws -> Data {
+    private func png(seed: Int? = nil) throws -> Data {
+        let size = seed == nil ? 8 : 32
         let context = try #require(CGContext(
-            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
-        context.setFillColor(CGColor(red: Double.random(in: 0...1), green: 0.4, blue: 0.7, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        if let seed {
+            context.setFillColor(CGColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+            context.setFillColor(CGColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1))
+            for bit in 0..<6 where (seed >> bit) & 1 == 1 {
+                let col = bit % 3
+                let row = bit / 3
+                context.fill(CGRect(x: col * 10 + 1, y: row * 14 + 2, width: 8, height: 10))
+            }
+        } else {
+            context.setFillColor(CGColor(red: Double.random(in: 0...1), green: 0.4, blue: 0.7, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+        }
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(
             output,
@@ -346,7 +358,7 @@ struct StorageServiceImageScreeningTests {
         screener.say(false)
         try await withMode(.show) {
             for index in 0..<22 {
-                var image = try png()
+                var image = try png(seed: index + 1)
                 image.append(contentsOf: "-\(index)".utf8)
                 try await service.ingest(capture(image))
             }
@@ -360,6 +372,7 @@ struct StorageServiceImageScreeningTests {
             }
             await service.waitForBackgroundWork()
         }
+        #expect(try items().count == 25)
         screener.say(true)
 
         #expect(try await service.rescanNSFWImages() == 25)

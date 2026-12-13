@@ -78,6 +78,7 @@ extension MobileAppState {
         hasSupportedPasteboardContent = false
         pendingFill = nil
         cancelPendingCollectionImport()
+        cancelPendingTextArrivals()
         linkedClip = nil
         shortcutSearchQuery = nil
         historyStore?.setVisible(false)

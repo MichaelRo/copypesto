@@ -171,11 +171,13 @@ extension MobileAppState {
         // A clip whose text or secrecy the undo puts back is redrawn once the change reaches this context.
         let replaced = service.undoHistory.undoReplacedClipIDs.compactMap { historyStore?.item(for: $0) }
             .map { ($0, TextArrival.drawnKey(of: $0)) }
+        var undone = false
         await reportAsync("Couldn\u{2019}t undo.") {
             try await service.undo()
+            undone = true
         }
-        for (item, key) in replaced {
-            await drawAgain(item, after: key)
+        if undone {
+            await drawAgain(replaced)
         }
     }
 
@@ -443,6 +445,7 @@ extension MobileAppState {
     func clearHistory() async {
         guard let service = storageService else { return }
         dismissUndoOffer()
+        cancelPendingTextArrivals()
         ShareFile.removeAll()
         Self.clearImportStaging()
         secretReveal.hideAll()

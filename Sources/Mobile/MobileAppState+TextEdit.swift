@@ -75,27 +75,119 @@ extension MobileAppState {
 
     /// The actor's save reaches this context's copy of the clip a moment later, and neither that merge nor a new read
     /// of the history redrew the card (seen in the simulator). So once the copy holds the new content, or the clip is
-    /// gone (two seconds at most), the history is read again, for the search text, and `textEdits` makes the grid give
-    /// the card a new identity.
+    /// gone, the history is read again, for the search text, and `textEdits` makes the grid give the card a new
+    /// identity. If the merge arrives after the initial wait (e.g. cold launch contention), a bounded follow-up watcher
+    /// keeps watching until it lands.
     func drawAgain(_ item: ClipboardItem, after oldHash: String) async {
         await drawAgain([(item, oldHash)])
     }
 
     func drawAgain(_ entries: [(ClipboardItem, String)]) async {
-        guard !entries.isEmpty else { return }
+        guard !entries.isEmpty, !Task.isCancelled, !isHistoryLockedNow() else { return }
+        pendingArrivalTask?.cancel()
+        pendingArrivalTask = nil
+        let epoch = pendingArrivalEpoch
         let expected = Dictionary(entries.map { ($0.0.id, $0.1) }, uniquingKeysWith: { first, _ in first })
         let itemsByID = Dictionary(entries.map { ($0.0.id, $0.0) }, uniquingKeysWith: { first, _ in first })
-        let deadline = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < deadline, !TextArrival.hasArrived(expected, current: { id in
-            guard let fallback = itemsByID[id] else { return nil }
-            let current = historyStore?.item(for: id) ?? fallback
-            return current.modelContext == nil || current.isDeleted ? nil : TextArrival.drawnKey(of: current)
-        }) {
-            historyStore?.refresh()
-            try? await Task.sleep(for: .milliseconds(20))
+        for (id, oldKey) in expected {
+            pendingTextArrivals[id] = oldKey
+        }
+
+        let deadline = ContinuousClock.now + drawAgainWaitTimeout
+        let refreshStride = max(1, drawAgainRefreshStride)
+        var tick = 1
+        while !Task.isCancelled,
+              !isHistoryLockedNow(),
+              pendingArrivalEpoch == epoch,
+              ContinuousClock.now < deadline,
+              !TextArrival.hasArrived(expected, current: { id in
+                  currentDrawnKey(for: id, fallback: itemsByID[id])
+              })
+        {
+            if tick.isMultiple(of: refreshStride) {
+                historyStore?.refresh()
+            }
+            tick += 1
+            try? await Task.sleep(for: drawAgainPollInterval)
+        }
+
+        guard !Task.isCancelled, !isHistoryLockedNow(), pendingArrivalEpoch == epoch else { return }
+
+        for (id, oldKey) in expected where hasDrawnKeyArrived(id: id, oldKey: oldKey, fallback: itemsByID[id]) {
+            if pendingTextArrivals[id] == oldKey {
+                pendingTextArrivals.removeValue(forKey: id)
+            }
         }
         historyStore?.refresh()
         textEdits += 1
         await Task.yield()
+
+        guard !Task.isCancelled, !isHistoryLockedNow(), pendingArrivalEpoch == epoch else { return }
+
+        if !pendingTextArrivals.isEmpty {
+            ensurePendingArrivalWatcher()
+        }
+    }
+
+    func cancelPendingTextArrivals() {
+        pendingArrivalEpoch &+= 1
+        pendingArrivalTask?.cancel()
+        pendingArrivalTask = nil
+        pendingTextArrivals.removeAll()
+    }
+
+    private func currentDrawnKey(for id: UUID, fallback: ClipboardItem? = nil) -> String? {
+        #if DEBUG
+        if let reader = drawnKeyReader {
+            return reader(id, fallback)
+        }
+        #endif
+        guard let current = historyStore?.item(for: id) ?? fallback else { return nil }
+        return current.modelContext == nil || current.isDeleted ? nil : TextArrival.drawnKey(of: current)
+    }
+
+    private func hasDrawnKeyArrived(id: UUID, oldKey: String, fallback: ClipboardItem? = nil) -> Bool {
+        currentDrawnKey(for: id, fallback: fallback).map { $0 != oldKey } ?? true
+    }
+
+    private func ensurePendingArrivalWatcher() {
+        pendingArrivalTask?.cancel()
+        let epoch = pendingArrivalEpoch
+        pendingArrivalTask = Task { [weak self] in
+            guard let self else { return }
+            let deadline = ContinuousClock.now + self.drawAgainFollowUpTimeout
+            var interval = self.drawAgainFollowUpInterval
+            let maxInterval = max(interval, .seconds(1))
+
+            while !Task.isCancelled,
+                  self.pendingArrivalEpoch == epoch,
+                  ContinuousClock.now < deadline,
+                  !self.pendingTextArrivals.isEmpty
+            {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, self.pendingArrivalEpoch == epoch else { return }
+                guard !self.isHistoryLockedNow(), let store = self.historyStore else {
+                    self.cancelPendingTextArrivals()
+                    return
+                }
+                store.refresh()
+                let snapshot = self.pendingTextArrivals
+                var anyArrived = false
+                for (id, oldKey) in snapshot where self.hasDrawnKeyArrived(id: id, oldKey: oldKey) {
+                    if self.pendingTextArrivals[id] == oldKey {
+                        self.pendingTextArrivals.removeValue(forKey: id)
+                        anyArrived = true
+                    }
+                }
+                if anyArrived {
+                    self.textEdits += 1
+                }
+                interval = min(interval * 2, maxInterval)
+            }
+
+            guard !Task.isCancelled, self.pendingArrivalEpoch == epoch else { return }
+            self.pendingTextArrivals.removeAll()
+            self.pendingArrivalTask = nil
+        }
     }
 }

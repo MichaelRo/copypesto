@@ -173,4 +173,146 @@ struct MobileTextEditTests {
         #expect(library.store.item(for: item.id)?.displayPreviewText == "synced words")
         #expect(library.state.notice?.isProblem == true)
     }
+
+    @Test("a merge that arrives after drawAgain's initial wait still redraws the grid card")
+    func whenMergeArrivesAfterInitialWait_thenGridStillRedrawsOnceItArrives() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("before delay")
+        let beforeKey = TextArrival.drawnKey(of: item)
+        let drawn = ClipCard.Revision(item)
+
+        library.state.drawAgainWaitTimeout = .milliseconds(80)
+        library.state.drawAgainPollInterval = .milliseconds(10)
+        library.state.drawAgainFollowUpInterval = .milliseconds(20)
+        library.state.drawAgainFollowUpTimeout = .seconds(5)
+
+        let releaseAt = ContinuousClock.now + .milliseconds(220)
+        library.state.drawnKeyReader = { id, fallback in
+            if id == item.id, ContinuousClock.now < releaseAt {
+                return beforeKey
+            }
+            let current = library.store.item(for: id) ?? fallback
+            guard let current, current.modelContext != nil, !current.isDeleted else { return nil }
+            return TextArrival.drawnKey(of: current)
+        }
+
+        #expect(await library.state.editText(of: item, to: "after delay"))
+        #expect(library.state.undoOffer == .editText)
+        let editsAfterReturn = library.state.textEdits
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while library.state.textEdits == editsAfterReturn || !library.state.pendingTextArrivals.isEmpty,
+              ContinuousClock.now < deadline
+        {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        #expect(library.state.textEdits > editsAfterReturn)
+        #expect(library.state.pendingTextArrivals.isEmpty)
+        let edited = try #require(library.store.item(for: item.id))
+        #expect(edited.gridPreview == "after delay")
+        #expect(ClipCard.Revision(edited) != drawn)
+    }
+
+    @Test("locking the history cancels pending redraw follow-up and clears tracked IDs")
+    func whenHistoryLocksWithPendingArrival_thenWatcherCancelsAndClears() async throws {
+        let lock = MobileHistoryLock(
+            authenticator: StubUserAuthenticator(available: true, grants: true),
+            grace: AuthenticationGrace(),
+            isEnabled: { true },
+            timeoutMinutes: { 5 },
+            showsClipsOutside: { false }
+        )
+        let library = try await MobileTestLibrary(lock: lock)
+        #expect(await library.state.unlockHistory())
+        let item = try await library.add("before lock")
+        let beforeKey = TextArrival.drawnKey(of: item)
+
+        library.state.drawAgainWaitTimeout = .milliseconds(40)
+        library.state.drawAgainPollInterval = .milliseconds(10)
+        library.state.drawAgainFollowUpInterval = .milliseconds(20)
+        library.state.drawAgainFollowUpTimeout = .seconds(10)
+        library.state.drawnKeyReader = { id, _ in
+            id == item.id ? beforeKey : nil
+        }
+
+        #expect(await library.state.editText(of: item, to: "locked edit"))
+        #expect(!library.state.pendingTextArrivals.isEmpty)
+
+        library.state.lockHistory()
+        #expect(library.state.pendingTextArrivals.isEmpty)
+        #expect(library.state.pendingArrivalTask == nil)
+    }
+
+    @Test("a batch with one immediate clip and one delayed clip redraws both")
+    func whenBatchHasOneImmediateAndOneDelayedClip_thenBothRedraw() async throws {
+        let library = try await MobileTestLibrary()
+        let first = try await library.add("first old")
+        let second = try await library.add("second old")
+        let firstBefore = TextArrival.drawnKey(of: first)
+        let secondBefore = TextArrival.drawnKey(of: second)
+
+        library.state.drawAgainWaitTimeout = .milliseconds(80)
+        library.state.drawAgainPollInterval = .milliseconds(10)
+        library.state.drawAgainFollowUpInterval = .milliseconds(20)
+        library.state.drawAgainFollowUpTimeout = .seconds(5)
+
+        let releaseSecondAt = ContinuousClock.now + .milliseconds(220)
+        library.state.drawnKeyReader = { id, _ in
+            if id == first.id { return firstBefore + "-arrived" }
+            if id == second.id {
+                return ContinuousClock.now < releaseSecondAt ? secondBefore : secondBefore + "-arrived"
+            }
+            return nil
+        }
+
+        await library.state.drawAgain([(first, firstBefore), (second, secondBefore)])
+        #expect(library.state.pendingTextArrivals[first.id] == nil)
+        #expect(library.state.pendingTextArrivals[second.id] == secondBefore)
+        let editsAfterReturn = library.state.textEdits
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !library.state.pendingTextArrivals.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        #expect(library.state.pendingTextArrivals.isEmpty)
+        #expect(library.state.textEdits > editsAfterReturn)
+    }
+
+    @Test("locking the history mid-drawAgain aborts without refreshing or redrawing while locked")
+    func whenHistoryLocksMidDrawAgain_thenNoRefreshOrRedrawRunsAfterLock() async throws {
+        let lock = MobileHistoryLock(
+            authenticator: StubUserAuthenticator(available: true, grants: true),
+            grace: AuthenticationGrace(),
+            isEnabled: { true },
+            timeoutMinutes: { 5 },
+            showsClipsOutside: { false }
+        )
+        let library = try await MobileTestLibrary(lock: lock)
+        #expect(await library.state.unlockHistory())
+        let item = try await library.add("before lock mid-wait")
+        let beforeKey = TextArrival.drawnKey(of: item)
+
+        library.state.drawAgainWaitTimeout = .seconds(2)
+        library.state.drawAgainPollInterval = .milliseconds(20)
+        library.state.drawnKeyReader = { id, _ in
+            id == item.id ? beforeKey : nil
+        }
+
+        let drawTask = Task {
+            await library.state.drawAgain(item, after: beforeKey)
+        }
+        try await Task.sleep(for: .milliseconds(50))
+
+        library.state.lockHistory()
+        let fetchesAfterLock = library.store.fetchCount
+        let editsAfterLock = library.state.textEdits
+
+        await drawTask.value
+        #expect(library.store.fetchCount == fetchesAfterLock)
+        #expect(library.state.textEdits == editsAfterLock)
+        #expect(library.state.pendingTextArrivals.isEmpty)
+        #expect(library.state.pendingArrivalTask == nil)
+    }
 }

@@ -59,9 +59,7 @@ extension MobileAppState {
             }
             switch outcome {
             case .saved:
-                for (clip, key) in before {
-                    await drawAgain(clip, after: key)
-                }
+                await drawAgain(before)
                 offerUndo(since: mark)
             case .stillSecret:
                 tell(Self.stillSecretMessage, isProblem: true)

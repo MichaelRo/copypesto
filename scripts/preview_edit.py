@@ -39,9 +39,18 @@ def has_motion_samples(times, samples=15, span=0.24):
 def web_timing(transitions, source_duration, layout):
     if not transitions or transitions[-1][1] - transitions[0][0] < 2.5:
         raise ValueError("Missing interaction or incomplete web recording")
-    segments = []
     phone = layout == "iphone"
-    first_lead, lead, hold = (1.5, 0.375, 0.375) if phone else (1, 0.5, 0.75)
+    margins = [(1.5, 0.375, 0.375)] if phone else [(1, 0.5, 0.75), (1, 0.375, 0.5)]
+    for first_lead, lead, hold in margins:
+        segments = web_segments(transitions, source_duration, phone, first_lead, lead, hold)
+        tail = 9 - sum(end - start for start, end in segments)
+        if tail >= 0:
+            return segments, tail
+    raise ValueError("Web actions do not fit at their original speed. Retake on a less busy simulator.")
+
+
+def web_segments(transitions, source_duration, phone, first_lead, lead, hold):
+    segments = []
     first_end = transitions[0][1]
     for index, (start, end) in enumerate(transitions):
         start = max(0, start - (first_lead if index == 0 else lead))
@@ -50,11 +59,7 @@ def web_timing(transitions, source_duration, layout):
             segments[-1] = (segments[-1][0], end)
         else:
             segments.append((start, end))
-    duration = 9
-    tail = duration - sum(end - start for start, end in segments)
-    if tail < 0:
-        raise ValueError("Web actions do not fit at their original speed. Retake on a less busy simulator.")
-    return segments, tail
+    return segments
 
 
 def web_dimensions(source_width, source_height, layout):

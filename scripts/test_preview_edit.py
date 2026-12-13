@@ -38,6 +38,16 @@ class PreviewEditTests(unittest.TestCase):
         self.assertEqual(web_dimensions(1320, 2868, "iphone"), (880, 1912))
         self.assertEqual(web_dimensions(2752, 2064, "ipad"), (1440, 1080))
 
+    def test_when_pad_typing_adds_a_short_pause_then_only_trim_stationary_margins(self):
+        actions = [(4.18, 4.22), (6, 6.53), (8.13, 8.16), (8.48, 8.5), (8.95, 9.13),
+                   (10.92, 11.12), (11.67, 12.16), (12.87, 12.89)]
+        segments, tail = web_timing(actions, 16, "ipad")
+        for start, end in actions:
+            self.assertTrue(any(a <= start and end <= b for a, b in segments))
+        self.assertTrue(any(a <= 8.13 and b >= 9.13 for a, b in segments))
+        self.assertGreaterEqual(tail, 0)
+        self.assertAlmostEqual(sum(b - a for a, b in segments) + tail, 9)
+
     def test_when_a_web_take_cannot_fit_without_cutting_motion_then_reject(self):
         with self.assertRaises(ValueError):
             web_timing([(1, 2), (2.2, 6), (6.2, 11)], 12, "iphone")

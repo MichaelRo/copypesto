@@ -92,29 +92,35 @@ final class AppStorePreviewTests: MobileUITestCase {
         Thread.sleep(forTimeInterval: 1.65)
         let field = app.searchFields.firstMatch
         field.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
-        for character in "noon" {
-            field.typeText(String(character))
-        }
-        XCTAssertEqual(field.value as? String, "noon")
+        typeQuery("noon", into: field, in: app)
         XCTAssertTrue(card(containing: "Image", in: app).waitForNonExistence(timeout: timeout))
         app.submitSearch(in: field)
         XCTAssertEqual(cards(in: app).count, 1)
         XCTAssertTrue(added.exists)
     }
 
+    private func typeQuery(_ query: String, into field: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+        var prefix = ""
+        for character in query {
+            field.typeText(String(character))
+            prefix.append(character)
+            XCTAssertEqual(field.value as? String, prefix)
+            if !isWebPreview {
+                let checkpoint = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                checkpoint.name = "Search-\(prefix.count)"
+                checkpoint.lifetime = .keepAlways
+                add(checkpoint)
+                Thread.sleep(forTimeInterval: prefix == query ? 0.55 : 0.42)
+            }
+        }
+    }
+
     private func searchForGate(in app: XCUIApplication, matchCount: Int) {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.exists || field.waitForExistence(timeout: timeout), app.debugDescription)
         field.tap()
-        if isWebPreview {
-            field.typeText("Gate")
-        } else {
-            for character in "Gate" {
-                field.typeText(String(character))
-                Thread.sleep(forTimeInterval: 0.1)
-            }
-        }
+        typeQuery("Gate", into: field, in: app)
         let note = card(containing: "Gate B7", in: app)
         let image = card(containing: "Image", in: app)
         XCTAssertTrue(note.exists || note.waitForExistence(timeout: timeout))

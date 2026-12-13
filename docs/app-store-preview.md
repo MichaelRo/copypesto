@@ -11,6 +11,10 @@ The script writes `.build/motion/app-store-iphone.mp4` and `.build/motion/app-st
 
 The editor samples the raw recording four times per second to locate the first and last substantial changes. It keeps about a second before the first action and two after the last, holding the final frame if needed. It rejects incomplete or unusually long runs. It keeps the actions at their original speed. To edit the same take again, run `python3 scripts/preview_edit.py <take>/iphone.raw.mov <output>.mp4 iphone` or use `ipad` for the tablet. Each MP4 has a PNG poster beside it, taken at 5 seconds for iPhone or 1 second for iPad.
 
+For matching website source material, run `scripts/app-store-preview.sh all --store-both`. It records the Store sequence in each appearance, keeping the dark outputs under the same names with a `-dark` suffix. Use `iphone --store-dark` or `ipad --store-dark` to retake just the dark version. The website editor uses the original MOV files, before conversion to 30 fps.
+
+Search waits for the software keyboard and checks the field after every character. Store runs also save a screenshot per letter in the test result. Check the actual encoded video for G, Ga, Gat and Gate. A passing UI assertion cannot tell you whether the recorder dropped a state. Trim stationary waits only after confirming that every typed state and the keyboard transitions survive. Retake if a state is missing.
+
 Before uploading, play both exports from beginning to end and confirm that each opens on Pesto, preserves the intended orientation, and ends on the boarding pass. Choose a poster frame that shows the results clearly. App Store Connect handles submission separately.
 
 ## Web editions

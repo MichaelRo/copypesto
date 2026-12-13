@@ -32,7 +32,7 @@ def mobile_tree(path):
     failures = []
 
     def first_failure_msg(node):
-        for child in node.get("children", []):
+        for child in node.get("children") or []:
             if child.get("nodeType") == "Failure Message":
                 return one_line(child.get("name", ""))
             nested = first_failure_msg(child)
@@ -56,10 +56,10 @@ def mobile_tree(path):
                 failures.append(f"FAILED: {label}: {msg}" if msg else f"FAILED: {label}")
             elif result == "Skipped":
                 skipped += 1
-        for child in node.get("children", []):
+        for child in node.get("children") or []:
             walk(child, bundle)
 
-    for node in tree.get("testNodes", []):
+    for node in tree.get("testNodes") or []:
         walk(node, None)
     print(f"passed={passed} failed={failed} skipped={skipped}")
     for line in failures:

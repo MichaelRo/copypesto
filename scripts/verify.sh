@@ -575,7 +575,11 @@ step_scoped() {
 
 if [[ $SCOPED -eq 1 ]]; then
   step_lint
-  step_scoped
+  if [[ $FAIL_FAST -eq 1 ]] && any_failed; then
+    record "early exit" "SKIP" "stopped after first failure (pass --keep-going to run all steps)"
+  else
+    step_scoped
+  fi
 else
   make generate >"$LOGS/generate.log" 2>&1
   export PESTO_SKIP_GENERATE=1

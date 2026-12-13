@@ -30,8 +30,10 @@ SKIP_UI=0
 SCOPED=0
 FAIL_FAST=1
 VERBOSE="${VERIFY_VERBOSE:-0}"
+RESUME_DIR=""
 STAGE=""
-for argument in "$@"; do
+while [[ $# -gt 0 ]]; do
+  argument="$1"
   case "$argument" in
     --fast) FAST=1 ;;
     --no-ui) SKIP_UI=1 ;;
@@ -39,6 +41,14 @@ for argument in "$@"; do
     --keep-going) FAIL_FAST=0 ;;
     --fail-fast) FAIL_FAST=1 ;;
     --verbose) VERBOSE=1 ;;
+    --resume=*) RESUME_DIR="${argument#--resume=}" ;;
+    --resume)
+      if [[ $# -gt 1 && "${2:-}" != --* ]]; then
+        RESUME_DIR="$2"; shift
+      else
+        RESUME_DIR="__LATEST__"
+      fi
+      ;;
     --stage=core|--stage=app|--stage=mobile) STAGE="${argument#--stage=}" ;;
     # Any other spelling (`--stage`, `--stage core`, `--stage=`) would otherwise plan the whole gate.
     --stage*)
@@ -47,9 +57,14 @@ for argument in "$@"; do
       ;;
     *) ;;
   esac
+  shift
 done
 if [[ -n "$STAGE" && ($FAST -eq 1 || $SCOPED -eq 1) ]]; then
   echo "verify.sh: --stage cannot be combined with --fast or --scoped" >&2
+  exit 2
+fi
+if [[ -n "$RESUME_DIR" && ($FAST -eq 1 || $SCOPED -eq 1 || -n "$STAGE") ]]; then
+  echo "verify.sh: --resume cannot be combined with --fast, --scoped or --stage" >&2
   exit 2
 fi
 RUNS_SNAPSHOTS=0
@@ -85,6 +100,65 @@ if [[ -n "${VERIFY_PRINT_PLAN:-}" ]]; then
   exit 0
 fi
 wants() { [[ " $PLAN " == *" $1 "* ]]; }
+
+RESUME_PASSED_FILE=""
+if [[ -n "$RESUME_DIR" ]]; then
+  if [[ "$RESUME_DIR" == "__LATEST__" ]]; then
+    RESUME_DIR="$(ls -td .build/verify/*/ 2>/dev/null | head -1 || true)"
+  fi
+  RESUME_DIR="${RESUME_DIR%/}"
+  if [[ -z "$RESUME_DIR" || ! -f "$RESUME_DIR/run-meta.json" ]]; then
+    echo "verify.sh: --resume requires a run directory with run-meta.json (got '${RESUME_DIR:-none}')" >&2
+    exit 2
+  fi
+  if [[ -n "$(git status --porcelain -uno 2>/dev/null)" ]]; then
+    echo "verify.sh: --resume requires a clean working tree" >&2
+    exit 2
+  fi
+  CURRENT_TREE="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")"
+  RESUME_PASSED_FILE="$RESUME_DIR/resumed-passed.txt"
+  if ! python3 - "$RESUME_DIR/run-meta.json" "$CURRENT_TREE" "$SKIP_UI" >"$RESUME_PASSED_FILE" <<'PY'
+import json, sys
+meta = json.load(open(sys.argv[1]))
+current_tree, skip_ui = sys.argv[2], sys.argv[3] == "1"
+if meta.get("dirty"):
+    sys.stderr.write("verify.sh: cannot resume from a dirty run\n"); sys.exit(2)
+if meta.get("tree") != current_tree:
+    sys.stderr.write("verify.sh: HEAD^{tree} changed since %s; cannot resume\n" % sys.argv[1]); sys.exit(2)
+if bool(meta.get("skip_ui")) != skip_ui:
+    sys.stderr.write("verify.sh: --no-ui flag does not match the prior run\n"); sys.exit(2)
+for step in meta.get("steps", []):
+    if step.get("status") == "PASS":
+        print(step.get("name", ""))
+PY
+  then
+    rm -f "$RESUME_PASSED_FILE"
+    exit 2
+  fi
+fi
+
+step_label_for_resume() {
+  case "$1" in
+    lint) echo "lint" ;;
+    build) echo "build (Debug, warnings as errors)" ;;
+    release) echo "release build (hardened runtime)" ;;
+    core) echo "core tests" ;;
+    memory) echo "memory budget" ;;
+    memory_pictures) echo "memory budget, pictures" ;;
+    shelf_bench) echo "shelf bench, imported" ;;
+    first_open) echo "first open, imported" ;;
+    hosted) [[ $SKIP_UI -eq 1 ]] && echo "hosted tests (UI skipped)" || echo "hosted + UI tests" ;;
+    mobile) [[ $SKIP_UI -eq 1 ]] && echo "iOS unit tests (iPhone, iPad)" || echo "iOS unit + UI tests (iPhone, iPad)" ;;
+    *) return 1 ;;
+  esac
+}
+
+already_passed() {
+  [[ -n "$RESUME_PASSED_FILE" && -f "$RESUME_PASSED_FILE" ]] || return 1
+  local label
+  label="$(step_label_for_resume "$1")" || return 1
+  grep -qxF "$label" "$RESUME_PASSED_FILE"
+}
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 # A running Pesto answers for the tests' windows and makes some of them skip, so the gate will not start next to one.
@@ -586,16 +660,28 @@ else
 
   parallel_pids=()
   if wants lint; then
-    RECORD_FILE="$LOGS/rec-lint" step_lint &
-    parallel_pids+=($!)
+    if already_passed lint; then
+      RECORD_FILE="$LOGS/rec-lint" record "lint" "PASS" "resumed from $RESUME_DIR"
+    else
+      RECORD_FILE="$LOGS/rec-lint" step_lint &
+      parallel_pids+=($!)
+    fi
   fi
   if wants build; then
-    RECORD_FILE="$LOGS/rec-build" step_build &
-    parallel_pids+=($!)
+    if already_passed build; then
+      RECORD_FILE="$LOGS/rec-build" record "build (Debug, warnings as errors)" "PASS" "resumed from $RESUME_DIR"
+    else
+      RECORD_FILE="$LOGS/rec-build" step_build &
+      parallel_pids+=($!)
+    fi
   fi
   if wants release; then
-    RECORD_FILE="$LOGS/rec-release" step_release_build &
-    parallel_pids+=($!)
+    if already_passed release; then
+      RECORD_FILE="$LOGS/rec-release" record "release build (hardened runtime)" "PASS" "resumed from $RESUME_DIR"
+    else
+      RECORD_FILE="$LOGS/rec-release" step_release_build &
+      parallel_pids+=($!)
+    fi
   fi
 
   [[ ${#parallel_pids[@]} -gt 0 ]] && wait "${parallel_pids[@]}"
@@ -605,8 +691,12 @@ else
     record "early exit" "SKIP" "stopped after first failure (pass --keep-going to run all steps)"
   else
     if wants core; then
-      RECORD_FILE="$LOGS/rec-core" step_core
-      ingest_records "$LOGS/rec-core"
+      if already_passed core; then
+        record "core tests" "PASS" "resumed from $RESUME_DIR"
+      else
+        RECORD_FILE="$LOGS/rec-core" step_core
+        ingest_records "$LOGS/rec-core"
+      fi
     fi
     for step_pair in "memory:step_memory" "memory_pictures:step_memory_pictures" "shelf_bench:step_shelf_bench" "first_open:step_first_open" "hosted:step_hosted_and_ui" "mobile:step_mobile"; do
       if [[ $FAIL_FAST -eq 1 ]] && any_failed; then
@@ -616,8 +706,12 @@ else
       local_step="${step_pair%%:*}"
       local_fn="${step_pair#*:}"
       if wants "$local_step"; then
-        [[ "$local_step" == "memory_pictures" ]] && export PESTO_SKIP_PROFILE_BUILD=1
-        "$local_fn"
+        if already_passed "$local_step"; then
+          record "$(step_label_for_resume "$local_step")" "PASS" "resumed from $RESUME_DIR"
+        else
+          [[ "$local_step" == "memory_pictures" ]] && export PESTO_SKIP_PROFILE_BUILD=1
+          "$local_fn"
+        fi
       fi
     done
   fi

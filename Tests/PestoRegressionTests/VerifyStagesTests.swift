@@ -129,4 +129,16 @@ struct VerifyStagesTests {
         #expect(rerun.contains("PestoMobileCITests"))
         #expect(rerun.contains("run-meta.json"))
     }
+
+    @Test("--resume cannot be combined with --fast, --scoped or --stage")
+    func whenResumeCombinedWithPartialFlags_thenItExitsWithUsage() throws {
+        for arguments in [
+            ["--resume", "--fast"],
+            ["--resume=.build/verify/123", "--scoped"],
+            ["--resume", "--stage=core"]
+        ] {
+            let result = try plan(arguments)
+            #expect(result.code == 2, "\(arguments): \(result.output)")
+        }
+    }
 }

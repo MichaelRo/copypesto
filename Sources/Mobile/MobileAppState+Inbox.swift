@@ -34,9 +34,9 @@ extension MobileAppState {
         guard let service = storageService else { return nil }
         let drain: InboxDrain
         do {
-            let privateKey = try keys.loadOrCreate()
-            try inbox.publish(InboxPublicKey(privateKey.publicKey))
-            drain = InboxDrain(inbox: inbox, privateKey: privateKey)
+            let keyPair = try keys.loadOrCreatePair()
+            try inbox.publish(InboxPublicKey(keyPair))
+            drain = InboxDrain(inbox: inbox, keyPair: keyPair)
         } catch {
             Self.inboxLogger.error("The inbox key is unavailable: \(error.localizedDescription, privacy: .public)")
             return nil

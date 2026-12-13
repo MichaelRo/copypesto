@@ -27,7 +27,7 @@ public struct InboxDrain: Sendable {
 
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Inbox")
     private let inbox: SharedInbox
-    private let privateKey: Curve25519.KeyAgreement.PrivateKey
+    private let keyPair: InboxPrivateKeyPair
     private let clock: @Sendable () -> Date
 
     public init(
@@ -36,7 +36,15 @@ public struct InboxDrain: Sendable {
         }
     ) {
         self.inbox = inbox
-        self.privateKey = privateKey
+        keyPair = InboxPrivateKeyPair(classical: privateKey, postQuantum: nil)
+        self.clock = clock
+    }
+
+    public init(
+        inbox: SharedInbox, keyPair: InboxPrivateKeyPair, clock: @escaping @Sendable () -> Date = { .now }
+    ) {
+        self.inbox = inbox
+        self.keyPair = keyPair
         self.clock = clock
     }
 
@@ -55,7 +63,7 @@ public struct InboxDrain: Sendable {
     private func drain(_ url: URL, now: Date, into service: StorageService, report: inout Report) async {
         let item: InboxItem
         do {
-            item = try InboxEnvelope.open(inbox.contents(of: url), with: privateKey)
+            item = try InboxEnvelope.open(inbox.contents(of: url), with: keyPair)
         } catch {
             Self.logger.error("Removed an inbox file that did not open: \(String(describing: error), privacy: .public)")
             inbox.remove(url)

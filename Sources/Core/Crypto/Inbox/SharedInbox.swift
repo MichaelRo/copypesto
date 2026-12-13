@@ -33,7 +33,7 @@ public struct SharedInbox: Sendable {
 
     public func publishedKey() throws -> InboxPublicKey? {
         guard FileManager.default.fileExists(atPath: publicKeyURL.path) else { return nil }
-        return try InboxPublicKey.parse(Self.read(publicKeyURL, limit: 256))
+        return try InboxPublicKey.parse(Self.read(publicKeyURL, limit: 4096))
     }
 
     /// Writes the key unless the same one is already there; a missing, damaged or different file is replaced.

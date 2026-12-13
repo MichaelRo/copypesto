@@ -132,4 +132,34 @@ struct InboxPostQuantumTests {
         let opened = try InboxEnvelope.open(data, with: pair2, refuseClassicalDowngrade: true)
         #expect(opened.payload == item.payload)
     }
+
+    @Test("v1 fallback on a v2 public key writes classical keyID and opens with pair")
+    func whenV2PublicKeySealedWithAllowPostQuantumFalse_thenOpensAsV1() throws {
+        let pair = try makePQPair()
+        let v2Pub = InboxPublicKey(pair)
+        let item = try #require(InboxItem.text("v1 fallback to v2 key", at: date))
+        let sealed = try InboxEnvelope.seal(item, to: v2Pub, allowPostQuantum: false)
+        #expect(sealed[8] == 1)
+        let opened = try InboxEnvelope.open(sealed, with: pair)
+        #expect(opened.payload == item.payload)
+    }
+
+    @Test("v2 envelope fails with wrongKey for another pair and maxPictureBytes fits within maxFileBytes")
+    func whenWrongPairOrMaxPictureSize_thenHandledCorrectly() throws {
+        let pair1 = try makePQPair()
+        let pair2 = try makePQPair()
+        let item = try #require(InboxItem.text("wrong pair check", at: date))
+        let sealed = try InboxEnvelope.seal(item, to: InboxPublicKey(pair1))
+        #expect(throws: InboxError.wrongKey) {
+            _ = try InboxEnvelope.open(sealed, with: pair2)
+        }
+
+        let maxPic = InboxItem(
+            typeIdentifier: "public.png",
+            payload: Data(repeating: 0x5A, count: InboxPolicy.maxPictureBytes),
+            createdAt: date
+        )
+        let sealedMax = try InboxEnvelope.seal(maxPic, to: InboxPublicKey(pair1))
+        #expect(sealedMax.count <= InboxPolicy.maxFileBytes)
+    }
 }

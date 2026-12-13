@@ -29,10 +29,6 @@ public enum InboxEnvelope {
     {
         let plaintext = try item.validated().plaintext()
         if allowPostQuantum, let pqKey = key.pqRawRepresentation {
-            // Two-step seal: header carries encapsulatedKey and is also the HPKE AAD.
-            // Wait — HPKE.Sender generates encapsulatedKey at init time, so PostQuantumSupport.sealXWingHPKE
-            // needs the header as AAD, OR we use a helper that exposes encapsulatedKey before seal.
-            // Let's seal directly on OS 26+ or pass a header builder!
             guard #available(macOS 26.0, iOS 26.0, *) else { throw InboxError.unsupportedVersion }
             let recipient = try XWingMLKEM768X25519.PublicKey(rawRepresentation: Data(pqKey))
             var sender = try HPKE.Sender(
@@ -48,7 +44,8 @@ public enum InboxEnvelope {
         var sender = try HPKE.Sender(recipientKey: key.agreementKey, ciphersuite: v1Suite, info: v1Info)
         let encapsulated = Data(sender.encapsulatedKey)
         guard encapsulated.count == v1EncapsulatedBytes else { throw InboxError.damaged }
-        let header = magic + Data([v1Version]) + key.keyID + encapsulated
+        let classicalKeyID = try InboxPublicKey(key.agreementKey).keyID
+        let header = magic + Data([v1Version]) + classicalKeyID + encapsulated
         return try header + Data(sender.seal(plaintext, authenticating: header))
     }
 

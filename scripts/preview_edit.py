@@ -24,8 +24,8 @@ def changes(raw, rate=4, threshold=2):
 def timing(transitions):
     if len(transitions) < 3 or transitions[-1] - transitions[0] < 8:
         raise ValueError("Missing interaction or incomplete recording")
-    start = max(0, transitions[0] - 2)
-    duration = max(16, transitions[-1] - start + 3)
+    start = max(0, transitions[0] - 1)
+    duration = max(15.25, transitions[-1] - start + 2)
     if duration > 25:
         raise ValueError("Retake on a less busy simulator")
     return start, duration
@@ -39,9 +39,18 @@ def has_motion_samples(times, samples=15, span=0.24):
 def web_timing(transitions, source_duration, layout):
     if not transitions or transitions[-1][1] - transitions[0][0] < 2.5:
         raise ValueError("Missing interaction or incomplete web recording")
-    segments = []
     phone = layout == "iphone"
-    first_lead, lead, hold = (1.5, 0.375, 0.375) if phone else (1, 0.5, 0.75)
+    margins = [(1.5, 0.375, 0.375)] if phone else [(1, 0.5, 0.75), (1, 0.375, 0.5)]
+    for first_lead, lead, hold in margins:
+        segments = web_segments(transitions, source_duration, phone, first_lead, lead, hold)
+        tail = 9 - sum(end - start for start, end in segments)
+        if tail >= 0:
+            return segments, tail
+    raise ValueError("Web actions do not fit at their original speed. Retake on a less busy simulator.")
+
+
+def web_segments(transitions, source_duration, phone, first_lead, lead, hold):
+    segments = []
     first_end = transitions[0][1]
     for index, (start, end) in enumerate(transitions):
         start = max(0, start - (first_lead if index == 0 else lead))
@@ -50,11 +59,7 @@ def web_timing(transitions, source_duration, layout):
             segments[-1] = (segments[-1][0], end)
         else:
             segments.append((start, end))
-    duration = 9
-    tail = duration - sum(end - start for start, end in segments)
-    if tail < 0:
-        raise ValueError("Web actions do not fit at their original speed. Retake on a less busy simulator.")
-    return segments, tail
+    return segments
 
 
 def web_dimensions(source_width, source_height, layout):
@@ -159,7 +164,7 @@ def export(raw, output, layout, web=False):
         and video["codec_name"] == "h264" and video["profile"] == "High" and video["level"] == 40
         and video["avg_frame_rate"] == "30/1" and 10_000_000 <= int(video["bit_rate"]) <= 12_000_000
         and audio["codec_name"] == "aac" and audio["channels"] == 2 and audio["sample_rate"] == "48000"
-        and 16 <= float(video["duration"]) <= 25.05
+        and 15.25 <= float(video["duration"]) <= 25.05
         and 245000 <= int(audio["bit_rate"]) <= 265000
         and int(probe["format"]["size"]) < 500000000
         and abs(float(video["duration"]) - float(audio["duration"])) < 0.05

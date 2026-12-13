@@ -35,7 +35,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 usage() {
-    echo "Usage: $0 [iphone|ipad|all] [--web [light|dark|both]]" >&2
+    echo "Usage: $0 [iphone|ipad|all] [--store-both | --store-dark | --web [light|dark|both]]" >&2
     exit 2
 }
 
@@ -46,7 +46,11 @@ case "${1:-all}" in
 esac
 mode=store
 appearances=(light)
-if [[ $# -gt 1 ]]; then
+if [[ $# -eq 2 && "$2" == --store-both ]]; then
+    appearances=(light dark)
+elif [[ $# -eq 2 && "$2" == --store-dark ]]; then
+    appearances=(dark)
+elif [[ $# -gt 1 ]]; then
     [[ "$2" == --web && $# -le 3 ]] || usage
     mode=web
     case "${3:-both}" in
@@ -104,6 +108,7 @@ wait_for_test_marker() {
 capture() {
     local layout="$1" appearance="$2" type test device prefix web=0
     prefix="$take/$layout"
+    if [[ "$mode" == store && "$appearance" == dark ]]; then prefix="$prefix-dark"; fi
     if [[ "$mode" == web ]]; then
         web=1
         prefix="$prefix-$appearance"
@@ -167,7 +172,9 @@ for layout in "${layouts[@]}"; do
         if [[ "$mode" == web ]]; then
             python3 scripts/preview_edit.py "$take/$layout-$appearance.raw.mov" "$output/web-$layout-$appearance.mp4" "$layout" --web
         else
-            python3 scripts/preview_edit.py "$take/$layout.raw.mov" "$output/app-store-$layout.mp4" "$layout"
+            name="$layout"
+            if [[ "$appearance" == dark ]]; then name="$name-dark"; fi
+            python3 scripts/preview_edit.py "$take/$name.raw.mov" "$output/app-store-$name.mp4" "$layout"
         fi
     done
 done

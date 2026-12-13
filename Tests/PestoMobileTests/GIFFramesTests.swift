@@ -82,4 +82,10 @@ struct GIFFramesTests {
     func whenOneFrame_thenNothingPlays() async throws {
         #expect(try await GIFFrames.decode(gif(frames: 1, side: 50, delay: 0.1), budget: .card) == nil)
     }
+
+    @Test("a GIF with more than 2000 frames is rejected before iterating frames")
+    func whenOver2000Frames_thenNothingPlays() async throws {
+        let huge = try gif(frames: 2001, side: 1, delay: 0.05)
+        #expect(await GIFFrames.decode(huge, budget: .card) == nil)
+    }
 }

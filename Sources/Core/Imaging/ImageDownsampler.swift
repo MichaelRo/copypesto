@@ -25,10 +25,12 @@ public enum ImageDownsampler {
 
     /// The first image of `source`, decoded at full size, or scaled down to `maxDecodedPixels` when it is larger.
     static func boundedImage(from source: CGImageSource) -> CGImage? {
-        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              width > 0, height > 0 else { return CGImageSourceCreateImageAtIndex(source, 0, nil) }
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(
+            source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
+        ) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int,
+            width > 0, height > 0 else { return nil }
         let (pixelCount, overflow) = width.multipliedReportingOverflow(by: height)
         guard overflow || pixelCount > maxDecodedPixels else {
             return CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -125,16 +127,23 @@ public enum ImageDownsampler {
         return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 
+    public static let maxPDFBytes = 16 * 1024 * 1024
+
     /// The first page of a PDF, scaled to fit `maxPixel`. ImageIO does not read PDF, so the page is drawn directly.
     private static func pdfThumbnailPNG(from data: Data, maxPixel: Int) -> Data? {
-        guard let provider = CGDataProvider(data: data as CFData),
+        let clampedMaxPixel = max(1, min(maxPixel, 4096))
+        guard data.count <= maxPDFBytes,
+              let provider = CGDataProvider(data: data as CFData),
               let document = CGPDFDocument(provider),
               let page = document.page(at: 1) else { return nil }
         let box = page.getBoxRect(.cropBox)
-        guard box.width > 0, box.height > 0 else { return nil }
-        let scale = CGFloat(maxPixel) / max(box.width, box.height)
-        let width = max(1, Int((box.width * scale).rounded()))
-        let height = max(1, Int((box.height * scale).rounded()))
+        guard !box.isNull, !box.isInfinite,
+              box.width.isFinite, box.height.isFinite,
+              box.width > 0, box.height > 0 else { return nil }
+        let scale = CGFloat(clampedMaxPixel) / max(box.width, box.height)
+        guard scale.isFinite, scale > 0 else { return nil }
+        let width = max(1, min(clampedMaxPixel, Int((box.width * scale).rounded())))
+        let height = max(1, min(clampedMaxPixel, Int((box.height * scale).rounded())))
         guard let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -220,6 +229,71 @@ public enum ImageDownsampler {
                 unclamped: kCGImagePropertyAPNGUnclampedDelayTime, clamped: kCGImagePropertyAPNGDelayTime
             )
         ]
+    }
+
+    public static func opensAsPDF(_ data: Data, maxBytes: Int = maxPDFBytes) -> Bool {
+        guard data.count <= maxBytes,
+              let provider = CGDataProvider(data: data as CFData),
+              let document = CGPDFDocument(provider) else
+        {
+            return false
+        }
+        return document.numberOfPages > 0 && !document.isEncrypted
+    }
+
+    /// Decodes the first frame within `maxDecodedPixels` (or `maxPixel` when positive) and encodes it as PNG so callers
+    /// (OCR, barcode detection, perceptual digest) never parse raw untrusted containers directly.
+    public static func boundedPNG(from data: Data, maxPixel: Int = 0) -> Data? {
+        guard let source = CGImageSourceCreateWithData(
+            data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
+        ) else { return nil }
+        let image: CGImage?
+        if maxPixel > 0 {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixel
+            ]
+            image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        } else {
+            image = boundedImage(from: source)
+        }
+        guard let image else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            output, UTType.png.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? output as Data : nil
+    }
+
+    /// Extracts up to `maxFrames` frames as bounded PNG thumbnails for content screening.
+    public static func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) -> [Data]? {
+        let uncached = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, uncached),
+              CGImageSourceGetStatus(source) == .statusComplete else { return nil }
+        let count = CGImageSourceGetCount(source)
+        guard (1...maxFrames).contains(count) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel
+        ]
+        var frames: [Data] = []
+        frames.reserveCapacity(count)
+        for index in 0..<count {
+            guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
+                return nil
+            }
+            let output = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(
+                output, UTType.png.identifier as CFString, 1, nil
+            ) else { return nil }
+            CGImageDestinationAddImage(destination, frame, nil)
+            guard CGImageDestinationFinalize(destination) else { return nil }
+            frames.append(output as Data)
+        }
+        return frames
     }
 
     private static func frameDelay(_ source: CGImageSource, index: Int) -> Double {

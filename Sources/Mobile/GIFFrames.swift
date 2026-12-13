@@ -40,7 +40,7 @@ enum GIFFrames {
             [kCGImageSourceShouldCache: false] as CFDictionary
         ) else { return nil }
         let total = CGImageSourceGetCount(source)
-        guard total > 1 else { return nil }
+        guard total > 1, total <= 2000 else { return nil }
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

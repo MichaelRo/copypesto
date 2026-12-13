@@ -43,7 +43,9 @@ enum ItemProviderCapture {
             return await capture?.with(sourceImageURL: animatedAddress(from: provider))
         case let .pictureToConvert(type):
             let raw = try await data(of: type, from: provider)
-            guard let png = UIImage(data: raw)?.pngData() else { throw Unreadable() }
+            guard let png = ImageDownsampler.thumbnailPNG(from: raw, maxPixel: InboxPolicy.maxConvertedPixel) else {
+                throw Unreadable()
+            }
             return await ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)?
                 .with(sourceImageURL: animatedAddress(from: provider))
         case .link:

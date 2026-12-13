@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MIT
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import PestoCore
+
+@Suite("Untrusted image and PDF decoding bounds")
+struct UntrustedDecodeHardeningTests {
+    private static func solidPNG(width: Int, height: Int) throws -> Data {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 0.2, green: 0.6, blue: 0.3, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let image = try #require(context.makeImage())
+        let output = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, image, nil)
+        #expect(CGImageDestinationFinalize(dest))
+        return output as Data
+    }
+
+    @Test("PerceptualHasher.pixelDigest rejects images whose header exceeds maxDecodedPixels without decoding")
+    func whenHeaderExceedsMaxPixels_thenPixelDigestReturnsNil() throws {
+        // 5100 x 5100 = 26.01M pixels > 24 * 1,048,576 (ImageDownsampler.maxDecodedPixels = 25,165,824)
+        let oversized = try Self.solidPNG(width: 5100, height: 5100)
+        let dims = ImageDownsampler.pixelDimensions(of: oversized)
+        #expect(dims?.width == 5100 && dims?.height == 5100)
+        #expect(PerceptualHasher.pixelDigest(imageData: oversized) == nil)
+    }
+
+    @Test("ImageDownsampler.boundedImage fails closed when header dimensions are missing")
+    func whenHeaderDimensionsAreMissing_thenBoundedImageReturnsNil() throws {
+        let source = try #require(CGImageSourceCreateWithData(Data("not-an-image".utf8) as CFData, nil))
+        #expect(ImageDownsampler.boundedImage(from: source) == nil)
+    }
+
+    @Test("ImageDownsampler.thumbnailPNG rejects PDFs larger than maxPDFBytes")
+    func whenPDFExceedsMaxBytes_thenThumbnailPNGReturnsNil() {
+        var oversizedPDF = Data("%PDF-1.4\n".utf8)
+        oversizedPDF.append(Data(repeating: 0x20, count: 16 * 1024 * 1024))
+        #expect(ImageDownsampler.thumbnailPNG(from: oversizedPDF, maxPixel: 256) == nil)
+    }
+
+    @Test("CollectionFilePolicy.opensAsPDF rejects payloads larger than maxPayloadBytes")
+    func whenPDFExceedsCollectionMaxPayload_thenOpensAsPDFIsFalse() {
+        var oversizedPDF = Data("%PDF-1.4\n".utf8)
+        oversizedPDF.append(Data(repeating: 0x20, count: CollectionFilePolicy.maxPayloadBytes))
+        #expect(!CollectionFilePolicy.opensAsPDF(oversizedPDF))
+    }
+
+    @Test("ImageDownsampler.thumbnailPNG handles valid minimal PDF within bounds")
+    func whenValidSmallPDF_thenThumbnailPNGSucceeds() {
+        let lines = [
+            "%PDF-1.4",
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >> endobj",
+            "xref",
+            "0 4",
+            "0000000000 65535 f ",
+            "0000000009 00000 n ",
+            "0000000058 00000 n ",
+            "0000000115 00000 n ",
+            "trailer << /Size 4 /Root 1 0 R >>",
+            "startxref",
+            "190",
+            "%%EOF"
+        ]
+        let pdf = Data(lines.joined(separator: "\n").utf8)
+        let png = ImageDownsampler.thumbnailPNG(from: pdf, maxPixel: 128)
+        #expect(png != nil)
+    }
+}

@@ -11,13 +11,23 @@ import UniformTypeIdentifiers
 
 private final class FakeScreener: ImageSensitivityScreening {
     private let verdict = Mutex(false)
+    private let calls = Mutex(0)
 
     func say(_ value: Bool) {
         verdict.withLock { $0 = value }
     }
 
+    func resetCalls() {
+        calls.withLock { $0 = 0 }
+    }
+
+    var callCount: Int {
+        calls.withLock { $0 }
+    }
+
     func isSensitive(imageData _: Data) async -> Bool {
-        verdict.withLock { $0 }
+        calls.withLock { $0 += 1 }
+        return verdict.withLock { $0 }
     }
 }
 
@@ -85,13 +95,25 @@ struct StorageServiceImageScreeningTests {
         })
     }
 
-    private func png() throws -> Data {
+    private func png(seed: Int? = nil) throws -> Data {
+        let size = seed == nil ? 8 : 32
         let context = try #require(CGContext(
-            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
-        context.setFillColor(CGColor(red: Double.random(in: 0...1), green: 0.4, blue: 0.7, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        if let seed {
+            context.setFillColor(CGColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+            context.setFillColor(CGColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1))
+            for bit in 0..<6 where (seed >> bit) & 1 == 1 {
+                let col = bit % 3
+                let row = bit / 3
+                context.fill(CGRect(x: col * 10 + 1, y: row * 14 + 2, width: 8, height: 10))
+            }
+        } else {
+            context.setFillColor(CGColor(red: Double.random(in: 0...1), green: 0.4, blue: 0.7, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+        }
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(
             output,
@@ -328,6 +350,50 @@ struct StorageServiceImageScreeningTests {
         try recognizedTexts.save("Explicit NSFW xxx hardcore content", for: item.id)
 
         #expect(try await service.rescanNSFWImages() == 1)
+        #expect(try items().first?.isNSFW == true)
+    }
+
+    @Test("rescanning across multiple pages flags every sensitive image and link")
+    func whenRescanningAcrossMultiplePages_thenAllSensitiveImagesAndLinksFlagged() async throws {
+        screener.say(false)
+        try await withMode(.show) {
+            for index in 0..<22 {
+                var image = try png(seed: index + 1)
+                image.append(contentsOf: "-\(index)".utf8)
+                try await service.ingest(capture(image))
+            }
+            for index in 0..<3 {
+                let urlText = "https://www.pornhub.com/view_video.php?viewkey=\(index)"
+                let urlData = Data(urlText.utf8)
+                try await service.ingest(PasteboardCapture(
+                    typeIdentifier: "public.utf8-plain-text", payload: urlData, payloadString: urlText,
+                    contentHash: SHA256.hash(data: urlData).map { String(format: "%02x", $0) }.joined()
+                ))
+            }
+            await service.waitForBackgroundWork()
+        }
+        #expect(try items().count == 25)
+        screener.say(true)
+
+        #expect(try await service.rescanNSFWImages() == 25)
+        let flagged = try items().filter(\.isNSFW)
+        #expect(flagged.count == 25)
+    }
+
+    @Test("rescanning an image with explicit recognized text skips the image screener")
+    func whenRescanningImageWithExplicitRecognizedText_thenScreenerIsNotCalled() async throws {
+        screener.say(false)
+        try await withMode(.show) {
+            try await service.ingest(capture(png()))
+            await service.waitForBackgroundWork()
+        }
+        let item = try #require(items().first)
+        try recognizedTexts.save("Explicit NSFW xxx hardcore content", for: item.id)
+
+        screener.say(true)
+        screener.resetCalls()
+        #expect(try await service.rescanNSFWImages() == 1)
+        #expect(screener.callCount == 0)
         #expect(try items().first?.isNSFW == true)
     }
 }

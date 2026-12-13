@@ -25,9 +25,14 @@ extension MobileAppState {
         }
         let mark = service.undoHistory.recordedCount
         let chosen = Set(ids)
-        let hashes = Set(historyStore?.items.filter { chosen.contains($0.id) }.map(\.contentHash) ?? [])
-        let before = (historyStore?.items.filter { hashes.contains($0.contentHash) } ?? [])
-            .map { ($0, TextArrival.drawnKey(of: $0)) }
+        let hashes = Set(
+            historyStore?.items
+                .filter { chosen.contains($0.id) && SecretChoice.offered(for: $0) == .treatAsSecret }
+                .map(\.contentHash) ?? []
+        )
+        let before = (historyStore?.items.filter {
+            hashes.contains($0.contentHash) && SecretChoice.offered(for: $0) == .treatAsSecret
+        } ?? []).map { ($0, TextArrival.drawnKey(of: $0)) }
         do {
             guard try await service.treatAsSecret(ids: ids) > 0 else { return }
             await drawAgain(before)
@@ -50,7 +55,8 @@ extension MobileAppState {
     private func applySecretChoice(_ choice: SecretChoice, to item: ClipboardItem) async {
         guard let service = storageService, !isHistoryLockedNow() else { return }
         let mark = service.undoHistory.recordedCount
-        let twins = historyStore?.items.filter { $0.contentHash == item.contentHash } ?? [item]
+        let candidates = historyStore?.items.filter { $0.contentHash == item.contentHash } ?? [item]
+        let twins = candidates.filter { SecretChoice.offered(for: $0) == choice }
         let before = twins.map { ($0, TextArrival.drawnKey(of: $0)) }
         do {
             let outcome = switch choice {

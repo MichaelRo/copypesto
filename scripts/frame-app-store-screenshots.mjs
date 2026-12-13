@@ -22,6 +22,7 @@ export const iphoneSpecs = [
     source: path.join(rawDir, "ios-store-iphone-01-library.png"),
     headline: "Every clip, ready to paste",
     subtitle: "Encrypted on your device. No account, no server.",
+    layout: "hero-angled",
   },
   {
     id: "02-keyboard",
@@ -62,8 +63,10 @@ export const iphoneSpecs = [
   {
     id: "08-sync",
     source: path.join(rawDir, "ios-store-iphone-04-welcome-sync.png"),
+    macSource: path.join(root, "docs", "images", "shelf-light.png"),
     headline: "Encrypted sync. No server.",
     subtitle: "Mac, iPhone and iPad, through iCloud Drive or another shared folder.",
+    layout: "sync-pair",
   },
 ];
 
@@ -73,6 +76,7 @@ export const ipadSpecs = [
     source: path.join(rawDir, "ios-store-ipad-01-library.png"),
     headline: "Clips and collections side by side",
     subtitle: "Search, pin, and file clips across iPad and Mac.",
+    layout: "hero-angled",
   },
   {
     id: "02-keyboard",
@@ -135,7 +139,7 @@ function brandGround(width, height) {
   </svg>`;
 }
 
-export function buildHtml({ dataUri, headline, subtitle, isPad }) {
+export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPad, layout = "flat" }) {
   const width = isPad ? 2752 : 1320;
   const height = isPad ? 2064 : 2868;
   const padTop = isPad ? 72 : 104;
@@ -148,6 +152,11 @@ export function buildHtml({ dataUri, headline, subtitle, isPad }) {
   const gap = isPad ? 44 : 48;
   const maxShotHeight = isPad ? 1560 : 2340;
   const islandHtml = isPad ? "" : `<div class="dynamic-island"></div>`;
+  const isHero = layout === "hero-angled";
+  const isSyncPair = layout === "sync-pair" && Boolean(macDataUri);
+  const heroTransform = isPad
+    ? "perspective(2600px) rotateY(-4.5deg) rotateX(2deg) rotateZ(-0.7deg)"
+    : "perspective(2200px) rotateY(-6.5deg) rotateX(2.5deg) rotateZ(-1.2deg)";
 
   return `<!doctype html>
 <html>
@@ -244,6 +253,96 @@ export function buildHtml({ dataUri, headline, subtitle, isPad }) {
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
     pointer-events: none;
   }
+  .bezel-hero {
+    transform: ${heroTransform};
+    transform-origin: center center;
+    box-shadow:
+      16px 56px 120px rgba(32, 54, 38, 0.28),
+      6px 18px 38px rgba(31, 35, 32, 0.16),
+      6px 4px 0 1px #232824,
+      inset 0 0 0 2px rgba(255, 255, 255, 0.18);
+  }
+  .sync-pair {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 28px;
+  }
+  .mac-frame {
+    width: 1080px;
+    border-radius: 28px;
+    overflow: hidden;
+    background: #F6F4EC;
+    border: 2px solid rgba(43, 47, 42, 0.14);
+    box-shadow:
+      0 32px 76px rgba(32, 54, 38, 0.18),
+      0 10px 24px rgba(31, 35, 32, 0.1);
+    transform: translateX(-28px) rotate(-1.2deg);
+  }
+  .mac-bar {
+    height: 44px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(250, 247, 238, 0.96);
+    border-bottom: 1px solid rgba(43, 47, 42, 0.08);
+  }
+  .mac-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(43, 47, 42, 0.18);
+  }
+  .mac-dot.close { background: #E46A5E; }
+  .mac-dot.min { background: #E3B341; }
+  .mac-dot.max { background: #58B467; }
+  .mac-label {
+    margin-left: 10px;
+    font-size: 20px;
+    font-weight: 600;
+    color: rgba(43, 47, 42, 0.62);
+  }
+  .mac-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .sync-badge {
+    position: relative;
+    z-index: 3;
+    margin-top: 24px;
+    margin-bottom: 24px;
+    padding: 16px 30px;
+    border-radius: 999px;
+    background: #FAF7EE;
+    border: 2px solid rgba(47, 122, 73, 0.28);
+    box-shadow: 0 14px 32px rgba(32, 54, 38, 0.14);
+    color: #2F7A49;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .bezel-paired {
+    z-index: 2;
+    transform: translateX(76px) rotate(1.1deg);
+    max-height: 1620px;
+    box-shadow:
+      0 48px 110px rgba(32, 54, 38, 0.26),
+      0 14px 32px rgba(31, 35, 32, 0.14),
+      0 0 0 2px rgba(31, 35, 32, 0.22),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+  }
+  .bezel-paired img {
+    max-height: ${1620 - bezelWidth * 2}px;
+  }
 </style>
 </head>
 <body>
@@ -254,10 +353,32 @@ export function buildHtml({ dataUri, headline, subtitle, isPad }) {
       <p class="sub">${escapeHtml(subtitle)}</p>
     </div>
     <div class="stage">
-      <div class="bezel">
+      ${isSyncPair ? `
+      <div class="sync-pair">
+        <div class="mac-frame">
+          <div class="mac-bar">
+            <span class="mac-dot close"></span>
+            <span class="mac-dot min"></span>
+            <span class="mac-dot max"></span>
+            <span class="mac-label">Pesto for Mac</span>
+          </div>
+          <img src="${macDataUri}" alt="">
+        </div>
+        <div class="sync-badge">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7 10V7.5a5 5 0 0 1 10 0V10h1.25A1.75 1.75 0 0 1 20 11.75v7.5A1.75 1.75 0 0 1 18.25 21H5.75A1.75 1.75 0 0 1 4 19.25v-7.5A1.75 1.75 0 0 1 5.75 10H7Zm2 0h6V7.5a3 3 0 1 0-6 0V10Z" fill="#2F7A49"/>
+          </svg>
+          <span>Encrypted folder sync</span>
+        </div>
+        <div class="bezel bezel-paired">
+          ${islandHtml}
+          <img src="${dataUri}" alt="">
+        </div>
+      </div>` : `
+      <div class="bezel${isHero ? " bezel-hero" : ""}">
         ${islandHtml}
         <img src="${dataUri}" alt="">
-      </div>
+      </div>`}
     </div>
   </div>
 </body>
@@ -446,11 +567,24 @@ async function renderBatch(cdp, specs, targetDir, { width, height, isPad }) {
       }
       const b64 = fs.readFileSync(spec.source).toString("base64");
       const ext = path.extname(spec.source).toLowerCase() === ".jpg" ? "jpeg" : "png";
+      let macDataUri = null;
+      if (spec.macSource && fs.existsSync(spec.macSource)) {
+        const macB64 = fs.readFileSync(spec.macSource).toString("base64");
+        const macExt = path.extname(spec.macSource).toLowerCase() === ".jpg" ? "jpeg" : "png";
+        macDataUri = `data:image/${macExt};base64,${macB64}`;
+      }
       const htmlPath = path.join(tmpDir, `${spec.id}.html`);
       const outPath = path.join(targetDir, `${spec.id}.png`);
       fs.writeFileSync(
         htmlPath,
-        buildHtml({ dataUri: `data:image/${ext};base64,${b64}`, headline: spec.headline, subtitle: spec.subtitle, isPad })
+        buildHtml({
+          dataUri: `data:image/${ext};base64,${b64}`,
+          macDataUri,
+          headline: spec.headline,
+          subtitle: spec.subtitle,
+          isPad,
+          layout: spec.layout ?? "flat",
+        })
       );
       const loaded = cdp.waitFor("Page.loadEventFired");
       await cdp.send("Page.navigate", { url: `file://${htmlPath}` });
@@ -507,7 +641,9 @@ async function main() {
         if (!proc.killed) proc.kill("SIGKILL");
       }, 1500).unref();
     }
-    fs.rmSync(profileDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {}
   }
 }
 

@@ -17,14 +17,28 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
 
     static let maxSide = 512
 
+    init?(reading: Data, pixels: Data) {
+        guard !reading.isEmpty, !pixels.isEmpty else { return nil }
+        self.reading = reading
+        self.pixels = pixels
+    }
+
     /// nil for anything but a PNG, and for a picture too large to be compared by its pixels at all. A lossy copy also
     /// counts as the same picture when it is merely close, which a fingerprint cannot tell, and a TIFF may be tiled or
     /// planar, which scales the same pixels differently and is not all announced.
     init?(imageSource source: CGImageSource) {
         let uncached = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let type = CGImageSourceGetType(source) as String?, type == UTType.png.identifier,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, uncached) as? [CFString: Any],
+              let propWidth = properties[kCGImagePropertyPixelWidth] as? Int,
+              let propHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+              propWidth > 0, propHeight > 0 else { return nil }
+        let (propPixels, propOverflow) = propWidth.multipliedReportingOverflow(by: propHeight)
+        guard !propOverflow, propPixels <= ImageDownsampler.maxDecodedPixels,
               let image = CGImageSourceCreateImageAtIndex(source, 0, uncached),
-              image.width * image.height <= ImageDownsampler.maxDecodedPixels else { return nil }
+              image.width > 0, image.height > 0 else { return nil }
+        let (decodedPixels, decodedOverflow) = image.width.multipliedReportingOverflow(by: image.height)
+        guard !decodedOverflow, decodedPixels <= ImageDownsampler.maxDecodedPixels else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -33,12 +47,11 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         ]
         guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               let pixels = PerceptualHasher.sRGBDigest(of: thumbnail) else { return nil }
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, uncached) as? [CFString: Any]
         let layout = [
             ProcessInfo.processInfo.operatingSystemVersionString, type,
             "\(image.width)x\(image.height)", "\(image.bitsPerComponent)/\(image.bitsPerPixel)",
             "\(image.bitmapInfo.rawValue)", "\(image.colorSpace?.model.rawValue ?? -1)",
-            "\(properties?[kCGImagePropertyOrientation] as? Int ?? 1)",
+            "\(properties[kCGImagePropertyOrientation] as? Int ?? 1)",
             "\(Self.interlaceType(of: properties))"
         ].joined(separator: "|")
         var reading = SHA256()
@@ -101,6 +114,72 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         return Readings(
             hash: hash.withLock { $0 }, fingerprint: fingerprint.withLock { $0 }, signals: signals.withLock { $0 }
         )
+    }
+
+    static func withCoarseHashAsync(imageData: Data, readingSignals: Bool = true) async -> Readings {
+        if MediaDecoding.current is InProcessMediaDecodeBackend {
+            return withCoarseHash(imageData: imageData, readingSignals: readingSignals)
+        }
+        guard let probe = await MediaDecoding.current.ingestProbe(
+            from: imageData, readingSignals: readingSignals
+        ) else {
+            return Readings()
+        }
+        let fingerprint: PictureFingerprint? = if let reading = probe.fingerprintReading,
+                                                  let pixels = probe.fingerprintPixels
+        {
+            PictureFingerprint(reading: reading, pixels: pixels)
+        } else {
+            nil
+        }
+        return Readings(hash: probe.perceptualHash, fingerprint: fingerprint, signals: probe.signals)
+    }
+
+    public static func ingestProbeInProcess(from imageData: Data, readingSignals: Bool) -> MediaIngestProbe {
+        let dims = ImageDownsampler.pixelDimensions(of: imageData)
+        let readings = withCoarseHash(imageData: imageData, readingSignals: readingSignals)
+        return MediaIngestProbe(
+            pixelWidth: dims?.width,
+            pixelHeight: dims?.height,
+            perceptualHash: readings.hash,
+            fingerprintReading: readings.fingerprint?.reading,
+            fingerprintPixels: readings.fingerprint?.pixels,
+            signals: readings.signals
+        )
+    }
+
+    struct ProbedImage {
+        let width: Int?
+        let height: Int?
+        let readings: Readings
+    }
+
+    static func ingestImage(
+        _ data: Data, readingSignals: Bool
+    ) async
+    -> ProbedImage? {
+        if MediaDecoding.current is InProcessMediaDecodeBackend {
+            let dims = ImageDownsampler.pixelDimensions(of: data)
+            return ProbedImage(
+                width: dims?.width,
+                height: dims?.height,
+                readings: withCoarseHash(imageData: data, readingSignals: readingSignals)
+            )
+        }
+        guard let probe = await MediaDecoding.current.ingestProbe(
+            from: data, readingSignals: readingSignals
+        ) else {
+            return nil
+        }
+        let fingerprint: PictureFingerprint? = if let reading = probe.fingerprintReading,
+                                                  let pixels = probe.fingerprintPixels
+        {
+            PictureFingerprint(reading: reading, pixels: pixels)
+        } else {
+            nil
+        }
+        let readings = Readings(hash: probe.perceptualHash, fingerprint: fingerprint, signals: probe.signals)
+        return ProbedImage(width: probe.pixelWidth, height: probe.pixelHeight, readings: readings)
     }
 
     private static func uncachedSource(_ data: Data) -> CGImageSource? {

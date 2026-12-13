@@ -22,7 +22,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
     }
 
     func thumbnailJPEG(data: Data, maxPixel: Int, maxBytes: Int, reply: @escaping (Data?) -> Void) {
-        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096, maxBytes > 0 else {
+        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096,
+              maxBytes > 0, maxBytes <= Self.maxInputBytes else
+        {
             reply(nil)
             return
         }
@@ -32,7 +34,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
     func snapshotThumbnail(
         data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool, reply: @escaping (Data?) -> Void
     ) {
-        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096, maxBytes > 0 else {
+        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096,
+              maxBytes > 0, maxBytes <= Self.maxInputBytes else
+        {
             reply(nil)
             return
         }
@@ -101,12 +105,31 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         reply(true, signals.kind?.rawValue, signals.hasTransparency)
     }
 
-    func screeningFrames(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping ([Data]?) -> Void) {
-        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 2048, maxFrames > 0, maxFrames <= 60 else {
+    func screeningFrames(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping (Data?) -> Void) {
+        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 2048, maxFrames > 0, maxFrames <= 60,
+              let frames = ImageDownsampler.screeningFrames(from: data, maxPixel: maxPixel, maxFrames: maxFrames) else
+        {
             reply(nil)
             return
         }
-        reply(ImageDownsampler.screeningFrames(from: data, maxPixel: maxPixel, maxFrames: maxFrames))
+        var packed = Data()
+        var count = UInt32(frames.count).bigEndian
+        packed.append(Data(bytes: &count, count: 4))
+        for frame in frames {
+            var length = UInt32(frame.count).bigEndian
+            packed.append(Data(bytes: &length, count: 4))
+            packed.append(frame)
+        }
+        reply(packed.count <= Self.maxInputBytes ? packed : nil)
+    }
+
+    func ingestProbe(data: Data, readingSignals: Bool, reply: @escaping (Data?) -> Void) {
+        guard data.count <= Self.maxInputBytes else {
+            reply(nil)
+            return
+        }
+        let probe = PictureFingerprint.ingestProbeInProcess(from: data, readingSignals: readingSignals)
+        reply(try? JSONEncoder().encode(probe))
     }
 
     #if DEBUG

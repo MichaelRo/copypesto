@@ -53,9 +53,12 @@ public struct OCRService: TextRecognizing {
     /// no recognizable text or cannot be decoded.
     public func recognize(imageData: Data) async -> String? {
         guard !disabled else { return nil }
+        guard let boundedPNG = await MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0) else {
+            return nil
+        }
         return await withCheckedContinuation { continuation in
             Self.queue.async {
-                continuation.resume(returning: Self.performRecognition(imageData: imageData))
+                continuation.resume(returning: Self.performRecognition(imageData: boundedPNG))
             }
         }
     }

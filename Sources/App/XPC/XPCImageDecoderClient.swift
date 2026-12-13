@@ -105,9 +105,37 @@ actor XPCImageDecoderClient: MediaDecodeBackend {
     }
 
     func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) async -> [Data]? {
-        await call(fallback: nil) { proxy, finish in
+        guard let packed: Data = await call(fallback: nil, invoke: { proxy, finish in
             proxy.screeningFrames(data: data, maxPixel: maxPixel, maxFrames: maxFrames) { finish($0) }
+        }) else { return nil }
+        return Self.unpackFrames(packed, maxFrames: maxFrames)
+    }
+
+    private static func unpackFrames(_ packed: Data, maxFrames: Int) -> [Data]? {
+        guard packed.count >= 4 else { return nil }
+        let count = packed.prefix(4).withUnsafeBytes { Int($0.loadUnaligned(as: UInt32.self).bigEndian) }
+        guard (1...maxFrames).contains(count) else { return nil }
+        var offset = 4
+        var frames: [Data] = []
+        frames.reserveCapacity(count)
+        for _ in 0..<count {
+            guard offset + 4 <= packed.count else { return nil }
+            let length = packed[offset..<(offset + 4)].withUnsafeBytes {
+                Int($0.loadUnaligned(as: UInt32.self).bigEndian)
+            }
+            offset += 4
+            guard length >= 0, offset + length <= packed.count else { return nil }
+            frames.append(Data(packed[offset..<(offset + length)]))
+            offset += length
         }
+        return offset == packed.count ? frames : nil
+    }
+
+    func ingestProbe(from data: Data, readingSignals: Bool) async -> MediaIngestProbe? {
+        guard let encoded: Data = await call(fallback: nil, invoke: { proxy, finish in
+            proxy.ingestProbe(data: data, readingSignals: readingSignals) { finish($0) }
+        }) else { return nil }
+        return try? JSONDecoder().decode(MediaIngestProbe.self, from: encoded)
     }
 
     #if DEBUG

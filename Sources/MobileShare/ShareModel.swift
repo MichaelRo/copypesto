@@ -36,7 +36,14 @@ final class ShareModel {
                 return refuse(.unsupported)
             }
             item = read
-            phase = .ready(preview: Self.preview(of: read), pictureData: read.text == nil ? read.payload : nil)
+            let previewPicture: Data? = if read.text == nil {
+                await Task.detached(priority: .userInitiated) {
+                    ImageDownsampler.thumbnailPNG(from: read.payload, maxPixel: 660)
+                }.value
+            } else {
+                nil
+            }
+            phase = .ready(preview: Self.preview(of: read), pictureData: previewPicture)
         } catch let error as InboxError {
             Self.logger.error("A share was refused: \(String(describing: error), privacy: .public)")
             refuse(error)

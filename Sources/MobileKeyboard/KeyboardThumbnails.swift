@@ -104,7 +104,9 @@ final class KeyboardThumbnails {
     }
 
     private nonisolated static func decodePicture(data: Data) -> Picture? {
-        guard let decoded = UIImage(data: data) else { return nil }
+        guard let decoded = downsampled(data: data, longestSide: 120) else {
+            return nil
+        }
         let image = decoded.preparingForDisplay() ?? decoded
         return Picture(image: image, backdrop: backdrop(of: image))
     }

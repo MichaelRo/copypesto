@@ -46,9 +46,13 @@ extension ClipboardCard {
             let isRenderedSVG = identifier == UTType.png.identifier && blob.mimeType == DragTypes.svg
             provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
                 if isRenderedSVG {
-                    Task { @MainActor in completion(SVGThumbnail.png(from: imageData, maxPixel: 1024), nil) }
+                    Task {
+                        await completion(MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: 1024), nil)
+                    }
+                } else if isStoredForm {
+                    completion(imageData, nil)
                 } else {
-                    completion(isStoredForm ? imageData : imageData.convertedToPNG(), nil)
+                    Task { await completion(MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0), nil) }
                 }
                 return nil
             }

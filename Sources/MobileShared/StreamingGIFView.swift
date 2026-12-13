@@ -71,7 +71,7 @@ final class StreamingGIFUIView: UIImageView {
             [kCGImageSourceShouldCache: false] as CFDictionary
         ) else { return }
         let count = CGImageSourceGetCount(imageSource)
-        guard count > 0 else { return }
+        guard count > 0, count <= 2000 else { return }
         source = imageSource
         frameCount = count
         currentFrameIndex = 0

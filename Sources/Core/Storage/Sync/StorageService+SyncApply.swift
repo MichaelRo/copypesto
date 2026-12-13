@@ -219,7 +219,9 @@ extension StorageService {
             summary.failed += 1
             return
         }
-        if known == nil, try foldRemoteLookalike(meta: meta, payload: payload, stampR: stampR, summary: &summary) {
+        if known == nil,
+           try await foldRemoteLookalike(meta: meta, payload: payload, stampR: stampR, summary: &summary)
+        {
             return
         }
         if let known {
@@ -297,9 +299,9 @@ extension StorageService {
         payload: Data,
         stampR: SyncStamp,
         summary: inout SyncApplySummary
-    ) throws
+    ) async throws
     -> Bool {
-        guard let lookalike = try remoteLookalikePicture(meta: meta, payload: payload) else { return false }
+        guard let lookalike = try await remoteLookalikePicture(meta: meta, payload: payload) else { return false }
         let wasFolded = lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
         recordFoldedSyncID(meta.id, on: lookalike)
         lookalike.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
@@ -307,7 +309,7 @@ extension StorageService {
         var replacedStill = false
         if stampR > stamp(lookalike.changeClock) {
             if wasFolded, meta.mimeType == "com.compuserve.gif" {
-                replacedStill = try replaceStillWithGIF(lookalike, data: payload)
+                replacedStill = try await replaceStillWithGIF(lookalike, data: payload)
             }
             try apply(meta.curation, to: lookalike)
             markApplied(lookalike, stamp: stampR)
@@ -346,7 +348,7 @@ extension StorageService {
             summary.ignored += 1
             return
         }
-        if meta.mimeType == "com.compuserve.gif", try replaceStillWithGIF(known, data: payload) {
+        if meta.mimeType == "com.compuserve.gif", try await replaceStillWithGIF(known, data: payload) {
             known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
             try apply(meta.curation, to: known)
             markApplied(known, stamp: stampR)
@@ -433,17 +435,10 @@ extension StorageService {
         item.updateMetadata { $0.foldedSyncIDs = existing }
     }
 
-    private func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) throws -> ClipboardItem? {
+    private func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) async throws -> ClipboardItem? {
         guard clipboardType(for: meta.mimeType, payloadString: nil).0 == .image,
-              let source = CGImageSourceCreateWithData(
-                  payload as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
-              ) else { return nil }
-        let props = CGImageSourceCopyPropertiesAtIndex(
-            source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
-        ) as? [CFString: Any]
-        let pixelWidth = props?[kCGImagePropertyPixelWidth] as? Int
-        let pixelHeight = props?[kCGImagePropertyPixelHeight] as? Int
-        let readings = PictureFingerprint.withCoarseHash(imageData: payload, readingSignals: false)
+              let probed = await PictureFingerprint.ingestImage(payload, readingSignals: false) else { return nil }
+        let (pixelWidth, pixelHeight, readings) = (probed.width, probed.height, probed.readings)
         let fingerprint = readings.fingerprint
         guard let perceptualHash = readings.hash else { return nil }
         if meta.mimeType == "com.compuserve.gif" {
@@ -455,7 +450,7 @@ extension StorageService {
                 $0.metadata.foldedSyncIDs?.contains(meta.id) == true
             }) { return keeper }
         }
-        return perceptualDuplicate(
+        return await perceptualDuplicate(
             of: perceptualHash, payload: payload, fingerprint: fingerprint,
             pixelWidth: pixelWidth, pixelHeight: pixelHeight
         )

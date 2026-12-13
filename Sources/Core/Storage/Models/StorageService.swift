@@ -196,22 +196,15 @@ public actor StorageService: ModelActor {
         var pixelHeight: Int?
         var readings = PictureFingerprint.Readings()
         if clipType == .image,
-           let source = CGImageSourceCreateWithData(
-               capture.payload as CFData,
-               [kCGImageSourceShouldCache: false] as CFDictionary
-           )
+           let probed = await PictureFingerprint.ingestImage(capture.payload, readingSignals: true)
         {
-            if let props = CGImageSourceCopyPropertiesAtIndex(
-                source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
-            ) as? [CFString: Any] {
-                pixelWidth = props[kCGImagePropertyPixelWidth] as? Int
-                pixelHeight = props[kCGImagePropertyPixelHeight] as? Int
-            }
-            readings = PictureFingerprint.withCoarseHash(imageData: capture.payload)
+            pixelWidth = probed.width
+            pixelHeight = probed.height
+            readings = probed.readings
         }
         let perceptualHash = readings.hash
         if let pHash = perceptualHash,
-           let similar = perceptualDuplicate(
+           let similar = await perceptualDuplicate(
                of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight
            )

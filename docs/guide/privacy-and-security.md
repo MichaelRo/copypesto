@@ -31,6 +31,9 @@ The only network requests Pesto makes are:
 - **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive and read back from your other devices
   (see below). macOS and iCloud move the files; Pesto itself makes no request and has no server.
 
+### Sandboxed helpers on Mac
+On Mac, Pesto isolates remote downloads and untrusted media decoding into two App-Sandboxed helper processes (`PestoMediaHelper.xpc` for link previews and GIF downloads, and networkless `PestoImageDecoder.xpc` for images, SVGs, and PDFs). Neither helper can read your Keychain keys, your encrypted history, or files in your home folder, and the image decoder has no network access. (The macOS App Sandbox still permits pasteboard access at the system level, and Pesto fails closed if a helper stops rather than decoding in the main app.) On iPhone and iPad, the app and all extensions already run inside the iOS App Sandbox with bounded pixel, byte, and frame limits.
+
 ## Undo
 To let you undo a delete, Pesto keeps the last few deleted clips in memory, still encrypted, and never writes them to disk. Locking the history, *Clear History*, *Clear Everything* and quitting empty that list. Credentials, clips that expire on their own and clips over 4 MB are never kept for undo (a masked card or API key can be undone).
 

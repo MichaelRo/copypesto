@@ -46,11 +46,11 @@ struct UntrustedDecodeHardeningTests {
         #expect(ImageDownsampler.thumbnailPNG(from: oversizedPDF, maxPixel: 256) == nil)
     }
 
-    @Test("CollectionFilePolicy.opensAsPDF rejects payloads larger than maxPayloadBytes")
+    @Test("ImageDownsampler.opensAsPDF rejects payloads larger than maxPayloadBytes")
     func whenPDFExceedsCollectionMaxPayload_thenOpensAsPDFIsFalse() {
         var oversizedPDF = Data("%PDF-1.4\n".utf8)
         oversizedPDF.append(Data(repeating: 0x20, count: CollectionFilePolicy.maxPayloadBytes))
-        #expect(!CollectionFilePolicy.opensAsPDF(oversizedPDF))
+        #expect(!ImageDownsampler.opensAsPDF(oversizedPDF, maxBytes: CollectionFilePolicy.maxPayloadBytes))
     }
 
     @Test("ImageDownsampler.thumbnailPNG handles valid minimal PDF within bounds")
@@ -74,5 +74,65 @@ struct UntrustedDecodeHardeningTests {
         let pdf = Data(lines.joined(separator: "\n").utf8)
         let png = ImageDownsampler.thumbnailPNG(from: pdf, maxPixel: 128)
         #expect(png != nil)
+    }
+
+    @Test("OCRService and BarcodeDetector route through MediaDecoding backend and fail closed when it returns nil")
+    func whenMediaDecodingReturnsNil_thenOCRAndBarcodeFailClosed() async throws {
+        struct FailingDecodeBackend: MediaDecodeBackend {
+            func thumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func thumbnailJPEG(from _: Data, maxPixel _: Int, maxBytes _: Int) async -> Data? {
+                nil
+            }
+
+            func snapshotThumbnail(
+                from _: Data, maxPixel _: Int, maxBytes _: Int, keepsTransparency _: Bool
+            ) async
+            -> Data? {
+                nil
+            }
+
+            func animatedGIF(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> Data? {
+                nil
+            }
+
+            func svgThumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func pixelDimensions(of _: Data) async -> (width: Int, height: Int)? {
+                nil
+            }
+
+            func opensAsPDF(_: Data, maxBytes _: Int) async -> Bool {
+                false
+            }
+
+            func boundedPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func pictureSignals(from _: Data) async -> PictureSignals? {
+                nil
+            }
+
+            func screeningFrames(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> [Data]? {
+                nil
+            }
+
+            func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
+                nil
+            }
+        }
+
+        let previous = MediaDecoding.current
+        MediaDecoding.install(FailingDecodeBackend())
+        defer { MediaDecoding.install(previous) }
+
+        let sample = try Self.solidPNG(width: 16, height: 16)
+        #expect(await OCRService().recognize(imageData: sample) == nil)
+        #expect(await BarcodeDetector.detect(in: sample).isEmpty)
     }
 }

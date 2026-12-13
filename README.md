@@ -86,7 +86,7 @@ More in [Using Pesto](docs/guide/using-pesto.md).
 ## A clipboard that remembers, and tells no one
 
 - Your history is **encrypted on your Mac** with AES-256-GCM, under a key kept in your login Keychain. No account, no
-  analytics, and no server that receives your clips. Backup is off until you turn it on, and it is one encrypted file
+  analytics, and no server that receives your clips. Remote link/GIF fetches and untrusted image, SVG, and PDF decoding run in separate App-Sandboxed Mac helper processes (`PestoMediaHelper.xpc` and networkless `PestoImageDecoder.xpc`) isolated from your Keychain keys and encrypted store. Backup is off until you turn it on, and it is one encrypted file
   only you can open, even in iCloud Drive. Optional folder sync uses quantum-resistant hybrid key exchange (X-Wing:
   ML-KEM-768 + X25519) on macOS 26 and iOS and iPadOS 26 or later. Sync files carry hybrid Ed25519 + ML-DSA-65
   signatures, with X25519 and Ed25519 fallback on macOS 15 and iOS and iPadOS 18.

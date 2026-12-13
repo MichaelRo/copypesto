@@ -142,7 +142,7 @@ extension StorageService {
         let taskID = UUID()
         if input.clipType == .image, RuntimeConfiguration.current.mode != .uiTest, let imageData = input.image {
             Task.detached(priority: .userInitiated) {
-                ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
+                await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
             }
         }
         let task = Task.detached(priority: .utility) { [self] in

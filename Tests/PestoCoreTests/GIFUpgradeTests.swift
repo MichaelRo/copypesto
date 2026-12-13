@@ -164,7 +164,7 @@ struct GIFUpgradeTests {
         let item = try onlyItem()
 
         // Prewarm or load still thumbnail while still a PNG
-        ThumbnailService.prewarm(id: item.id, imageData: stillPNG(), maxPixel: 480)
+        await ThumbnailService.prewarm(id: item.id, imageData: stillPNG(), maxPixel: 480)
         let initialThumb = await thumbnailService.thumbnail(for: item.id, maxPixel: 480)
         #expect(initialThumb?.isAnimated == false)
 

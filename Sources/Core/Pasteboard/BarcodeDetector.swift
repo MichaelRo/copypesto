@@ -37,9 +37,12 @@ public enum BarcodeDetector {
     ]
 
     public static func detect(in imageData: Data) async -> [BarcodePayload] {
-        await withCheckedContinuation { continuation in
+        guard let boundedPNG = await MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0) else {
+            return []
+        }
+        return await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: detectSync(in: imageData))
+                continuation.resume(returning: detectSync(in: boundedPNG))
             }
         }
     }

@@ -13,6 +13,7 @@ public struct SyncDeviceRecord: Codable, Equatable, Sendable {
     public var epoch: UInt32
     public var createdAt: Date
     public var signature: String = ""
+    public var pqSignature: String?
 
     public init(deviceID: String, name: String, keys: SyncDevicePublicKeys, epoch: UInt32, createdAt: Date) {
         self.deviceID = deviceID
@@ -27,6 +28,7 @@ public struct SyncDeviceRecord: Codable, Equatable, Sendable {
     private func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try SyncManifest.canonical(unsigned)
     }
 
@@ -43,7 +45,9 @@ public struct SyncDeviceRecord: Codable, Equatable, Sendable {
 
     public func sealed(syncKey: SyncKey, vaultID: Data, signedBy device: SyncDeviceKeys) throws -> Data {
         var copy = self
-        copy.signature = try device.signing.signature(for: signingBytes()).base64EncodedString()
+        let sigs = try device.signHybrid(signingBytes(), context: "device-record")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
         let box = try AES.GCM.seal(
             SyncManifest.canonical(copy), using: Self.key(syncKey, vaultID: vaultID),
             authenticating: Self.associatedData(vaultID: vaultID, epoch: epoch, deviceID: deviceID)
@@ -70,9 +74,19 @@ public struct SyncDeviceRecord: Codable, Equatable, Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         let record = try decoder.decode(SyncDeviceRecord.self, from: plain)
-        guard record.deviceID == deviceID, record.epoch == epoch, let signature = Data(base64Encoded: record.signature),
-              let signer = try? record.keys.signingKey(),
-              try signer.isValidSignature(signature, for: record.signingBytes()) else { throw SyncError.badSignature }
+        try record.keys.validatePostQuantumKeys()
+        guard record.deviceID == deviceID, record.epoch == epoch,
+              let signature = Data(base64Encoded: record.signature) else { throw SyncError.badSignature }
+        let pqSig: Data?
+        if let encodedPQ = record.pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try record.keys.verifyHybrid(
+            classical: signature, pq: pqSig, over: record.signingBytes(), context: "device-record"
+        )
         return record
     }
 }

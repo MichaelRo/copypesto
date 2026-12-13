@@ -27,11 +27,12 @@ extension SyncFolderService {
 
     private func removeUnreferencedBlobs(_ found: SyncGroup) {
         var referenced: Set<String> = []
+        let trust = found.trust(pinnedKeys: (water.pins ?? [:]).compactMapValues(\.keys))
         for name in ownSegmentNames() {
             let url = layout.log(identity.deviceID).appendingPathComponent(name)
             guard let data = SyncFolderService.readBoundedRegularFile(at: url),
                   let verified = try? SyncSegmentReader.verify(
-                      data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
+                      data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
                   ), let records = try? verified.records() else { return }
             for record in records where record.kind == .item {
                 if let blob = try? record.decodeMetadata(SyncItemRecord.self).blobName {

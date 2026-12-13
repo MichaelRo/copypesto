@@ -12,8 +12,22 @@ public struct SyncGroup: Sendable {
     /// The vault's creator is trusted whether or not its device record is still in the folder: a Mac that made the
     /// group and then left (Leave Sync removes its record) must not take the group away from the others.
     public var trust: SyncTrust {
-        SyncTrust(
-            devices.map(\.keys) + [vault.creator],
+        trust(pinnedKeys: [:])
+    }
+
+    public func trust(pinnedKeys: [String: SyncDevicePublicKeys]) -> SyncTrust {
+        let effectiveKeys = devices.map { record in
+            if let pinned = pinnedKeys[record.deviceID],
+               pinned.keyID == record.keys.keyID,
+               (pinned.pqSigning != nil && record.keys.pqSigning == nil)
+               || (pinned.pqAgreement != nil && record.keys.pqAgreement == nil)
+            {
+                return pinned
+            }
+            return record.keys
+        }
+        return SyncTrust(
+            effectiveKeys + [vault.creator],
             devices: Dictionary(devices.map { ($0.deviceID, $0.keys.keyID) }, uniquingKeysWith: { first, _ in first })
         )
     }
@@ -89,6 +103,10 @@ public enum SyncGroupManager {
         let key = SyncKey.generate()
         let (epoch, vaultID) = start
         let device = identity.keys
+        if epoch > 1 {
+            // Remove this device's own old-epoch grants so stale X25519 grants do not linger after Reset Sync.
+            try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
+        }
         let vault = vaultID.map { SyncVault.create(vaultID: $0, epoch: epoch, syncKey: key, creator: device) }
             ?? SyncVault.create(epoch: epoch, syncKey: key, creator: device)
         try FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)

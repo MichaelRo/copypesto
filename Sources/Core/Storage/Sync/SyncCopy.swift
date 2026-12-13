@@ -163,6 +163,8 @@ public enum SyncCopy {
         let this = device.thisDevice
         return switch error {
         case .badSignature: "A file from another device did not match its signature. Nothing was changed."
+        case .downgradeRefused:
+            "Another device sent an older security format than its keys require. Nothing was changed."
         case .unknownSigner: "A file came from a device this sync does not know. Nothing was changed."
         case .fork, .rollback, .brokenChain:
             "Another device's log went backwards or was changed. Nothing was changed."

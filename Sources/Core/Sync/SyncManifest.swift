@@ -21,10 +21,12 @@ public struct SyncManifest: Codable, Equatable, Sendable {
     public var signerKeyID: String
     public var snapshot: Bool?
     public var signature: String = ""
+    public var pqSignature: String?
 
     public func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try Self.canonical(unsigned)
     }
 
@@ -34,13 +36,30 @@ public struct SyncManifest: Codable, Equatable, Sendable {
 
     func signed(by keys: SyncDeviceKeys) throws -> SyncManifest {
         var copy = self
-        copy.signature = try keys.signing.signature(for: signingBytes()).base64EncodedString()
+        let sigs = try keys.signHybrid(signingBytes(), context: "manifest")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
         return copy
     }
 
-    func verify(trust: SyncTrust) throws {
+    func verify(trust: SyncTrust, enforcePostQuantum: Bool = PostQuantumSupport.isAvailable) throws {
         guard let signature = Data(base64Encoded: signature) else { throw SyncError.badSignature }
-        try trust.verify(signature, over: signingBytes(), signerID: signerKeyID, deviceID: deviceID)
+        let pqSig: Data?
+        if let encodedPQ = pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try trust.verify(
+            signature,
+            pqSignature: pqSig,
+            over: signingBytes(),
+            context: "manifest",
+            signerID: signerKeyID,
+            deviceID: deviceID,
+            enforcePostQuantum: enforcePostQuantum
+        )
     }
 
     static func canonical(_ value: some Encodable) throws -> Data {

@@ -43,9 +43,10 @@ extension SyncFolderService {
             let url = layout.appCatalog(device)
             guard let changed = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                   readCatalogDates[device] != changed else { continue }
+            let trust = found.trust(pinnedKeys: (water.pins ?? [:]).compactMapValues(\.keys))
             guard let data = SyncSmallFile.read(url),
                   let catalog = try? SyncAppCatalog.open(
-                      data, syncKey: found.key, trust: found.trust, deviceID: device, epoch: found.epoch
+                      data, syncKey: found.key, trust: trust, deviceID: device, epoch: found.epoch
                   ) else { continue }
             readCatalogDates[device] = changed
             entries += catalog.entries

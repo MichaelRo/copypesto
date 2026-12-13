@@ -19,6 +19,7 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
     /// were.
     public var pairingTag: String?
     public var signature: String = ""
+    public var pqSignature: String?
 
     public init(
         deviceID: String, name: String, keys: SyncDevicePublicKeys, vaultID: Data, approverKeyID: String = "",
@@ -35,12 +36,15 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
     private func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try SyncManifest.canonical(unsigned)
     }
 
     public func signed(by device: SyncDeviceKeys) throws -> SyncJoinRequest {
         var copy = self
-        copy.signature = try device.signing.signature(for: signingBytes()).base64EncodedString()
+        let sigs = try device.signHybrid(signingBytes(), context: "join-request")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
         return copy
     }
 
@@ -48,14 +52,30 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
         try SyncManifest.canonical(self)
     }
 
-    public static func parse(_ data: Data) throws -> SyncJoinRequest {
+    public static func parse(_ data: Data, enforcePostQuantum: Bool = PostQuantumSupport.isAvailable) throws
+        -> SyncJoinRequest
+    {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         let request = try decoder.decode(SyncJoinRequest.self, from: data)
         guard request.pairingTag?.isEmpty != true else { throw SyncError.malformed("pairing tag") }
         guard SyncDeviceID.isValid(request.deviceID) else { throw SyncError.malformed("device id") }
-        guard let signature = Data(base64Encoded: request.signature), let signer = try? request.keys.signingKey(),
-              try signer.isValidSignature(signature, for: request.signingBytes()) else { throw SyncError.badSignature }
+        try request.keys.validatePostQuantumKeys()
+        guard let signature = Data(base64Encoded: request.signature) else { throw SyncError.badSignature }
+        let pqSig: Data?
+        if let encodedPQ = request.pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try request.keys.verifyHybrid(
+            classical: signature,
+            pq: pqSig,
+            over: request.signingBytes(),
+            context: "join-request",
+            enforcePostQuantum: enforcePostQuantum
+        )
         return request
     }
 
@@ -63,14 +83,15 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
     public func pairingWords(approver: SyncDevicePublicKeys) -> [String] {
         let vault = Data(hexString: vaultID) ?? Data()
         return SyncPairingCode.words(
-            vaultID: vault, keyA: keys.signing + keys.agreement, keyB: approver.signing + approver.agreement
+            vaultID: vault, keyA: keys.pairingKeyMaterial, keyB: approver.pairingKeyMaterial
         )
     }
 }
 
-/// `devices/<approver>/grants/<new id>.pestogrant`: the sync key, sealed to the joining Mac's key with HPKE, and signed
-/// by the approving Mac. Only the joining Mac can open it.
+/// `devices/<approver>/grants/<new id>.pestogrant`: the sync key, sealed to the joining device's key with HPKE (v1
+/// X25519 or v2 X-Wing), and signed by the approving device. Only the joining device can open it.
 public struct SyncGrant: Codable, Equatable, Sendable {
+    public var version: Int?
     public var vaultID: String
     public var epoch: UInt32
     public var forDeviceID: String
@@ -80,11 +101,13 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     /// Set only when the approver scanned the joiner's pairing code (ADR 0121).
     public var pairingTag: String?
     public var signature: String = ""
+    public var pqSignature: String?
 
-    private static let suite = HPKE.Ciphersuite.Curve25519_SHA256_ChachaPoly
+    private static let v1Suite = HPKE.Ciphersuite.Curve25519_SHA256_ChachaPoly
 
-    private static func context(vaultID: Data, epoch: UInt32, deviceID: String) -> Data {
-        var out = Data("pesto.sync.grant.v1".utf8) + vaultID
+    private static func context(version: Int, vaultID: Data, epoch: UInt32, deviceID: String) -> Data {
+        let tag = version == 2 ? "pesto.sync.grant.v2" : "pesto.sync.grant.v1"
+        var out = Data(tag.utf8) + vaultID
         out.appendBigEndian(epoch)
         out.append(Data(deviceID.utf8))
         return out
@@ -93,6 +116,7 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     private func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try SyncManifest.canonical(unsigned)
     }
 
@@ -100,18 +124,55 @@ public struct SyncGrant: Codable, Equatable, Sendable {
         key: SyncKey, vaultID: Data, epoch: UInt32, to request: SyncJoinRequest, approver: SyncDeviceKeys,
         pairing offer: SyncPairingOffer? = nil
     ) throws
-    -> SyncGrant {
-        let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: request.keys.agreement)
-        let context = context(vaultID: vaultID, epoch: epoch, deviceID: request.deviceID)
-        var sender = try HPKE.Sender(recipientKey: recipient, ciphersuite: suite, info: context)
-        let sealed = try sender.seal(key.data, authenticating: context)
-        var grant = SyncGrant(
-            vaultID: vaultID.hexString, epoch: epoch, forDeviceID: request.deviceID,
-            approver: approver.publicKeys, encapsulatedKey: Data(sender.encapsulatedKey), sealedKey: Data(sealed)
-        )
+        -> SyncGrant
+    {
+        var grant: SyncGrant
+        if approver.hasPostQuantumAgreement,
+           let pqRecipient = request.keys.pqAgreement,
+           PostQuantumSupport.isAvailable
+        {
+            let context = Self.context(version: 2, vaultID: vaultID, epoch: epoch, deviceID: request.deviceID)
+            let sealed = try PostQuantumSupport.sealXWingHPKE(
+                key.data, to: pqRecipient, info: context, authenticating: context
+            )
+            grant = SyncGrant(
+                version: 2,
+                vaultID: vaultID.hexString,
+                epoch: epoch,
+                forDeviceID: request.deviceID,
+                approver: approver.publicKeys,
+                encapsulatedKey: sealed.encapsulatedKey,
+                sealedKey: sealed.ciphertext
+            )
+        } else {
+            let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: request.keys.agreement)
+            let context = Self.context(version: 1, vaultID: vaultID, epoch: epoch, deviceID: request.deviceID)
+            var sender = try HPKE.Sender(recipientKey: recipient, ciphersuite: v1Suite, info: context)
+            let sealed = try sender.seal(key.data, authenticating: context)
+            grant = SyncGrant(
+                version: nil,
+                vaultID: vaultID.hexString,
+                epoch: epoch,
+                forDeviceID: request.deviceID,
+                approver: approver.publicKeys,
+                encapsulatedKey: Data(sender.encapsulatedKey),
+                sealedKey: Data(sealed)
+            )
+        }
         if let offer { grant.pairingTag = SyncPairingTag.forGrant(grant, joiner: request.keys, offer: offer) }
-        grant.signature = try approver.signing.signature(for: grant.signingBytes()).base64EncodedString()
-        return grant
+        return try grant.signed(by: approver)
+    }
+
+    private func signed(by approver: SyncDeviceKeys) throws -> SyncGrant {
+        var copy = self
+        let sigs = try approver.signHybrid(copy.signingBytes(), context: "grant")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
+        return copy
+    }
+
+    func resignedForTesting(by approver: SyncDeviceKeys) throws -> SyncGrant {
+        try signed(by: approver)
     }
 
     public func serialized() throws -> Data {
@@ -122,6 +183,7 @@ public struct SyncGrant: Codable, Equatable, Sendable {
         let grant = try JSONDecoder().decode(SyncGrant.self, from: data)
         guard grant.pairingTag?.isEmpty != true else { throw SyncError.malformed("pairing tag") }
         guard SyncDeviceID.isValid(grant.forDeviceID) else { throw SyncError.malformed("device id") }
+        try grant.approver.validatePostQuantumKeys()
         return grant
     }
 
@@ -131,28 +193,71 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     }
 
     /// Opens a grant addressed to this Mac, once the person has confirmed the words: `expectedApprover` is the
-    /// approver those words named. A grant signed by anyone else, for another Mac, vault or epoch, or changed, does not
-    /// open.
+    /// approver those words named. A grant signed by anyone else, for another Mac, vault or epoch, or changed, or
+    /// downgraded when both sides support X-Wing, does not open.
     public func open(
         device: SyncDeviceKeys,
         deviceID: String,
         vaultID: Data,
-        expectedApprover: SyncDevicePublicKeys
+        expectedApprover: SyncDevicePublicKeys,
+        enforcePostQuantum: Bool = PostQuantumSupport.isAvailable
     ) throws
-    -> (key: SyncKey, epoch: UInt32) {
+        -> (key: SyncKey, epoch: UInt32)
+    {
         guard self.vaultID == vaultID.hexString else { throw SyncError.wrongVault }
         guard forDeviceID == deviceID else { throw SyncError.deviceUnknown }
-        guard approver == expectedApprover, let signature = Data(base64Encoded: signature),
-              let signer = try? expectedApprover.signingKey(),
-              try signer.isValidSignature(signature, for: signingBytes()) else { throw SyncError.badSignature }
-        let context = Self.context(vaultID: vaultID, epoch: epoch, deviceID: deviceID)
-        do {
-            var recipient = try HPKE.Recipient(
-                privateKey: device.agreement, ciphersuite: Self.suite, info: context, encapsulatedKey: encapsulatedKey
-            )
-            return try (SyncKey(data: recipient.open(sealedKey, authenticating: context)), epoch)
-        } catch {
-            throw SyncError.wrongKey
+        guard approver == expectedApprover, let signature = Data(base64Encoded: signature) else {
+            throw SyncError.badSignature
+        }
+        let pqSig: Data?
+        if let encodedPQ = pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try expectedApprover.verifyHybrid(
+            classical: signature,
+            pq: pqSig,
+            over: signingBytes(),
+            context: "grant",
+            enforcePostQuantum: enforcePostQuantum
+        )
+        let effectiveVersion = version ?? 1
+        switch effectiveVersion {
+        case 2:
+            guard let pqPrivateKey = device.pqAgreement else { throw SyncError.unsupportedVersion }
+            let context = Self.context(version: 2, vaultID: vaultID, epoch: epoch, deviceID: deviceID)
+            do {
+                let plain = try PostQuantumSupport.openXWingHPKE(
+                    encapsulatedKey: encapsulatedKey,
+                    ciphertext: sealedKey,
+                    with: pqPrivateKey,
+                    info: context,
+                    authenticating: context
+                )
+                return try (SyncKey(data: plain), epoch)
+            } catch {
+                throw SyncError.wrongKey
+            }
+        case 1:
+            if enforcePostQuantum, device.hasPostQuantumAgreement, expectedApprover.pqAgreement != nil {
+                throw SyncError.downgradeRefused
+            }
+            let context = Self.context(version: 1, vaultID: vaultID, epoch: epoch, deviceID: deviceID)
+            do {
+                var recipient = try HPKE.Recipient(
+                    privateKey: device.agreement,
+                    ciphersuite: Self.v1Suite,
+                    info: context,
+                    encapsulatedKey: encapsulatedKey
+                )
+                return try (SyncKey(data: recipient.open(sealedKey, authenticating: context)), epoch)
+            } catch {
+                throw SyncError.wrongKey
+            }
+        default:
+            throw SyncError.unsupportedVersion
         }
     }
 }

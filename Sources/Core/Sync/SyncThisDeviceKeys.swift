@@ -39,22 +39,33 @@ public struct ThisDeviceSyncKeyStore: SyncKeyStoring {
 public struct KeychainDeviceKeyStore: SyncDeviceKeyStoring {
     private let secrets: any SecretStoring
     private static let account = "\(AppIdentity.bundleID).syncDeviceKeys"
+    private static let pqAccount = AppIdentity.syncDevicePQKeysAccount
 
     public init(secrets: any SecretStoring = KeychainSecretStore()) {
         self.secrets = secrets
     }
 
     public func deviceKeys() throws -> SyncDeviceKeys? {
-        try secrets.read(service: AppIdentity.keychainService, account: Self.account)
-            .map { try SyncDeviceKeys(rawRepresentation: $0) }
+        guard let classical = try secrets.read(service: AppIdentity.keychainService, account: Self.account)
+            .map({ try SyncDeviceKeys(rawRepresentation: $0) }) else { return nil }
+        if PostQuantumSupport.isAvailable,
+           let pqData = try secrets.read(service: AppIdentity.keychainService, account: Self.pqAccount)
+        {
+            return try classical.withPostQuantum(rawRepresentation: pqData)
+        }
+        return classical
     }
 
     public func saveDeviceKeys(_ keys: SyncDeviceKeys) throws {
         try secrets.write(keys.rawRepresentation, service: AppIdentity.keychainService, account: Self.account)
+        if let pqData = keys.pqRawRepresentation {
+            try secrets.write(pqData, service: AppIdentity.keychainService, account: Self.pqAccount)
+        }
     }
 
     public func deleteDeviceKeys() throws {
         secrets.delete(service: AppIdentity.keychainService, account: Self.account)
+        secrets.delete(service: AppIdentity.keychainService, account: Self.pqAccount)
     }
 }
 

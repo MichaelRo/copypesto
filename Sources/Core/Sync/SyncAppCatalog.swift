@@ -38,6 +38,7 @@ public struct SyncAppCatalog: Codable, Equatable, Sendable {
     public var entries: [Entry]
     public var signerKeyID: String
     public var signature: String = ""
+    public var pqSignature: String?
 
     public init(deviceID: String, epoch: UInt32, entries: [Entry], signerKeyID: String) {
         self.deviceID = deviceID
@@ -60,6 +61,7 @@ public struct SyncAppCatalog: Codable, Equatable, Sendable {
     private func signingBytes() throws -> Data {
         var unsigned = self
         unsigned.signature = ""
+        unsigned.pqSignature = nil
         return try SyncManifest.canonical(unsigned)
     }
 
@@ -88,7 +90,9 @@ public struct SyncAppCatalog: Codable, Equatable, Sendable {
 
     private func sealedAsIs(syncKey: SyncKey, signedBy keys: SyncDeviceKeys) throws -> Data {
         var copy = self
-        copy.signature = try keys.signing.signature(for: signingBytes()).base64EncodedString()
+        let sigs = try keys.signHybrid(signingBytes(), context: "app-catalog")
+        copy.signature = sigs.classical.base64EncodedString()
+        copy.pqSignature = sigs.pq?.base64EncodedString()
         let box = try AES.GCM.seal(
             SyncManifest.canonical(copy), using: Self.key(syncKey, deviceID: deviceID),
             authenticating: Self.associatedData(deviceID: deviceID, epoch: epoch)
@@ -121,7 +125,21 @@ public struct SyncAppCatalog: Codable, Equatable, Sendable {
         {
             throw SyncError.malformed("app catalog fields")
         }
-        try trust.verify(signature, over: catalog.signingBytes(), signerID: catalog.signerKeyID, deviceID: deviceID)
+        let pqSig: Data?
+        if let encodedPQ = catalog.pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { throw SyncError.badSignature }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        try trust.verify(
+            signature,
+            pqSignature: pqSig,
+            over: catalog.signingBytes(),
+            context: "app-catalog",
+            signerID: catalog.signerKeyID,
+            deviceID: deviceID
+        )
         catalog.entries = bounded(catalog.entries)
         return catalog
     }

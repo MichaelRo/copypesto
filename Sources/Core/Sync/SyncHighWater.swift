@@ -111,7 +111,16 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
 
     public mutating func pin(_ deviceID: String, _ pin: Pin) {
         var all = pins ?? [:]
-        all[deviceID] = pin
+        var next = pin
+        if let existing = all[deviceID]?.keys, let incoming = pin.keys {
+            // Monotone PQ key ratchet within an epoch: never allow a replacement record to strip PQ keys.
+            if (existing.pqSigning != nil && incoming.pqSigning == nil)
+                || (existing.pqAgreement != nil && incoming.pqAgreement == nil)
+            {
+                next.keys = existing
+            }
+        }
+        all[deviceID] = next
         pins = all
     }
 

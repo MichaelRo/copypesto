@@ -10,9 +10,16 @@ import Foundation
 public enum SyncPairingTag {
     public static func fingerprint(of keys: SyncDevicePublicKeys) -> Data {
         var hash = SHA256()
-        hash.update(data: Data("pesto.sync.pair-code.keys.v1".utf8))
-        hash.update(data: keys.signing)
-        hash.update(data: keys.agreement)
+        if keys.pqSigning == nil, keys.pqAgreement == nil {
+            hash.update(data: Data("pesto.sync.pair-code.keys.v1".utf8))
+            hash.update(data: keys.signing)
+            hash.update(data: keys.agreement)
+        } else {
+            hash.update(data: Data("pesto.sync.pair-code.keys.v2".utf8))
+            var encoded = Data()
+            encoded.appendKeys(keys)
+            hash.update(data: encoded)
+        }
         return Data(hash.finalize())
     }
 
@@ -105,5 +112,9 @@ extension Data {
     fileprivate mutating func appendKeys(_ keys: SyncDevicePublicKeys) {
         appendLengthPrefixed(keys.signing)
         appendLengthPrefixed(keys.agreement)
+        if keys.pqSigning != nil || keys.pqAgreement != nil {
+            appendLengthPrefixed(keys.pqSigning ?? Data())
+            appendLengthPrefixed(keys.pqAgreement ?? Data())
+        }
     }
 }

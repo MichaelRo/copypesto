@@ -216,4 +216,18 @@ struct EntitlementsTests {
         // and 50 screenshots was 215 MB without it and 105 MB with it.
         #expect(environment["MallocLargeCache"] == "0")
     }
+
+    @Test("the XPC media helper is sandboxed with network.client only, and the image decoder is networkless")
+    func xpcHelpers_haveMinimalSandboxedEntitlements() throws {
+        let sandbox = "com.apple.security.app-sandbox"
+        let networkClient = "com.apple.security.network.client"
+        let media = try plist("Sources/MediaHelper/PestoMediaHelper.entitlements")
+        #expect(Set(media.keys) == [sandbox, networkClient])
+        #expect(media[sandbox] as? Bool == true)
+        #expect(media[networkClient] as? Bool == true)
+
+        let decoder = try plist("Sources/ImageDecoder/PestoImageDecoder.entitlements")
+        #expect(Set(decoder.keys) == [sandbox])
+        #expect(decoder[sandbox] as? Bool == true)
+    }
 }

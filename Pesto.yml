@@ -68,6 +68,8 @@ targets:
     platform: macOS
     sources:
       - path: Sources/App
+      - path: Sources/MediaHelper/MediaHelperXPCProtocol.swift
+      - path: Sources/ImageDecoder/ImageDecoderXPCProtocol.swift
       - path: Sources/Features
         excludes: ["**/CLAUDE.md"]
       - path: Sources/Shared
@@ -88,6 +90,10 @@ targets:
         product: Sparkle
       - target: PestoControls
         embed: true
+      - target: PestoMediaHelper
+        embed: true
+      - target: PestoImageDecoder
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto
@@ -102,6 +108,48 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: Pesto
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
         LSUIElement: "YES"
+
+  PestoMediaHelper:
+    type: xpc-service
+    platform: macOS
+    sources:
+      - path: Sources/MediaHelper
+        excludes: ["Info.plist", "*.entitlements"]
+    dependencies:
+      - package: PestoCore
+        product: PestoCore
+      - package: PestoCore
+        product: PestoCoreNetworking
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.media-helper
+        PRODUCT_NAME: PestoMediaHelper
+        MARKETING_VERSION: "1.10.0"
+        CURRENT_PROJECT_VERSION: "12"
+        INFOPLIST_FILE: Sources/MediaHelper/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Sources/MediaHelper/PestoMediaHelper.entitlements
+        SWIFT_STRICT_CONCURRENCY: complete
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
+  PestoImageDecoder:
+    type: xpc-service
+    platform: macOS
+    sources:
+      - path: Sources/ImageDecoder
+        excludes: ["Info.plist", "*.entitlements"]
+    dependencies:
+      - package: PestoCore
+        product: PestoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.image-decoder
+        PRODUCT_NAME: PestoImageDecoder
+        MARKETING_VERSION: "1.10.0"
+        CURRENT_PROJECT_VERSION: "12"
+        INFOPLIST_FILE: Sources/ImageDecoder/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Sources/ImageDecoder/PestoImageDecoder.entitlements
+        SWIFT_STRICT_CONCURRENCY: complete
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
 
   # The Mac's WidgetKit extension: the Control Center button (macOS 26), and the Recent Clips widget, which only a
   # release signed with both provisioning profiles compiles in (PESTO_MAC_WIDGET) and entitles (ADR 0059). Every

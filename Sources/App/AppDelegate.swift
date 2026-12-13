@@ -76,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_: Notification) {
+        installMediaXPCBackendsIfBundled()
         migrateLegacyIdentityIfNormalLaunch()
         ExceptionRecorder.installIfNormalLaunch()
         NSFWMode.migrateLegacySetting()

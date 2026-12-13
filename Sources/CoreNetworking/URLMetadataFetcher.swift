@@ -201,7 +201,11 @@ public final class URLMetadataFetcher {
         }
 
         do {
-            let result = if Self.isDirectGIFLink(url) {
+            let result: URLPreviewResult = if loader == nil, session === URLSession.shared,
+                                              let backend = MediaFetching.current
+            {
+                try await backend.fetchLinkPreview(url: url)
+            } else if Self.isDirectGIFLink(url) {
                 try await fetchDirectGIFOrPage(at: url, authorize: authorize)
             } else if let loader {
                 try await addingPageGIF(to: loader(url), for: url, authorize: authorize)
@@ -315,6 +319,16 @@ public final class URLMetadataFetcher {
         from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
     ) async
     -> Data? {
+        if session === URLSession.shared, let backend = MediaFetching.current {
+            return await backend.downloadPicture(from: url, accept: accept)
+        }
+        return await downloadPictureDirectly(from: url, accept: accept, session: session)
+    }
+
+    public nonisolated static func downloadPictureDirectly(
+        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
+    ) async
+    -> Data? {
         guard LinkPreviewEligibility.isEligible(url),
               LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "") else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 15)
@@ -326,6 +340,41 @@ public final class URLMetadataFetcher {
         let owned = URLSession(configuration: configuration, delegate: download, delegateQueue: nil)
         defer { owned.finishTasksAndInvalidate() }
         return await download.run(owned.dataTask(with: request))
+    }
+
+    public nonisolated static func fetchPreviewDirectly(url: URL) async throws -> URLPreviewResult {
+        guard LinkPreviewEligibility.isEligible(url),
+              LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "") else
+        {
+            throw URLError(.badURL)
+        }
+        let authorize: @Sendable (URL) async -> Bool = { _ in !Task.isCancelled }
+        if isDirectGIFLink(url) {
+            guard let data = await downloadPictureDirectly(
+                from: url, accept: "image/gif,image/webp,image/*;q=0.8,text/html;q=0.7"
+            ) else { throw URLError(.cannotDecodeContentData) }
+            if let gif = animatedGIFData(from: data), let card = processOGImageData(gif) {
+                return URLPreviewResult(
+                    title: url.lastPathComponent, ogImageData: card, faviconData: nil, siteName: url.host
+                )
+            }
+            guard let html = String(bytes: data.prefix(64 * 1024), encoding: .utf8),
+                  html.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") else
+            {
+                throw URLError(.cannotDecodeContentData)
+            }
+            let session = URLSession(configuration: ephemeralConfiguration())
+            defer { session.finishTasksAndInvalidate() }
+            let page = await scrapePageHead(html, pageURL: url, session: session, authorize: authorize)
+            guard page.title != nil || page.ogImageData != nil else { throw URLError(.cannotDecodeContentData) }
+            return URLPreviewResult(
+                title: page.title,
+                ogImageData: page.ogImageData,
+                faviconData: nil,
+                siteName: url.host
+            )
+        }
+        return try await loadFromNetwork(url: url, authorize: authorize)
     }
 
     private nonisolated static func loadFromNetwork(

@@ -75,7 +75,8 @@ final class ShareModel {
         case .unavailable: String(localized: "Pesto can\u{2019}t receive shared content on this device.")
         case .full: String(localized: "Pesto has a lot waiting to be added. Open Pesto, then share again.")
         case .tooLarge: String(localized: "This is too large to save from the share sheet.")
-        case .unsupported, .wrongKey, .damaged: String(localized: "Pesto can\u{2019}t keep this kind of content.")
+        case .unsupported, .wrongKey, .damaged, .unsupportedVersion, .downgradeRefused:
+            String(localized: "Pesto can\u{2019}t keep this kind of content.")
         }
     }
 

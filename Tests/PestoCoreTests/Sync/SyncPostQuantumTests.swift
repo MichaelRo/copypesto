@@ -326,4 +326,56 @@ struct SyncPostQuantumTests {
         )
         #expect(!FileManager.default.fileExists(atPath: staleGrant.path))
     }
+
+    @Test("SyncGrant v2 pairingTag, half-PQ keys, SyncVault v2 tampering, and pinned SyncGroup.trust")
+    func whenGrantTagOrVaultTamperedOrRecordRolledBack_thenRejected() throws {
+        let approver = try pqKeys()
+        let joiner = try pqKeys()
+        let syncKey = SyncKey.generate()
+        let vaultID = Data(repeating: 0x44, count: 16)
+        let offer = SyncPairingOffer.make(
+            role: .join, vaultID: vaultID, deviceID: "joiner-1", keys: joiner.publicKeys, now: now
+        )
+        let request = try SyncJoinRequest(
+            deviceID: "joiner-1", name: "iPhone", keys: joiner.publicKeys, vaultID: vaultID,
+            approverKeyID: approver.publicKeys.keyID, createdAt: now
+        ).signed(by: joiner)
+        var grant = try SyncGrant.seal(
+            key: syncKey, vaultID: vaultID, epoch: 1, to: request, approver: approver, pairing: offer
+        )
+        #expect(SyncPairingTag.verifies(grant, joiner: joiner.publicKeys, offer: offer))
+        grant.encapsulatedKey[0] ^= 0xFF
+        #expect(!SyncPairingTag.verifies(grant, joiner: joiner.publicKeys, offer: offer))
+
+        let halfPQ = SyncDevicePublicKeys(
+            signing: joiner.publicKeys.signing,
+            agreement: joiner.publicKeys.agreement,
+            pqSigning: joiner.publicKeys.pqSigning,
+            pqAgreement: nil
+        )
+        let badReq = SyncJoinRequest(
+            deviceID: "bad-1", name: "Bad", keys: halfPQ, vaultID: vaultID, createdAt: now
+        )
+        #expect(throws: SyncError.malformed("pq keys")) {
+            _ = try SyncJoinRequest.parse(badReq.signed(by: joiner).serialized())
+        }
+
+        let vault = SyncVault.create(vaultID: vaultID, epoch: 1, syncKey: syncKey, creator: approver)
+        var vaultData = try vault.serialized(signedBy: approver)
+        vaultData[vaultData.count - 10] ^= 0xFF
+        #expect(throws: SyncError.badSignature) {
+            _ = try SyncVault.parse(vaultData)
+        }
+
+        let downgradedRec = SyncDeviceRecord(
+            deviceID: "dev1",
+            name: "Mac",
+            keys: SyncDevicePublicKeys(signing: approver.publicKeys.signing, agreement: approver.publicKeys.agreement),
+            epoch: 1,
+            createdAt: now
+        )
+        let group = SyncGroup(vault: vault, key: syncKey, devices: [downgradedRec])
+        let trust = group.trust(pinnedKeys: ["dev1": approver.publicKeys])
+        #expect(trust.signers[approver.publicKeys.keyID] == approver.publicKeys)
+    }
 }

@@ -98,4 +98,21 @@ struct CIVerifyRulesTests {
             #expect(pattern.contains("\(folder)/"), "a change to \(folder) alone skips verify")
         }
     }
+
+    @Test("retarget.yml guards against closed PRs and deleted head branches")
+    func whenRetargetRuns_thenItChecksOpenPRAndBranchExistence() throws {
+        let retarget = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/retarget.yml"),
+            encoding: .utf8
+        )
+        #expect(retarget.contains("github.event.pull_request.state == 'open'"))
+        #expect(retarget.contains("git/ref/heads/"))
+    }
+
+    @Test("CI part jobs publish verify summaries to GITHUB_STEP_SUMMARY")
+    func whenPartJobCompletes_thenSummaryIsPublished() throws {
+        for job in try partJobs() {
+            #expect(job.contains("GITHUB_STEP_SUMMARY"))
+        }
+    }
 }

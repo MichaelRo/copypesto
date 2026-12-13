@@ -300,6 +300,27 @@ struct HistoryIndexTests {
         #expect(fullIndex.hasUncollectedPinned(hidesSensitive: false) == true)
         #expect(fullIndex.hasUncollectedPinned(hidesSensitive: true) == true)
     }
+
+    @Test("hasUncollectedPinned fallback when index is nil skips snippets and respects hidesSensitive")
+    @MainActor
+    func whenCheckingUncollectedPinnedWithoutIndex_thenSkipsSnippetsAndRespectsHidesSensitive() throws {
+        let fixture = try Fixture()
+        let snippet = try fixture.add("Hi {{date}}", at: 10)
+        snippet.isPinned = true
+        let sensitive = try fixture.add("sensitive pinned", at: 20, nsfw: true)
+        sensitive.isPinned = true
+        try fixture.context.save()
+
+        let store = HistoryStore(container: fixture.container)
+        store.trim()
+        #expect(store.hasUncollectedPinned(hidesSensitive: true) == false)
+        #expect(store.hasUncollectedPinned(hidesSensitive: false) == true)
+
+        let regular = try fixture.add("visible pinned", at: 30)
+        regular.isPinned = true
+        try fixture.context.save()
+        #expect(store.hasUncollectedPinned(hidesSensitive: true) == true)
+    }
 }
 
 @Suite("History save change")

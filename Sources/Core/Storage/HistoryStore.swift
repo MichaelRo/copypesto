@@ -197,11 +197,17 @@ public final class HistoryStore {
         if let index {
             return index.hasUncollectedPinned(hidesSensitive: hidesSensitive)
         }
-        let descriptor = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.isPinned && $0.collectionID == nil }
-        )
+        let descriptor = if hidesSensitive {
+            FetchDescriptor<ClipboardItem>(
+                predicate: #Predicate { $0.isPinned && $0.collectionID == nil && $0.isNSFW == false }
+            )
+        } else {
+            FetchDescriptor<ClipboardItem>(
+                predicate: #Predicate { $0.isPinned && $0.collectionID == nil }
+            )
+        }
         guard let pinned = try? context.fetch(descriptor) else { return false }
-        return pinned.contains { !$0.isTemplate && !(hidesSensitive && $0.isNSFW) }
+        return pinned.contains { !$0.isTemplate }
     }
 
     /// The history as rows, for filtering without touching a clip. Finishes a build still under way, and rebuilds the

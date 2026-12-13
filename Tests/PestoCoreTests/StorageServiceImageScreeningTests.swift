@@ -11,13 +11,23 @@ import UniformTypeIdentifiers
 
 private final class FakeScreener: ImageSensitivityScreening {
     private let verdict = Mutex(false)
+    private let calls = Mutex(0)
 
     func say(_ value: Bool) {
         verdict.withLock { $0 = value }
     }
 
+    func resetCalls() {
+        calls.withLock { $0 = 0 }
+    }
+
+    var callCount: Int {
+        calls.withLock { $0 }
+    }
+
     func isSensitive(imageData _: Data) async -> Bool {
-        verdict.withLock { $0 }
+        calls.withLock { $0 += 1 }
+        return verdict.withLock { $0 }
     }
 }
 
@@ -328,6 +338,49 @@ struct StorageServiceImageScreeningTests {
         try recognizedTexts.save("Explicit NSFW xxx hardcore content", for: item.id)
 
         #expect(try await service.rescanNSFWImages() == 1)
+        #expect(try items().first?.isNSFW == true)
+    }
+
+    @Test("rescanning across multiple pages flags every sensitive image and link")
+    func whenRescanningAcrossMultiplePages_thenAllSensitiveImagesAndLinksFlagged() async throws {
+        screener.say(false)
+        try await withMode(.show) {
+            for index in 0..<22 {
+                var image = try png()
+                image.append(contentsOf: "-\(index)".utf8)
+                try await service.ingest(capture(image))
+            }
+            for index in 0..<3 {
+                let urlText = "https://www.pornhub.com/view_video.php?viewkey=\(index)"
+                let urlData = Data(urlText.utf8)
+                try await service.ingest(PasteboardCapture(
+                    typeIdentifier: "public.utf8-plain-text", payload: urlData, payloadString: urlText,
+                    contentHash: SHA256.hash(data: urlData).map { String(format: "%02x", $0) }.joined()
+                ))
+            }
+            await service.waitForBackgroundWork()
+        }
+        screener.say(true)
+
+        #expect(try await service.rescanNSFWImages() == 25)
+        let flagged = try items().filter(\.isNSFW)
+        #expect(flagged.count == 25)
+    }
+
+    @Test("rescanning an image with explicit recognized text skips the image screener")
+    func whenRescanningImageWithExplicitRecognizedText_thenScreenerIsNotCalled() async throws {
+        screener.say(false)
+        try await withMode(.show) {
+            try await service.ingest(capture(png()))
+            await service.waitForBackgroundWork()
+        }
+        let item = try #require(items().first)
+        try recognizedTexts.save("Explicit NSFW xxx hardcore content", for: item.id)
+
+        screener.say(true)
+        screener.resetCalls()
+        #expect(try await service.rescanNSFWImages() == 1)
+        #expect(screener.callCount == 0)
         #expect(try items().first?.isNSFW == true)
     }
 }

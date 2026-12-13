@@ -142,8 +142,9 @@ struct UntrustedDecodeHardeningTests {
         let blocked = [
             "127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254",
             "100.64.0.1", "192.0.0.1", "198.18.0.1", "224.0.0.1", "240.0.0.1",
-            "::1", "[fe80::1%en0]", "fc00::1", "fd12:3456::1", "64:ff9b::127.0.0.1",
-            "2002:7f00:0001::", "2001:0000::1", "::ffff:127.0.0.1", "ff02::1"
+            "::1", "[fe80::1%en0]", "fec0::1", "fc00::1", "fd12:3456::1", "64:ff9b::127.0.0.1",
+            "64:ff9b:1::1", "2002:7f00:0001::", "2001:0000::1", "::ffff:127.0.0.1", "::ffff:0:127.0.0.1",
+            "ff02::1"
         ]
         for address in blocked {
             #expect(LinkPreviewEligibility.isPrivateIPAddress(address), "Expected blocked: \(address)")
@@ -157,5 +158,32 @@ struct UntrustedDecodeHardeningTests {
         }
         #expect(!BoundedDownload.hasPrivateRemoteAddress(in: [nil, ""]))
         #expect(BoundedDownload.hasPrivateRemoteAddress(in: ["93.184.216.34", "127.0.0.1"]))
+
+        #expect(BoundedDownload.shouldBlock(transactions: [(.networkLoad, nil)]))
+        #expect(BoundedDownload.shouldBlock(transactions: [(.networkLoad, "")]))
+        #expect(!BoundedDownload.shouldBlock(transactions: [(.networkLoad, "93.184.216.34")]))
+        #expect(BoundedDownload.shouldBlock(transactions: [
+            (.networkLoad, "93.184.216.34"),
+            (.networkLoad, "127.0.0.1")
+        ]))
+        #expect(!BoundedDownload.shouldBlock(transactions: [(.unknown, nil)]))
+    }
+
+    @Test("BarcodeDetector invalidate and clearCache evict cached entries")
+    func whenBarcodeCacheInvalidated_thenCachedEntriesRemoved() async {
+        let id1 = UUID()
+        let id2 = UUID()
+        let data = Data("not-an-image".utf8)
+        _ = await BarcodeDetector.detect(id: id1, contentHash: "h1", imageData: { data })
+        _ = await BarcodeDetector.detect(id: id2, contentHash: "h2", imageData: { data })
+        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") != nil)
+        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+
+        BarcodeDetector.invalidate(id: id1)
+        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
+        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+
+        BarcodeDetector.clearCache()
+        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
     }
 }

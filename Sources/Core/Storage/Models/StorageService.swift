@@ -472,7 +472,10 @@ public actor StorageService: ModelActor {
         if let undoable { undoHistory.record(UndoEntry(.clipsDeleted(undoable))) }
         let deletedIDs = doomed.map(\.id)
         cancelBackgroundTasks(for: deletedIDs)
-        deletedIDs.forEach { ThumbnailService.invalidate(id: $0) }
+        for deletedID in deletedIDs {
+            ThumbnailService.invalidate(id: deletedID)
+            BarcodeDetector.invalidate(id: deletedID)
+        }
         deletedIDs.forEach { similarity.remove($0) }
         linkPreviews.delete(ids: deletedIDs)
         recognizedTexts.delete(ids: deletedIDs)

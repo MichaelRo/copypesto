@@ -162,24 +162,32 @@ extension StorageService {
                 )
             }
             await acquireAnalysisSlot()
+            var completedAnalysis: IngestAnalysis?
             if !Task.isCancelled {
                 let judging = PerfSignposts.copy.begin("analysis")
                 let analysis = await Self.analyze(
                     input, recognizer: recognizer, screener: screener, precomputedNSFW: precomputedNSFW
                 )
+                completedAnalysis = analysis
                 if !Task.isCancelled {
                     await finishAnalysis(of: itemID, input: input, analysis: analysis)
-                }
-                if !Task.isCancelled, input.clipType == .image, let imageData = input.image,
-                   let contentHash = input.contentHash
-                {
-                    _ = await BarcodeDetector.detect(
-                        id: itemID, contentHash: contentHash, imageData: { imageData }
-                    )
                 }
                 judging.end()
             }
             await releaseAnalysisSlot()
+            if !Task.isCancelled,
+               RuntimeConfiguration.current.mode != .uiTest,
+               input.clipType == .image,
+               let completedAnalysis,
+               completedAnalysis.sensitivity == nil,
+               !completedAnalysis.isNSFW,
+               let imageData = input.image,
+               let contentHash = input.contentHash
+            {
+                _ = await BarcodeDetector.detect(
+                    id: itemID, contentHash: contentHash, imageData: { imageData }
+                )
+            }
             await endAnalysis(taskID, for: itemID)
         }
         trackBackgroundTask(taskID, for: itemID, in: &pendingAnalyses, task: task)

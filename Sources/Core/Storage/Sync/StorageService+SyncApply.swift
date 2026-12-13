@@ -315,7 +315,10 @@ extension StorageService {
             markApplied(lookalike, stamp: stampR)
         }
         if modelContext.hasChanges { try saveOrRollback() }
-        if replacedStill { ThumbnailService.invalidate(id: lookalike.id) }
+        if replacedStill {
+            ThumbnailService.invalidate(id: lookalike.id)
+            BarcodeDetector.invalidate(id: lookalike.id)
+        }
         summary.folded += 1
         return true
     }
@@ -354,6 +357,7 @@ extension StorageService {
             markApplied(known, stamp: stampR)
             try saveOrRollback()
             ThumbnailService.invalidate(id: known.id)
+            BarcodeDetector.invalidate(id: known.id)
         } else if let text = Self.editableText(payload, mimeType: meta.mimeType, of: known) {
             // Replaced in place, so what only this device holds about the clip stays with it.
             known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)

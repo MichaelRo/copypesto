@@ -37,7 +37,11 @@ public enum BarcodeDetector {
     ]
 
     public static func detect(in imageData: Data) async -> [BarcodePayload] {
-        guard let boundedPNG = await MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0) else {
+        guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment),
+              !Task.isCancelled,
+              let boundedPNG = await MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0),
+              !Task.isCancelled else
+        {
             return []
         }
         return await withCheckedContinuation { continuation in
@@ -61,6 +65,7 @@ public enum BarcodeDetector {
         if let hit = cache.withLock({ $0[key] }) { return hit }
         guard let data = imageData() else { return [] }
         let detected = await detect(in: data)
+        guard !Task.isCancelled else { return [] }
         cache.withLock { store in
             if store.count > 128 { store.removeAll() }
             store[key] = detected
@@ -99,6 +104,12 @@ public enum BarcodeDetector {
             results.append(payload)
         }
         return results
+    }
+
+    public static func invalidate(id: UUID) {
+        cache.withLock { store in
+            store = store.filter { $0.key.id != id }
+        }
     }
 
     public static func clearCache() {

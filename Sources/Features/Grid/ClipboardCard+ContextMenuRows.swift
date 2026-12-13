@@ -71,7 +71,10 @@ extension ClipboardCard {
         drop(.copyAs, if: actions.copyTransformed == nil && actions.copyAsFile == nil && actions.copyText == nil)
         drop(.quickLook, if: actions.quickLook == nil)
         drop(.saveImage, if: actions.saveImage == nil)
-        drop(.barcode, if: actions.imageBytesForBarcodes == nil || actions.copyText == nil)
+        drop(
+            .barcode,
+            if: actions.barcodesAllowed == nil || actions.imageBytesForBarcodes == nil || actions.copyText == nil
+        )
         drop(.decodeJWT, if: item.sensitivity != .jwt || actions.decodeJWT == nil || !concealment.allowsDecode)
         drop(.aiActions, if: AIAction.actions(for: item.type).isEmpty || actions.aiAction == nil)
         drop(.pin, if: actions.togglePin == nil)
@@ -191,6 +194,7 @@ extension ClipboardCard {
         if let loadImageData = actions.imageBytesForBarcodes, let copyText = actions.copyText {
             BarcodeMenuSection(
                 item: item,
+                isAllowed: !isCoveredForPrivacy && (actions.barcodesAllowed?(item) ?? false),
                 loadImageData: { loadImageData(item) },
                 openURL: actions.openURL,
                 copyText: copyText,

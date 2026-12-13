@@ -157,15 +157,20 @@ public enum LinkPreviewEligibility {
         let isUnspecified = bytes.allSatisfy { $0 == 0 }
         let isLoopback = bytes.dropLast().allSatisfy { $0 == 0 } && bytes[15] == 1
         let isLinkLocal = bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80
+        let isSiteLocal = bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0xC0
         let isULA = (bytes[0] & 0xFE) == 0xFC
         let isMulticast = bytes[0] == 0xFF
         let is6to4 = bytes[0] == 0x20 && bytes[1] == 0x02
         let isTeredo = bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00 && bytes[3] == 0x00
         let isNAT64 = bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B
             && bytes[4..<12].allSatisfy { $0 == 0 }
+        let isLocalNAT64 = bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B
+            && bytes[4] == 0x00 && bytes[5] == 0x01
+        let isV4Translated = bytes[0..<8].allSatisfy { $0 == 0 }
+            && bytes[8] == 0xFF && bytes[9] == 0xFF && bytes[10] == 0 && bytes[11] == 0
         let isV4Compatible = bytes[0..<12].allSatisfy { $0 == 0 }
-        if isUnspecified || isLoopback || isLinkLocal || isULA || isMulticast || is6to4 || isTeredo || isNAT64
-            || isV4Compatible
+        if isUnspecified || isLoopback || isLinkLocal || isSiteLocal || isULA || isMulticast || is6to4 || isTeredo
+            || isNAT64 || isLocalNAT64 || isV4Translated || isV4Compatible
         {
             return true
         }

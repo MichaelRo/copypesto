@@ -22,6 +22,7 @@ final class KeyboardClipboardCapture {
     private var timer: Timer?
     private var handledChange = 0
     private var settings = KeyboardCaptureSettings.off
+    private var activeTask: Task<Void, Never>?
     var finished: (Outcome) -> Void = { _ in }
 
     /// Watches for new copies while open; a copy already on the clipboard when it opens is left alone.
@@ -40,6 +41,8 @@ final class KeyboardClipboardCapture {
     func stop() {
         timer?.invalidate()
         timer = nil
+        activeTask?.cancel()
+        activeTask = nil
     }
 
     private func poll() {
@@ -56,7 +59,7 @@ final class KeyboardClipboardCapture {
         let providers = board.itemProviders
         // Denied at iOS's prompt, the read gives nothing, and the copy is left alone.
         guard !providers.isEmpty else { return }
-        Task { await save(providers, isRemote: isRemote) }
+        enqueue { await self.save(providers, isRemote: isRemote) }
     }
 
     /// The text the person selected in the app and chose to save (ADR 0105). It never goes through the clipboard, so
@@ -66,46 +69,56 @@ final class KeyboardClipboardCapture {
             finished(.notSaved)
             return
         }
-        deposit(item, isRemote: false)
+        enqueue { await self.deposit(item, isRemote: false) }
+    }
+
+    private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+        let previous = activeTask
+        activeTask = Task { [weak self] in
+            await previous?.value
+            guard self != nil, !Task.isCancelled else { return }
+            await operation()
+        }
     }
 
     private func save(_ providers: [NSItemProvider], isRemote: Bool) async {
         do {
             guard let item = try await InboxItemReader.item(from: providers, budget: .keyboard) else {
-                finished(.notSaved)
+                if !Task.isCancelled { finished(.notSaved) }
                 return
             }
-            deposit(item.from(.clipboard(isRemote: isRemote)), isRemote: isRemote)
+            guard !Task.isCancelled else { return }
+            await deposit(item.from(.clipboard(isRemote: isRemote)), isRemote: isRemote)
         } catch {
             Self.logger.error("Reading a copy failed: \(String(describing: error), privacy: .public)")
-            finished(.notSaved)
+            if !Task.isCancelled { finished(.notSaved) }
         }
     }
 
-    private func deposit(_ item: InboxItem, isRemote: Bool) {
+    private func deposit(_ item: InboxItem, isRemote: Bool) async {
+        guard !Task.isCancelled else { return }
         do {
             guard let inbox = SharedInbox.current else {
                 finished(.notSaved)
                 return
             }
-            let file = try inbox.deposit(item).lastPathComponent
-            if item.text != nil {
-                finished(.saved(Self.addition(for: item, isRemote: isRemote, inboxFile: file)))
-            } else {
-                Task.detached(priority: .userInitiated) {
-                    let addition = Self.addition(for: item, isRemote: isRemote, inboxFile: file)
-                    await MainActor.run { [weak self] in
-                        self?.finished(.saved(addition))
-                    }
-                }
-            }
+            let addition = try await Task.detached(priority: .userInitiated) {
+                try Task.checkCancellation()
+                let file = try inbox.deposit(item).lastPathComponent
+                try Task.checkCancellation()
+                return Self.addition(for: item, isRemote: isRemote, inboxFile: file)
+            }.value
+            guard !Task.isCancelled else { return }
+            finished(.saved(addition))
+        } catch is CancellationError {
+            return
         } catch InboxError.noKey {
-            finished(.needsPesto)
+            if !Task.isCancelled { finished(.needsPesto) }
         } catch InboxError.full {
-            finished(.full)
+            if !Task.isCancelled { finished(.full) }
         } catch {
             Self.logger.error("Saving to the inbox failed: \(String(describing: error), privacy: .public)")
-            finished(.notSaved)
+            if !Task.isCancelled { finished(.notSaved) }
         }
     }
 

@@ -55,7 +55,24 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         return LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "")
     }
 
-    /// Rejects DNS-rebinding TOCTOU where `URLSession` connects to a private/loopback/link-local peer IP.
+    /// Drops the response body if DNS rebinding caused `URLSession` to connect to a private/loopback/link-local
+    /// peer IP (or if a `.networkLoad` transaction fails to report a peer IP). Note: `didFinishCollecting` runs after
+    /// the socket exchange, so this blocks response exfiltration/parsing rather than the outbound connection itself.
+    public static func shouldBlock(
+        transactions: [(fetchType: URLSessionTaskMetrics.ResourceFetchType, remoteAddress: String?)]
+    )
+    -> Bool {
+        transactions.contains { transaction in
+            if transaction.fetchType == .networkLoad {
+                guard let address = transaction.remoteAddress, !address.isEmpty else { return true }
+                return LinkPreviewEligibility.isPrivateIPAddress(address)
+            }
+            guard let address = transaction.remoteAddress, !address.isEmpty else { return false }
+            return LinkPreviewEligibility.isPrivateIPAddress(address)
+        }
+    }
+
+    /// Rejects non-empty peer IPs that fall in private/loopback/link-local ranges.
     public static func hasPrivateRemoteAddress(in addresses: [String?]) -> Bool {
         addresses.contains { address in
             guard let address, !address.isEmpty else { return false }
@@ -93,8 +110,8 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         task _: URLSessionTask,
         didFinishCollecting metrics: URLSessionTaskMetrics
     ) {
-        let addresses = metrics.transactionMetrics.map(\.remoteAddress)
-        guard Self.hasPrivateRemoteAddress(in: addresses) else { return }
+        let transactions = metrics.transactionMetrics.map { ($0.resourceFetchType, $0.remoteAddress) }
+        guard Self.shouldBlock(transactions: transactions) else { return }
         state.withLock { state in
             state.ssrfBlocked = true
             state.data = Data()

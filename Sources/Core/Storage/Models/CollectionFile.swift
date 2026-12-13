@@ -39,10 +39,7 @@ public enum CollectionFilePolicy {
     }
 
     static func opensAsPDF(_ data: Data) -> Bool {
-        guard let provider = CGDataProvider(data: data as CFData), let document = CGPDFDocument(provider) else {
-            return false
-        }
-        return document.numberOfPages > 0 && !document.isEncrypted
+        ImageDownsampler.opensAsPDF(data, maxBytes: maxPayloadBytes)
     }
 
     /// The longest base64 text that can decode to `maxPayloadBytes`, so an oversized one is refused before decoding.

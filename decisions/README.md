@@ -132,6 +132,7 @@ suggestions work, the notch proposal) live in `docs/design/`.
 | [0121](0121-pairing-by-code.md) | A device joins by scanning a one-time pairing code, which carries no key |
 | [0122](0122-devices-in-this-sync.md) | Settings list the devices in this sync, read-only, from what this device verified |
 | [0123](0123-post-quantum-sync-and-inbox.md) | Sync grants and the iOS inbox use X-Wing HPKE (v2) and sync files carry hybrid Ed25519 + ML-DSA-65 signatures on OS 26+, with v1 fallback and downgrade refusal |
+| [0124](0124-sandboxed-media-and-decoding-isolation.md) | Dual sandboxed macOS XPC helpers (`PestoMediaHelper.xpc` for network, networkless `PestoImageDecoder.xpc` for local decoding) isolate untrusted media and network parsing; iOS bounds all in-sandbox decodes |
 
 ## Template
 

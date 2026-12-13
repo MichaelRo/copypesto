@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MIT
+import CoreGraphics
+import Foundation
+import ImageIO
+import Synchronization
+import UniformTypeIdentifiers
+
+public protocol MediaDecodeBackend: Sendable {
+    func thumbnailPNG(from data: Data, maxPixel: Int) async -> Data?
+    func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) async -> Data?
+    func snapshotThumbnail(from data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool) async -> Data?
+    func animatedGIF(from data: Data, maxPixel: Int, maxFrames: Int) async -> Data?
+    func svgThumbnailPNG(from data: Data, maxPixel: Int) async -> Data?
+    func pixelDimensions(of data: Data) async -> (width: Int, height: Int)?
+    func opensAsPDF(_ data: Data, maxBytes: Int) async -> Bool
+    func boundedPNG(from data: Data, maxPixel: Int) async -> Data?
+    func pictureSignals(from data: Data) async -> PictureSignals?
+    func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) async -> [Data]?
+}
+
+public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
+    public init() {}
+
+    public func thumbnailPNG(from data: Data, maxPixel: Int) async -> Data? {
+        ImageDownsampler.thumbnailPNG(from: data, maxPixel: maxPixel)
+    }
+
+    public func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) async -> Data? {
+        ImageDownsampler.thumbnailJPEG(from: data, maxPixel: maxPixel, maxBytes: maxBytes)
+    }
+
+    public func snapshotThumbnail(
+        from data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool
+    ) async
+    -> Data? {
+        ImageDownsampler.snapshotThumbnail(
+            from: data, maxPixel: maxPixel, maxBytes: maxBytes, keepsTransparency: keepsTransparency
+        )
+    }
+
+    public func animatedGIF(from data: Data, maxPixel: Int, maxFrames: Int) async -> Data? {
+        ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames)
+    }
+
+    public func svgThumbnailPNG(from data: Data, maxPixel: Int) async -> Data? {
+        await SVGThumbnail.png(from: data, maxPixel: maxPixel)
+    }
+
+    public func pixelDimensions(of data: Data) async -> (width: Int, height: Int)? {
+        ImageDownsampler.pixelDimensions(of: data)
+    }
+
+    public func opensAsPDF(_ data: Data, maxBytes: Int) async -> Bool {
+        ImageDownsampler.opensAsPDF(data, maxBytes: maxBytes)
+    }
+
+    public func boundedPNG(from data: Data, maxPixel: Int) async -> Data? {
+        ImageDownsampler.boundedPNG(from: data, maxPixel: maxPixel)
+    }
+
+    public func pictureSignals(from data: Data) async -> PictureSignals? {
+        PictureSignalReader.read(imageData: data)
+    }
+
+    public func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) async -> [Data]? {
+        ImageDownsampler.screeningFrames(from: data, maxPixel: maxPixel, maxFrames: maxFrames)
+    }
+}
+
+public enum MediaDecoding {
+    private static let backend = Mutex<any MediaDecodeBackend>(InProcessMediaDecodeBackend())
+
+    public static var current: any MediaDecodeBackend {
+        backend.withLock { $0 }
+    }
+
+    public static func install(_ replacement: any MediaDecodeBackend) {
+        backend.withLock { $0 = replacement }
+    }
+}

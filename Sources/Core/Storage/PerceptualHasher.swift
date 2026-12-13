@@ -97,9 +97,18 @@ public enum PerceptualHasher {
     /// SHA-256 of the decoded RGBA pixels (sRGB), so the same picture in another lossless encoding matches.
     /// nil when the data is not a decodable image or is too large to decode cheaply.
     public static func pixelDigest(imageData: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              image.width * image.height <= maxDigestPixels else { return nil }
+        let uncached = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(imageData as CFData, uncached),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, uncached) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else { return nil }
+        let (pixelCount, overflow) = width.multipliedReportingOverflow(by: height)
+        guard !overflow, pixelCount <= maxDigestPixels,
+              let image = CGImageSourceCreateImageAtIndex(source, 0, uncached),
+              image.width > 0, image.height > 0 else { return nil }
+        let (decodedPixels, decodedOverflow) = image.width.multipliedReportingOverflow(by: image.height)
+        guard !decodedOverflow, decodedPixels <= maxDigestPixels else { return nil }
         return sRGBDigest(of: image)
     }
 

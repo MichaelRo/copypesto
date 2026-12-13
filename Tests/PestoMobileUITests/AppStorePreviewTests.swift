@@ -64,6 +64,49 @@ final class AppStorePreviewTests: MobileUITestCase {
         finishFootage()
     }
 
+    func test_whenOrganizingATrip_thenCopyFlightAndGateTogether() throws {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        try requirePreview(on: pad ? .pad : .phone)
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
+        let app = launchPreview()
+        let flight = "Flight PS 142 to Genoa at 2:05 PM"
+        element(MobileAccessibilityID.newNoteButton, in: app).tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: timeout), app.debugDescription)
+        editor.tap()
+        editor.typeText(flight)
+        app.buttons["Save"].firstMatch.tap()
+        let booking = card(containing: flight, in: app)
+        XCTAssertTrue(booking.waitForExistence(timeout: timeout), app.debugDescription)
+        let trip = pad ? element(MobileAccessibilityID.sidebar, in: app).staticTexts["Trip"].firstMatch
+            : element(MobileAccessibilityID.chipRow, in: app).buttons["Trip"].firstMatch
+        XCTAssertTrue(trip.exists)
+        startFootage()
+        withoutIdleAnimationWait(in: app) {
+            booking.press(forDuration: 1)
+            movieTap(app.buttons["Add to Collection"].firstMatch, in: app)
+            movieTap(app.buttons["Trip"].firstMatch, in: app)
+        }
+        movieTap(trip, in: app)
+        XCTAssertTrue(booking.exists)
+        XCTAssertFalse(card(containing: "#2F7A49", in: app).exists)
+        movieTap(element(MobileAccessibilityID.selectClipsButton, in: app), in: app)
+        movieTap(booking, in: app)
+        movieTap(card(containing: "Gate B7", in: app), in: app)
+        XCTAssertTrue(app.staticTexts["2 clips selected"].exists, app.debugDescription)
+        movieTap(element(MobileAccessibilityID.copyAllButton, in: app), in: app)
+        XCTAssertTrue(app.staticTexts["Copied"].firstMatch.waitForExistence(timeout: 2), app.debugDescription)
+        finishFootage()
+    }
+
+    private func movieTap(_ target: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(target.exists || target.waitForExistence(timeout: 3), app.debugDescription)
+        Thread.sleep(forTimeInterval: 0.8)
+        let frame = target.frame
+        markFootage("TAP \(Int(frame.midX)) \(Int(frame.midY))")
+        target.tap()
+    }
+
     private func requirePreview(on idiom: UIUserInterfaceIdiom) throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PESTO_STORE_PREVIEW"] == "1", "run the preview script")
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == idiom, "requires the matching preview device")

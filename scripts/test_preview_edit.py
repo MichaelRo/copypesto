@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: MIT
 import unittest
 
-from preview_edit import has_motion_samples, timing, web_dimensions, web_timing
+from preview_edit import has_motion_samples, timing, trip_timing, web_dimensions, web_timing
 
 
 class PreviewEditTests(unittest.TestCase):
+    def test_when_small_selection_changes_fall_below_threshold_then_keep_them(self):
+        self.assertEqual(trip_timing([4, 5, 10, 14]), (3, 15.25, []))
+
+    def test_when_context_menu_waits_for_idle_then_only_shorten_the_gap(self):
+        self.assertEqual(trip_timing([4, 5, 66, 67, 188, 189, 190, 192, 194, 196]), (3, 16, [(6, 65.5), (68, 187.5)]))
+
     def test_when_a_source_is_only_30_fps_then_refuse_to_double_its_frames(self):
         self.assertFalse(has_motion_samples([frame / 30 for frame in range(60)]))
         self.assertTrue(has_motion_samples([0] + [4 + frame / 60 for frame in range(30)]))

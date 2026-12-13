@@ -116,6 +116,18 @@ final class MobileAppState: ClipboardShortcutHandling {
 
     @ObservationIgnored var saveChanges: @MainActor (ModelContext) throws -> Void = { try $0.saveOrRollback() }
 
+    @ObservationIgnored var pendingTextArrivals: [UUID: String] = [:]
+    @ObservationIgnored var pendingArrivalTask: Task<Void, Never>?
+    @ObservationIgnored var pendingArrivalEpoch = 0
+    @ObservationIgnored var drawAgainWaitTimeout: Duration = .seconds(5)
+    @ObservationIgnored var drawAgainPollInterval: Duration = .milliseconds(20)
+    @ObservationIgnored var drawAgainRefreshStride = 10
+    @ObservationIgnored var drawAgainFollowUpInterval: Duration = .milliseconds(100)
+    @ObservationIgnored var drawAgainFollowUpTimeout: Duration = .seconds(60)
+    #if DEBUG
+    @ObservationIgnored var drawnKeyReader: (@MainActor (UUID, ClipboardItem?) -> String?)?
+    #endif
+
     /// How many times the foreground sequence ran (`MobileAppState+Activation.swift`).
     @ObservationIgnored var activationCount = 0
     @ObservationIgnored var isActivated = false
@@ -152,6 +164,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     }
 
     isolated deinit {
+        pendingArrivalTask?.cancel()
         if let quickInsertObserver { NotificationCenter.default.removeObserver(quickInsertObserver) }
         if let widgetObserver { NotificationCenter.default.removeObserver(widgetObserver) }
         heldSecurityScopedURL?.stopAccessingSecurityScopedResource()

@@ -2,7 +2,7 @@
 import XCTest
 
 final class ChapterFramesTests: PestoUITestCase {
-    private func start(importing: Bool = false, ai: Bool = false) throws {
+    private func start(importing: Bool = false, ai: Bool = false, backup: Bool = false) throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PESTO_CHAPTER_FRAMES"] == "1")
         launch(
             seed: "lunchRush",
@@ -10,7 +10,7 @@ final class ChapterFramesTests: PestoUITestCase {
                 "hasOnboarded": "true", "cardSize": "large", "accentColorHex": "brand",
                 "linkPreviewsEnabled": "false", "appearanceMode": movieAppearance
             ],
-            backdrop: "plain", importFixture: importing ? "maccy" : nil, aiFixture: ai
+            backdrop: "plain", importFixture: importing ? "paste" : nil, aiFixture: ai, backupFixture: backup
         )
         XCTAssertTrue(element("marketing-backdrop").waitUntilExists(timeout: 10))
     }
@@ -40,22 +40,33 @@ final class ChapterFramesTests: PestoUITestCase {
         frame("invoice")
     }
 
-    func test_whenDataOpens_thenBothSetupSheetsAreAvailable() throws {
-        try start()
+    func test_whenBackupAndSyncAreActive_thenBothShowStatus() throws {
+        let folder = workDirectory.appendingPathComponent("Daily Backups", isDirectory: true)
+        try start(backup: true)
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        XCTAssertTrue(files.contains { $0.pathExtension == "pestobackup" })
         send(.openSettingsAtData)
-        XCTAssertTrue(element(AccessibilityID.backupSwitch).waitUntilExists(timeout: 10))
+        let save = element(AccessibilityID.autoBackupNowButton)
+        XCTAssertTrue(save.waitUntilExists(timeout: 10))
         frame("data")
-        element(AccessibilityID.backupSwitch).click()
-        XCTAssertTrue(element(AccessibilityID.backupSaveButton).waitUntilExists(timeout: 5))
+        save.click()
+        Thread.sleep(forTimeInterval: 2)
         frame("backup")
-        app.typeKey(.escape, modifierFlags: [])
-        Thread.sleep(forTimeInterval: 0.5)
         element(AccessibilityID.syncSwitch).click()
-        XCTAssertTrue(element(AccessibilityID.syncTurnOnButton).waitUntilExists(timeout: 5))
+        let enable = element(AccessibilityID.syncTurnOnButton)
+        XCTAssertTrue(enable.waitUntilExists(timeout: 5))
+        enable.click()
+        guard app.staticTexts["Your Recovery Key"].waitUntilExists(timeout: 10) else {
+            return XCTFail("Missing sync confirmation")
+        }
+        app.buttons["Done"].click()
+        guard element(AccessibilityID.syncStatus).waitUntilExists(timeout: 10),
+              !app.staticTexts["Your Recovery Key"].exists else { return XCTFail("Sync did not finish setup") }
+        Thread.sleep(forTimeInterval: 1)
         frame("sync")
     }
 
-    func test_whenImportIsAccepted_thenMaccyShowsAPreview() throws {
+    func test_whenImportIsAccepted_thenPasteShowsAPreview() throws {
         try start(importing: true)
         showOverlay()
         let button = element(AccessibilityID.importOfferImportButton)
@@ -103,13 +114,18 @@ final class ChapterFramesTests: PestoUITestCase {
 
     func test_whenSummarizeIsChosen_thenTheResultOffersPaste() throws {
         try start(ai: true)
-        copyToClipboard("Team lunch at 12:30 Thu. We booked a table under Alex and will meet outside the cafe.")
+        copyToClipboard(
+            "Launch moved to May 14. " +
+                "The final accessibility review turned up two keyboard issues. " +
+                "Engineering will ship a fix on Monday. " +
+                "Please hold the newsletter and update the release calendar before the team meeting."
+        )
         showOverlay()
-        let lunch = card(containing: "Team lunch at")
-        XCTAssertTrue(lunch.waitUntilExists(timeout: 5))
+        let update = card(containing: "Launch moved")
+        XCTAssertTrue(update.waitUntilExists(timeout: 5))
         parkPointer()
-        frame("lunch")
-        lunch.rightClick()
+        frame("update")
+        update.rightClick()
         let menu = app.menuItems["AI Actions"].firstMatch
         if menu.waitUntilExists(timeout: 2) { menu.hover() }
         let points = app.menus.containing(.menuItem, identifier: "Key Points").firstMatch.menuItems["Summarize"]

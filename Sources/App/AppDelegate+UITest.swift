@@ -62,6 +62,18 @@ extension AppDelegate {
                 } else {
                     try await seedForUITest(configuration.seed)
                 }
+                if ProcessInfo.processInfo.environment["PESTO_UITEST_BACKUP_FIXTURE"] == "1",
+                   let container = appState.historyContainer
+                {
+                    let folder = directory.appendingPathComponent("Daily Backups", isDirectory: true)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let service = AutoBackupService(
+                        container: container, keyStore: BackupKeyStore(secrets: InMemorySecretStore()),
+                        deviceID: { "ui-test-mac" }, macName: { "MacBook Air" }
+                    )
+                    AutoBackupHolder.service = service
+                    _ = try await service.enable(passphrase: nil, folder: folder, includeSensitive: false)
+                }
                 if measuresSyncIdle, let sync = appState.syncController {
                     await sync.turnOn()
                     if case .upToDate = sync.status, sync.isWatchingFolder {

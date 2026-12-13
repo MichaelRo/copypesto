@@ -26,10 +26,50 @@ test("whenHtmlIsBuilt_thenDimensionsAndEscapedCopyAreIncluded", () => {
   assert.ok(html.includes("height: 2868px;"));
   assert.ok(html.includes("Clips &amp; &lt;Tags&gt;"));
   assert.ok(html.includes("dynamic-island"));
+  assert.ok(html.includes("image-rendering: high-quality"));
 });
 
 test("whenDevToolsStderrIsParsed_thenLoopbackWsUrlIsExtracted", () => {
   const sample = "[1213/120000.123:INFO] DevTools listening on ws://127.0.0.1:54321/devtools/browser/abc-123\n";
   assert.equal(parseDevToolsWsUrl(sample), "ws://127.0.0.1:54321/devtools/browser/abc-123");
   assert.equal(parseDevToolsWsUrl("unrelated stderr"), null);
+});
+
+test("whenHeroAngledLayoutIsBuilt_thenPerspectiveBezelIsRendered", () => {
+  const html = buildHtml({
+    dataUri: "data:image/png;base64,AA==",
+    headline: "Every clip, ready to paste",
+    subtitle: "Encrypted on your device.",
+    isPad: false,
+    layout: "hero-angled",
+  });
+  assert.ok(html.includes("bezel-hero"));
+  assert.ok(html.includes("perspective("));
+});
+
+test("whenSyncPairLayoutHasMacScreenshot_thenMultiDeviceShowcaseIsRendered", () => {
+  const html = buildHtml({
+    dataUri: "data:image/png;base64,IPHONE==",
+    macDataUri: "data:image/png;base64,MAC==",
+    headline: "Encrypted sync. No server.",
+    subtitle: "Mac, iPhone and iPad.",
+    isPad: false,
+    layout: "sync-pair",
+  });
+  assert.ok(html.includes("sync-pair"));
+  assert.ok(html.includes("mac-frame"));
+  assert.ok(html.includes("data:image/png;base64,MAC=="));
+  assert.ok(html.includes("data:image/png;base64,IPHONE=="));
+});
+
+test("whenSyncPairLayoutLacksMacScreenshot_thenFallsBackToSingleDevice", () => {
+  const html = buildHtml({
+    dataUri: "data:image/png;base64,IPHONE==",
+    headline: "Encrypted sync. No server.",
+    subtitle: "Mac, iPhone and iPad.",
+    isPad: false,
+    layout: "sync-pair",
+  });
+  assert.ok(!html.includes('class="mac-frame"'));
+  assert.ok(html.includes("data:image/png;base64,IPHONE=="));
 });

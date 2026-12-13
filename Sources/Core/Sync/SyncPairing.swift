@@ -192,6 +192,36 @@ public struct SyncGrant: Codable, Equatable, Sendable {
         request.pairingWords(approver: approver)
     }
 
+    /// Checks that this grant carries a valid signature from `deviceID` in `trust` (without needing to open the sealed
+    /// sync key).
+    public func verifySignature(
+        against trust: SyncTrust, deviceID: String, enforcePostQuantum: Bool = false
+    )
+    -> Bool {
+        guard let sig = Data(base64Encoded: signature) else { return false }
+        let pqSig: Data?
+        if let encodedPQ = pqSignature {
+            guard let decoded = Data(base64Encoded: encodedPQ) else { return false }
+            pqSig = decoded
+        } else {
+            pqSig = nil
+        }
+        do {
+            try trust.verify(
+                sig,
+                pqSignature: pqSig,
+                over: signingBytes(),
+                context: "grant",
+                signerID: approver.keyID,
+                deviceID: deviceID,
+                enforcePostQuantum: enforcePostQuantum
+            )
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// Opens a grant addressed to this Mac, once the person has confirmed the words: `expectedApprover` is the
     /// approver those words named. A grant signed by anyone else, for another Mac, vault or epoch, or changed, or
     /// downgraded when both sides support X-Wing, does not open.

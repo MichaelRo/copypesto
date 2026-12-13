@@ -94,6 +94,8 @@ public final class SyncController {
     public private(set) var peerDeviceNames: [String: String] = [:]
     /// Devices in This Sync (ADR 0122): this device first, then every device it verified in this epoch.
     public private(set) var devices: [SyncDeviceEntry] = []
+    /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0123).
+    public private(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
     /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0068).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -295,6 +297,10 @@ public final class SyncController {
             guard let self, peerDeviceNames != names else { return }
             peerDeviceNames = names
         }
+        created.onPostQuantumReadinessChange = { [weak self] readiness in
+            guard let self, postQuantumReadiness != readiness else { return }
+            postQuantumReadiness = readiness
+        }
         service?.stop()
         service = created
         created.start()
@@ -456,6 +462,7 @@ public final class SyncController {
         service = nil
         peerDeviceNames = [:]
         devices = []
+        postQuantumReadiness = .notApplicable
         SyncJournal.disable(for: env.container)
         env.highWater.save(SyncHighWater())
         pairingWords.removeAll()
@@ -503,6 +510,7 @@ public final class SyncController {
         service = nil
         peerDeviceNames = [:]
         devices = []
+        postQuantumReadiness = .notApplicable
     }
 
     public var deviceKind: SyncDeviceKind {
@@ -516,6 +524,7 @@ public final class SyncController {
         service = nil
         peerDeviceNames = [:]
         devices = []
+        postQuantumReadiness = .notApplicable
         SyncJournal.disable(for: env.container)
         env.defaults.set(false, for: Setting.syncEnabled)
         isEnabled = false

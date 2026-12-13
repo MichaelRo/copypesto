@@ -16,6 +16,7 @@ public struct ShelfSuggestionContext: Equatable, Sendable {
     public var otherBannerVisible: Bool
     public var fastSuggestions: Bool
     public var focusedClipID: UUID?
+    public var syncPostQuantumReadyEpoch: UInt32?
 
     public init(
         now: Date = .now,
@@ -31,7 +32,8 @@ public struct ShelfSuggestionContext: Equatable, Sendable {
         isSearching: Bool = false,
         otherBannerVisible: Bool = false,
         fastSuggestions: Bool = CommandLine.arguments.contains("-PESTO_FAST_SUGGESTIONS"),
-        focusedClipID: UUID? = nil
+        focusedClipID: UUID? = nil,
+        syncPostQuantumReadyEpoch: UInt32? = nil
     ) {
         self.now = now
         self.isEnabled = isEnabled
@@ -47,5 +49,6 @@ public struct ShelfSuggestionContext: Equatable, Sendable {
         self.otherBannerVisible = otherBannerVisible
         self.fastSuggestions = fastSuggestions
         self.focusedClipID = focusedClipID
+        self.syncPostQuantumReadyEpoch = syncPostQuantumReadyEpoch
     }
 }

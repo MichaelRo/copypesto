@@ -103,7 +103,7 @@ public struct SuggestionLedger: Equatable, Sendable {
     }
 
     public var clipIDs: Set<UUID> {
-        Set(entries.map(\.clipID))
+        Set(entries.lazy.filter { $0.kind.scope == .clip }.map(\.clipID))
     }
 
     public func shows(_ kind: ShelfSuggestionKind, _ clip: UUID) -> Int {
@@ -157,7 +157,7 @@ public struct SuggestionLedger: Equatable, Sendable {
     }
 
     public mutating func prune(existingClipIDs: Set<UUID>) {
-        entries.removeAll(where: { !existingClipIDs.contains($0.clipID) })
+        entries.removeAll(where: { $0.kind.scope == .clip && !existingClipIDs.contains($0.clipID) })
     }
 
     private mutating func trim() {

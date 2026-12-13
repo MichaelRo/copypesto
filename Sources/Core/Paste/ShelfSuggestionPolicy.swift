@@ -17,12 +17,10 @@ public enum ShelfSuggestionPolicy {
         public static let ignoredShowsBeforeMute = 3
     }
 
-    public static func isSuppressed(_ context: ShelfSuggestionContext) -> Bool {
+    public static func isBaseSuppressed(_ context: ShelfSuggestionContext) -> Bool {
         guard context.isEnabled,
               context.hasOnboarded,
               let armedAt = context.armedAt,
-              context.hotkeysLive,
-              context.hasAccessibility,
               !context.isHistoryLocked,
               !context.isContentCovered,
               !context.isStackActive,
@@ -45,6 +43,10 @@ public enum ShelfSuggestionPolicy {
         }
 
         return false
+    }
+
+    public static func isSuppressed(_ context: ShelfSuggestionContext) -> Bool {
+        isBaseSuppressed(context) || !context.hotkeysLive || !context.hasAccessibility
     }
 
     public static func freeSlot(assigned: Set<Int>, unavailable: Set<Int>) -> Int? {
@@ -71,7 +73,16 @@ public enum ShelfSuggestionPolicy {
         ledger: SuggestionLedger
     )
     -> ShelfSuggestion? {
-        if isSuppressed(context) { return nil }
+        if isBaseSuppressed(context) { return nil }
+
+        if let epoch = context.syncPostQuantumReadyEpoch {
+            let candidate = ShelfSuggestion.syncPostQuantumUpgrade(epoch: epoch)
+            if !ledger.isBlocked(.syncPostQuantumUpgrade, candidate.ledgerID, pastes: 0, now: context.now) {
+                return candidate
+            }
+        }
+
+        if !context.hotkeysLive || !context.hasAccessibility { return nil }
 
         let calendar = Calendar.current
         let eligible = facts.clips.filter { clip in

@@ -29,8 +29,9 @@ struct ShelfSuggestionCopyTests {
         let reminder = ShelfSuggestionCopy.reminderTitle(shelfPastes: 5, keyString: "⌃3")
         let snippet = ShelfSuggestionCopy.snippetTitle()
         let off = ShelfSuggestionCopy.offNoticeTitle
+        let pqSync = ShelfSuggestionCopy.syncPostQuantumUpgradeTitle
 
-        let allTexts = [offerUnpinned, offerPinned, dormant, reminder, snippet, off]
+        let allTexts = [offerUnpinned, offerPinned, dormant, reminder, snippet, off, pqSync]
         for sentence in allTexts {
             #expect(!sentence.localizedCaseInsensitiveContains("magic"))
             #expect(!sentence.localizedCaseInsensitiveContains("slot"))

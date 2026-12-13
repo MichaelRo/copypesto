@@ -41,6 +41,8 @@ public final class SyncFolderService {
     public var onPeerDevicesChange: (@MainActor ([String: String]) -> Void)?
     /// Devices in This Sync (ADR 0122), after each pass; empty when stopped or locked.
     public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
+    /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0123).
+    public var onPostQuantumReadinessChange: (@MainActor (SyncPostQuantumReadiness) -> Void)?
     /// The apps another device's clips came from (ADR 0068), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -138,6 +140,7 @@ public final class SyncFolderService {
         group = nil
         onPeerDevicesChange?([:])
         onDevicesChange?([])
+        onPostQuantumReadinessChange?(.notApplicable)
         set(.off)
     }
 
@@ -251,10 +254,12 @@ public final class SyncFolderService {
         switch try await Self.openGroupOffMain(layout: layout, keyStore: keyStore, preferring: joined) {
         case .empty:
             set(.waitingForFolder)
+            onPostQuantumReadinessChange?(.notApplicable)
             return nil
         case let .needsKey(vault):
             try water.check(vaultID: vault.vaultID, epoch: vault.epoch)
             set(.needsKey)
+            onPostQuantumReadinessChange?(.notApplicable)
             return nil
         case let .ready(found):
             try water.admit(vaultID: found.vault.vaultID, epoch: found.epoch)
@@ -319,6 +324,16 @@ public final class SyncFolderService {
             uniquingKeysWith: { _, latest in latest }
         )
         onPeerDevicesChange?(names)
+
+        let capturedLayout = layout
+        let capturedEpoch = current.epoch
+        Task.detached(priority: .utility) { [weak self] in
+            let readiness = SyncPostQuantumReadiness.evaluate(group: current, layout: capturedLayout)
+            await MainActor.run {
+                guard let self, !self.stopped, self.group?.epoch == capturedEpoch else { return }
+                self.onPostQuantumReadinessChange?(readiness)
+            }
+        }
     }
 
     /// A device announced before turn-on stamped its history (ADR 0056) never sent what it held from before. Once per

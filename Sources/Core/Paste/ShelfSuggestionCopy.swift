@@ -64,4 +64,10 @@ public enum ShelfSuggestionCopy {
     public static var offNoticeTitle: String {
         String(localized: "Suggestions are off. Turn them back on in Settings, under General.")
     }
+
+    public static var syncPostQuantumUpgradeTitle: String {
+        String(
+            localized: "Sync now supports post-quantum encryption. Reset Sync in Settings to rotate your sync key."
+        )
+    }
 }

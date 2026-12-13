@@ -11,6 +11,7 @@ struct SuggestionBanner: View {
         switch presentation.suggestion {
         case .shortcutOffer, .shortcutReminder, .shortcutRelease: return "keyboard"
         case .snippet: return "curlybraces"
+        case .syncPostQuantumUpgrade: return "lock.shield"
         case nil: return "info.circle"
         }
     }
@@ -36,6 +37,8 @@ struct SuggestionBanner: View {
             return ShelfSuggestionCopy.dormantTitle(keyString: "⌃\(slot)", weeks: weeks)
         case .snippet:
             return ShelfSuggestionCopy.snippetTitle()
+        case .syncPostQuantumUpgrade:
+            return ShelfSuggestionCopy.syncPostQuantumUpgradeTitle
         }
     }
 
@@ -51,6 +54,8 @@ struct SuggestionBanner: View {
             return "Remove Shortcut"
         case .snippet:
             return "Make Snippet\u{2026}"
+        case .syncPostQuantumUpgrade:
+            return "Open Sync Settings\u{2026}"
         }
     }
 
@@ -60,6 +65,8 @@ struct SuggestionBanner: View {
         switch suggestion {
         case .shortcutOffer, .snippet:
             return "No Thanks"
+        case .syncPostQuantumUpgrade:
+            return "Not Now"
         case .shortcutRelease:
             return "Keep Shortcut"
         case .shortcutReminder:

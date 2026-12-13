@@ -20,6 +20,11 @@ fi
 
 RUN_DIR="${1:-$(ls -td .build/verify/*/ 2>/dev/null | head -1)}"
 SUMMARY="${RUN_DIR%/}/tests-summary.json"
+META="${RUN_DIR%/}/run-meta.json"
+MOBILE_SCHEME="PestoMobile"
+if [[ -f "$META" ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("skip_ui") else 1)' "$META" 2>/dev/null; then
+  MOBILE_SCHEME="PestoMobileCITests"
+fi
 [[ -f "$SUMMARY" ]] || { echo "no tests-summary.json in '$RUN_DIR': run scripts/verify.sh first" >&2; exit 2; }
 
 ONLY=()
@@ -80,7 +85,7 @@ rerun_mobile() {
   echo "re-running ${#args[@]} failed mobile-$label test(s) from $RUN_DIR"
   local mresult="${RUN_DIR%/}/rerun-$STAMP-mobile-$label.xcresult"
   local mlog="${RUN_DIR%/}/rerun-$STAMP-mobile-$label.log"
-  xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Debug \
+  xcodebuild -project Pesto.xcodeproj -scheme "$MOBILE_SCHEME" -configuration Debug \
     -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=$dest" \
     "${args[@]}" -resultBundlePath "$mresult" test-without-building >"$mlog" 2>&1 || CODE=1
   xcrun xcresulttool get test-results summary --path "$mresult" --compact >"${mresult%.xcresult}-summary.json" 2>/dev/null

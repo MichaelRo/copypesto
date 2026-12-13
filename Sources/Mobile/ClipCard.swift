@@ -327,9 +327,12 @@ struct ClipCard: View {
     }
 
     func share() {
-        guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item), !concealment.isConcealed,
+        guard library.sharing == nil,
+              !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item), !concealment.isConcealed,
               let content = ClipContent.of(item) else { return }
-        library.sharing = ClipShare(content)
+        Task {
+            library.sharing = await ClipShare.prepare(content)
+        }
     }
 
     private struct AnimationKey: Equatable {

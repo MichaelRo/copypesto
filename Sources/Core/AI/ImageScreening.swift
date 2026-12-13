@@ -41,7 +41,7 @@ public struct OnDeviceImageScreener: ImageSensitivityScreening {
 
     public func verdict(imageData: Data) async -> ImageScreeningVerdict {
         guard #available(macOS 27, iOS 27, *), Self.isAvailable else { return .unavailable }
-        guard let small = ImageDownsampler.thumbnailPNG(from: imageData, maxPixel: Self.maxPixel) else {
+        guard let small = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: Self.maxPixel) else {
             return .unavailable
         }
         do {

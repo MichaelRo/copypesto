@@ -71,6 +71,13 @@ struct MediaHelperXPCTests {
         let pdfDims = try #require(await client.pixelDimensions(of: pdfPNG))
         #expect(pdfDims.width == 48 && pdfDims.height == 48)
 
+        let frames = try #require(await client.screeningFrames(from: png, maxPixel: 32, maxFrames: 5))
+        #expect(frames.count == 1)
+
+        let probe = try #require(await client.ingestProbe(from: png, readingSignals: true))
+        #expect(probe.pixelWidth == 64 && probe.pixelHeight == 64)
+        #expect(probe.perceptualHash != nil)
+
         #expect(await client.thumbnailPNG(from: Data("not-an-image".utf8), maxPixel: 32) == nil)
         #expect(await client.pixelDimensions(of: Data("not-an-image".utf8)) == nil)
     }

@@ -11,6 +11,7 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         var data = Data()
         var continuation: CheckedContinuation<Data?, Never>?
         var finished = false
+        var ssrfBlocked = false
     }
 
     private let limit: Int
@@ -54,6 +55,31 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         return LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "")
     }
 
+    /// Drops the response body if DNS rebinding caused `URLSession` to connect to a private/loopback/link-local
+    /// peer IP (or if a `.networkLoad` transaction fails to report a peer IP). Note: `didFinishCollecting` runs after
+    /// the socket exchange, so this blocks response exfiltration/parsing rather than the outbound connection itself.
+    public static func shouldBlock(
+        transactions: [(fetchType: URLSessionTaskMetrics.ResourceFetchType, remoteAddress: String?)]
+    )
+    -> Bool {
+        transactions.contains { transaction in
+            if transaction.fetchType == .networkLoad {
+                guard let address = transaction.remoteAddress, !address.isEmpty else { return true }
+                return LinkPreviewEligibility.isPrivateIPAddress(address)
+            }
+            guard let address = transaction.remoteAddress, !address.isEmpty else { return false }
+            return LinkPreviewEligibility.isPrivateIPAddress(address)
+        }
+    }
+
+    /// Rejects non-empty peer IPs that fall in private/loopback/link-local ranges.
+    public static func hasPrivateRemoteAddress(in addresses: [String?]) -> Bool {
+        addresses.contains { address in
+            guard let address, !address.isEmpty else { return false }
+            return LinkPreviewEligibility.isPrivateIPAddress(address)
+        }
+    }
+
     public func urlSession(
         _: URLSession,
         task _: URLSessionTask,
@@ -79,8 +105,25 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         dataTask.cancel()
     }
 
+    public func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        didFinishCollecting metrics: URLSessionTaskMetrics
+    ) {
+        let transactions = metrics.transactionMetrics.map { ($0.resourceFetchType, $0.remoteAddress) }
+        guard Self.shouldBlock(transactions: transactions) else { return }
+        state.withLock { state in
+            state.ssrfBlocked = true
+            state.data = Data()
+        }
+    }
+
     public func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        finish(error == nil ? state.withLock { $0.data } : nil)
+        let result: Data? = state.withLock { state in
+            guard error == nil, !state.ssrfBlocked else { return nil }
+            return state.data
+        }
+        finish(result)
     }
 
     private func finish(_ result: Data?) {

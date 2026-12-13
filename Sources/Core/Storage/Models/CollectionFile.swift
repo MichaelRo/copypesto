@@ -38,10 +38,6 @@ public enum CollectionFilePolicy {
         identifier == "com.adobe.pdf"
     }
 
-    static func opensAsPDF(_ data: Data) -> Bool {
-        ImageDownsampler.opensAsPDF(data, maxBytes: maxPayloadBytes)
-    }
-
     /// The longest base64 text that can decode to `maxPayloadBytes`, so an oversized one is refused before decoding.
     static var maxEncodedLength: Int {
         (maxPayloadBytes + 2) / 3 * 4

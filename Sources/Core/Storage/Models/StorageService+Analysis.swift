@@ -142,7 +142,7 @@ extension StorageService {
         let taskID = UUID()
         if input.clipType == .image, RuntimeConfiguration.current.mode != .uiTest, let imageData = input.image {
             Task.detached(priority: .userInitiated) {
-                ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
+                await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
             }
         }
         let task = Task.detached(priority: .utility) { [self] in
@@ -162,17 +162,32 @@ extension StorageService {
                 )
             }
             await acquireAnalysisSlot()
+            var completedAnalysis: IngestAnalysis?
             if !Task.isCancelled {
                 let judging = PerfSignposts.copy.begin("analysis")
                 let analysis = await Self.analyze(
                     input, recognizer: recognizer, screener: screener, precomputedNSFW: precomputedNSFW
                 )
+                completedAnalysis = analysis
                 if !Task.isCancelled {
                     await finishAnalysis(of: itemID, input: input, analysis: analysis)
                 }
                 judging.end()
             }
             await releaseAnalysisSlot()
+            if !Task.isCancelled,
+               RuntimeConfiguration.current.mode != .uiTest,
+               input.clipType == .image,
+               let completedAnalysis,
+               completedAnalysis.sensitivity == nil,
+               !completedAnalysis.isNSFW,
+               let imageData = input.image,
+               let contentHash = input.contentHash
+            {
+                _ = await BarcodeDetector.detect(
+                    id: itemID, contentHash: contentHash, imageData: { imageData }
+                )
+            }
             await endAnalysis(taskID, for: itemID)
         }
         trackBackgroundTask(taskID, for: itemID, in: &pendingAnalyses, task: task)

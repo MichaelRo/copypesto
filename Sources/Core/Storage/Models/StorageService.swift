@@ -196,22 +196,15 @@ public actor StorageService: ModelActor {
         var pixelHeight: Int?
         var readings = PictureFingerprint.Readings()
         if clipType == .image,
-           let source = CGImageSourceCreateWithData(
-               capture.payload as CFData,
-               [kCGImageSourceShouldCache: false] as CFDictionary
-           )
+           let probed = await PictureFingerprint.ingestImage(capture.payload, readingSignals: true)
         {
-            if let props = CGImageSourceCopyPropertiesAtIndex(
-                source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
-            ) as? [CFString: Any] {
-                pixelWidth = props[kCGImagePropertyPixelWidth] as? Int
-                pixelHeight = props[kCGImagePropertyPixelHeight] as? Int
-            }
-            readings = PictureFingerprint.withCoarseHash(imageData: capture.payload)
+            pixelWidth = probed.width
+            pixelHeight = probed.height
+            readings = probed.readings
         }
         let perceptualHash = readings.hash
         if let pHash = perceptualHash,
-           let similar = perceptualDuplicate(
+           let similar = await perceptualDuplicate(
                of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight
            )
@@ -479,7 +472,10 @@ public actor StorageService: ModelActor {
         if let undoable { undoHistory.record(UndoEntry(.clipsDeleted(undoable))) }
         let deletedIDs = doomed.map(\.id)
         cancelBackgroundTasks(for: deletedIDs)
-        deletedIDs.forEach { ThumbnailService.invalidate(id: $0) }
+        for deletedID in deletedIDs {
+            ThumbnailService.invalidate(id: deletedID)
+            BarcodeDetector.invalidate(id: deletedID)
+        }
         deletedIDs.forEach { similarity.remove($0) }
         linkPreviews.delete(ids: deletedIDs)
         recognizedTexts.delete(ids: deletedIDs)

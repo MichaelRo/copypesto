@@ -36,7 +36,10 @@ fi
 APP="$OUT/Pesto.app"
 ditto "$DERIVED/Build/Products/Profile/Pesto.app" "$APP"
 rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
-codesign --force --deep --sign - "$APP" >/dev/null 2>&1
+codesign --force --sign - --entitlements Sources/MediaHelper/PestoMediaHelper.entitlements "$APP/Contents/XPCServices/PestoMediaHelper.xpc" >/dev/null 2>&1
+codesign --force --sign - --entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements "$APP/Contents/XPCServices/PestoImageDecoder.xpc" >/dev/null 2>&1
+codesign --force --sign - --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex" >/dev/null 2>&1
+codesign --force --sign - --entitlements Sources/Resources/Pesto.entitlements "$APP" >/dev/null 2>&1
 
 command_file() {
   printf '%s' "$1" >"$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"

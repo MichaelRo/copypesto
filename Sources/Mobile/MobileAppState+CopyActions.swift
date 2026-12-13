@@ -125,7 +125,7 @@ extension MobileAppState {
             MobileClipboard.write(.picture(data, typeIdentifier: UTType.jpeg.identifier), protected: false)
         } else if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) {
             MobileClipboard.write(.picture(data, typeIdentifier: UTType.png.identifier), protected: false)
-        } else if let png = UIImage(data: data)?.pngData() {
+        } else if let png = ImageDownsampler.thumbnailPNG(from: data, maxPixel: 600) {
             MobileClipboard.write(.picture(png, typeIdentifier: UTType.png.identifier), protected: false)
         } else {
             return false

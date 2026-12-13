@@ -4,7 +4,9 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-struct ClipShare: Identifiable {
+struct ClipShare: Identifiable, @unchecked Sendable {
+    static let maxSharePixels = InboxPolicy.maxConvertedPixel * InboxPolicy.maxConvertedPixel
+
     let id = UUID()
     let items: [Any]
 
@@ -25,15 +27,37 @@ struct ClipShare: Identifiable {
         items = [file]
     }
 
+    static func prepare(_ content: ClipContent) async -> ClipShare {
+        switch content {
+        case .text, .link:
+            ClipShare(content)
+        case .picture:
+            await Task.detached(priority: .userInitiated) {
+                ClipShare(content)
+            }.value
+        }
+    }
+
     /// A GIF goes out as a file of its own, because a `UIImage` made from it is its first frame; any other picture
-    /// goes as the image.
+    /// goes as a pixel-bounded image.
     static func pictureItems(_ data: Data, typeIdentifier: String) -> [Any] {
         if typeIdentifier == UTType.gif.identifier || data.isGIF,
            let file = try? ShareFile.write(data, fileExtension: "gif")
         {
             return [file]
         }
-        return [UIImage(data: data) ?? data]
+        if let dims = ImageDownsampler.pixelDimensions(of: data) {
+            let (pixels, overflow) = dims.width.multipliedReportingOverflow(by: dims.height)
+            if !overflow, pixels <= Self.maxSharePixels, let image = UIImage(data: data) {
+                return [image]
+            }
+        }
+        if let png = ImageDownsampler.thumbnailPNG(from: data, maxPixel: InboxPolicy.maxConvertedPixel),
+           let image = UIImage(data: png)
+        {
+            return [image]
+        }
+        return [data]
     }
 }
 

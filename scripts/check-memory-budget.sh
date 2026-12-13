@@ -45,7 +45,10 @@ if [[ "$BUILD_ONLY" == "1" || "${PESTO_SKIP_PROFILE_BUILD:-0}" != "1" ]]; then
     -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build >"$OUT/build.log" 2>&1 \
     || { tail -20 "$OUT/build.log" >&2; echo "check-memory-budget: the Profile build failed" >&2; exit 1; }
   rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
-  codesign --force --deep --sign - "$APP" >/dev/null 2>&1
+  codesign --force --sign - --entitlements Sources/MediaHelper/PestoMediaHelper.entitlements "$APP/Contents/XPCServices/PestoMediaHelper.xpc" >/dev/null 2>&1
+  codesign --force --sign - --entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements "$APP/Contents/XPCServices/PestoImageDecoder.xpc" >/dev/null 2>&1
+  codesign --force --sign - --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex" >/dev/null 2>&1
+  codesign --force --sign - --entitlements Sources/Resources/Pesto.entitlements "$APP" >/dev/null 2>&1
 fi
 [ "$BUILD_ONLY" != 1 ] || exit 0
 

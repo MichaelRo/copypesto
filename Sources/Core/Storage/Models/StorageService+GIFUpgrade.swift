@@ -33,12 +33,15 @@ extension StorageService {
     /// is
     /// too large, or arrives for a clip that has gone, changes nothing.
     func upgrade(_ itemID: UUID, toGIF fetched: Data, flagging flagged: Bool = false) async {
-        guard fetched.count <= Self.largestUpgradedGIFBytes,
-              let data = fetched.isGIF ? fetched : ImageDownsampler.animatedGIF(
-                  from: fetched,
-                  maxPixel: 600,
-                  maxFrames: 60
-              ) else { return }
+        guard fetched.count <= Self.largestUpgradedGIFBytes else { return }
+        let data: Data
+        if fetched.isGIF {
+            data = fetched
+        } else if let converted = await MediaDecoding.current.animatedGIF(from: fetched, maxPixel: 600, maxFrames: 60) {
+            data = converted
+        } else {
+            return
+        }
         if skipSensitiveMedia() {
             guard !flagged else { return }
             do {
@@ -52,19 +55,22 @@ extension StorageService {
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return }
         do {
-            guard try replaceStillWithGIF(item, data: data) else { return }
+            guard try await replaceStillWithGIF(item, data: data) else { return }
             if flagged { item.isNSFW = true }
             SyncJournal.stampPayloadChange(item, in: modelContext)
             ThumbnailService.invalidate(id: itemID)
+            BarcodeDetector.invalidate(id: itemID)
             try saveOrRollback()
         } catch {
             Self.analysisLogger.error("GIF not stored: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    func replaceStillWithGIF(_ item: ClipboardItem, data: Data) throws -> Bool {
+    func replaceStillWithGIF(_ item: ClipboardItem, data: Data) async throws -> Bool {
         guard item.type == .image, let blob = item.blob, blob.mimeType != "com.compuserve.gif",
               data.isGIF, data.count <= Self.largestUpgradedGIFBytes else { return false }
+        let signals = await MediaDecoding.current.pictureSignals(from: data)
+        let dimensions = await MediaDecoding.current.pixelDimensions(of: data)
         let envelope = try encryption.encrypt(
             data, associatedData: BlobEncryption.associatedData(itemID: item.id, field: .blob)
         )
@@ -75,9 +81,9 @@ extension StorageService {
         item.byteSize = data.count
         item.updateMetadata {
             $0.pictureFingerprint = nil
-            $0.pictureSignals = PictureSignalReader.read(imageData: data)
+            $0.pictureSignals = signals
         }
-        if let dimensions = ImageDownsampler.pixelDimensions(of: data) {
+        if let dimensions {
             item.pixelWidth = dimensions.width
             item.pixelHeight = dimensions.height
         }

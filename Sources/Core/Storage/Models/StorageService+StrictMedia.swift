@@ -42,21 +42,21 @@ extension StorageService {
         if NSFWURLDetector.isExplicit(urlString: address.absoluteString) { throw MediaAdmissionError.sensitive }
         if !capture.payload.isEmpty { try await verifyPicture(capture.payload, source: address) }
         guard let remoteGIFFetcher, let received = await remoteGIFFetcher(address),
-              received.count <= Self.largestUpgradedGIFBytes,
-              let source = CGImageSourceCreateWithData(received as CFData, nil),
-              let receivedType = CGImageSourceGetType(source) as String? else { throw MediaAdmissionError.unavailable }
+              received.count <= Self.largestUpgradedGIFBytes else { throw MediaAdmissionError.unavailable }
         try await verifyPicture(received, source: address)
         let payload: Data
         let type: String
-        if CGImageSourceGetCount(source) > 1, !received.isGIF {
-            guard let gif = ImageDownsampler.animatedGIF(from: received, maxPixel: 600, maxFrames: 60) else {
-                throw MediaAdmissionError.unavailable
-            }
+        if !received.isGIF,
+           let gif = await MediaDecoding.current.animatedGIF(from: received, maxPixel: 600, maxFrames: 60)
+        {
             payload = gif
+            type = UTType.gif.identifier
+        } else if received.isGIF {
+            payload = received
             type = UTType.gif.identifier
         } else {
             payload = received
-            type = receivedType
+            type = Self.imageTypeIdentifier(for: received)
         }
         return PasteboardCapture(
             typeIdentifier: type, payload: payload, frontmostBundleID: capture.frontmostBundleID,
@@ -69,24 +69,13 @@ extension StorageService {
         if let source, NSFWURLDetector.isExplicit(urlString: source.absoluteString) {
             throw MediaAdmissionError.sensitive
         }
-        guard let image = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetStatus(image) == .statusComplete else
-        {
+        guard let frames = await MediaDecoding.current.screeningFrames(
+            from: data, maxPixel: OnDeviceImageScreener.maxPixel, maxFrames: 60
+        ), !frames.isEmpty else {
             throw MediaAdmissionError.unavailable
         }
-        let count = CGImageSourceGetCount(image)
-        guard (1...60).contains(count) else { throw MediaAdmissionError.unavailable }
-        for index in 0..<count {
+        for frame in frames {
             try Task.checkCancellation()
-            let frame: Data
-            if count == 1 {
-                frame = data
-            } else {
-                guard let thumbnail = Self.screeningFrame(in: image, at: index) else {
-                    throw MediaAdmissionError.unavailable
-                }
-                frame = thumbnail
-            }
             switch await imageScreener.verdict(imageData: frame) {
             case .permitted: break
             case .sensitive: throw MediaAdmissionError.sensitive
@@ -101,17 +90,15 @@ extension StorageService {
         try Task.checkCancellation()
     }
 
-    private static func screeningFrame(in image: CGImageSource, at index: Int) -> Data? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: OnDeviceImageScreener.maxPixel
-        ]
-        guard let frame = CGImageSourceCreateThumbnailAtIndex(image, index, options as CFDictionary) else { return nil }
-        let data = NSMutableData()
-        guard let output = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
-            return nil
+    private static func imageTypeIdentifier(for data: Data) -> String {
+        if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return UTType.png.identifier }
+        if data.starts(with: [0xFF, 0xD8, 0xFF]) { return UTType.jpeg.identifier }
+        if data.count >= 12,
+           data.starts(with: [0x52, 0x49, 0x46, 0x46]),
+           data[data.index(data.startIndex, offsetBy: 8)...].starts(with: [0x57, 0x45, 0x42, 0x50])
+        {
+            return UTType.webP.identifier
         }
-        CGImageDestinationAddImage(output, frame, nil)
-        return CGImageDestinationFinalize(output) ? data as Data : nil
+        return UTType.png.identifier
     }
 }

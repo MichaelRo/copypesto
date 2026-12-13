@@ -91,7 +91,7 @@ extension StorageService {
         fingerprint: PictureFingerprint? = nil,
         pixelWidth: Int? = nil,
         pixelHeight: Int? = nil
-    )
+    ) async
     -> ClipboardItem? {
         let imageTypeRaw = ClipboardType.image.rawValue
         var descriptor = FetchDescriptor<ClipboardItem>(
@@ -114,30 +114,40 @@ extension StorageService {
             return !fingerprint.rulesOut(stored)
         }
         guard !comparable.isEmpty else { return nil }
-        let digest = pixelDigest(payload)
-        return comparable.first { item in
-            guard let existingData = item.blob?.decryptedData() else { return false }
-            if let digest, pixelDigest(existingData) == digest {
-                return true
+        let isXPC = !(MediaDecoding.current is InProcessMediaDecodeBackend)
+        let safePayload = isXPC ? await MediaDecoding.current.boundedPNG(from: payload, maxPixel: 0) : payload
+        let digest = safePayload.flatMap { pixelDigest($0) }
+        for item in comparable {
+            guard let existingData = item.blob?.decryptedData() else { continue }
+            let safeExisting = isXPC
+                ? await MediaDecoding.current.boundedPNG(from: existingData, maxPixel: 0)
+                : existingData
+            if let digest, let safeExisting, pixelDigest(safeExisting) == digest {
+                return item
             }
             guard let width = item.pixelWidth, let height = item.pixelHeight,
                   width == pixelWidth, height == pixelHeight,
-                  Self.hasLossyEncoding(payload) || Self.hasLossyEncoding(existingData) else { return false }
-            return Self.isCrossFormatNearMatch(payload, existingData)
+                  Self.hasLossyEncoding(payload) || Self.hasLossyEncoding(existingData) else { continue }
+            if let safePayload, let safeExisting, Self.isCrossFormatNearMatch(safePayload, safeExisting) {
+                return item
+            }
         }
+        return nil
     }
 
     private static func hasLossyEncoding(_ data: Data) -> Bool {
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData,
-            [kCGImageSourceShouldCache: false] as CFDictionary
-        ),
-            let identifier = CGImageSourceGetType(source) as String?,
-            let utType = UTType(identifier) else
+        if data.starts(with: [0xFF, 0xD8, 0xFF]) { return true }
+        if data.count >= 12,
+           data.starts(with: [0x52, 0x49, 0x46, 0x46]),
+           data[8..<12].elementsEqual([0x57, 0x45, 0x42, 0x50])
         {
-            return false
+            return true
         }
-        return utType == .jpeg || utType == .heic || utType == .heif || utType == .webP
+        if data.count >= 12, data[4..<8].elementsEqual([0x66, 0x74, 0x79, 0x70]) {
+            let brand = String(bytes: data[8..<12], encoding: .ascii)
+            return brand == "heic" || brand == "heix" || brand == "mif1" || brand == "msf1" || brand == "hevc"
+        }
+        return false
     }
 
     private static func isCrossFormatNearMatch(_ lhs: Data, _ rhs: Data) -> Bool {

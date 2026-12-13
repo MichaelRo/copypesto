@@ -178,7 +178,7 @@ extension HistoryExporter {
         for index in records.indices {
             var record = records[index]
             records[index].payload = nil
-            guard let (data, type) = Self.screened(record, exclusionRules: exclusionRules, result: &result) else {
+            guard let (data, type) = await Self.screened(record, exclusionRules: exclusionRules, result: &result) else {
                 continue
             }
             record.payload = nil
@@ -244,7 +244,7 @@ extension HistoryExporter {
     /// The record's data and type, or nil after counting why it is left out.
     private static func screened(
         _ record: HistoryRecord, exclusionRules: ExclusionRules, result: inout CollectionImportResult
-    )
+    ) async
     -> (Data, String)? {
         if record.payloadType == CollectionFilePolicy.fileURLType {
             result.skippedFiles += 1
@@ -254,7 +254,7 @@ extension HistoryExporter {
             result.skippedSensitive += 1
             return nil
         }
-        switch verdict(for: record) {
+        switch await verdict(for: record) {
         case let .accepted(data, type): return (data, type)
         case .tooLarge: result.skippedTooLarge += 1
         case .unreadable: result.skippedUnreadable += 1
@@ -274,7 +274,7 @@ extension HistoryExporter {
 
     /// Checks one record's data before anything is decoded or stored: a base64 string past the cap is refused by
     /// length alone.
-    private static func verdict(for record: HistoryRecord) -> PayloadVerdict {
+    private static func verdict(for record: HistoryRecord) async -> PayloadVerdict {
         guard let encoded = record.payload, let type = record.payloadType,
               CollectionFilePolicy.isAllowedPayloadType(type) else { return .unreadable }
         guard encoded.utf8.count <= CollectionFilePolicy.maxEncodedLength else { return .tooLarge }
@@ -284,21 +284,14 @@ extension HistoryExporter {
             guard let text = String(data: data, encoding: .utf8),
                   !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .unreadable }
         } else if CollectionFilePolicy.isPDF(type) {
-            guard CollectionFilePolicy.opensAsPDF(data) else { return .unreadable }
+            guard await MediaDecoding.current.opensAsPDF(data, maxBytes: CollectionFilePolicy.maxPayloadBytes) else {
+                return .unreadable
+            }
         } else if CollectionFilePolicy.isRaster(type) {
-            guard let pixels = pixelCount(of: data) else { return .unreadable }
-            guard pixels <= CollectionFilePolicy.maxPixels else { return .tooLarge }
+            guard let dims = await MediaDecoding.current.pixelDimensions(of: data) else { return .unreadable }
+            let (pixels, overflow) = dims.width.multipliedReportingOverflow(by: dims.height)
+            guard !overflow, pixels <= CollectionFilePolicy.maxPixels else { return .tooLarge }
         }
         return .accepted(data, type: type)
-    }
-
-    /// The picture's size from its header, without decoding it; nil when ImageIO cannot read it as a picture.
-    private static func pixelCount(of data: Data) -> Int? {
-        let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithData(data as CFData, options), CGImageSourceGetCount(source) > 0,
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
-        return width * height
     }
 }

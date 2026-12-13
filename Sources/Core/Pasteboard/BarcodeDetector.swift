@@ -37,18 +37,35 @@ public enum BarcodeDetector {
     ]
 
     public static func detect(in imageData: Data) async -> [BarcodePayload] {
-        await withCheckedContinuation { continuation in
+        guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment),
+              !Task.isCancelled,
+              let boundedPNG = await MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0),
+              !Task.isCancelled else
+        {
+            return []
+        }
+        return await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: detectSync(in: imageData))
+                continuation.resume(returning: detectSync(in: boundedPNG))
             }
         }
     }
 
-    public static func cachedOrDetect(id: UUID, contentHash: String, imageData: () -> Data?) -> [BarcodePayload] {
+    public static func cached(id: UUID, contentHash: String) -> [BarcodePayload]? {
+        cache.withLock { $0[CacheKey(id: id, contentHash: contentHash)] }
+    }
+
+    public static func detect(
+        id: UUID,
+        contentHash: String,
+        imageData: @Sendable () -> Data?
+    ) async
+    -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
         if let hit = cache.withLock({ $0[key] }) { return hit }
         guard let data = imageData() else { return [] }
-        let detected = detectSync(in: data)
+        let detected = await detect(in: data)
+        guard !Task.isCancelled else { return [] }
         cache.withLock { store in
             if store.count > 128 { store.removeAll() }
             store[key] = detected
@@ -87,6 +104,12 @@ public enum BarcodeDetector {
             results.append(payload)
         }
         return results
+    }
+
+    public static func invalidate(id: UUID) {
+        cache.withLock { store in
+            store = store.filter { $0.key.id != id }
+        }
     }
 
     public static func clearCache() {

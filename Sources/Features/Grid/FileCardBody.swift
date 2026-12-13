@@ -107,11 +107,17 @@ struct FileCardBody: View {
 
     /// Read off the main thread: a file on a stalled volume must not freeze the shelf.
     private static func loadAnimated(_ url: URL) async -> NSImage? {
-        await Task.detached(priority: .utility) {
+        let data = await Task.detached(priority: .utility) { () -> Data? in
             guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-                  size <= maxAnimatedBytes, let data = try? Data(contentsOf: url) else { return nil }
-            return NSImage(data: data)
+                  size <= maxAnimatedBytes, let raw = try? Data(contentsOf: url) else { return nil }
+            return raw
         }.value
+        guard let data,
+              let safeGIF = await MediaDecoding.current.animatedGIF(from: data, maxPixel: 600, maxFrames: 60) else
+        {
+            return nil
+        }
+        return NSImage(data: safeGIF)
     }
 
     private func loadThumbnail() async {

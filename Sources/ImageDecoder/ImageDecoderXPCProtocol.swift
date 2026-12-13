@@ -14,7 +14,8 @@ protocol ImageDecoderXPCProtocol {
     func opensAsPDF(data: Data, maxBytes: Int, reply: @escaping (Bool) -> Void)
     func boundedPNG(data: Data, maxPixel: Int, reply: @escaping (Data?) -> Void)
     func pictureSignals(data: Data, reply: @escaping (Bool, String?, Bool) -> Void)
-    func screeningFrames(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping ([Data]?) -> Void)
+    func screeningFrames(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping (Data?) -> Void)
+    func ingestProbe(data: Data, readingSignals: Bool, reply: @escaping (Data?) -> Void)
     #if DEBUG
     func sandboxSelfTest(probePath: String, reply: @escaping (Bool, Bool, Bool) -> Void)
     #endif

@@ -5,6 +5,31 @@ import ImageIO
 import Synchronization
 import UniformTypeIdentifiers
 
+public struct MediaIngestProbe: Codable, Sendable {
+    public let pixelWidth: Int?
+    public let pixelHeight: Int?
+    public let perceptualHash: String?
+    public let fingerprintReading: Data?
+    public let fingerprintPixels: Data?
+    public let signals: PictureSignals?
+
+    public init(
+        pixelWidth: Int?,
+        pixelHeight: Int?,
+        perceptualHash: String?,
+        fingerprintReading: Data?,
+        fingerprintPixels: Data?,
+        signals: PictureSignals?
+    ) {
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
+        self.perceptualHash = perceptualHash
+        self.fingerprintReading = fingerprintReading
+        self.fingerprintPixels = fingerprintPixels
+        self.signals = signals
+    }
+}
+
 public protocol MediaDecodeBackend: Sendable {
     func thumbnailPNG(from data: Data, maxPixel: Int) async -> Data?
     func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) async -> Data?
@@ -16,6 +41,7 @@ public protocol MediaDecodeBackend: Sendable {
     func boundedPNG(from data: Data, maxPixel: Int) async -> Data?
     func pictureSignals(from data: Data) async -> PictureSignals?
     func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) async -> [Data]?
+    func ingestProbe(from data: Data, readingSignals: Bool) async -> MediaIngestProbe?
 }
 
 public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
@@ -64,6 +90,10 @@ public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
 
     public func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) async -> [Data]? {
         ImageDownsampler.screeningFrames(from: data, maxPixel: maxPixel, maxFrames: maxFrames)
+    }
+
+    public func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
+        nil
     }
 }
 

@@ -5,6 +5,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 @testable import PestoCore
+@testable import PestoCoreNetworking
 
 @Suite("Untrusted image and PDF decoding bounds")
 struct UntrustedDecodeHardeningTests {
@@ -46,11 +47,11 @@ struct UntrustedDecodeHardeningTests {
         #expect(ImageDownsampler.thumbnailPNG(from: oversizedPDF, maxPixel: 256) == nil)
     }
 
-    @Test("CollectionFilePolicy.opensAsPDF rejects payloads larger than maxPayloadBytes")
+    @Test("ImageDownsampler.opensAsPDF rejects payloads larger than maxPayloadBytes")
     func whenPDFExceedsCollectionMaxPayload_thenOpensAsPDFIsFalse() {
         var oversizedPDF = Data("%PDF-1.4\n".utf8)
         oversizedPDF.append(Data(repeating: 0x20, count: CollectionFilePolicy.maxPayloadBytes))
-        #expect(!CollectionFilePolicy.opensAsPDF(oversizedPDF))
+        #expect(!ImageDownsampler.opensAsPDF(oversizedPDF, maxBytes: CollectionFilePolicy.maxPayloadBytes))
     }
 
     @Test("ImageDownsampler.thumbnailPNG handles valid minimal PDF within bounds")
@@ -74,5 +75,115 @@ struct UntrustedDecodeHardeningTests {
         let pdf = Data(lines.joined(separator: "\n").utf8)
         let png = ImageDownsampler.thumbnailPNG(from: pdf, maxPixel: 128)
         #expect(png != nil)
+    }
+
+    @Test("OCRService and BarcodeDetector route through MediaDecoding backend and fail closed when it returns nil")
+    func whenMediaDecodingReturnsNil_thenOCRAndBarcodeFailClosed() async throws {
+        struct FailingDecodeBackend: MediaDecodeBackend {
+            func thumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func thumbnailJPEG(from _: Data, maxPixel _: Int, maxBytes _: Int) async -> Data? {
+                nil
+            }
+
+            func snapshotThumbnail(
+                from _: Data, maxPixel _: Int, maxBytes _: Int, keepsTransparency _: Bool
+            ) async
+            -> Data? {
+                nil
+            }
+
+            func animatedGIF(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> Data? {
+                nil
+            }
+
+            func svgThumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func pixelDimensions(of _: Data) async -> (width: Int, height: Int)? {
+                nil
+            }
+
+            func opensAsPDF(_: Data, maxBytes _: Int) async -> Bool {
+                false
+            }
+
+            func boundedPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func pictureSignals(from _: Data) async -> PictureSignals? {
+                nil
+            }
+
+            func screeningFrames(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> [Data]? {
+                nil
+            }
+
+            func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
+                nil
+            }
+        }
+
+        let previous = MediaDecoding.current
+        MediaDecoding.install(FailingDecodeBackend())
+        defer { MediaDecoding.install(previous) }
+
+        let sample = try Self.solidPNG(width: 16, height: 16)
+        #expect(await OCRService().recognize(imageData: sample) == nil)
+        #expect(await BarcodeDetector.detect(in: sample).isEmpty)
+    }
+
+    @Test("LinkPreviewEligibility and BoundedDownload reject private peer IPv4/IPv6 addresses")
+    func whenPeerAddressIsPrivate_thenSSRFCheckBlocksIt() {
+        let blocked = [
+            "127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254",
+            "100.64.0.1", "192.0.0.1", "198.18.0.1", "224.0.0.1", "240.0.0.1",
+            "::1", "[fe80::1%en0]", "fec0::1", "fc00::1", "fd12:3456::1", "64:ff9b::127.0.0.1",
+            "64:ff9b:1::1", "2002:7f00:0001::", "2001:0000::1", "::ffff:127.0.0.1", "::ffff:0:127.0.0.1",
+            "ff02::1"
+        ]
+        for address in blocked {
+            #expect(LinkPreviewEligibility.isPrivateIPAddress(address), "Expected blocked: \(address)")
+            #expect(BoundedDownload.hasPrivateRemoteAddress(in: [address]))
+        }
+
+        let allowed = ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"]
+        for address in allowed {
+            #expect(!LinkPreviewEligibility.isPrivateIPAddress(address), "Expected allowed: \(address)")
+            #expect(!BoundedDownload.hasPrivateRemoteAddress(in: [address]))
+        }
+        #expect(!BoundedDownload.hasPrivateRemoteAddress(in: [nil, ""]))
+        #expect(BoundedDownload.hasPrivateRemoteAddress(in: ["93.184.216.34", "127.0.0.1"]))
+
+        #expect(BoundedDownload.shouldBlock(transactions: [(.networkLoad, nil)]))
+        #expect(BoundedDownload.shouldBlock(transactions: [(.networkLoad, "")]))
+        #expect(!BoundedDownload.shouldBlock(transactions: [(.networkLoad, "93.184.216.34")]))
+        #expect(BoundedDownload.shouldBlock(transactions: [
+            (.networkLoad, "93.184.216.34"),
+            (.networkLoad, "127.0.0.1")
+        ]))
+        #expect(!BoundedDownload.shouldBlock(transactions: [(.unknown, nil)]))
+    }
+
+    @Test("BarcodeDetector invalidate and clearCache evict cached entries")
+    func whenBarcodeCacheInvalidated_thenCachedEntriesRemoved() async {
+        let id1 = UUID()
+        let id2 = UUID()
+        let data = Data("not-an-image".utf8)
+        _ = await BarcodeDetector.detect(id: id1, contentHash: "h1", imageData: { data })
+        _ = await BarcodeDetector.detect(id: id2, contentHash: "h2", imageData: { data })
+        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") != nil)
+        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+
+        BarcodeDetector.invalidate(id: id1)
+        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
+        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+
+        BarcodeDetector.clearCache()
+        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
     }
 }

@@ -42,10 +42,9 @@ enum ItemProviderCapture {
             let capture = try await ClipCapture.picture(data(of: type, from: provider), typeIdentifier: type)
             return await capture?.with(sourceImageURL: animatedAddress(from: provider))
         case let .pictureToConvert(type):
-            let raw = try await data(of: type, from: provider)
-            guard let png = ImageDownsampler.thumbnailPNG(from: raw, maxPixel: InboxPolicy.maxConvertedPixel) else {
-                throw Unreadable()
-            }
+            try Task.checkCancellation()
+            let png = try await convertedPNG(of: type, from: provider)
+            try Task.checkCancellation()
             return await ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)?
                 .with(sourceImageURL: animatedAddress(from: provider))
         case .link:
@@ -87,6 +86,22 @@ enum ItemProviderCapture {
                     continuation.resume(returning: url)
                 } else {
                     continuation.resume(throwing: error ?? Unreadable())
+                }
+            }
+        }
+    }
+
+    private static func convertedPNG(of typeIdentifier: String, from provider: NSItemProvider) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
+                guard let url else {
+                    continuation.resume(throwing: error ?? Unreadable())
+                    return
+                }
+                if let png = ImageDownsampler.thumbnailPNG(contentsOf: url, maxPixel: InboxPolicy.maxConvertedPixel) {
+                    continuation.resume(returning: png)
+                } else {
+                    continuation.resume(throwing: Unreadable())
                 }
             }
         }

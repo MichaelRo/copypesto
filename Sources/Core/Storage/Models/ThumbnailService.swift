@@ -29,10 +29,10 @@ public actor ThumbnailService {
         return cache
     }()
 
-    public nonisolated static func prewarm(id: UUID, imageData: Data, maxPixel: Int) {
+    public nonisolated static func prewarm(id: UUID, imageData: Data, maxPixel: Int) async {
         let key = "\(id.uuidString):\(maxPixel)" as NSString
         guard stillPreviews.object(forKey: key) == nil, !imageData.isGIF,
-              let png = ImageDownsampler.thumbnailPNG(from: imageData, maxPixel: maxPixel) else { return }
+              let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel) else { return }
         stillPreviews.setObject(png as NSData, forKey: key, cost: png.count)
     }
 
@@ -70,7 +70,7 @@ public actor ThumbnailService {
             if let cached = Self.animatedPreviews.object(forKey: itemID as NSUUID) {
                 return Thumbnail(data: cached as Data, isAnimated: true)
             }
-            if let gif = ImageDownsampler.animatedGIF(
+            if let gif = await MediaDecoding.current.animatedGIF(
                 from: imageData,
                 maxPixel: maxPixel,
                 maxFrames: Self.maxAnimatedFrames
@@ -79,11 +79,13 @@ public actor ThumbnailService {
                 return Thumbnail(data: gif, isAnimated: true)
             }
         }
-        if let png = ImageDownsampler.thumbnailPNG(from: imageData, maxPixel: maxPixel) {
+        if let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel) {
             Self.stillPreviews.setObject(png as NSData, forKey: stillKey, cost: png.count)
             return Thumbnail(data: png, isAnimated: false)
         }
-        guard let svg = await SVGThumbnail.png(from: imageData, maxPixel: maxPixel) else { return nil }
+        guard let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel) else {
+            return nil
+        }
         return Thumbnail(data: svg, isAnimated: false)
     }
 }

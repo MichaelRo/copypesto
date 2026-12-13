@@ -39,6 +39,7 @@ extension AppState {
         PreviewTextCache.shared.clear()
         historyStore?.dropSearchText()
         ThumbnailCache.shared.clear()
+        BarcodeDetector.clearCache()
         AuthenticationGrace.shared.clear()
         QuickLookPreviewController.sweepStaleTempFiles()
     }

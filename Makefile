@@ -65,7 +65,7 @@ ifeq ($(PESTO_SKIP_GENERATE),1)
 	@true
 else
 	scripts/clear-stale-module-cache.sh
-	xcodegen generate --spec Pesto.yml
+	APPLE_TEAM_ID="$(APPLE_TEAM_ID)" xcodegen generate --spec Pesto.yml
 	mkdir -p Pesto.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 	cp Pesto.resolved Pesto.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 endif

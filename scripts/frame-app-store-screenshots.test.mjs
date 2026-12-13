@@ -26,6 +26,7 @@ test("whenHtmlIsBuilt_thenDimensionsAndEscapedCopyAreIncluded", () => {
   assert.ok(html.includes("height: 2868px;"));
   assert.ok(html.includes("Clips &amp; &lt;Tags&gt;"));
   assert.ok(html.includes("dynamic-island"));
+  assert.ok(html.includes("image-rendering: high-quality"));
 });
 
 test("whenDevToolsStderrIsParsed_thenLoopbackWsUrlIsExtracted", () => {

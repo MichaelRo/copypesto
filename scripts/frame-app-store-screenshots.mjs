@@ -240,6 +240,7 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
     width: auto;
     height: auto;
     object-fit: contain;
+    image-rendering: high-quality;
   }
   .dynamic-island {
     position: absolute;
@@ -311,6 +312,7 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
     display: block;
     width: 100%;
     height: auto;
+    image-rendering: high-quality;
   }
   .sync-badge {
     position: relative;
@@ -396,34 +398,61 @@ export function parseDevToolsWsUrl(stderrText) {
   return match ? match[1] : null;
 }
 
-function stripAlphaToOpaquePngBatch(pngPaths) {
+function stripAlphaToOpaquePngBatch(pngPaths, targetWidth, targetHeight) {
   if (pngPaths.length === 0) return;
   const swiftCode = `
 import Foundation
 import CoreGraphics
+import CoreImage
 import ImageIO
 import UniformTypeIdentifiers
 
-for arg in CommandLine.arguments.dropFirst() {
+guard CommandLine.arguments.count >= 4,
+      let targetW = Int(CommandLine.arguments[1]),
+      let targetH = Int(CommandLine.arguments[2]) else {
+    fputs("Usage: <width> <height> <paths...>\\n", stderr)
+    exit(2)
+}
+
+let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+let ciContext = CIContext(options: [.workingColorSpace: cs, .outputColorSpace: cs])
+let lanczos = CIFilter(name: "CILanczosScaleTransform")
+
+for arg in CommandLine.arguments.dropFirst(3) {
     let url = URL(fileURLWithPath: arg)
     guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
           let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
         fputs("Failed to load \\(url.path)\\n", stderr)
         exit(1)
     }
-    let width = img.width
-    let height = img.height
-    let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    let renderedImage: CGImage
+    if img.width != targetW || img.height != targetH, let filter = lanczos {
+        let ciInput = CIImage(cgImage: img)
+        let scale = Double(targetW) / Double(img.width)
+        filter.setValue(ciInput, forKey: kCIInputImageKey)
+        filter.setValue(scale, forKey: kCIInputScaleKey)
+        filter.setValue(1.0, forKey: kCIInputAspectRatioKey)
+        let targetRect = CGRect(x: 0, y: 0, width: targetW, height: targetH)
+        if let scaled = filter.outputImage?.cropped(to: targetRect),
+           let cgOut = ciContext.createCGImage(scaled, from: targetRect, format: .RGBA8, colorSpace: cs) {
+            renderedImage = cgOut
+        } else {
+            renderedImage = img
+        }
+    } else {
+        renderedImage = img
+    }
     guard let ctx = CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        data: nil, width: targetW, height: targetH, bitsPerComponent: 8, bytesPerRow: 0,
         space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
     ) else {
         fputs("Failed to create CGContext\\n", stderr)
         exit(1)
     }
+    ctx.interpolationQuality = .high
     ctx.setFillColor(CGColor(red: 250/255, green: 247/255, blue: 238/255, alpha: 1))
-    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-    ctx.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
+    ctx.fill(CGRect(x: 0, y: 0, width: targetW, height: targetH))
+    ctx.draw(renderedImage, in: CGRect(x: 0, y: 0, width: targetW, height: targetH))
     guard let opaque = ctx.makeImage(),
           let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
         fputs("Failed to write opaque PNG\\n", stderr)
@@ -433,7 +462,7 @@ for arg in CommandLine.arguments.dropFirst() {
     if !CGImageDestinationFinalize(dest) { exit(1) }
 }
 `;
-  execFileSync("swift", ["-e", swiftCode, ...pngPaths], { stdio: "inherit" });
+  execFileSync("swift", ["-e", swiftCode, String(targetWidth), String(targetHeight), ...pngPaths], { stdio: "inherit" });
 }
 
 class CdpClient {
@@ -564,7 +593,7 @@ async function renderBatch(cdp, specs, targetDir, { width, height, isPad }) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width,
       height,
-      deviceScaleFactor: 1,
+      deviceScaleFactor: 2,
       mobile: false
     });
     for (const spec of specs) {
@@ -599,7 +628,7 @@ async function renderBatch(cdp, specs, targetDir, { width, height, isPad }) {
       fs.writeFileSync(outPath, Buffer.from(shot.data, "base64"));
       outPaths.push(outPath);
     }
-    stripAlphaToOpaquePngBatch(outPaths);
+    stripAlphaToOpaquePngBatch(outPaths, width, height);
     for (const outPath of outPaths) {
       const sipsOut = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", outPath], {
         encoding: "utf8",

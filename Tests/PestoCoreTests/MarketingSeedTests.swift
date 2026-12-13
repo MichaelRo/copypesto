@@ -8,6 +8,19 @@ import Testing
 
 @Suite("Marketing seed")
 struct MarketingSeedTests {
+    @Test("Store previews show a full collection and several matches alongside the scanned pass")
+    func whenPreviewOpens_thenCollectionHasDistinctClips() throws {
+        let opening = try #require(MarketingSeed.Opening(rawValue: "storePreview"))
+        let entries = MarketingSeed.captures(opening: opening)
+        let trip = entries.filter { $0.collectionID == MarketingSeed.collections.first?.id }
+        #expect(trip.count == 18)
+        #expect(!trip.contains { $0.capture.payloadString == "https://copypesto.net/docs/" })
+        #expect(trip.count { $0.capture.payloadString?.contains("Gate") == true } == 4)
+        #expect(Set(entries.map(\.id)).count == entries.count)
+        #expect(Set(entries.map(\.capture.contentHash)).count == entries.count)
+        #expect(entries.last?.capture.payloadString == "Gate B7")
+    }
+
     @Test("both openings contain the same 20 distinct clips, with only the timestamps changed")
     func whenOpeningChanges_thenOnlyOrderChanges() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)

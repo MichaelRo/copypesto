@@ -29,7 +29,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         }
         sleep(1)
 
-        searchForGate(in: app, matchCount: 3)
+        searchForGate(in: app, matchCount: 6)
         XCTAssertTrue(added.exists, "the newly saved note is a search result")
         sleep(1)
         let pictures = element(MobileAccessibilityID.chipRow, in: app).buttons["Pictures"].firstMatch
@@ -53,7 +53,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         let packing = card(containing: "Packing list", in: app)
         XCTAssertTrue(packing.exists || packing.waitForExistence(timeout: timeout))
         pause(store: 1, web: 0.45)
-        searchForGate(in: app, matchCount: 2)
+        searchForGate(in: app, matchCount: isWebPreview ? 2 : 5)
         pause(store: 2, web: 0.55)
         let image = card(containing: "Image", in: app)
         if isWebPreview {
@@ -92,7 +92,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         XCTAssertFalse(card(containing: "#2F7A49", in: app).exists)
         movieTap(element(MobileAccessibilityID.selectClipsButton, in: app), in: app)
         movieTap(booking, in: app)
-        movieTap(card(containing: "Gate B7", in: app), in: app)
+        movieTap(pinnedGate(in: app), in: app)
         XCTAssertTrue(app.staticTexts["2 clips selected"].exists, app.debugDescription)
         movieTap(element(MobileAccessibilityID.copyAllButton, in: app), in: app)
         XCTAssertTrue(app.staticTexts["Copied"].firstMatch.waitForExistence(timeout: 2), app.debugDescription)
@@ -112,19 +112,22 @@ final class AppStorePreviewTests: MobileUITestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == idiom, "requires the matching preview device")
     }
 
+    private func pinnedGate(in app: XCUIApplication) -> XCUIElement {
+        cards(in: app).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label ENDSWITH %@", "Gate B7", "Pinned"
+        )).firstMatch
+    }
+
     private func launchPreview(copy: String? = nil) -> XCUIApplication {
         var environment = [
             "PESTO_UITEST_DEFAULT_appearanceMode": ProcessInfo.processInfo
                 .environment["PESTO_PREVIEW_APPEARANCE"] ?? "light",
-            "PESTO_UITEST_MARKETING_OPENING": "appStore",
+            "PESTO_UITEST_MARKETING_OPENING": isWebPreview ? "appStore" : "storePreview",
             "PESTO_UITEST_READ_PICTURES": "1"
         ]
         environment["PESTO_UITEST_CLIPBOARD"] = copy
         let app = launch(environment: environment, arguments: ["-UITestMotion"], seed: "marketing")
-        let pinned = cards(in: app).matching(NSPredicate(
-            format: "label CONTAINS %@ AND label ENDSWITH %@", "Gate B7", "Pinned"
-        )).firstMatch
-        XCTAssertTrue(pinned.waitForExistence(timeout: 60))
+        XCTAssertTrue(pinnedGate(in: app).waitForExistence(timeout: 120))
         app.terminate()
         app.launch()
         XCTAssertTrue(card(containing: "Image", in: app).waitForExistence(timeout: timeout))
@@ -164,7 +167,7 @@ final class AppStorePreviewTests: MobileUITestCase {
         XCTAssertTrue(field.exists || field.waitForExistence(timeout: timeout), app.debugDescription)
         field.tap()
         typeQuery("Gate", into: field, in: app)
-        let note = card(containing: "Gate B7", in: app)
+        let note = pinnedGate(in: app)
         let image = card(containing: "Image", in: app)
         XCTAssertTrue(note.exists || note.waitForExistence(timeout: timeout))
         XCTAssertTrue(image.exists || image.waitForExistence(timeout: timeout))

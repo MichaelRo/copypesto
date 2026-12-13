@@ -54,11 +54,9 @@ extension StorageService {
         } else if received.isGIF {
             payload = received
             type = UTType.gif.identifier
-        } else if let png = await MediaDecoding.current.boundedPNG(from: received, maxPixel: 0) {
-            payload = png
-            type = UTType.png.identifier
         } else {
-            throw MediaAdmissionError.unavailable
+            payload = received
+            type = Self.imageTypeIdentifier(for: received)
         }
         return PasteboardCapture(
             typeIdentifier: type, payload: payload, frontmostBundleID: capture.frontmostBundleID,
@@ -90,5 +88,17 @@ extension StorageService {
             throw MediaAdmissionError.sensitive
         }
         try Task.checkCancellation()
+    }
+
+    private static func imageTypeIdentifier(for data: Data) -> String {
+        if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return UTType.png.identifier }
+        if data.starts(with: [0xFF, 0xD8, 0xFF]) { return UTType.jpeg.identifier }
+        if data.count >= 12,
+           data.starts(with: [0x52, 0x49, 0x46, 0x46]),
+           data[data.index(data.startIndex, offsetBy: 8)...].starts(with: [0x57, 0x45, 0x42, 0x50])
+        {
+            return UTType.webP.identifier
+        }
+        return UTType.png.identifier
     }
 }

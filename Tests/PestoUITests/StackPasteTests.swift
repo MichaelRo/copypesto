@@ -66,4 +66,43 @@ final class StackPasteTests: PestoUITestCase {
 
         waitForNonExistence(app.staticTexts["Pasting 2/3"], timeout: 5, "Cancel should dismiss the stack HUD")
     }
+
+    func test_stack_thenAdvanceKey_recordsTabAfterEachNonFinalClip_andNotAfterLast() throws {
+        launch()
+        showOverlay()
+        selectFirstThreeCards()
+        element(AccessibilityID.pasteOneByOneButton).click()
+        XCTAssertTrue(app.staticTexts["Pasting 2/3"].waitUntilExists(timeout: 8))
+
+        let menu = element(AccessibilityID.stackAdvanceKeyMenu)
+        XCTAssertTrue(menu.waitUntilExists(timeout: 5), "stack HUD should show Then menu")
+        menu.click()
+        let tabItem = app.menuItems["Tab"].firstMatch
+        XCTAssertTrue(tabItem.waitUntilExists(timeout: 5))
+        tabItem.click()
+
+        send(.stackUserPaste)
+        XCTAssertTrue(app.staticTexts["Pasting 3/3"].waitUntilExists(timeout: 8))
+        send(.stackUserPaste)
+        XCTAssertTrue(app.staticTexts["All pasted"].waitUntilExists(timeout: 8))
+
+        let logURL = workDirectory.appendingPathComponent("stack-advance-keys.log")
+        let logText = try String(contentsOf: logURL, encoding: .utf8)
+        let keys = logText.split(separator: "\n").map(String.init)
+        XCTAssertEqual(keys, ["tab"], "Tab should be posted after clip 2/3 and never after the final clip 3/3")
+    }
+
+    func test_stack_whenContentsAreHidden_thenHUDShowsContentsHidden() {
+        launch()
+        send(.toggleHideContents)
+        showOverlay()
+        selectFirstThreeCards()
+        element(AccessibilityID.pasteOneByOneButton).click()
+
+        XCTAssertTrue(app.staticTexts["Pasting 2/3"].waitUntilExists(timeout: 8))
+        XCTAssertTrue(
+            app.staticTexts["Contents hidden"].waitUntilExists(timeout: 8),
+            "when contents are hidden, the stack HUD must show Contents hidden instead of the next clip preview"
+        )
+    }
 }

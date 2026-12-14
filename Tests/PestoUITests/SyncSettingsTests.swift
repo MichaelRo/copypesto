@@ -23,6 +23,21 @@ final class SyncSettingsTests: PestoUITestCase {
         capture("settings-data-sync-setup", of: settingsWindow)
     }
 
+    func test_whenCancellingSyncSetup_thenSyncSwitchStaysOff() {
+        openDataPane()
+        let toggle = element(AccessibilityID.syncSwitch)
+        XCTAssertTrue(toggle.waitUntilExists(timeout: 5))
+        toggle.click()
+        XCTAssertTrue(app.staticTexts["Sync with iCloud Drive"].waitUntilExists(timeout: 5))
+
+        app.buttons["Cancel"].firstMatch.click()
+
+        waitForNonExistence(app.staticTexts["Sync with iCloud Drive"], timeout: 5, "setup sheet should dismiss")
+        XCTAssertEqual(toggle.value as? Int, 0, "cancelling setup leaves sync off")
+        XCTAssertTrue(element(AccessibilityID.syncSetUpButton).exists)
+        XCTAssertFalse(element(AccessibilityID.syncStatus).exists)
+    }
+
     func test_turningSyncOn_showsTheRecoveryKey_thenARealStatus_andLeaveTurnsItOff() {
         openDataPane()
         let toggle = element(AccessibilityID.syncSwitch)

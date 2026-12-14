@@ -39,9 +39,14 @@ final class KeyboardMovieUITests: MobileUITestCase {
 
     func test_whenConfiguredInADisposableSimulator_thenTheRealKeyboardInsertsASavedClip() throws {
         let env = ProcessInfo.processInfo.environment
-        try XCTSkipUnless(env["PESTO_MOVIE_SIM"] != nil && env["PESTO_MOVIE_SIM"] == env["SIMULATOR_UDID"]
-            && env["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Pesto Keyboard Preview ") == true)
-        try XCTSkipUnless(env["PESTO_MOVIE_NAME"] == env["SIMULATOR_DEVICE_NAME"])
+        let isDisposableMovieSim = env["PESTO_MOVIE_SIM"] != nil
+            && env["PESTO_MOVIE_SIM"] == env["SIMULATOR_UDID"]
+            && env["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Pesto Keyboard Preview ") == true
+            && env["PESTO_MOVIE_NAME"] == env["SIMULATOR_DEVICE_NAME"]
+        try XCTSkipUnless(
+            env["PESTO_UITEST_KEYBOARD"] == "1" || isDisposableMovieSim,
+            "Set PESTO_UITEST_KEYBOARD=1 on a disposable simulator to run real keyboard extension UI tests"
+        )
         let app = XCUIApplication()
         app.launch()
         let skip = element(MobileAccessibilityID.welcomeSkip, in: app)

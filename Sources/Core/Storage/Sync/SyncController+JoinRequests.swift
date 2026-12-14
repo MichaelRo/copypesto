@@ -25,8 +25,7 @@ public extension SyncController {
             }
             // Right after a one-tap Allow the person expects no words; a word request then waits for the code to end.
             guard consumedOffer == nil else { continue }
-            guard byWords == nil, !FileManager.default.fileExists(atPath: layout.grants(me.deviceID)
-                .appendingPathComponent("\(request.deviceID).pestogrant").path) else { continue }
+            guard byWords == nil, !hasCurrentGrant(for: request, in: layout, by: me.deviceID) else { continue }
             byWords = request
         }
         if let pending = codedJoin(byCode, layout: layout) { return pending }
@@ -53,6 +52,7 @@ public extension SyncController {
         }
         do {
             guard case let .ready(group) = try openGroup() else { return }
+            try ensurePublishedIdentity(me, in: layout)
             let grant = try SyncGrant.seal(
                 key: group.key, vaultID: group.vault.vaultID, epoch: group.epoch, to: pending.request, approver: me.keys
             )
@@ -80,5 +80,16 @@ public extension SyncController {
             cancelPairingCode()
             if case .showingCode = flow { flow = .idle }
         }
+    }
+
+    private func hasCurrentGrant(
+        for request: SyncJoinRequest, in layout: SyncFolderLayout, by approverID: String
+    )
+    -> Bool {
+        let url = layout.grants(approverID).appendingPathComponent("\(request.deviceID).pestogrant")
+        guard let data = SyncSmallFile.read(url),
+              let grant = try? SyncGrant.parse(data),
+              case let .ready(group) = try? openGroup() else { return false }
+        return grant.vaultID == request.vaultID && grant.epoch == group.epoch
     }
 }

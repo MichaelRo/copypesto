@@ -154,6 +154,7 @@ struct MobilePairingCode: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Pairing code")
                         .accessibilityAddTraits(.isImage)
+                        .accessibilityIdentifier(MobileAccessibilityID.syncPairingCodeImage)
                         .frame(width: Self.side, height: Self.side)
                 } else {
                     Color.clear.frame(width: Self.side, height: Self.side)

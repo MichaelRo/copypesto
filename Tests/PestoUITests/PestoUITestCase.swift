@@ -35,19 +35,6 @@ class PestoUITestCase: XCTestCase {
 
     // MARK: - Launch
 
-    private func addLaunchSwitches(
-        to environment: inout [String: String],
-        menuBarIsFull: Bool,
-        linkStubMillis: Int?,
-        pasteboardAccess: String?,
-        embeddedBiometrics: Bool
-    ) {
-        if menuBarIsFull { environment["PESTO_UITEST_MENUBAR_FULL"] = "1" }
-        if let linkStubMillis { environment["PESTO_UITEST_LINK_STUB_MS"] = "\(linkStubMillis)" }
-        if let pasteboardAccess { environment["PESTO_UITEST_PASTEBOARD_ACCESS"] = pasteboardAccess }
-        if embeddedBiometrics { environment["PESTO_UITEST_EMBEDDED_BIOMETRICS"] = "1" }
-    }
-
     func launch(
         seed: String = "basic",
         accessibility: String = "trusted",
@@ -66,6 +53,7 @@ class PestoUITestCase: XCTestCase {
         menuBarIsFull: Bool = false,
         pasteboardAccess: String? = nil,
         embeddedBiometrics: Bool = false,
+        extraEnvironment: [String: String] = [:],
         timeout: TimeInterval = 90
     ) {
         app = XCUIApplication()
@@ -95,6 +83,7 @@ class PestoUITestCase: XCTestCase {
             pasteboardAccess: pasteboardAccess,
             embeddedBiometrics: embeddedBiometrics
         )
+        applyExtraEnvironment(extraEnvironment, to: &environment)
         if let importFixture { environment["PESTO_UITEST_IMPORT_FIXTURE"] = importFixture }
         if keyLoss { environment["PESTO_UITEST_KEYLOSS"] = "1" }
         environment["PESTO_UITEST_BACKUP_FIXTURE"] = backupFixture ? "1" : nil
@@ -111,6 +100,7 @@ class PestoUITestCase: XCTestCase {
             && !realDevice
             && !suggestionsLive
             && !updates
+            && extraEnvironment.isEmpty
             && Self.defaultsAllowSeedCache(defaults)
             && heavySeeds.contains(seed)
         if canCacheSeed {
@@ -487,6 +477,27 @@ class PestoUITestCase: XCTestCase {
         app.setValue(true, forKey: "doesNotHandleUIInterruptions")
         element.click()
         app.setValue(false, forKey: "doesNotHandleUIInterruptions")
+    }
+}
+
+private extension PestoUITestCase {
+    func addLaunchSwitches(
+        to environment: inout [String: String],
+        menuBarIsFull: Bool,
+        linkStubMillis: Int?,
+        pasteboardAccess: String?,
+        embeddedBiometrics: Bool
+    ) {
+        if menuBarIsFull { environment["PESTO_UITEST_MENUBAR_FULL"] = "1" }
+        if let linkStubMillis { environment["PESTO_UITEST_LINK_STUB_MS"] = "\(linkStubMillis)" }
+        if let pasteboardAccess { environment["PESTO_UITEST_PASTEBOARD_ACCESS"] = pasteboardAccess }
+        if embeddedBiometrics { environment["PESTO_UITEST_EMBEDDED_BIOMETRICS"] = "1" }
+    }
+
+    func applyExtraEnvironment(_ extraEnvironment: [String: String], to environment: inout [String: String]) {
+        for (key, value) in extraEnvironment {
+            environment[key] = value
+        }
     }
 }
 

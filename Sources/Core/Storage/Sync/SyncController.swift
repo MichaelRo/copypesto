@@ -238,6 +238,9 @@ public final class SyncController {
     }
 
     public func confirmJoin() {
+        if let me = identity ?? (try? loadIdentity()) {
+            try? FileManager.default.removeItem(at: SyncFolderLayout(root: env.folder).joinRequest(me.deviceID))
+        }
         flow = .idle
         enable()
     }
@@ -273,6 +276,7 @@ public final class SyncController {
 
     private func enable() {
         guard let me = identity else { return }
+        try? ensurePublishedIdentity(me, in: SyncFolderLayout(root: env.folder))
         env.defaults.set(true, for: Setting.syncEnabled)
         isEnabled = true
         SyncJournal.enable(
@@ -332,6 +336,9 @@ public final class SyncController {
                 return
             }
             try env.keyStore.saveSyncKey(key, vaultID: vault.vaultID, epoch: vault.epoch)
+            if let me = identity ?? (try? loadIdentity()) {
+                try? FileManager.default.removeItem(at: SyncFolderLayout(root: env.folder).joinRequest(me.deviceID))
+            }
             await turnOn()
         } catch {
             flow = .failed(Self.describe(error, device: env.deviceKind))
@@ -421,31 +428,6 @@ public final class SyncController {
     /// Shows the recovery key again (the caller has asked for fresh authentication first).
     public func presentRecoveryKey() {
         if let key = showRecoveryKey() { flow = .recoveryKey(key) }
-    }
-
-    public func reset() async {
-        cancelPairingCode()
-        do {
-            let me = try loadIdentity()
-            let layout = SyncFolderLayout(root: env.folder)
-            let next: (group: SyncGroup, recoveryKey: String)
-            switch try openGroup() {
-            case let .ready(group):
-                next = try SyncGroupManager.reset(
-                    layout: layout, from: group, identity: me, keyStore: env.keyStore, now: env.now()
-                )
-            case let .needsKey(vault):
-                next = try SyncGroupManager.forceResetWithoutKey(
-                    layout: layout, from: vault, identity: me, keyStore: env.keyStore, now: env.now()
-                )
-            case .empty:
-                return
-            }
-            flow = .recoveryKey(next.recoveryKey)
-            await syncNow()
-        } catch {
-            flow = .failed(Self.describe(error, device: env.deviceKind))
-        }
     }
 
     /// Turns sync off and leaves the group: this Mac's own files go from the folder and its marks are forgotten. The
@@ -551,6 +533,37 @@ extension SyncController {
             })
             : FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.sensitivityRaw != nil || $0.byteSize > big })
         keepsHere = (try? context.fetchCount(descriptor)) ?? 0
+    }
+}
+
+extension SyncController {
+    public func reset() async {
+        cancelPairingCode()
+        do {
+            let me = try loadIdentity()
+            let layout = SyncFolderLayout(root: env.folder)
+            let next: (group: SyncGroup, recoveryKey: String)
+            switch try openGroup() {
+            case let .ready(group):
+                next = try SyncGroupManager.reset(
+                    layout: layout, from: group, identity: me, keyStore: env.keyStore, now: env.now()
+                )
+            case let .needsKey(vault):
+                next = try SyncGroupManager.forceResetWithoutKey(
+                    layout: layout, from: vault, identity: me, keyStore: env.keyStore, now: env.now()
+                )
+            case .empty:
+                return
+            }
+            flow = .recoveryKey(next.recoveryKey)
+            try? FileManager.default.removeItem(at: layout.joinRequest(me.deviceID))
+            if !isEnabled || service == nil {
+                enable()
+            }
+            await syncNow()
+        } catch {
+            flow = .failed(Self.describe(error, device: env.deviceKind))
+        }
     }
 
     static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {

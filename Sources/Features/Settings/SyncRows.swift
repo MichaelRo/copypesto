@@ -100,24 +100,37 @@ struct SyncRows: View {
             }
         }
         if !controller.devices.isEmpty { SyncDeviceRows(devices: controller.devices) }
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Add a device")
-                Text("Scan the code with Pesto on your iPhone or iPad.").pestoCaption()
+        if controller.status == .needsKey {
+            HStack(spacing: 8) {
+                Button("Enter Recovery Key\u{2026}") { controller.beginRecoveryKeyEntry() }
+                    .accessibilityIdentifier(AccessibilityID.syncEnterRecoveryKeyButton)
+                Button("Ask Another Device\u{2026}") { controller.askAnotherMac() }
+                    .accessibilityIdentifier(AccessibilityID.syncAskAnotherMacButton)
+                Button("Show Pairing Code\u{2026}") { controller.showPairingCode() }
+                    .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
             }
-            Spacer(minLength: 12)
-            Button("Show Pairing Code\u{2026}") { controller.showPairingCode() }
-                .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
+        } else {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add a device")
+                    Text("Scan the code with Pesto on your iPhone or iPad.").pestoCaption()
+                }
+                Spacer(minLength: 12)
+                Button("Show Pairing Code\u{2026}") { controller.showPairingCode() }
+                    .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
+            }
+            .settingsRow("Show Pairing Code")
         }
-        .settingsRow("Show Pairing Code")
         if !controller.devices.isEmpty {
             Text(verbatim: SyncDeviceEntry.footer(.mac)).pestoCaption()
         }
-        HStack(spacing: 8) {
-            Text("Sync key")
-            Spacer(minLength: 12)
-            Text(controller.keyMode == .iCloudKeychain ? "iCloud Keychain" : "This Mac").pestoQuiet()
-            Button("Show Recovery Key\u{2026}") { Task { await showRecoveryKey() } }
+        if controller.status != .needsKey {
+            HStack(spacing: 8) {
+                Text("Sync key")
+                Spacer(minLength: 12)
+                Text(controller.keyMode == .iCloudKeychain ? "iCloud Keychain" : "This Mac").pestoQuiet()
+                Button("Show Recovery Key\u{2026}") { Task { await showRecoveryKey() } }
+            }
         }
         switch controller.postQuantumReadiness {
         case .readyToRotate:

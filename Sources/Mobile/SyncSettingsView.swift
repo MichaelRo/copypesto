@@ -150,35 +150,55 @@ private struct SyncSettingsForm: View {
             ))
         }
         if !sync.devices.isEmpty { SyncDevicesSection(devices: sync.devices, thisDevice: device) }
-        Section {
-            Button("Scan Pairing Code\u{2026}") { scans = true }
-            Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
-        } header: {
-            Text("Add a device")
-        } footer: {
-            Text(
-                "To add a Mac, show the code on the Mac and scan it with this \(device.name). To add an iPhone or "
-                    + "iPad, show the code here and scan it there."
-            )
-        }
-        Section {
-            LabeledContent(
-                "Sync key",
-                value: sync.keyMode == .iCloudKeychain ? String(localized: "iCloud Keychain") : device.name
-            )
-            Button("Show Recovery Key\u{2026}") { Task { await sync.showRecoveryKey() } }
-        } footer: {
-            Text(verbatim: SyncCopy.keyLine(sync.keyMode ?? .thisDevice, device: device))
+        if sync.status.needsKey {
+            Section {
+                Button("Enter Recovery Key\u{2026}") { sync.beginRecoveryKeyEntry() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncEnterRecoveryKeyButton)
+                Button("Ask Another Device\u{2026}") { sync.askAnotherDevice() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncAskAnotherDeviceButton)
+                Button("Scan Pairing Code\u{2026}") { scans = true }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncScanPairingCodeButton)
+                Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncShowPairingCodeButton)
+            } header: {
+                Text("Rejoin sync")
+            }
+        } else {
+            Section {
+                Button("Scan Pairing Code\u{2026}") { scans = true }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncScanPairingCodeButton)
+                Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncShowPairingCodeButton)
+            } header: {
+                Text("Add a device")
+            } footer: {
+                Text(
+                    "To add a Mac, show the code on the Mac and scan it with this \(device.name). To add an iPhone or "
+                        + "iPad, show the code here and scan it there."
+                )
+            }
+            Section {
+                LabeledContent(
+                    "Sync key",
+                    value: sync.keyMode == .iCloudKeychain ? String(localized: "iCloud Keychain") : device.name
+                )
+                Button("Show Recovery Key\u{2026}") { Task { await sync.showRecoveryKey() } }
+            } footer: {
+                Text(verbatim: SyncCopy.keyLine(sync.keyMode ?? .thisDevice, device: device))
+            }
         }
         Section {
             Button("Turn Off Sync") { sync.turnOff() }
+                .accessibilityIdentifier(MobileAccessibilityID.syncTurnOffButton)
             Button("Choose Another Folder\u{2026}") { picksFolder = true }
             Button("Reset Sync\u{2026}", role: .destructive) {
                 Task { if await sync.permitsProtectedAction() { confirmsReset = true } }
             }
+            .accessibilityIdentifier(MobileAccessibilityID.syncResetButton)
             Button("Leave Sync\u{2026}", role: .destructive) {
                 Task { if await sync.permitsProtectedAction() { confirmsLeave = true } }
             }
+            .accessibilityIdentifier(MobileAccessibilityID.syncLeaveButton)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Turning sync off keeps this device in your sync, so turning it on again needs nothing.")

@@ -10,7 +10,9 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 website="${PESTO_WEBSITE:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --website) website="$2"; shift 2 ;;
+    --website)
+      [ $# -ge 2 ] || { echo "teaser-mobile.sh: --website requires a directory" >&2; exit 2; }
+      website="$2"; shift 2 ;;
     *) echo "teaser-mobile.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -96,8 +98,17 @@ found = set()
 for test in manifest:
     for item in test.get("attachments", []):
         name = item["suggestedHumanReadableName"].split("_0_")[0]
-        if name in expected and item["exportedFileName"].endswith(".png"):
-            shutil.copyfile(extract / item["exportedFileName"], dest / f"{name}.png")
+        exported = item["exportedFileName"]
+        if name in expected and exported.endswith(".png"):
+            if pathlib.Path(exported).name != exported:
+                raise SystemExit(f"teaser-mobile.sh: invalid attachment filename {exported!r}")
+            src = (extract / exported).resolve()
+            if not src.is_relative_to(extract.resolve()):
+                raise SystemExit(f"teaser-mobile.sh: attachment escapes extract dir: {exported!r}")
+            target = dest / f"{name}.png"
+            if target.is_symlink():
+                raise SystemExit(f"teaser-mobile.sh: refusing to overwrite symlink {target}")
+            shutil.copyfile(src, target)
             found.add(name)
 missing = expected - found
 if missing:

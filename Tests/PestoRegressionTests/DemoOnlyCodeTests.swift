@@ -25,7 +25,8 @@ struct DemoOnlyCodeTests {
     private let callers = [
         "Sources/App/AppDelegate+UITest.swift",
         "Sources/Core/Seeding/SeedFixtures.swift",
-        "Sources/App/AppDelegate+MarketingBackdrop.swift"
+        "Sources/App/AppDelegate+MarketingBackdrop.swift",
+        "Sources/Mobile/MobileAppState.swift"
     ]
 
     private func text(_ path: String) throws -> String {
@@ -47,7 +48,9 @@ struct DemoOnlyCodeTests {
         for path in callers {
             let source = try text(path)
             let use = try #require(
-                source.range(of: "seedLunchRush()") ?? source.range(of: "LunchRushSeed.captures()"),
+                source.range(of: "seedLunchRush()")
+                    ?? source.range(of: "LunchRushSeed.captures()")
+                    ?? source.range(of: "TeaserDevicesSeed"),
                 "\(path)"
             )
             let before = source[..<use.lowerBound]

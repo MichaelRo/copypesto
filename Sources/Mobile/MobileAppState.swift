@@ -43,6 +43,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         guard !isHistoryLocked else { return [:] }
         #if DEBUG
         if MobileSeed.showsMarketingHandoff { return [MarketingSeed.handoffDeviceID: "Mac"] }
+        if MobileSeed.showsTeaserHandoff { return [TeaserDevicesSeed.handoffDeviceID: "Mac"] }
         #endif
         return sync?.peerDeviceNames ?? [:]
     }
@@ -200,6 +201,8 @@ final class MobileAppState: ClipboardShortcutHandling {
         let launch = RuntimeConfiguration.current
         if launch.mode == .uiTest, launch.seed == .marketing, environment == nil {
             storageEnvironment.sourceApps = MarketingSeed.SourceResolver()
+        } else if launch.mode == .uiTest, launch.seed == .teaserDevices, environment == nil {
+            storageEnvironment.sourceApps = TeaserDevicesSeed.SourceResolver()
         }
         #endif
         let service = StorageService(modelContainer: container, environment: storageEnvironment)

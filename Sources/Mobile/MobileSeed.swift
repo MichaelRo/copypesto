@@ -41,12 +41,20 @@ enum MobileSeed {
             && ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_HANDOFF"] == "1"
     }
 
+    static var showsTeaserHandoff: Bool {
+        let launch = RuntimeConfiguration.current
+        return launch.mode == .uiTest && launch.seed == .teaserDevices
+            && ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_HANDOFF"] != "0"
+    }
+
     @MainActor
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
         guard configuration.mode == .uiTest, configuration.seed != .empty,
               let service = state.storageService else { return }
         if configuration.seed == .marketing {
             await seedMarketing(state, service: service)
+        } else if configuration.seed == .teaserDevices {
+            await seedTeaserDevices(state, service: service)
         } else if !isSeeded(state) {
             await seed(state, service: service)
         }
@@ -143,6 +151,26 @@ enum MobileSeed {
             try UITestSupport.markReady(seededCount: count, in: directory)
         } catch {
             logger.error("The marketing history could not be seeded: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    @MainActor
+    private static func seedTeaserDevices(_ state: MobileAppState, service: StorageService) async {
+        let directory = AppPaths.supportDirectory
+        guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
+        do {
+            let count = try await TeaserDevicesSeed.install(
+                container: container, service: service, showsHandoff: showsTeaserHandoff
+            )
+            AppDefaults.store.set(false, for: Setting.linkPreviews)
+            state.dismissAutoFillTip()
+            AppDefaults.store.set(false, for: Setting.autoFillTipShown)
+            state.historyStore?.refresh()
+            try UITestSupport.markReady(seededCount: count, in: directory)
+        } catch {
+            logger.error(
+                "The teaser devices history could not be seeded: \(error.localizedDescription, privacy: .public)"
+            )
         }
     }
 

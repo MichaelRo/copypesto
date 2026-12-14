@@ -214,6 +214,10 @@ test-scripts: ## [Test] Run every script test: scripts/**/test_*.py and scripts/
 teaser-frames: generate ## [Maintenance] Retake the website film's shelf frames (light and dark) and pictures into the website checkout (docs/teaser.md); quit other apps first
 	scripts/teaser.sh --frames-only
 
+.PHONY: teaser-mobile-frames
+teaser-mobile-frames: generate ## [Maintenance] Capture unified Genoa-trip iPhone and iPad frames (light and dark) into the website checkout
+	scripts/teaser-mobile.sh
+
 .PHONY: teaser
 teaser: generate ## [Maintenance] Retake the film's frames, then render, mix and finish both films in the website checkout (uses tracked track or TEASER_MUSIC=<file>)
 	scripts/teaser.sh $(if $(TEASER_MUSIC),--music "$(TEASER_MUSIC)",)

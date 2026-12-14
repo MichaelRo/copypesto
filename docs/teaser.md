@@ -18,7 +18,8 @@ does not alter what the shelf shows needs nothing.
 ## How
 
 ```bash
-make teaser-frames                              # retake the frames and pictures into the website checkout
+make teaser-frames                              # retake the Mac shelf frames and pictures into the website checkout
+make teaser-mobile-frames                       # retake the unified Genoa-trip iPhone and iPad frames (light and dark)
 make teaser TEASER_MUSIC=~/Downloads/morning_in_the_piazza.mp4   # frames, then render, mix and finish both films
 ```
 

@@ -88,8 +88,11 @@ final class LearnedRuleUITests: PestoUITestCase {
         element(AccessibilityID.settingsSidebar("Privacy")).click()
         XCTAssertTrue(scrollToLearnedRules())
 
-        element(AccessibilityID.addLearnedRule).click()
-        let kind = app.radioButtons["App"].firstMatch
+        clickWhenVisible(element(AccessibilityID.addLearnedRule))
+        let sheet = settingsWindow.sheets.firstMatch
+        XCTAssertTrue(sheet.waitUntilExists(timeout: 5))
+        let kind = sheet.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "App")).firstMatch
         XCTAssertTrue(kind.waitUntilExists(timeout: 5))
         kind.click()
         let field = element(AccessibilityID.learnedRuleBundleID)

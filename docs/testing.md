@@ -338,16 +338,18 @@ snapshot logic is covered by `WidgetSnapshotKeeperTests`, `WidgetSnapshotGateTes
   and vibrant): the text, the foot line, a color card's hex and the Locked and Hidden messages stay readable.
 
 ## Two Macs: sync
-Run on two physical Macs signed in to the same Apple Account with iCloud Drive on (two-Mac local-folder mechanics are automated in `TwoProcessSyncTests` and `scripts/vm/vm-two-mac-sync.sh`; only real iCloud Drive daemon sync, `Optimize Mac Storage`, and iCloud Keychain cross-Mac join require physical Apple Accounts).
+Run on two physical Macs signed in to the same Apple Account with iCloud Drive on (multi-device sync mechanics, Reset Sync, Leave Sync, 8-word pairing, Recovery Key, and `.needsKey` rejoin UI flows are automated in `SyncSettingsTests`, `TwoProcessSyncTests`, and `scripts/vm/vm-two-mac-sync.sh`; only real iCloud Drive daemon sync, `Optimize Mac Storage`, and iCloud Keychain cross-Mac join require physical Apple Accounts).
 - Measure small and 5 MB arrival (`scripts/sync-latency/run-remote.sh`), awake, after sleep, in Low Power Mode, and with Optimize Mac Storage on.
-- Verify real iCloud Keychain auto-join, 8-word pairing, secrets toggle, Reset Sync, Leave Sync, and iCloud status banners (*Receiving*, *Waiting for the Folder*, *Folder Missing*, *iCloud Keychain Is Off*, *Refused*). Pass: idle CPU < 0.5%, memory < 150 MB, and no unexpected network connections in System Settings → Network.
+- Verify real iCloud Keychain auto-join, secrets toggle, and live iCloud status banners (*Receiving*, *Waiting for the Folder*, *Folder Missing*, *iCloud Keychain Is Off*, *Refused*) under real network conditions. Pass: idle CPU < 0.5%, memory < 150 MB, and no unexpected network connections in System Settings → Network.
 
 ## The iPhone and iPad app
 
 `make test-mobile` runs the iOS test target on an iPhone and then an iPad simulator (`IPHONE_SIMULATOR`, `IPAD_SIMULATOR`
 name them); `make test-mobile-ui` runs `LibrarySmokeUITests`: two iPhone tests (copy, search, Pinned, the detail sheet;
 dark and an accessibility text size) and one iPad test (sidebar, a collection, the inspector, the chip row with the
-sidebar hidden), each skipping on the other idiom. A `-UITestMode` launch of the iOS app honors the flag only because
+sidebar hidden), each skipping on the other idiom. Additional Phase 2 iOS/iPadOS UI suites cover Settings/Insights/Learned Rules
+(`SettingsAndPrivacyFlowsUITests`), Custom Date Range/Locked Collections/Snippet creation
+(`FiltersAndLockedCollectionUITests`), and Backup recovery-key/passphrase flows (`BackupUITests`). A `-UITestMode` launch of the iOS app honors the flag only because
 `Sources/Resources/PestoMobile-Info.plist` carries `PestoAllowsTestHooks`, and it seeds a clip of each kind through
 ingest, pins one and files one in the collection "Trip" (`MobileSeed`, Debug only) unless `PESTO_UITEST_SEED` is
 `empty`. `PESTO_UITEST_DEFAULT_appearanceMode=dark` gives a dark launch and `-UIPreferredContentSizeCategoryName

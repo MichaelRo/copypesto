@@ -44,4 +44,37 @@ final class BackupUITests: MobileUITestCase {
             "after a backup, the key can be shown again"
         )
     }
+
+    func test_whenBackingUpWithPassphrase_thenMismatchDisablesStart() {
+        let app = launch()
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        let backup = element(MobileAccessibilityID.backupSettingsButton, in: app)
+        for _ in 0..<8 where !backup.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(backup.waitForExistence(timeout: timeout))
+        backup.tap()
+
+        XCTAssertTrue(element(MobileAccessibilityID.restoreBackupButton, in: app).isHittable)
+        element(MobileAccessibilityID.backUpNowButton, in: app).tap()
+
+        let start = element(MobileAccessibilityID.backupStartButton, in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: timeout))
+
+        let passphrase = element(MobileAccessibilityID.backupPassphraseField, in: app)
+        let confirm = element(MobileAccessibilityID.backupConfirmField, in: app)
+        XCTAssertTrue(passphrase.waitForExistence(timeout: timeout))
+        passphrase.tap()
+        passphrase.typeText("correct-horse-battery")
+        confirm.tap()
+        confirm.typeText("wrong-confirm")
+        XCTAssertFalse(start.isEnabled, "mismatched passphrase keeps backup disabled")
+
+        confirm.tap()
+        confirm.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 15))
+        confirm.typeText("correct-horse-battery")
+        XCTAssertTrue(start.isEnabled, "matching passphrase enables backup")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
 }

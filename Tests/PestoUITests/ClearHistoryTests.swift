@@ -25,7 +25,7 @@ final class ClearHistoryTests: PestoUITestCase {
     }
 
     func test_clearLastFiveMinutes_confirmsThenDeletesOnlyTheRecentItems() throws {
-        launch()
+        launch(cacheSeed: false)
         showOverlay()
         XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 5), "seeded clip missing")
         app.typeKey(.escape, modifierFlags: [])

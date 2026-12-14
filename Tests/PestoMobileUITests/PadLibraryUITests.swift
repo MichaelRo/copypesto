@@ -105,8 +105,22 @@ final class PadLibraryUITests: MobileUITestCase {
         let editor = element(MobileAccessibilityID.textEditor, in: app)
         XCTAssertTrue(editor.waitForExistence(timeout: timeout), "the inspector's text is typed into in place")
         XCTAssertFalse(element(MobileAccessibilityID.editTextButton, in: app).exists)
+        var editorFrame = editor.frame
+        for _ in 0..<20 {
+            usleep(50_000)
+            let next = editor.frame
+            if next == editorFrame, editor.isHittable { break }
+            editorFrame = next
+        }
         editor.tap()
         editor.typeText(" and sunscreen")
+        let typed = NSPredicate { _, _ in
+            (editor.value as? String)?.contains("sunscreen") == true
+        }
+        XCTAssertTrue(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: typed, object: nil)], timeout: 5) == .completed,
+            "the typed text settled in the editor before switching clips"
+        )
         let other = card(containing: "copypesto.net", in: app)
         XCTAssertTrue(other.waitForExistence(timeout: timeout))
         openDetail(of: other, in: app)

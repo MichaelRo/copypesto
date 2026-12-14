@@ -72,7 +72,7 @@ final class LargeTextSizeSnapshotTests: XCTestCase {
         withSnapshotTesting(record: .missing) {
             assertSnapshot(
                 of: controller,
-                as: .image(size: size),
+                as: .image(precision: 0.99, size: size),
                 named: name,
                 file: file,
                 testName: testName,

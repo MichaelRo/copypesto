@@ -74,6 +74,7 @@ extension HostedGlobals {
                     try await service.ingest(fixture.capture)
                     samples[fixture.name, default: []].append(PerfReport.milliseconds(clock.now - start))
                 }
+                await service.waitForBackgroundWork()
             }
             // The pictures are still being judged in the background; the store must outlive that.
             await service.waitForBackgroundWork()

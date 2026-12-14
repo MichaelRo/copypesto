@@ -115,7 +115,9 @@ struct ReleaseJobGraphTests {
         #expect(job.contains("gh release create"))
     }
 
-    @Test("workflow_dispatch dry_run signs and notarizes without creating a GitHub release")
+    @Test(
+        "workflow_dispatch dry_run signs and notarizes without creating a GitHub release or uploading public artifacts"
+    )
     func whenDryRun_thenReleasePublishAndDispatchAreSkipped() throws {
         let workflow = try String(
             contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/release.yml"),
@@ -125,9 +127,50 @@ struct ReleaseJobGraphTests {
         let job = try release().job("release")
         let gate = "!(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)"
         #expect(
-            job.components(separatedBy: gate).count == 3,
-            "both release creation and downstream dispatch must check dry_run"
+            job.components(separatedBy: gate).count == 5,
+            "release-app upload, release-dmg upload, release creation, and downstream dispatch must all check dry_run"
         )
+        #expect(
+            job.contains("Summarize dry run"),
+            "dry_run should write a non-secret summary to GITHUB_STEP_SUMMARY"
+        )
+    }
+
+    @Test("ephemeral credentials are written with umask 077 and AuthKey.p8 is deleted immediately after import")
+    func whenWritingCredentialFiles_thenPermissionsAreRestrictedAndCleanedUp() throws {
+        let job = try release().job("release")
+        #expect(job.contains("(umask 077 && printf '%s' \"$P12_BASE64\" | base64 --decode > \"$P12_FILE\")"))
+        #expect(job.contains("(umask 077 && printf '%s' \"$ASC_PRIVATE_KEY\" | base64 --decode > \"$ASC_KEY_PATH\")"))
+        #expect(job.contains("(umask 077 && printf '%s\\n' \"$SPARKLE_PRIVATE_KEY\" > \"$SPARKLE_KEY_PATH\")"))
+
+        let storeCreds = try #require(job.range(of: "xcrun notarytool store-credentials"))
+        let nextStep = try #require(job.range(
+            of: "- name: Notarize and staple the app",
+            range: storeCreds.upperBound..<job.endIndex
+        ))
+        let credsBlock = String(job[storeCreds.upperBound..<nextStep.lowerBound])
+        #expect(
+            credsBlock.contains("rm -f \"$ASC_KEY_PATH\""),
+            "AuthKey.p8 should be removed right after notarytool store-credentials"
+        )
+    }
+
+    @Test("Sparkle EdDSA signature output is validated before writing to GITHUB_ENV")
+    func whenSparkleSignsDMG_thenSignatureFormatIsValidated() throws {
+        let job = try release().job("release")
+        let signStep = try #require(job.range(of: "- name: Sign DMG with Sparkle EdDSA key"))
+        let nextStep = try #require(job.range(
+            of: "- name: Create GitHub Release",
+            range: signStep.upperBound..<job.endIndex
+        ))
+        let signBlock = String(job[signStep.upperBound..<nextStep.lowerBound])
+        #expect(
+            signBlock.contains("sparkle:edSignature="),
+            "must validate expected Sparkle EdDSA signature format before GITHUB_ENV"
+        )
+        let formatCheck = try #require(signBlock.range(of: "sparkle:edSignature="))
+        let envWrite = try #require(signBlock.range(of: "echo \"SPARKLE_SIG=$SPARKLE_SIG\" >> \"$GITHUB_ENV\""))
+        #expect(formatCheck.lowerBound < envWrite.lowerBound)
     }
 
     @Test("the Makefile's notarize and DMG steps run alone, and the full release still chains them")

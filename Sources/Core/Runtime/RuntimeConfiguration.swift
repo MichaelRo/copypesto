@@ -13,6 +13,9 @@ public enum SeedProfile: String, Equatable, Sendable {
     case marketing
     /// The demo video's clips, collection, snippets and shortcuts (`LunchRushSeed`).
     case lunchRush
+    /// Unified Genoa trip clips (`Lands 6:40 pm`, `Gate B7`, boarding pass) shared across Mac, iPhone, and iPad
+    /// (`TeaserDevicesSeed`).
+    case teaserDevices
     /// A long, varied history with large pictures, for measuring scrolling (`MixedSeed`). `make bench-scroll` and
     /// `make bench-shelf` compare runs over time on exactly this history: never change what it holds, add a profile
     /// for a different look (`MixedSeedTests` fails if it drifts).

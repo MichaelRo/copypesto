@@ -50,6 +50,9 @@ extension AppDelegate {
         if !measuresSyncIdle { startUITestCommandPolling() }
         #if DEBUG
         if configuration.seed == .marketing { SourceIconCache.shared.installFixtureRecords(MarketingSeed.sourceApps) }
+        if configuration.seed == .teaserDevices {
+            SourceIconCache.shared.installFixtureRecords(TeaserDevicesSeed.sourceApps)
+        }
         #endif
         let directory = AppPaths.supportDirectory
         // Seed only a fresh working directory: a relaunch within one test must see the persisted state.
@@ -90,12 +93,24 @@ extension AppDelegate {
         }
     }
 
+    #if DEBUG
+    private func installSharedSeed(_ profile: SeedProfile, service: StorageService) async throws -> Int? {
+        guard let container = appState.historyContainer else { return nil }
+        switch profile {
+        case .marketing:
+            return try await MarketingSeed.install(opening: .web, container: container, service: service)
+        case .teaserDevices:
+            return try await TeaserDevicesSeed.install(container: container, service: service)
+        default:
+            return nil
+        }
+    }
+    #endif
+
     private func seedForUITest(_ profile: SeedProfile) async throws -> Int {
         guard let service = storageService else { return 0 }
         #if DEBUG
-        if profile == .marketing, let container = appState.historyContainer {
-            return try await MarketingSeed.install(opening: .web, container: container, service: service)
-        }
+        if let seeded = try await installSharedSeed(profile, service: service) { return seeded }
         #endif
         var seeded = 0
         if profile == .pictures {

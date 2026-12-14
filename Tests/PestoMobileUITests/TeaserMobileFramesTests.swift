@@ -22,11 +22,25 @@ final class TeaserMobileFramesTests: XCTestCase {
         app.quietsInProcessLogging()
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "teaser-mobile-\(UUID().uuidString)"
-        app.launchEnvironment["PESTO_UITEST_SEED"] = "basic"
+        app.launchEnvironment["PESTO_UITEST_SEED"] = "teaserDevices"
         app.launchEnvironment["PESTO_UITEST_DEFAULT_appearanceMode"] = appearanceMode
-        app.launchEnvironment["PESTO_UITEST_PICTURE_TEXT"] = "1"
         app.launchEnvironment["PESTO_UITEST_READ_PICTURES"] = "1"
         app.launch()
+        return app
+    }
+
+    private func launchReady() -> XCUIApplication {
+        let app = launch()
+        let pinnedGate = cards(in: app).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label ENDSWITH %@",
+            "Gate B7",
+            "Pinned"
+        )).firstMatch
+        XCTAssertTrue(pinnedGate.waitForExistence(timeout: 60), "the Genoa teaser history finished seeding")
+        // Open on the persisted store so picture thumbnails and OCR text finish loading before capture.
+        app.terminate()
+        app.launch()
+        waitForLibrary(in: app)
         return app
     }
 
@@ -40,6 +54,10 @@ final class TeaserMobileFramesTests: XCTestCase {
             _ = cards(in: app).firstMatch.waitForExistence(timeout: 0.5)
         }
         XCTAssertGreaterThanOrEqual(cards(in: app).count, 5, "the seeded clips are on cards")
+        let flightCard = app.staticTexts["Lands 6:40 pm"].firstMatch
+        XCTAssertTrue(flightCard.waitForExistence(timeout: timeout), "the Genoa flight time clip is visible")
+        let gateCard = app.staticTexts["Gate B7"].firstMatch
+        XCTAssertTrue(gateCard.waitForExistence(timeout: timeout), "the Genoa gate clip is visible")
         sleep(2)
     }
 
@@ -79,8 +97,7 @@ final class TeaserMobileFramesTests: XCTestCase {
 
     func test_onIPhone_teaserFrames() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone teaser frames")
-        let app = launch()
-        waitForLibrary(in: app)
+        let app = launchReady()
         store("mobile-iphone-library")
 
         let field = app.searchFields.firstMatch
@@ -88,9 +105,10 @@ final class TeaserMobileFramesTests: XCTestCase {
         field.tap()
         field.typeText("Gate")
         let deadline = Date.now.addingTimeInterval(timeout)
-        while cards(in: app).count < 2, Date.now < deadline {
+        while cards(in: app).count < 3, Date.now < deadline {
             _ = cards(in: app).firstMatch.waitForExistence(timeout: 0.5)
         }
+        XCTAssertGreaterThanOrEqual(cards(in: app).count, 3, "Gate search returns notes and the boarding pass")
         app.submitSearch(in: field)
         sleep(2)
         store("mobile-iphone-search")
@@ -100,11 +118,10 @@ final class TeaserMobileFramesTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad teaser frames")
         XCUIDevice.shared.orientation = .landscapeLeft
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        let app = launch()
-        waitForLibrary(in: app)
+        let app = launchReady()
         let sidebar = app.descendants(matching: .any).matching(identifier: MobileAccessibilityID.sidebar).firstMatch
         XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
-        sleep(2)
+        sleep(3)
         store("mobile-ipad-library")
     }
 }

@@ -34,6 +34,7 @@ struct NetworkGuardTests {
     private static let seedFiles: Set<String> = [
         "Sources/Core/Seeding/SeedFixtures.swift", "Sources/Core/Seeding/LegacyMarketingSeed.swift",
         "Sources/Core/Storage/MarketingSeed.swift",
+        "Sources/Core/Storage/TeaserDevicesSeed.swift",
         "Sources/Mobile/MobileSeed.swift",
         "Sources/Core/Seeding/MixedSeed.swift", "Sources/Core/Seeding/EverydaySeed.swift",
         "Sources/Core/Seeding/LatencySeed.swift",

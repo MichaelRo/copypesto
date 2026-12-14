@@ -58,7 +58,7 @@ public enum SeedFixtures {
         case .large: largeCaptures()
         case .files: fileCaptures()
         case .showcase: showcaseCaptures()
-        case .marketing, .lunchRush: storyCaptures(for: profile)
+        case .marketing, .lunchRush, .teaserDevices: storyCaptures(for: profile)
         case .mixed, .everyday, .pictures: historyCaptures(for: profile)
         case .animated: animatedCaptures()
         case .remote: remoteCaptures()
@@ -88,7 +88,7 @@ public enum SeedFixtures {
 
     private static func storyCaptures(for profile: SeedProfile) -> [PasteboardCapture] {
         #if DEBUG
-        if profile == .lunchRush { return LunchRushSeed.captures() }
+        if profile == .lunchRush || profile == .teaserDevices { return LunchRushSeed.captures() }
         #endif
         return LegacyMarketingSeed.captures()
     }

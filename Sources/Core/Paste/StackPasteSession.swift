@@ -55,7 +55,8 @@ public final class StackPasteSession {
     }
 
     /// Presses the stack's advance key in the target app once ⌘ is up (ADR 0087). Nothing is pressed if ⌘ stays down
-    /// past the wait or the stack stops first. A test launch records nothing and posts nothing.
+    /// past the wait or the stack stops first. A test launch records the key to `stack-advance-keys.log` instead of
+    /// posting a real keystroke.
     public func pressAfterCommandRelease(
         _ key: StackAdvanceKey,
         commandHeld: @escaping @Sendable () -> Bool = {
@@ -63,6 +64,20 @@ public final class StackPasteSession {
         },
         synthesizer: KeystrokeSynthesizer = KeystrokeSynthesizer()
     ) {
+        #if DEBUG
+        if RuntimeConfiguration.current.mode == .uiTest, key != .none {
+            let logURL = AppPaths.supportDirectory.appendingPathComponent("stack-advance-keys.log")
+            let line = Data("\(key.rawValue)\n".utf8)
+            if let handle = try? FileHandle(forWritingTo: logURL) {
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: line)
+                try? handle.close()
+            } else {
+                try? line.write(to: logURL)
+            }
+            return
+        }
+        #endif
         guard let code = key.keyCode, LaunchMode.current.usesSystemIntegrations else { return }
         pressing?.cancel()
         pressing = Task { @MainActor in

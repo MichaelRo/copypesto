@@ -58,7 +58,7 @@ final class SnippetFillUITests: MobileUITestCase {
         let makeSnippet = element(MobileAccessibilityID.makeSnippetButton, in: app)
         XCTAssertTrue(makeSnippet.waitForExistence(timeout: timeout))
         makeSnippet.tap()
-        let name = app.textFields.matching(NSPredicate(format: "value == %@", "question")).firstMatch
+        let name = element(MobileAccessibilityID.snippetQuestions, in: app).textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: timeout))
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         name.typeText("zzz")

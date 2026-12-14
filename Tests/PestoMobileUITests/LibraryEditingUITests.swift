@@ -84,10 +84,13 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertFalse(make.exists)
         XCTAssertFalse(element(MobileAccessibilityID.snippetEditor, in: app).exists, "no editor sheet opens")
         capture("iphone-snippet-in-card")
+        element(MobileAccessibilityID.clipDetailDone, in: app).tap()
         let undo = element(MobileAccessibilityID.undoButton, in: app)
         XCTAssertTrue(undo.waitForExistence(timeout: timeout), "one Undo takes the snippet back")
         undo.tap()
-        XCTAssertTrue(questions.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(card(containing: "{{input:", in: app).waitForNonExistence(timeout: timeout))
+        openDetail(of: card(containing: "Packing list", in: app), in: app)
+        XCTAssertFalse(questions.exists)
         XCTAssertTrue(make.waitForExistence(timeout: timeout))
     }
 

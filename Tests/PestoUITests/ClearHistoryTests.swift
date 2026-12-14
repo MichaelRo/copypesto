@@ -20,6 +20,7 @@ final class ClearHistoryTests: PestoUITestCase {
             parent.hover()
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
+        XCTAssertTrue(item.isHittable, "submenu item \(identifier) never became hittable")
         item.click()
     }
 

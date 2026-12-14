@@ -347,7 +347,11 @@ jobs:
           {
             echo "### Release Dry Run (${VERSION})"
             echo "- **SHA-256:** \`${SHA_VAL}\`"
-            echo "- **Sparkle EdDSA:** ${SPARKLE_SIG:+signed}${SPARKLE_SIG:-skipped (no key)}"
+            if [[ -n "${SPARKLE_SIG:-}" ]]; then
+              echo "- **Sparkle EdDSA:** signed (\`${SPARKLE_SIG}\`)"
+            else
+              echo "- **Sparkle EdDSA:** skipped (no key)"
+            fi
             echo "- **Artifacts / Release / Dispatches:** skipped (\`dry_run=true\`)"
           } >> "$GITHUB_STEP_SUMMARY"
 

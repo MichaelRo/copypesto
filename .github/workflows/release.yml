@@ -159,7 +159,7 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
 
           P12_FILE="${{ runner.temp }}/dev-id.p12"
-          echo "$P12_BASE64" | base64 --decode > "$P12_FILE"
+          (umask 077 && printf '%s' "$P12_BASE64" | base64 --decode > "$P12_FILE")
           security import "$P12_FILE" -k "$KEYCHAIN_PATH" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productsign
           rm -f "$P12_FILE"
 
@@ -208,7 +208,7 @@ jobs:
           fi
 
       - name: Save the signed app for a re-run
-        if: env.HAVE_APP != 'true'
+        if: env.HAVE_APP != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-app
@@ -232,12 +232,13 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          echo "$ASC_PRIVATE_KEY" | base64 --decode > "$ASC_KEY_PATH"
+          (umask 077 && printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$ASC_KEY_PATH")
           xcrun notarytool store-credentials pesto-notarytool \
             --keychain "$KEYCHAIN_PATH" \
             --key "$ASC_KEY_PATH" \
             --key-id "$ASC_KEY_ID" \
             --issuer "$ASC_ISSUER_ID"
+          rm -f "$ASC_KEY_PATH"
 
       - name: Notarize and staple the app, then package, sign, notarize and staple the DMG
         if: env.HAVE_DMG != 'true'
@@ -249,7 +250,7 @@ jobs:
           test -f ".build/xcode/export/Pesto-${VERSION}.dmg.sha256"
 
       - name: Save the notarized DMG for a re-run
-        if: env.HAVE_DMG != 'true'
+        if: env.HAVE_DMG != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-dmg
@@ -280,6 +281,10 @@ jobs:
           (umask 077 && printf '%s\n' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_PATH")
           SPARKLE_SIG="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_PATH" "$DMG")"
           rm -f "$SPARKLE_KEY_PATH"
+          if [[ ! "$SPARKLE_SIG" =~ ^sparkle:edSignature=\"[A-Za-z0-9+/=]+\"\ length=\"[0-9]+\"$ ]]; then
+            echo "::error::Unexpected Sparkle sign_update output format"
+            exit 1
+          fi
           echo "SPARKLE_SIG=$SPARKLE_SIG" >> "$GITHUB_ENV"
           echo "$SPARKLE_SIG"
 
@@ -333,6 +338,22 @@ jobs:
           fi
           gh api repos/MichaelRo/copypesto-website/dispatches -f event_type=app-docs-updated || true
           gh workflow run bump.yml -R MichaelRo/homebrew-copypesto -f version="$VERSION" || true
+
+      - name: Summarize dry run
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+        run: |
+          set -euo pipefail
+          SHA_VAL="$(awk '{print $1}' ".build/xcode/export/Pesto-${VERSION}.dmg.sha256")"
+          {
+            echo "### Release Dry Run (${VERSION})"
+            echo "- **SHA-256:** \`${SHA_VAL}\`"
+            if [[ -n "${SPARKLE_SIG:-}" ]]; then
+              echo "- **Sparkle EdDSA:** signed (\`${SPARKLE_SIG}\`)"
+            else
+              echo "- **Sparkle EdDSA:** skipped (no key)"
+            fi
+            echo "- **Artifacts / Release / Dispatches:** skipped (\`dry_run=true\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up ephemeral credentials
         if: always()

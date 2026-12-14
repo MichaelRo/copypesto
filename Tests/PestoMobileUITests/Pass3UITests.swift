@@ -133,17 +133,18 @@ final class Pass3UITests: MobileUITestCase {
         values.firstMatch.tap()
         app.buttons["Link"].firstMatch.tap()
         element(MobileAccessibilityID.smartAddRule, in: app).tap()
-        XCTAssertEqual(values.count, 2)
+        let removeRule = app.buttons["Remove Rule"].firstMatch
+        XCTAssertTrue(removeRule.waitForExistence(timeout: timeout), "adding a rule enables Remove Rule")
 
-        app.buttons["Remove Rule"].firstMatch.tap()
+        removeRule.tap()
 
+        XCTAssertTrue(app.buttons["Remove Rule"].waitForNonExistence(timeout: timeout), "a group keeps its last rule")
         XCTAssertEqual(values.count, 1, "one rule is left")
         let left = values.firstMatch
         XCTAssertTrue(
             left.label.contains("Text") || (left.value as? String)?.contains("Text") == true,
             "the first rule, Link, went and the second, Text, stayed: \(left.label)"
         )
-        XCTAssertFalse(app.buttons["Remove Rule"].exists, "a group keeps its last rule")
     }
 
     func test_onIPad_anAIActionFromTheInlineDetailShowsOneSheetWithItsAnswer() throws {

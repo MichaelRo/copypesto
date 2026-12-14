@@ -143,7 +143,7 @@ struct MobileQuickInsertThumbnailTests {
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
         library.state.quickInsert = fixture.target
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         try await library.add("pulled in the background")
         #expect(try fixture.read().entries.isEmpty)
 

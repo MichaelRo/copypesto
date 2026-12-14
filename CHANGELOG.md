@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## [Unreleased]
+### Added
+- **Post-quantum sync and iOS inbox encryption**: X-Wing (ML-KEM-768 + X25519) key exchange for sync grants and the iOS share and keyboard inbox, hybrid Ed25519 + ML-DSA-65 sync signatures, and a sync suggestion prompting active pre-PQ users to rotate keys. ([ADR 0123](decisions/0123-post-quantum-sync-and-inbox.md))
+- **Pairing by one-time code and Devices in This Sync**: pair a Mac, iPhone, or iPad by scanning or showing a one-time QR or text pairing code (carrying no key), and inspect verified devices in a read-only **Devices in This Sync** list. ([ADR 0121](decisions/0121-pairing-by-code.md), [ADR 0122](decisions/0122-devices-in-this-sync.md))
+- **Ask in the Pesto keyboard**: ask on-device Apple Intelligence directly from the iOS keyboard's search field, with a quick-insert toggle in Settings. ([ADR 0116](decisions/0116-the-keyboard-asks-in-its-own-field.md))
+- **Sandboxed media and image decoding on Mac**: isolate local macOS image, GIF, and SVG decoding and media preparation in dedicated sandboxed XPC services (`PestoImageDecoder.xpc` and `PestoMediaHelper.xpc`) with hardened decode bounds across Core and iOS. ([ADR 0124](decisions/0124-sandboxed-media-and-decoding-isolation.md))
+
+### Changed
+- **In-place editing across Mac and iOS**: edit clip titles, notes, tags, and snippets directly in place in the Mac Clip window and iOS detail card, with automatic save-on-leave for text edits on iPhone and iPad, plus color, expiry, and privacy chips in iOS clip details. ([ADR 0111](decisions/0111-ios-text-edits-save-on-leaving-the-editor.md), [ADR 0117](decisions/0117-ios-clip-detail-edits-in-place.md), [ADR 0118](decisions/0118-the-mac-clip-window-edits-in-place.md), [ADR 0120](decisions/0120-the-snippet-editor-is-the-clip-layout-and-saves-in-place.md))
+- **Keyboard search, capacity, and automatic capture**: carry more clips with sealed thumbnail sidecars, keep the search page at keyboard height, preserve search matches on Done, drop the Medium keyboard size (defaulting to System), and replace the Save button with Off or Automatically capture modes. ([ADR 0112](decisions/0112-keyboard-search-done-keeps-the-matches.md), [ADR 0113](decisions/0113-the-keyboard-carries-far-more-clips-with-thumbnails-beside-the-set.md), [ADR 0114](decisions/0114-the-keyboard-search-page-keeps-the-keyboards-height.md), [ADR 0115](decisions/0115-the-keyboard-drops-medium-and-defaults-to-system.md), [ADR 0119](decisions/0119-the-keyboard-drops-its-save-button.md))
+- **Mark renamed to Color**: rename "Mark" to "Color" and simplify color styling without a separate Mark style toggle, while keeping the source app foot glow on masked secrets. ([ADR 0109](decisions/0109-masked-secrets-keep-the-source-app-foot-glow.md), [ADR 0110](decisions/0110-rename-mark-to-color-and-remove-mark-style.md))
+
+### Fixed
+- **Security, sync, and shelf reliability**: updated Sparkle to 2.11.0 (fixing `GHSA-rw5q-p75w-q253`), prevented sync requests made as a pass ends from being dropped, preserved sender sensitivity judgments on sync, aligned shelf display limits and pending clip focus on reopen, paged `ModelContext` during sensitive-image rescans, and ensured delayed iOS text-edit merges redraw grid cards.
 
 ## [1.10.0] - 2026-12-06
 ### Added

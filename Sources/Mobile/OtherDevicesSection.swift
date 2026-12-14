@@ -27,6 +27,7 @@ struct OtherDevicesSection: View {
             } label: {
                 LabeledContent("Sync", value: syncEnabled ? String(localized: "On") : String(localized: "Off"))
             }
+            .accessibilityIdentifier(MobileAccessibilityID.syncSettingsLink)
             KeepRemoteCopiesToggle()
         } header: {
             SettingsSectionHeader(title: "Other Devices", symbol: "laptopcomputer.and.iphone")

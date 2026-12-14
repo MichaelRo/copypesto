@@ -101,7 +101,9 @@ struct SyncFlowSheet: View {
             Section { Text(verbatim: SyncCopy.needsKeyLead(mode, device: device)) }
             Section {
                 Button("Scan Pairing Code\u{2026}") { scansHere = true }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncScanPairingCodeButton)
                 Button("Show Pairing Code\u{2026}") { sync.showPairingCode() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncShowPairingCodeButton)
             } footer: {
                 Text(
                     "Scan the code your Mac shows in Settings \u{203A} Data \u{203A} Sync, or show a code for an "
@@ -110,7 +112,9 @@ struct SyncFlowSheet: View {
             }
             Section {
                 Button("Compare Words with Another Device\u{2026}") { sync.askAnotherDevice() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncAskAnotherDeviceButton)
                 Button("Enter Recovery Key\u{2026}") { sync.beginRecoveryKeyEntry() }
+                    .accessibilityIdentifier(MobileAccessibilityID.syncEnterRecoveryKeyButton)
             } footer: {
                 Text("Another device shows a request, and you check that the words on both screens match.")
             }
@@ -279,5 +283,6 @@ struct SyncWordsGrid: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(MobileAccessibilityID.syncPairingWords)
     }
 }

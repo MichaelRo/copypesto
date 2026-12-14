@@ -31,5 +31,7 @@ struct SyncDevicesSection: View {
             Text(verbatim: devices.allSatisfy(\.isThisDevice) ? SyncDeviceEntry.aloneNote :
                 SyncDeviceEntry.footer(thisDevice))
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(MobileAccessibilityID.syncDeviceList)
     }
 }

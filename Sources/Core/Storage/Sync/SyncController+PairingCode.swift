@@ -19,6 +19,7 @@ extension SyncController {
                     flow = .failed(SyncCopy.pairingNeedsSyncOn(env.deviceKind))
                     return
                 }
+                try ensurePublishedIdentity(me, in: layout)
                 startShowing(.approve, vaultID: group.vault.vaultID, me: me)
             case let .needsKey(vault):
                 let request = try SyncJoinRequest(
@@ -62,6 +63,18 @@ extension SyncController {
         shownOffer = offer
         shownOfferStartedAt = now
         flow = .showingCode(payload: offer.payload, expiresAt: now.addingTimeInterval(SyncPairingOffer.lifetime))
+    }
+
+    func ensurePublishedIdentity(_ me: SyncIdentity, in layout: SyncFolderLayout) throws {
+        let expected = SyncPairingTag.fingerprint(of: me.keys.publicKeys)
+        let current = Self.publicIdentities(layout).first { $0.deviceID == me.deviceID }
+        if let current, SyncPairingTag.fingerprint(of: current.keys, matches: expected) {
+            return
+        }
+        try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)
+        try SyncPublicIdentity(deviceID: me.deviceID, name: me.name, keys: me.keys.publicKeys)
+            .serialized(signedBy: me.keys)
+            .write(to: layout.identity(me.deviceID), options: .atomic)
     }
 
     /// Forgets every code this device shows or scanned, and takes back the request it wrote for one. Called by Cancel,
@@ -300,6 +313,7 @@ extension SyncController {
                 flow = .failed(SyncCopy.syncWasReset(env.deviceKind))
                 return
             }
+            try ensurePublishedIdentity(me, in: layout)
             let grant = try SyncGrant.seal(
                 key: group.key, vaultID: group.vault.vaultID, epoch: group.epoch, to: request, approver: me.keys,
                 pairing: offer

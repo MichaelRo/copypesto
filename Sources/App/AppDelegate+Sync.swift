@@ -20,9 +20,16 @@ extension AppDelegate {
             .appendingPathComponent("Pesto Sync", isDirectory: true)
             : URL(fileURLWithPath: saved, isDirectory: true)
         let memory = InMemorySecretStore()
+        let keyStore: any SyncKeyStoring = isUITest
+            ? ThisDeviceSyncKeyStore(secrets: memory) : SyncEntitlement.keyStore()
+        #if DEBUG
+        if isUITest {
+            SyncUITestSeed.seedIfNeeded(folder: folder, localKeyStore: keyStore, defaults: AppDefaults.store)
+        }
+        #endif
         var environment = SyncController.Environment(
             container: container, storage: storage, folder: folder,
-            keyStore: isUITest ? ThisDeviceSyncKeyStore(secrets: memory) : SyncEntitlement.keyStore(),
+            keyStore: keyStore,
             deviceKeys: isUITest ? KeychainDeviceKeyStore(secrets: memory) : KeychainDeviceKeyStore(),
             highWater: SealedHighWaterStore(url: AppPaths.supportDirectory
                 .appendingPathComponent("sync-highwater.sealed")),

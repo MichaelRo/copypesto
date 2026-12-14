@@ -30,6 +30,27 @@ struct PairingScanStep: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) }
                 }
+            #if DEBUG
+                .task {
+                    guard LaunchMode.current == .uiTest,
+                          let sim = ProcessInfo.processInfo.environment["PESTO_UITEST_SIMULATED_QR"],
+                          !sim.isEmpty else { return }
+                    let payload: String = if sim == "peer-pairing-code",
+                                             let url = sync.controller?.folderURL.deletingLastPathComponent()
+                                                 .appendingPathComponent("peer-pairing-code.txt"),
+                                                 let text = try? String(contentsOf: url, encoding: .utf8)
+                    {
+                        text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    } else {
+                        sim
+                    }
+                    if let reason = sync.scanPairingCode(payload) {
+                        refusal = reason
+                    } else {
+                        close()
+                    }
+                }
+            #endif
         }
     }
 

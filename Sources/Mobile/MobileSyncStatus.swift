@@ -16,12 +16,14 @@ struct MobileSyncStatus: Equatable {
     let detail: String
     let tone: Tone
     let needsFolder: Bool
+    let needsKey: Bool
 
-    init(title: String, detail: String, tone: Tone, needsFolder: Bool = false) {
+    init(title: String, detail: String, tone: Tone, needsFolder: Bool = false, needsKey: Bool = false) {
         self.title = title
         self.detail = detail
         self.tone = tone
         self.needsFolder = needsFolder
+        self.needsKey = needsKey
     }
 
     init(folderProblem: SyncFolderProblem?, isEnabled: Bool, status: SyncStatus?, device: SyncDeviceKind) {
@@ -88,7 +90,8 @@ struct MobileSyncStatus: Equatable {
             MobileSyncStatus(
                 title: String(localized: "New key needed"),
                 detail: String(localized: "Sync was reset on another device. Enter its new recovery key."),
-                tone: .attention
+                tone: .attention,
+                needsKey: true
             )
         case let .storageFull(isICloud):
             MobileSyncStatus(

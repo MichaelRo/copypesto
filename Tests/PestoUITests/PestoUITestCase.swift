@@ -53,6 +53,7 @@ class PestoUITestCase: XCTestCase {
         menuBarIsFull: Bool = false,
         pasteboardAccess: String? = nil,
         embeddedBiometrics: Bool = false,
+        cacheSeed: Bool = true,
         extraEnvironment: [String: String] = [:],
         timeout: TimeInterval = 90
     ) {
@@ -92,7 +93,8 @@ class PestoUITestCase: XCTestCase {
         if updates { environment["PESTO_UITEST_UPDATES"] = "1" }
         if recordsPerfTimeline { environment["PESTO_UITEST_PERF_TIMELINE"] = "1" }
         let heavySeeds: Set = ["basic", "large", "imported", "mixed", "pictures"]
-        let canCacheSeed = !keyLoss
+        let canCacheSeed = cacheSeed
+            && !keyLoss
             && importFixture == nil
             && linkStubMillis == nil
             && !aiFixture
@@ -145,8 +147,16 @@ class PestoUITestCase: XCTestCase {
     private func restoreCachedSeed(_ seed: String) {
         let cache = seedCacheDirectory(for: seed)
         let fm = FileManager.default
-        guard fm.fileExists(atPath: cache.appendingPathComponent(UITestSupport.readyFileName).path),
-              let items = try? fm.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil) else { return }
+        let readyPath = cache.appendingPathComponent(UITestSupport.readyFileName).path
+        guard fm.fileExists(atPath: readyPath) else { return }
+        if let attrs = try? fm.attributesOfItem(atPath: readyPath),
+           let modified = attrs[.modificationDate] as? Date,
+           Date.now.timeIntervalSince(modified) > 120
+        {
+            try? fm.removeItem(at: cache)
+            return
+        }
+        guard let items = try? fm.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil) else { return }
         for item in items {
             let dest = workDirectory.appendingPathComponent(item.lastPathComponent)
             if !fm.fileExists(atPath: dest.path) {

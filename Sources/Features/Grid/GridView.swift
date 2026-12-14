@@ -268,7 +268,9 @@ struct GridView: View {
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
                         if scrollState.isScrolling != scrolling { scrollState.isScrolling = scrolling }
-                        if scrolling {
+                        // Only user-initiated scrolling clears keyboard/hover dwell state; programmatic
+                        // `scrollToFocused(animated: true)` enters `.decelerating` and would re-trigger `GridView`.
+                        if phase == .interacting {
                             if keyboardRevealedID != nil { keyboardRevealedID = nil }
                             if pointerOrigin != nil { pointerOrigin = nil }
                             if scrollState.pointerHasMoved { scrollState.pointerHasMoved = false }

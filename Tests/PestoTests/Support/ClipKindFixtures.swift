@@ -24,7 +24,7 @@ enum ClipKindFixtures {
         capture("public.utf8-plain-text", payload: Data(string.utf8), string: string)
     }
 
-    static func animatedGIF(frames: Int = 24, side: Int = 320) -> Data {
+    static func animatedGIF(frames: Int = 24, side: Int = 320, hueOffset: CGFloat = 0) -> Data {
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             output, UTType.gif.identifier as CFString, frames, nil
@@ -38,7 +38,7 @@ enum ClipKindFixtures {
                       data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                   ) else { preconditionFailure("no bitmap context") }
-            let hue = CGFloat(index) / CGFloat(frames)
+            let hue = (CGFloat(index) / CGFloat(frames) + hueOffset).truncatingRemainder(dividingBy: 1)
             context.setFillColor(NSColor(hue: hue, saturation: 0.8, brightness: 0.9, alpha: 1).cgColor)
             context.fill(CGRect(x: 0, y: 0, width: side, height: side))
             context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
@@ -104,7 +104,14 @@ enum ClipKindFixtures {
             ),
             ClipKindFixture(
                 name: "gif 24 frames",
-                capture: capture("com.compuserve.gif", payload: animatedGIF(frames: 24 + variant)),
+                capture: capture(
+                    "com.compuserve.gif",
+                    payload: animatedGIF(
+                        frames: 24 + variant,
+                        side: 320 - variant,
+                        hueOffset: CGFloat(variant) * 0.17
+                    )
+                ),
                 storedType: .image
             ),
             ClipKindFixture(name: "large clip 5 MB", capture: text(large), storedType: .text)

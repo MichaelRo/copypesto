@@ -46,8 +46,21 @@ final class PrivacyUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(hide.waitForExistence(timeout: timeout))
-        hide.tap()
-        if hide.value as? String == "0" { hide.switches.firstMatch.tap() }
+        var hideFrame = hide.frame
+        for _ in 0..<20 {
+            usleep(50_000)
+            let next = hide.frame
+            if next == hideFrame, hide.isHittable { break }
+            hideFrame = next
+        }
+        let toggleControl = hide.switches.firstMatch
+        if toggleControl.exists {
+            toggleControl.tap()
+        } else {
+            hide.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        }
+        let toggled = NSPredicate { _, _ in hide.value as? String == "1" }
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: toggled, object: nil)], timeout: 3)
         XCTAssertEqual(hide.value as? String, "1")
         app.buttons["Done"].firstMatch.tap()
 

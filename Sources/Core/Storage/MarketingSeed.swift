@@ -42,6 +42,7 @@ public enum MarketingSeed {
     enum Clip: UInt8, CaseIterable {
         case gate = 1, guide, jar, snippet, packing, pass, basil, secret, swift, recipeFile
         case clay, git, swiftDocs, standup, designFile, groceries, invitation, leaves, json, method
+        case hotel, ferry, focaccia, releaseNotes, budgetSheet, gold, cream, sqlQuery
 
         var id: UUID {
             makeID(group: 1, number: rawValue)
@@ -94,7 +95,8 @@ public enum MarketingSeed {
             let data = Data(text.utf8)
             let capture = PasteboardCapture(
                 typeIdentifier: UTType.utf8PlainText.identifier, payload: data, payloadString: text,
-                frontmostBundleID: source.bundleID, timestamp: now.addingTimeInterval(-Double(index + 21) * 300),
+                frontmostBundleID: source.bundleID,
+                timestamp: now.addingTimeInterval(-Double(index + Clip.allCases.count + 1) * 300),
                 contentHash: data.sha256Hex
             ).with(captureMethod: .paste)
             return Entry(
@@ -122,31 +124,31 @@ private extension MarketingSeed.Clip {
 
     var collectionID: UUID {
         let index = switch self {
-        case .gate, .guide, .packing, .pass: 0
-        case .jar, .snippet, .groceries, .invitation, .leaves, .method: 1
-        case .standup, .recipeFile: 2
-        case .basil, .clay, .designFile: 3
-        case .secret, .swift, .git, .swiftDocs, .json: 4
+        case .gate, .guide, .packing, .pass, .hotel, .ferry: 0
+        case .jar, .snippet, .groceries, .invitation, .leaves, .method, .focaccia: 1
+        case .standup, .recipeFile, .releaseNotes, .budgetSheet: 2
+        case .basil, .clay, .designFile, .gold, .cream: 3
+        case .secret, .swift, .git, .swiftDocs, .json, .sqlQuery: 4
         }
         return MarketingSeed.collections[index].id
     }
 
     var app: MarketingSourceApp {
         switch self {
-        case .guide, .swiftDocs, .secret: .browser
-        case .invitation: .messages
-        case .basil, .clay: .design
+        case .guide, .swiftDocs, .secret, .ferry: .browser
+        case .invitation, .focaccia: .messages
+        case .basil, .clay, .gold, .cream: .design
         case .json, .git: .terminal
-        case .swift: .editor
-        case .recipeFile, .designFile: .files
+        case .swift, .sqlQuery: .editor
+        case .recipeFile, .designFile, .budgetSheet: .files
         case .pass, .jar, .leaves: .preview
-        case .gate, .packing, .snippet, .standup, .groceries, .method: .notes
+        case .gate, .packing, .snippet, .standup, .groceries, .method, .hotel, .releaseNotes: .notes
         }
     }
 
     var captureMethod: CaptureMethod {
         switch self {
-        case .packing, .snippet: .note
+        case .packing, .snippet, .releaseNotes: .note
         case .jar: .share
         default: .paste
         }
@@ -155,7 +157,7 @@ private extension MarketingSeed.Clip {
     var type: String {
         switch self {
         case .pass, .jar, .leaves: UTType.png.identifier
-        case .recipeFile, .designFile: UTType.fileURL.identifier
+        case .recipeFile, .designFile, .budgetSheet: UTType.fileURL.identifier
         default: UTType.utf8PlainText.identifier
         }
     }
@@ -180,6 +182,14 @@ private extension MarketingSeed.Clip {
         case .invitation: "Pesto night at Dana's, Friday at 7:00 pm. Bring the basil and pecorino."
         case .json: "{ \"recipe\": \"pesto\",\n  \"servings\": 4 }"
         case .method: "Toast the pine nuts. Crush the basil, sea salt, and garlic in a mortar. Fold in the cheese last."
+        case .hotel: "Harbor hotel check-in from 3:00 pm · Confirmation GH-4821"
+        case .ferry: "https://example.com/genoa/camogli-ferry"
+        case .focaccia: "Warm focaccia from the bakery near Piazza De Ferrari — grab extra olive oil."
+        case .releaseNotes: "Release checklist: verify notarized DMG, Sparkle appcast, and dark-mode stills."
+        case .budgetSheet: "file:///Users/demo/Documents/Launch-Checklist.pdf"
+        case .gold: "#C9A227"
+        case .cream: "#FAF7EE"
+        case .sqlQuery: "SELECT title, copied_at FROM clips WHERE pinned = 1 ORDER BY copied_at DESC LIMIT 20;"
         case .pass, .jar, .leaves: nil
         }
     }

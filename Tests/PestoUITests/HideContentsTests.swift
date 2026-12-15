@@ -5,31 +5,40 @@ final class HideContentsTests: PestoUITestCase {
     func test_hideClipContents_coversTheCardsAndShowBringsThemBack() {
         launch()
         showOverlay()
-        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
+        let sample = card(containing: "Quarterly report")
+        XCTAssertTrue(sample.waitUntilExists(timeout: 10))
         capture("cards-shown")
 
         send(.toggleHideContents)
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        waitForNonExistence(sample, timeout: 5, "hiding contents must conceal clip text")
         capture("cards-hidden-for-sharing")
 
         send(.toggleHideContents)
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
-        XCTAssertTrue(cards.firstMatch.exists)
+        XCTAssertTrue(sample.waitUntilExists(timeout: 5), "showing contents must restore clip text")
         capture("cards-shown-again")
     }
 
     func test_aCoveredCardCanBeShownOnItsOwn_andIsHiddenAgainOnRequest() {
         launch()
         showOverlay()
-        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
+        let firstSample = card(containing: "Quarterly report")
+        let secondSample = card(containing: "Team lunch")
+        XCTAssertTrue(firstSample.waitUntilExists(timeout: 10))
+        XCTAssertTrue(secondSample.waitUntilExists(timeout: 5))
 
         send(.toggleHideContents)
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        waitForNonExistence(firstSample, timeout: 5, "first card must be covered")
+        waitForNonExistence(secondSample, timeout: 5, "second card must be covered")
+
         let card = cards.element(boundBy: 0)
         card.rightClick()
         XCTAssertTrue(app.menuItems["Show"].waitUntilExists(timeout: 5), "a covered card offers Show")
         app.menuItems["Show"].click()
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(
+            cards.element(boundBy: 0).label.contains("hidden") == false,
+            "the revealed card should no longer say hidden"
+        )
+        XCTAssertFalse(secondSample.exists, "revealing one card must keep other cards covered")
         capture("one-card-shown-while-the-rest-are-hidden")
 
         card.rightClick()
@@ -38,7 +47,9 @@ final class HideContentsTests: PestoUITestCase {
             "a card shown by hand can be hidden again"
         )
         chooseMenuItem("Privacy", "Hide Again")
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(
+            cards.matching(NSPredicate(format: "label CONTAINS 'hidden'")).firstMatch.waitUntilExists(timeout: 5)
+        )
         card.rightClick()
         XCTAssertTrue(
             app.menuItems["Show"].waitUntilExists(timeout: 5),

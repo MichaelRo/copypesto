@@ -87,8 +87,12 @@ final class SearchKeyboardTests: PestoUITestCase {
 
         app.typeKey(.return, modifierFlags: [])
 
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: overlay)
-        waitForExpectations(timeout: 5)
+        waitForNonExistence(overlay, timeout: 5, "Return in search must close the shelf")
+        XCTAssertEqual(
+            waitForPaste(count: 1).first?.hasPrefix("Quarterly report draft"),
+            true,
+            "Return in search must paste the top result"
+        )
     }
 
     func test_downArrowInSearch_movesToTheNextResultAndReturnPastesIt() {

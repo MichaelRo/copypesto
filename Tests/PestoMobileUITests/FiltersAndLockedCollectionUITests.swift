@@ -46,10 +46,19 @@ final class FiltersAndLockedCollectionUITests: MobileUITestCase {
         XCTAssertTrue(sheet.waitForNonExistence(timeout: timeout))
 
         let sensitive = element(MobileAccessibilityID.sensitiveChip, in: app)
-        if sensitive.waitForExistence(timeout: 5), sensitive.frame.maxX <= app.frame.maxX {
-            sensitive.tap()
-            sensitive.tap()
+        XCTAssertTrue(sensitive.waitForExistence(timeout: timeout), "Sensitive chip missing")
+        for _ in 0..<6 where sensitive.frame.maxX > app.frame.maxX - 8 || sensitive.frame.minX < 0 {
+            dragStart.press(forDuration: 0.15, thenDragTo: dragEnd)
         }
+        let allCount = cards(in: app).count
+        sensitive.tap()
+        XCTAssertTrue(
+            cards(in: app).matching(NSPredicate(format: "label CONTAINS 'sensitive' OR label CONTAINS 'hidden'"))
+                .firstMatch.waitForExistence(timeout: timeout),
+            "Sensitive filter should show sensitive clips"
+        )
+        XCTAssertLessThan(cards(in: app).count, allCount, "Sensitive filter should narrow the grid")
+        sensitive.tap()
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
     }
 

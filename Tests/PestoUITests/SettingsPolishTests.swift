@@ -132,8 +132,17 @@ final class SettingsPolishTests: PestoUITestCase {
         openSettings(pane: "General")
         let toggle = element(AccessibilityID.shelfSuggestionsSettingsToggle)
         XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "no shelf suggestions toggle in General settings")
+        let initial = toggle.value as? Int
+        toggle.click()
+        XCTAssertNotEqual(toggle.value as? Int, initial, "shelf suggestions toggle should flip state")
+        toggle.click()
+        XCTAssertEqual(toggle.value as? Int, initial, "shelf suggestions toggle should flip back")
+
         let resetButton = element(AccessibilityID.resetSuggestionsButton)
         XCTAssertTrue(resetButton.waitUntilExists(timeout: 5), "no reset suggestions button in General settings")
+        XCTAssertTrue(resetButton.isEnabled)
+        resetButton.click()
+        XCTAssertTrue(resetButton.exists)
     }
 
     func test_settings_generalGroupsShelfCopyPasteAndFloatingWindow() {

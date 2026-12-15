@@ -25,15 +25,11 @@ final class BackdropContrastUITests: PestoUITestCase {
             XCTFail("could not sample luminance for \(step)")
             return
         }
-        // Shelf must never collapse to an invisible pure-white/black void and must maintain visible bounds.
-        XCTAssertGreaterThanOrEqual(centerLum, 0.0, "invalid center luminance for \(step)")
-        XCTAssertLessThanOrEqual(centerLum, 1.0, "invalid center luminance for \(step)")
-        if step.contains("-solid-") {
-            XCTAssertGreaterThan(
-                abs(centerLum - edgeLum), 0.002,
-                "solid shelf edge should separate from interior for \(step) (center=\(centerLum), edge=\(edgeLum))"
-            )
-        }
+        // Shelf must maintain visible bounds and non-trivial edge/interior separation in both solid and glass.
+        XCTAssertGreaterThan(
+            abs(centerLum - edgeLum), 0.002,
+            "shelf edge should separate from interior for \(step) (center=\(centerLum), edge=\(edgeLum))"
+        )
     }
 
     func test_whenRenderingSolidAndGlassAcrossBackdropsThemesAndAppearances_thenContrastAndEdgeHold() {

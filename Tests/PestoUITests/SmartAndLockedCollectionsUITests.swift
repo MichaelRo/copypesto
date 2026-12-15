@@ -3,7 +3,7 @@ import XCTest
 
 final class SmartAndLockedCollectionsUITests: PestoUITestCase {
     func test_whenCreatingSmartCollection_thenRulesFilterMatchingClips() {
-        launch(seed: "mixed")
+        launch(seed: "basic")
         send(.openSettings)
         XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
         element(AccessibilityID.settingsSidebar("Collections")).click()
@@ -15,7 +15,7 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         let nameField = settingsWindow.sheets.firstMatch.textFields.firstMatch
         XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
         nameField.click()
-        nameField.typeText("LinksOnly")
+        nameField.typeText("TextOnly")
 
         let smartSegment = settingsWindow.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Smart"))
@@ -23,21 +23,21 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         XCTAssertTrue(smartSegment.waitUntilExists(timeout: 5))
         smartSegment.click()
 
-        let linksTemplate = settingsWindow.buttons["Links"].firstMatch
-        if linksTemplate.waitUntilExists(timeout: 3) {
-            linksTemplate.click()
-        }
-
         let saveButton = settingsWindow.buttons["Save"].firstMatch
         XCTAssertTrue(saveButton.waitUntilExists(timeout: 5))
         saveButton.click()
 
         settingsWindow.typeKey("w", modifierFlags: .command)
         showOverlay()
-        let chip = element(AccessibilityID.collectionChip("LinksOnly"))
+        let allCount = cards.count
+        let chip = element(AccessibilityID.collectionChip("TextOnly"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5))
         chip.click()
-        XCTAssertTrue(chip.isSelected || cards.firstMatch.waitUntilExists(timeout: 5))
+        XCTAssertTrue(chip.isSelected, "TextOnly chip should be selected")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { !self.cards.isEmpty && self.cards.count < allCount },
+            "smart collection should filter to matching text clips (\(cards.count) vs \(allCount))"
+        )
     }
 
     func test_whenLockingCollectionWithRefusedAuth_thenCollectionStaysLocked() {
@@ -92,36 +92,36 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
     func test_whenUsingCustomDateRangeFilter_thenApplyAndClearWork() {
         launch()
         showOverlay()
+        let initialCount = cards.count
+        XCTAssertGreaterThan(initialCount, 0)
 
         let searchButton = element(AccessibilityID.searchButton)
-        if searchButton.waitUntilExists(timeout: 5) {
-            searchButton.click()
-        }
+        XCTAssertTrue(searchButton.waitUntilExists(timeout: 5))
+        searchButton.click()
         let moreRanges = element(AccessibilityID.filterChip("More time ranges"))
         XCTAssertTrue(moreRanges.waitUntilExists(timeout: 5))
         moreRanges.click()
 
-        let onADay = app.menuItems["On a Day"].firstMatch
-        XCTAssertTrue(onADay.waitUntilExists(timeout: 5))
-        onADay.click()
+        let customRangeItem = app.menuItems["Custom Date Range\u{2026}"].firstMatch
+        XCTAssertTrue(customRangeItem.waitUntilExists(timeout: 5))
+        customRangeItem.click()
 
         let customRow = element(AccessibilityID.customDateRangeRow)
-        if customRow.waitUntilExists(timeout: 3) {
-            let apply = element(AccessibilityID.customDateApplyButton)
-            XCTAssertTrue(apply.waitUntilExists(timeout: 5))
-            apply.click()
+        XCTAssertTrue(customRow.waitUntilExists(timeout: 5), "custom date range popover did not open")
+        let apply = element(AccessibilityID.customDateApplyButton)
+        XCTAssertTrue(apply.waitUntilExists(timeout: 5))
+        apply.click()
+        waitForNonExistence(customRow, timeout: 5, "Apply should dismiss custom date range popover")
 
-            moreRanges.click()
-            let onADayAgain = app.menuItems["On a Day"].firstMatch
-            if onADayAgain.waitUntilExists(timeout: 3) {
-                onADayAgain.click()
-            }
-            let clear = element(AccessibilityID.customDateClearButton)
-            if clear.waitUntilExists(timeout: 3) {
-                clear.click()
-            }
-        }
+        moreRanges.click()
+        let customRangeAgain = app.menuItems["Custom Date Range\u{2026}"].firstMatch
+        XCTAssertTrue(customRangeAgain.waitUntilExists(timeout: 5))
+        customRangeAgain.click()
+        let clear = element(AccessibilityID.customDateClearButton)
+        XCTAssertTrue(clear.waitUntilExists(timeout: 5), "Clear button missing in custom date range")
+        clear.click()
         XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 5))
+        XCTAssertEqual(cards.count, initialCount, "clearing custom date range should restore all clips")
     }
 
     func test_whenEditingClipInInspector_thenPinColorAndExpiryWork() {
@@ -141,17 +141,38 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         let pin = clipWindow.descendants(matching: .any).matching(identifier: AccessibilityID.clipInspectorPinned)
             .firstMatch
         XCTAssertTrue(pin.waitUntilExists(timeout: 5))
+        let wasPinned = pin.isSelected
         pin.click()
+        XCTAssertTrue(
+            waitForCondition(timeout: 3) { pin.isSelected != wasPinned },
+            "pin chip should toggle selected state"
+        )
 
         let color = clipWindow.descendants(matching: .any).matching(identifier: AccessibilityID.clipInspectorColor)
             .firstMatch
         XCTAssertTrue(color.waitUntilExists(timeout: 5))
         color.click()
+        let teal = app.menuItems["Teal"].firstMatch
+        XCTAssertTrue(teal.waitUntilExists(timeout: 5), "color menu did not open")
+        teal.click()
+        XCTAssertTrue(
+            waitForCondition(timeout: 3) { color.label.localizedCaseInsensitiveContains("Teal") },
+            "color chip should reflect Teal, got: \(color.label)"
+        )
 
         let more = clipWindow.descendants(matching: .any).matching(identifier: AccessibilityID.clipInspectorMore)
             .firstMatch
         XCTAssertTrue(more.waitUntilExists(timeout: 5))
         more.click()
+        let setExpiry = app.menuItems["Set Expiry"].firstMatch
+        XCTAssertTrue(setExpiry.waitUntilExists(timeout: 5), "Set Expiry submenu missing in More menu")
+        setExpiry.hover()
+        let oneHour = app.menuItems["Expire in 1 Hour"].firstMatch
+        XCTAssertTrue(oneHour.waitUntilExists(timeout: 5), "Expire in 1 Hour item missing")
+        oneHour.click()
+        let expiry = clipWindow.descendants(matching: .any).matching(identifier: AccessibilityID.clipInspectorExpiry)
+            .firstMatch
+        XCTAssertTrue(expiry.waitUntilExists(timeout: 5), "expiry chip should appear after setting 1 Hour expiry")
 
         clipWindow.typeKey(.escape, modifierFlags: [])
         waitForNonExistence(clipWindow, timeout: 5, "Esc closes the Clip window")

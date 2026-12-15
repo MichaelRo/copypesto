@@ -51,8 +51,9 @@ final class ShelfGeometryTests: PestoUITestCase {
     func test_undoOfferAfterADeleteIsWhollyInsideThePanel() {
         let setups: [(defaults: [String: String], accessibility: String)] = [
             ([:], "trusted"), (["cardSize": "compact"], "trusted"), (["cardSize": "large"], "trusted"),
-            (["shelfPosition": "top"], "trusted"), (["cardSize": "compact", "shelfPosition": "top"], "trusted"),
-            ([:], "denied"), (["shelfPosition": "top"], "denied"), ([:], "import")
+            (["shelfPosition": "underNotch"], "trusted"),
+            (["cardSize": "compact", "shelfPosition": "underNotch"], "trusted"),
+            ([:], "denied"), (["shelfPosition": "underNotch"], "denied"), ([:], "import")
         ]
         for (extra, accessibility) in setups {
             // "import" is the import offer's banner (another clipboard app's library found), with Accessibility
@@ -70,6 +71,9 @@ final class ShelfGeometryTests: PestoUITestCase {
             let banner = element(AccessibilityID.undoBanner)
             XCTAssertTrue(banner.waitUntilExists(timeout: 5), "undo offer missing \(extra)")
             let panel = overlay.frame
+            if extra["shelfPosition"] == "underNotch" {
+                XCTAssertLessThan(panel.minY, 100, "underNotch shelf must sit at the top \(extra)")
+            }
             let offer = banner.frame
             let screen = overlay.screenFrame
             XCTAssertGreaterThanOrEqual(offer.minY, panel.minY, "top edge inside the panel \(extra)")

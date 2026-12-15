@@ -260,7 +260,8 @@ final class OnboardingAndStatesTests: PestoUITestCase {
         for mode in ["light", "dark"] {
             launch(defaults: ["hasOnboarded": "true", "appearanceMode": mode])
             showOverlay()
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            XCTAssertTrue(overlay.exists, "overlay must be visible in \(mode) mode")
+            XCTAssertGreaterThan(cards.count, 0, "seeded cards must render in \(mode) mode")
             capture("overlay-\(mode)")
             app.terminate()
             try? FileManager.default.removeItem(at: workDirectory.appendingPathComponent(UITestSupport.readyFileName))

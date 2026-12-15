@@ -68,6 +68,47 @@ class MobileUITestCase: XCTestCase {
         add(attachment)
     }
 
+    @discardableResult
+    func waitForCondition(
+        timeout: TimeInterval = 10,
+        pollInterval: TimeInterval = 0.05,
+        _ condition: () -> Bool
+    )
+    -> Bool {
+        if condition() { return true }
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while Date.now < deadline {
+            RunLoop.current.run(until: Date.now.addingTimeInterval(pollInterval))
+            if condition() { return true }
+        }
+        return condition()
+    }
+
+    func waitForNonExistence(
+        _ element: XCUIElement,
+        timeout: TimeInterval = 5,
+        _ message: String = "",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while element.exists, Date.now < deadline {
+            RunLoop.current.run(until: Date.now.addingTimeInterval(0.05))
+        }
+        XCTAssertFalse(element.exists, message, file: file, line: line)
+    }
+
+    func waitForSettledFrame(_ item: XCUIElement, maxSteps: Int = 20) -> CGRect {
+        var frame = item.frame
+        for _ in 0..<maxSteps {
+            RunLoop.current.run(until: Date.now.addingTimeInterval(0.05))
+            let next = item.frame
+            if next == frame, item.isHittable { break }
+            frame = next
+        }
+        return frame
+    }
+
     func withoutIdleAnimationWait(in app: XCUIApplication, perform work: () -> Void) {
         let key = "idleAnimationWaitEnabled"
         let setter = NSSelectorFromString("setIdleAnimationWaitEnabled:")
@@ -110,13 +151,7 @@ class MobileUITestCase: XCTestCase {
     /// a submenu's parent stays on screen, so only the last item of a path is tapped again.
     private func tapWhenSettled(_ item: XCUIElement, retries: Bool, file: StaticString, line: UInt) {
         for _ in 0..<(retries ? 3 : 1) {
-            var frame = item.frame
-            for _ in 0..<20 {
-                usleep(50_000)
-                let next = item.frame
-                if next == frame, item.isHittable { break }
-                frame = next
-            }
+            let frame = waitForSettledFrame(item)
             guard item.exists else { return }
             item.tap()
             guard retries else { return }

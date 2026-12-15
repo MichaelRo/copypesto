@@ -490,6 +490,31 @@ class PestoUITestCase: XCTestCase {
     }
 }
 
+extension PestoUITestCase {
+    @discardableResult
+    func waitForCondition(
+        timeout: TimeInterval = 5,
+        pollInterval: TimeInterval = 0.05,
+        _ condition: () -> Bool
+    )
+    -> Bool {
+        if condition() { return true }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(pollInterval))
+            if condition() { return true }
+        }
+        return condition()
+    }
+
+    @discardableResult
+    func waitForCapture(containing text: String, timeout: TimeInterval = 5) -> XCUIElement {
+        let target = card(containing: text)
+        XCTAssertTrue(target.waitUntilExists(timeout: timeout), "expected captured clip '\(text)'")
+        return target
+    }
+}
+
 private extension PestoUITestCase {
     func addLaunchSwitches(
         to environment: inout [String: String],

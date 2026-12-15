@@ -6,7 +6,7 @@ import XCTest
 /// check.
 final class AnimationStressTests: PestoUITestCase {
     func test_rapidShowAndHide_keepsTheAppAlive() {
-        launch()
+        launch(motion: true)
 
         for _ in 0..<12 {
             send(.showOverlay)
@@ -21,7 +21,7 @@ final class AnimationStressTests: PestoUITestCase {
     }
 
     func test_quickMenuAndPinnedWindow_toggleWithoutCrashing() {
-        launch()
+        launch(motion: true)
 
         for _ in 0..<5 {
             send(.showQuickMenu)

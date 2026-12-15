@@ -15,6 +15,10 @@ final class FloatingWindowHoverUITests: PestoUITestCase {
         firstCard.hover()
 
         let popover = element(AccessibilityID.cardDetailPopover)
+        if !popover.waitUntilExists(timeout: 2) {
+            cards.element(boundBy: 1).hover()
+            firstCard.hover()
+        }
         XCTAssertTrue(popover.waitUntilExists(timeout: 4), "hover detail did not open in floating window")
 
         panel.scroll(byDeltaX: -120, deltaY: 0)

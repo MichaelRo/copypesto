@@ -12,9 +12,10 @@ final class URLCardMenuUITests: PestoUITestCase {
         copyToClipboard("https://example.com/article")
 
         let urlCard = waitForCapture(containing: "example.com/article", timeout: 10)
-        // Wait for the 10 ms link preview stub to populate ogTitle on the live open card before right-clicking.
+        // Wait for the 10 ms link preview stub to populate ogTitle ("Stub page <seed>") in value before right-clicking.
         XCTAssertTrue(
-            waitForCondition(timeout: 5) { urlCard.label.contains("Example") || urlCard.label.contains("article") }
+            waitForCondition(timeout: 5) { ((urlCard.value as? String) ?? "").contains("Stub page") },
+            "Link preview stub did not populate page title before opening context menu"
         )
 
         urlCard.rightClick()

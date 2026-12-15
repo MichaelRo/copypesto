@@ -59,7 +59,12 @@ final class OverlayFlowTests: PestoUITestCase {
         capture("before-select")
 
         target.hover()
-        XCTAssertTrue(element(AccessibilityID.cardDetailPopover).waitUntilExists(timeout: 5))
+        let popover = element(AccessibilityID.cardDetailPopover)
+        if !popover.waitUntilExists(timeout: 2) {
+            cards.element(boundBy: 1).hover()
+            target.hover()
+        }
+        XCTAssertTrue(popover.waitUntilExists(timeout: 5))
         capture("popover-open")
         target.doubleClick()
 

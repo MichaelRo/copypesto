@@ -20,6 +20,7 @@ final class CardPinAndExpiryUITests: PestoUITestCase {
             "card reports pinned in accessibility value"
         )
 
+        target.click()
         overlay.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(
             waitForCondition(timeout: 5) { !((target.value as? String) ?? "").contains("pinned") },
@@ -42,12 +43,14 @@ final class CardPinAndExpiryUITests: PestoUITestCase {
         let burn = app.menuItems["Burn After Paste"].firstMatch
         XCTAssertTrue(burn.waitUntilExists(timeout: 5))
         burn.click()
+        waitForNonExistence(burn, timeout: 3, "context menu should close after setting burn after paste")
 
         XCTAssertTrue(
             waitForCondition(timeout: 5) { ((target.value as? String) ?? "").contains("burns after paste") },
             "card shows burn-after-paste badge"
         )
 
+        target.click()
         overlay.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(
             waitForCondition(timeout: 5) { !((target.value as? String) ?? "").contains("burns after paste") },

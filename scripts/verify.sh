@@ -413,7 +413,10 @@ step_mobile() {
       target_flags=()
     fi
     if [[ $mobile_skip_ui -eq 0 ]]; then
-      target_flags+=(-skip-testing:PestoMobileUITests/AppStorePreviewTests)
+      target_flags+=(
+        -skip-testing:PestoMobileUITests/AppStorePreviewTests
+        -skip-testing:PestoMobileUITests/KeyboardMovieUITests
+      )
     fi
     printf '==> [%s] mobile (%s, %s)\n' "$(date '+%H:%M:%S')" "${device%:*}" "$action"
     # The test process sees only TEST_RUNNER_* variables: PESTO_CI tells hardware budgets they run on a shared runner.

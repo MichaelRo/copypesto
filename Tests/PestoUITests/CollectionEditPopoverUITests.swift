@@ -24,6 +24,7 @@ final class CollectionEditPopoverUITests: PestoUITestCase {
 
         let field = overlay.textFields.firstMatch
         XCTAssertTrue(field.waitUntilExists(timeout: 5), "Edit Collection popover opens with name field")
+        capture("collection-edit-popover")
         field.click()
         field.typeKey("a", modifierFlags: .command)
         field.typeText("Client Work\r")

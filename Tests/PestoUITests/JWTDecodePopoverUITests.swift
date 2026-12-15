@@ -25,6 +25,7 @@ final class JWTDecodePopoverUITests: PestoUITestCase {
         let copyPayload = element(AccessibilityID.decodeJWTCopyPayload)
         XCTAssertTrue(copyPayload.waitUntilExists(timeout: 5), "Decoded JWT popover opens with Copy Payload")
         XCTAssertTrue(overlay.staticTexts["Decoded JWT"].exists)
+        capture("jwt-decode-popover")
         copyPayload.click()
 
         XCTAssertTrue(

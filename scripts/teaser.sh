@@ -39,6 +39,10 @@ fi
 
 raw=".build/teaser/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$raw"
+TEST_SIGN_ARGS=()
+if [ -n "${CI:-}" ] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "Apple Development"; then
+  TEST_SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+fi
 for mode in light dark; do
   echo "taking the $mode frames..."
   result="$raw/$mode.xcresult"
@@ -49,7 +53,7 @@ for mode in light dark; do
     rm -rf "$result"
     if xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug -destination 'platform=macOS' \
       -derivedDataPath .build/xcode \
-      CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+      ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
       -only-testing:PestoUITests/TeaserFramesTests -resultBundlePath "$result" test >"$raw/$mode.log" 2>&1; then
       break
     fi

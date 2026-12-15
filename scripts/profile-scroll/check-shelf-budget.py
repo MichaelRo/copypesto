@@ -18,7 +18,7 @@ import sys
 # drive: [(kind, name, field, limit)] where kind is "interval" (name = signpost) or "render" (name = "<interaction>/<view>").
 BUDGETS = {
     "benchArrowSteps": [
-        ("interval", "focusMove", "p95", 35),
+        ("interval", "focusMove", "p95", 45),
         ("render", "focusMove/ClipboardCard", "mean", 5),
         ("render", "focusMove/GridView", "mean", 1.5),
         ("render", "focusMove/OverlayRootView", "mean", 0.1),

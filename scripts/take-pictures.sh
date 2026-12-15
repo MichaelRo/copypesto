@@ -19,10 +19,15 @@ result="$raw/doc.xcresult"
 mkdir -p "$raw" "$shots"
 rm -f .build/marketing/SOURCE .build/app-store/raw/SOURCE
 
+TEST_SIGN_ARGS=()
+if [[ -n "${CI:-}" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "Apple Development"; then
+  TEST_SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+fi
+
 xcodebuild_test() {
   xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug -destination 'platform=macOS' \
     -derivedDataPath .build/xcode \
-    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
     "$@" test
 }
 

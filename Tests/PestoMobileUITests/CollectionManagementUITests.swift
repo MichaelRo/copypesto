@@ -32,5 +32,6 @@ final class CollectionManagementUITests: MobileUITestCase {
             app.staticTexts["Errands"].firstMatch.waitForExistence(timeout: timeout),
             "new collection appears in collections list or sidebar"
         )
+        capture("mobile-collection-created")
     }
 }

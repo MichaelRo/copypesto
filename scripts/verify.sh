@@ -416,6 +416,7 @@ step_mobile() {
       target_flags+=(
         -skip-testing:PestoMobileUITests/AppStorePreviewTests
         -skip-testing:PestoMobileUITests/KeyboardMovieUITests
+        -skip-testing:PestoMobileUITests/CrossPlatformSyncUITests
       )
     fi
     printf '==> [%s] mobile (%s, %s)\n' "$(date '+%H:%M:%S')" "${device%:*}" "$action"
@@ -465,6 +466,7 @@ step_hosted_and_ui() {
     -skip-testing:PestoUITests/DocScreenshotTests
     -skip-testing:PestoUITests/TeaserFramesTests
     -skip-testing:PestoUITests/SearchMovieTests
+    -skip-testing:PestoUITests/CrossPlatformSyncUITests
   )
   TEST_LABEL="hosted + UI tests"
   if [[ $SKIP_UI -eq 1 ]]; then

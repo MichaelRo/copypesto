@@ -706,6 +706,10 @@ verify-changed: ## [Test] Lint, Core and hosted tests, plus only the UI suites t
 verify-fast: ## [Test] Lint, Core tests and a Debug build only (scripts/verify.sh --fast)
 	scripts/verify.sh --fast
 
+.PHONY: test-cross-platform-sync
+test-cross-platform-sync: ## [Test] Live folder sync relay across real Mac, iPhone, and iPad UI builds
+	scripts/test-cross-platform-sync.sh
+
 .PHONY: clean
 clean: ## [Maintenance] Delete local build artifacts (.build/xcode, xcode-release, xcode-profile)
 	rm -rf $(BUILD_DIR) .build/xcode-release .build/xcode-profile

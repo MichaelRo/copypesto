@@ -19,6 +19,7 @@ final class SearchFiltersAndPrivacyUITests: MobileUITestCase {
         if linkChip.waitForExistence(timeout: 3) {
             linkChip.tap()
             XCTAssertTrue(card(containing: "copypesto.net", in: app).waitForExistence(timeout: timeout))
+            capture("mobile-search-and-kind-filter")
         }
     }
 }

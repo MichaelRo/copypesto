@@ -15,6 +15,7 @@ final class BulkSelectionActionsUITests: PestoUITestCase {
 
         let pinSelected = element(AccessibilityID.pinSelectedButton)
         XCTAssertTrue(pinSelected.waitUntilExists(timeout: 5))
+        capture("bulk-selection-bar")
         let pinnedPredicate = NSPredicate(format: "value CONTAINS[c] 'pinned'")
         let beforePinned = cards.matching(pinnedPredicate).count
 

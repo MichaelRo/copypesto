@@ -30,9 +30,13 @@ take=$(mktemp -d "$PWD/.build/motion/$1.XXXXXXXX")
 xcrun swiftc -parse-as-library scripts/record-search.swift -o .build/motion/record-search
 echo "Recording in $take"
 export TEST_RUNNER_PESTO_FEATURE_MOVIE=1
+TEST_SIGN_ARGS=()
+if [[ -n "${CI:-}" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "Apple Development"; then
+    TEST_SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+fi
 xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug -destination 'platform=macOS,arch=arm64' \
-    -derivedDataPath .build/xcode CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES \
-    CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "-only-testing:PestoUITests/$suite/$test_name" test \
+    -derivedDataPath .build/xcode ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
+    "-only-testing:PestoUITests/$suite/$test_name" test \
     >"$take/build.log" 2>&1 &
 runner=$!
 trap 'kill "$runner" 2>/dev/null || true' EXIT

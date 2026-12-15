@@ -51,7 +51,9 @@ final class PrivacyUITests: MobileUITestCase {
         if toggleControl.exists {
             toggleControl.tap()
         } else {
-            hide.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+            hide.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5))
+                .withOffset(CGVector(dx: -26, dy: 0))
+                .tap()
         }
         let toggled = NSPredicate { _, _ in hide.value as? String == "1" }
         _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: toggled, object: nil)], timeout: 3)

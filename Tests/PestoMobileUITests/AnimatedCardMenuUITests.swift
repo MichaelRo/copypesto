@@ -21,6 +21,7 @@ final class AnimatedCardMenuUITests: MobileUITestCase {
         _ = waitForSettledFrame(gif)
 
         withoutIdleAnimationWait(in: app) {
+            XCTAssertEqual(observedColors(), [0, 1], "GIF should finish analysis and animate before long-press")
             gif.press(forDuration: 1.0)
             XCTAssertTrue(app.buttons["Edit Details"].waitForExistence(timeout: timeout))
             let preview = app.buttons["Preview"].firstMatch

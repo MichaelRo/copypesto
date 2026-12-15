@@ -16,6 +16,7 @@ extension AppState {
     func completeUnlock(at date: Date = Date()) {
         AuthenticationGrace.shared.record()
         let wasLocked = isHistoryLocked
+        suppressAutomaticUnlockPrompt = false
         isHistoryLocked = false
         lastBiometricUnlock = date
         if wasLocked { startSimilarityWork() }
@@ -26,6 +27,7 @@ extension AppState {
         guard AppDefaults.store.value(for: Setting.biometricLockEnabled) else { return }
         cancelAsk()
         lastBiometricUnlock = nil
+        suppressAutomaticUnlockPrompt = true
         isHistoryLocked = true
         openedLockedCollections = []
         closeTextEditor?()

@@ -84,6 +84,6 @@ final class HistoryLockTests: PestoUITestCase {
             element(AccessibilityID.lockOverlay).waitUntilExists(timeout: 5),
             "manual lock must cover history"
         )
-        XCTAssertEqual(cards.count, 0)
+        waitForNonExistence(cards.firstMatch, timeout: 5, "manual lock must hide all cards")
     }
 }

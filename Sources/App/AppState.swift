@@ -68,6 +68,8 @@ final class AppState {
 
     /// `true` when biometric lock is active — grid is blurred until Touch ID succeeds.
     var isHistoryLocked = false
+    /// Prevents automatic biometric re-prompting immediately after a manual lock while the shelf stays visible.
+    var suppressAutomaticUnlockPrompt = false
     /// Whether this Mac can ask for Touch ID or a password. Refreshed at launch, every 15 s by the lock watchdog and
     /// when Settings opens, so a view never calls LocalAuthentication itself.
     private(set) var authenticationAvailability = AuthenticationAvailability.available

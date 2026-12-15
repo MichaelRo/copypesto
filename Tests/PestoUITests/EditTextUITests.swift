@@ -153,4 +153,26 @@ final class EditTextUITests: PestoUITestCase {
         ).firstMatch
         XCTAssertTrue(updated.waitUntilExists(timeout: 10), "floating window card did not update")
     }
+
+    func test_editingPlainTextIntoSecret_masksCardAndSurvivesRelaunch() {
+        openEditor(for: "Plain text before secret")
+        replaceText(with: "4111 2222 3333 4444")
+        editWindow.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(editWindow, timeout: 5)
+
+        showOverlay()
+        let masked = card(containing: "4444")
+        XCTAssertTrue(masked.waitUntilExists(timeout: 10), "edited secret card missing")
+        XCTAssertFalse((masked.value as? String ?? "").contains("4111 2222"), "secret must be masked")
+        XCTAssertEqual(cardCount(containing: "Plain text before secret"), 0)
+
+        relaunch()
+        showOverlay()
+        let afterRelaunch = card(containing: "4444")
+        XCTAssertTrue(afterRelaunch.waitUntilExists(timeout: 10), "edited secret must persist across relaunch")
+        XCTAssertFalse(
+            (afterRelaunch.value as? String ?? "").contains("4111 2222"),
+            "secret must stay masked after relaunch"
+        )
+    }
 }

@@ -65,6 +65,8 @@ public struct UndoEntry: Sendable {
         case let .snippetsMade(replacements), let .textReplaced(replacements),
              let .secretChosen(replacements, _, _):
             replacements.map(\.id)
+        case let .clipsEdited(edits), let .sensitivityMarked(edits, _):
+            edits.map(\.id)
         case let .group(entries): entries.flatMap(\.replacedClipIDs)
         default: []
         }

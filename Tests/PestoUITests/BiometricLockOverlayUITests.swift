@@ -13,10 +13,17 @@ final class BiometricLockOverlayUITests: PestoUITestCase {
 
         let usePassword = app.buttons["Use Password\u{2026}"]
         XCTAssertTrue(usePassword.waitUntilExists(timeout: 5), "Use Password button missing")
+        let unlockControl = element(AccessibilityID.unlockButton)
+        XCTAssertTrue(
+            unlockControl.exists || app.buttons["Try Again"].exists || usePassword.exists,
+            "lock overlay must show an unlock control"
+        )
         usePassword.click()
 
-        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         XCTAssertTrue(overlay.exists, "shelf must stay open during async auth")
-        XCTAssertTrue(element(AccessibilityID.lockOverlay).exists, "history must remain locked on refused auth")
+        XCTAssertTrue(
+            element(AccessibilityID.lockOverlay).waitUntilExists(timeout: 5),
+            "history must remain locked on refused auth"
+        )
     }
 }

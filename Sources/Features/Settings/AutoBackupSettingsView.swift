@@ -175,6 +175,15 @@ struct AutoBackupSheet: View {
     }
 
     private func chooseFolder() {
+        #if DEBUG
+        if RuntimeConfiguration.current.mode == .uiTest,
+           let path = ProcessInfo.processInfo.environment["PESTO_UITEST_BACKUP_FOLDER"],
+           !path.isEmpty
+        {
+            otherFolder = URL(fileURLWithPath: path, isDirectory: true)
+            return
+        }
+        #endif
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

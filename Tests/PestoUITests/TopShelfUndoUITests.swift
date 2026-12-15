@@ -3,8 +3,9 @@ import XCTest
 
 final class TopShelfUndoUITests: PestoUITestCase {
     func test_whenDeletingClipAndCollectionOnTopShelf_thenCommandZShowsUndoAndRestoresInPlace() {
-        launch(defaults: ["hasOnboarded": "true", "shelfPosition": "top"])
+        launch(defaults: ["hasOnboarded": "true", "shelfPosition": "underNotch"])
         showOverlay()
+        XCTAssertLessThan(overlay.frame.minY, 100, "underNotch shelf must sit at the top of the screen")
 
         // Delete first clip and restore with ⌘Z
         let firstLabel = cards.firstMatch.label

@@ -52,4 +52,28 @@ final class ShelfSuggestionUITests: PestoUITestCase {
         capture("suggestion-after-reopen")
         XCTAssertFalse(returned, "a declined offer comes back only after the clip is pasted twice as often (ADR 0015)")
     }
+
+    func test_whenShortcutOfferIsAccepted_thenClipGetsPinnedWithShortcut() {
+        launchSuggesting()
+        showOverlay()
+        card(containing: "Quarterly report draft").doubleClick()
+        waitForNonExistence(overlay, timeout: 10)
+
+        showOverlay()
+        XCTAssertTrue(banner.waitUntilExists(timeout: dwell + 8), "no suggestion banner after the dwell")
+        element(AccessibilityID.shelfSuggestionAcceptButton).click()
+        waitForNonExistence(banner, timeout: 5, "accepting should dismiss the banner")
+
+        let pinnedCard = card(containing: "Quarterly report draft")
+        XCTAssertTrue(pinnedCard.waitUntilExists(timeout: 5))
+        pinnedCard.rightClick()
+        let shortcutMenu = app.menuItems["Paste Shortcut"].firstMatch
+        XCTAssertTrue(shortcutMenu.waitUntilExists(timeout: 5), "Paste Shortcut menu item missing")
+        shortcutMenu.hover()
+        XCTAssertTrue(
+            app.menuItems["Remove Shortcut"].waitUntilExists(timeout: 5),
+            "accepting suggestion should assign ⌃1 shortcut to the clip"
+        )
+        app.typeKey(.escape, modifierFlags: [])
+    }
 }

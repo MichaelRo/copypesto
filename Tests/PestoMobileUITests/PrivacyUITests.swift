@@ -46,18 +46,14 @@ final class PrivacyUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(hide.waitForExistence(timeout: timeout))
-        var hideFrame = hide.frame
-        for _ in 0..<20 {
-            usleep(50_000)
-            let next = hide.frame
-            if next == hideFrame, hide.isHittable { break }
-            hideFrame = next
-        }
+        _ = waitForSettledFrame(hide)
         let toggleControl = hide.switches.firstMatch
         if toggleControl.exists {
             toggleControl.tap()
         } else {
-            hide.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+            hide.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5))
+                .withOffset(CGVector(dx: -26, dy: 0))
+                .tap()
         }
         let toggled = NSPredicate { _, _ in hide.value as? String == "1" }
         _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: toggled, object: nil)], timeout: 3)
@@ -100,6 +96,36 @@ final class PrivacyUITests: MobileUITestCase {
         capture("\(idiom)-cards-covered-scene-capture")
 
         shows.firstMatch.tap()
-        XCTAssertEqual(shows.count, allCards.count - 1, "Show uncovers that one card until the capture ends")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { shows.count == allCards.count - 1 },
+            "Show uncovers that one card until the capture ends"
+        )
+    }
+
+    func test_whenLockIsOn_thenShowsClipsOutsideToggleAppearsAndToggles() {
+        let app = launch(environment: [
+            "PESTO_UITEST_DEFAULT_biometricLockEnabled": "true",
+            "PESTO_UITEST_DEFAULT_uitestAuthenticationGranted": "true"
+        ])
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+
+        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        let outside = app.switches[MobileAccessibilityID.showsClipsOutsideToggle].firstMatch
+        for _ in 0..<6 where !outside.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(outside.waitForExistence(timeout: timeout), "exception toggle must appear when lock is ON")
+        _ = waitForSettledFrame(outside)
+        let before = outside.value as? String
+        let toggleControl = outside.switches.firstMatch
+        if toggleControl.exists {
+            toggleControl.tap()
+        } else {
+            outside.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(
+            waitForCondition(timeout: 3) { (outside.value as? String) != before },
+            "exception toggle should flip state"
+        )
     }
 }

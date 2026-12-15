@@ -55,4 +55,35 @@ final class HistoryLockTests: PestoUITestCase {
 
         XCTAssertFalse(element(AccessibilityID.lockOverlay).exists)
     }
+
+    func test_lockedPinnedWindow_opensLockScreenAndInertKeys() {
+        launch(defaults: locked)
+
+        send(.togglePinnedWindow)
+
+        XCTAssertTrue(
+            element(AccessibilityID.lockOverlay).waitUntilExists(timeout: 10),
+            "pinned window must respect lock"
+        )
+        XCTAssertEqual(cards.count, 0, "locked pinned window must not expose cards")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertTrue(element(AccessibilityID.lockOverlay).exists, "keys must not dismiss lock")
+        XCTAssertTrue(pastedTexts().isEmpty, "keys on lock screen must never paste")
+    }
+
+    func test_manualRelockAfterUnlock_hidesHistoryAgain() {
+        launch(defaults: locked.merging(["uitestAuthenticationGranted": "true"]) { $1 })
+        showOverlay(expectingCards: false)
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10), "auth unlocks history")
+
+        send(.lockHistory)
+
+        XCTAssertTrue(
+            element(AccessibilityID.lockOverlay).waitUntilExists(timeout: 5),
+            "manual lock must cover history"
+        )
+        waitForNonExistence(cards.firstMatch, timeout: 5, "manual lock must hide all cards")
+    }
 }

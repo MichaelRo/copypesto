@@ -130,7 +130,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         let field = element(AccessibilityID.collectionNameField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))
         field.typeKey(.escape, modifierFlags: [])
-        XCTAssertFalse(field.waitUntilExists(timeout: 1))
+        waitForNonExistence(field, timeout: 5, "Escape should close the collection name field")
 
         element(AccessibilityID.newCollectionButton).click()
 
@@ -316,7 +316,7 @@ final class FilterBarLayoutTests: PestoUITestCase {
 
         clear.click()
 
-        XCTAssertFalse(clear.waitUntilExists(timeout: 1))
+        waitForNonExistence(clear, timeout: 5, "Clear button should disappear once empty")
         XCTAssertTrue((field.value as? String ?? "").isEmpty)
     }
 }

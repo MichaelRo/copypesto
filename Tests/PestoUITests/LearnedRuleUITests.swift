@@ -64,7 +64,7 @@ final class LearnedRuleUITests: PestoUITestCase {
         capture("learned-rule-shown", of: settingsWindow)
 
         clickWhenVisible(button(startingWith: "settings-show-learned-"))
-        XCTAssertFalse(text.waitUntilExists(timeout: 2), "Hide puts the text away")
+        waitForNonExistence(text, timeout: 5, "Hide puts the text away")
     }
 
     func test_whenAuthenticationIsRefused_thenTheTextStaysHidden() {

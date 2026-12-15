@@ -47,7 +47,10 @@ struct BiometricLockOverlay<Content: View>: View {
             }
         }
         .onChange(of: appState.isOverlayVisible) { _, visible in
-            if !visible { shelfActions.finishShelfAuthentication(false) }
+            if !visible {
+                appState.suppressAutomaticUnlockPrompt = false
+                shelfActions.finishShelfAuthentication(false)
+            }
         }
         .animation(Motion.animation(.pestoMove), value: appState.isHistoryLocked)
         .task(id: shouldPromptAutomatically) {
@@ -58,7 +61,7 @@ struct BiometricLockOverlay<Content: View>: View {
     }
 
     private var shouldPromptAutomatically: Bool {
-        HistoryLockPolicy.shouldPromptAutomatically(
+        !appState.suppressAutomaticUnlockPrompt && HistoryLockPolicy.shouldPromptAutomatically(
             isLocked: appState.isHistoryLocked, isVisible: appState.isOverlayVisible
         )
     }

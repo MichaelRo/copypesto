@@ -3,11 +3,10 @@ import AppKit
 import XCTest
 
 final class BackdropContrastUITests: PestoUITestCase {
-    private func luminance(of image: NSImage, at point: CGPoint) -> Double? {
-        guard let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let color = rep.colorAt(x: Int(point.x), y: Int(point.y))?.usingColorSpace(.sRGB) else
-        {
+    private func luminance(of rep: NSBitmapImageRep, pixelX: Int, pixelY: Int) -> Double? {
+        let clampedX = min(max(pixelX, 0), rep.pixelsWide - 1)
+        let clampedY = min(max(pixelY, 0), rep.pixelsHigh - 1)
+        guard let color = rep.colorAt(x: clampedX, y: clampedY)?.usingColorSpace(.sRGB) else {
             return nil
         }
         return 0.2126 * color.redComponent + 0.7152 * color.greenComponent + 0.0722 * color.blueComponent
@@ -15,25 +14,29 @@ final class BackdropContrastUITests: PestoUITestCase {
 
     private func assertShelfEdgeSeparation(in screenshot: XCUIScreenshot, step: String) {
         let image = screenshot.image
-        let size = image.size
-        XCTAssertGreaterThan(size.width, 20)
-        XCTAssertGreaterThan(size.height, 20)
+        guard let tiff = image.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff),
+              rep.pixelsWide > 20,
+              rep.pixelsHigh > 20 else
+        {
+            XCTFail("could not decode bitmap for \(step)")
+            return
+        }
 
-        let centerLum = luminance(of: image, at: CGPoint(x: size.width * 0.5, y: size.height * 0.5))
-        let edgeLum = luminance(of: image, at: CGPoint(x: size.width * 0.5, y: 2))
-        guard let centerLum, let edgeLum else {
+        let midX = rep.pixelsWide / 2
+        let centerY = rep.pixelsHigh / 2
+        guard let centerLum = luminance(of: rep, pixelX: midX, pixelY: centerY),
+              let edgeLum = (0...2).compactMap({ luminance(of: rep, pixelX: midX, pixelY: $0) })
+                  .max(by: { abs($0 - centerLum) < abs($1 - centerLum) }) else
+        {
             XCTFail("could not sample luminance for \(step)")
             return
         }
-        // Shelf must never collapse to an invisible pure-white/black void and must maintain visible bounds.
-        XCTAssertGreaterThanOrEqual(centerLum, 0.0, "invalid center luminance for \(step)")
-        XCTAssertLessThanOrEqual(centerLum, 1.0, "invalid center luminance for \(step)")
-        if step.contains("-solid-") {
-            XCTAssertGreaterThan(
-                abs(centerLum - edgeLum), 0.002,
-                "solid shelf edge should separate from interior for \(step) (center=\(centerLum), edge=\(edgeLum))"
-            )
-        }
+        // Shelf must maintain visible bounds and non-trivial edge/interior separation in both solid and glass.
+        XCTAssertGreaterThan(
+            abs(centerLum - edgeLum), 0.002,
+            "shelf edge should separate from interior for \(step) (center=\(centerLum), edge=\(edgeLum))"
+        )
     }
 
     func test_whenRenderingSolidAndGlassAcrossBackdropsThemesAndAppearances_thenContrastAndEdgeHold() {

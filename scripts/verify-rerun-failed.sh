@@ -61,12 +61,16 @@ CODE=0
 
 if [[ ${#ONLY[@]} -gt 0 ]]; then
   echo "re-running ${#ONLY[@]} failed macOS test target(s) from $RUN_DIR"
+  TEST_SIGN_ARGS=()
+  if [[ -n "${CI:-}" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "Apple Development"; then
+    TEST_SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+  fi
   RESULT="${RUN_DIR%/}/rerun-$STAMP.xcresult"
   LOG="${RUN_DIR%/}/rerun-$STAMP.log"
   env TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/.build/ui-screenshots/rerun-$STAMP" xcodebuild \
     -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
     -destination 'platform=macOS' -derivedDataPath .build/xcode \
-    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
     "${ONLY[@]}" -resultBundlePath "$RESULT" test >"$LOG" 2>&1 || CODE=1
   xcrun xcresulttool get test-results summary --path "$RESULT" --compact >"${RESULT%.xcresult}-summary.json" 2>/dev/null
   xcrun xcresulttool get test-results tests --path "$RESULT" --compact >"${RESULT%.xcresult}-tree.json" 2>/dev/null

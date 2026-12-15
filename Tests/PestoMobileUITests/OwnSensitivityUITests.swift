@@ -10,8 +10,7 @@ final class OwnSensitivityUITests: MobileUITestCase {
         UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
     }
 
-    func test_whenATextClipIsMarkedSensitiveFromTheDetailMenu_thenItIsCoveredEvenWithTheFilterOff() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
+    func test_whenATextClipIsMarkedSensitiveFromTheDetailMenu_thenItIsCoveredEvenWithTheFilterOff() {
         let app = launch(environment: ["PESTO_UITEST_DEFAULT_nsfwMode": "show"])
         let target = card(containing: "Packing list", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
@@ -23,7 +22,9 @@ final class OwnSensitivityUITests: MobileUITestCase {
         let mark = app.buttons["Mark as Sensitive"]
         XCTAssertTrue(mark.waitForExistence(timeout: timeout), "the detail offers Mark as Sensitive on plain text")
         mark.tap()
-        app.buttons["Done"].firstMatch.tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons["Done"].firstMatch.tap()
+        }
 
         let show = element(MobileAccessibilityID.showSensitiveButton, in: app)
         XCTAssertTrue(show.waitForExistence(timeout: timeout), "the marked clip offers Show")

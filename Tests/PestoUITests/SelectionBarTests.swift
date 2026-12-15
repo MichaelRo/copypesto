@@ -10,7 +10,11 @@ final class SelectionBarTests: PestoUITestCase {
 
     private func inBothAppearances(_ shot: (String) -> Void) {
         for mode in ["light", "dark"] {
-            if mode == "dark" { app.terminate() }
+            if mode == "dark" {
+                app.terminate()
+                try? FileManager.default
+                    .removeItem(at: workDirectory.appendingPathComponent(UITestSupport.readyFileName))
+            }
             launch(seed: "marketing", defaults: [
                 "hasOnboarded": "true", "cardSize": "large", "accentColorHex": "brand",
                 "linkPreviewsEnabled": "false", "appearanceMode": mode

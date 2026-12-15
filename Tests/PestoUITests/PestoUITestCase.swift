@@ -197,15 +197,6 @@ class PestoUITestCase: XCTestCase {
         waitUntilReady(timeout: 90)
     }
 
-    func waitUntilReady(timeout: TimeInterval) {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if UITestSupport.readyMarker(in: workDirectory) != nil { return }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
-        }
-        XCTFail("App did not finish seeding within \(timeout) s")
-    }
-
     // MARK: - Driving the app
 
     func send(_ command: UITestCommand) {
@@ -490,6 +481,35 @@ class PestoUITestCase: XCTestCase {
     }
 }
 
+extension PestoUITestCase {
+    func clearDefaultOverride(_ key: String) {
+        app.launchEnvironment.removeValue(forKey: "PESTO_UITEST_DEFAULT_\(key)")
+    }
+
+    @discardableResult
+    func waitForCondition(
+        timeout: TimeInterval = 5,
+        pollInterval: TimeInterval = 0.05,
+        _ condition: () -> Bool
+    )
+    -> Bool {
+        if condition() { return true }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(pollInterval))
+            if condition() { return true }
+        }
+        return condition()
+    }
+
+    @discardableResult
+    func waitForCapture(containing text: String, timeout: TimeInterval = 5) -> XCUIElement {
+        let target = card(containing: text)
+        XCTAssertTrue(target.waitUntilExists(timeout: timeout), "expected captured clip '\(text)'")
+        return target
+    }
+}
+
 private extension PestoUITestCase {
     func addLaunchSwitches(
         to environment: inout [String: String],
@@ -508,6 +528,33 @@ private extension PestoUITestCase {
         for (key, value) in extraEnvironment {
             environment[key] = value
         }
+    }
+}
+
+extension PestoUITestCase {
+    func waitUntilReady(timeout: TimeInterval) {
+        let start = Date()
+        let deadline = start.addingTimeInterval(timeout)
+        var checkedTCC = false
+        while Date() < deadline {
+            if UITestSupport.readyMarker(in: workDirectory) != nil { return }
+            if !checkedTCC, timeout >= 30, Date().timeIntervalSince(start) >= 20 {
+                checkedTCC = true
+                if hasMissingStoreUnderTCC() { return }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
+        XCTFail("App did not finish seeding within \(timeout) s")
+    }
+
+    func hasMissingStoreUnderTCC() -> Bool {
+        let storeURL = workDirectory.appendingPathComponent("clips.store")
+        guard !FileManager.default.fileExists(atPath: storeURL.path) else { return false }
+        XCTFail(
+            "Pesto.app wrote nothing to \(workDirectory.path) within 20 s — macOS TCC may be blocking "
+                + "container access (ensure Apple Development signing is used instead of ad-hoc '-')"
+        )
+        return true
     }
 }
 

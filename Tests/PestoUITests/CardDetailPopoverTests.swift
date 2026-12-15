@@ -68,7 +68,6 @@ final class CardDetailPopoverTests: PestoUITestCase {
         send(.deleteFocusedClip)
 
         waitForNonExistence(card(containing: "Quarterly report draft"), timeout: 5, "storage must remove the card")
-        XCTAssertFalse(oldText.exists)
         waitForNonExistence(oldText, timeout: 5, "deleted text must leave the open detail")
         XCTAssertTrue(overlay.exists)
     }
@@ -139,11 +138,35 @@ final class CardDetailPopoverTests: PestoUITestCase {
         XCTAssertTrue(element(AccessibilityID.cardDetailPopover).waitUntilExists(timeout: 4))
 
         second.hover()
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let secondText = element(AccessibilityID.cardDetailPopover).staticTexts.matching(
+            NSPredicate(format: "value CONTAINS 'Team lunch' OR label CONTAINS 'Team lunch'")
+        ).firstMatch
+        XCTAssertTrue(
+            secondText.waitUntilExists(timeout: 4),
+            "hovering another card must update the hover card text"
+        )
 
         let hoverCardWindows = app.windows.matching(NSPredicate(format: "label == 'Clip details'"))
         XCTAssertEqual(hoverCardWindows.count, 1, "only one hover card window is ever open")
         XCTAssertTrue(element(AccessibilityID.cardDetailPopover).exists)
+    }
+
+    func test_hoveringOrFocusingASecretCard_neverExposesItsSecretValue() {
+        launch()
+        showOverlay()
+        let secretCard = cards.matching(NSPredicate(format: "label CONTAINS '4242'")).firstMatch
+        XCTAssertTrue(secretCard.waitUntilExists(timeout: 5), "seed has masked credit card clip")
+        parkPointer()
+        secretCard.click()
+        secretCard.hover()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        let detail = element(AccessibilityID.cardDetailPopover)
+        if detail.exists {
+            let texts = detail.staticTexts.allElementsBoundByIndex.map { ($0.value as? String) ?? $0.label }
+                .joined(separator: " ")
+            XCTAssertFalse(texts.contains("4111"), "hover card must never expose masked card prefix")
+            XCTAssertFalse(texts.contains("sk_live"), "hover card must never expose masked API key")
+        }
     }
 
     func test_openingTheContextMenu_hidesTheDetailPopover() {

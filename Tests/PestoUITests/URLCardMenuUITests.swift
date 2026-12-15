@@ -8,26 +8,17 @@ final class URLCardMenuUITests: PestoUITestCase {
             defaults: ["hasOnboarded": "true", "linkPreviewsEnabled": "true"],
             linkStubMillis: 10
         )
-        let board = NSPasteboard(name: NSPasteboard.Name("io.pesto.uitest.\(session)"))
-        board.clearContents()
-        board.setString("https://example.com/article", forType: .string)
-        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
-
         showOverlay()
+        copyToClipboard("https://example.com/article")
 
-        let urlCard = card(containing: "example.com/article")
-        XCTAssertTrue(urlCard.waitUntilExists(timeout: 10), "URL card missing")
-        // Allow the 10 ms link preview stub to populate ogTitle and persist ogImageData
-        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        let urlCard = waitForCapture(containing: "example.com/article", timeout: 10)
+        // Wait for the 10 ms link preview stub to populate ogTitle ("Stub page <seed>") in value before right-clicking.
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { ((urlCard.value as? String) ?? "").contains("Stub page") },
+            "Link preview stub did not populate page title before opening context menu"
+        )
 
-        // Reopen overlay so LinkPreviewImageStore-backed urlOGImage is loaded into the card's context menu
-        overlay.typeKey(.escape, modifierFlags: [])
-        showOverlay()
-        let refreshedCard = card(containing: "example.com/article")
-        XCTAssertTrue(refreshedCard.waitUntilExists(timeout: 10), "refreshed URL card missing")
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-
-        refreshedCard.rightClick()
+        urlCard.rightClick()
 
         let copyItem = app.menuItems["Copy"]
         XCTAssertTrue(copyItem.waitUntilExists(timeout: 5), "Copy menu item missing")
@@ -39,5 +30,27 @@ final class URLCardMenuUITests: PestoUITestCase {
         let copyImageItem = app.menuItems["Preview Image"]
         XCTAssertTrue(copyTitleItem.waitUntilExists(timeout: 5), "Page Title missing")
         XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5), "Preview Image missing")
+
+        copyTitleItem.click()
+        let board = NSPasteboard(name: NSPasteboard.Name("io.pesto.uitest.\(session)"))
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                guard let text = board.string(forType: .string) else { return false }
+                return !text.isEmpty && !text.contains("https://")
+            },
+            "Copy As -> Page Title should write the page title to the pasteboard"
+        )
+
+        urlCard.rightClick()
+        XCTAssertTrue(copyAsMenu.waitUntilExists(timeout: 5))
+        copyAsMenu.hover()
+        XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5))
+        copyImageItem.click()
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                board.data(forType: .png) != nil || board.data(forType: .tiff) != nil
+            },
+            "Copy As -> Preview Image should write image data to the pasteboard"
+        )
     }
 }

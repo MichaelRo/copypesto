@@ -11,12 +11,16 @@ make generate
 mkdir -p .build/chapters
 take=$(mktemp -d "$PWD/.build/chapters/take.XXXXXXXX")
 export TEST_RUNNER_PESTO_CHAPTER_FRAMES=1
+TEST_SIGN_ARGS=()
+if [[ -n "${CI:-}" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "Apple Development"; then
+    TEST_SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+fi
 for mode in light dark; do
     export TEST_RUNNER_PESTO_MOVIE_APPEARANCE="$mode"
     mkdir -p "$take/$mode"
     xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug -destination 'platform=macOS,arch=arm64' \
-        -derivedDataPath .build/xcode CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES \
-        CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= -resultBundlePath "$take/$mode.xcresult" -only-testing:PestoUITests/ChapterFramesTests test
+        -derivedDataPath .build/xcode ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
+        -resultBundlePath "$take/$mode.xcresult" -only-testing:PestoUITests/ChapterFramesTests test
     xcrun xcresulttool export attachments --path "$take/$mode.xcresult" --output-path "$take/$mode"
 done
 git rev-parse HEAD > "$take/SOURCE"

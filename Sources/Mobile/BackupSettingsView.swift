@@ -28,8 +28,19 @@ struct BackupSettingsView: View {
             Section {
                 Button("Back Up Now\u{2026}") { isBackingUp = true }
                     .accessibilityIdentifier(MobileAccessibilityID.backUpNowButton)
-                Button("Restore from Backup\u{2026}") { isChoosingFile = true }
-                    .accessibilityIdentifier(MobileAccessibilityID.restoreBackupButton)
+                Button("Restore from Backup\u{2026}") {
+                    #if DEBUG
+                    if LaunchMode.current == .uiTest,
+                       let path = ProcessInfo.processInfo.environment["PESTO_UITEST_BACKUP_FILE"],
+                       !path.isEmpty
+                    {
+                        restoring = RestoreFile(url: URL(fileURLWithPath: path))
+                        return
+                    }
+                    #endif
+                    isChoosingFile = true
+                }
+                .accessibilityIdentifier(MobileAccessibilityID.restoreBackupButton)
             } footer: {
                 Text(footer)
             }

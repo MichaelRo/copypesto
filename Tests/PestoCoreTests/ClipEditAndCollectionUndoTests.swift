@@ -163,4 +163,20 @@ struct ClipEditAndCollectionUndoTests {
         let names = try ModelContext(container).fetch(FetchDescriptor<Pinboard>()).map(\.name).sorted()
         #expect(names == ["Work", "Work 2"])
     }
+
+    @Test("an expiry set through ClipEditor on the main context is cleared by Undo and restored by Redo")
+    func whenExpiryEditedOnMainContextAndUndone_thenExpiryIsCleared() async throws {
+        let item = try await ingestOne()
+        editor().edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = .distantPast }
+        #expect(history.undoLabel == .changeClip(.expiry))
+
+        _ = try await service.undo()
+
+        let fresh = try #require(ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(fresh.expiresAt == nil)
+
+        _ = try await service.redo()
+        let again = try #require(ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(again.expiresAt == .distantPast)
+    }
 }

@@ -309,6 +309,15 @@ struct RestoreSheet: View {
         panel.allowedContentTypes = [BackupFileType.utType, .data]
         panel.allowsMultipleSelection = false
         let configuration = RuntimeConfiguration.current
+        #if DEBUG
+        if configuration.mode == .uiTest,
+           let path = ProcessInfo.processInfo.environment["PESTO_UITEST_BACKUP_FILE"],
+           !path.isEmpty
+        {
+            file = URL(fileURLWithPath: path)
+            return
+        }
+        #endif
         if configuration.mode == .uiTest, configuration.keyLossFixture {
             // A UI test cannot drive the file panel: the lost-key flow's fixture backup stands in for the choice.
             file = AppPaths.supportDirectory.appendingPathComponent(KeyLossFixture.fileName)

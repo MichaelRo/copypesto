@@ -73,16 +73,30 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
         let app = launch()
         openSettings(in: app)
 
+        func toggleValue(_ element: XCUIElement) -> String? {
+            (element.value as? String) ?? (element.switches.firstMatch.value as? String)
+        }
+
         let addsCopies = element(MobileAccessibilityID.addsCopiesToggle, in: app)
         scrollTo(addsCopies, in: app)
+        let addsBefore = toggleValue(addsCopies)
         addsCopies.tap()
+        if toggleValue(addsCopies) == addsBefore { addsCopies.switches.firstMatch.tap() }
+        XCTAssertNotEqual(toggleValue(addsCopies), addsBefore, "addsCopiesToggle should flip value")
 
         let linkPreviews = element(MobileAccessibilityID.linkPreviewsToggle, in: app)
         scrollTo(linkPreviews, in: app)
+        let linkBefore = toggleValue(linkPreviews)
         linkPreviews.tap()
+        if toggleValue(linkPreviews) == linkBefore { linkPreviews.switches.firstMatch.tap() }
+        XCTAssertNotEqual(toggleValue(linkPreviews), linkBefore, "linkPreviewsToggle should flip value")
 
         let widgets = element(MobileAccessibilityID.widgetsToggle, in: app)
         scrollTo(widgets, in: app)
         XCTAssertTrue(widgets.exists)
+        let widgetsBefore = toggleValue(widgets)
+        widgets.tap()
+        if toggleValue(widgets) == widgetsBefore { widgets.switches.firstMatch.tap() }
+        XCTAssertNotEqual(toggleValue(widgets), widgetsBefore, "widgetsToggle should flip value")
     }
 }

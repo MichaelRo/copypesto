@@ -52,15 +52,12 @@ final class WelcomeUITests: MobileUITestCase {
         XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
         XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "the title says which step this is")
         XCTAssertFalse(app.staticTexts["Step 2 of 3. Two choices"].exists, "VoiceOver reaches only the step in view")
-        sleep(2)
         captureWelcome("\(label)-step1-keep")
         tap(MobileAccessibilityID.welcomeContinue, in: app)
         XCTAssertTrue(element(MobileAccessibilityID.welcomeChoicesStep, in: app).waitForExistence(timeout: timeout))
-        sleep(1)
         captureWelcome("\(label)-step2-choices")
         tap(MobileAccessibilityID.welcomeContinue, in: app)
         XCTAssertTrue(element(MobileAccessibilityID.welcomeSyncStep, in: app).waitForExistence(timeout: timeout))
-        sleep(2)
         captureWelcome("\(label)-step3-sync")
     }
 
@@ -175,7 +172,7 @@ final class WelcomeUITests: MobileUITestCase {
     private func tapDot(_ index: Int, in app: XCUIApplication) {
         let dots = element(MobileAccessibilityID.welcomeDots, in: app)
         XCTAssertTrue(dots.waitForExistence(timeout: timeout), "no progress dots")
-        dots.coordinate(withNormalizedOffset: CGVector(dx: (22 + 36 * Double(index - 1)) / 116, dy: 0.5)).tap()
+        dots.coordinate(withNormalizedOffset: CGVector(dx: (22 + 44 * Double(index - 1)) / 132, dy: 0.5)).tap()
     }
 
     func test_whenSwiped_thenTheStepAdvancesAndGoesBack() {
@@ -228,12 +225,11 @@ final class WelcomeUITests: MobileUITestCase {
         top.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.0)))
 
         waitForLibrary(in: app)
-        XCTAssertFalse(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: 2))
+        waitForNonExistence(element(MobileAccessibilityID.welcomeKeepStep, in: app), timeout: 3)
         XCTAssertEqual(linkPreviewsValue(in: app), "0", "swiping down is Skip: nothing was switched on")
     }
 
-    func test_whenTheFirstClipIsPinned_thenTheAutoFillTipAppearsOnceAndCanBeDismissed() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
+    func test_whenTheFirstClipIsPinned_thenTheAutoFillTipAppearsOnceAndCanBeDismissed() {
         let app = launchWelcome(
             environment: ["PESTO_UITEST_DEFAULT_uitestShowsAutoFillTip": "true"], asksForWelcome: false
         )
@@ -246,6 +242,6 @@ final class WelcomeUITests: MobileUITestCase {
         XCTAssertTrue(element(MobileAccessibilityID.autoFillTipTurnOn, in: app).exists)
         captureWelcome("autofill-tip")
         tap(MobileAccessibilityID.autoFillTipDismiss, in: app)
-        XCTAssertFalse(element(MobileAccessibilityID.autoFillTip, in: app).waitForExistence(timeout: 2))
+        waitForNonExistence(element(MobileAccessibilityID.autoFillTip, in: app), timeout: 3)
     }
 }

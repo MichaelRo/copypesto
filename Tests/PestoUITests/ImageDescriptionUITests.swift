@@ -2,15 +2,15 @@
 import XCTest
 
 final class ImageDescriptionUITests: PestoUITestCase {
-    func test_describeImage_showsAResultFromTheOnDeviceModel() throws {
-        launch()
+    func test_describeImage_showsAResultFromTheOnDeviceModel() {
+        launch(aiFixture: true)
         showOverlay()
         let imageCard = card(containing: "image")
         XCTAssertTrue(imageCard.waitUntilExists(timeout: 5), "the seed has image cards")
         imageCard.rightClick()
 
         let describe = app.menuItems["Describe Image"]
-        try XCTSkipUnless(describe.waitUntilExists(timeout: 3), "this Mac's on-device model cannot read images")
+        XCTAssertTrue(describe.waitUntilExists(timeout: 5), "Describe Image menu item missing with aiFixture")
         describe.click()
 
         let title = app.staticTexts["Describe Image"]

@@ -60,4 +60,38 @@ final class ClearHistoryTests: PestoUITestCase {
         XCTAssertTrue(card(containing: "Quarterly report draft").exists)
         XCTAssertTrue(card(containing: "Remember to renew the domain").waitUntilExists(timeout: 5))
     }
+
+    func test_clearAll_confirmedDeletesNonPinnedClipsAndPersistsAcrossRelaunch() throws {
+        launch(cacheSeed: false)
+        showOverlay()
+        let pinnedTarget = card(containing: "Quarterly report draft")
+        XCTAssertTrue(pinnedTarget.waitUntilExists(timeout: 5))
+        pinnedTarget.rightClick()
+        let pin = app.menuItems["Pin"].firstMatch
+        XCTAssertTrue(pin.waitUntilExists(timeout: 5))
+        pin.click()
+        app.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(overlay, timeout: 3)
+
+        try chooseClear("statusClearAll")
+        let confirm = element(AccessibilityID.clearConfirmDelete)
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "no confirmation before deleting all")
+        clickIgnoringInterruptions(confirm)
+
+        showOverlay()
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { !self.card(containing: "Team lunch").exists },
+            "unpinned clips must be removed by Clear All"
+        )
+        XCTAssertTrue(
+            card(containing: "Quarterly report draft").exists,
+            "pinned clip must survive Clear History -> All"
+        )
+
+        app.launchEnvironment["PESTO_UITEST_SEED"] = "empty"
+        relaunch()
+        showOverlay()
+        XCTAssertFalse(card(containing: "Team lunch").exists, "Clear All must persist across relaunch")
+        XCTAssertTrue(card(containing: "Quarterly report draft").exists, "pinned clip must survive relaunch")
+    }
 }

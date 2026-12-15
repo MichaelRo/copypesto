@@ -9,9 +9,9 @@ final class AnimatedGIFCardTests: PestoUITestCase {
         XCTAssertTrue(gifCard.waitUntilExists(timeout: 10), "no picture card on the shelf")
 
         var frames = Set<Data>()
-        for _ in 0..<8 {
+        _ = waitForCondition(timeout: 5, pollInterval: 0.08) {
             frames.insert(gifCard.screenshot().pngRepresentation)
-            Thread.sleep(forTimeInterval: 0.13)
+            return frames.count > 1
         }
         XCTAssertGreaterThan(frames.count, 1, "the GIF card never changed: it is not playing")
     }
@@ -24,9 +24,9 @@ final class AnimatedGIFCardTests: PestoUITestCase {
         XCTAssertTrue(fileCard.waitUntilExists(timeout: 10), "no card for the GIF file")
 
         var frames = Set<Data>()
-        for _ in 0..<8 {
+        _ = waitForCondition(timeout: 5, pollInterval: 0.08) {
             frames.insert(fileCard.screenshot().pngRepresentation)
-            Thread.sleep(forTimeInterval: 0.13)
+            return frames.count > 1
         }
         XCTAssertGreaterThan(frames.count, 1, "the GIF file card never changed: it is not playing")
     }
@@ -42,10 +42,9 @@ final class AnimatedGIFCardTests: PestoUITestCase {
         XCTAssertTrue(linkCard.waitUntilExists(timeout: 10), "no card for the GIF link")
 
         var frames = Set<Data>()
-        let deadline = Date().addingTimeInterval(8)
-        while Date() < deadline, frames.count < 2 {
+        _ = waitForCondition(timeout: 8, pollInterval: 0.08) {
             frames.insert(linkCard.screenshot().pngRepresentation)
-            Thread.sleep(forTimeInterval: 0.13)
+            return frames.count > 1
         }
         XCTAssertGreaterThan(frames.count, 1, "the GIF link card never changed: its picture is a still")
     }

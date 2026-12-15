@@ -82,7 +82,7 @@ final class CardMenuOrderUITests: MobileUITestCase {
             XCTAssertTrue(red.waitForExistence(timeout: timeout))
             red.tap()
         }
-        XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")
+        waitForNonExistence(app.staticTexts["2 clips selected"], timeout: 5, "the selection ends")
         let marked = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'red'"))
         XCTAssertGreaterThanOrEqual(marked.count, 2, "both clips carry the mark")
     }
@@ -105,7 +105,7 @@ final class CardMenuOrderUITests: MobileUITestCase {
         let secret = app.buttons["Treat as Secret"].firstMatch
         XCTAssertTrue(secret.waitForExistence(timeout: timeout))
         secret.tap()
-        XCTAssertFalse(app.staticTexts["2 clips selected"].waitForExistence(timeout: 2), "the selection ends")
+        waitForNonExistence(app.staticTexts["2 clips selected"], timeout: 5, "the selection ends")
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout), "hidden")
         XCTAssertFalse(card(containing: "Gate B7", in: app).exists, "both hidden")
     }

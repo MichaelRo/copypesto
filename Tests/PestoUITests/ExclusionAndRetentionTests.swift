@@ -17,7 +17,9 @@ final class ExclusionAndRetentionTests: PestoUITestCase {
         let add = element(AccessibilityID.addExcludedAppButton)
         XCTAssertTrue(add.waitUntilExists(timeout: 5), "there is no Add App control")
         add.click()
-        app.menuItems["Enter Bundle ID\u{2026}"].click()
+        let enterBundleID = app.menuItems["Enter Bundle ID\u{2026}"]
+        XCTAssertTrue(enterBundleID.waitUntilExists(timeout: 5), "Enter Bundle ID menu item missing")
+        enterBundleID.click()
         let field = app.sheets.firstMatch.textFields.firstMatch
         XCTAssertTrue(field.waitUntilExists(timeout: 5), "the bundle ID prompt has no text field")
         field.click()
@@ -39,10 +41,12 @@ final class ExclusionAndRetentionTests: PestoUITestCase {
         let allow = element(AccessibilityID.allowExclusion("com.1password.1password"))
         XCTAssertTrue(allow.waitUntilExists(timeout: 5))
         allow.click()
-        app.menuItems["For 1 hour"].click()
+        let for1Hour = app.menuItems["For 1 hour"]
+        XCTAssertTrue(for1Hour.waitUntilExists(timeout: 5), "For 1 hour menu item missing")
+        for1Hour.click()
 
         let stop = element(AccessibilityID.revokeExclusionAllowance("com.1password.1password"))
-        XCTAssertFalse(stop.waitUntilExists(timeout: 3), "an allowance started without authentication")
+        waitForNonExistence(stop, timeout: 3, "an allowance started without authentication")
         XCTAssertTrue(allow.exists)
     }
 
@@ -51,7 +55,9 @@ final class ExclusionAndRetentionTests: PestoUITestCase {
         let allow = element(AccessibilityID.allowExclusion("com.1password.1password"))
         XCTAssertTrue(allow.waitUntilExists(timeout: 5), "1Password has no Allow control")
         allow.click()
-        app.menuItems["For 1 hour"].click()
+        let for1Hour = app.menuItems["For 1 hour"]
+        XCTAssertTrue(for1Hour.waitUntilExists(timeout: 5), "For 1 hour menu item missing")
+        for1Hour.click()
 
         let stop = element(AccessibilityID.revokeExclusionAllowance("com.1password.1password"))
         XCTAssertTrue(stop.waitUntilExists(timeout: 10), "the allowance did not start")

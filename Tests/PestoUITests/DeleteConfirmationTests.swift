@@ -113,5 +113,37 @@ final class DeleteConfirmationTests: PestoUITestCase {
         let removed = NSPredicate { _, _ in self.cards.count == before - 2 }
         wait(for: [XCTNSPredicateExpectation(predicate: removed, object: nil)], timeout: 8)
         XCTAssertEqual(cards.count, before - 2, "the Delete key removed fewer clips than were selected")
+        overlay.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.count == before },
+            "⌘Z should restore all deleted selected clips"
+        )
+    }
+
+    func test_contextMenuDelete_confirmAndUndoWork() {
+        launch()
+        showOverlay()
+        let before = cards.count
+        let first = cards.firstMatch
+        XCTAssertTrue(first.waitUntilExists(timeout: 5))
+        first.rightClick()
+        let deleteItem = overlay.menuItems["Delete"].firstMatch
+        XCTAssertTrue(deleteItem.waitUntilExists(timeout: 5))
+        deleteItem.click()
+        if confirm.waitUntilExists(timeout: 1) {
+            confirm.click()
+        }
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.count == before - 1 },
+            "context-menu Delete should remove clip"
+        )
+
+        let undo = element(AccessibilityID.undoButton)
+        XCTAssertTrue(undo.waitUntilExists(timeout: 5), "Undo banner should appear after context-menu Delete")
+        undo.click()
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.count == before },
+            "Undo should restore deleted clip"
+        )
     }
 }

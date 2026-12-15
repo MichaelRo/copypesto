@@ -56,7 +56,9 @@ final class BackupUITests: MobileUITestCase {
         XCTAssertTrue(backup.waitForExistence(timeout: timeout))
         backup.tap()
 
-        XCTAssertTrue(element(MobileAccessibilityID.restoreBackupButton, in: app).isHittable)
+        let restore = element(MobileAccessibilityID.restoreBackupButton, in: app)
+        XCTAssertTrue(restore.waitForExistence(timeout: timeout))
+        XCTAssertTrue(restore.isHittable)
         element(MobileAccessibilityID.backUpNowButton, in: app).tap()
 
         let start = element(MobileAccessibilityID.backupStartButton, in: app)
@@ -76,5 +78,34 @@ final class BackupUITests: MobileUITestCase {
         confirm.typeText("correct-horse-battery")
         XCTAssertTrue(start.isEnabled, "matching passphrase enables backup")
         app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    func test_showRecoveryKeyButton_requiresAuthentication() {
+        let app = launch(environment: ["PESTO_UITEST_DEFAULT_uitestAuthenticationGranted": "false"])
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        let backup = element(MobileAccessibilityID.backupSettingsButton, in: app)
+        for _ in 0..<8 where !backup.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(backup.waitForExistence(timeout: timeout))
+        backup.tap()
+
+        element(MobileAccessibilityID.backUpNowButton, in: app).tap()
+        let start = element(MobileAccessibilityID.backupStartButton, in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: timeout))
+        app.buttons["Recovery Key Only"].firstMatch.tap()
+        start.tap()
+        XCTAssertTrue(element(MobileAccessibilityID.backupRecoveryKey, in: app).waitForExistence(timeout: 30))
+        app.buttons["Cancel"].firstMatch.tap()
+
+        let showKey = element(MobileAccessibilityID.showBackupRecoveryKeyButton, in: app)
+        XCTAssertTrue(showKey.waitForExistence(timeout: timeout))
+        showKey.tap()
+        waitForNonExistence(
+            element(MobileAccessibilityID.backupRecoveryKey, in: app),
+            timeout: 3,
+            "refused auth must not show key"
+        )
     }
 }

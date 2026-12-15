@@ -160,8 +160,9 @@ extension StorageService {
         }
     }
 
-    private func clips(holding slot: Int) throws -> [ClipboardItem] {
-        try modelContext.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.pinnedHotkeyIndex == slot }))
+    private func clips(holding slot: Int, in context: ModelContext? = nil) throws -> [ClipboardItem] {
+        try (context ?? modelContext)
+            .fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.pinnedHotkeyIndex == slot }))
     }
 
     // MARK: Collections
@@ -199,34 +200,39 @@ extension StorageService {
         return true
     }
 
-    func pinboard(id: UUID) throws -> Pinboard? {
+    func pinboard(id: UUID, in context: ModelContext? = nil) throws -> Pinboard? {
         var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
+        return try (context ?? modelContext).fetch(descriptor).first
     }
 
     // MARK: Collections changed (recorded by `CollectionStore`)
 
     private func applyCollectionChanges(_ changes: [CollectionChange], undoing: Bool) throws -> Bool {
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
         var applied = false
         for change in changes {
             let target = undoing ? change.before : change.after
-            let existing = try pinboard(id: change.id)
+            let existing = try pinboard(id: change.id, in: context)
             switch (existing, target) {
             case (nil, nil):
                 continue
             case let (board?, nil):
-                modelContext.delete(board)
+                context.delete(board)
             case let (nil, snapshot?):
-                let names = try modelContext.fetch(FetchDescriptor<Pinboard>()).map(\.name)
+                let names = try context.fetch(FetchDescriptor<Pinboard>()).map(\.name)
                 let name = CollectionNaming.uniqueName(snapshot.name, existing: names)
-                modelContext.insert(snapshot.makeBoard(named: name))
+                context.insert(snapshot.makeBoard(named: name))
             case let (board?, snapshot?):
                 snapshot.write(to: board)
             }
             applied = true
         }
-        if applied { try saveOrRollback() }
+        if applied {
+            try context.saveOrRollback()
+            modelContext.rollback()
+        }
         return applied
     }
 
@@ -337,16 +343,21 @@ extension StorageService {
     }
 
     private func applyEdits(_ edits: [ClipEdit], undoing: Bool) throws -> Bool {
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
         var applied = false
         for edit in edits {
             let id = edit.id
             var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
             descriptor.fetchLimit = 1
-            guard let item = try modelContext.fetch(descriptor).first else { continue }
-            try write(undoing ? edit.before : edit.after, fields: edit.fields, to: item)
+            guard let item = try context.fetch(descriptor).first else { continue }
+            try write(undoing ? edit.before : edit.after, fields: edit.fields, to: item, in: context)
             applied = true
         }
-        if applied { try saveOrRollback() }
+        if applied {
+            try context.saveOrRollback()
+            modelContext.rollback()
+        }
         return applied
     }
 
@@ -363,13 +374,18 @@ extension StorageService {
         }
     }
 
-    private func write(_ state: ClipFieldState, fields: Set<ClipField>, to item: ClipboardItem) throws {
+    private func write(
+        _ state: ClipFieldState,
+        fields: Set<ClipField>,
+        to item: ClipboardItem,
+        in context: ModelContext
+    ) throws {
         writeMetadata(state, fields: fields, to: item)
         if fields.contains(.collection) { item.collectionID = state.collectionID }
         if fields.contains(.pinned) { item.isPinned = state.isPinned }
         if fields.contains(.shortcut) {
             if let slot = state.pinnedHotkeyIndex {
-                for other in try clips(holding: slot) where other.id != item.id {
+                for other in try clips(holding: slot, in: context) where other.id != item.id {
                     other.setShortcut(nil)
                 }
             }

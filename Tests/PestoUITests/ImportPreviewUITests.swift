@@ -33,10 +33,7 @@ final class ImportPreviewUITests: PestoUITestCase {
             "with history in, the clip older than the retention setting should be called out"
         )
         element(AccessibilityID.importPreviewCancel).click()
-        XCTAssertFalse(
-            element(AccessibilityID.importPreviewSheet).waitUntilExists(timeout: 2),
-            "Cancel left the sheet"
-        )
+        waitForNonExistence(element(AccessibilityID.importPreviewSheet), timeout: 5, "Cancel left the sheet")
     }
 
     func test_alfred_hasNoPins_soHistoryIsTheImportAndThereIsNoToggle() {
@@ -78,8 +75,36 @@ final class ImportPreviewUITests: PestoUITestCase {
         XCTAssertTrue(sentence().hasSuffix("your collections."), "history is the person's choice: \(sentence())")
 
         element(AccessibilityID.importPreviewHistoryToggle).click()
-        XCTAssertTrue(sentence().contains("the newest 3,200"), "with history in, the sentence names it: \(sentence())")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { sentence().contains("the newest 3,200") },
+            "with history in, the sentence names it: \(sentence())"
+        )
         capture("import-preview-paste-limits", of: settingsWindow)
         element(AccessibilityID.importPreviewCancel).click()
+    }
+
+    func test_pasteImport_confirmedImportsClipsAndCollectionsAndPersists() {
+        openImport(AccessibilityID.importPasteButton, fixture: "paste")
+        XCTAssertTrue(element(AccessibilityID.importPreviewSheet).waitUntilExists(timeout: 10))
+        let confirm = element(AccessibilityID.importPasteConfirm)
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 5))
+        confirm.click()
+
+        waitForNonExistence(
+            element(AccessibilityID.importPreviewSheet),
+            timeout: 15,
+            "import sheet should finish and close"
+        )
+        settingsWindow.typeKey("w", modifierFlags: .command)
+
+        showOverlay()
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10), "imported clips should appear on the shelf")
+        let initialCount = cards.count
+        XCTAssertGreaterThan(initialCount, 0)
+
+        relaunch()
+        showOverlay()
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
+        XCTAssertEqual(cards.count, initialCount, "imported clips must survive relaunch")
     }
 }

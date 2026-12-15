@@ -129,6 +129,11 @@ final class SensitiveCardKeyboardTests: PestoUITestCase {
         overlay.typeKey(.return, modifierFlags: [])
 
         waitForNonExistence(overlay, timeout: 5, "Return on a hidden card should paste it and close the shelf")
+        XCTAssertEqual(
+            waitForPaste(count: 1).first?.hasPrefix("Quarterly report draft"),
+            true,
+            "Return on a hidden card must paste its real text"
+        )
     }
 
     func test_doubleClickOnAHiddenCard_pastesItWithoutShowingIt() {
@@ -137,6 +142,11 @@ final class SensitiveCardKeyboardTests: PestoUITestCase {
         hidden.doubleClick()
 
         waitForNonExistence(overlay, timeout: 5, "a double click on a hidden card should paste it and close the shelf")
+        XCTAssertEqual(
+            waitForPaste(count: 1).first?.hasPrefix("Quarterly report draft"),
+            true,
+            "double click on a hidden card must paste its real text"
+        )
     }
 
     func test_showButtonOnAHiddenCard_revealsItWithoutPasting() {

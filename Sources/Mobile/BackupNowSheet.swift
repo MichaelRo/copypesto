@@ -147,7 +147,17 @@ struct BackupNowSheet: View {
             file = await appState.backUp(
                 protection: protection, passphrase: passphrase, includeHidden: includeHidden
             )
-            if file != nil {
+            if let made = file {
+                #if DEBUG
+                if LaunchMode.current == .uiTest,
+                   let path = ProcessInfo.processInfo.environment["PESTO_UITEST_BACKUP_EXPORT_FILE"],
+                   !path.isEmpty
+                {
+                    let destination = URL(fileURLWithPath: path)
+                    try? FileManager.default.removeItem(at: destination)
+                    try? FileManager.default.copyItem(at: made.url, to: destination)
+                }
+                #endif
                 passphrase = ""
                 confirmation = ""
             }

@@ -39,15 +39,18 @@ final class PrivacyDashboardTests: PestoUITestCase {
     func test_clearEverything_confirmedWithAuthenticationEmptiesTheHistory() {
         openPrivacy(pane: "Data", defaults: ["hasOnboarded": "true", "uitestAuthenticationGranted": "true"])
         element(AccessibilityID.clearEverythingButton).click()
-        let confirm = app.sheets.buttons["Clear Everything"].exists ? app.sheets.buttons["Clear Everything"] : app
-            .dialogs.buttons["Clear Everything"]
-        XCTAssertTrue(confirm.waitUntilExists(timeout: 5))
-        confirm.click()
-        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        let sheetConfirm = app.sheets.buttons["Clear Everything"]
+        let dialogConfirm = app.dialogs.buttons["Clear Everything"]
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { sheetConfirm.exists || dialogConfirm.exists },
+            "Clear Everything confirmation missing"
+        )
+        (sheetConfirm.exists ? sheetConfirm : dialogConfirm).click()
+        waitForNonExistence(sheetConfirm.exists ? sheetConfirm : dialogConfirm, timeout: 5)
 
         send(.showOverlay)
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        XCTAssertEqual(cards.count, 0, "the history should be empty")
+        XCTAssertTrue(overlay.waitUntilExists(timeout: 10))
+        XCTAssertTrue(waitForCondition(timeout: 5) { !self.cards.firstMatch.exists }, "the history should be empty")
     }
 }
 

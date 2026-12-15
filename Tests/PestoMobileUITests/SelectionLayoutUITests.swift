@@ -19,8 +19,10 @@ final class SelectionLayoutUITests: MobileUITestCase {
 
     private func assertSelectionChromeFits(_ app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
-        XCTAssertTrue(app.staticTexts["2 clips selected"].waitForExistence(timeout: timeout), "the count exists")
-        XCTAssertTrue(app.staticTexts["2 clips selected"].isHittable || app.staticTexts["2 clips selected"].exists)
+        let countLabel = app.staticTexts["2 clips selected"].firstMatch
+        XCTAssertTrue(countLabel.waitForExistence(timeout: timeout), "the count exists")
+        XCTAssertTrue(countLabel.isHittable, "the count label must be hittable")
+        XCTAssertTrue(window.contains(countLabel.frame), "the count label must sit inside the window")
         XCTAssertFalse(app.staticTexts["…"].exists, "the count is not truncated to an ellipsis")
         let selectAll = app.buttons["Select All"].firstMatch
         XCTAssertTrue(selectAll.waitForExistence(timeout: timeout), "Select All is a button")

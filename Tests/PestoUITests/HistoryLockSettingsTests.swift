@@ -38,4 +38,24 @@ final class HistoryLockSettingsTests: PestoUITestCase {
         expectation(for: NSPredicate(format: "value == '0' OR value == 0"), evaluatedWith: toggle)
         waitForExpectations(timeout: 5)
     }
+
+    func test_turningTheLockOn_persistsAcrossRelaunch() {
+        launch(defaults: ["hasOnboarded": "true", "uitestAuthenticationGranted": "true"])
+        send(.openSettings)
+        XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
+        element(AccessibilityID.settingsSidebar("Privacy")).click()
+        let toggle = element(AccessibilityID.settingsChoice("historyLock", "toggle"))
+        XCTAssertTrue(toggle.waitUntilExists(timeout: 5))
+        XCTAssertFalse(isOn(toggle), "lock starts off")
+
+        toggle.click()
+        XCTAssertTrue(waitForCondition(timeout: 5) { self.isOn(toggle) }, "lock should turn on")
+
+        relaunch()
+        send(.openSettings)
+        XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
+        element(AccessibilityID.settingsSidebar("Privacy")).click()
+        XCTAssertTrue(toggle.waitUntilExists(timeout: 5))
+        XCTAssertTrue(isOn(toggle), "lock ON state must survive relaunch")
+    }
 }

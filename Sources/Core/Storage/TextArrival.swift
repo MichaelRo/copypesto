@@ -9,9 +9,17 @@ public enum TextArrival {
         old.allSatisfy { id, hash in current(id).map { $0 != hash } ?? true }
     }
 
-    /// What a card is redrawn for: its text (the content hash) and whether it is a secret, which Treat as Secret and
-    /// Not a Secret change without changing the text (ADR 0090).
+    /// What a card is redrawn for: its text, secrecy, sealed metadata nonce, pin, hotkey slot, collection, and expiry.
     public static func drawnKey(of item: ClipboardItem) -> String {
-        item.contentHash + "\u{1F}" + (item.sensitivityRaw ?? "")
+        [
+            item.contentHash,
+            item.sensitivityRaw ?? "",
+            item.metadataNonce?.base64EncodedString() ?? "",
+            item.isNSFW ? "1" : "0",
+            item.isPinned ? "1" : "0",
+            item.pinnedHotkeyIndex.map(String.init) ?? "",
+            item.collectionID?.uuidString ?? "",
+            item.expiresAt.map { String($0.timeIntervalSinceReferenceDate) } ?? ""
+        ].joined(separator: "\u{1F}")
     }
 }

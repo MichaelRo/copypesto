@@ -375,14 +375,36 @@ final class AccessibilityAuditTests: PestoUITestCase {
     }
 
     func test_onboardingSteps_passTheAccessibilityAudit() throws {
-        launch(defaults: ["appearanceMode": "light"])
+        launch(accessibility: "denied", defaults: ["appearanceMode": "light"])
         send(.showOnboarding)
         XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        try auditInBothAppearances("onboarding")
+        try auditInBothAppearances("onboarding step 1")
 
-        try assertAuditPasses("onboarding last step, dark")
+        let continueButton = onboardingWindow.descendants(matching: .any)
+            .matching(identifier: AccessibilityID.onboardingContinueButton).firstMatch
+        XCTAssertTrue(continueButton.waitUntilExists(timeout: 5))
+        continueButton.click()
+        let skipAccessibility = onboardingWindow.descendants(matching: .any)
+            .matching(identifier: AccessibilityID.onboardingSkipAccessibilityButton).firstMatch
+        XCTAssertTrue(skipAccessibility.waitUntilExists(timeout: 5))
+        let step2Findings = [
+            KnownAuditFinding(
+                .contrast, "Contrast failed", on: .staticText,
+                identifier: AccessibilityID.onboardingAccessibilityStep, allowed: 1
+            )
+        ]
+        try assertAuditPasses("onboarding step 2, dark", knownFindings: step2Findings)
         send(.setAppearanceLight)
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        try assertAuditPasses("onboarding step 2, light", knownFindings: step2Findings)
+        skipAccessibility.click()
+
+        let getStarted = onboardingWindow.descendants(matching: .any)
+            .matching(identifier: AccessibilityID.onboardingGetStartedButton).firstMatch
+        XCTAssertTrue(getStarted.waitUntilExists(timeout: 5))
+        try assertAuditPasses("onboarding last step, dark")
+        send(.setAppearanceLight)
+        XCTAssertTrue(getStarted.waitUntilExists(timeout: 5))
         try assertAuditPasses("onboarding last step, light")
     }
 

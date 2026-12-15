@@ -10,7 +10,7 @@ extension AppDelegate {
         let isUITest = LaunchMode.current == .uiTest
         guard LaunchMode.current.usesSystemIntegrations || isUITest,
               let container = appState.historyContainer, let storage = appState.storageService else { return }
-        let deviceID = isUITest ? "ui-test-mac" : DeviceIdentity.current()
+        let deviceID = isUITest ? "ui-test-mac-\(RuntimeConfiguration.current.session)" : DeviceIdentity.current()
         guard deviceID != "unknown" else { return }
         let saved: String = AppDefaults.store.value(for: Setting.syncFolderPath)
         let folder = saved.isEmpty

@@ -310,6 +310,15 @@ set_stale_runner_aside() {
   fi
 }
 
+# Ad-hoc signing (`CODE_SIGN_IDENTITY=-`) changes Pesto.app's CDHash on every rebuild, which causes macOS TCC to block
+# Pesto.app from reading/writing PestoUITests-Runner's sandboxed temp directory (`ready.json` never appears). Use the
+# project's Apple Development identity locally when one is installed, and fall back to ad-hoc signing on CI or machines
+# without a development certificate.
+TEST_SIGN_ARGS=()
+if [[ -n "${CI:-}" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "Apple Development"; then
+  TEST_SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+fi
+
 # A test that fails only because its host process died ("Test crashed with signal …") is re-run once, alone. If every
 # failure of the run is such a crash and every one passes on its own, the gate passes and says which tests crashed;
 # an assertion failure, or a second crash, is never forgiven. Prints the note and returns 0 when forgiven.
@@ -324,7 +333,7 @@ retry_host_crashes() {
   local retry="$LOGS/crash-retry.xcresult"
   xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
     -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
-    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
     "${only[@]}" -resultBundlePath "$retry" test >"$LOGS/crash-retry.log" 2>&1 || return 1
   echo "host crashed and passed on retry: $(sed 's/: Test crashed.*//' <<<"$failures" | tr '\n' ' ')(concurrent.log)"
 }
@@ -488,7 +497,7 @@ step_hosted_and_ui() {
   env ${ci_flag[@]+"${ci_flag[@]}"} TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/$SHOTS" xcodebuild \
     -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
     -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
-    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
     ${SNAP_SKIP_ARGS[@]+"${SNAP_SKIP_ARGS[@]}"} \
     ${UI_SKIP_ARGS[@]+"${UI_SKIP_ARGS[@]}"} \
     -resultBundlePath "$result" \
@@ -630,7 +639,7 @@ step_scoped() {
     if env TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/$SHOTS" xcodebuild \
       -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
       -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
-      CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+      ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
       "${only_args[@]}" \
       -resultBundlePath "$result" \
       test >"$LOGS/tests.log" 2>&1; then

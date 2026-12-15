@@ -529,7 +529,9 @@ private extension PestoUITestCase {
             environment[key] = value
         }
     }
+}
 
+extension PestoUITestCase {
     func waitUntilReady(timeout: TimeInterval) {
         let start = Date()
         let deadline = start.addingTimeInterval(timeout)

@@ -126,7 +126,21 @@ struct ClipboardCard: View {
     }
 
     private var cardWithModifiers: some View {
-        popoverCard
+        let blurred = isBlurredAsSensitive
+        let covered = isCoveredForPrivacy
+        let concealed = covered || blurred
+        let (label, value): (String, String) = if concealed {
+            {
+                let cover = coverFacts
+                return (covered ? cover.spokenLabel : cover.contentFilteredSpokenLabel, cover.spokenValue)
+            }()
+        } else {
+            {
+                let ax = accessibility
+                return (ax.label, ax.value)
+            }()
+        }
+        return popoverCard
             .renderProbe("ClipboardCard")
             .modifier(CardClickGestures(
                 onClick: actions.click.map { click in { click(item, $0) } },
@@ -185,10 +199,12 @@ struct ClipboardCard: View {
             // While renaming inline, expose children so VoiceOver and automation can reach the text field.
             .accessibilityElement(children: isRenamingTitle ? .contain : .ignore)
             .accessibilityIdentifier(AccessibilityID.card)
-            .accessibilityLabel(spokenLabel)
-            .accessibilityValue(accessibilityValueText)
-            .voiceOverContent(isFocused && !isCoveredForPrivacy && !isBlurredAsSensitive ? voiceOverContent :
-                VoiceOverDetails())
+            .accessibilityLabel(label)
+            .accessibilityValue(accessibilityValueText(from: value, concealed: covered || blurred))
+            .voiceOverContent(
+                isFocused && NSWorkspace.shared.isVoiceOverEnabled && !covered && !blurred
+                    ? voiceOverContent : VoiceOverDetails()
+            )
             .accessibilityHint(hidesItsContent
                 ? (canRevealHidden ? "Hidden. Pastes without showing. Use Show to reveal it." : "Hidden.")
                 : "Pastes this clip.")
@@ -210,7 +226,7 @@ struct ClipboardCard: View {
                 if item.sensitivity == nil, concealment.allowsQuickLook { actions.quickLook?(item) }
             }
             .accessibilityAction(named: "Delete") { actions.delete?(item) }
-            .modifier(moreActions)
+            .modifier(moreActions(spokenLabel: label, spokenValue: value))
             .modifier(CardEditActions(
                 rename: beginRenamingTitle,
                 addNote: {
@@ -415,7 +431,7 @@ struct ClipboardCard: View {
     /// An edit to this clip from one of its own popovers or menus: through the shelf's editor when there is one, so the
     /// save can roll back, the person hears of a failure and the search row follows; on its own otherwise.
     /// Built apart from `decoratedCard`: its closures and ternary were more than the compiler would type-check there.
-    private var moreActions: CardMoreActions {
+    private func moreActions(spokenLabel: String, spokenValue: String) -> CardMoreActions {
         let link: LinkOpenPolicy.Action = item.type == .url ? LinkOpenPolicy
             .action(for: item.displayPreviewText) : .none
         let pin: (() -> Void)? = actions.togglePin.map { toggle in { toggle(item) } }
@@ -458,21 +474,12 @@ struct ClipboardCard: View {
         CoverFacts(item: item, number: shortcutNumber, inCollection: showsFirstCopyTime)
     }
 
-    private var spokenLabel: String {
-        if isCoveredForPrivacy { return coverFacts.spokenLabel }
-        return isBlurredAsSensitive ? coverFacts.contentFilteredSpokenLabel : accessibility.label
-    }
-
-    private var spokenValue: String {
-        isCoveredForPrivacy || isBlurredAsSensitive ? coverFacts.spokenValue : accessibility.value
-    }
-
-    private var accessibilityValueText: String {
-        if isCoveredForPrivacy || isBlurredAsSensitive { return coverFacts.spokenValue }
+    private func accessibilityValueText(from baseValue: String, concealed: Bool) -> String {
+        if concealed { return baseValue }
         var value = switch revealedSecret {
-        case let .text(shown): "\(accessibility.value), shown: \(shown)"
-        case .picture: "\(accessibility.value), picture shown"
-        case nil: accessibility.value
+        case let .text(shown): "\(baseValue), shown: \(shown)"
+        case .picture: "\(baseValue), picture shown"
+        case nil: baseValue
         }
         if isSuggested {
             value += suggestedHotkeySlot.map { ", suggested shortcut Control \($0)" } ?? ", suggested"

@@ -39,7 +39,7 @@ final class Pass3UITests: MobileUITestCase {
         let token = card(containing: "108 characters hidden", in: app)
         XCTAssertTrue(token.waitForExistence(timeout: timeout))
         chooseContextMenuItem("Decode JWT", on: token, in: app)
-        XCTAssertFalse(element(MobileAccessibilityID.decodeJWTSheet, in: app).waitForExistence(timeout: 2))
+        waitForNonExistence(element(MobileAccessibilityID.decodeJWTSheet, in: app), timeout: 3)
     }
 
     func test_whenAnAIActionRuns_thenItsAnswerIsInASheetWithCopy() throws {
@@ -96,7 +96,7 @@ final class Pass3UITests: MobileUITestCase {
         capture("iphone-ask")
 
         asked.tap()
-        XCTAssertFalse(asked.waitForExistence(timeout: 1), "choosing the chip takes the filters off")
+        waitForNonExistence(asked, timeout: 3, "choosing the chip takes the filters off")
     }
 
     func test_whenASmartCollectionIsMade_thenItFillsItselfFromItsRule() throws {

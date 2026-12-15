@@ -39,13 +39,12 @@ final class OverlayFlowTests: PestoUITestCase {
     func test_singleClick_focusesTheCardWithoutPasting() {
         launch()
         showOverlay()
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let target = card(containing: "Quarterly report draft")
+        XCTAssertTrue(target.waitUntilExists(timeout: 5))
 
         target.click()
 
         XCTAssertTrue(overlay.waitUntilExists(timeout: 2), "a single click must not paste or close the shelf")
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertTrue(pastedTexts().isEmpty, "nothing was pasted by a single click")
         overlay.typeKey(.return, modifierFlags: [])
         XCTAssertEqual(waitForPaste(count: 1), ["Quarterly report draft — final review pending."])
@@ -54,14 +53,13 @@ final class OverlayFlowTests: PestoUITestCase {
     func test_selectCard_pastesItsPayloadAndDismisses() {
         launch()
         showOverlay()
-        // Hovering a card shows its hover card after a short delay; the click must still land.
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let expected = "Quarterly report draft — final review pending."
         let target = card(containing: "Quarterly report draft")
+        XCTAssertTrue(target.waitUntilExists(timeout: 5))
         capture("before-select")
 
         target.hover()
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertTrue(element(AccessibilityID.cardDetailPopover).waitUntilExists(timeout: 5))
         capture("popover-open")
         target.doubleClick()
 

@@ -59,7 +59,7 @@ final class BackupSettingsTests: PestoUITestCase {
         XCTAssertFalse(confirm.isEnabled)
 
         settingsWindow.sheets.firstMatch.buttons["Cancel"].click()
-        XCTAssertFalse(confirm.waitUntilExists(timeout: 2), "Cancel left the sheet open")
+        waitForNonExistence(confirm, timeout: 5, "Cancel left the sheet open")
         XCTAssertTrue(setUp.exists, "cancelling must leave the backup not set up")
         XCTAssertTrue(
             Self.words(of: element(AccessibilityID.backupStatus)).contains("Backup: Off"),

@@ -35,7 +35,7 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         chip.click()
         XCTAssertTrue(chip.isSelected, "TextOnly chip should be selected")
         XCTAssertTrue(
-            waitForCondition(timeout: 5) { !self.cards.isEmpty && self.cards.count < allCount },
+            waitForCondition(timeout: 5) { self.cards.firstMatch.exists && self.cards.count < allCount },
             "smart collection should filter to matching text clips (\(cards.count) vs \(allCount))"
         )
     }
@@ -62,7 +62,10 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         let unlockButton = overlay.buttons["Unlock"].firstMatch
         XCTAssertTrue(unlockButton.waitUntilExists(timeout: 5))
         unlockButton.click()
-        XCTAssertTrue(lockedText.exists, "refused authentication keeps collection locked")
+        XCTAssertTrue(
+            waitForCondition(timeout: 3) { lockedText.exists },
+            "refused authentication keeps collection locked"
+        )
     }
 
     func test_whenLockingCollectionWithGrantedAuth_thenUnlockRevealsCollection() {

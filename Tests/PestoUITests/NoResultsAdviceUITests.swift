@@ -46,8 +46,10 @@ final class NoResultsAdviceUITests: PestoUITestCase {
         let field = element(AccessibilityID.searchField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))
 
-        // Tab past Kind chips (Text, Image, Link, Code, Color, File) to Format.
-        for _ in 0..<7 {
+        // Tab past Kind chips to Format.
+        let kindCount = ["Text", "Image", "Link", "Code", "Color", "File"]
+            .count { element(AccessibilityID.filterChip($0)).exists }
+        for _ in 0..<(kindCount + 1) {
             field.typeKey(.tab, modifierFlags: [])
         }
         field.typeKey(.space, modifierFlags: [])

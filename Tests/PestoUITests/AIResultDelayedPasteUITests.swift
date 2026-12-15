@@ -47,11 +47,16 @@ final class AIResultDelayedPasteUITests: PestoUITestCase {
 
         // Copy Result adds a new clip
         cards.element(boundBy: 1).rightClick()
-        app.menuItems["Key Points"].click()
+        let keyPoints = app.menuItems["Key Points"]
+        XCTAssertTrue(keyPoints.waitUntilExists(timeout: 5), "Key Points menu item missing")
+        keyPoints.click()
         XCTAssertTrue(copyResultButton.waitUntilExists(timeout: 15))
         copyResultButton.click()
 
         showOverlay()
-        XCTAssertEqual(cards.count, countBeforePaste + 1, "Copy Result should add a clip to history")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.count == countBeforePaste + 1 },
+            "Copy Result should add a clip to history"
+        )
     }
 }

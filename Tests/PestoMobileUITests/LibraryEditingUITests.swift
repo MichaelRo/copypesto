@@ -123,7 +123,9 @@ final class LibraryEditingUITests: MobileUITestCase {
         let system = app.buttons["settings-appearance-system"].firstMatch
         XCTAssertTrue(system.waitForExistence(timeout: timeout))
         system.tap()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        _ = waitForCondition(timeout: 3) {
+            self.luminance(of: XCUIScreen.main.screenshot(), at: CGPoint(x: 4, y: window.maxY - 40)) > 0.7
+        }
         let sheet = XCUIScreen.main.screenshot()
         capture("iphone-settings-after-system", sheet)
         XCTAssertGreaterThan(luminance(of: sheet, at: CGPoint(x: 4, y: window.maxY - 40)), 0.7, "the sheet is light")
@@ -171,7 +173,7 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertTrue(element(MobileAccessibilityID.toolbarPasteButton, in: app).exists)
         capture("iphone-clipboard-offer")
         banner.buttons["Not Now"].tap()
-        XCTAssertFalse(banner.waitForExistence(timeout: 2), "Not Now takes the offer down")
+        waitForNonExistence(banner, timeout: 5, "Not Now takes the offer down")
     }
 
     func test_whenClipboardIsEmpty_thenTheToolbarHasNoPasteAction() {

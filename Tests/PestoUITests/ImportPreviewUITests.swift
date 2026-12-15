@@ -33,10 +33,7 @@ final class ImportPreviewUITests: PestoUITestCase {
             "with history in, the clip older than the retention setting should be called out"
         )
         element(AccessibilityID.importPreviewCancel).click()
-        XCTAssertFalse(
-            element(AccessibilityID.importPreviewSheet).waitUntilExists(timeout: 2),
-            "Cancel left the sheet"
-        )
+        waitForNonExistence(element(AccessibilityID.importPreviewSheet), timeout: 5, "Cancel left the sheet")
     }
 
     func test_alfred_hasNoPins_soHistoryIsTheImportAndThereIsNoToggle() {
@@ -78,7 +75,10 @@ final class ImportPreviewUITests: PestoUITestCase {
         XCTAssertTrue(sentence().hasSuffix("your collections."), "history is the person's choice: \(sentence())")
 
         element(AccessibilityID.importPreviewHistoryToggle).click()
-        XCTAssertTrue(sentence().contains("the newest 3,200"), "with history in, the sentence names it: \(sentence())")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { sentence().contains("the newest 3,200") },
+            "with history in, the sentence names it: \(sentence())"
+        )
         capture("import-preview-paste-limits", of: settingsWindow)
         element(AccessibilityID.importPreviewCancel).click()
     }

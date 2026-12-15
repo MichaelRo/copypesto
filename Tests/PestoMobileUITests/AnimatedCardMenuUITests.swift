@@ -18,21 +18,16 @@ final class AnimatedCardMenuUITests: MobileUITestCase {
         let app = launch(environment: ["PESTO_UITEST_GIF": "1"], arguments: ["-UITestMotion"])
         let gif = card(containing: "Image", in: app)
         XCTAssertTrue(gif.waitForExistence(timeout: timeout))
+        _ = waitForSettledFrame(gif)
 
         withoutIdleAnimationWait(in: app) {
             gif.press(forDuration: 1.0)
             XCTAssertTrue(app.buttons["Edit Details"].waitForExistence(timeout: timeout))
             let preview = app.buttons["Preview"].firstMatch
-            XCTAssertTrue(preview.waitForExistence(timeout: timeout))
+            XCTAssertTrue(preview.waitForExistence(timeout: timeout), "Preview menu item missing")
             let menuColors = observedColors()
             capture("animated-menu-preview")
-            var previewFrame = preview.frame
-            for _ in 0..<20 {
-                usleep(50_000)
-                let next = preview.frame
-                if next == previewFrame, preview.isHittable { break }
-                previewFrame = next
-            }
+            _ = waitForSettledFrame(preview)
             preview.tap()
             XCTAssertEqual(observedColors(), [0, 1], "full Preview plays both frames of the fixture")
             XCTAssertEqual(menuColors, [0, 1], "the long-press preview plays both frames")

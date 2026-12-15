@@ -46,13 +46,7 @@ final class PrivacyUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(hide.waitForExistence(timeout: timeout))
-        var hideFrame = hide.frame
-        for _ in 0..<20 {
-            usleep(50_000)
-            let next = hide.frame
-            if next == hideFrame, hide.isHittable { break }
-            hideFrame = next
-        }
+        _ = waitForSettledFrame(hide)
         let toggleControl = hide.switches.firstMatch
         if toggleControl.exists {
             toggleControl.tap()
@@ -100,6 +94,9 @@ final class PrivacyUITests: MobileUITestCase {
         capture("\(idiom)-cards-covered-scene-capture")
 
         shows.firstMatch.tap()
-        XCTAssertEqual(shows.count, allCards.count - 1, "Show uncovers that one card until the capture ends")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { shows.count == allCards.count - 1 },
+            "Show uncovers that one card until the capture ends"
+        )
     }
 }

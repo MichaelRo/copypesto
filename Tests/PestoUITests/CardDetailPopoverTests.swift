@@ -68,7 +68,6 @@ final class CardDetailPopoverTests: PestoUITestCase {
         send(.deleteFocusedClip)
 
         waitForNonExistence(card(containing: "Quarterly report draft"), timeout: 5, "storage must remove the card")
-        XCTAssertFalse(oldText.exists)
         waitForNonExistence(oldText, timeout: 5, "deleted text must leave the open detail")
         XCTAssertTrue(overlay.exists)
     }

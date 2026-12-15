@@ -56,7 +56,9 @@ final class BackupUITests: MobileUITestCase {
         XCTAssertTrue(backup.waitForExistence(timeout: timeout))
         backup.tap()
 
-        XCTAssertTrue(element(MobileAccessibilityID.restoreBackupButton, in: app).isHittable)
+        let restore = element(MobileAccessibilityID.restoreBackupButton, in: app)
+        XCTAssertTrue(restore.waitForExistence(timeout: timeout))
+        XCTAssertTrue(restore.isHittable)
         element(MobileAccessibilityID.backUpNowButton, in: app).tap()
 
         let start = element(MobileAccessibilityID.backupStartButton, in: app)

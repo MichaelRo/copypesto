@@ -65,8 +65,10 @@ final class CardMenuOrderUITests: PestoUITestCase {
         XCTAssertTrue(red.waitUntilExists(timeout: 5))
         red.click()
         let marked = NSPredicate(format: "label CONTAINS[c] 'red' OR value CONTAINS[c] 'red'")
-        let both = cards.matching(marked).count
-        XCTAssertGreaterThanOrEqual(both, 2, "both selected clips carry the mark")
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.matching(marked).count >= 2 },
+            "both selected clips carry the mark"
+        )
         capture("selection-mark")
     }
 

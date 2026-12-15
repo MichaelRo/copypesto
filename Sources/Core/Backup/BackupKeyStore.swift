@@ -5,11 +5,16 @@ import Security
 /// Keeps the random backup key in the login Keychain of this Mac, so every backup it writes can be opened with the same
 /// recovery key. The passphrase is never stored: it is asked for each time, and it wraps the key inside the file.
 public struct BackupKeyStore: Sendable {
+    private static let uiTestSecrets = InMemorySecretStore()
     private let secrets: any SecretStoring
     private let service = AppIdentity.keychainService
     private let account = "\(AppIdentity.bundleID).backupKey"
 
-    public init(secrets: any SecretStoring = KeychainSecretStore()) {
+    public init() {
+        self.init(secrets: LaunchMode.current == .uiTest ? Self.uiTestSecrets : KeychainSecretStore())
+    }
+
+    public init(secrets: any SecretStoring) {
         self.secrets = secrets
     }
 

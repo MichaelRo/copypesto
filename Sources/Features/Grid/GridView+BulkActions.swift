@@ -59,10 +59,12 @@ extension GridView {
     func togglePin(_ ids: [UUID]) {
         guard !appState.isHistoryLockedNow(), !ids.isEmpty else { return }
         let pinned = willPin(ids)
+        let before = appState.shownContentHashes(of: ids)
         Task {
             await appState.attempt("Couldn\u{2019}t pin the clips") {
                 try await appState.storageService?.setPinned(ids: ids, pinned: pinned)
             }
+            if !before.isEmpty { await appState.redrawWhenTextArrives(changedFrom: before) }
         }
     }
 

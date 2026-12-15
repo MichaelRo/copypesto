@@ -46,17 +46,7 @@ final class PrivacyUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(hide.waitForExistence(timeout: timeout))
-        _ = waitForSettledFrame(hide)
-        let toggleControl = hide.switches.firstMatch
-        if toggleControl.exists {
-            toggleControl.tap()
-        } else {
-            hide.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5))
-                .withOffset(CGVector(dx: -26, dy: 0))
-                .tap()
-        }
-        let toggled = NSPredicate { _, _ in hide.value as? String == "1" }
-        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: toggled, object: nil)], timeout: 3)
+        toggleSwitch(hide, in: app)
         XCTAssertEqual(hide.value as? String, "1")
         app.buttons["Done"].firstMatch.tap()
 
@@ -115,17 +105,32 @@ final class PrivacyUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(outside.waitForExistence(timeout: timeout), "exception toggle must appear when lock is ON")
-        _ = waitForSettledFrame(outside)
         let before = outside.value as? String
-        let toggleControl = outside.switches.firstMatch
+        toggleSwitch(outside, in: app)
+        XCTAssertNotEqual(outside.value as? String, before, "exception toggle should flip state")
+    }
+
+    private func toggleSwitch(_ row: XCUIElement, in _: XCUIApplication) {
+        _ = waitForSettledFrame(row)
+        let before = row.value as? String
+        tapSwitchControl(row)
+        if waitForCondition(timeout: 3, { (row.value as? String) != before }) {
+            return
+        }
+        row.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5))
+            .withOffset(CGVector(dx: -26, dy: 0))
+            .tap()
+        _ = waitForCondition(timeout: 3) { (row.value as? String) != before }
+    }
+
+    private func tapSwitchControl(_ row: XCUIElement) {
+        let toggleControl = row.switches.firstMatch
         if toggleControl.exists {
             toggleControl.tap()
         } else {
-            outside.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+            row.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5))
+                .withOffset(CGVector(dx: -26, dy: 0))
+                .tap()
         }
-        XCTAssertTrue(
-            waitForCondition(timeout: 3) { (outside.value as? String) != before },
-            "exception toggle should flip state"
-        )
     }
 }

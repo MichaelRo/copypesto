@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// Rename is local state on the card, started from its context menu or from VoiceOver's action. The card hides its
-/// children from accessibility, so the title field cannot be found as an element; the typing goes to whatever has the
-/// keyboard focus, which is the field once Rename is chosen.
+/// Rename is local state on the card, started from its context menu or from VoiceOver's action. While renaming,
+/// the active text field is exposed to accessibility so VoiceOver and XCUITest can reach it.
 final class CardRenameTests: PestoUITestCase {
     private func startRename() {
         launch()
@@ -11,8 +10,10 @@ final class CardRenameTests: PestoUITestCase {
         let target = cards.firstMatch
         XCTAssertTrue(target.waitUntilExists(timeout: 10))
         target.rightClick()
-        app.menuItems["Add Title\u{2026}"].click()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        let addTitle = app.menuItems["Add Title\u{2026}"]
+        XCTAssertTrue(addTitle.waitUntilExists(timeout: 5))
+        addTitle.click()
+        XCTAssertTrue(overlay.textFields.firstMatch.waitUntilExists(timeout: 5), "rename field missing from AX tree")
     }
 
     private func cardsTitled(_ title: String) -> XCUIElementQuery {
@@ -36,7 +37,7 @@ final class CardRenameTests: PestoUITestCase {
 
         app.typeText("Never saved")
         app.typeKey(.escape, modifierFlags: [])
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        waitForNonExistence(overlay.textFields.firstMatch, timeout: 5, "Escape should close the rename field")
 
         XCTAssertEqual(cardsTitled("Never saved").count, 0, "a title was saved that Escape should have dropped")
         XCTAssertTrue(overlay.exists, "Escape closed the shelf instead of only the title field")

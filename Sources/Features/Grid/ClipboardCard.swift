@@ -171,7 +171,9 @@ struct ClipboardCard: View {
             .contextMenu {
                 DeferredCardContextMenu(
                     card: self, isRevealed: revealedSecret != nil, isCovered: isCoveredForPrivacy,
-                    isPinned: item.isPinned
+                    isPinned: item.isPinned,
+                    hasLinkTitle: item.ogTitle?.isEmpty == false,
+                    hasLinkImage: urlOGImage != nil || (item.ogImageThumbnail?.isEmpty == false)
                 )
             }
             .gatedDrag(allowed: concealment.allowsDrag) {
@@ -180,7 +182,8 @@ struct ClipboardCard: View {
                 return makeItemProvider()
             }
             // One element per card: without this the icon and badge each surfaced as a duplicate button.
-            .accessibilityElement(children: .ignore)
+            // While renaming inline, expose children so VoiceOver and automation can reach the text field.
+            .accessibilityElement(children: isRenamingTitle ? .contain : .ignore)
             .accessibilityIdentifier(AccessibilityID.card)
             .accessibilityLabel(spokenLabel)
             .accessibilityValue(accessibilityValueText)

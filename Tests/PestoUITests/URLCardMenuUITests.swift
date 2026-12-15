@@ -8,26 +8,16 @@ final class URLCardMenuUITests: PestoUITestCase {
             defaults: ["hasOnboarded": "true", "linkPreviewsEnabled": "true"],
             linkStubMillis: 10
         )
-        let board = NSPasteboard(name: NSPasteboard.Name("io.pesto.uitest.\(session)"))
-        board.clearContents()
-        board.setString("https://example.com/article", forType: .string)
-        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
-
         showOverlay()
+        copyToClipboard("https://example.com/article")
 
-        let urlCard = card(containing: "example.com/article")
-        XCTAssertTrue(urlCard.waitUntilExists(timeout: 10), "URL card missing")
-        // Allow the 10 ms link preview stub to populate ogTitle and persist ogImageData
-        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        let urlCard = waitForCapture(containing: "example.com/article", timeout: 10)
+        // Wait for the 10 ms link preview stub to populate ogTitle on the live open card before right-clicking.
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { urlCard.label.contains("Example") || urlCard.label.contains("article") }
+        )
 
-        // Reopen overlay so LinkPreviewImageStore-backed urlOGImage is loaded into the card's context menu
-        overlay.typeKey(.escape, modifierFlags: [])
-        showOverlay()
-        let refreshedCard = card(containing: "example.com/article")
-        XCTAssertTrue(refreshedCard.waitUntilExists(timeout: 10), "refreshed URL card missing")
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-
-        refreshedCard.rightClick()
+        urlCard.rightClick()
 
         let copyItem = app.menuItems["Copy"]
         XCTAssertTrue(copyItem.waitUntilExists(timeout: 5), "Copy menu item missing")

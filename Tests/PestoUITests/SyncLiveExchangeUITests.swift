@@ -5,15 +5,16 @@ final class SyncLiveExchangeUITests: PestoUITestCase {
     func test_whenTwoMacsShareSyncFolder_thenJoiningWithRecoveryKeyPullsLiveClips() throws {
         let syncFolder = workDirectory.appendingPathComponent("SharedSync", isDirectory: true)
         try FileManager.default.createDirectory(at: syncFolder, withIntermediateDirectories: true)
+        let runID = UUID().uuidString
 
-        let recoveryKey = publishSyncClipsFromPeerA(syncFolder: syncFolder)
-        joinAndVerifyPeerB(syncFolder: syncFolder, recoveryKey: recoveryKey)
+        let recoveryKey = publishSyncClipsFromPeerA(syncFolder: syncFolder, runID: runID)
+        joinAndVerifyPeerB(syncFolder: syncFolder, recoveryKey: recoveryKey, runID: runID)
     }
 
-    private func publishSyncClipsFromPeerA(syncFolder: URL) -> String {
+    private func publishSyncClipsFromPeerA(syncFolder: URL, runID: String) -> String {
         launch(
-            defaults: ["hasOnboarded": "true", "syncFolderPath": syncFolder.path],
-            extraEnvironment: ["PESTO_UITEST_SESSION": "peer-a"]
+            defaults: ["hasOnboarded": "true", "syncEnabled": "false", "syncFolderPath": syncFolder.path],
+            extraEnvironment: ["PESTO_UITEST_SESSION": "peer-a-\(runID)"]
         )
         app.activate()
         send(.openSettings)
@@ -55,11 +56,11 @@ final class SyncLiveExchangeUITests: PestoUITestCase {
         return recoveryKey
     }
 
-    private func joinAndVerifyPeerB(syncFolder: URL, recoveryKey: String) {
+    private func joinAndVerifyPeerB(syncFolder: URL, recoveryKey: String, runID: String) {
         launch(
             seed: "empty",
             defaults: ["hasOnboarded": "true", "syncEnabled": "false", "syncFolderPath": syncFolder.path],
-            extraEnvironment: ["PESTO_UITEST_SESSION": "peer-b"]
+            extraEnvironment: ["PESTO_UITEST_SESSION": "peer-b-\(runID)"]
         )
         app.activate()
         send(.openSettings)

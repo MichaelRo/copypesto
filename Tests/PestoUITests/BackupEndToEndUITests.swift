@@ -5,19 +5,21 @@ final class BackupEndToEndUITests: PestoUITestCase {
     func test_whenRealBackupIsCreated_thenEmptyMacRestoresClipsFromThatBackup() throws {
         let backupDir = workDirectory.appendingPathComponent("Backups", isDirectory: true)
         try FileManager.default.createDirectory(at: backupDir, withIntermediateDirectories: true)
+        let runID = UUID().uuidString
 
-        let (backupFile, recoveryKey) = try createEncryptedBackup(in: backupDir)
-        restoreAndVerify(backupFile: backupFile, recoveryKey: recoveryKey)
+        let (backupFile, recoveryKey) = try createEncryptedBackup(in: backupDir, runID: runID)
+        restoreAndVerify(backupFile: backupFile, recoveryKey: recoveryKey, runID: runID)
     }
 
-    private func createEncryptedBackup(in backupDir: URL) throws -> (URL, String) {
+    private func createEncryptedBackup(in backupDir: URL, runID: String) throws -> (URL, String) {
         launch(
             defaults: [
                 "hasOnboarded": "true",
+                "autoBackupEnabled": "false",
                 "uitestAuthenticationGranted": "true"
             ],
             extraEnvironment: [
-                "PESTO_UITEST_SESSION": "backup-source",
+                "PESTO_UITEST_SESSION": "backup-source-\(runID)",
                 "PESTO_UITEST_BACKUP_FOLDER": backupDir.path
             ]
         )
@@ -86,12 +88,12 @@ final class BackupEndToEndUITests: PestoUITestCase {
         return recoveryKey
     }
 
-    private func restoreAndVerify(backupFile: URL, recoveryKey: String) {
+    private func restoreAndVerify(backupFile: URL, recoveryKey: String, runID: String) {
         launch(
             seed: "empty",
             defaults: ["hasOnboarded": "true"],
             extraEnvironment: [
-                "PESTO_UITEST_SESSION": "backup-restore",
+                "PESTO_UITEST_SESSION": "backup-restore-\(runID)",
                 "PESTO_UITEST_BACKUP_FILE": backupFile.path
             ]
         )

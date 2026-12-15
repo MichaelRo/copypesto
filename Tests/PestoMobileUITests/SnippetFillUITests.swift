@@ -66,6 +66,10 @@ final class SnippetFillUITests: MobileUITestCase {
         let name = element(MobileAccessibilityID.snippetQuestions, in: app).textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: timeout))
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+        }
         name.typeText("zzz")
         if UIDevice.current.userInterfaceIdiom == .phone {
             element(MobileAccessibilityID.clipDetailDone, in: app).tap()

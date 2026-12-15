@@ -491,6 +491,10 @@ class PestoUITestCase: XCTestCase {
 }
 
 extension PestoUITestCase {
+    func clearDefaultOverride(_ key: String) {
+        app.launchEnvironment.removeValue(forKey: "PESTO_UITEST_DEFAULT_\(key)")
+    }
+
     @discardableResult
     func waitForCondition(
         timeout: TimeInterval = 5,

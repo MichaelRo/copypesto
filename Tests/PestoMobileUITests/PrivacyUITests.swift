@@ -99,4 +99,31 @@ final class PrivacyUITests: MobileUITestCase {
             "Show uncovers that one card until the capture ends"
         )
     }
+
+    func test_whenLockIsOn_thenShowsClipsOutsideToggleAppearsAndToggles() {
+        let app = launch(environment: [
+            "PESTO_UITEST_DEFAULT_biometricLockEnabled": "true",
+            "PESTO_UITEST_DEFAULT_uitestAuthenticationGranted": "true"
+        ])
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+
+        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        let outside = app.switches[MobileAccessibilityID.showsClipsOutsideToggle].firstMatch
+        for _ in 0..<6 where !outside.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(outside.waitForExistence(timeout: timeout), "exception toggle must appear when lock is ON")
+        _ = waitForSettledFrame(outside)
+        let before = outside.value as? String
+        let toggleControl = outside.switches.firstMatch
+        if toggleControl.exists {
+            toggleControl.tap()
+        } else {
+            outside.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(
+            waitForCondition(timeout: 3) { (outside.value as? String) != before },
+            "exception toggle should flip state"
+        )
+    }
 }

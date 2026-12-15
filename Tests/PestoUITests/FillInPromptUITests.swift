@@ -69,4 +69,31 @@ final class FillInPromptUITests: PestoUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         XCTAssertEqual(pastedTexts().count, 1, "cancelling the fill-in prompt must paste nothing")
     }
+
+    func test_multiPlaceholderSnippet_submitsWithReturnAndAddsNoDuplicateClip() {
+        launch()
+        createFillInSnippet(title: "Intro", body: "Hi {{input:Name}} from {{input:City}}")
+
+        showOverlay()
+        let beforeCount = cards.count
+        let intro = card(containing: "Hi {{input:")
+        XCTAssertTrue(intro.waitUntilExists(timeout: 5))
+        intro.click()
+        overlay.typeKey(.return, modifierFlags: [])
+
+        let promptWindow = app.windows["Fill in snippet"]
+        XCTAssertTrue(promptWindow.waitUntilExists(timeout: 8))
+        let firstField = promptWindow.textFields.element(boundBy: 0)
+        XCTAssertTrue(firstField.waitUntilExists(timeout: 5))
+        firstField.click()
+        firstField.typeText("Dana")
+        firstField.typeKey(.tab, modifierFlags: [])
+        app.typeText("Tel Aviv\r")
+
+        XCTAssertEqual(waitForPaste(count: 1), ["Hi Dana from Tel Aviv"])
+        waitForNonExistence(promptWindow, timeout: 5, "Return in the fill-in prompt should submit and close")
+
+        showOverlay()
+        XCTAssertEqual(cards.count, beforeCount, "pasting a filled snippet must not create a duplicate clip")
+    }
 }

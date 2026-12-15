@@ -82,4 +82,29 @@ final class ImportPreviewUITests: PestoUITestCase {
         capture("import-preview-paste-limits", of: settingsWindow)
         element(AccessibilityID.importPreviewCancel).click()
     }
+
+    func test_pasteImport_confirmedImportsClipsAndCollectionsAndPersists() {
+        openImport(AccessibilityID.importPasteButton, fixture: "paste")
+        XCTAssertTrue(element(AccessibilityID.importPreviewSheet).waitUntilExists(timeout: 10))
+        let confirm = element(AccessibilityID.importPasteConfirm)
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 5))
+        confirm.click()
+
+        waitForNonExistence(
+            element(AccessibilityID.importPreviewSheet),
+            timeout: 15,
+            "import sheet should finish and close"
+        )
+        settingsWindow.typeKey("w", modifierFlags: .command)
+
+        showOverlay()
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10), "imported clips should appear on the shelf")
+        let initialCount = cards.count
+        XCTAssertGreaterThan(initialCount, 0)
+
+        relaunch()
+        showOverlay()
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
+        XCTAssertEqual(cards.count, initialCount, "imported clips must survive relaunch")
+    }
 }

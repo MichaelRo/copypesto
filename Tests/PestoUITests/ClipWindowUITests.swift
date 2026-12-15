@@ -82,6 +82,19 @@ final class ClipWindowUITests: PestoUITestCase {
             NSPredicate(format: "label == %@", "Tag gate")
         ).firstMatch
         XCTAssertTrue(tag.waitForExistence(timeout: 5), "the tag was not kept")
+        closeWindow()
+
+        relaunch()
+        showOverlay()
+        openWindowFromMenu(containing: text)
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, "Ask Dana first", "note must survive relaunch")
+        XCTAssertTrue(tag.waitForExistence(timeout: 5), "tag must survive relaunch")
+        tag.click()
+        let removeTag = app.menuItems["Remove Tag"].firstMatch
+        XCTAssertTrue(removeTag.waitUntilExists(timeout: 5), "Remove Tag menu item missing")
+        removeTag.click()
+        waitForNonExistence(tag, timeout: 5, "Remove Tag should remove the tag chip")
     }
 
     private func selectAllText() -> XCUIElement {
@@ -149,5 +162,10 @@ final class ClipWindowUITests: PestoUITestCase {
         )
         XCTAssertFalse(field(AccessibilityID.textEditMessage).exists, "removing the last question is not an error")
         XCTAssertTrue(clipWindow.exists)
+        field(AccessibilityID.snippetNote).coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).click()
+        XCTAssertTrue(
+            field(AccessibilityID.clipWindowQuestions).waitForExistence(timeout: 5),
+            "Undo in snippetNote should restore the question"
+        )
     }
 }

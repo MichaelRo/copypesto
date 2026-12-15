@@ -64,6 +64,22 @@ final class SaveImageAndCopyAsTests: PestoUITestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
+    func test_imageCard_commandSSavesToDownloads() {
+        launch()
+        showOverlay()
+        let imageCard = card(containing: "image")
+        XCTAssertTrue(imageCard.waitUntilExists(timeout: 5), "the seed has image cards")
+        imageCard.click()
+
+        overlay.typeKey("s", modifierFlags: .command)
+
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { !self.savedFiles.isEmpty },
+            "⌘S on a focused image card should save it to Downloads"
+        )
+        XCTAssertTrue(savedFiles.first?.hasPrefix("Pesto picture ") ?? false)
+    }
+
     func test_commandS_onATextCardSavesNothing() {
         launch()
         showOverlay()

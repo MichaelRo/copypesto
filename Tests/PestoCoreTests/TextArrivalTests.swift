@@ -47,4 +47,73 @@ struct TextArrivalTests {
         try await service.deleteItems(ids: [id], reason: .user)
         #expect(history.undoReplacedClipIDs.isEmpty, "a delete replaces no text")
     }
+
+    @Test("drawnKey changes when metadata nonce, pin, NSFW, hotkey, collection, or expiry changes")
+    func whenClipFieldsChange_thenDrawnKeyChanges() {
+        let item = ClipboardItem(
+            type: .text,
+            previewText: "hello",
+            contentHash: "hash-1",
+            byteSize: 5,
+            deviceID: "dev",
+            sequenceNumber: 1
+        )
+        let baseline = TextArrival.drawnKey(of: item)
+
+        item.metadataNonce = Data([1, 2, 3])
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.metadataNonce = nil
+        #expect(TextArrival.drawnKey(of: item) == baseline)
+
+        item.isPinned = true
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.isPinned = false
+
+        item.isNSFW = true
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.isNSFW = false
+
+        item.pinnedHotkeyIndex = 2
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.pinnedHotkeyIndex = nil
+
+        item.collectionID = UUID()
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.collectionID = nil
+
+        item.expiresAt = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.expiresAt = nil
+        #expect(TextArrival.drawnKey(of: item) == baseline)
+    }
+
+    @Test("clipsEdited and sensitivityMarked expose their clip IDs for Undo and Redo redraws")
+    func whenAnEditOrSensitivityMarkIsUndoable_thenItsClipsAreNamed() {
+        let item = ClipboardItem(
+            type: .text,
+            previewText: "hello",
+            contentHash: "hash-2",
+            byteSize: 5,
+            deviceID: "dev",
+            sequenceNumber: 2
+        )
+        let before = ClipFieldState(item)
+        var after = before
+        after.mark = .red
+        let edit = ClipEdit(id: item.id, before: before, after: after)
+        #expect(edit != nil)
+        let history = UndoHistory()
+
+        if let edit {
+            history.record(UndoEntry(.clipsEdited([edit])))
+            #expect(history.undoReplacedClipIDs == [item.id])
+            if let entry = history.takeUndo() {
+                history.pushRedo(entry)
+            }
+            #expect(history.redoReplacedClipIDs == [item.id])
+
+            history.record(UndoEntry(.sensitivityMarked([edit], .none)))
+            #expect(history.undoReplacedClipIDs == [item.id])
+        }
+    }
 }

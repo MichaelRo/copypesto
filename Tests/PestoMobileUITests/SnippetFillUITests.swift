@@ -6,12 +6,14 @@ import XCTest
 /// copies, as the Mac prompt and AutoFill do (`docs/design/search-and-return.md`).
 @MainActor
 final class SnippetFillUITests: MobileUITestCase {
-    override func setUp() async throws {
-        try await super.setUp()
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
+    private func arrangePadInspectorSideBySideIfNeeded() {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
     }
 
     func test_whenMadeSnippetIsFilledAndReturnIsPressed_thenTheSheetCopiesAndCloses() {
+        arrangePadInspectorSideBySideIfNeeded()
         let app = launch()
         waitForSeededClips(in: app)
         let newNote = element(MobileAccessibilityID.newNoteButton, in: app)
@@ -33,7 +35,9 @@ final class SnippetFillUITests: MobileUITestCase {
             element(MobileAccessibilityID.snippetQuestions, in: app).waitForExistence(timeout: timeout),
             "the question it made shows under the card"
         )
-        element(MobileAccessibilityID.clipDetailDone, in: app).tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            element(MobileAccessibilityID.clipDetailDone, in: app).tap()
+        }
 
         let snippet = card(containing: "{{input:", in: app)
         XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the clip itself became the snippet")
@@ -51,6 +55,7 @@ final class SnippetFillUITests: MobileUITestCase {
     }
 
     func test_whenDoneIsTappedWhileAQuestionIsBeingRenamed_thenTheNameIsKept() {
+        arrangePadInspectorSideBySideIfNeeded()
         let app = launch()
         let target = card(containing: "Packing list", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
@@ -62,8 +67,11 @@ final class SnippetFillUITests: MobileUITestCase {
         XCTAssertTrue(name.waitForExistence(timeout: timeout))
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         name.typeText("zzz")
-
-        element(MobileAccessibilityID.clipDetailDone, in: app).tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            element(MobileAccessibilityID.clipDetailDone, in: app).tap()
+        } else {
+            app.searchFields.firstMatch.tap()
+        }
 
         XCTAssertTrue(card(containing: "zzz", in: app).waitForExistence(timeout: timeout), "the new name was saved")
     }

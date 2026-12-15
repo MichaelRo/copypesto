@@ -229,8 +229,7 @@ final class WelcomeUITests: MobileUITestCase {
         XCTAssertEqual(linkPreviewsValue(in: app), "0", "swiping down is Skip: nothing was switched on")
     }
 
-    func test_whenTheFirstClipIsPinned_thenTheAutoFillTipAppearsOnceAndCanBeDismissed() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
+    func test_whenTheFirstClipIsPinned_thenTheAutoFillTipAppearsOnceAndCanBeDismissed() {
         let app = launchWelcome(
             environment: ["PESTO_UITEST_DEFAULT_uitestShowsAutoFillTip": "true"], asksForWelcome: false
         )

@@ -93,4 +93,16 @@ final class KeyLossRecoveryUITests: PestoUITestCase {
         XCTAssertEqual(cards.count, 1, "the history should be the backup's one clip")
         XCTAssertTrue(card(containing: "Restored from the fixture backup").exists)
     }
+
+    func test_startFresh_clearsUnreadableHistoryAndContinuesLaunch() {
+        launch(seed: "empty", keyLoss: true)
+        let startEmpty = app.buttons["Start With Empty History"].firstMatch
+        XCTAssertTrue(startEmpty.waitUntilExists(timeout: 30), "Start With Empty History button missing on alert")
+        clickIgnoringInterruptions(startEmpty)
+
+        waitUntilReady(timeout: 60)
+        showOverlay(expectingCards: false)
+        XCTAssertTrue(overlay.exists, "Start With Empty History should complete launch and allow opening the shelf")
+        XCTAssertEqual(cards.count, 0, "fresh store starts empty")
+    }
 }

@@ -58,18 +58,24 @@ final class CardMenuOrderUITests: PestoUITestCase {
         openShelf()
         XCTAssertTrue(card(containing: firstClip).waitUntilExists(timeout: 30))
         pick([0, 1])
+        let marked = NSPredicate(format: "value CONTAINS[c] 'red'")
+        let beforeMarked = cards.matching(marked).count
         let mark = element(AccessibilityID.markSelectedMenu)
         XCTAssertTrue(mark.waitUntilExists(timeout: 5), "the selection bar offers Mark")
         mark.click()
         let red = app.menuItems["Red"].firstMatch
         XCTAssertTrue(red.waitUntilExists(timeout: 5))
         red.click()
-        let marked = NSPredicate(format: "label CONTAINS[c] 'red' OR value CONTAINS[c] 'red'")
         XCTAssertTrue(
-            waitForCondition(timeout: 5) { self.cards.matching(marked).count >= 2 },
+            waitForCondition(timeout: 5) { self.cards.matching(marked).count >= beforeMarked + 2 },
             "both selected clips carry the mark"
         )
         capture("selection-mark")
+        overlay.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.matching(marked).count == beforeMarked },
+            "⌘Z should undo bulk mark in one step"
+        )
     }
 
     func test_whenSeveralTextsAreSelected_thenPrivacyTreatsThemAllAsSecret() {
@@ -89,5 +95,8 @@ final class CardMenuOrderUITests: PestoUITestCase {
         XCTAssertTrue(card(containing: second).waitForNonExistence(timeout: 5), "the second selected text is hidden")
         XCTAssertEqual(cards.count, before, "hidden, not removed")
         capture("selection-treat-as-secret")
+        overlay.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(card(containing: newest).waitUntilExists(timeout: 5), "⌘Z should undo bulk Treat as Secret")
+        XCTAssertTrue(card(containing: second).waitUntilExists(timeout: 5), "⌘Z should restore second secret")
     }
 }

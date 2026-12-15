@@ -29,5 +29,27 @@ final class URLCardMenuUITests: PestoUITestCase {
         let copyImageItem = app.menuItems["Preview Image"]
         XCTAssertTrue(copyTitleItem.waitUntilExists(timeout: 5), "Page Title missing")
         XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5), "Preview Image missing")
+
+        copyTitleItem.click()
+        let board = NSPasteboard(name: NSPasteboard.Name("io.pesto.uitest.\(session)"))
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                guard let text = board.string(forType: .string) else { return false }
+                return !text.isEmpty && !text.contains("https://")
+            },
+            "Copy As -> Page Title should write the page title to the pasteboard"
+        )
+
+        urlCard.rightClick()
+        XCTAssertTrue(copyAsMenu.waitUntilExists(timeout: 5))
+        copyAsMenu.hover()
+        XCTAssertTrue(copyImageItem.waitUntilExists(timeout: 5))
+        copyImageItem.click()
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                board.data(forType: .png) != nil || board.data(forType: .tiff) != nil
+            },
+            "Copy As -> Preview Image should write image data to the pasteboard"
+        )
     }
 }

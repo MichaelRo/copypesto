@@ -131,4 +131,37 @@ final class SearchKeyboardTests: PestoUITestCase {
             "a second ⌘A with the search field's text selected must select the shown clips"
         )
     }
+
+    func test_commandF_opensSearch_escapeClosesSearchThenShelf_andCommandCCopiesWithoutPasting() {
+        launch()
+        showOverlay()
+        let first = cards.firstMatch
+        XCTAssertTrue(first.waitUntilExists(timeout: 5))
+        let firstLabel = first.label
+
+        overlay.typeKey("c", modifierFlags: .command)
+        XCTAssertTrue(overlay.exists, "⌘C must copy without closing the shelf")
+        XCTAssertTrue(pastedTexts().isEmpty, "⌘C must not trigger paste")
+        let board = NSPasteboard(name: NSPasteboard.Name("io.pesto.uitest.\(session)"))
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                let text = board.string(forType: .string) ?? ""
+                return !text.isEmpty && firstLabel.contains(String(text.prefix(12)))
+            },
+            "⌘C should copy the focused clip to the pasteboard"
+        )
+
+        overlay.typeKey("f", modifierFlags: .command)
+        let field = element(AccessibilityID.searchField)
+        XCTAssertTrue(field.waitUntilExists(timeout: 5), "⌘F must open the search field")
+        field.typeText("Quarterly")
+        XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 5))
+
+        field.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(field, timeout: 5, "first Escape closes search")
+        XCTAssertTrue(overlay.exists, "first Escape must leave the shelf open")
+
+        overlay.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(overlay, timeout: 5, "second Escape closes the shelf")
+    }
 }

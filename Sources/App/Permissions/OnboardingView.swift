@@ -197,7 +197,7 @@ struct OnboardingView: View {
                 Text("Pesto lives in your menu bar. Press \(shortcutLabel) anywhere to open the shelf.")
                     .font(.callout)
                     .foregroundStyle(.primary.opacity(0.85))
-                Text("Two choices, both optional. Settings has them later.")
+                Text("Two choices, both optional. You can review all of them later in Settings.")
                     .font(.callout)
                     .foregroundStyle(.primary.opacity(0.75))
             }

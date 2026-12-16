@@ -45,7 +45,6 @@ enum AccessibilityID {
     static let copyDiagnosticsButton = "copy-diagnostics"
     static let aboutCompanionLink = "about-companion-link"
     static let syncCompanionLink = "sync-companion-link"
-    static let onboardingMenuBarToggle = "onboarding-menu-bar"
     static let onboardingDevicesToggle = "onboarding-devices"
     static let onboardingLinkPreviewsToggle = "onboarding-link-previews"
     static let onboardingRetentionPicker = "onboarding-retention"
@@ -193,6 +192,17 @@ enum AccessibilityID {
     /// Settings fields
     static let excludedAppField = "settings-excluded-app-field"
     static let matchAppIconToggle = "settings.matchAppIcon"
+
+    static func setupChoice(_ choice: String) -> String {
+        "setup-choice-\(choice)"
+    }
+
+    static let setupReviewButton = "settings-review-setup"
+    static let setupReviewSheet = "setup-review-sheet"
+    static let setupReviewDone = "setup-review-done"
+    static let setupReviewAllSet = "setup-review-all-set"
+    static let setupReviewWorthALook = "setup-review-worth-a-look"
+    static let setupReviewEverythingElse = "setup-review-everything-else"
 
     static func settingsChoice(_ setting: String, _ value: String) -> String {
         "settings-choice-\(setting)-\(value)"

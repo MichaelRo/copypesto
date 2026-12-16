@@ -47,6 +47,7 @@ public enum SettingsIndex {
     }
 
     public static let entries: [SettingsIndexEntry] = [
+        entry("Review Your Setup", "General", "Review Your Setup", "setup", "onboarding", "welcome", "recommended"),
         entry(
             "Launch Pesto at login",
             "General",

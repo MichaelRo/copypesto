@@ -86,4 +86,25 @@ struct OnboardingDefaultsTests {
         #expect(!defaults.value(for: Setting.linkPreviews))
         #expect(defaults.value(for: Setting.keepsRemoteCopies))
     }
+
+    @Test("a new Mac keeps clips for 90 days; a Mac set up earlier keeps its 30")
+    func whenFirstRun_thenNinetyDaysOnlyForNewInstalls() {
+        let fresh = ThrowawayDefaults.make()
+        OnboardingDefaults.applyOnce(defaults: fresh, isLive: true)
+        #expect(fresh.value(for: Setting.retentionDays) == 90)
+
+        let earlier = ThrowawayDefaults.make()
+        earlier.set(true, for: Setting.hasOnboarded)
+        OnboardingDefaults.applyOnce(defaults: earlier, isLive: true)
+        #expect(!earlier.hasValue(for: Setting.retentionDays))
+        #expect(earlier.value(for: Setting.retentionDays) == 30)
+    }
+
+    @Test("a retention the person or an import already chose is never lengthened")
+    func whenRetentionAlreadyChosen_thenKept() {
+        let defaults = ThrowawayDefaults.make()
+        defaults.set(7, for: Setting.retentionDays)
+        OnboardingDefaults.applyOnce(defaults: defaults, isLive: true)
+        #expect(defaults.value(for: Setting.retentionDays) == 7)
+    }
 }

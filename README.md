@@ -64,6 +64,7 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
   remembers those choices on that Mac, and Settings shows the text behind a remembered one after Touch ID.
 - **Copy Recognized Text** copies all the text Pesto read in a screenshot, from the menu or the hover card. The text becomes a clip of its own and the picture stays where it is.
 - **Decode JWT** reads a masked token's header, payload and expiry on your Mac after Touch ID, without showing the signature.
+- **Review Your Setup** (Settings → General) brings back setup's choices with their switches, and points to the few worth a look, each with the reason from this Mac's own counts, such as copies from your other devices it skipped.
 
 On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the + to file it in a new collection. A card's menu ends *Move to Collection* with *New Collection…*, and with several clips selected Color, Pin, Move to Collection and the Privacy actions (Mark as Sensitive, Treat as Secret) act on all of them. The iPad sidebar accepts the same drop.
 Synced clips can show their source app on the card and the sending device in clip details.

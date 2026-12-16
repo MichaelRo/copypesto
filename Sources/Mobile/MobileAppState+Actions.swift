@@ -119,7 +119,10 @@ extension MobileAppState {
                 assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
                 reportEmpty: reportEmpty
             )
-            if added, let kind = UsageEvidence.kind(forAddedBy: method) { UsageEvidenceStore().record(kind) }
+            if added, let kind = UsageEvidence.kind(forAddedBy: method) {
+                UsageEvidenceStore().record(kind)
+                noteCopyAddedByHand()
+            }
             return added
         } catch {
             Self.logger.error("Reading a paste or drop failed: \(error.localizedDescription, privacy: .public)")
@@ -476,6 +479,7 @@ extension MobileAppState {
         isActivated = false
         if UsageEvidence.countsAsCopiedThenLeft(copiedAt: lastClipCopyAt, leftAt: clock()) {
             UsageEvidenceStore().record(.copiedThenLeft)
+            noteCopiedThenLeft()
         }
         lastClipCopyAt = nil
         cancelPendingCollectionImport()

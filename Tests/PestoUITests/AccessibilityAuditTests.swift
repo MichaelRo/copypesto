@@ -59,7 +59,11 @@ final class AccessibilityAuditTests: PestoUITestCase {
     /// and its emoji button report there, outside every Pesto window and panel). Everything inside a Pesto window or
     /// panel is judged, contrast included: the pinned window and the quick menu are panels that `app.windows` does not
     /// list, so a check against the window list alone would drop every contrast finding in them.
-    private func assertAuditPasses(_ description: String, knownFindings: [KnownAuditFinding] = []) throws {
+    /// `region` limits the audit to one surface, a sheet over a pane: what AppKit dims behind a sheet fails contrast
+    /// by design, and the pane is audited undimmed on its own (`test_settingsAllPanes_passTheAccessibilityAudit`).
+    private func assertAuditPasses(
+        _ description: String, knownFindings: [KnownAuditFinding] = [], region: XCUIElement? = nil
+    ) throws {
         var findings: [String] = []
         var remaining = knownFindings.map(\.allowed)
         var consumedAllowance = false
@@ -68,9 +72,13 @@ final class AccessibilityAuditTests: PestoUITestCase {
         app.activate()
         Thread.sleep(forTimeInterval: 0.2)
         let containers = pestoContainerFrames()
+        // A pane row hidden behind the sheet keeps a frame inside the sheet's, so membership is by descendant, not
+        // area.
+        let regionFrames = try region.map { try Self.frames(in: $0.snapshot()) }
         try app.performAccessibilityAudit(for: .all) { issue in
             let element = issue.element
             let frame = element?.frame
+            if let regionFrames, let frame, !regionFrames.contains(frame) { return true }
             let insidePesto = frame.map { frame in containers.contains { $0.contains(frame) } } ?? false
             if let type = element?.elementType, [.menuBar, .menuBarItem, .menu, .menuItem, .statusItem].contains(type) {
                 return true
@@ -104,6 +112,10 @@ final class AccessibilityAuditTests: PestoUITestCase {
         XCTAssertEqual(findings, [], "\(description): \(findings.joined(separator: "; "))")
     }
 
+    private static func frames(in snapshot: any XCUIElementSnapshot) -> [CGRect] {
+        [snapshot.frame] + snapshot.children.flatMap { frames(in: $0) }
+    }
+
     private func attachScreenState(_ description: String) {
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "\(description) screen"
@@ -134,11 +146,13 @@ final class AccessibilityAuditTests: PestoUITestCase {
 
     /// The audit judges real pixels, so each scenario runs once per appearance, with the app told which to use: a run
     /// in the evening, with the Mac in dark mode, failed what had passed by day.
-    private func auditInBothAppearances(_ name: String, knownFindings: [KnownAuditFinding] = []) throws {
-        try assertAuditPasses("\(name), light", knownFindings: knownFindings)
+    private func auditInBothAppearances(
+        _ name: String, knownFindings: [KnownAuditFinding] = [], region: XCUIElement? = nil
+    ) throws {
+        try assertAuditPasses("\(name), light", knownFindings: knownFindings, region: region)
         send(.setAppearanceDark)
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        try assertAuditPasses("\(name), dark", knownFindings: knownFindings)
+        try assertAuditPasses("\(name), dark", knownFindings: knownFindings, region: region)
     }
 
     private func launchAndAuditInBothAppearances(
@@ -508,5 +522,59 @@ final class AccessibilityAuditTests: PestoUITestCase {
 
         XCTAssertEqual(historyLabelled.count, 2, "Clipboard history should stay at exactly two nested stops")
         XCTAssertEqual(clipsLabelled.count, 1, "exactly one element should be labelled Clips")
+    }
+}
+
+/// Review Your Setup and the usage suggestion capsule (ADR 0125).
+extension AccessibilityAuditTests {
+    /// Three skipped copies from other devices on two days ending today, in `UsageEvidence`'s stored shape, so both
+    /// the review's Worth a look and the shelf's usage suggestion have something to show (ADR 0125).
+    private static var skippedCopiesEvidence: String {
+        let calendar = Calendar.current
+        let origin = calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: 0))
+        let today = calendar.dateComponents([.day], from: origin, to: calendar.startOfDay(for: .now)).day ?? 0
+        let days = #"[{"day":\#(today - 1),"count":2},{"day":\#(today),"count":3}]"#
+        return #"{"counts":{"remoteCopySkipped":\#(days)},"seen":[]}"#
+    }
+
+    func test_setupReviewSheet_passesTheAccessibilityAudit() throws {
+        launch(defaults: [
+            "hasOnboarded": "true", "appearanceMode": "light", "usageEvidence": Self.skippedCopiesEvidence
+        ])
+        send(.openSettings)
+        XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
+        element(AccessibilityID.settingsSidebar("General")).click()
+        let button = element(AccessibilityID.setupReviewButton)
+        XCTAssertTrue(button.waitUntilExists(timeout: 5))
+        button.click()
+        XCTAssertTrue(element(AccessibilityID.setupReviewWorthALook).waitUntilExists(timeout: 5))
+        let sheet = element(AccessibilityID.setupReviewSheet)
+        try auditInBothAppearances("Review Your Setup", region: sheet)
+        element(AccessibilityID.setupReviewEverythingElse).click()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        capture("setup-review-everything-else", of: settingsWindow)
+        // The Open the shelf row's ⇧⌘V keycaps are one text element spanning three keys, their gaps and borders: in
+        // dark the audit measures that mix under 4.5:1 while each white glyph on its dark key reads clearly, the same
+        // artefact the Shortcuts pane's keycap cells allow. The ceiling of one keeps any other finding failing.
+        try assertAuditPasses(
+            "Review Your Setup, Everything else, dark",
+            knownFindings: [KnownAuditFinding(.contrast, "Contrast failed", on: .staticText, allowed: 1)],
+            region: sheet
+        )
+    }
+
+    func test_usageSuggestionCapsule_passesTheAccessibilityAudit() throws {
+        let armed = Int(Date.now.addingTimeInterval(-10 * 86_400).timeIntervalSince1970)
+        try launchAndAuditInBothAppearances(
+            "usage suggestion",
+            defaults: [
+                "hasOnboarded": "true", "shelfSuggestionsArmedAt": String(armed),
+                "usageEvidence": Self.skippedCopiesEvidence
+            ]
+        ) {
+            showOverlay()
+            XCTAssertTrue(element(AccessibilityID.shelfSuggestionBanner).waitUntilExists(timeout: 10))
+            parkPointer()
+        }
     }
 }

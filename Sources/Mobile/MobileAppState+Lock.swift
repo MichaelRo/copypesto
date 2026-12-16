@@ -52,6 +52,7 @@ extension MobileAppState {
         if historyLock.isEnabled {
             HistoryLockPolicy.lockWasSwitchedOn()
             offersAutoFillTip = false
+            addCopiesTipCount = nil
             historyLock.lock()
             forgetUnlockedState()
         } else {

@@ -29,8 +29,7 @@ public struct StorageEnvironment: Sendable {
     /// What ⌘Z undoes; wiped with the history (ADR 0008).
     public var undoHistory: UndoHistory
     /// Wipes the suggestion ledger, decline counter and usage evidence when history is wiped or restored. In the app
-    /// this points
-    /// to AppDefaults.store; tests leave it nil unless verifying ledger reset.
+    /// this points to AppDefaults.store; tests leave it nil unless verifying ledger reset.
     public var wipeSuggestionLedger: (@Sendable () -> Void)?
     public var skipSensitiveMedia: @Sendable () -> Bool
     public var skipExplicitLinks: @Sendable () -> Bool

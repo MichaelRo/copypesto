@@ -407,9 +407,7 @@ struct SettingsView: View {
     private func refreshQuickInsertStatus() async {
         let state = await ASCredentialIdentityStore.shared.state()
         isAutoFillEnabled = state.isEnabled
-        isKeyboardAdded = UITextInputMode.activeInputModes.contains { mode in
-            (mode.value(forKey: "identifier") as? String)?.contains("net.copypesto.pesto") == true
-        }
+        isKeyboardAdded = PestoKeyboardPresence.isAdded
     }
 }
 

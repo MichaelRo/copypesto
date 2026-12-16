@@ -16,6 +16,8 @@ struct LibraryBanners: View {
                 ClipboardOfferBanner()
             } else if !messagesOnly, appState.offersAutoFillTip, !appState.isHistoryLocked {
                 AutoFillTipBanner()
+            } else if !messagesOnly, let count = appState.addCopiesTipCount, !appState.isHistoryLocked {
+                AddCopiesTipBanner(count: count)
             } else if !messagesOnly,
                       let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw)
             {
@@ -24,6 +26,7 @@ struct LibraryBanners: View {
         }
         .animation(Motion.animation(.pestoMove), value: appState.clipboardOfferCount)
         .animation(Motion.animation(.pestoMove), value: appState.offersAutoFillTip)
+        .animation(Motion.animation(.pestoMove), value: appState.addCopiesTipCount)
     }
 
     private func announcementBanner(_ announcement: AppAnnouncement) -> some View {

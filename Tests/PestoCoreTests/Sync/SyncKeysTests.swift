@@ -135,6 +135,35 @@ struct SyncKeysTests {
         #expect(try devices.deviceKeys() == nil)
     }
 
+    @Test("saving a new sync key for an existing vault and epoch replaces a stale key even when store is write-once")
+    func whenSavingNewKeyOverStaleKey_thenItReplaces() throws {
+        final class WriteOnceSecrets: SecretStoring, @unchecked Sendable {
+            private let lock = NSLock()
+            private var items: [String: Data] = [:]
+            func read(service: String, account: String) throws -> Data? {
+                lock.withLock { items["\(service):\(account)"] }
+            }
+
+            func write(_ data: Data, service: String, account: String) throws {
+                lock.withLock {
+                    let key = "\(service):\(account)"
+                    if items[key] == nil { items[key] = data }
+                }
+            }
+
+            func delete(service: String, account: String) {
+                lock.withLock { items["\(service):\(account)"] = nil }
+            }
+        }
+        let store = ThisDeviceSyncKeyStore(secrets: WriteOnceSecrets())
+        let stale = SyncKey.generate()
+        let fresh = SyncKey.generate()
+        try store.saveSyncKey(stale, vaultID: vaultID, epoch: 1)
+        try store.saveSyncKey(stale, vaultID: vaultID, epoch: 1)
+        try store.saveSyncKey(fresh, vaultID: vaultID, epoch: 1)
+        #expect(try store.syncKey(vaultID: vaultID, epoch: 1) == fresh)
+    }
+
     // MARK: Groups
 
     @Test("a new group writes a vault and a device record, stores the key and opens again on the same Mac")

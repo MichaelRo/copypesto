@@ -98,6 +98,7 @@ public enum SyncCopy {
         switch flow {
         case .codeExpired: "The pairing code expired."
         case .codeScannedTwice: "Two devices scanned this code, so Pesto allowed neither."
+        case .waitingForPeer: "Waiting for your other device over iCloud Drive."
         case let .allowScanned(name, _): "Allow \(SyncDeviceName.quoted(name)) to join?"
         case let .waitingForApproval(name): "Waiting for \(SyncDeviceName.quoted(name)) to allow this \(device.name)."
         default: nil

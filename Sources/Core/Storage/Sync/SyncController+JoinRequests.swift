@@ -57,9 +57,9 @@ public extension SyncController {
                 key: group.key, vaultID: group.vault.vaultID, epoch: group.epoch, to: pending.request, approver: me.keys
             )
             try FileManager.default.createDirectory(at: layout.grants(me.deviceID), withIntermediateDirectories: true)
-            try grant.serialized().write(
-                to: layout.grants(me.deviceID).appendingPathComponent("\(pending.request.deviceID).pestogrant"),
-                options: .atomic
+            try SyncFolderService.defaultWriteData(
+                grant.serialized(),
+                to: layout.grants(me.deviceID).appendingPathComponent("\(pending.request.deviceID).pestogrant")
             )
             pendingJoin = nil
             service?.noteAdmission(of: pending.request.deviceID, byCode: pending.byCode)

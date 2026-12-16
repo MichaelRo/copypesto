@@ -25,6 +25,10 @@ public struct ThisDeviceSyncKeyStore: SyncKeyStoring {
     }
 
     public func saveSyncKey(_ key: SyncKey, vaultID: Data, epoch: UInt32) throws {
+        if let existing = try syncKey(vaultID: vaultID, epoch: epoch) {
+            if existing == key { return }
+            secrets.delete(service: AppIdentity.keychainService, account: account(vaultID, epoch))
+        }
         try secrets.write(key.data, service: AppIdentity.keychainService, account: account(vaultID, epoch))
     }
 

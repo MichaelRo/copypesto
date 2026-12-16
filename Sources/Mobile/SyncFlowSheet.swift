@@ -68,6 +68,12 @@ struct SyncFlowSheet: View {
         case .joinOffer: String(localized: "Join Your Sync")
         case .iCloudKeychainOff: String(localized: "iCloud Keychain Is Off")
         case .needsKey, .waitingForApproval: String(localized: "This \(device.name) Needs the Key")
+        case let .waitingForPeer(role):
+            if role == .join {
+                String(localized: "Add a Device")
+            } else {
+                String(localized: "This \(device.name) Needs the Key")
+            }
         case .showingCode:
             if let pending = sync.pendingJoin, pending.byCode, !sync.showsCodeToJoin {
                 String(localized: "Allow \(SyncDeviceName.quoted(pending.request.name)) to Join?")
@@ -176,7 +182,7 @@ struct SyncFlowSheet: View {
             }
         case let .failed(message):
             Section { Text(message) }
-        case .showingCode, .codeExpired, .codeScannedTwice, .waitingForApproval, .allowScanned:
+        case .showingCode, .codeExpired, .codeScannedTwice, .waitingForPeer, .waitingForApproval, .allowScanned:
             SyncCodeFlowContent(sync: sync)
         }
     }
@@ -248,7 +254,7 @@ struct SyncFlowSheet: View {
         case .codeExpired, .codeScannedTwice:
             ToolbarItem(placement: .cancellationAction) { Button("Close") { sync.cancelFlow() } }
             ToolbarItem(placement: .confirmationAction) { Button("Show New Code") { sync.showPairingCode() } }
-        case .idle, .iCloudKeychainOff, .needsKey, .pairing, .waitingForApproval:
+        case .idle, .iCloudKeychainOff, .needsKey, .pairing, .waitingForPeer, .waitingForApproval:
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sync.cancelFlow() } }
         }
     }

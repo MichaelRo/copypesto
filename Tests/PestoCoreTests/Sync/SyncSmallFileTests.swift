@@ -92,4 +92,23 @@ struct SyncSmallFileTests {
         #expect(data?.count == 10)
         #expect(!started)
     }
+
+    @Test("a sibling .icloud placeholder triggers download and returns nil")
+    func whenSiblingICloudPlaceholderExists_thenNilAndStartsDownload() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let target = folder.appendingPathComponent("join.pestojoin")
+        let placeholder = folder.appendingPathComponent(".join.pestojoin.icloud")
+        try Data("stub".utf8).write(to: placeholder)
+        var startedURL: URL?
+
+        let data = SyncSmallFile.read(
+            target,
+            flags: { _ in 0 },
+            ubiquitousStatus: { _ in nil },
+            startUbiquitousDownload: { startedURL = $0 }
+        )
+
+        #expect(data == nil)
+        #expect(startedURL == placeholder)
+    }
 }

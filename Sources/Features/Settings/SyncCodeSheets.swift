@@ -93,17 +93,26 @@ struct SyncShowCodeSheet: View {
 /// The one tap after a device scanned this Mac's code: what allowing it means, and a warning when the name is taken.
 /// With the warning up, Don't Allow is the default and sits trailing, and Esc declines.
 struct SyncCodeAllowSheet: View {
+    @Environment(\.pestoAccent) private var accent
     let controller: SyncController
     let pending: SyncPendingJoin
 
     var body: some View {
         let name = SyncDeviceName.quoted(pending.request.name)
         return SyncSheetFrame(title: "Allow \(name) to Join?") {
-            Text(
-                "\(name) will be able to read and add clips on every device in this sync. To remove it later, "
-                    + "you\u{2019}ll need to reset sync. Allow only a device you\u{2019}re holding."
-            )
-            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Image(systemName: "qrcode.viewfinder")
+                    .font(.title2)
+                    .foregroundStyle(accent)
+                    .frame(width: 40, height: 40)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+                Text(
+                    "\(name) will be able to read and add clips on every device in this sync. To remove it later, "
+                        + "you\u{2019}ll need to reset sync. Allow only a device you\u{2019}re holding."
+                )
+                .fixedSize(horizontal: false, vertical: true)
+            }
             if pending.nameInUse {
                 Label {
                     Text(

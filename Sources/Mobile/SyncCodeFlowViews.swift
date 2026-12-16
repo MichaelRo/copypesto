@@ -20,6 +20,8 @@ struct SyncCodeFlowContent: View {
             } else {
                 showing(payload: payload, expiresAt: expiresAt)
             }
+        case .waitingForPeer:
+            SyncCodeWaitingForPeer(sync: sync)
         case let .waitingForApproval(name):
             SyncCodeWaiting(sync: sync, name: name)
         case let .allowScanned(name, nameInUse):
@@ -52,10 +54,23 @@ struct SyncCodeFlowContent: View {
     @ViewBuilder
     private func allow(name: String, nameInUse: Bool) -> some View {
         Section {
-            Text(
-                "\(SyncDeviceName.quoted(name)) will be able to read and add clips on every device in this sync. To "
-                    + "remove it later, you\u{2019}ll need to reset sync. Allow only a device you\u{2019}re holding."
-            )
+            HStack(spacing: 12) {
+                Image("SyncBasil")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 44, height: 44)
+                    .padding(6)
+                    .background(
+                        Color.primary.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                    .accessibilityHidden(true)
+                Text(
+                    "\(SyncDeviceName.quoted(name)) will be able to read and add clips on every device in this sync. "
+                        + "To remove it later, you\u{2019}ll need to reset sync. Allow only a device you\u{2019}re "
+                        + "holding."
+                )
+            }
             if nameInUse {
                 Label(
                     "A device in your sync already uses this name. If you only scanned once, choose "
@@ -85,6 +100,56 @@ struct SyncCodeFlowContent: View {
 
     private func accept() {
         if let pending = sync.pendingJoin, pending.byCode { sync.approve(pending) } else { sync.allowScanned() }
+    }
+}
+
+/// Waiting for iCloud Drive to deliver the scanned device's pairing file; if it takes more than 25 seconds,
+/// offers to keep waiting or fall back.
+private struct SyncCodeWaitingForPeer: View {
+    let sync: MobileSync
+    @State private var isSlow = false
+
+    var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image("SyncBasil")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36, height: 36)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Connecting to your other device\u{2026}").font(.headline)
+                    }
+                    Text(
+                        isSlow
+                            ? "iCloud Drive hasn\u{2019}t delivered the other device\u{2019}s file yet. Keep Pesto "
+                            + "open on both devices."
+                            : "Waiting for iCloud Drive to finish syncing the pairing details."
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            if isSlow, !sync.isEnabled {
+                Button("Compare Words Instead") {
+                    sync.cancelFlow()
+                    sync.askAnotherDevice()
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                sync.refresh()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(25))
+            guard !Task.isCancelled else { return }
+            isSlow = true
+        }
     }
 }
 

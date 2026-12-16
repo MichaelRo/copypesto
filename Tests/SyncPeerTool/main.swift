@@ -87,7 +87,8 @@ private func describeFlow(_ flow: SyncFlow) -> String {
     case .enterRecoveryKey: "enterRecoveryKey"
     case .recoveryKey: "recoveryKey"
     case let .failed(reason): "failed:\(reason)"
-    case .showingCode, .codeExpired, .codeScannedTwice, .waitingForApproval, .allowScanned: "pairingCode:\(flow)"
+    case .showingCode, .codeExpired, .codeScannedTwice, .waitingForPeer, .waitingForApproval, .allowScanned:
+        "pairingCode:\(flow)"
     }
 }
 

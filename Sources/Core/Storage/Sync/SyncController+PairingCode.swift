@@ -10,6 +10,7 @@ extension SyncController {
 
     public func showPairingCode() {
         cancelPairingCode()
+        ignored.removeAll()
         do {
             let me = try loadIdentity()
             let layout = SyncFolderLayout(root: env.folder)
@@ -29,7 +30,7 @@ extension SyncController {
                 try FileManager.default.createDirectory(
                     at: layout.device(me.deviceID), withIntermediateDirectories: true
                 )
-                try request.serialized().write(to: layout.joinRequest(me.deviceID), options: .atomic)
+                try SyncFolderService.defaultWriteData(request.serialized(), to: layout.joinRequest(me.deviceID))
                 startShowing(.join, vaultID: vault.vaultID, me: me)
             case .empty:
                 flow = .failed(SyncCopy.noSyncHere(env.deviceKind))
@@ -42,10 +43,10 @@ extension SyncController {
     /// The History Lock ends any code at once, shown or scanned, without waiting for the next look at the folder.
     public func endPairingCode() {
         let showing = shownOffer != nil || consumedOffer != nil
-        guard showing || scannedOffer != nil else { return }
+        guard showing || scannedOffer != nil || pendingScannedOffer != nil else { return }
         cancelPairingCode()
         switch flow {
-        case .showingCode, .waitingForApproval, .allowScanned: flow = .codeExpired
+        case .showingCode, .waitingForPeer, .waitingForApproval, .allowScanned: flow = .codeExpired
         default: break
         }
     }
@@ -72,21 +73,23 @@ extension SyncController {
             return
         }
         try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)
-        try SyncPublicIdentity(deviceID: me.deviceID, name: me.name, keys: me.keys.publicKeys)
+        let data = try SyncPublicIdentity(deviceID: me.deviceID, name: me.name, keys: me.keys.publicKeys)
             .serialized(signedBy: me.keys)
-            .write(to: layout.identity(me.deviceID), options: .atomic)
+        try SyncFolderService.defaultWriteData(data, to: layout.identity(me.deviceID))
     }
 
     /// Forgets every code this device shows or scanned, and takes back the request it wrote for one. Called by Cancel,
     /// Leave, Reset, Pause, the app going away and the History Lock.
     public func cancelPairingCode() {
-        if shownOffer?.role == .join || scannedOffer != nil { withdrawCodeRequest() }
+        if shownOffer?.role == .join || scannedOffer != nil || pendingScannedOffer != nil { withdrawCodeRequest() }
         shownOffer = nil
         shownOfferStartedAt = nil
         consumedOffer = nil
         scannedOffer = nil
         scannedRequest = nil
         scannedAt = nil
+        pendingScannedOffer = nil
+        pendingScanStartedAt = nil
     }
 
     /// This device's own request made for a code (tagged in Flow A, addressed to no one in Flow B). Without the code in
@@ -123,7 +126,9 @@ extension SyncController {
 
     /// Ends an expired or locked-out code, then looks for the grant a Flow B code is waiting for.
     func refreshPairingCode(_ layout: SyncFolderLayout) {
-        if env.isLocked(), shownOffer != nil || consumedOffer != nil || scannedOffer != nil {
+        if env.isLocked(),
+           shownOffer != nil || consumedOffer != nil || scannedOffer != nil || pendingScannedOffer != nil
+        {
             endPairingCode()
             return
         }
@@ -140,7 +145,10 @@ extension SyncController {
             flow = .codeExpired
             return
         }
-        if shownOffer == nil, scannedOffer == nil { withdrawCodeRequest() }
+        if let pending = pendingScannedOffer {
+            resolvePendingScan(pending, layout: layout)
+        }
+        if shownOffer == nil, scannedOffer == nil, pendingScannedOffer == nil { withdrawCodeRequest() }
     }
 
     // MARK: The approver's side of Flow A
@@ -225,13 +233,24 @@ extension SyncController {
     }
 
     /// A scan from the iPhone or iPad scanner: a code that cannot be used leaves the flow where it was and returns why,
-    /// so the scanner says so in place and keeps scanning.
+    /// so the scanner says so in place and keeps scanning. If the code itself is valid and only the peer's folder
+    /// file hasn't arrived over iCloud Drive yet, wait calmly in `.waitingForPeer` instead of flashing a scan error.
     @discardableResult
     public func scanPairingCode(_ text: String) -> String? {
         let before = flow
         joinWithCode(text)
         switch flow {
         case let .failed(message):
+            if message == SyncCopy.codeDeviceNotFound(env.deviceKind),
+               let offer = try? SyncPairingOffer.parse(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            {
+                pendingScannedOffer = offer
+                pendingScanStartedAt = env.now()
+                scannedOffer = offer
+                scannedAt = env.now()
+                flow = .waitingForPeer(role: offer.role)
+                return nil
+            }
             flow = Self.flowAfterRefusedScan(before)
             return message
         case .codeExpired:
@@ -242,11 +261,54 @@ extension SyncController {
         }
     }
 
+    private func resolvePendingScan(_ offer: SyncPairingOffer, layout _: SyncFolderLayout) {
+        do {
+            let me = try loadIdentity()
+            switch try (offer.role, openGroup()) {
+            case let (.approve, .needsKey(vault)):
+                try scanApproverCode(offer, vault: vault, me: me)
+                finishPendingScan(role: offer.role, ready: { if case .waitingForApproval = $0 { true } else { false } })
+            case let (.join, .ready(group)):
+                guard isEnabled else {
+                    cancelPairingCode()
+                    flow = .failed(SyncCopy.pairingNeedsSyncOn(env.deviceKind))
+                    return
+                }
+                scanJoinerCode(offer, group: group)
+                finishPendingScan(role: offer.role, ready: { if case .allowScanned = $0 { true } else { false } })
+            case (.approve, .ready):
+                cancelPairingCode()
+                flow = .failed(SyncCopy.alreadyInSync(env.deviceKind))
+            case (.join, .needsKey):
+                cancelPairingCode()
+                flow = .failed(SyncCopy.bothNeedTheKey(env.deviceKind))
+            case (_, .empty):
+                cancelPairingCode()
+                flow = .failed(SyncCopy.noSyncHere(env.deviceKind))
+            }
+        } catch {
+            cancelPairingCode()
+            flow = .failed(Self.describe(error, device: env.deviceKind))
+        }
+    }
+
     /// The scan ended any code this device showed, so that step cannot come back with nothing behind it.
     private static func flowAfterRefusedScan(_ before: SyncFlow) -> SyncFlow {
         switch before {
-        case .showingCode, .waitingForApproval, .allowScanned: .idle
+        case .showingCode, .waitingForPeer, .waitingForApproval, .allowScanned: .idle
         default: before
+        }
+    }
+
+    private func finishPendingScan(role: SyncPairingRole, ready: (SyncFlow) -> Bool) {
+        if ready(flow) {
+            pendingScannedOffer = nil
+            pendingScanStartedAt = nil
+        } else if case let .failed(message) = flow, message == SyncCopy.codeForAnotherSync(env.deviceKind) {
+            pendingScannedOffer = nil
+            pendingScanStartedAt = nil
+        } else {
+            flow = .waitingForPeer(role: role)
         }
     }
 
@@ -268,7 +330,10 @@ extension SyncController {
         )
         request.pairingTag = SyncPairingTag.forRequest(request, approver: approver.keys, offer: offer)
         try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)
-        try request.signed(by: me.keys).serialized().write(to: layout.joinRequest(me.deviceID), options: .atomic)
+        try SyncFolderService.defaultWriteData(
+            request.signed(by: me.keys).serialized(),
+            to: layout.joinRequest(me.deviceID)
+        )
         approverID = approver.deviceID
         scannedOffer = offer
         scannedAt = env.now()
@@ -319,9 +384,9 @@ extension SyncController {
                 pairing: offer
             )
             try FileManager.default.createDirectory(at: layout.grants(me.deviceID), withIntermediateDirectories: true)
-            try grant.serialized().write(
-                to: layout.grants(me.deviceID).appendingPathComponent("\(request.deviceID).pestogrant"),
-                options: .atomic
+            try SyncFolderService.defaultWriteData(
+                grant.serialized(),
+                to: layout.grants(me.deviceID).appendingPathComponent("\(request.deviceID).pestogrant")
             )
             service?.noteAdmission(of: request.deviceID, byCode: true)
             flow = .idle
@@ -348,8 +413,12 @@ extension SyncController {
                 guard vault.accepts(opened.key) else { throw SyncError.wrongKey }
                 try env.keyStore.saveSyncKey(opened.key, vaultID: vault.vaultID, epoch: opened.epoch)
                 cancelPairingCode()
-                flow = .idle
-                Task { await turnOn() }
+                if isEnabled {
+                    flow = .idle
+                    Task { await syncNow() }
+                } else {
+                    Task { await turnOn() }
+                }
             } catch {
                 cancelPairingCode()
                 flow = .failed(SyncCopy.grantDidNotOpen(env.deviceKind))

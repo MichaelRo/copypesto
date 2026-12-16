@@ -22,6 +22,8 @@ public enum SyncFlow: Equatable, Sendable {
     case codeExpired
     /// Two devices sent a request under one code, so neither was allowed and the code ended.
     case codeScannedTwice
+    /// This device scanned a valid code and waits for the other device's folder file to arrive over iCloud Drive.
+    case waitingForPeer(role: SyncPairingRole)
     /// This device scanned an approver's code and waits for its grant.
     case waitingForApproval(name: String)
     /// This device scanned the code of a device that needs the key; one tap allows it.
@@ -114,6 +116,9 @@ public final class SyncController {
     @ObservationIgnored var scannedOffer: SyncPairingOffer?
     @ObservationIgnored var scannedRequest: SyncJoinRequest?
     @ObservationIgnored var scannedAt: Date?
+    /// A valid scanned offer whose peer folder file has not arrived yet (polled by `refreshPairingCode`).
+    @ObservationIgnored var pendingScannedOffer: SyncPairingOffer?
+    @ObservationIgnored var pendingScanStartedAt: Date?
     /// A join request is shown to the approving Mac for this long. Someone who plants requests cannot wear the person
     /// down at the prompt forever, and an old one is not an answer to anyone who is waiting.
     public static let joinRequestLifetime: TimeInterval = 24 * 3600
@@ -339,7 +344,12 @@ public final class SyncController {
             if let me = identity ?? (try? loadIdentity()) {
                 try? FileManager.default.removeItem(at: SyncFolderLayout(root: env.folder).joinRequest(me.deviceID))
             }
-            await turnOn()
+            if isEnabled {
+                flow = .idle
+                Task { await syncNow() }
+            } else {
+                await turnOn()
+            }
         } catch {
             flow = .failed(Self.describe(error, device: env.deviceKind))
         }
@@ -359,7 +369,7 @@ public final class SyncController {
                 approverKeyID: approver.keys.keyID, createdAt: env.now()
             ).signed(by: me.keys)
             try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)
-            try request.serialized().write(to: layout.joinRequest(me.deviceID), options: .atomic)
+            try SyncFolderService.defaultWriteData(request.serialized(), to: layout.joinRequest(me.deviceID))
             approverID = approver.deviceID
             expectedApproverKeys = approver.keys
             flow = .pairing(words: request.pairingWords(approver: approver.keys), approver: approver.name)
@@ -399,7 +409,12 @@ public final class SyncController {
             self.approverID = nil
             expectedApproverKeys = nil
             scannedOffer = nil
-            Task { await turnOn() }
+            if isEnabled {
+                flow = .idle
+                Task { await syncNow() }
+            } else {
+                Task { await turnOn() }
+            }
         } catch {
             flow = .failed(SyncCopy.grantDidNotOpen(env.deviceKind))
         }
@@ -476,7 +491,7 @@ public final class SyncController {
                     vaultID: group.vault.vaultID, epoch: group.epoch, deviceID: deviceID, by: me.keys
                 )
             }
-            try signature.write(to: marker, options: .atomic)
+            try SyncFolderService.defaultWriteData(signature, to: marker)
             if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
             return nil
         } catch {

@@ -95,7 +95,7 @@ struct MobileSnippetEditorView: View {
                             .font(.body)
                             .foregroundStyle(.tertiary)
                             .padding(.top, 8)
-                            .padding(.leading, 5)
+                            .padding(.leading, 8)
                             .allowsHitTesting(false)
                     }
                 }

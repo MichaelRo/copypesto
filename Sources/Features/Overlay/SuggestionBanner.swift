@@ -12,6 +12,10 @@ struct SuggestionBanner: View {
         case .shortcutOffer, .shortcutReminder, .shortcutRelease: return "keyboard"
         case .snippet: return "curlybraces"
         case .syncPostQuantumUpgrade: return "lock.shield"
+        case .keepRemoteCopies: return "laptopcomputer.and.iphone"
+        case .loadLinkPreviews: return "link"
+        case .shelfShortcut: return "keyboard"
+        case .backUpPinned: return "externaldrive"
         case nil: return "info.circle"
         }
     }
@@ -39,6 +43,8 @@ struct SuggestionBanner: View {
             return ShelfSuggestionCopy.snippetTitle()
         case .syncPostQuantumUpgrade:
             return ShelfSuggestionCopy.syncPostQuantumUpgradeTitle
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+            return ShelfSuggestionCopy.usageTitle(suggestion) ?? ""
         }
     }
 
@@ -56,6 +62,14 @@ struct SuggestionBanner: View {
             return "Make Snippet\u{2026}"
         case .syncPostQuantumUpgrade:
             return "Open Sync Settings\u{2026}"
+        case .keepRemoteCopies:
+            return "Keep Them"
+        case .loadLinkPreviews:
+            return "Turn On"
+        case .shelfShortcut:
+            return "See Shortcut\u{2026}"
+        case .backUpPinned:
+            return "Set Up Backup\u{2026}"
         }
     }
 
@@ -63,7 +77,7 @@ struct SuggestionBanner: View {
         if presentation.isNotice { return "Dismiss" }
         guard let suggestion = presentation.suggestion else { return nil }
         switch suggestion {
-        case .shortcutOffer, .snippet:
+        case .shortcutOffer, .snippet, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
             return "No Thanks"
         case .syncPostQuantumUpgrade:
             return "Not Now"

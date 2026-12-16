@@ -110,6 +110,11 @@ public struct SuggestionLedger: Equatable, Sendable {
         entries.last(where: { $0.kind == kind && $0.clipID == clip })?.shows ?? 0
     }
 
+    /// Whether the person answered (or ignored it into muting): a usage suggestion is then never offered again.
+    public func hasAnswer(_ kind: ShelfSuggestionKind, _ clip: UUID) -> Bool {
+        entries.last(where: { $0.kind == kind && $0.clipID == clip })?.outcome != nil
+    }
+
     public func isBlocked(_ kind: ShelfSuggestionKind, _ clip: UUID, pastes: Int, now: Date) -> Bool {
         guard let entry = entries.last(where: { $0.kind == kind && $0.clipID == clip }),
               let outcome = entry.outcome else { return false }

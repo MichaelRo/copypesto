@@ -267,6 +267,8 @@ final class AppState {
     var pendingSnippetSeed: UUID?
     var shelfSuggestion: ShelfSuggestionPresentation?
     @ObservationIgnored var shelfSuggestionFacts: ShelfSuggestionFacts?
+    /// Live counts for the usage suggestions (pinned clips, links), read with the suggestion facts.
+    @ObservationIgnored var usageCounts: SetupReviewCounts?
     @ObservationIgnored var shelfPasteTally: [UUID: Int] = [:]
     @ObservationIgnored var shelfFactsProvider: (@Sendable () async -> ShelfSuggestionFacts?)?
     @ObservationIgnored var shelfSuggestionDwellTask: Task<Void, Never>?

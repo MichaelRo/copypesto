@@ -17,6 +17,7 @@ extension AppState {
         }
 
         if let facts { shelfSuggestionFacts = facts }
+        if let counts = try? await storageService?.setupReviewCounts() { usageCounts = counts }
         await pruneShelfSuggestionLedger()
     }
 
@@ -114,6 +115,9 @@ extension AppState {
         }
 
         AppDefaults.store.set(Int(Date.now.timeIntervalSince1970), for: Setting.shelfSuggestionsLastShownAt)
+        if suggestion.kind.isUsage {
+            AppDefaults.store.set(Int(Date.now.timeIntervalSince1970), for: Setting.usageSuggestionLastShownAt)
+        }
 
         shelfSuggestion = ShelfSuggestionPresentation(
             suggestion: suggestion,
@@ -192,7 +196,25 @@ extension AppState {
             isSearching: isSearching,
             otherBannerVisible: otherBannerVisible,
             focusedClipID: focusedClipID,
-            syncPostQuantumReadyEpoch: activeSyncPostQuantumReadyEpoch
+            syncPostQuantumReadyEpoch: activeSyncPostQuantumReadyEpoch,
+            usage: usageSuggestionInput
+        )
+    }
+
+    private var usageSuggestionInput: UsageSuggestionInput {
+        let defaults = AppDefaults.store
+        var facts = UsageSuggestionFacts()
+        facts.remoteCopiesNeverChosen = UsageSuggestionFacts.isNeverChosen(Setting.keepsRemoteCopies, in: defaults)
+        facts.linkPreviewsNeverChosen = UsageSuggestionFacts.isNeverChosen(Setting.linkPreviews, in: defaults)
+        facts.backupIsSetUp = AutoBackupSettings().isEnabled
+        if let usageCounts {
+            facts.pinned = usageCounts.pinned
+            facts.linksCopied = usageCounts.linksCopied
+        }
+        let seconds = defaults.value(for: Setting.usageSuggestionLastShownAt)
+        return UsageSuggestionInput(
+            facts: facts, evidence: UsageEvidenceStore().evidence,
+            lastShownAt: seconds > 0 ? Date(timeIntervalSince1970: TimeInterval(seconds)) : nil
         )
     }
 
@@ -225,6 +247,8 @@ extension AppState {
             "Suggestion. These clips look alike. Make one snippet with a fill-in for what changes?"
         case .syncPostQuantumUpgrade:
             "Sync update. Sync now supports post-quantum encryption. Reset Sync in Settings to rotate your sync key."
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+            "Suggestion. " + (ShelfSuggestionCopy.usageTitle(suggestion) ?? "")
         }
         Announcer.announce(announcement)
     }
@@ -248,12 +272,8 @@ extension AppState {
         case .shortcutReminder:
             acknowledgeShelfSuggestion()
             return
-        case .syncPostQuantumUpgrade:
-            ledger.resolve(.syncPostQuantumUpgrade, suggestion.ledgerID, as: .accepted)
-            AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
-            pendingSettingsSection = SettingsSection.data.rawValue
-            close()
-            openSettingsFromOverlay?()
+        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+            acceptSystemSuggestion(suggestion)
             return
         default:
             break
@@ -290,7 +310,8 @@ extension AppState {
                 AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
                 Announcer.announce("Control \(slot) is free.")
                 self.offerUndo(since: beforeUndoCount)
-            case .shortcutReminder, .snippet, .syncPostQuantumUpgrade:
+            case .shortcutReminder, .snippet, .syncPostQuantumUpgrade,
+                 .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
                 break
             }
         }

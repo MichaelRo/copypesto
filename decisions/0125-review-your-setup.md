@@ -22,7 +22,7 @@ A single "Recommended" answer does not fit every person. A work Mac that turned 
 ## Consequences
 - The Mac gains a way back to setup: the first row of General, also found by Settings search. iPhone and iPad get theirs beside Show Welcome Again.
 - `SetupReviewTests` pin the rows, the notes, the cap and order of Worth a look, the seen rule and the locked rule. `UsageEvidenceTests` pin the 14-day window, the stored shape and the wipes.
-- Usage suggestions (the shelf capsule on the Mac, a library banner on iOS) build on the same evidence. They follow ADR 0014's limits and are recorded when they ship.
+- **Usage suggestions on the Mac** use the shelf's suggestion capsule as four system suggestions (`UsageSuggestionPolicy`): keep copies from other devices and show link previews, both only on a Mac that never chose (no stored value, `UsageSuggestionFacts.isNeverChosen`); the shelf shortcut, after 5 menu-bar opens on 3 days and none by shortcut; and backup, at 10 pinned clips with no backup. Each shows once ever: accepted or No Thanks, it is final. Two of them are at least 7 days apart, clip suggestions go first, and the shelf's own switch, quiet days and one-a-day limit apply. They need no Accessibility and never count toward turning suggestions off. Keep Them and Turn On change one setting and say where to change it back; the shortcut and backup suggestions open their row in Settings, so Pesto never sets a shortcut or a backup for the person. The iOS banner is recorded when it ships.
 
 ## Docs affected
 - `docs/guide/settings.md`, `docs/guide/getting-started.md`, `docs/guide/privacy-and-security.md`

@@ -207,6 +207,8 @@ public enum Setting {
     public static let legacyAIKeysRemoved = SettingKey("legacyAIKeysRemoved", default: false)
     public static let shelfSuggestionsArmedAt = SettingKey("shelfSuggestionsArmedAt", default: 0)
     public static let shelfSuggestionsLastShownAt = SettingKey("shelfSuggestionsLastShownAt", default: 0)
+    /// When the last usage suggestion showed (ADR 0125), in seconds since 1970: they stay a week apart.
+    public static let usageSuggestionLastShownAt = SettingKey("usageSuggestionLastShownAt", default: 0)
     public static let shelfSuggestionDeclines = SettingKey("shelfSuggestionDeclines", default: 0)
     public static let shelfSuggestionLedger = SettingKey("shelfSuggestionLedger", default: "")
     /// `UsageEvidence` as JSON: counts per day for the past two weeks and review rows already seen.
@@ -275,7 +277,7 @@ public enum Setting {
         legacyPreferencesCopied.name,
         legacyAIKeysRemoved.name,
         shelfSuggestionsArmedAt.name,
-        shelfSuggestionsLastShownAt.name,
+        shelfSuggestionsLastShownAt.name, usageSuggestionLastShownAt.name,
         shelfSuggestionDeclines.name,
         shelfSuggestionLedger.name, usageEvidence.name, clickHintShownCount.name, doubleClickPasted.name,
         uitestAuthenticationGranted.name, uitestAuthenticationUnavailable.name, uitestForcesSceneCapture.name,

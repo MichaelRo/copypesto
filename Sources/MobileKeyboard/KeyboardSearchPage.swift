@@ -89,14 +89,14 @@ struct KeyboardSearchPage: View {
         if fit.matches == .inline {
             // The field keeps most of the row and never less than room for a few letters; the matches take the rest.
             GeometryReader { row in
-                let fieldWidth = max(row.size.width * 0.55, 150).rounded()
+                let fieldWidth = max(row.size.width * 0.42, 128).rounded()
                 HStack(spacing: 8) {
                     field(height: fit.fieldHeight)
                         .frame(width: fieldWidth)
                         .environment(\.layoutDirection, searchDirection)
                     matchRow(fit)
                 }
-                .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
+                .environment(\.layoutDirection, searchDirection)
             }
             .frame(height: fit.fieldHeight)
         } else {
@@ -181,7 +181,7 @@ struct KeyboardSearchPage: View {
                     matches(fit)
                 }
             }
-            .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
+            .environment(\.layoutDirection, searchDirection)
         }
     }
 

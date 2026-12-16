@@ -24,18 +24,6 @@ public enum AutoBackupPolicy {
 /// What the person chose for automatic backup, kept per Mac in the preferences. None of it is part of the settings file
 /// Pesto exports, so a work Mac never inherits a home Mac's folder or switch.
 public struct AutoBackupSettings {
-    public static let enabledKey = "autoBackupEnabled"
-    public static let folderKey = "autoBackupFolder"
-    public static let headerKey = "autoBackupHeader"
-    public static let lastBackupKey = "autoBackupLastDate"
-    public static let lastBytesKey = "autoBackupLastBytes"
-    public static let includeSecretsKey = "autoBackupIncludesSecrets"
-    public static let lastSkippedLargeKey = "autoBackupSkippedLarge"
-    public static let lastClipCountKey = "autoBackupLastClipCount"
-    public static let pausedAfterClearKey = "autoBackupPausedAfterClear"
-    public static let automaticKey = "autoBackupRunsAutomatically"
-    public static let protectionKey = "autoBackupProtection"
-    public static let problemKey = "autoBackupProblem"
     public static let largestClipBytes = 10 * 1024 * 1024
 
     private let defaults: UserDefaults
@@ -45,36 +33,36 @@ public struct AutoBackupSettings {
     }
 
     public var isEnabled: Bool {
-        get { defaults.bool(forKey: Self.enabledKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.enabledKey) }
+        get { defaults.value(for: Setting.autoBackupEnabled) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupEnabled) }
     }
 
     public var folder: URL? {
-        get { defaults.string(forKey: Self.folderKey).map { URL(fileURLWithPath: $0, isDirectory: true) } }
-        nonmutating set { defaults.set(newValue?.path, forKey: Self.folderKey) }
+        get { defaults.storedValue(for: Setting.autoBackupFolder).map { URL(fileURLWithPath: $0, isDirectory: true) } }
+        nonmutating set { defaults.setStored(newValue?.path, for: Setting.autoBackupFolder) }
     }
 
     /// The header of the last backup written, which later ones reuse so no passphrase is asked for again.
     public var header: Data? {
-        get { defaults.data(forKey: Self.headerKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.headerKey) }
+        get { defaults.storedValue(for: Setting.autoBackupHeader) }
+        nonmutating set { defaults.setStored(newValue, for: Setting.autoBackupHeader) }
     }
 
     public var lastBackup: Date? {
-        get { defaults.object(forKey: Self.lastBackupKey) as? Date }
-        nonmutating set { defaults.set(newValue, forKey: Self.lastBackupKey) }
+        get { defaults.storedValue(for: Setting.autoBackupLastDate) }
+        nonmutating set { defaults.setStored(newValue, for: Setting.autoBackupLastDate) }
     }
 
     public var lastBytes: Int {
-        get { defaults.integer(forKey: Self.lastBytesKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.lastBytesKey) }
+        get { defaults.value(for: Setting.autoBackupLastBytes) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupLastBytes) }
     }
 
     /// How many clips the last backup held, for refusing a backup that is suddenly far smaller. Nil after Clear
     /// Everything, because that is the person's own doing.
     public var lastClipCount: Int? {
-        get { defaults.object(forKey: Self.lastClipCountKey) as? Int }
-        nonmutating set { defaults.set(newValue, forKey: Self.lastClipCountKey) }
+        get { defaults.storedValue(for: Setting.autoBackupLastClipCount) }
+        nonmutating set { defaults.setStored(newValue, for: Setting.autoBackupLastClipCount) }
     }
 
     /// Clips left on purpose (the retention policy expiring them, or the person clearing a range after confirming)
@@ -91,29 +79,27 @@ public struct AutoBackupSettings {
     /// What the last run could not do, kept so a pane can say "Needs you" without opening the Keychain or waiting for
     /// the next run. Nil after a backup is written.
     public var problem: BackupProblem? {
-        get { defaults.string(forKey: Self.problemKey).flatMap(BackupProblem.init(rawValue:)) }
+        get { defaults.storedValue(for: Setting.autoBackupProblem).flatMap(BackupProblem.init(rawValue:)) }
         nonmutating set {
-            if let newValue { defaults.set(newValue.rawValue, forKey: Self.problemKey) } else {
-                defaults.removeObject(forKey: Self.problemKey)
-            }
+            defaults.setStored(newValue?.rawValue, for: Setting.autoBackupProblem)
         }
     }
 
     public var pausedAfterClear: Bool {
-        get { defaults.bool(forKey: Self.pausedAfterClearKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.pausedAfterClearKey) }
+        get { defaults.value(for: Setting.autoBackupPausedAfterClear) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupPausedAfterClear) }
     }
 
     public var lastSkippedLarge: Int {
-        get { defaults.integer(forKey: Self.lastSkippedLargeKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.lastSkippedLargeKey) }
+        get { defaults.value(for: Setting.autoBackupSkippedLarge) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupSkippedLarge) }
     }
 
     /// Whether the backup keeps itself up to date. A backup that has been set up does, unless the person says not to;
     /// then it is written only when they ask (Back Up Now).
     public var runsAutomatically: Bool {
-        get { defaults.object(forKey: Self.automaticKey) as? Bool ?? true }
-        nonmutating set { defaults.set(newValue, forKey: Self.automaticKey) }
+        get { defaults.value(for: Setting.autoBackupRunsAutomatically) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupRunsAutomatically) }
     }
 
     public enum Protection: String, Sendable {
@@ -123,13 +109,13 @@ public struct AutoBackupSettings {
 
     /// What the person chose to protect the file with, for showing in Settings.
     public var protection: Protection? {
-        get { defaults.string(forKey: Self.protectionKey).flatMap(Protection.init(rawValue:)) }
-        nonmutating set { defaults.set(newValue?.rawValue, forKey: Self.protectionKey) }
+        get { defaults.storedValue(for: Setting.autoBackupProtection).flatMap(Protection.init(rawValue:)) }
+        nonmutating set { defaults.setStored(newValue?.rawValue, for: Setting.autoBackupProtection) }
     }
 
     public var includesSecrets: Bool {
-        get { defaults.bool(forKey: Self.includeSecretsKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.includeSecretsKey) }
+        get { defaults.value(for: Setting.autoBackupIncludesSecrets) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupIncludesSecrets) }
     }
 
     #if os(macOS)
@@ -184,10 +170,10 @@ public struct AutoBackupSettings {
     public func turnOff() {
         isEnabled = false
         header = nil
-        defaults.removeObject(forKey: Self.automaticKey)
-        defaults.removeObject(forKey: Self.protectionKey)
-        defaults.removeObject(forKey: Self.lastClipCountKey)
-        defaults.removeObject(forKey: Self.pausedAfterClearKey)
-        defaults.removeObject(forKey: Self.problemKey)
+        defaults.removeValue(for: Setting.autoBackupRunsAutomatically)
+        defaults.removeValue(for: Setting.autoBackupProtection)
+        defaults.removeValue(for: Setting.autoBackupLastClipCount)
+        defaults.removeValue(for: Setting.autoBackupPausedAfterClear)
+        defaults.removeValue(for: Setting.autoBackupProblem)
     }
 }

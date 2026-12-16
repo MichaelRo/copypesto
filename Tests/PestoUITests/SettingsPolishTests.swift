@@ -85,7 +85,7 @@ final class SettingsPolishTests: PestoUITestCase {
             "hasOnboarded": "true",
             "autoBackupEnabled": "true",
             "autoBackupFolder": "/private/tmp/pesto-ui-test-no-such-folder",
-            "autoBackupProtection": "Recovery key only"
+            "autoBackupProtection": "recoveryKey"
         ])
         send(.openSettings)
         XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))

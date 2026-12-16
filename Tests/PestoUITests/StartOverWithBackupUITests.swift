@@ -9,7 +9,7 @@ final class StartOverWithBackupUITests: PestoUITestCase {
             "hasOnboarded": "true",
             "autoBackupEnabled": "true",
             "autoBackupFolder": backupDir.path,
-            "autoBackupProtection": "Recovery key only",
+            "autoBackupProtection": "recoveryKey",
             "uitestAuthenticationGranted": "true"
         ])
 

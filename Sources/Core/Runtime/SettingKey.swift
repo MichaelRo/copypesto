@@ -50,6 +50,16 @@ extension Date: SettingValue {
     }
 }
 
+extension Data: SettingValue {
+    public static func read(from defaults: UserDefaults, name: String) -> Data? {
+        defaults.object(forKey: name) as? Data
+    }
+
+    public func write(to defaults: UserDefaults, name: String) {
+        defaults.set(self, forKey: name)
+    }
+}
+
 /// One preference: its name in `UserDefaults` and the value it has until the person changes it. The default lives
 /// here and nowhere else, so the Settings window, a background reader and the settings export cannot disagree about it
 /// (retention was spelled out in three places, the card size in four). `Setting` lists every key.
@@ -72,6 +82,17 @@ public extension UserDefaults {
 
     func set<Value: SettingValue>(_ value: Value, for key: SettingKey<Value>) {
         value.write(to: self, name: key.name)
+    }
+
+    /// The stored value, or nil when nothing (or something of another type) is stored: for a preference whose absence
+    /// means something, such as a backup folder that was never chosen.
+    func storedValue<Value: SettingValue>(for key: SettingKey<Value>) -> Value? {
+        Value.read(from: self, name: key.name)
+    }
+
+    /// Stores the value, or removes the key for nil, so it reads as absent again.
+    func setStored<Value: SettingValue>(_ value: Value?, for key: SettingKey<Value>) {
+        if let value { set(value, for: key) } else { removeValue(for: key) }
     }
 
     /// Whether the person (or an import) has stored a value, as opposed to the key resting on its default.

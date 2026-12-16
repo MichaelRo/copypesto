@@ -29,6 +29,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     var undoOfferNote: String?
     /// The clipboard's change count offered as "Add what you copied" (`MobileAppState+ClipboardOffer.swift`).
     var clipboardOfferCount: Int?
+    /// When Pesto last put a clip on the clipboard, for the copied-then-left count (`UsageEvidence`).
+    @ObservationIgnored var lastClipCopyAt: Date?
     var automaticCaptureStatus: AutomaticCaptureStatus
     var hasSupportedPasteboardContent = false
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).

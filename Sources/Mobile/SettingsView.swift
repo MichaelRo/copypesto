@@ -201,6 +201,8 @@ struct SettingsView: View {
                 )
             }
             Section {
+                NavigationLink("Review Your Setup\u{2026}", value: LibraryModel.SettingsDestination.setupReview)
+                    .accessibilityIdentifier(MobileAccessibilityID.setupReviewButton)
                 Button("Show Welcome Again") {
                     appState.requestWelcomeAgain()
                     if let onClose {
@@ -509,6 +511,7 @@ struct SettingsSheet: View {
                     case .insights: MobileInsightsView()
                     case .backup: BackupSettingsView()
                     case .learnedRules: LearnedRulesSettingsView()
+                    case .setupReview: MobileSetupReviewView()
                     }
                 }
         }

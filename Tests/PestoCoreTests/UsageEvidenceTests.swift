@@ -141,3 +141,24 @@ struct ShelfOpenEvidenceTests {
         }
     }
 }
+
+@Suite("The iOS habits usage evidence counts")
+struct MobileHabitEvidenceTests {
+    @Test("a copy from Pesto counts as copied-then-left only when Pesto is left within a minute")
+    func whenLeftSoonAfterCopy_thenCounted() {
+        let copied = Date(timeIntervalSince1970: 1000)
+        #expect(UsageEvidence.countsAsCopiedThenLeft(copiedAt: copied, leftAt: copied.addingTimeInterval(20)))
+        #expect(UsageEvidence.countsAsCopiedThenLeft(copiedAt: copied, leftAt: copied.addingTimeInterval(60)))
+        #expect(!UsageEvidence.countsAsCopiedThenLeft(copiedAt: copied, leftAt: copied.addingTimeInterval(61)))
+        #expect(!UsageEvidence.countsAsCopiedThenLeft(copiedAt: copied, leftAt: copied.addingTimeInterval(-1)))
+        #expect(!UsageEvidence.countsAsCopiedThenLeft(copiedAt: nil, leftAt: copied))
+    }
+
+    @Test("only the Paste button counts as adding a copy by hand")
+    func whenAdded_thenOnlyPasteCounts() {
+        #expect(UsageEvidence.kind(forAddedBy: .paste) == .copyAddedByHand)
+        for method in CaptureMethod.allCases where method != .paste {
+            #expect(UsageEvidence.kind(forAddedBy: method) == nil)
+        }
+    }
+}

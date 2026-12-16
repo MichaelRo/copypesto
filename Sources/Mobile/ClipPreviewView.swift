@@ -149,8 +149,13 @@ struct ClipPreviewView: View {
                     ShareLink(item: ClipTransfer(content: content), preview: SharePreview(item.type.presentation.label))
                 }
             }
+        }
+        if #available(iOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        ToolbarItem(placement: .primaryAction) {
             Button("Edit Details", systemImage: "info.circle") {
-                library.open(item.id)
+                library.openFromPreview(item.id)
             }
         }
     }

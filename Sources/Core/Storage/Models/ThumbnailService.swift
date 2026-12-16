@@ -15,7 +15,7 @@ public actor ThumbnailService {
         Thread.isMainThread
     }
 
-    private static let maxAnimatedFrames = 60
+    private static let maxAnimatedFrames = 90
     private nonisolated(unsafe) static let animatedPreviews: NSCache<NSUUID, NSData> = {
         let cache = NSCache<NSUUID, NSData>()
         cache.totalCostLimit = 24 * 1024 * 1024

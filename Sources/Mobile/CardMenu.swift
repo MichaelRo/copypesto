@@ -136,7 +136,9 @@ struct CardMenu: View {
         case .aiActions:
             AIActionsMenu(item: item)
         default:
-            CopyActionsMenu(item: item, part: .saveToPhotos)
+            Button("Save to Photos", systemImage: "square.and.arrow.down") {
+                Task { await card.appState.saveToPhotos(item) }
+            }
         }
     }
 

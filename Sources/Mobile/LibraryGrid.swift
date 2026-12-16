@@ -30,6 +30,9 @@ struct LibraryGrid: View {
     @State private var position: CardIdentity?
     @State private var hasRestoredPosition = false
     @State private var listedScope: LibraryScope?
+    @State private var wasSearching = false
+    @State private var wasEmpty = false
+    @State private var scrollToTopToken = 0
     @State private var ranking = SemanticRanking()
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
@@ -67,6 +70,9 @@ struct LibraryGrid: View {
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: listedScope) { oldScope, newScope in
                     guard oldScope != nil, oldScope != newScope else { return }
+                    scrollProxy.scrollTo("library-grid-top", anchor: .top)
+                }
+                .onChange(of: scrollToTopToken) { _, _ in
                     scrollProxy.scrollTo("library-grid-top", anchor: .top)
                 }
             }
@@ -242,14 +248,20 @@ struct LibraryGrid: View {
         library.visibleResultIDs = listing.ids
         hasListed = true
         let scopeChanged = listedScope.map { $0 != key.filter.scope } ?? false
+        let exitedSearch = wasSearching && !key.isSearching
+        let becamePopulated = wasEmpty && !listing.ids.isEmpty
         listedScope = key.filter.scope
+        wasSearching = key.isSearching
+        wasEmpty = listing.ids.isEmpty
         if !hasRestoredPosition {
             hasRestoredPosition = true
             position = library.scrollAnchor
-        } else if scopeChanged {
-            // The position is a card, and a card the scope before was scrolled to can be in this scope too, near its
-            // end: a collection opened at its bottom (December 3, note 10).
+        } else if scopeChanged || exitedSearch || becamePopulated {
+            // Reset scroll position when leaving search or recovering from an empty result set so LazyVGrid
+            // realizes cards immediately without requiring a scroll gesture.
+            suppressNextMoveAnimation = true
             position = listing.ids.first.map { CardIdentity(id: $0) }
+            scrollToTopToken &+= 1
         }
     }
 

@@ -174,8 +174,12 @@ public enum ImageDownsampler {
         let total = CGImageSourceGetCount(source)
         let isGIF = CGImageSourceGetType(source) as String? == UTType.gif.identifier
         guard total > 0, total <= 2000, isGIF || total > 1 else { return nil }
-        let step = max(1, Int((Double(total) / Double(max(1, maxFrames))).rounded(.up)))
-        let kept = Array(stride(from: 0, to: total, by: step))
+        let limit = max(1, maxFrames)
+        let kept: [Int] = if total <= limit {
+            Array(0..<total)
+        } else {
+            (0..<limit).map { ($0 * total) / limit }
+        }
 
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
@@ -195,10 +199,12 @@ public enum ImageDownsampler {
         ]
         let thumbnailOptions = options as CFDictionary
         var written = 0
-        for index in kept {
+        for position in kept.indices {
+            let index = kept[position]
+            let nextIndex = position + 1 < kept.count ? kept[position + 1] : total
             // A frame that will not decode is skipped; the rest still play.
             guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, thumbnailOptions) else { continue }
-            let delay = (index..<min(index + step, total)).reduce(0.0) { $0 + frameDelay(source, index: $1) }
+            let delay = (index..<nextIndex).reduce(0.0) { $0 + frameDelay(source, index: $1) }
             CGImageDestinationAddImage(
                 destination, frame,
                 [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: max(0.02, delay)]] as CFDictionary

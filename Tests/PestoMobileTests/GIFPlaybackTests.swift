@@ -34,7 +34,7 @@ struct GIFPlaybackTests {
     }
 
     private func animation() -> GIFFrames.Animation {
-        GIFFrames.Animation(frames: [UIImage(), UIImage()], duration: 1)
+        GIFFrames.Animation(data: Data(), maxPixel: 100, durations: [0.5, 0.5], firstFrame: UIImage())
     }
 
     private func animatedState() -> CardMediaState {

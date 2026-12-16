@@ -141,7 +141,7 @@ private final class AnimatedGIFClock {
 
     private func startTimerIfNeeded() {
         guard timer == nil else { return }
-        let newTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        let newTimer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.tick()
             }

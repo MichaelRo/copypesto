@@ -112,7 +112,7 @@ final class AccessibilityAuditTests: PestoUITestCase {
         XCTAssertEqual(findings, [], "\(description): \(findings.joined(separator: "; "))")
     }
 
-    private static func frames(in snapshot: XCUIElementSnapshot) -> [CGRect] {
+    private static func frames(in snapshot: any XCUIElementSnapshot) -> [CGRect] {
         [snapshot.frame] + snapshot.children.flatMap { frames(in: $0) }
     }
 

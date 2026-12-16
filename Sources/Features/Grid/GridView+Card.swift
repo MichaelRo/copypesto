@@ -249,7 +249,11 @@ extension GridView {
             moveToCollection: { moveClips(ofCard: $0.id, to: $1) },
             delete: { requestDelete(ofCard: $0.id) },
             revealChanged: { item, shown in
-                if shown { revealedIDs.insert(item.id) } else { revealedIDs.remove(item.id) }
+                if shown {
+                    appState.revealedCoverIDs.insert(item.id)
+                } else {
+                    appState.revealedCoverIDs.remove(item.id)
+                }
             }
         )
         actions.copyAsFile = { copyAsFile($0) }

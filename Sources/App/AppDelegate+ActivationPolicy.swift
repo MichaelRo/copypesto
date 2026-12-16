@@ -6,8 +6,9 @@ extension AppDelegate {
     /// Edit Text and the first-run window then get a Dock icon and a ⌘-Tab entry, so there is a way back to them from
     /// System Settings or another app.
     func updateActivationPolicy() {
-        let hasOpenWindow = [settingsWindow, onboardingWindow, aboutWindow, textEditController.window]
-            .contains { $0?.isVisible == true }
+        let hasOpenWindow = [
+            settingsWindow, onboardingWindow, aboutWindow, textEditController.window, newClipController.window
+        ].contains { $0?.isVisible == true }
         NSApp.setActivationPolicy(hasOpenWindow ? .regular : Self.baseActivationPolicy)
     }
 }

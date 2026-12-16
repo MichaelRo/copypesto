@@ -143,8 +143,11 @@ struct GridView: View {
     @State var isPasting = false
     @Environment(\.layoutDirection) var layoutDirection
 
-    /// Hidden (blurred) clips the person has chosen to show. Cleared when the shelf closes.
-    @State var revealedIDs: Set<UUID> = []
+    /// Hidden (blurred) clips the person has chosen to show (synced with Clip Details).
+    var revealedIDs: Set<UUID> {
+        appState.revealedCoverIDs
+    }
+
     /// Bumped when a secret the person chose to show must hide again (ADR 0003).
     @State var hideSecretsGeneration = 0
 
@@ -296,6 +299,7 @@ struct GridView: View {
                 }
             )
             .frame(height: cardDimensions.height + ShelfHeight.liftRoom)
+            .contextMenu { backgroundContextMenu }
             .onChange(of: noResultsAdvice, initial: true) { _, advice in
                 appState.noResultsAdvice = advice
             }
@@ -367,7 +371,11 @@ struct GridView: View {
         .onChange(of: selection.count) { _, count in SelectionAnnouncement.announce(count: count) }
         .onChange(of: appState.isOverlayVisible) { _, visible in
             if !visible {
-                revealedIDs = []
+                if let openID = appState.openTextEditClipID, appState.revealedCoverIDs.contains(openID) {
+                    appState.revealedCoverIDs = [openID]
+                } else {
+                    appState.revealedCoverIDs = []
+                }
                 hideSecretsGeneration += 1
                 quickLookController.close()
             }

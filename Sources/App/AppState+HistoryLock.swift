@@ -30,7 +30,9 @@ extension AppState {
         suppressAutomaticUnlockPrompt = true
         isHistoryLocked = true
         openedLockedCollections = []
+        revealedCoverIDs = []
         closeTextEditor?()
+        closeNewClip?()
         clipboardBeforeLastItemWrite = ""
         aiResult = nil
         storageService?.undoHistory.clear()

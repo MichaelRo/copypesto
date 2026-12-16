@@ -43,6 +43,10 @@ extension CommandBarView {
             appState.draggingItemID = nil
             return true
         }
+        .contextMenu {
+            Button("New Clip\u{2026}") { appState.openNewClip?(nil) }
+            Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
+        }
     }
 
     var showsPinnedChip: Bool {

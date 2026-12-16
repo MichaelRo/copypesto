@@ -169,4 +169,13 @@ enum MobileAccessibilityID {
     static func accentChoice(_ id: String) -> String {
         "accent-\(id)"
     }
+
+    static let setupReview = "setup-review"
+    static let setupReviewButton = "settings-review-setup"
+    static let setupReviewAllSet = "setup-review-all-set"
+    static let setupReviewWorthALook = "setup-review-worth-a-look"
+
+    static func setupChoice(_ choice: String) -> String {
+        "setup-choice-\(choice)"
+    }
 }

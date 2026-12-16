@@ -7693,6 +7693,52 @@
           }
         }
       }
+    },
+    "%lld clips you pinned or saved as snippets are only on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld clip you pinned or saved as a snippet is only on this iPhone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld clips you pinned or saved as snippets are only on this iPhone."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips you pinned or saved as snippets are only on this iPad.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld clip you pinned or saved as a snippet is only on this iPad."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld clips you pinned or saved as snippets are only on this iPad."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.0"

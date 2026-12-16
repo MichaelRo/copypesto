@@ -20,6 +20,21 @@ public struct UsageEvidence: Codable, Equatable, Sendable {
     }
 
     public static let windowDays = 14
+    /// A copy from Pesto followed by leaving it within this long counts as "copied, then switched apps": the habit
+    /// that Keyboard & AutoFill saves.
+    public static let copyThenLeaveSeconds: TimeInterval = 60
+
+    public static func countsAsCopiedThenLeft(copiedAt: Date?, leftAt: Date) -> Bool {
+        guard let copiedAt else { return false }
+        let elapsed = leftAt.timeIntervalSince(copiedAt)
+        return elapsed >= 0 && elapsed <= copyThenLeaveSeconds
+    }
+
+    /// What a capture counts toward: only the Paste button is "added by hand"; a share, drop or note is not the habit
+    /// that adding copies on open replaces.
+    public static func kind(forAddedBy method: CaptureMethod) -> Kind? {
+        method == .paste ? .copyAddedByHand : nil
+    }
 
     private struct DayCount: Codable, Equatable {
         let day: Int

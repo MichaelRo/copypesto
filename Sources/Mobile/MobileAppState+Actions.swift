@@ -112,13 +112,15 @@ extension MobileAppState {
             types: pasteboardTypes + providers.flatMap(\.registeredTypeIdentifiers)
         )
         do {
-            return try await add(
+            let added = try await add(
                 ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes)?
                     .with(captureMethod: method).with(isRemote: isRemote),
                 into: collectionID,
                 assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
                 reportEmpty: reportEmpty
             )
+            if added, let kind = UsageEvidence.kind(forAddedBy: method) { UsageEvidenceStore().record(kind) }
+            return added
         } catch {
             Self.logger.error("Reading a paste or drop failed: \(error.localizedDescription, privacy: .public)")
             if reportEmpty {
@@ -262,6 +264,7 @@ extension MobileAppState {
         guard canUseBeforeExpiry(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(content, protected: item.sensitivityRaw != nil)
+            lastClipCopyAt = clock()
         }
         var saved = true
         if let context = item.modelContext {
@@ -293,6 +296,7 @@ extension MobileAppState {
         guard canUseBeforeExpiry(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(resolved, protected: item.sensitivityRaw != nil)
+            lastClipCopyAt = clock()
         }
         tell(String(localized: "Copied"))
         await Task.yield()
@@ -470,6 +474,10 @@ extension MobileAppState {
     /// snapshot are brought up to date before iOS may suspend the app (ADR 0051, ADR 0052).
     func didLeaveForeground() {
         isActivated = false
+        if UsageEvidence.countsAsCopiedThenLeft(copiedAt: lastClipCopyAt, leftAt: clock()) {
+            UsageEvidenceStore().record(.copiedThenLeft)
+        }
+        lastClipCopyAt = nil
         cancelPendingCollectionImport()
         historyLock.didLeaveForeground(at: clock())
         closeAI()

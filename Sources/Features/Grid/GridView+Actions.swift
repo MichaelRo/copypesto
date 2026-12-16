@@ -154,6 +154,18 @@ extension GridView {
         appState.openTextEditor?(item, false)
     }
 
+    @ViewBuilder
+    var backgroundContextMenu: some View {
+        let board = pinboards.first { $0.id == appState.selectedCollectionID }
+        if let board, board.isSnippetsSmartCollection {
+            Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
+        } else {
+            let targetID = board.flatMap { $0.isSmart ? nil : $0.id }
+            Button("New Clip\u{2026}") { appState.openNewClip?(targetID) }
+            Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
+        }
+    }
+
     /// Return in the search field pastes the focused result, so a search can be finished without the mouse.
     func handleReturnFromSearch() {
         let hasQuery = !appState.searchText.trimmingCharacters(in: .whitespaces).isEmpty

@@ -13,6 +13,33 @@ extension AppDelegate {
         }
         appState.openTextEditor = { [weak self] item, shown in self?.requestTextEdit(of: item, secretShown: shown) }
         appState.closeTextEditor = { [weak self] in self?.textEditController.close() }
+        appState.openNewClip = { [weak self] collectionID in self?.requestNewClip(collectionID: collectionID) }
+        appState.openNewSnippet = { [weak self] in self?.requestNewSnippet() }
+        appState.closeNewClip = { [weak self] in self?.newClipController.close() }
+    }
+
+    func makeNewClipController() -> NewClipWindowController {
+        NewClipWindowController(
+            appState: appState,
+            present: { [weak self] in self?.presentTextEditor($0) },
+            didClose: { [weak self] in
+                self?.appState.isNewClipOpen = false
+                self?.updateActivationPolicy()
+                self?.appState.onRestoreKeyFocus?()
+            }
+        )
+    }
+
+    func requestNewClip(collectionID: UUID?) {
+        guard !appState.isHistoryLockedNow() else { return }
+        appState.isNewClipOpen = true
+        newClipController.open(mode: .clip(collectionID: collectionID))
+    }
+
+    func requestNewSnippet() {
+        guard !appState.isHistoryLockedNow() else { return }
+        appState.isNewClipOpen = true
+        newClipController.open(mode: .snippet)
     }
 
     func makeTextEditController() -> TextEditWindowController {

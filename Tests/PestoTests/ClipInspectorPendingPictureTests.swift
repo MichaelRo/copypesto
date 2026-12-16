@@ -41,4 +41,29 @@ struct ClipInspectorPendingPictureTests {
             of: picture(pending: true), nsfwMode: .show, secretShown: false, readsPictureText: false
         ))
     }
+
+    @Test("revealing an NSFW clip shows its preview in the Clip window while keeping unrevealed clips blurred")
+    func whenNSFWClipRevealed_thenInspectorShowsPreview() {
+        let item = picture(pending: false)
+        item.isNSFW = true
+        #expect(!ClipInspectorView.showsPreview(
+            of: item, nsfwMode: .blur, nsfwShown: false, secretShown: false, readsPictureText: true
+        ))
+        #expect(ClipInspectorView.showsPreview(
+            of: item, nsfwMode: .blur, nsfwShown: true, secretShown: false, readsPictureText: true
+        ))
+    }
+
+    @Test("revealing NSFW never bypasses the Touch ID boundary on a secret clip")
+    func whenSecretClipHasNSFWShown_thenTouchIDBoundaryStillHidesPreview() {
+        let item = picture(pending: false)
+        item.isNSFW = true
+        item.sensitivityRaw = "api_key"
+        #expect(!ClipInspectorView.showsPreview(
+            of: item, nsfwMode: .blur, nsfwShown: true, secretShown: false, readsPictureText: true
+        ))
+        #expect(ClipInspectorView.showsPreview(
+            of: item, nsfwMode: .blur, nsfwShown: true, secretShown: true, readsPictureText: true
+        ))
+    }
 }

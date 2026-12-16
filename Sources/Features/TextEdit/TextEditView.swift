@@ -16,6 +16,9 @@ struct TextEditView: View {
     var collections: [Pinboard] = []
     var showsPreview = true
     var showsPersonalDetails = true
+    var canToggleNSFW = false
+    var isNSFWShown = false
+    var onToggleNSFW: (() -> Void)?
     @Environment(AppState.self) private var appState
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
@@ -116,6 +119,15 @@ struct TextEditView: View {
                     .accessibilityIdentifier(AccessibilityID.clipInspectorTitle)
             } else {
                 Spacer()
+            }
+            if canToggleNSFW, let onToggleNSFW {
+                Button(
+                    isNSFWShown ? "Hide" : "Show",
+                    systemImage: isNSFWShown ? "eye.slash" : "eye",
+                    action: onToggleNSFW
+                )
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             if let item, let editor {
                 PopUpMenuButton(items: ClipWindowActions(

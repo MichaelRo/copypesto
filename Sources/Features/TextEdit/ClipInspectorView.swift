@@ -33,18 +33,39 @@ struct ClipInspectorView: View {
     var body: some View {
         let item = matches.first.flatMap { $0.isDeleted ? nil : $0 }
         let editor = appState.clipEditor(context: modelContext)
+        let nsfwMode = NSFWMode(rawValue: nsfwModeRaw) ?? .blur
+        let isNSFWShown = item.map { appState.revealedCoverIDs.contains($0.id) } ?? false
+        let coveredByScreenShare = appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
+        let coveredByStrictNSFW = skipSensitiveMedia && item?.isNSFW == true && !isNSFWShown
         Group {
-            if appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
-                || (skipSensitiveMedia && item?.isNSFW == true)
-            {
+            if coveredByScreenShare || coveredByStrictNSFW {
                 // A screen share or Hide Clip Contents covers the whole window, title and details too; a typed draft
                 // waits in the model.
-                ClipInspectorCover { model.close() }
+                ClipInspectorCover(
+                    canReveal: !coveredByScreenShare && coveredByStrictNSFW,
+                    reveal: {
+                        if let id = item?.id { appState.revealedCoverIDs.insert(id) }
+                    },
+                    close: { model.close() }
+                )
             } else {
+                let canToggleNSFW = item.map {
+                    $0.isCoveredByContentFilter(in: nsfwMode) || (skipSensitiveMedia && $0.isNSFW)
+                } ?? false
                 TextEditView(
                     model: model, item: item, editor: editor, collections: pinboards.filter { !$0.isSmart },
                     showsPreview: item.map(showsPreview) ?? false,
-                    showsPersonalDetails: item.map(showsPersonalDetails) ?? false
+                    showsPersonalDetails: item.map(showsPersonalDetails) ?? false,
+                    canToggleNSFW: canToggleNSFW,
+                    isNSFWShown: isNSFWShown,
+                    onToggleNSFW: {
+                        guard let id = item?.id else { return }
+                        if appState.revealedCoverIDs.contains(id) {
+                            appState.revealedCoverIDs.remove(id)
+                        } else {
+                            appState.revealedCoverIDs.insert(id)
+                        }
+                    }
                 )
             }
         }
@@ -59,16 +80,21 @@ struct ClipInspectorView: View {
     /// the content filter blurs, a hidden secret or a clip still being judged shows its facts only.
     private func showsPreview(_ item: ClipboardItem) -> Bool {
         Self.showsPreview(
-            of: item, nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur, secretShown: model.isEditable,
+            of: item, nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur,
+            nsfwShown: appState.revealedCoverIDs.contains(item.id),
+            secretShown: model.isEditable,
             readsPictureText: StorageService.readsImages(in: RuntimeConfiguration.current)
         )
     }
 
-    static func showsPreview(of item: ClipboardItem, nsfwMode: NSFWMode, secretShown: Bool, readsPictureText: Bool)
+    static func showsPreview(
+        of item: ClipboardItem, nsfwMode: NSFWMode, nsfwShown: Bool = false, secretShown: Bool,
+        readsPictureText: Bool
+    )
     -> Bool {
         CardConcealment(
             screenShareBlur: false,
-            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode),
+            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode) && !nsfwShown,
             maskedSecret: item.sensitivity != nil, secretShown: secretShown,
             pendingAnalysis: CardConcealment.waitsForVerdict(
                 type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode,

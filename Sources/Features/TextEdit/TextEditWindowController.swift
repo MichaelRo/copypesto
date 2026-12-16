@@ -38,6 +38,7 @@ final class TextEditWindowController {
                 clipID: clipID, text: text, revision: revision, isMonospaced: isMonospaced, isEditable: isEditable,
                 focusesText: focusesText, isPinned: isPinned
             )
+            appState.openTextEditClipID = clipID
             present(window)
             return
         }
@@ -60,6 +61,7 @@ final class TextEditWindowController {
         let window = makeWindow(model: model)
         self.model = model
         self.window = window
+        appState.openTextEditClipID = clipID
         closeObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: window, queue: .main
         ) { [weak self] _ in
@@ -77,6 +79,12 @@ final class TextEditWindowController {
 
     private func forget() {
         guard window != nil else { return }
+        if let closedID = appState.openTextEditClipID {
+            appState.openTextEditClipID = nil
+            if !appState.isOverlayVisible {
+                appState.revealedCoverIDs.remove(closedID)
+            }
+        }
         if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
         closeObserver = nil
         window = nil

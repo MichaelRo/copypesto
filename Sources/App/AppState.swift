@@ -408,11 +408,19 @@ final class AppState {
     /// Floats a notice that does not need the shelf (set by the delegate).
     @ObservationIgnored var showToast: (@MainActor (StatusToast) -> Void)?
     @ObservationIgnored var openFloatingWindowFromOverlay: (@MainActor () -> Void)?
-    /// Opens the Edit Text window for a clip above the shelf. Set by the delegate.
+    var revealedCoverIDs: Set<UUID> = []
+    var openTextEditClipID: UUID?
+    var isNewClipOpen = false
     /// Opens the Clip window; the flag says the clip's secret is shown on its card now, so its text may be edited.
     @ObservationIgnored var openTextEditor: (@MainActor (ClipboardItem, Bool) -> Void)?
     /// Closes the Edit Text window and drops its draft: the History Lock calls it. Set by the delegate.
     @ObservationIgnored var closeTextEditor: (@MainActor () -> Void)?
+    /// Opens the New Clip window targeting an optional manual collection (or All when nil). Set by the delegate.
+    @ObservationIgnored var openNewClip: (@MainActor (UUID?) -> Void)?
+    /// Opens the New Snippet window. Set by the delegate.
+    @ObservationIgnored var openNewSnippet: (@MainActor () -> Void)?
+    /// Closes the New Clip / New Snippet window when History Lock engages. Set by the delegate.
+    @ObservationIgnored var closeNewClip: (@MainActor () -> Void)?
     /// Exports a collection to a file the person chooses; closes the shelf first when it is open. Set by the delegate.
     @ObservationIgnored var exportCollection: (@MainActor (UUID) -> Void)?
     /// A collection was locked or unlocked on this Mac: the widget's snapshot is written again without it (ADR 0081).

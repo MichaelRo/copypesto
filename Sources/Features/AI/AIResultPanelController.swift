@@ -82,7 +82,7 @@ final class AIResultPanel: NSPanel {
 
 extension AppState {
     var keepsShelfOpenForModal: Bool {
-        keepsShelfOpenForAuthentication || isTextEditorOpen || isQuickLookOpen || isAIResultOpen
+        keepsShelfOpenForAuthentication || isTextEditorOpen || isNewClipOpen || isQuickLookOpen || isAIResultOpen
     }
 
     func handleAIResultChange() {

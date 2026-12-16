@@ -113,6 +113,14 @@ struct PinboardChipView: View {
                 )
             )
             .contextMenu {
+                if pinboard.isSnippetsSmartCollection {
+                    Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
+                } else {
+                    Button("New Clip\u{2026}") {
+                        appState.openNewClip?(pinboard.isSmart ? nil : pinboard.id)
+                    }
+                }
+                Divider()
                 Button("Edit…") { isEditing = true }
                 Button("Duplicate") { onDuplicate() }
                 Button("Export Collection\u{2026}") { onExport() }

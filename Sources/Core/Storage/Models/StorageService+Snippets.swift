@@ -205,6 +205,31 @@ public extension StorageService {
         guard tombstones == 0 else { return }
         let existing = try modelContext.fetch(FetchDescriptor<Pinboard>())
         guard !existing.contains(where: { $0.id == targetID || Self.isSnippetsSmartCollection($0) }) else { return }
+        try insertSnippetsSmartCollection(targetID: targetID, existing: existing)
+        if modelContext.hasChanges {
+            try saveOrRollback()
+        }
+    }
+
+    /// Restores the smart `Snippets` collection even if the user previously deleted it (clearing its tombstone).
+    func restoreSnippetsCollection() throws {
+        let targetID = PredicateRuleSet.snippetsCollectionID
+        let tombstones = try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
+            predicate: #Predicate { $0.id == targetID }
+        ))
+        for tombstone in tombstones {
+            modelContext.delete(tombstone)
+        }
+        let existing = try modelContext.fetch(FetchDescriptor<Pinboard>())
+        if !existing.contains(where: { $0.id == targetID || Self.isSnippetsSmartCollection($0) }) {
+            try insertSnippetsSmartCollection(targetID: targetID, existing: existing)
+        }
+        if modelContext.hasChanges {
+            try saveOrRollback()
+        }
+    }
+
+    private func insertSnippetsSmartCollection(targetID: UUID, existing: [Pinboard]) throws {
         let nextOrder = (existing.map(\.sortOrder).max() ?? -1) + 1
         let data = try SmartCollectionPredicate.encodeRuleSet(PredicateRuleSet.snippets)
         let board = Pinboard(
@@ -217,9 +242,6 @@ public extension StorageService {
             smartPredicateData: data
         )
         modelContext.insert(board)
-        if modelContext.hasChanges {
-            try saveOrRollback()
-        }
     }
 
     /// Removes the auto-created `Snippets` smart collection (without recording a deletion tombstone) when no snippets

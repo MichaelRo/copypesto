@@ -505,6 +505,7 @@ struct SettingsSheet: View {
                     switch destination {
                     case .keyboard: KeyboardSettingsView()
                     case .sync: SyncSettingsView()
+                    case .snippets: SnippetsSettingsView()
                     case .insights: MobileInsightsView()
                     case .backup: BackupSettingsView()
                     case .learnedRules: LearnedRulesSettingsView()
@@ -567,6 +568,9 @@ extension SettingsView {
                         ? String(localized: "On")
                         : String(localized: "Set Up")
                 )
+            }
+            NavigationLink(value: LibraryModel.SettingsDestination.snippets) {
+                Label("Snippets", systemImage: "curlybraces")
             }
             Toggle("Clips in widgets", isOn: $widgetsEnabled)
                 .accessibilityIdentifier(MobileAccessibilityID.widgetsToggle)

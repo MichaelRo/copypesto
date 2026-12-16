@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
+import Foundation
 import Testing
+@testable import PestoCore
 @testable import PestoMobile
 
 @Suite("Settings' Other Devices says what the toggle adds, with sync on and off")
@@ -19,5 +21,23 @@ struct OtherDevicesSectionTests {
         #expect(footer.contains("one clip"))
         #expect(footer.contains("work Mac"))
         #expect(footer != OtherDevicesSection.footer(syncEnabled: false))
+    }
+
+    @Test("sync row shows live status when controller exists, falling back to On/Off when nil")
+    func whenSyncStatusPresent_thenRowShowsLiveStatus() {
+        let off = OtherDevicesSection.syncRowSummary(status: nil, syncEnabled: false)
+        #expect(off.title == "Off")
+        #expect(off.tone == nil)
+
+        let onFallback = OtherDevicesSection.syncRowSummary(status: nil, syncEnabled: true)
+        #expect(onFallback.title == "On")
+        #expect(onFallback.tone == nil)
+
+        let live = MobileSyncStatus(
+            folderProblem: nil, isEnabled: true, status: .upToDate(Date()), device: .iPhone
+        )
+        let summary = OtherDevicesSection.syncRowSummary(status: live, syncEnabled: true)
+        #expect(summary.title == live.title)
+        #expect(summary.tone == .good)
     }
 }

@@ -89,28 +89,46 @@ struct MobileSnippetEditorView: View {
                     handle: textHandle, makeQuestion: { range in makeQuestion(at: range) }
                 )
                 .frame(minHeight: 136, alignment: .top)
-                .padding(ClipTextView.touchOutset)
-                HStack(spacing: 16) {
-                    SnippetInsertMenu(
-                        insert: insert,
-                        makeQuestion: { makeQuestion(at: textHandle.selection(in: text)) }
-                    )
-                    .disabled(isMakingQuestion)
-                    Menu {
-                        ForEach(SnippetStarters.all) { starter in
-                            Button(starter.name) { applyStarter(starter) }
-                        }
-                    } label: {
-                        Label("Starters", systemImage: "sparkles").font(.subheadline)
-                    }
-                    Spacer(minLength: 0)
-                    Button {
-                        showsPlaceholderReference = true
-                    } label: {
-                        Label("Placeholders", systemImage: "curlybraces").font(.subheadline)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("Snippet text with {{placeholders}}")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 8)
+                            .padding(.leading, 8)
+                            .allowsHitTesting(false)
                     }
                 }
-                .buttonStyle(.borderless)
+                .padding(ClipTextView.touchOutset)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        SnippetInsertMenu(
+                            insert: insert,
+                            makeQuestion: { makeQuestion(at: textHandle.selection(in: text)) }
+                        )
+                        .disabled(isMakingQuestion)
+                        Menu {
+                            ForEach(SnippetStarters.all) { starter in
+                                Button(starter.name) { applyStarter(starter) }
+                            }
+                        } label: {
+                            Label("Starters", systemImage: "sparkles")
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                        }
+                        Button {
+                            showsPlaceholderReference = true
+                        } label: {
+                            Label("Placeholders", systemImage: "curlybraces")
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                        }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .buttonBorderShape(.capsule)
+                }
             } footer: {
                 if isEmptyTemplate {
                     Text(

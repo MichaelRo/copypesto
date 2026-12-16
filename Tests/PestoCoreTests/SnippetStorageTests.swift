@@ -227,4 +227,16 @@ struct SnippetStorageTests {
         #expect(index.matching(HistoryCriteria(query: "initial")).isEmpty)
         #expect(index.matching(HistoryCriteria(query: "@snippet")) == [id])
     }
+
+    @Test("restoreSnippetsCollection clears any deletion tombstone and recreates the Snippets smart collection")
+    func whenSnippetsCollectionDeleted_thenRestoreClearsTombstoneAndRecreatesBoard() async throws {
+        let service = await service()
+        _ = try #require(await service.addSnippet("Hello {{date}}", title: "Greeting"))
+        #expect(try await service.deleteCollection(id: PredicateRuleSet.snippetsCollectionID))
+        #expect(try ModelContext(container).fetch(FetchDescriptor<Pinboard>()).isEmpty)
+
+        try await service.restoreSnippetsCollection()
+        let boards = try ModelContext(container).fetch(FetchDescriptor<Pinboard>())
+        #expect(boards.contains { $0.id == PredicateRuleSet.snippetsCollectionID })
+    }
 }

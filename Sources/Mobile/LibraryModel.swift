@@ -52,6 +52,7 @@ final class LibraryModel {
     enum SettingsDestination: Hashable {
         case keyboard
         case sync
+        case snippets
         case insights
         case backup
         case learnedRules

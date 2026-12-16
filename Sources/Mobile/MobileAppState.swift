@@ -219,6 +219,7 @@ final class MobileAppState: ClipboardShortcutHandling {
             await LaunchMigrator.run(LaunchMigration.standard(service: service))
             // A clip saved before it was judged, when Pesto was last stopped, is judged now, as the Mac does at launch.
             await service.resumePendingAnalysis()
+            try? await service.ensureSnippetsCollection()
             await self.pruneHistory(force: true)
             #if DEBUG
             await MobileSeed.runIfAsked(state: self)

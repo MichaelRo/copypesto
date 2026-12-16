@@ -62,15 +62,6 @@ struct TextEditView: View {
             if showsQuestions {
                 ClipWindowQuestions(text: $model.draft) { model.focusMoved(questions: $0) }
             }
-            if canToggleNSFW, let onToggleNSFW {
-                Button(
-                    isNSFWShown ? "Hide" : "Show",
-                    systemImage: isNSFWShown ? "eye.slash" : "eye",
-                    action: onToggleNSFW
-                )
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
             if let item, let editor {
                 ClipWindowChips(item: item, editor: editor, collections: collections, report: model.say)
                 if showsPersonalDetails { ClipWindowNote(item: item, editor: editor) }

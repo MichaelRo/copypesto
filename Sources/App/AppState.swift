@@ -408,10 +408,9 @@ final class AppState {
     /// Floats a notice that does not need the shelf (set by the delegate).
     @ObservationIgnored var showToast: (@MainActor (StatusToast) -> Void)?
     @ObservationIgnored var openFloatingWindowFromOverlay: (@MainActor () -> Void)?
-    /// Clips whose blur/sensitive cover the person chose to reveal on the shelf or in Clip Details.
     var revealedCoverIDs: Set<UUID> = []
-    /// Clip currently open in `TextEditWindowController`, so hiding the shelf does not immediately re-blur it.
     var openTextEditClipID: UUID?
+    var isNewClipOpen = false
     /// Opens the Clip window; the flag says the clip's secret is shown on its card now, so its text may be edited.
     @ObservationIgnored var openTextEditor: (@MainActor (ClipboardItem, Bool) -> Void)?
     /// Closes the Edit Text window and drops its draft: the History Lock calls it. Set by the delegate.

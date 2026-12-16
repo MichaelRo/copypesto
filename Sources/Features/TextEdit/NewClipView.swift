@@ -187,13 +187,16 @@ struct NewClipView: View {
                 _ = try await service.ingest(
                     capture,
                     preferredItemID: newID,
-                    bumpsExistingDuplicate: selectedCollectionID == nil
+                    bumpsExistingDuplicate: selectedCollectionID == nil,
+                    keepsSameText: true,
+                    collectionID: selectedCollectionID
                 )
-                let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == newID })
-                if let item = try? modelContext.fetch(descriptor).first {
-                    appState.clipEditor(context: modelContext).edit(item) { editable in
-                        if !trimmedTitle.isEmpty { editable.customTitle = trimmedTitle }
-                        if let selectedCollectionID { editable.collectionID = selectedCollectionID }
+                if !trimmedTitle.isEmpty {
+                    let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == newID })
+                    if let item = try? modelContext.fetch(descriptor).first {
+                        appState.clipEditor(context: modelContext).edit(item) { editable in
+                            editable.customTitle = trimmedTitle
+                        }
                     }
                 }
                 appState.textEditGeneration += 1

@@ -23,6 +23,7 @@ extension AppDelegate {
             appState: appState,
             present: { [weak self] in self?.presentTextEditor($0) },
             didClose: { [weak self] in
+                self?.appState.isNewClipOpen = false
                 self?.updateActivationPolicy()
                 self?.appState.onRestoreKeyFocus?()
             }
@@ -31,11 +32,13 @@ extension AppDelegate {
 
     func requestNewClip(collectionID: UUID?) {
         guard !appState.isHistoryLockedNow() else { return }
+        appState.isNewClipOpen = true
         newClipController.open(mode: .clip(collectionID: collectionID))
     }
 
     func requestNewSnippet() {
         guard !appState.isHistoryLockedNow() else { return }
+        appState.isNewClipOpen = true
         newClipController.open(mode: .snippet)
     }
 

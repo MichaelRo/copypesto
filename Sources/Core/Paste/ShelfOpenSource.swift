@@ -15,4 +15,13 @@ public enum ShelfOpenSource: CaseIterable, Sendable {
     public var allowsQuickMenu: Bool {
         self == .hotkey
     }
+
+    /// What an opening counts toward in `UsageEvidence`: the shelf-shortcut suggestion compares the two.
+    public var evidenceKind: UsageEvidence.Kind? {
+        switch self {
+        case .hotkey: .shelfOpenedByShortcut
+        case .statusMenu: .shelfOpenedFromMenuBar
+        case .link, .script, .intent, .internalRoute: nil
+        }
+    }
 }

@@ -217,7 +217,11 @@ time when the History Lock is on. Bulk JSON exports leave out clips in collectio
 *Export Collection…* writes a `.pesto` file (JSON, **unencrypted**) with the whole text of each clip and its pictures, up to 4 MB a clip. A clip with a secret, a hidden copy from a password manager, a file clip (its path would name your folders) and a clip over the limit are left out, never masked into the file, and the alert after saving says how many. It also carries each clip's source app and the time it was copied, and your titles, notes and tags. The file is for whoever you give it to, so share it as you would the clips themselves. Opening a `.pesto` file asks before importing, and asks for Touch ID or your password first when the History Lock is on.
 
 ## The Privacy pane
-*Settings → Privacy* opens with what stays on this Mac, shows how many copies Pesto has refused (excluded apps, concealed sources and other devices; counts only, never what was copied) and lets you turn link previews off. **Clear Everything** is in *Settings → Data → Start over*: it removes every clip, pinned ones too, and your collections and snippets, after authenticating.
+*Settings → Privacy* opens with what stays on this Mac, shows how many copies Pesto has refused (excluded apps, concealed sources and other devices; counts only, never what was copied) and lets you turn link previews off.
+
+To speak from your own numbers ("Pesto skipped 5 copies from your other devices in the past two weeks"), Pesto also keeps a few counts per day for the past two weeks: copies from other devices it skipped, and whether you opened the shelf from the menu bar or with its shortcut. They are counts only, never what was copied, which app, or when in the day. They stay on this device, are never synced, exported or backed up, and are erased by Clear History, Clear Everything, Reset Suggestions and a restore.
+
+**Clear Everything** is in *Settings → Data → Start over*: it removes every clip, pinned ones too, and your collections and snippets, after authenticating.
 
 ## Deleting
 - *Clear History* (menu bar) removes the last 5 minutes, the last hour, today, or everything except pinned clips, after

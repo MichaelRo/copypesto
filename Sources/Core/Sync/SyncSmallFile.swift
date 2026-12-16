@@ -44,9 +44,20 @@ enum SyncSmallFile {
             return nil
         }
         guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
-              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+              let handle = try? FileHandle(forReadingFrom: url) else
+        {
+            let placeholder = ubiquitousPlaceholderURL(for: url)
+            if FileManager.default.fileExists(atPath: placeholder.path) {
+                startUbiquitousDownload(placeholder)
+            }
+            return nil
+        }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: maxBytes + 1), data.count <= maxBytes else { return nil }
         return data
+    }
+
+    static func ubiquitousPlaceholderURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
     }
 }

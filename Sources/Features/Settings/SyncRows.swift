@@ -225,7 +225,7 @@ struct SyncSheetHost: ViewModifier {
         case .enterRecoveryKey: SyncEnterKeySheet(controller: controller)
         case let .recoveryKey(key): SyncRecoveryKeySheet(controller: controller, key: key)
         case let .failed(message): SyncFailedSheet(controller: controller, message: message)
-        case .showingCode, .codeExpired, .codeScannedTwice, .waitingForApproval, .allowScanned:
+        case .showingCode, .codeExpired, .codeScannedTwice, .waitingForPeer, .waitingForApproval, .allowScanned:
             codeSheet(controller)
         }
     }

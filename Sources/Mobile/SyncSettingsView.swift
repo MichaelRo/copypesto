@@ -111,10 +111,10 @@ private struct SyncSettingsForm: View {
                     "keep everything. Clips already here stay."
             )
         }
-        .task(id: sync.isEnabled) {
+        .task(id: "\(sync.isEnabled)-\(sync.flow != .idle)") {
             while !Task.isCancelled {
                 sync.refresh()
-                try? await Task.sleep(for: .seconds(3))
+                try? await Task.sleep(for: .seconds(sync.flow == .idle ? 3 : 1))
             }
         }
     }

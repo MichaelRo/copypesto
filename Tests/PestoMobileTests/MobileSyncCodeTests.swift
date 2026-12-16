@@ -214,4 +214,32 @@ struct MobileSyncCodeTests {
         let grants = (try? FileManager.default.subpathsOfDirectory(atPath: layout.devices.path)) ?? []
         #expect(!grants.contains { $0.hasSuffix(".pestogrant") })
     }
+
+    @Test("scanning a code before the Mac's file arrives over iCloud enters waitingForPeer and advances on refresh")
+    func whenMacFileArrivesAfterScan_thenWaitingForPeerAdvancesToAllow() async throws {
+        defer { try? FileManager.default.removeItem(at: picked) }
+        let phone = try await phoneWithAGroup()
+        let mac = try SyncMac(name: "mac-a", folder: root, time: time)
+        await mac.controller.turnOn()
+        mac.controller.showPairingCode()
+        let code = try payload(mac.controller.flow)
+        let layout = SyncFolderLayout(root: root)
+        let savedRequest = try #require(SyncSmallFile.read(layout.joinRequest("mac-a")))
+        try FileManager.default.removeItem(at: layout.joinRequest("mac-a"))
+
+        #expect(phone.sync.scanPairingCode(code) == nil)
+        #expect(phone.sync.flow == .waitingForPeer(role: .join))
+
+        try savedRequest.write(to: layout.joinRequest("mac-a"), options: .atomic)
+        phone.sync.refresh()
+        #expect(phone.sync.flow == .allowScanned(name: "mac-a’s Mac", nameInUse: false))
+        phone.sync.allowScanned()
+        #expect(phone.sync.flow == .idle)
+
+        mac.controller.refresh()
+        try await waitForJoinOffer { mac.controller.flow }
+        mac.controller.confirmJoin()
+        await exchange(mac, phone)
+        #expect(mac.controller.isEnabled)
+    }
 }

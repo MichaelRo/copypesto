@@ -5,8 +5,8 @@ import Foundation
 /// here once: `@AppStorage(Setting.cardSize)` in a view, `AppDefaults.store.value(for: Setting.cardSize)` anywhere
 /// else. `SettingKeyTests` fails on a duplicate name, and `SettingsRegistryTests` on a raw key in the sources.
 ///
-/// Keys that belong to one policy type and travel with its own typed store (`PrivacyStats`, `ExclusionAllowances`,
-/// `AutoBackupSettings`) stay with that type; the ones its Settings pane binds are listed here by name.
+/// Keys that belong to one policy type and travel with its own typed store (`PrivacyStats`, `ExclusionAllowances`)
+/// stay with that type; the ones its Settings pane binds are listed here by name.
 public enum Setting {
     // MARK: Appearance
 
@@ -118,6 +118,23 @@ public enum Setting {
     public static let linkPreviews = SettingKey(LinkPreviewPolicy.defaultsKey, default: false)
     public static let appleIntelligenceEnabled = SettingKey("appleIntelligenceEnabled", default: true)
 
+    // MARK: Automatic backup (per Mac, never exported; read through AutoBackupSettings)
+
+    public static let autoBackupEnabled = SettingKey("autoBackupEnabled", default: false)
+    /// The chosen folder's path; absent until one is chosen.
+    public static let autoBackupFolder = SettingKey("autoBackupFolder", default: "")
+    /// The header of the last backup written, which later ones reuse so no passphrase is asked for again.
+    public static let autoBackupHeader = SettingKey("autoBackupHeader", default: Data())
+    public static let autoBackupLastDate = SettingKey("autoBackupLastDate", default: Date.distantPast)
+    public static let autoBackupLastBytes = SettingKey("autoBackupLastBytes", default: 0)
+    public static let autoBackupIncludesSecrets = SettingKey("autoBackupIncludesSecrets", default: false)
+    public static let autoBackupSkippedLarge = SettingKey("autoBackupSkippedLarge", default: 0)
+    public static let autoBackupLastClipCount = SettingKey("autoBackupLastClipCount", default: 0)
+    public static let autoBackupPausedAfterClear = SettingKey("autoBackupPausedAfterClear", default: false)
+    public static let autoBackupRunsAutomatically = SettingKey("autoBackupRunsAutomatically", default: true)
+    public static let autoBackupProtection = SettingKey("autoBackupProtection", default: "")
+    public static let autoBackupProblem = SettingKey("autoBackupProblem", default: "")
+
     // MARK: General
 
     public static let pinnedWindowAutoPaste = SettingKey("pinnedWindowAutoPaste", default: true)
@@ -225,6 +242,10 @@ public enum Setting {
         screenSharingPrivacy.name,
         biometricLockEnabled.name,
         biometricLockTimeoutMinutes.name, historyLockSwitchedOnAt.name, lastManualBackup.name,
+        autoBackupEnabled.name, autoBackupFolder.name, autoBackupHeader.name, autoBackupLastDate.name,
+        autoBackupLastBytes.name, autoBackupIncludesSecrets.name, autoBackupSkippedLarge.name,
+        autoBackupLastClipCount.name, autoBackupPausedAfterClear.name, autoBackupRunsAutomatically.name,
+        autoBackupProtection.name, autoBackupProblem.name,
         authenticationGraceMinutes.name, linkPreviews.name,
         appleIntelligenceEnabled.name, pinnedWindowAutoPaste.name, stackAdvanceKey.name, pictureSaveFolder.name,
         soundEffects.name,

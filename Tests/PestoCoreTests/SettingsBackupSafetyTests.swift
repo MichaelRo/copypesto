@@ -288,10 +288,10 @@ struct SettingsBackupSafetyTests {
         let before = SettingsBackupManager.fingerprint(in: defaults)
         defer {
             defaults.removeObject(forKey: Setting.appTheme.name)
-            defaults.removeObject(forKey: "autoBackupLastBackup")
+            defaults.removeValue(for: Setting.autoBackupLastDate)
         }
 
-        defaults.set(Date.now, forKey: "autoBackupLastBackup")
+        defaults.set(Date.now, for: Setting.autoBackupLastDate)
         #expect(SettingsBackupManager.fingerprint(in: defaults) == before)
 
         defaults.set("mortar", forKey: Setting.appTheme.name)

@@ -128,7 +128,7 @@ struct AutoBackupProblemTests {
     @Test("an unknown stored word is no problem, so an old or edited preference cannot show a wrong chip")
     func whenTheStoredWordIsUnknown_thenNoProblem() {
         let defaults = ThrowawayDefaults.make()
-        defaults.set("exploded", forKey: AutoBackupSettings.problemKey)
+        defaults.set("exploded", for: Setting.autoBackupProblem)
         #expect(AutoBackupSettings(defaults: defaults).problem == nil)
     }
 

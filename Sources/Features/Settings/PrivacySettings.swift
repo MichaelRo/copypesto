@@ -6,7 +6,7 @@ import SwiftUI
 struct PrivacySettings: View {
     @Environment(AppState.self) private var appState: AppState
     @Environment(\.pestoAccent) private var accent
-    @AppStorage(AutoBackupSettings.enabledKey) private var autoBackup = false
+    @AppStorage(Setting.autoBackupEnabled) private var autoBackup: Bool
     @State private var snapshot: PrivacySnapshot?
     @State private var stats: PrivacyStats
     @State private var showingDetails = false

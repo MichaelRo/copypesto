@@ -23,7 +23,8 @@ extension AppState {
     /// wait
     /// for a save between the key press and the paste. Without a storage service (a test, a first run) it is written
     /// here.
-    func notePastedInBackground(_ item: ClipboardItem, in context: ModelContext) {
+    func notePastedInBackground(_ item: ClipboardItem, in context: ModelContext, plainText: Bool = false) {
+        noteShelfPasteHabits(item, plainText: plainText)
         shelfSuggestionDwellTask?.cancel()
         shelfSuggestionDwellTask = nil
         shelfPasteTally[item.id, default: 0] += 1

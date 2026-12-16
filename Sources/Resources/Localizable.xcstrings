@@ -7739,6 +7739,167 @@
           }
         }
       }
+    },
+    "Pesto skipped %lld copies from your other devices. Keep them?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pesto skipped %lld copy from your other devices. Keep it?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pesto skipped %lld copies from your other devices. Keep them?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You copied %lld links. Show each page’s title and picture?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You copied %lld link. Show each page’s title and picture?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You copied %lld links. Show each page’s title and picture?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You opened the shelf from the menu bar %lld times. A shortcut opens it from any app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You opened the shelf from the menu bar %lld time. A shortcut opens it from any app."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You opened the shelf from the menu bar %lld times. A shortcut opens it from any app."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pinned clips are only on this Mac. Back them up?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pinned clip is only on this Mac. Back it up?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pinned clips are only on this Mac. Back them up?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You pasted the clip before the last %lld times. A shortcut pastes it from any app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You pasted the clip before the last %lld time. A shortcut pastes it from any app."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You pasted the clip before the last %lld times. A shortcut pastes it from any app."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You pasted clips in a row %lld times. Select them and press ⇧⌘P to paste one by one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You pasted clips in a row %lld time. Select them and press ⇧⌘P to paste one by one."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You pasted clips in a row %lld times. Select them and press ⇧⌘P to paste one by one."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You pasted your last copy as plain text %lld times. %@ does it from any app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You pasted your last copy as plain text %1$lld time. %2$@ does it from any app."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You pasted your last copy as plain text %1$lld times. %2$@ does it from any app."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.0"

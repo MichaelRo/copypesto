@@ -1,6 +1,19 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
+/// What the usage suggestions need (ADR 0125), read only when the suggestions are asked for.
+public struct UsageSuggestionInput: Equatable, Sendable {
+    public var facts: UsageSuggestionFacts
+    public var evidence: UsageEvidence
+    public var lastShownAt: Date?
+
+    public init(facts: UsageSuggestionFacts, evidence: UsageEvidence, lastShownAt: Date?) {
+        self.facts = facts
+        self.evidence = evidence
+        self.lastShownAt = lastShownAt
+    }
+}
+
 public struct ShelfSuggestionContext: Equatable, Sendable {
     public var now: Date
     public var isEnabled: Bool
@@ -17,6 +30,7 @@ public struct ShelfSuggestionContext: Equatable, Sendable {
     public var fastSuggestions: Bool
     public var focusedClipID: UUID?
     public var syncPostQuantumReadyEpoch: UInt32?
+    public var usage: UsageSuggestionInput?
 
     public init(
         now: Date = .now,
@@ -33,7 +47,8 @@ public struct ShelfSuggestionContext: Equatable, Sendable {
         otherBannerVisible: Bool = false,
         fastSuggestions: Bool = CommandLine.arguments.contains("-PESTO_FAST_SUGGESTIONS"),
         focusedClipID: UUID? = nil,
-        syncPostQuantumReadyEpoch: UInt32? = nil
+        syncPostQuantumReadyEpoch: UInt32? = nil,
+        usage: UsageSuggestionInput? = nil
     ) {
         self.now = now
         self.isEnabled = isEnabled
@@ -50,5 +65,6 @@ public struct ShelfSuggestionContext: Equatable, Sendable {
         self.fastSuggestions = fastSuggestions
         self.focusedClipID = focusedClipID
         self.syncPostQuantumReadyEpoch = syncPostQuantumReadyEpoch
+        self.usage = usage
     }
 }

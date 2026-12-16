@@ -360,7 +360,7 @@ extension GridView {
             return
         }
         shelfActions.writeText(transformed, item.sensitivityRaw != nil)
-        appState.notePastedInBackground(item, in: modelContext)
+        appState.notePastedInBackground(item, in: modelContext, plainText: transform == .stripFormatting)
         appState.close(.paste(item, .text(transformed)))
     }
 

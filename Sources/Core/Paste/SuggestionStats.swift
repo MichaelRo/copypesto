@@ -39,6 +39,13 @@ public struct SuggestionStats: Equatable, Sendable {
         case .shortcutRelease: "Shortcut releases"
         case .snippet: "Snippets"
         case .syncPostQuantumUpgrade: "Sync encryption updates"
+        case .keepRemoteCopies: "Copies from other devices"
+        case .loadLinkPreviews: "Link previews"
+        case .shelfShortcut: "The shelf shortcut"
+        case .backUpPinned: "Backing up pinned clips"
+        case .previousClipShortcut: "The previous-clip shortcut"
+        case .plainTextShortcut: "The plain-text shortcut"
+        case .pasteOneByOne: "Paste One by One"
         }
     }
 }

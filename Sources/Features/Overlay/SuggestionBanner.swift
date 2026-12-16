@@ -7,16 +7,24 @@ struct SuggestionBanner: View {
     @Environment(AppState.self) private var appState: AppState
 
     private var symbol: String {
+        if presentation.turnedOn != nil { return "checkmark.circle" }
         if presentation.isNotice { return "info.circle" }
         switch presentation.suggestion {
         case .shortcutOffer, .shortcutReminder, .shortcutRelease: return "keyboard"
         case .snippet: return "curlybraces"
         case .syncPostQuantumUpgrade: return "lock.shield"
+        case .keepRemoteCopies: return "laptopcomputer.and.iphone"
+        case .loadLinkPreviews: return "link"
+        case .shelfShortcut: return "keyboard"
+        case .backUpPinned: return "externaldrive"
+        case .previousClipShortcut, .plainTextShortcut: return "keyboard"
+        case .pasteOneByOne: return "square.stack"
         case nil: return "info.circle"
         }
     }
 
     private var titleText: String {
+        if let kind = presentation.turnedOn { return ShelfSuggestionCopy.usageConfirmation(kind) }
         if presentation.isNotice { return ShelfSuggestionCopy.offNoticeTitle }
         guard let suggestion = presentation.suggestion else { return "" }
         switch suggestion {
@@ -39,10 +47,14 @@ struct SuggestionBanner: View {
             return ShelfSuggestionCopy.snippetTitle()
         case .syncPostQuantumUpgrade:
             return ShelfSuggestionCopy.syncPostQuantumUpgradeTitle
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
+             .previousClipShortcut, .plainTextShortcut, .pasteOneByOne:
+            return ShelfSuggestionCopy.usageTitle(suggestion) ?? ""
         }
     }
 
     private var primaryTitle: LocalizedStringKey {
+        if presentation.turnedOn != nil { return "Undo" }
         if presentation.isNotice { return "Settings" }
         guard let suggestion = presentation.suggestion else { return "" }
         switch suggestion {
@@ -56,15 +68,31 @@ struct SuggestionBanner: View {
             return "Make Snippet\u{2026}"
         case .syncPostQuantumUpgrade:
             return "Open Sync Settings\u{2026}"
+        case .keepRemoteCopies:
+            return "Keep Them"
+        case .loadLinkPreviews:
+            return "Turn On"
+        case .shelfShortcut:
+            return "See Shortcut\u{2026}"
+        case .backUpPinned:
+            return "Set Up Backup\u{2026}"
+        case .previousClipShortcut:
+            return "Set Shortcut\u{2026}"
+        case .plainTextShortcut, .pasteOneByOne:
+            return "Got It"
         }
     }
 
     private var secondaryTitle: LocalizedStringKey? {
+        if presentation.turnedOn != nil { return nil }
         if presentation.isNotice { return "Dismiss" }
         guard let suggestion = presentation.suggestion else { return nil }
         switch suggestion {
-        case .shortcutOffer, .snippet:
+        case .shortcutOffer, .snippet, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
+             .previousClipShortcut:
             return "No Thanks"
+        case .plainTextShortcut, .pasteOneByOne:
+            return nil
         case .syncPostQuantumUpgrade:
             return "Not Now"
         case .shortcutRelease:
@@ -79,7 +107,9 @@ struct SuggestionBanner: View {
             symbol: symbol,
             message: titleText,
             primary: .init(title: primaryTitle, identifier: AccessibilityID.shelfSuggestionAcceptButton) {
-                if presentation.isNotice {
+                if let kind = presentation.turnedOn {
+                    appState.undoUsageSuggestion(kind)
+                } else if presentation.isNotice {
                     appState.pendingSettingsSection = SettingsSection.general.rawValue
                     appState.openSettingsFromOverlay?()
                     appState.shelfSuggestion = nil

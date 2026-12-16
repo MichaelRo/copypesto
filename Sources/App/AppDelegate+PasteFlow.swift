@@ -233,6 +233,7 @@ extension AppDelegate {
             return
         }
         let keepsProtection = AppState.isProtected(AppPasteboard.general)
+        UsageEvidenceStore().record(.plainTextShortcutPaste)
         runPasteTask(.pastePlainText) { delegate in
             delegate.appState.writeText(plaintext, protected: keepsProtection)
             delegate.appState.pasteCoordinator.focusRestoration.capture()

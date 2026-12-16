@@ -82,8 +82,24 @@ public enum ShelfSuggestionPolicy {
             }
         }
 
-        if !context.hotkeysLive || !context.hasAccessibility { return nil }
+        if context.hotkeysLive, context.hasAccessibility,
+           let clipSuggestion = nextClipSuggestion(context: context, facts: facts, ledger: ledger)
+        {
+            return clipSuggestion
+        }
+        guard let usage = context.usage else { return nil }
+        return UsageSuggestionPolicy.next(
+            facts: usage.facts, evidence: usage.evidence, ledger: ledger,
+            lastUsageShownAt: usage.lastShownAt, now: context.now
+        )
+    }
 
+    private static func nextClipSuggestion(
+        context: ShelfSuggestionContext,
+        facts: ShelfSuggestionFacts,
+        ledger: SuggestionLedger
+    )
+    -> ShelfSuggestion? {
         let calendar = Calendar.current
         let eligible = facts.clips.filter { clip in
             isEligibleForShortcut(clip)

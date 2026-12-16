@@ -66,6 +66,24 @@ struct KeyboardSearchLayout: Equatable {
         if stripKeys >= geometry.leastKeyHeightBesideStrip {
             return layout(.strip, tray: geometry.stripHeight, keyHeight: stripKeys, rowGap: geometry.rowGap)
         }
+        if !geometry.isRegular, !geometry.isLandscape {
+            let compactField: CGFloat = 30
+            let compactGap: CGFloat = 4
+            let compactTray: CGFloat = 48
+            let compactRowGap: CGFloat = 5
+            let compactKeys = ((content - compactField - (compactTray + compactGap * 2) - compactRowGap * 3) / 4)
+                .rounded(.down)
+            if compactKeys >= 35 {
+                return KeyboardSearchLayout(
+                    matches: .strip,
+                    fieldHeight: compactField,
+                    trayHeight: compactTray,
+                    keyHeight: min(compactKeys, geometry.nativeKeyHeight),
+                    rowGap: compactRowGap,
+                    sectionGap: compactGap
+                )
+            }
+        }
         let roomy = keys(tray: 0, rowGap: geometry.rowGap)
         if roomy >= geometry.nativeKeyHeight {
             return layout(.inline, tray: 0, keyHeight: roomy, rowGap: geometry.rowGap)

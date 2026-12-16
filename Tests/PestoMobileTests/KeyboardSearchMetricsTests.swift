@@ -97,13 +97,24 @@ struct KeyboardSearchMetricsTests {
             KeyboardSearchLayout.fitting(size: size, isRegular: regular, isLandscape: landscape).matches
         }
         #expect(matches(.large) == .cards)
-        #expect(matches(.system) == .inline)
+        #expect(matches(.system) == .strip)
         #expect(matches(.small) == .inline)
         for size in KeyboardSize.allCases {
             #expect(matches(size, landscape: true) != .cards, "no room for cards sideways")
         }
         #expect(matches(.system, regular: true) == .strip)
-        #expect(KeyboardSearchLayout.fitting(size: .system, isRegular: false, isLandscape: false).keyHeight == 42)
+        let systemPortrait = KeyboardSearchLayout.fitting(size: .system, isRegular: false, isLandscape: false)
+        #expect(systemPortrait.fieldHeight == 30)
+        #expect(systemPortrait.trayHeight == 48)
+        #expect(systemPortrait.keyHeight == 36)
+        let systemTotal = KeyboardLayout.totalHeight(
+            size: .system, isRegular: false, isLandscape: false, isFillingSnippet: false
+        )
+        let smallTotal = KeyboardLayout.totalHeight(
+            size: .small, isRegular: false, isLandscape: false, isFillingSnippet: false
+        )
+        #expect(systemTotal == 260)
+        #expect(smallTotal == 174)
     }
 
     @Test("CardMetrics uses compact search insets only at or below 74 pt, leaving regular shelf cards untouched")

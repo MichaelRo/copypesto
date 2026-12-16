@@ -241,6 +241,7 @@ struct LibraryGrid: View {
         let syncRev = store.syncRevision
         suppressNextMoveAnimation = syncRev != handledSyncRevision
         handledSyncRevision = syncRev
+        let previousFirst = listing.ids.first
         listing = HangDiagnostics.measure("libraryRelist") {
             LibraryListing.list(key, in: store, order: library.order, smartRule: smartRule)
         }
@@ -262,6 +263,11 @@ struct LibraryGrid: View {
             suppressNextMoveAnimation = true
             position = listing.ids.first.map { CardIdentity(id: $0) }
             scrollToTopToken &+= 1
+        } else {
+            let followed = LibraryTopFollow.anchor(
+                current: position, previousFirst: previousFirst, newFirst: listing.ids.first
+            )
+            if followed != position { position = followed }
         }
     }
 

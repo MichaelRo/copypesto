@@ -13,11 +13,18 @@ struct GIFFramesTests {
         let destination = try #require(CGImageDestinationCreateWithData(
             output, UTType.gif.identifier as CFString, frames, nil
         ))
+        // Scale 1 and a dot that moves: ImageIO merges frames that look alike once quantized, so slowly shifting
+        // colors kept 93 of 2,001 frames at the iPad simulator's 2x and the file slipped under the frame limit.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
         for index in 0..<frames {
-            let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
-                UIColor(hue: CGFloat(index) / CGFloat(frames), saturation: 0.8, brightness: 0.9, alpha: 1).setFill()
-                context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-            }
+            let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+                .image { context in
+                    UIColor(hue: CGFloat(index) / CGFloat(frames), saturation: 0.8, brightness: 0.9, alpha: 1).setFill()
+                    context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+                    UIColor.black.setFill()
+                    context.fill(CGRect(x: index % side, y: (index / side) % side, width: 1, height: 1))
+                }
             let frame = try #require(image.cgImage)
             CGImageDestinationAddImage(
                 destination, frame,
@@ -82,7 +89,9 @@ struct GIFFramesTests {
 
     @Test("a GIF with more than 2000 frames is rejected before iterating frames")
     func whenOver2000Frames_thenNothingPlays() async throws {
-        let huge = try gif(frames: 2001, side: 1, delay: 0.05)
+        let huge = try gif(frames: 2001, side: 64, delay: 0.05)
+        let source = try #require(CGImageSourceCreateWithData(huge as CFData, nil))
+        try #require(CGImageSourceGetCount(source) == 2001, "the test file must really hold 2,001 frames")
         #expect(await GIFFrames.decode(huge, budget: .card) == nil)
     }
 }

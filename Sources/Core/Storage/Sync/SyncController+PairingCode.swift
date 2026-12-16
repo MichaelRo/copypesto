@@ -267,12 +267,7 @@ extension SyncController {
             switch try (offer.role, openGroup()) {
             case let (.approve, .needsKey(vault)):
                 try scanApproverCode(offer, vault: vault, me: me)
-                if case .waitingForApproval = flow {
-                    pendingScannedOffer = nil
-                    pendingScanStartedAt = nil
-                } else {
-                    flow = .waitingForPeer(role: offer.role)
-                }
+                finishPendingScan(role: offer.role, ready: { if case .waitingForApproval = $0 { true } else { false } })
             case let (.join, .ready(group)):
                 guard isEnabled else {
                     cancelPairingCode()
@@ -280,12 +275,7 @@ extension SyncController {
                     return
                 }
                 scanJoinerCode(offer, group: group)
-                if case .allowScanned = flow {
-                    pendingScannedOffer = nil
-                    pendingScanStartedAt = nil
-                } else {
-                    flow = .waitingForPeer(role: offer.role)
-                }
+                finishPendingScan(role: offer.role, ready: { if case .allowScanned = $0 { true } else { false } })
             case (.approve, .ready):
                 cancelPairingCode()
                 flow = .failed(SyncCopy.alreadyInSync(env.deviceKind))
@@ -307,6 +297,18 @@ extension SyncController {
         switch before {
         case .showingCode, .waitingForPeer, .waitingForApproval, .allowScanned: .idle
         default: before
+        }
+    }
+
+    private func finishPendingScan(role: SyncPairingRole, ready: (SyncFlow) -> Bool) {
+        if ready(flow) {
+            pendingScannedOffer = nil
+            pendingScanStartedAt = nil
+        } else if case let .failed(message) = flow, message == SyncCopy.codeForAnotherSync(env.deviceKind) {
+            pendingScannedOffer = nil
+            pendingScanStartedAt = nil
+        } else {
+            flow = .waitingForPeer(role: role)
         }
     }
 

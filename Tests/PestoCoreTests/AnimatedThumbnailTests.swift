@@ -64,7 +64,8 @@ struct AnimatedThumbnailTests {
         #expect(thumbnail.isAnimated)
         #expect(thumbnail.data.count < original.count, "\(thumbnail.data.count) vs \(original.count)")
         let source = try #require(CGImageSourceCreateWithData(thumbnail.data as CFData, nil))
-        #expect(CGImageSourceGetCount(source) <= 60 && CGImageSourceGetCount(source) > 1)
+        let frameCount = CGImageSourceGetCount(source)
+        #expect(frameCount <= ThumbnailService.maxAnimatedFrames && frameCount > 1)
         let size = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         #expect((size[kCGImagePropertyPixelWidth] as? Int ?? .max) <= 480, "the card copy is not scaled down")
         let stored = try #require(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first?.blob?

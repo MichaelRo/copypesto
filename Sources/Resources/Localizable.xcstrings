@@ -7900,6 +7900,40 @@
           }
         }
       }
+    },
+    "You added %lld copies with Paste. Add copies as soon as you open Pesto? iOS asks before each paste.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You added %lld copy with Paste. Add copies as soon as you open Pesto? iOS asks before each paste."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You added %lld copies with Paste. Add copies as soon as you open Pesto? iOS asks before each paste."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Pesto adds new copies when it opens.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesto adds new copies when it opens."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

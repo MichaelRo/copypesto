@@ -4,10 +4,15 @@ import Foundation
 import PestoCore
 
 /// The one-time AutoFill tip (ADR 0057): offered in the library the first time a clip is pinned or saved as a snippet,
-/// never while the History Lock is on, and never again once it has been shown.
+/// or after copying from Pesto and leaving it often (ADR 0125), never while the History Lock is on, and never again
+/// once it has been shown.
 extension MobileAppState {
     func clipWasKept(defaults: UserDefaults = AppDefaults.store, isLive: Bool = LaunchMode.current == .normal) {
         guard isLive || defaults.value(for: Setting.uitestShowsAutoFillTip) else { return }
+        offerAutoFillTip(defaults: defaults, isLive: isLive)
+    }
+
+    func offerAutoFillTip(defaults: UserDefaults, isLive: Bool) {
         guard !offersAutoFillTip, !historyLock.isEnabled, !defaults.value(for: Setting.autoFillTipShown) else { return }
         defaults.set(true, for: Setting.autoFillTipShown)
         offersAutoFillTip = true

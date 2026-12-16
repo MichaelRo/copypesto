@@ -86,6 +86,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var welcomeAgainRequested = false
     /// The one-time AutoFill tip is on screen (`MobileAppState+AutoFillTip.swift`).
     var offersAutoFillTip = false
+    /// The one-time "Add copies when Pesto opens" banner, with how many copies were added by hand.
+    var addCopiesTipCount: Int?
     @ObservationIgnored var opensAutoFillSettings: @MainActor () async -> Void = AutoFillSettings.open
     /// What Decode JWT read, shown in a sheet; memory only, gone with the lock, a clear and leaving the foreground.
     var decodedJWT: JWTDecodeResult?

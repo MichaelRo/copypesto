@@ -46,7 +46,8 @@ keyboard shortcuts work as you expect.
 - **Paste.** Tap the Paste icon in the top bar to save what you copied. Touch and hold **+** to write a note or a
   snippet.
 - **Add copies when Pesto opens.** Turn it on under *History & Capture* in Settings. iOS asks each time unless you set
-  *Paste from Other Apps* to **Allow** for Pesto. *Open iOS Paste Settings* takes you there.
+  *Paste from Other Apps* to **Allow** for Pesto. *Open iOS Paste Settings* takes you there. If you add copies
+  with Paste on a few days, the library offers to turn it on once.
 - **The Share sheet.** Share text, links or pictures from Safari, Photos or any other app to Pesto.
 - **Shortcuts, the Action Button and Control Center.** **Add Clipboard to Pesto** works from Shortcuts, the Action
   Button, Back Tap and Control Center ([Automation](automation.md)).
@@ -68,6 +69,9 @@ never stores or fills passwords, passkeys or one-time codes.
 2. In any text field, touch and hold, choose **AutoFill**, then **Pesto**, and pick a clip.
 
 A snippet that asks for answers asks right inside AutoFill.
+
+The library offers AutoFill once: after you first pin a clip or save a snippet, or after you often copy a clip in
+Pesto and switch to another app.
 
 ### The Pesto keyboard
 The keyboard is off until you add it in the iOS Settings app (*General → Keyboard → Keyboards → Add New Keyboard*).

@@ -182,9 +182,11 @@ public enum Setting {
     public static let welcomeShown = SettingKey("welcomeShown", default: false)
     /// Whether the one-time AutoFill tip has been shown or answered on iPhone and iPad (ADR 0057).
     public static let autoFillTipShown = SettingKey("autoFillTipShown", default: false)
-    /// Ids of collection suggestions the person dismissed, one per line.
+    /// Whether the one-time "Add copies when Pesto opens" banner has been shown on iPhone and iPad (ADR 0125).
+    public static let addCopiesTipShown = SettingKey("addCopiesTipShown", default: false)
     /// Ids of snippet suggestions (a starter's id, or a clip's UUID) the person dismissed, one per line.
     public static let dismissedSnippetSuggestions = SettingKey("dismissedSnippetSuggestions", default: "")
+    /// Ids of collection suggestions the person dismissed, one per line.
     public static let dismissedCollectionSuggestions = SettingKey("dismissedCollectionSuggestions", default: "")
     /// iOS: whether the inline placeholder hint above a Snippets smart collection has been dismissed.
     public static let dismissedSnippetHint = SettingKey("dismissedSnippetHint", default: false)
@@ -265,7 +267,7 @@ public enum Setting {
         toggleClipContentsHotkeyKeyCode.name, toggleClipContentsHotkeyModifiers.name,
         settingsWindowFrame.name, lastSettingsPane.name, declinedAutoPaste.name, pinnedWindowFrame.name,
         samplesSeeded.name, importOffered.name, loginItemOffered.name, onboardingDefaultsOffered.name,
-        welcomeShown.name, autoFillTipShown.name,
+        welcomeShown.name, autoFillTipShown.name, addCopiesTipShown.name,
         dismissedSnippetSuggestions.name,
         dismissedCollectionSuggestions.name,
         dismissedSnippetHint.name,

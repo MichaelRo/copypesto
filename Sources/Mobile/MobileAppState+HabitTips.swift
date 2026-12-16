@@ -6,6 +6,11 @@ import PestoCore
 /// opens after adding copies with the Paste button, and the AutoFill tip after copying from Pesto and leaving it.
 /// Each is shown once ever and never while the History Lock is on.
 extension MobileAppState {
+    /// Review Your Setup shows no evidence while the history is locked or its contents are covered (ADR 0125).
+    var hidesSetupEvidence: Bool {
+        historyLock.isLocked || secretReveal.isContentCovered
+    }
+
     func noteCopyAddedByHand(
         defaults: UserDefaults = AppDefaults.store, isLive: Bool = LaunchMode.current == .normal
     ) {

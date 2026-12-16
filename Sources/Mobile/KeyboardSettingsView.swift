@@ -184,8 +184,6 @@ struct KeyboardSettingsView: View {
     private func refreshStatus() async {
         let state = await ASCredentialIdentityStore.shared.state()
         isAutoFillEnabled = state.isEnabled
-        isKeyboardAdded = UITextInputMode.activeInputModes.contains { mode in
-            (mode.value(forKey: "identifier") as? String)?.contains("net.copypesto.pesto") == true
-        }
+        isKeyboardAdded = PestoKeyboardPresence.isAdded
     }
 }

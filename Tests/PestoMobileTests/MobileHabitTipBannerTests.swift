@@ -121,6 +121,16 @@ struct MobileHabitTipBannerTests {
         #expect(!defaults.value(for: Setting.autoFillTipShown))
     }
 
+    @Test("Review Your Setup hides its evidence while the contents are covered, as on the Mac")
+    func whenCovered_thenSetupEvidenceHidden() {
+        let state = state(ThrowawayDefaults.make())
+        #expect(!state.hidesSetupEvidence)
+
+        state.secretReveal.isHiddenByHand = true
+
+        #expect(state.hidesSetupEvidence)
+    }
+
     @Test("one tip at a time: while Add copies shows, the AutoFill habit waits and is not used up")
     func whenAddCopiesShowing_thenAutoFillWaits() {
         let defaults = ThrowawayDefaults.make()

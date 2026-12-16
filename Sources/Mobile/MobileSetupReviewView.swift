@@ -63,9 +63,7 @@ struct MobileSetupReviewView: View {
     private func load() async {
         guard review == nil else { return }
         let state = await ASCredentialIdentityStore.shared.state()
-        keyboardIsSetUp = state.isEnabled || UITextInputMode.activeInputModes.contains { mode in
-            (mode.value(forKey: "identifier") as? String)?.contains("net.copypesto.pesto") == true
-        }
+        keyboardIsSetUp = state.isEnabled || PestoKeyboardPresence.isAdded
         var facts = SetupFacts()
         facts.linkPreviews = linkPreviews
         facts.keepsRemoteCopies = keepsRemoteCopies
@@ -73,7 +71,7 @@ struct MobileSetupReviewView: View {
         if case .blocked = appState.automaticCaptureStatus { facts.addCopiesBlocked = true }
         facts.keyboardIsSetUp = keyboardIsSetUp
         facts.backupIsSetUp = lastBackup.map { Date.now.timeIntervalSince($0) < 30 * 86_400 } ?? false
-        facts.contentIsHidden = appState.historyLock.isLocked
+        facts.contentIsHidden = appState.hidesSetupEvidence
         if !facts.contentIsHidden, let counts = try? await appState.storageService?.setupReviewCounts() {
             facts.pinnedAndSnippets = counts.pinned
             facts.linksCopied = counts.linksCopied

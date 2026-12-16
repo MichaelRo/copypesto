@@ -12,6 +12,7 @@ struct SetupReviewSheet: View {
     @Environment(\.pestoAccent) private var accent
     @State private var showsEverythingElse: Bool
     @State private var resolved: Set<SetupChoice> = []
+    @State private var contentHeight: CGFloat = 0
     @AppStorage(Setting.keepsRemoteCopies) private var keepsRemoteCopies: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
     @AppStorage(Setting.autoBackupEnabled) private var backupEnabled: Bool
@@ -36,7 +37,10 @@ struct SetupReviewSheet: View {
                     everythingElse
                 }
                 .padding(24)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
+            // The sheet hugs what it shows, up to a cap: one row in Worth a look once left a 450 pt gap above Done.
+            .frame(height: contentHeight > 0 ? min(contentHeight, Self.maxContentHeight) : nil)
             Divider()
             HStack {
                 Spacer()
@@ -49,14 +53,16 @@ struct SetupReviewSheet: View {
             .padding(.vertical, 14)
         }
         .frame(width: 500)
-        .frame(minHeight: 420, idealHeight: 600)
         .onExitCommand { close(resolved) }
         .onChange(of: keepsRemoteCopies) { _, on in mark(.remoteCopies, on) }
         .onChange(of: linkPreviews) { _, on in mark(.linkPreviews, on) }
         .onChange(of: backupEnabled) { _, on in mark(.backup, on) }
         .accessibilityElement(children: .contain)
+        .accessibilityLabel("Review Your Setup")
         .accessibilityIdentifier(AccessibilityID.setupReviewSheet)
     }
+
+    private static let maxContentHeight: CGFloat = 540
 
     private func mark(_ choice: SetupChoice, _ on: Bool) {
         withAnimation(Motion.animation(.pestoPop)) {

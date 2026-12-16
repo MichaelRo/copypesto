@@ -147,9 +147,7 @@ struct QuickInsertSetupSheet: View {
         let state = await ASCredentialIdentityStore.shared.state()
         isAutoFillEnabled = state.isEnabled || keepGranted
         if isAutoFillEnabled { autoFillStatusNote = nil }
-        isKeyboardAdded = UITextInputMode.activeInputModes.contains { mode in
-            (mode.value(forKey: "identifier") as? String)?.contains("net.copypesto.pesto") == true
-        }
+        isKeyboardAdded = PestoKeyboardPresence.isAdded
     }
 
     private func openAppSettings() {

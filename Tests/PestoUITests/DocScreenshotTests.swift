@@ -94,7 +94,10 @@ final class DocScreenshotTests: PestoUITestCase {
     func test_settingsPanes_inBothModes() {
         for mode in ["light", "dark"] {
             if mode == "dark" { app.terminate() }
-            launch(seed: "marketing", defaults: ["hasOnboarded": "true", "appearanceMode": mode])
+            launch(
+                seed: "marketing", defaults: ["hasOnboarded": "true", "appearanceMode": mode],
+                extraEnvironment: ["PESTO_UITEST_MENUBAR_ROOM": "1"]
+            )
             send(.openSettings)
             XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
             for pane in ["General", "Appearance", "Privacy"] {

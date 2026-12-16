@@ -32,4 +32,13 @@ struct AnimatedImagePlaybackTests {
         #expect(AnimatedImagePlayback.frameIndex(at: 0.35, durations: durations) == 2)
         #expect(AnimatedImagePlayback.frameIndex(at: 0.45, durations: durations) == 0)
     }
+
+    @Test("50 fps (20 ms) frames advance monotonically on 16.6 ms ticks")
+    func when50FPSFrames_thenStepsSmoothly() {
+        let durations = Array(repeating: 0.02, count: 10)
+        #expect(AnimatedImagePlayback.frameIndex(at: 0.005, durations: durations) == 0)
+        #expect(AnimatedImagePlayback.frameIndex(at: 0.021, durations: durations) == 1)
+        #expect(AnimatedImagePlayback.frameIndex(at: 0.041, durations: durations) == 2)
+        #expect(AnimatedImagePlayback.frameIndex(at: 0.061, durations: durations) == 3)
+    }
 }

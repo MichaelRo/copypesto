@@ -61,21 +61,18 @@ struct GIFFramesTests {
         #expect(GIFFrames.plan(total: 60, frameBytes: 1000, maxBytes: 10).count == 1)
     }
 
-    @Test("decoded frames are scaled down, few enough for the budget, and keep the GIF's length")
+    @Test("streaming GIF keeps all frames and per-frame delays without double-decimating")
     func whenDecoded_thenFramesAreBounded() async throws {
-        let data = try gif(frames: 30, side: 400, delay: 0.1)
-        let budget = GIFFrames.Budget(maxPixel: 100, maxBytes: 100 * 100 * 4 * 6)
+        let data = try gif(frames: 30, side: 400, delay: 0.05)
+        let budget = GIFFrames.Budget.card
 
         let animation = try #require(await GIFFrames.decode(data, budget: budget))
 
-        #expect(animation.frames.count > 1)
-        #expect(animation.frames.count <= 6)
-        let bytes = animation.frames.reduce(0) { total, frame in
-            total + (frame.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
-        }
-        #expect(bytes <= budget.maxBytes)
-        #expect(animation.frames.allSatisfy { max($0.size.width, $0.size.height) <= 100 })
-        #expect(abs(animation.duration - 3.0) < 0.05)
+        #expect(animation.frameCount == 30)
+        #expect(animation.durations.count == 30)
+        #expect(animation.byteCost <= budget.maxBytes)
+        #expect(max(animation.firstFrame.size.width, animation.firstFrame.size.height) <= CGFloat(budget.maxPixel))
+        #expect(abs(animation.duration - 1.5) < 0.05)
     }
 
     @Test("a still picture has no frames to play")

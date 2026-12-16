@@ -283,4 +283,12 @@ struct AnimatedGIFDownsizingTests {
         let still = try animatedPNG(frames: 1, side: 40, delay: 0.1)
         #expect(ImageDownsampler.animatedGIF(from: still, maxPixel: 60, maxFrames: 60) == nil)
     }
+
+    @Test("a 65-frame GIF capped at 60 frames keeps 60 frames rather than halving to 33")
+    func whenSlightlyOverMaxFrames_thenKeepsFullCapWithoutHalving() throws {
+        let original = try gif(frames: 65, side: 40)
+        let result = try #require(ImageDownsampler.animatedGIF(from: original, maxPixel: 40, maxFrames: 60))
+        #expect(frameCount(result) == 60)
+        #expect(abs(duration(result) - duration(original)) < 0.25)
+    }
 }

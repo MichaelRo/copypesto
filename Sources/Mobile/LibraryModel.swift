@@ -23,6 +23,7 @@ final class LibraryModel {
     }
 
     var previewClipID: UUID?
+    var pendingOpenAfterPreview: UUID?
     /// The text editor open in the detail, kept here so a change of layout (the phone's sheet, the pad's inspector)
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
     var textEdit: TextEditSession?
@@ -124,6 +125,18 @@ final class LibraryModel {
     func openForTyping(_ id: UUID) {
         open(id)
         textFocusRequest = id
+    }
+
+    /// Opens a clip's detail from Quick Look Preview after the preview sheet finishes dismissing.
+    func openFromPreview(_ id: UUID) {
+        pendingOpenAfterPreview = id
+        previewClipID = nil
+    }
+
+    func presentPendingDetailIfNeeded() {
+        guard let pending = pendingOpenAfterPreview else { return }
+        pendingOpenAfterPreview = nil
+        openClipID = pending
     }
 
     func preview(_ id: UUID) {
@@ -319,6 +332,7 @@ final class LibraryModel {
         textFocusRequest = nil
         openClipID = nil
         previewClipID = nil
+        pendingOpenAfterPreview = nil
         textEdit = nil
         snippetEditor = nil
         scrollAnchor = nil
@@ -363,6 +377,7 @@ final class LibraryModel {
         isSearching = false
         openClipID = nil
         previewClipID = nil
+        pendingOpenAfterPreview = nil
         resort()
         if opensDetail {
             open(id)
@@ -413,6 +428,7 @@ final class LibraryModel {
     func endSearch() {
         cancelAsk()
         lastAppliedAskKeywords = nil
+        query = ""
         filter.endSearch()
     }
 

@@ -4,16 +4,53 @@ import ImageIO
 import PestoCore
 import UIKit
 
-/// The frames a card or the detail plays for a GIF, decoded off the main thread from the small GIF the thumbnail
-/// service already made (`ImageDownsampler.animatedGIF`), each at most `maxPixel` on its longer side and all of them
-/// within `maxBytes`: past that, frames are dropped evenly and their time given to the frame kept.
+/// Streams a GIF's frames one at a time via `CGImageSource` + `CADisplayLink` from the small GIF the thumbnail
+/// service already made (`ImageDownsampler.animatedGIF`), preserving every frame's exact delay without
+/// double-decimating
+/// or holding all decoded bitmaps in memory at once.
 enum GIFFrames {
     struct Animation {
-        let frames: [UIImage]
-        let duration: TimeInterval
+        let data: Data
+        let maxPixel: Int
+        let durations: [TimeInterval]
+        let firstFrame: UIImage
+
+        init(data: Data, maxPixel: Int, durations: [TimeInterval], firstFrame: UIImage) {
+            self.data = data
+            self.maxPixel = maxPixel
+            self.durations = durations
+            self.firstFrame = firstFrame
+        }
+
+        init(frames: [UIImage], duration: TimeInterval) {
+            data = Data()
+            maxPixel = Budget.card.maxPixel
+            let perFrame = frames.isEmpty ? 0.1 : max(0.02, duration / Double(frames.count))
+            durations = Array(repeating: perFrame, count: frames.count)
+            firstFrame = frames.first ?? UIImage()
+        }
+
+        var duration: TimeInterval {
+            durations.reduce(0, +)
+        }
+
+        var frameCount: Int {
+            durations.count
+        }
 
         var byteCost: Int {
-            frames.reduce(0) { $0 + ($1.cgImage.map { $0.bytesPerRow * $0.height } ?? 0) }
+            data.count + (firstFrame.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
+        }
+
+        func decodeFrame(at index: Int, from source: CGImageSource) -> UIImage? {
+            let options = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixel
+            ] as CFDictionary
+            guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, index, options) else { return nil }
+            return UIImage(cgImage: cgImage)
         }
     }
 
@@ -48,18 +85,10 @@ enum GIFFrames {
             kCGImageSourceThumbnailMaxPixelSize: budget.maxPixel
         ] as CFDictionary
         guard let first = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
-        let plan = plan(total: total, frameBytes: first.bytesPerRow * first.height, maxBytes: budget.maxBytes)
-        guard plan.count > 1 else { return nil }
-        var frames: [UIImage] = []
-        var duration: TimeInterval = 0
-        for index in stride(from: 0, to: total, by: plan.step) {
-            let frame = index == 0 ? first : CGImageSourceCreateThumbnailAtIndex(source, index, options)
-            guard let frame else { continue }
-            let image = UIImage(cgImage: frame)
-            frames.append(image.preparingForDisplay() ?? image)
-            duration += (index..<min(index + plan.step, total)).reduce(0) { $0 + delay(source, at: $1) }
-        }
-        return frames.count > 1 ? Animation(frames: frames, duration: duration) : nil
+        let rawFirst = UIImage(cgImage: first)
+        let firstFrame = rawFirst.preparingForDisplay() ?? rawFirst
+        let durations = (0..<total).map { delay(source, at: $0) }
+        return Animation(data: data, maxPixel: budget.maxPixel, durations: durations, firstFrame: firstFrame)
     }
 
     private static func delay(_ source: CGImageSource, at index: Int) -> TimeInterval {

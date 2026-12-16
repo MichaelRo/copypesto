@@ -50,11 +50,15 @@ struct LibraryPresentations: ViewModifier {
                 .sheet(item: $library.editingCollection) { board in
                     CollectionEditorView(board: board).presentationDetents([.medium, .large])
                 }
-                .sheet(item: previewBinding) { target in
-                    if let store = appState.historyStore {
-                        ClipPreviewView(store: store, itemID: target.id)
+                .sheet(
+                    item: previewBinding,
+                    onDismiss: { library.presentPendingDetailIfNeeded() },
+                    content: { target in
+                        if let store = appState.historyStore {
+                            ClipPreviewView(store: store, itemID: target.id)
+                        }
                     }
-                }
+                )
                 .confirmationDialog("Delete this clip?", isPresented: deleteBinding, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { deletePending() }
                 }

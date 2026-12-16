@@ -4771,17 +4771,6 @@
         }
       }
     },
-    "Two choices, both optional. Settings has them later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two choices, both optional. Settings has them later."
-          }
-        }
-      }
-    },
     "URL": {
       "extractionState": "manual",
       "localizations": {
@@ -7529,6 +7518,178 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved."
+          }
+        }
+      }
+    },
+    "You opened the shelf from the menu bar %lld times in the past two weeks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You opened the shelf from the menu bar %lld time in the past two weeks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You opened the shelf from the menu bar %lld times in the past two weeks."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You copied %lld links in the past two weeks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You copied %lld link in the past two weeks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You copied %lld links in the past two weeks."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Pesto skipped %lld copies from your other devices in the past two weeks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pesto skipped %lld copy from your other devices in the past two weeks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Pesto skipped %lld copies from your other devices in the past two weeks."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips you pinned or saved as snippets are only on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld clip you pinned or saved as a snippet is only on this Mac."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld clips you pinned or saved as snippets are only on this Mac."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You added %lld copies with Paste in the past two weeks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You added %lld copy with Paste in the past two weeks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You added %lld copies with Paste in the past two weeks."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You copied from Pesto and switched apps %lld times in the past two weeks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You copied from Pesto and switched apps %lld time in the past two weeks."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You copied from Pesto and switched apps %lld times in the past two weeks."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld choices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld choice"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld choices"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Two choices, both optional. You can review all of them later in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two choices, both optional. You can review all of them later in Settings."
           }
         }
       }

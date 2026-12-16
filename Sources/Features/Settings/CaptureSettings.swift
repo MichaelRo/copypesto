@@ -154,29 +154,10 @@ struct CaptureSettings: View {
 
     private var lockSection: some View {
         Section {
-            Toggle(lockMethod.settingsToggleTitle, isOn: Binding(
-                get: { biometricLockEnabled },
-                set: { wantsOn in
-                    guard !wantsOn, biometricLockEnabled else {
-                        let authenticator = UserAuthenticator.current
-                        guard !wantsOn || HistoryLockPolicy.canSwitchOn(using: authenticator) else { return }
-                        biometricLockEnabled = wantsOn
-                        if wantsOn { HistoryLockPolicy.lockWasSwitchedOn() }
-                        return
-                    }
-                    Task {
-                        // Switching the lock off is the one change that must not need only a click.
-                        if await HistoryLockPolicy.permitsTurningLockOff(
-                            using: UserAuthenticator.current, reason: "Turn off the history lock"
-                        ) {
-                            biometricLockEnabled = false
-                        }
-                    }
-                }
-            ))
-            .disabled(appState.authenticationAvailability == .unavailable && !biometricLockEnabled)
-            .accessibilityIdentifier(AccessibilityID.settingsChoice("historyLock", "toggle"))
-            .settingsRow("History lock (Touch ID)")
+            Toggle(lockMethod.settingsToggleTitle, isOn: HistoryLockSwitch.binding($biometricLockEnabled))
+                .disabled(appState.authenticationAvailability == .unavailable && !biometricLockEnabled)
+                .accessibilityIdentifier(AccessibilityID.settingsChoice("historyLock", "toggle"))
+                .settingsRow("History lock (Touch ID)")
             if let explanation = appState.authenticationAvailability.explanation {
                 Text(explanation).pestoCaption()
                     .accessibilityIdentifier(AccessibilityID.authenticationUnavailable)

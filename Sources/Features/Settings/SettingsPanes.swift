@@ -7,6 +7,7 @@ struct GeneralPane: View {
 
     var body: some View {
         Form {
+            SetupReviewEntry()
             GeneralSettings(part: .startup)
             GeneralSettings(part: .shelf)
             GeneralSettings(part: .copyPaste)

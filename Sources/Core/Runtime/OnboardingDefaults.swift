@@ -2,6 +2,8 @@
 import Foundation
 
 public enum OnboardingDefaults {
+    public static let newInstallRetentionDays = 90
+
     public static func applyOnce(
         defaults: UserDefaults = AppDefaults.store,
         isLive: Bool = LaunchMode.current.usesSystemIntegrations
@@ -15,6 +17,10 @@ public enum OnboardingDefaults {
         }
         if !defaults.hasValue(for: Setting.keepsRemoteCopies) {
             defaults.set(true, for: Setting.keepsRemoteCopies)
+        }
+        // Only ever lengthened, and only for a new install: a shorter default would delete clips (ADR 0125).
+        if !defaults.hasValue(for: Setting.retentionDays) {
+            defaults.set(newInstallRetentionDays, for: Setting.retentionDays)
         }
     }
 }

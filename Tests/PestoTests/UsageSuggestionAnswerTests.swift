@@ -10,7 +10,8 @@ extension HostedGlobals {
     struct UsageSuggestionAnswerTests {
         private let keys = [
             Setting.shelfSuggestionLedger.name, Setting.shelfSuggestionDeclines.name,
-            Setting.keepsRemoteCopies.name, Setting.linkPreviews.name, Setting.usageSuggestionLastShownAt.name
+            Setting.keepsRemoteCopies.name, Setting.linkPreviews.name, Setting.usageSuggestionLastShownAt.name,
+            Setting.usageEvidence.name
         ]
 
         private func resetSettings() {
@@ -34,7 +35,7 @@ extension HostedGlobals {
             show(.keepRemoteCopies(skipped: 5), on: state)
             state.acceptShelfSuggestion()
             #expect(AppDefaults.store.value(for: Setting.keepsRemoteCopies))
-            #expect(state.shelfSuggestion == nil)
+            #expect(state.shelfSuggestion == .confirming(.keepRemoteCopies), "the capsule says what changed")
             #expect(ledger.hasAnswer(.keepRemoteCopies, ShelfSuggestion.keepRemoteCopies(skipped: 1).ledgerID))
         }
 
@@ -70,6 +71,55 @@ extension HostedGlobals {
             #expect(state.pendingSettingsSection == SettingsSection.data.rawValue)
             #expect(state.pendingSettingsRow == "Backup")
             #expect(!AutoBackupSettings().isEnabled)
+        }
+
+        @Test("the previous-clip suggestion opens its shortcut row and sets nothing")
+        func whenPreviousClipAccepted_thenOpensShortcutRow() {
+            defer { resetSettings() }
+            let state = AppState()
+            var opened = false
+            state.openSettingsFromOverlay = { opened = true }
+            show(.previousClipShortcut(pastes: 6), on: state)
+            state.acceptShelfSuggestion()
+            #expect(opened)
+            #expect(state.pendingSettingsSection == SettingsSection.shortcuts.rawValue)
+            #expect(state.pendingSettingsRow == "Quick paste shortcut")
+            #expect(GlobalShortcut.pastePrevious.binding(in: AppDefaults.store) == nil)
+        }
+
+        @Test("Got It on a tip closes it and is final")
+        func whenTipAcknowledged_thenFinal() {
+            defer { resetSettings() }
+            let state = AppState()
+            show(.pasteOneByOne(runs: 3), on: state)
+            state.acceptShelfSuggestion()
+            #expect(state.shelfSuggestion == nil)
+            #expect(ledger.hasAnswer(.pasteOneByOne, ShelfSuggestion.pasteOneByOne(runs: 1).ledgerID))
+        }
+
+        @Test("three shelf pastes in a row count one run of the habit Paste One by One serves")
+        func whenThreeQuickShelfPastes_thenOneRunCounted() {
+            defer { resetSettings() }
+            let state = AppState()
+            let item = ClipboardItem(
+                type: .text, previewText: "", contentHash: "h", byteSize: 1, deviceID: "test", sequenceNumber: 1
+            )
+            for _ in 0..<4 {
+                state.noteShelfPasteHabits(item, plainText: false)
+            }
+            #expect(UsageEvidenceStore().evidence.count(of: .shelfPasteRun, now: .now) == 1)
+        }
+
+        @Test("Undo after Keep Them puts the setting back to never chosen and keeps the answer final")
+        func whenUndone_thenNeverChosenAndStillFinal() {
+            defer { resetSettings() }
+            let state = AppState()
+            show(.keepRemoteCopies(skipped: 5), on: state)
+            state.acceptShelfSuggestion()
+            state.undoUsageSuggestion(.keepRemoteCopies)
+            #expect(!AppDefaults.store.hasValue(for: Setting.keepsRemoteCopies))
+            #expect(state.shelfSuggestion == nil)
+            #expect(ledger.hasAnswer(.keepRemoteCopies, ShelfSuggestion.keepRemoteCopies(skipped: 1).ledgerID))
         }
     }
 }

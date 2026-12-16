@@ -71,6 +71,15 @@ public enum ShelfSuggestionCopy {
         )
     }
 
+    /// What the capsule says after Keep Them or Turn On, beside its Undo button.
+    public static func usageConfirmation(_ kind: ShelfSuggestionKind) -> String {
+        switch kind {
+        case .keepRemoteCopies: String(localized: "Pesto keeps copies from your other devices now.")
+        case .loadLinkPreviews: String(localized: "Link previews are on.")
+        default: ""
+        }
+    }
+
     /// The capsule's line for a usage suggestion (ADR 0125): Pesto is the subject when Pesto acted, "you" when the
     /// person did, and it never says what was copied, only how many.
     public static func usageTitle(_ suggestion: ShelfSuggestion) -> String? {
@@ -85,6 +94,12 @@ public enum ShelfSuggestionCopy {
             )
         case let .backUpPinned(clips):
             String(localized: "\(clips) pinned clips are only on this Mac. Back them up?")
+        case let .previousClipShortcut(pastes):
+            String(localized: "You pasted the clip before the last \(pastes) times. A shortcut pastes it from any app.")
+        case let .plainTextShortcut(pastes, keys):
+            String(localized: "You pasted your last copy as plain text \(pastes) times. \(keys) does it from any app.")
+        case let .pasteOneByOne(runs):
+            String(localized: "You pasted clips in a row \(runs) times. Select them and press ⇧⌘P to paste one by one.")
         default:
             nil
         }

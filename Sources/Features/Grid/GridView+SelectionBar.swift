@@ -164,6 +164,7 @@ extension GridView {
 
             // Activate the stack — AppDelegate's overlay-hidden handler will paste item 1.
             appState.activeStack = stack
+            UsageEvidenceStore().record(.pasteOneByOneUsed)
             appState.close(.startStack)
         }
     }
@@ -188,6 +189,7 @@ extension GridView {
         }
         selection.clear()
         appState.activeStack = PasteStack(items: chosen)
+        UsageEvidenceStore().record(.pasteOneByOneUsed)
         appState.close(.startStack)
     }
 

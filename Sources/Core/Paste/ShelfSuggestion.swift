@@ -10,11 +10,13 @@ public enum ShelfSuggestionKind: String, CaseIterable, Sendable {
     case shortcutOffer, shortcutReminder, shortcutRelease, snippet
     case syncPostQuantumUpgrade
     case keepRemoteCopies, loadLinkPreviews, shelfShortcut, backUpPinned
+    case previousClipShortcut, plainTextShortcut, pasteOneByOne
 
     /// The usage suggestions of ADR 0125: from the person's own counts, about a setting, once ever.
     public var isUsage: Bool {
         switch self {
-        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned: true
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
+             .plainTextShortcut, .pasteOneByOne: true
         default: false
         }
     }
@@ -22,7 +24,8 @@ public enum ShelfSuggestionKind: String, CaseIterable, Sendable {
     public var scope: ShelfSuggestionScope {
         switch self {
         case .shortcutOffer, .shortcutReminder, .shortcutRelease, .snippet: .clip
-        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned: .system
+        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
+             .previousClipShortcut, .plainTextShortcut, .pasteOneByOne: .system
         }
     }
 
@@ -33,7 +36,8 @@ public enum ShelfSuggestionKind: String, CaseIterable, Sendable {
     public var requiresHotkeysAndAccessibility: Bool {
         switch self {
         case .shortcutOffer, .shortcutReminder, .shortcutRelease: true
-        case .snippet, .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+        case .snippet, .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
+             .previousClipShortcut, .plainTextShortcut, .pasteOneByOne:
             false
         }
     }
@@ -44,7 +48,8 @@ public enum ShelfSuggestionKind: String, CaseIterable, Sendable {
         switch self {
         case .syncPostQuantumUpgrade: true
         case .shortcutOffer, .shortcutReminder, .shortcutRelease, .snippet: false
-        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned: false
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
+             .plainTextShortcut, .pasteOneByOne: false
         }
     }
 }
@@ -59,6 +64,9 @@ public enum ShelfSuggestion: Equatable, Sendable {
     case loadLinkPreviews(links: Int)
     case shelfShortcut(menuBarOpens: Int)
     case backUpPinned(clips: Int)
+    case previousClipShortcut(pastes: Int)
+    case plainTextShortcut(pastes: Int, keys: String)
+    case pasteOneByOne(runs: Int)
 
     public var clipID: UUID? {
         switch self {
@@ -66,7 +74,8 @@ public enum ShelfSuggestion: Equatable, Sendable {
         case let .shortcutReminder(clip, _): clip
         case let .shortcutRelease(clip, _, _): clip
         case let .snippet(clip, _): clip
-        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned: nil
+        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
+             .previousClipShortcut, .plainTextShortcut, .pasteOneByOne: nil
         }
     }
 
@@ -83,7 +92,8 @@ public enum ShelfSuggestion: Equatable, Sendable {
                 0x50, 0x51, 0x53, 0x59, 0x4E, 0x43, 0x40, 0x01,
                 0x80, 0x00, 0x00, 0x00, b12, b13, b14, b15
             ))
-        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
+             .plainTextShortcut, .pasteOneByOne:
             return Self.usageLedgerID(kind)
         case .shortcutOffer, .shortcutReminder, .shortcutRelease, .snippet:
             return UUID()
@@ -97,6 +107,9 @@ public enum ShelfSuggestion: Equatable, Sendable {
         case .loadLinkPreviews: 2
         case .shelfShortcut: 3
         case .backUpPinned: 4
+        case .previousClipShortcut: 5
+        case .plainTextShortcut: 6
+        case .pasteOneByOne: 7
         default: 0
         }
         return UUID(uuid: (0x55, 0x53, 0x41, 0x47, 0x45, 0x00, 0x40, 0x01, 0x80, 0, 0, 0, 0, 0, 0, index))
@@ -113,6 +126,9 @@ public enum ShelfSuggestion: Equatable, Sendable {
         case .loadLinkPreviews: .loadLinkPreviews
         case .shelfShortcut: .shelfShortcut
         case .backUpPinned: .backUpPinned
+        case .previousClipShortcut: .previousClipShortcut
+        case .plainTextShortcut: .plainTextShortcut
+        case .pasteOneByOne: .pasteOneByOne
         }
     }
 }

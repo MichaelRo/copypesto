@@ -17,7 +17,7 @@ extension AppState {
         }
 
         if let facts { shelfSuggestionFacts = facts }
-        if let counts = try? await storageService?.setupReviewCounts() { usageCounts = counts }
+        if let counts = try? await storageService?.setupReviewCounts() { usageHabits.counts = counts }
         await pruneShelfSuggestionLedger()
     }
 
@@ -207,7 +207,11 @@ extension AppState {
         facts.remoteCopiesNeverChosen = UsageSuggestionFacts.isNeverChosen(Setting.keepsRemoteCopies, in: defaults)
         facts.linkPreviewsNeverChosen = UsageSuggestionFacts.isNeverChosen(Setting.linkPreviews, in: defaults)
         facts.backupIsSetUp = AutoBackupSettings().isEnabled
-        if let usageCounts {
+        facts.previousClipShortcutSet = GlobalShortcut.pastePrevious.binding(in: defaults) != nil
+        facts.plainTextShortcutKeys = GlobalShortcut.pastePlainText.binding(in: defaults).map {
+            HotkeyDescription.string(keyCode: UInt32($0.keyCode), modifiers: $0.modifiers)
+        }
+        if let usageCounts = usageHabits.counts {
             facts.pinned = usageCounts.pinned
             facts.linksCopied = usageCounts.linksCopied
         }
@@ -247,7 +251,8 @@ extension AppState {
             "Suggestion. These clips look alike. Make one snippet with a fill-in for what changes?"
         case .syncPostQuantumUpgrade:
             "Sync update. Sync now supports post-quantum encryption. Reset Sync in Settings to rotate your sync key."
-        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+        case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
+             .plainTextShortcut, .pasteOneByOne:
             "Suggestion. " + (ShelfSuggestionCopy.usageTitle(suggestion) ?? "")
         }
         Announcer.announce(announcement)
@@ -272,7 +277,8 @@ extension AppState {
         case .shortcutReminder:
             acknowledgeShelfSuggestion()
             return
-        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+        case .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
+             .previousClipShortcut, .plainTextShortcut, .pasteOneByOne:
             acceptSystemSuggestion(suggestion)
             return
         default:
@@ -311,7 +317,8 @@ extension AppState {
                 Announcer.announce("Control \(slot) is free.")
                 self.offerUndo(since: beforeUndoCount)
             case .shortcutReminder, .snippet, .syncPostQuantumUpgrade,
-                 .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned:
+                 .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
+                 .plainTextShortcut, .pasteOneByOne:
                 break
             }
         }

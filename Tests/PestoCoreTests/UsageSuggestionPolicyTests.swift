@@ -97,7 +97,7 @@ struct UsageSuggestionPolicyTests {
         #expect(next(facts, lastShown: now.addingTimeInterval(-7 * 86_400)) != nil)
     }
 
-    @Test("when several qualify, the one with most to show comes first: copies, links, shortcut, backup")
+    @Test("when several qualify, they come in a fixed order: copies, links, backup, then the shortcut tips")
     func whenSeveralQualify_thenFixedOrder() {
         var facts = UsageSuggestionFacts()
         facts.remoteCopiesNeverChosen = true
@@ -121,8 +121,109 @@ struct UsageSuggestionPolicyTests {
         ]
         #expect(ids[0] == ids[1])
         #expect(Set(ids).count == 4)
+        let all = ShelfSuggestionKind.allCases.filter(\.isUsage).map(ShelfSuggestion.usageLedgerID)
+        #expect(Set(all).count == all.count, "every usage kind keeps its own pinned id")
         #expect(ShelfSuggestionKind.allCases.filter(\.isUsage)
             .allSatisfy { $0.scope == .system && !$0.countsTowardAutoDisable })
+    }
+}
+
+@Suite("Shortcut tips: only for what the person does by hand, never once they use the faster way")
+struct UsageShortcutTipTests {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private struct Habit {
+        let kind: UsageEvidence.Kind
+        let count: Int
+        let days: Int
+
+        init(_ kind: UsageEvidence.Kind, _ count: Int, _ days: Int) {
+            self.kind = kind
+            self.count = count
+            self.days = days
+        }
+    }
+
+    private func evidence(_ habits: [Habit]) -> UsageEvidence {
+        var evidence = UsageEvidence()
+        for habit in habits {
+            for index in 0..<habit.count {
+                let day = calendar.date(byAdding: .day, value: -(index % habit.days), to: now) ?? now
+                evidence.record(habit.kind, at: day, calendar: calendar)
+            }
+        }
+        return evidence
+    }
+
+    private func next(_ facts: UsageSuggestionFacts, _ evidence: UsageEvidence) -> ShelfSuggestion? {
+        UsageSuggestionPolicy.next(
+            facts: facts, evidence: evidence, ledger: SuggestionLedger(serialized: ""),
+            lastUsageShownAt: nil, now: now, calendar: calendar
+        )
+    }
+
+    @Test("pasting the clip before the last from the shelf on 3 days offers its shortcut, only while it has none")
+    func whenPreviousClipFromShelf_thenShortcutOffered() {
+        var facts = UsageSuggestionFacts()
+        facts.previousClipShortcutSet = false
+        let pastes = evidence([Habit(.previousClipShelfPaste, 5, 3)])
+        #expect(next(facts, pastes) == .previousClipShortcut(pastes: 5))
+        #expect(next(facts, evidence([Habit(.previousClipShelfPaste, 5, 2)])) == nil, "two days are not a habit")
+        facts.previousClipShortcutSet = true
+        #expect(next(facts, pastes) == nil)
+    }
+
+    @Test("plain-text pastes of the newest clip from the shelf offer the plain-text shortcut with its own keys")
+    func whenPlainTextFromShelf_thenShortcutOffered() {
+        var facts = UsageSuggestionFacts()
+        facts.plainTextShortcutKeys = "⌃⌥⌘V"
+        let pastes = evidence([Habit(.plainTextShelfPaste, 6, 3)])
+        #expect(next(facts, pastes) == .plainTextShortcut(pastes: 6, keys: "⌃⌥⌘V"))
+        #expect(next(facts, evidence([Habit(.plainTextShelfPaste, 6, 3), Habit(.plainTextShortcutPaste, 1, 1)])) == nil)
+        facts.plainTextShortcutKeys = nil
+        #expect(next(facts, pastes) == nil, "a shortcut the person turned off is never suggested")
+    }
+
+    @Test("runs of shelf pastes on 2 days suggest Paste One by One, never to someone who already uses it")
+    func whenRunsOfShelfPastes_thenOneByOneSuggested() {
+        #expect(next(UsageSuggestionFacts(), evidence([Habit(.shelfPasteRun, 3, 2)])) == .pasteOneByOne(runs: 3))
+        #expect(next(UsageSuggestionFacts(), evidence([Habit(.shelfPasteRun, 3, 1)])) == nil)
+        #expect(
+            next(UsageSuggestionFacts(), evidence([Habit(.shelfPasteRun, 3, 2), Habit(.pasteOneByOneUsed, 1, 1)])) ==
+                nil
+        )
+    }
+}
+
+@Suite("A run of shelf pastes")
+struct ShelfPasteRunTests {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test("three pastes, each within 90 seconds of the last, make one run, counted once")
+    func whenThreeQuickPastes_thenOneRun() {
+        var run = ShelfPasteRun()
+        let answers = [0, 30, 100, 150, 200].map { run.notePaste(at: start.addingTimeInterval(TimeInterval($0))) }
+        #expect(answers == [false, false, true, false, false])
+    }
+
+    @Test("a pause longer than 90 seconds starts over")
+    func whenPause_thenStartsOver() {
+        var run = ShelfPasteRun()
+        let answers = [0, 60, 151, 200, 260].map { run.notePaste(at: start.addingTimeInterval(TimeInterval($0))) }
+        #expect(answers == [false, false, false, false, true])
+    }
+
+    @Test("a clock that moves back starts over instead of counting")
+    func whenClockMovesBack_thenStartsOver() {
+        var run = ShelfPasteRun()
+        let answers = [100, 50, 60].map { run.notePaste(at: start.addingTimeInterval(TimeInterval($0))) }
+        #expect(answers == [false, false, false])
     }
 }
 

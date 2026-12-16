@@ -455,6 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(Self.baseActivationPolicy)
         }
         refreshWidgetPresence()
+        if let kind = source.evidenceKind { UsageEvidenceStore().record(kind) }
         // Capture the frontmost app NOW, before the overlay steals focus.
         appState.pasteCoordinator.focusRestoration.capture()
         let frontmost = NSWorkspace.shared.frontmostApplication

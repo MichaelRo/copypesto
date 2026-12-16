@@ -11,7 +11,13 @@ extension AppDelegate {
         let watcher = PasteboardWatcher(exclusionRules: currentExclusionRules(), ownWrites: appState.ownWrites)
         appState.pasteboardWatcher = watcher
         let stats = PrivacyStatsStore()
-        Task { await watcher.onBlocked { stats.record($0) } }
+        let evidence = UsageEvidenceStore()
+        Task {
+            await watcher.onBlocked { reason in
+                stats.record(reason)
+                if reason == .remoteCopy { evidence.record(.remoteCopySkipped) }
+            }
+        }
         appState.startLockWatchdog()
         if let service = storageService {
             appState.privacySnapshot = { try? await service.privacySnapshot() }

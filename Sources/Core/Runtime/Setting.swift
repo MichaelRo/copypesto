@@ -209,6 +209,8 @@ public enum Setting {
     public static let shelfSuggestionsLastShownAt = SettingKey("shelfSuggestionsLastShownAt", default: 0)
     public static let shelfSuggestionDeclines = SettingKey("shelfSuggestionDeclines", default: 0)
     public static let shelfSuggestionLedger = SettingKey("shelfSuggestionLedger", default: "")
+    /// `UsageEvidence` as JSON: counts per day for the past two weeks and review rows already seen.
+    public static let usageEvidence = SettingKey("usageEvidence", default: "")
     public static let clickHintShownCount = SettingKey("clickHintShownCount", default: 0)
     public static let doubleClickPasted = SettingKey("doubleClickPasted", default: false)
 
@@ -275,7 +277,7 @@ public enum Setting {
         shelfSuggestionsArmedAt.name,
         shelfSuggestionsLastShownAt.name,
         shelfSuggestionDeclines.name,
-        shelfSuggestionLedger.name, clickHintShownCount.name, doubleClickPasted.name,
+        shelfSuggestionLedger.name, usageEvidence.name, clickHintShownCount.name, doubleClickPasted.name,
         uitestAuthenticationGranted.name, uitestAuthenticationUnavailable.name, uitestForcesSceneCapture.name,
         uitestShowsWelcome.name, uitestShowsAutoFillTip.name
     ]

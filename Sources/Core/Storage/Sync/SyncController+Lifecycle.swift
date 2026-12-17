@@ -6,9 +6,12 @@ extension SyncController {
     /// Turns sync off and leaves the group: this Mac's own files go from the folder and its marks are forgotten. The
     /// other Macs keep everything, and clips already on this Mac stay.
     public func leave() {
+        cancelInFlightTurnOn()
         cancelPairingCode()
         if let me = identity ?? (try? loadIdentity()) {
             if let message = removeThisMacFromFolder(me.deviceID) {
+                lastFailureRetryAction = .none
+                lastFailureCanReset = false
                 flow = .failed(message)
                 return
             }
@@ -60,6 +63,7 @@ extension SyncController {
     /// Stops reading and writing while the app is away (an iPhone app in the background) without turning sync off:
     /// the journal keeps stamping, and `resumeIfEnabled` starts again from where it was.
     public func suspend() {
+        cancelInFlightTurnOn()
         cancelPairingCode()
         service?.stop()
         service = nil
@@ -70,6 +74,7 @@ extension SyncController {
 
     /// Stops reading and writing now and leaves the folder alone.
     public func pause() {
+        cancelInFlightTurnOn()
         cancelPairingCode()
         service?.stop()
         service = nil
@@ -103,30 +108,47 @@ extension SyncController {
     }
 
     public func reset() async {
+        guard !isResetting else { return }
+        cancelInFlightTurnOn()
         cancelPairingCode()
+        let generation = turnOnGeneration
+        isResetting = true
+        defer {
+            if generation == turnOnGeneration { isResetting = false }
+        }
         do {
             let me = try loadIdentity()
-            let layout = SyncFolderLayout(root: env.folder)
-            let next: (group: SyncGroup, recoveryKey: String)
-            switch try openGroup() {
-            case let .ready(group):
-                next = try SyncGroupManager.reset(
-                    layout: layout, from: group, identity: me, keyStore: env.keyStore, now: env.now()
-                )
-            case let .needsKey(vault):
-                next = try SyncGroupManager.forceResetWithoutKey(
-                    layout: layout, from: vault, identity: me, keyStore: env.keyStore, now: env.now()
-                )
-            case .empty:
-                return
-            }
+            let folder = env.folder
+            let keyStore = env.keyStore
+            let now = env.now()
+            let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
+            let next: (group: SyncGroup, recoveryKey: String)? = try await Task.detached(priority: .userInitiated) {
+                let layout = SyncFolderLayout(root: folder)
+                switch try SyncGroupManager.open(layout: layout, keyStore: keyStore, preferring: joined) {
+                case let .ready(group):
+                    return try SyncGroupManager.reset(
+                        layout: layout, from: group, identity: me, keyStore: keyStore, now: now
+                    )
+                case let .needsKey(vault):
+                    return try SyncGroupManager.forceResetWithoutKey(
+                        layout: layout, from: vault, identity: me, keyStore: keyStore, now: now
+                    )
+                case .empty:
+                    return nil
+                }
+            }.value
+            guard generation == turnOnGeneration else { return }
+            guard let next else { return }
             flow = .recoveryKey(next.recoveryKey)
-            try? FileManager.default.removeItem(at: layout.joinRequest(me.deviceID))
+            try? FileManager.default.removeItem(at: SyncFolderLayout(root: folder).joinRequest(me.deviceID))
             if !isEnabled || service == nil {
                 enable()
             }
             await syncNow()
         } catch {
+            guard generation == turnOnGeneration else { return }
+            lastFailureRetryAction = .reset
+            lastFailureCanReset = false
             flow = .failed(Self.describe(error, device: env.deviceKind))
         }
     }

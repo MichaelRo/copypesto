@@ -89,8 +89,10 @@ public enum SyncGroupManager {
         now: Date = .now
     ) throws
     -> (group: SyncGroup, recoveryKey: String) {
-        try startEpoch(
-            layout: layout, start: EpochStart(epoch: group.epoch + 1, vaultID: group.vault.vaultID, allowAdvance: true),
+        let (nextEpoch, overflow) = group.epoch.addingReportingOverflow(1)
+        guard !overflow else { throw SyncKeyStoreError.conflict }
+        return try startEpoch(
+            layout: layout, start: EpochStart(epoch: nextEpoch, vaultID: group.vault.vaultID, allowAdvance: true),
             identity: identity, keyStore: keyStore, now: now
         )
     }
@@ -101,8 +103,10 @@ public enum SyncGroupManager {
         now: Date = .now
     ) throws
     -> (group: SyncGroup, recoveryKey: String) {
-        try startEpoch(
-            layout: layout, start: EpochStart(epoch: vault.epoch + 1, vaultID: vault.vaultID, allowAdvance: true),
+        let (nextEpoch, overflow) = vault.epoch.addingReportingOverflow(1)
+        guard !overflow else { throw SyncKeyStoreError.conflict }
+        return try startEpoch(
+            layout: layout, start: EpochStart(epoch: nextEpoch, vaultID: vault.vaultID, allowAdvance: true),
             identity: identity, keyStore: keyStore, now: now
         )
     }
@@ -117,10 +121,6 @@ public enum SyncGroupManager {
         let vaultID = start.vaultID
         let allowEpochAdvance = start.allowAdvance
         let device = identity.keys
-        if baseEpoch > 1 {
-            // Remove this device's own old-epoch grants so stale X25519 grants do not linger after Reset Sync.
-            try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
-        }
         try FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
         let attempts: UInt32 = allowEpochAdvance ? maxEpochAdvance : 1
         var claimed: (vault: SyncVault, key: SyncKey)?
@@ -140,6 +140,10 @@ public enum SyncGroupManager {
             }
         }
         guard let claimed else { throw SyncKeyStoreError.conflict }
+        if baseEpoch > 1 {
+            // Remove this device's own old-epoch grants only after the new epoch key is safely claimed.
+            try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
+        }
         let record = try writeDeviceRecord(
             layout: layout, vault: claimed.vault, key: claimed.key, identity: identity, now: now
         )

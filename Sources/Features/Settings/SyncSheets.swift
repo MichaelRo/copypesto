@@ -116,12 +116,17 @@ struct SyncJoinSheet: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .accessibilityElement(children: .combine)
     }
 }
 
 struct SyncFailedSheet: View {
     let controller: SyncController
     let message: String
+
+    private var isRetrying: Bool {
+        controller.isTurningOn || controller.isResetting
+    }
 
     var body: some View {
         SyncSheetFrame(title: "Sync Needs Attention") {
@@ -142,9 +147,23 @@ struct SyncFailedSheet: View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
         } actions: {
             Button("Close", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)
-            Button("Try Again") { Task { await controller.turnOn() } }
+            if controller.lastFailureRetryAction != .none {
+                Button {
+                    Task { await controller.retryLastFailure() }
+                } label: {
+                    if isRetrying {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Trying Again\u{2026}")
+                        }
+                    } else {
+                        Text("Try Again")
+                    }
+                }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.pestoProminent)
+                .disabled(isRetrying)
+            }
         }
     }
 }

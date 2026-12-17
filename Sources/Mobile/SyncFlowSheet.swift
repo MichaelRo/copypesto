@@ -200,22 +200,29 @@ struct SyncFlowSheet: View {
                 }
                 .padding(.vertical, 4)
             }
-            Section {
-                Button {
-                    Task { await sync.turnOn() }
-                } label: {
-                    if sync.isTurningOn {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("Trying Again\u{2026}")
+            if sync.lastFailureRetryAction != .none || sync.lastFailureCanReset {
+                Section {
+                    if sync.lastFailureRetryAction != .none {
+                        let busy = sync.isTurningOn || sync.isResetting
+                        Button {
+                            Task { await sync.retryLastFailure() }
+                        } label: {
+                            if busy {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                    Text("Trying Again\u{2026}")
+                                }
+                            } else {
+                                Label("Try Again", systemImage: "arrow.clockwise")
+                            }
                         }
-                    } else {
-                        Label("Try Again", systemImage: "arrow.clockwise")
+                        .disabled(busy)
                     }
-                }
-                .disabled(sync.isTurningOn)
-                Button("Reset Sync\u{2026}", role: .destructive) {
-                    Task { if await sync.permitsProtectedAction() { confirmsReset = true } }
+                    if sync.lastFailureCanReset {
+                        Button("Reset Sync\u{2026}", role: .destructive) {
+                            Task { if await sync.permitsProtectedAction() { confirmsReset = true } }
+                        }
+                    }
                 }
             }
         case .showingCode, .codeExpired, .codeScannedTwice, .waitingForPeer, .waitingForApproval, .allowScanned:
@@ -269,6 +276,7 @@ struct SyncFlowSheet: View {
             ToolbarItem(placement: .confirmationAction) {
                 if sync.isTurningOn {
                     ProgressView()
+                        .accessibilityLabel("Checking sync folder")
                 } else {
                     Button("Turn On") { Task { await sync.turnOn() } }
                 }

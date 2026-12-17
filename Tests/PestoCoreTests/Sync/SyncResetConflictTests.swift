@@ -120,4 +120,49 @@ struct SyncResetConflictTests {
         #expect(b.controller.isSurveyingGroup == false)
         #expect(b.controller.flow == .joinOffer(thisMac: 1, group: 2))
     }
+
+    @Test("Reset Sync throws conflict instead of trapping when a vault sits at UInt32.max epoch")
+    func whenVaultEpochIsUInt32Max_thenResetThrowsConflictWithoutTrapping() throws {
+        let keyStore = ICloudSyncKeyStore(client: FakeKeychain())
+        let layout = SyncFolderLayout(root: folder)
+        let identity = SyncIdentity(deviceID: "mac-a", name: "A", keys: .generate())
+        let key = SyncKey.generate()
+        let maxVault = SyncVault.create(epoch: UInt32.max, syncKey: key, creator: identity.keys)
+        let maxGroup = SyncGroup(vault: maxVault, key: key, devices: [])
+
+        #expect(throws: SyncKeyStoreError.conflict) {
+            try SyncGroupManager.reset(layout: layout, from: maxGroup, identity: identity, keyStore: keyStore)
+        }
+        #expect(throws: SyncKeyStoreError.conflict) {
+            try SyncGroupManager.forceResetWithoutKey(
+                layout: layout, from: maxVault, identity: identity, keyStore: keyStore
+            )
+        }
+    }
+
+    @Test("Failed Reset Sync preserves this device's existing grants folder")
+    func whenResetFailsDueToKeychainConflict_thenExistingGrantsRemainIntact() throws {
+        let keyStore = ICloudSyncKeyStore(client: FakeKeychain())
+        let layout = SyncFolderLayout(root: folder)
+        let identity = SyncIdentity(deviceID: "mac-a", name: "A", keys: .generate())
+        let created = try SyncGroupManager.create(layout: layout, identity: identity, keyStore: keyStore)
+
+        let grantsDir = layout.grants(identity.deviceID)
+        try FileManager.default.createDirectory(at: grantsDir, withIntermediateDirectories: true)
+        let marker = grantsDir.appendingPathComponent("active-grant.bin")
+        try Data("grant".utf8).write(to: marker)
+
+        for offset in 0..<SyncGroupManager.maxEpochAdvance {
+            try keyStore.saveSyncKey(
+                SyncKey.generate(),
+                vaultID: created.group.vault.vaultID,
+                epoch: created.group.epoch + 1 + offset
+            )
+        }
+
+        #expect(throws: SyncKeyStoreError.conflict) {
+            try SyncGroupManager.reset(layout: layout, from: created.group, identity: identity, keyStore: keyStore)
+        }
+        #expect(FileManager.default.fileExists(atPath: marker.path))
+    }
 }

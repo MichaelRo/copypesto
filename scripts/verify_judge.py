@@ -12,6 +12,7 @@ Prints a one-line summary, then one line per problem. Exits 1 when a floor is mi
 scripts/verify-allowed-skips.txt does not name, so a green summary cannot hide tests that did not run.
 """
 import json
+import os
 import pathlib
 import re
 import sys

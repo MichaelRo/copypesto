@@ -220,6 +220,7 @@ public struct HistoryIndex: Sendable {
     /// because it reads the clip itself; it replaces the plain collection check.
     public func matching(_ criteria: HistoryCriteria, smartCollection: ((UUID) -> Bool)? = nil) -> [UUID] {
         let text = TextQuery(criteria.query, now: criteria.now ?? Date(), rows: rows)
+        if !hasSearchText, !text.isEmpty { return [] }
         if text.cannotMatch { return [] }
         let matched = rows.filter { row in
             Self.inScope(row, criteria, smartCollection) && text.matches(row)
@@ -300,8 +301,10 @@ public struct HistoryIndex: Sendable {
                 dateBefore = nil
             }
             // A whole language name ("java") means that language alone; only a part of a name ("javas") is a prefix.
+            let knownLanguages: Set<String> = parsed.tagPrefixes.isEmpty
+                ? [] : Set(rows.compactMap(\.languageLowercased))
             tagChecks = parsed.tagPrefixes.map { prefix in
-                let exact = !prefix.isEmpty && rows.contains { $0.languageLowercased == prefix }
+                let exact = !prefix.isEmpty && knownLanguages.contains(prefix)
                 return (prefix, exact)
             }
             needle = parsed.text.isEmpty ? [] : Array(SearchMatching.fold(parsed.text).utf8)

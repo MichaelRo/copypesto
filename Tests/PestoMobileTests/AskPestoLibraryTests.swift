@@ -47,6 +47,13 @@ struct AskPestoLibraryTests {
         filter.apply(AskPestoQuery(keywords: "", types: [.color], range: .month))
         filter.endSearch()
         #expect(!filter.hasAsk && filter.kinds.isEmpty)
+
+        filter.apply(AskPestoQuery(keywords: "", types: [], range: .all, sensitiveOnly: true, remoteOnly: true))
+        #expect(filter.hasAsk && filter.isSelected(.asked))
+        #expect(filter.sensitiveOnly && filter.otherDevicesOnly)
+        #expect(filter.askedSummary.contains("Sensitive"))
+        filter.choose(.asked)
+        #expect(!filter.hasAsk && !filter.sensitiveOnly && !filter.otherDevicesOnly)
     }
 
     @Test("Yesterday is a day with an end, Last 30 Days only a start")

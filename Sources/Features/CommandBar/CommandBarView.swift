@@ -14,15 +14,16 @@ struct CommandBarView: View {
     /// The window this bar is in; each publishes its own app chips (`AppState.appChipLists`).
     var host: GridHost = .shelf
     @Query(sort: \Pinboard.sortOrder) var pinboards: [Pinboard]
-    @FocusState private var searchFocused: Bool
+    @FocusState var searchFocused: Bool
     /// Whether the recent searches are showing. Set from what changes it (focus, the text, the history), not read
     /// from a binding that only runs when something else happens to redraw the bar. It used to work only because
     /// `AppState` republished every second while the shelf was open.
-    @State private var showsRecentSearches = false
-    @State private var dismissedTokenHints = false
+    @State var showsRecentSearches = false
+    @State var dismissedTokenHints = false
+    @State var highlightedTokenHintIndex = 0
     /// The command bar's width, which sets the Find field's (`ShelfHeight.searchFieldWidth`).
     @State var commandBarWidth: CGFloat = 1512
-    @AppStorage(Setting.searchHistory) private var searchHistoryRaw: String
+    @AppStorage(Setting.searchHistory) var searchHistoryRaw: String
     @AppStorage(Setting.shelfPosition) private var shelfPositionRaw: String
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) var skipSensitiveMedia: Bool
@@ -92,8 +93,14 @@ struct CommandBarView: View {
             }
         }
         .onChange(of: appChips, initial: true) { appState.appChipLists[host] = appChips }
-        .onAppear { suggestionsModel.start(appState) }
-        .onDisappear { suggestionsModel.stop() }
+        .onAppear {
+            suggestionsModel.start(appState)
+            appState.handleTokenAutocompleteKey = { keyCode in handleTokenHintKey(keyCode) }
+        }
+        .onDisappear {
+            appState.handleTokenAutocompleteKey = nil
+            suggestionsModel.stop()
+        }
         .onChange(of: appState.isOverlayVisible) { _, visible in
             if visible {
                 suggestionsModel.refresh()
@@ -108,6 +115,8 @@ struct CommandBarView: View {
             } else {
                 searchFocused = false
                 showsRecentSearches = false
+                dismissedTokenHints = false
+                highlightedTokenHintIndex = 0
             }
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in if visible { suggestionsModel.refresh() } }
@@ -467,6 +476,7 @@ struct CommandBarView: View {
             }
             .onChange(of: appState.searchText) { _, _ in
                 dismissedTokenHints = false
+                highlightedTokenHintIndex = 0
                 refreshRecentSearches()
             }
             .onChange(of: searchHistoryRaw) { _, _ in refreshRecentSearches() }
@@ -478,7 +488,14 @@ struct CommandBarView: View {
                 ),
                 arrowEdge: popoverArrowEdge
             ) {
-                searchPopoverContent(history: searchHistory) { showsRecentSearches = false }
+                let hints = activeTokenHints
+                searchPopoverContent(
+                    hints: hints,
+                    highlightedIndex: min(highlightedTokenHintIndex, max(0, hints.count - 1)),
+                    history: searchHistory,
+                    onSelectHint: { selectTokenHint($0) },
+                    dismissRecent: { showsRecentSearches = false }
+                )
             }
 
             if !appState.searchText.isEmpty {
@@ -528,19 +545,6 @@ struct CommandBarView: View {
     private func ask() async {
         saveToHistory(appState.searchText)
         await appState.askPesto()
-    }
-
-    /// Dismissing the popover marks it closed so it stays dismissed during the current typing pass.
-    private func searchPopoverChanged(_ isShowing: Bool) {
-        if !isShowing {
-            showsRecentSearches = false
-            if !activeTokenHints.isEmpty { dismissedTokenHints = true }
-        }
-    }
-
-    private func refreshRecentSearches() {
-        let offered = appState.offersRecentSearches(searchFocused, history: searchHistory)
-        if offered != showsRecentSearches { showsRecentSearches = offered }
     }
 
     private func deactivateSearch() {

@@ -178,9 +178,16 @@ public struct KeyboardMenu: Equatable, Sendable {
         case .yesterday, .custom: interval?.end
         case .all, .today, .week, .month, .last: nil
         }
+        // QuickInsert never contains secrets, NSFW, marks, or tags: fail closed instead of dumping every clip.
+        if parsed.sensitiveOnly || parsed.nsfwOnly || parsed.anyMark
+            || !parsed.marks.isEmpty || !parsed.tagPrefixes.isEmpty
+        {
+            return []
+        }
         return items.filter { entry in
             if parsed.pinnedOnly, entry.section != .pinned { return false }
             if parsed.snippetsOnly, !entry.expandsOnInsert { return false }
+            if parsed.remoteOnly, !entry.fromAnotherDevice { return false }
             if !parsed.types.isEmpty, !parsed.types.contains(entry.kind) { return false }
             if let start = interval?.start, entry.date < start { return false }
             if let end = endsBefore, entry.date >= end { return false }

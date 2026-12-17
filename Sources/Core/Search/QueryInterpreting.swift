@@ -42,6 +42,13 @@ public struct RuleBasedQueryInterpreter: Sendable {
     ]
 
     public func interpret(_ question: String, now: Date = .now, calendar: Calendar = .current) -> AskPestoQuery {
+        interpret(question, now: now, calendar: calendar, preserveFillerOnly: true)
+    }
+
+    func interpret(
+        _ question: String, now: Date = .now, calendar: Calendar = .current, preserveFillerOnly: Bool
+    )
+    -> AskPestoQuery {
         let dates = DateRangeParser(now: now, calendar: calendar)
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -83,7 +90,9 @@ public struct RuleBasedQueryInterpreter: Sendable {
         }
         var joinedKeywords = keywords.joined(separator: " ")
         // Never wipe a bare filler-only word like "copy" or "paste" into an empty query when no filters matched.
-        if joinedKeywords.isEmpty, types.isEmpty, range == .all, !sensitiveOnly, !remoteOnly, !trimmed.isEmpty {
+        if preserveFillerOnly, joinedKeywords.isEmpty, types.isEmpty, range == .all,
+           !sensitiveOnly, !remoteOnly, !trimmed.isEmpty
+        {
             joinedKeywords = trimmed
         }
         return AskPestoQuery(
@@ -166,7 +175,8 @@ public struct FallbackQueryInterpreter: Sendable {
         }
         if deterministic.sensitiveOnly { query.sensitiveOnly = true }
         if deterministic.remoteOnly { query.remoteOnly = true }
-        let cleaned = fallback.interpret(query.keywords).keywords
+        let hasFilters = !query.types.isEmpty || query.range != .all || query.sensitiveOnly || query.remoteOnly
+        let cleaned = fallback.interpret(query.keywords, preserveFillerOnly: !hasFilters).keywords
         query.keywords = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
         return query
     }

@@ -87,6 +87,7 @@ final class KeyNavCoordinator {
     var isCustomDateRangeOpen: (() -> Bool)?
     /// Dismisses the open custom date range row on Esc without clearing search.
     var onCustomDateRangeDismiss: (() -> Bool)?
+    var onTokenAutocompleteKey: ((UInt16) -> Bool)?
 
     private var monitor: Any?
     private(set) var isCurrentEventRepeat = false
@@ -326,6 +327,9 @@ final class KeyNavCoordinator {
 
     private func handleSearchMode(_ event: NSEvent) -> NSEvent? {
         if event.keyCode != 53, isEditingCustomDateControl(event) { return event }
+        if [36, 48, 53, 125, 126].contains(event.keyCode), onTokenAutocompleteKey?(event.keyCode) == true {
+            return nil
+        }
         switch event.keyCode {
         case 48: // Tab, Shift-Tab: through the filter chips
             let backwards = event.modifierFlags.contains(.shift)
@@ -345,23 +349,6 @@ final class KeyNavCoordinator {
         default:
             return handleTypedKeyInSearch(event)
         }
-    }
-
-    private func handleSearchEscape() -> NSEvent? {
-        if onFilterChipRelease?() == true { return nil }
-        if onCustomDateRangeDismiss?() == true { return nil }
-        onEscapeFromSearch?()
-        return nil
-    }
-
-    private func handleSearchReturn(_ event: NSEvent) -> NSEvent? {
-        if onFilterChipToggle?() == true { return nil }
-        if event.modifierFlags.contains(.shift) {
-            onReturnPlainFromSearch?()
-        } else {
-            onReturnFromSearch?()
-        }
-        return event
     }
 
     private func handleTypedKeyInSearch(_ event: NSEvent) -> NSEvent? {
@@ -491,6 +478,23 @@ final class KeyNavCoordinator {
 }
 
 private extension KeyNavCoordinator {
+    func handleSearchEscape() -> NSEvent? {
+        if onFilterChipRelease?() == true { return nil }
+        if onCustomDateRangeDismiss?() == true { return nil }
+        onEscapeFromSearch?()
+        return nil
+    }
+
+    func handleSearchReturn(_ event: NSEvent) -> NSEvent? {
+        if onFilterChipToggle?() == true { return nil }
+        if event.modifierFlags.contains(.shift) {
+            onReturnPlainFromSearch?()
+        } else {
+            onReturnFromSearch?()
+        }
+        return event
+    }
+
     enum FieldDisposition {
         case passThrough(NSEvent)
         case swallow

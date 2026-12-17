@@ -92,13 +92,15 @@ struct LibraryFilter: Equatable {
     var sourceBundleID: String?
     var sensitiveOnly = false
     var otherDevicesOnly = false
-    /// What Ask Pesto found in a sentence (`apply`): kinds and a date range beside the words, which go to the search
-    /// field. A kind or date chip chosen afterwards takes over from its half.
+    /// What Ask Pesto found in a sentence (`apply`): kinds, date range, sensitive, and remote flags beside the words.
+    /// An explicit chip chosen afterwards takes over from its half.
     var askedKinds: Set<ClipboardType> = []
     var askedRange: SearchDateFilter = .all
+    var askedSensitiveOnly = false
+    var askedRemoteOnly = false
 
     var hasAsk: Bool {
-        !askedKinds.isEmpty || askedRange != .all
+        !askedKinds.isEmpty || askedRange != .all || askedSensitiveOnly || askedRemoteOnly
     }
 
     /// The kinds a search is narrowed to: the chosen chip, else the ones Ask found.
@@ -115,10 +117,14 @@ struct LibraryFilter: Equatable {
         kind != nil || dateFilter != .all || sourceBundleID != nil || sensitiveOnly || otherDevicesOnly || hasAsk
     }
 
-    /// What the Ask chip says: its kinds and range, never the words (they are in the field).
+    /// What the Ask chip says: its kinds, range, sensitive and remote flags, never the words (they are in the field).
     var askedSummary: String {
         AskPestoQuery(
-            keywords: "", types: LibraryScope.filteredKinds.filter(askedKinds.contains), range: askedRange
+            keywords: "",
+            types: LibraryScope.filteredKinds.filter(askedKinds.contains),
+            range: askedRange,
+            sensitiveOnly: askedSensitiveOnly,
+            remoteOnly: askedRemoteOnly
         ).summary
     }
 
@@ -142,8 +148,10 @@ struct LibraryFilter: Equatable {
             askedKinds = []
         case .sensitive:
             sensitiveOnly.toggle()
+            if !sensitiveOnly { askedSensitiveOnly = false }
         case .otherDevices:
             otherDevicesOnly.toggle()
+            if !otherDevicesOnly { askedRemoteOnly = false }
         case .asked:
             clearAsk()
         case .when:
@@ -189,6 +197,8 @@ struct LibraryFilter: Equatable {
         dateFilter = .all
         askedKinds = Set(query.types)
         askedRange = query.range
+        askedSensitiveOnly = query.sensitiveOnly
+        askedRemoteOnly = query.remoteOnly
         sensitiveOnly = query.sensitiveOnly
         otherDevicesOnly = query.remoteOnly
     }
@@ -196,6 +206,10 @@ struct LibraryFilter: Equatable {
     mutating func clearAsk() {
         askedKinds = []
         askedRange = .all
+        if askedSensitiveOnly { sensitiveOnly = false }
+        if askedRemoteOnly { otherDevicesOnly = false }
+        askedSensitiveOnly = false
+        askedRemoteOnly = false
     }
 
     /// The date range a search is narrowed to: the chosen filter, else the one Ask found, with the Mac's rules for it.

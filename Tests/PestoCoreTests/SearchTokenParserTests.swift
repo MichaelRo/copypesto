@@ -150,4 +150,81 @@ struct SearchTokenParserTests {
         #expect(!AskHeuristic.looksLikeQuestion("@code today"))
         #expect(AskHeuristic.looksLikeQuestion("sensitive clips"))
     }
+
+    @Test("FallbackQueryInterpreter still strips filler keywords when filters matched")
+    func whenLLMReturnsFillerKeywordWithFilter_thenFallbackStripsFiller() async {
+        struct StubPrimary: QueryInterpreting {
+            let reply: AskPestoQuery
+            func interpret(_: String) async throws -> AskPestoQuery {
+                reply
+            }
+        }
+        let primary = StubPrimary(reply: AskPestoQuery(keywords: "copied", types: [.url], range: .today))
+        let interpreter = FallbackQueryInterpreter(primary: primary)
+        let result = await interpreter.interpret("links I copied today")
+        #expect(result.types == [.url])
+        #expect(result.range == .today)
+        #expect(result.keywords.isEmpty)
+    }
+
+    @Test("KeyboardMenu filters @remote accurately and fails closed on unsupported @sensitive/@red tokens")
+    func whenKeyboardSearchesRemoteOrUnsupportedTokens_thenFiltersCleanly() {
+        let now = Date()
+        let local = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Local", text: "local note",
+            expandsOnInsert: false, fromAnotherDevice: false, date: now, sourceBundleID: "com.apple.Notes"
+        )
+        let remote = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Remote", text: "mac note",
+            expandsOnInsert: false, fromAnotherDevice: true, date: now, sourceBundleID: "com.apple.Safari"
+        )
+        let set = QuickInsertSet(
+            createdAt: now, entries: [local, remote], collections: [],
+            keyboardEnabled: true, isLocked: false
+        )
+        let menu = KeyboardMenu(hasFullAccess: true, now: now) { set }
+
+        #expect(menu.entries(matching: "@remote", now: now).map(\.id) == [remote.id])
+        #expect(menu.entries(matching: "@sensitive", now: now).isEmpty)
+        #expect(menu.entries(matching: "@red", now: now).isEmpty)
+        #expect(SearchTokenParser.parse("@").tagPrefixes.isEmpty)
+    }
+
+    @MainActor
+    @Test("HistoryIndex drops pure-token matches when locked, caps huge token bursts, and preserves secret mask")
+    func whenHistoryIndexLockedOrFloodedOrSecret_thenSecurityAndPerformanceHold() throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = container.mainContext
+        let secret = ClipboardItem(
+            type: .text,
+            previewText: "••••9999",
+            sensitivity: .apiKey,
+            contentHash: "sec-tok-1",
+            byteSize: 28,
+            deviceID: "local",
+            sequenceNumber: 1
+        )
+        let sealed = try BlobEncryption().encrypt(Data("super-secret-plaintext-value".utf8))
+        secret.blob = ClipboardBlob(
+            encryptedData: sealed.ciphertext,
+            nonceData: sealed.nonce,
+            mimeType: "public.utf8-plain-text"
+        )
+        context.insert(secret)
+        try context.save()
+
+        var index = HistoryIndex(items: [secret])
+        // @sensitive matches the masked secret, but combining with its hidden plaintext never leaks it.
+        #expect(index.matching(HistoryCriteria(query: "@sensitive")) == [secret.id])
+        #expect(index.matching(HistoryCriteria(query: "@sensitive plaintext")).isEmpty)
+
+        // Flooding thousands of @ tokens is bounded and fast.
+        let flooded = (0..<2000).map { "@tok\($0)" }.joined(separator: " ")
+        #expect(SearchTokenParser.parse(flooded).tagPrefixes.count <= 32)
+        #expect(index.matching(HistoryCriteria(query: flooded)).isEmpty)
+
+        // Once search text is dropped on History Lock, even pure-token queries return empty.
+        index.dropSearchText()
+        #expect(index.matching(HistoryCriteria(query: "@sensitive")).isEmpty)
+    }
 }

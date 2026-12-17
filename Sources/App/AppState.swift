@@ -213,6 +213,7 @@ final class AppState {
     var searchRemoteOnly = false
     /// Where Tab has the keyboard in the filter bar (`FilterChipCursor`); nil is the search field.
     var filterChipCursor: Int?
+    @ObservationIgnored var handleTokenAutocompleteKey: ((UInt16) -> Bool)?
     /// The chips on screen, in order, as the keyboard can act on them. Set by the command bar.
     @ObservationIgnored var filterChipActions: [FilterChipAction] = []
     @ObservationIgnored var askTask: Task<Void, Never>?

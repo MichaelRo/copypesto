@@ -122,6 +122,11 @@ struct KeyboardNavigationWrapper<Content: View>: View {
                 return true
             }
         }
+        coordinator.onTokenAutocompleteKey = { [appState] keyCode in
+            MainActor.assumeIsolated {
+                appState.handleTokenAutocompleteKey?(keyCode) == true
+            }
+        }
     }
 
     private func refreshCoordinator() {

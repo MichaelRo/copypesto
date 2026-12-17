@@ -82,7 +82,7 @@ public enum SearchTokenParser {
         "image": .image, "images": .image, "img": .image, "photo": .image, "photos": .image,
         "screenshot": .image, "screenshots": .image,
         "code": .code,
-        "file": .file, "files": .file, "pdf": .file,
+        "file": .file, "files": .file,
         "color": .color, "colors": .color, "colour": .color, "colours": .color
     ]
 
@@ -143,10 +143,16 @@ public enum SearchTokenParser {
             return ParsedSearchQuery(text: trimmed)
         }
 
+        let maxTokens = 32
         var result = ParsedSearchQuery()
         var textParts: [String] = []
-        for part in parts where !consumeToken(part, into: &result) {
-            textParts.append(part)
+        var consumedCount = 0
+        for part in parts {
+            if consumedCount < maxTokens, consumeToken(part, into: &result) {
+                consumedCount += 1
+            } else {
+                textParts.append(part)
+            }
         }
         result.text = textParts.joined(separator: " ")
         return result
@@ -157,21 +163,22 @@ public enum SearchTokenParser {
         if lower.hasPrefix("from:") {
             let app = String(lower.dropFirst(5)).trimmingCharacters(in: .punctuationCharacters)
             guard !app.isEmpty else { return false }
-            result.appFilters.append(app)
+            if !result.appFilters.contains(app) { result.appFilters.append(app) }
             return true
         }
         guard part.hasPrefix("@") else { return false }
         let body = String(lower.dropFirst())
+        guard !body.isEmpty else { return false }
         if body.hasPrefix("app:") {
             let app = String(body.dropFirst(4)).trimmingCharacters(in: .punctuationCharacters)
             guard !app.isEmpty else { return false }
-            result.appFilters.append(app)
+            if !result.appFilters.contains(app) { result.appFilters.append(app) }
             return true
         }
         if consumeBuiltInAtToken(body, into: &result) {
             return true
         }
-        result.tagPrefixes.append(body)
+        if !result.tagPrefixes.contains(body) { result.tagPrefixes.append(body) }
         return true
     }
 

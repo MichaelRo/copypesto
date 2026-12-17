@@ -1,3 +1,0 @@
-framework module PestoCore {
-  header "PestoCore-Swift.h"
-}

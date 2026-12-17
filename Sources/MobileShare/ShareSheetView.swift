@@ -18,12 +18,12 @@ struct ShareSheetView: View {
                     } label: {
                         Text("Save to Pesto")
                             .font(.headline)
+                            .foregroundStyle(colorScheme == .dark ? Color.black.opacity(0.88) : Color.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 13)
+                            .background(Self.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: 14))
-                    .tint(Self.accent)
+                    .buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
             }

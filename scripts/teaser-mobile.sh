@@ -44,19 +44,21 @@ trap 'exit 143' TERM
 runtime="$(xcrun simctl list runtimes available -j | python3 -c '
 import json, sys
 runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
-runtimes.sort(key=lambda r: tuple(int(p) for p in r["version"].split(".")))
+runtimes.sort(key=lambda r: (tuple(int(p) for p in r["version"].split(".")), len(r.get("supportedDeviceTypes", []))))
 print(runtimes[-1]["identifier"] if runtimes else "")
 ')"
 [ -n "$runtime" ] || { echo "teaser-mobile.sh: no available iOS Simulator runtime found." >&2; exit 1; }
 
 pick_device_type() {
   local pattern="$1"
-  xcrun simctl list devicetypes -j | python3 -c '
+  xcrun simctl list runtimes available -j | python3 -c '
 import json, re, sys
-pat = re.compile(sys.argv[1])
-matches = [d["identifier"] for d in json.load(sys.stdin)["devicetypes"] if pat.search(d["name"])]
+rt_id, pat = sys.argv[1], re.compile(sys.argv[2])
+runtimes = json.load(sys.stdin)["runtimes"]
+supported = next((r.get("supportedDeviceTypes", []) for r in runtimes if r["identifier"] == rt_id), [])
+matches = [d["identifier"] for d in supported if pat.search(d["name"])]
 print(matches[-1] if matches else "")
-' "$pattern"
+' "$runtime" "$pattern"
 }
 
 phone_type="$(pick_device_type '^iPhone [0-9]+ Pro Max$')"

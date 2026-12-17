@@ -24,11 +24,11 @@ struct KeyboardSettingsPanel: View {
                 }
             }
             .pickerStyle(.segmented)
-            ScrollView {
+            ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 8) {
                     KeyboardSizePreview(
                         size: size, entries: Array(sample.prefix(8)), chipTitles: chipTitles,
-                        theme: theme, appIcons: appIcons,
+                        theme: theme, appIcons: appIcons, allowsHorizontalScroll: true,
                         picture: { entry in
                             (QuickInsertThumbStore.current?.thumbnail(
                                 for: entry,
@@ -45,7 +45,10 @@ struct KeyboardSettingsPanel: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

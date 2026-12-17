@@ -17,6 +17,7 @@ struct KeyboardSizePreview: View {
     let theme: WidgetSnapshot.Theme
     var appIcons: [String: Data] = [:]
     var showsKeys = false
+    var allowsHorizontalScroll = false
     var picture: (QuickInsertEntry) -> (image: UIImage, backdrop: UIImage?)? = { _ in nil }
 
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -46,13 +47,22 @@ struct KeyboardSizePreview: View {
         let card = KeyboardLayout.cardSize(size: size, isRegular: isRegular)
         VStack(alignment: .leading, spacing: Self.gap) {
             if showsKeys { chips }
-            // An overlay never sizes its parent: the row starts at the leading edge and runs off the trailing one, as
-            // the keyboard's does.
-            Color.clear
+            let shelfHeight = KeyboardLayout.shelfHeight(size: size, isRegular: isRegular, isLandscape: isLandscape)
+            if allowsHorizontalScroll {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    shelf(rows: rows, card: card)
+                }
                 .frame(maxWidth: .infinity)
-                .frame(height: KeyboardLayout.shelfHeight(size: size, isRegular: isRegular, isLandscape: isLandscape))
-                .overlay(alignment: .topLeading) { shelf(rows: rows, card: card) }
-                .clipped()
+                .frame(height: shelfHeight)
+            } else {
+                // An overlay never sizes its parent: the row starts at the leading edge and runs off the trailing one,
+                // as the keyboard's does.
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: shelfHeight)
+                    .overlay(alignment: .topLeading) { shelf(rows: rows, card: card) }
+                    .clipped()
+            }
             if showsKeys { keys }
         }
         .padding(showsKeys ? 8 : 0)

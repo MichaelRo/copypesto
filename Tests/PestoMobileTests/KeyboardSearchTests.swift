@@ -391,4 +391,11 @@ struct KeyboardSearchTests {
         #expect(KeyboardLetters.isInterfaceRTL(preferredLocalizations: ["he"], preferredLanguages: ["he-IL"]))
         #expect(!KeyboardLetters.isInterfaceRTL(preferredLocalizations: [], preferredLanguages: ["en-US"]))
     }
+
+    @Test("search action key shows a magnifying glass when text is entered and Done only when empty")
+    func whenQueryChanges_thenSearchGlyphFollowsNonEmptyText() {
+        #expect(!KeyboardSearchPage.showsSearchGlyph(for: ""))
+        #expect(!KeyboardSearchPage.showsSearchGlyph(for: "   "))
+        #expect(KeyboardSearchPage.showsSearchGlyph(for: "basil"))
+    }
 }

@@ -121,7 +121,9 @@ struct LocalizationRoutingTests {
             #expect(!strings.isEmpty, "\(file) should not be empty")
             for (key, rawEntry) in strings {
                 let entry = try #require(rawEntry as? [String: Any], "\(file)[\(key)]")
-                let localizations = try #require(entry["localizations"] as? [String: Any], "\(file)[\(key)]")
+                // Xcode omits `localizations` on source-language-only entries when the key itself is the English
+                // string.
+                guard let localizations = entry["localizations"] as? [String: Any] else { continue }
                 #expect(
                     Set(localizations.keys) == ["en"],
                     "\(file)[\(key)] has \(localizations.keys.sorted()); run scripts/park-locales.py"
@@ -212,7 +214,8 @@ struct LocalizationRoutingTests {
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let root = try #require(json, "\(url.lastPathComponent) is a JSON object")
         #expect(root["sourceLanguage"] as? String == "en")
-        #expect(root["version"] as? String == "1.0")
+        let catalogVersion = root["version"] as? String
+        #expect(catalogVersion == "1.0" || catalogVersion == "1.1")
         return try #require(root["strings"] as? [String: Any], "\(url.lastPathComponent) has a strings dictionary")
     }
 

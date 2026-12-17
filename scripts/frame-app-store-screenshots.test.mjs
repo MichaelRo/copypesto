@@ -73,3 +73,33 @@ test("whenSyncPairLayoutLacksMacScreenshot_thenFallsBackToSingleDevice", () => {
   assert.ok(!html.includes('class="mac-frame"'));
   assert.ok(html.includes("data:image/png;base64,IPHONE=="));
 });
+
+test("whenHeroRightAndTiltLayoutsAreBuilt_thenExpectedBezelClassesAndTransformsAppear", () => {
+  const rightHtml = buildHtml({
+    dataUri: "data:image/png;base64,AA==",
+    headline: "Search text inside pictures",
+    subtitle: "Find words printed on boarding passes and receipts.",
+    isPad: false,
+    layout: "hero-angled-right",
+  });
+  assert.ok(rightHtml.includes('class="bezel bezel-hero-right"'));
+  assert.ok(rightHtml.includes("rotateY(4.8deg)"));
+
+  const leftTiltHtml = buildHtml({
+    dataUri: "data:image/png;base64,AA==",
+    headline: "Clips on your Home Screen",
+    subtitle: "Copy recent and pinned clips with one tap.",
+    isPad: false,
+    layout: "tilt-left",
+  });
+  assert.ok(leftTiltHtml.includes('class="bezel bezel-tilt-left"'));
+
+  const rightTiltHtml = buildHtml({
+    dataUri: "data:image/png;base64,AA==",
+    headline: "Inspect and edit any clip",
+    subtitle: "Edit text, add titles, notes, and collections beside the grid.",
+    isPad: true,
+    layout: "tilt-right",
+  });
+  assert.ok(rightTiltHtml.includes('class="bezel bezel-tilt-right"'));
+});

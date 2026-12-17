@@ -86,7 +86,7 @@ struct SyncFlowSheet: View {
         case .pairing: String(localized: "Check These Words")
         case .enterRecoveryKey: String(localized: "Recovery Key")
         case .recoveryKey: String(localized: "Your Recovery Key")
-        case .failed: String(localized: "Sync Could Not Continue")
+        case .failed: String(localized: "Sync Needs Attention")
         }
     }
 
@@ -181,7 +181,43 @@ struct SyncFlowSheet: View {
                 Text("A copy stays on this device and leaves the clipboard after two minutes.")
             }
         case let .failed(message):
-            Section { Text(message) }
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Color.statusWarning)
+                            .accessibilityHidden(true)
+                        Text("Sync couldn\u{2019}t finish")
+                            .font(.headline)
+                    }
+                    Text(message)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Your clips on this \(device.name) are safe and untouched.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                Button {
+                    Task { await sync.turnOn() }
+                } label: {
+                    if sync.isTurningOn {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Trying Again\u{2026}")
+                        }
+                    } else {
+                        Label("Try Again", systemImage: "arrow.clockwise")
+                    }
+                }
+                .disabled(sync.isTurningOn)
+                Button("Reset Sync\u{2026}", role: .destructive) {
+                    Task { if await sync.permitsProtectedAction() { confirmsReset = true } }
+                }
+            }
         case .showingCode, .codeExpired, .codeScannedTwice, .waitingForPeer, .waitingForApproval, .allowScanned:
             SyncCodeFlowContent(sync: sync)
         }
@@ -210,7 +246,16 @@ struct SyncFlowSheet: View {
     private func joinOffer(here: Int, synced: Int) -> some View {
         Section {
             LabeledContent("Clips on this \(device.name)", value: here.formatted())
-            LabeledContent("Clips already synced", value: synced.formatted())
+            if sync.isSurveyingGroup {
+                LabeledContent("Clips already synced") {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Loading\u{2026}").foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                LabeledContent("Clips already synced", value: synced.formatted())
+            }
         } footer: {
             Text("Nothing is deleted. Clips are merged both ways, and Pesto stays usable while it runs.")
         }
@@ -222,7 +267,11 @@ struct SyncFlowSheet: View {
         case .setUp:
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sync.cancelFlow() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Turn On") { Task { await sync.turnOn() } }
+                if sync.isTurningOn {
+                    ProgressView()
+                } else {
+                    Button("Turn On") { Task { await sync.turnOn() } }
+                }
             }
         case .joinOffer:
             ToolbarItem(placement: .cancellationAction) { Button("Not Now") { sync.cancelFlow() } }

@@ -59,6 +59,16 @@ public struct SyncIdentity: Sendable {
 }
 
 public enum SyncGroupManager {
+    /// Maximum consecutive epoch collisions skipped when another device already wrote the next epoch key into iCloud
+    /// Keychain before iCloud Drive delivered its vault file.
+    public static let maxEpochAdvance: UInt32 = 32
+
+    private struct EpochStart {
+        let epoch: UInt32
+        let vaultID: Data?
+        let allowAdvance: Bool
+    }
+
     /// Makes a new sync group in an empty folder: the vault, a new key (kept in `keyStore`), this Mac's device record.
     /// Returns the recovery key, which is the sync key itself.
     public static func create(
@@ -66,19 +76,22 @@ public enum SyncGroupManager {
     ) throws
     -> (group: SyncGroup, recoveryKey: String) {
         try startEpoch(
-            layout: layout, start: (1, nil), identity: identity, keyStore: keyStore, now: now
+            layout: layout, start: EpochStart(epoch: 1, vaultID: nil, allowAdvance: false), identity: identity,
+            keyStore: keyStore, now: now
         )
     }
 
-    /// Starts a new epoch with a new key (Reset Sync). The others find the new vault file and switch.
+    /// Starts a new epoch with a new key (Reset Sync). The others find the new vault file and switch. If another device
+    /// already claimed `group.epoch + 1` in iCloud Keychain before its vault file arrived via iCloud Drive, advances
+    /// monotonically to the next free epoch without overwriting any existing key.
     public static func reset(
         layout: SyncFolderLayout, from group: SyncGroup, identity: SyncIdentity, keyStore: any SyncKeyStoring,
         now: Date = .now
     ) throws
     -> (group: SyncGroup, recoveryKey: String) {
         try startEpoch(
-            layout: layout, start: (group.epoch + 1, group.vault.vaultID), identity: identity, keyStore: keyStore,
-            now: now
+            layout: layout, start: EpochStart(epoch: group.epoch + 1, vaultID: group.vault.vaultID, allowAdvance: true),
+            identity: identity, keyStore: keyStore, now: now
         )
     }
 
@@ -89,33 +102,51 @@ public enum SyncGroupManager {
     ) throws
     -> (group: SyncGroup, recoveryKey: String) {
         try startEpoch(
-            layout: layout, start: (vault.epoch + 1, vault.vaultID), identity: identity, keyStore: keyStore,
-            now: now
+            layout: layout, start: EpochStart(epoch: vault.epoch + 1, vaultID: vault.vaultID, allowAdvance: true),
+            identity: identity, keyStore: keyStore, now: now
         )
     }
 
     private static func startEpoch(
-        layout: SyncFolderLayout, start: (epoch: UInt32, vaultID: Data?), identity: SyncIdentity,
+        layout: SyncFolderLayout, start: EpochStart, identity: SyncIdentity,
         keyStore: any SyncKeyStoring,
         now: Date
     ) throws
     -> (group: SyncGroup, recoveryKey: String) {
-        let key = SyncKey.generate()
-        let (epoch, vaultID) = start
+        let baseEpoch = start.epoch
+        let vaultID = start.vaultID
+        let allowEpochAdvance = start.allowAdvance
         let device = identity.keys
-        if epoch > 1 {
+        if baseEpoch > 1 {
             // Remove this device's own old-epoch grants so stale X25519 grants do not linger after Reset Sync.
             try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
         }
-        let vault = vaultID.map { SyncVault.create(vaultID: $0, epoch: epoch, syncKey: key, creator: device) }
-            ?? SyncVault.create(epoch: epoch, syncKey: key, creator: device)
         try FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
-        try keyStore.saveSyncKey(key, vaultID: vault.vaultID, epoch: epoch)
+        let attempts: UInt32 = allowEpochAdvance ? maxEpochAdvance : 1
+        var claimed: (vault: SyncVault, key: SyncKey)?
+        for offset in 0..<attempts {
+            let (candidateEpoch, overflow) = baseEpoch.addingReportingOverflow(offset)
+            guard !overflow else { throw SyncKeyStoreError.conflict }
+            let key = SyncKey.generate()
+            let vault = vaultID
+                .map { SyncVault.create(vaultID: $0, epoch: candidateEpoch, syncKey: key, creator: device) }
+                ?? SyncVault.create(epoch: candidateEpoch, syncKey: key, creator: device)
+            do {
+                try keyStore.saveSyncKey(key, vaultID: vault.vaultID, epoch: candidateEpoch)
+                claimed = (vault, key)
+                break
+            } catch SyncKeyStoreError.conflict where allowEpochAdvance {
+                continue
+            }
+        }
+        guard let claimed else { throw SyncKeyStoreError.conflict }
         let record = try writeDeviceRecord(
-            layout: layout, vault: vault, key: key, identity: identity, now: now
+            layout: layout, vault: claimed.vault, key: claimed.key, identity: identity, now: now
         )
-        try vault.serialized(signedBy: device).write(to: layout.vault(epoch: epoch), options: .atomic)
-        return (SyncGroup(vault: vault, key: key, devices: [record]), key.recoveryKey)
+        try claimed.vault.serialized(signedBy: device).write(
+            to: layout.vault(epoch: claimed.vault.epoch), options: .atomic
+        )
+        return (SyncGroup(vault: claimed.vault, key: claimed.key, devices: [record]), claimed.key.recoveryKey)
     }
 
     /// Writes this Mac's device record under the group's key, which is how a Mac that has the key joins (and how every

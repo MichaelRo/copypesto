@@ -49,6 +49,14 @@ final class MobileSync {
         controller?.flow ?? .idle
     }
 
+    var isTurningOn: Bool {
+        controller?.isTurningOn ?? false
+    }
+
+    var isSurveyingGroup: Bool {
+        controller?.isSurveyingGroup ?? false
+    }
+
     var pendingJoin: SyncPendingJoin? {
         controller?.pendingJoin
     }

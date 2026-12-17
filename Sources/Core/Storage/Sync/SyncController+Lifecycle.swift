@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import SwiftData
+
+extension SyncController {
+    /// Turns sync off and leaves the group: this Mac's own files go from the folder and its marks are forgotten. The
+    /// other Macs keep everything, and clips already on this Mac stay.
+    public func leave() {
+        cancelPairingCode()
+        if let me = identity ?? (try? loadIdentity()) {
+            if let message = removeThisMacFromFolder(me.deviceID) {
+                flow = .failed(message)
+                return
+            }
+        }
+        service?.stop()
+        service = nil
+        peerDeviceNames = [:]
+        devices = []
+        postQuantumReadiness = .notApplicable
+        SyncJournal.disable(for: env.container)
+        env.highWater.save(SyncHighWater())
+        pairingWords.removeAll()
+        let serial: Int = env.defaults.value(for: Setting.syncDeviceSerial) + 1
+        env.defaults.set(serial, for: Setting.syncDeviceSerial)
+        env.deviceID = Self.syncDeviceID(base: baseDeviceID, serial: serial)
+        identity = nil
+        env.defaults.set(false, for: Setting.syncEnabled)
+        isEnabled = false
+        status = .off
+        flow = .idle
+    }
+
+    /// Says in the folder that this Mac left (so the others take over its clips), then removes its folder. Returns what
+    /// went wrong, in words, or nil.
+    private func removeThisMacFromFolder(_ deviceID: String) -> String? {
+        let layout = SyncFolderLayout(root: env.folder)
+        let folder = layout.device(deviceID)
+        do {
+            let marker = layout.leftMarker(deviceID)
+            try FileManager.default.createDirectory(
+                at: marker.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            // Signed when this device still holds the key; an unsigned marker only lets others adopt its clips.
+            var signature = Data()
+            if let me = identity ?? (try? loadIdentity()), case let .ready(group) = try? openGroup() {
+                signature = try SyncDeparture.signed(
+                    vaultID: group.vault.vaultID, epoch: group.epoch, deviceID: deviceID, by: me.keys
+                )
+            }
+            try SyncFolderService.defaultWriteData(signature, to: marker)
+            if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+            return nil
+        } catch {
+            return SyncCopy.couldNotLeave(env.deviceKind) + error.localizedDescription
+        }
+    }
+
+    /// Stops reading and writing while the app is away (an iPhone app in the background) without turning sync off:
+    /// the journal keeps stamping, and `resumeIfEnabled` starts again from where it was.
+    public func suspend() {
+        cancelPairingCode()
+        service?.stop()
+        service = nil
+        peerDeviceNames = [:]
+        devices = []
+        postQuantumReadiness = .notApplicable
+    }
+
+    /// Stops reading and writing now and leaves the folder alone.
+    public func pause() {
+        cancelPairingCode()
+        service?.stop()
+        service = nil
+        peerDeviceNames = [:]
+        devices = []
+        postQuantumReadiness = .notApplicable
+        SyncJournal.disable(for: env.container)
+        env.defaults.set(false, for: Setting.syncEnabled)
+        isEnabled = false
+        status = .off
+    }
+
+    func openGroup() throws -> SyncGroupOpening {
+        let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
+        return try SyncGroupManager.open(
+            layout: SyncFolderLayout(root: env.folder), keyStore: env.keyStore, preferring: joined
+        )
+    }
+
+    func refreshHeldCount() {
+        let secrets = includesSecrets
+        let context = ModelContext(env.container)
+        let big = AutoBackupSettings.largestClipBytes
+        let descriptor = secrets
+            ?
+            FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                $0.sensitivityRaw == "credential" || $0.byteSize > big
+            })
+            : FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.sensitivityRaw != nil || $0.byteSize > big })
+        keepsHere = (try? context.fetchCount(descriptor)) ?? 0
+    }
+
+    public func reset() async {
+        cancelPairingCode()
+        do {
+            let me = try loadIdentity()
+            let layout = SyncFolderLayout(root: env.folder)
+            let next: (group: SyncGroup, recoveryKey: String)
+            switch try openGroup() {
+            case let .ready(group):
+                next = try SyncGroupManager.reset(
+                    layout: layout, from: group, identity: me, keyStore: env.keyStore, now: env.now()
+                )
+            case let .needsKey(vault):
+                next = try SyncGroupManager.forceResetWithoutKey(
+                    layout: layout, from: vault, identity: me, keyStore: env.keyStore, now: env.now()
+                )
+            case .empty:
+                return
+            }
+            flow = .recoveryKey(next.recoveryKey)
+            try? FileManager.default.removeItem(at: layout.joinRequest(me.deviceID))
+            if !isEnabled || service == nil {
+                enable()
+            }
+            await syncNow()
+        } catch {
+            flow = .failed(Self.describe(error, device: env.deviceKind))
+        }
+    }
+
+    static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
+        layout.deviceIDs().compactMap { id in
+            SyncSmallFile.read(layout.identity(id)).flatMap { try? SyncPublicIdentity.parse($0) }
+        }
+    }
+
+    static func describe(_ error: any Error, device: SyncDeviceKind = .mac) -> String {
+        switch error {
+        case SyncKeyStoreError.entitlementMissing: "This build cannot use iCloud Keychain. Use a recovery key instead."
+        case SyncKeyStoreError.locked: SyncCopy.keychainLocked(device)
+        case SyncKeyStoreError.conflict:
+            "Another device updated this sync’s key in iCloud Keychain. "
+                + "Give iCloud Drive a moment to finish syncing, then try again."
+        default: "Sync could not continue: \(error.localizedDescription)"
+        }
+    }
+}

@@ -174,7 +174,7 @@ struct ClipboardCard: View {
             .onChange(of: revealedFromOutside) { _, outside in
                 if !outside { isNSFWRevealed = false }
             }
-            .onChange(of: secretRevealedFromOutside) { _, outside in
+            .onChange(of: secretRevealedFromOutside, initial: true) { _, outside in
                 if outside, revealedSecret == nil, item.sensitivity != nil {
                     revealedSecret = HiddenClipReveal.revealed(item)
                 } else if !outside, revealedSecret != nil {

@@ -34,11 +34,16 @@ final class TextEditWindowController {
         focusesText: Bool = false, isPinned: Bool = false
     ) {
         if let window, let model {
+            let previousID = appState.openTextEditClipID
             model.load(
                 clipID: clipID, text: text, revision: revision, isMonospaced: isMonospaced, isEditable: isEditable,
                 focusesText: focusesText, isPinned: isPinned
             )
-            appState.openTextEditClipID = clipID
+            appState.openTextEditClipID = model.clipID
+            if let previousID, previousID != model.clipID, !appState.isOverlayVisible {
+                appState.revealedCoverIDs.remove(previousID)
+                appState.revealedSecretIDs.remove(previousID)
+            }
             present(window)
             return
         }

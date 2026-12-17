@@ -131,7 +131,9 @@ struct TextEditView: View {
                 )
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-            } else if canToggleNSFW, let onToggleNSFW {
+                .accessibilityLabel(isSecretShown ? "Hide secret clip" : "Show secret clip")
+            }
+            if canToggleNSFW, !canToggleSecret || isSecretShown, let onToggleNSFW {
                 Button(
                     isNSFWShown ? "Hide" : "Show",
                     systemImage: isNSFWShown ? "eye.slash" : "eye",
@@ -139,6 +141,7 @@ struct TextEditView: View {
                 )
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .accessibilityLabel(isNSFWShown ? "Hide sensitive clip" : "Show sensitive clip")
             }
             if let item, let editor {
                 PopUpMenuButton(items: ClipWindowActions(
@@ -238,8 +241,9 @@ struct TextEditView: View {
     /// The card's facts as on its hover card, without the collection, which has its own chip.
     private var facts: String? {
         guard let item else { return nil }
+        let revealed = item.sensitivityRaw == nil ? model.isEditable : isSecretShown
         let line = DetailFactsText.facts(
-            for: item, collectionName: nil, shownText: item.gridPreview, wasCut: false, isRevealed: model.isEditable
+            for: item, collectionName: nil, shownText: item.gridPreview, wasCut: false, isRevealed: revealed
         )
         .filter { if case .collection = $0 { false } else { true } }
         return line.isEmpty ? nil : DetailFactsText.line(line, calendar: calendar, locale: locale)
@@ -250,9 +254,8 @@ struct TextEditView: View {
     /// Treat as Secret takes the text out of the window; Not a Secret (after its Touch ID) brings it back (ADR 0003).
     private func followSecrecy(_ isSecret: Bool) {
         if isSecret {
-            if !isSecretShown {
-                Task { await model.conceal() }
-            }
+            if let item { appState.revealedSecretIDs.remove(item.id) }
+            Task { await model.conceal() }
         } else if let item, !model.isEditable {
             appState.openTextEditor?(item, false)
         }
@@ -277,14 +280,16 @@ struct TextEditView: View {
             VStack(spacing: 10) {
                 Label("Hidden clip. Show reveals it.", systemImage: "lock")
                     .pestoCaption()
-                if canToggleSecret, let onToggleSecret {
+                if canToggleSecret, !isSecretShown, let onToggleSecret {
                     Button("Show", systemImage: "eye", action: onToggleSecret)
                         .buttonStyle(.pestoProminent)
                         .controlSize(.small)
-                } else if canToggleNSFW, let onToggleNSFW {
+                        .accessibilityLabel("Show secret clip")
+                } else if canToggleNSFW, !isNSFWShown, let onToggleNSFW {
                     Button("Show", systemImage: "eye", action: onToggleNSFW)
                         .buttonStyle(.pestoProminent)
                         .controlSize(.small)
+                        .accessibilityLabel("Show sensitive clip")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

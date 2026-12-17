@@ -143,5 +143,73 @@ extension HostedGlobals {
             state.lockHistory()
             #expect(state.revealedSecretIDs.isEmpty)
         }
+
+        @Test("Switching Clip Details from a revealed secret to another clip clears the first secret's reveal")
+        func whenClipDetailsSwitchesToAnotherClip_thenFirstSecretRevealIsCleared() throws {
+            let delegate = AppDelegate()
+            let state = delegate.appState
+            let secret = ClipboardItem(
+                type: .text,
+                previewText: "••••1234",
+                sensitivity: .apiKey,
+                contentHash: "switch-1",
+                byteSize: 25,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+            let sealedSecret = try BlobEncryption().encrypt(Data("sk-test-secret-1234567890".utf8))
+            secret.blob = ClipboardBlob(
+                encryptedData: sealedSecret.ciphertext,
+                nonceData: sealedSecret.nonce,
+                mimeType: "public.utf8-plain-text"
+            )
+            let plain = ClipboardItem(
+                type: .text,
+                previewText: "ordinary note",
+                contentHash: "switch-2",
+                byteSize: 13,
+                deviceID: "test",
+                sequenceNumber: 2
+            )
+            let sealedPlain = try BlobEncryption().encrypt(Data("ordinary note".utf8))
+            plain.blob = ClipboardBlob(
+                encryptedData: sealedPlain.ciphertext,
+                nonceData: sealedPlain.nonce,
+                mimeType: "public.utf8-plain-text"
+            )
+
+            state.revealedSecretIDs.insert(secret.id)
+            delegate.requestTextEdit(of: secret, secretShown: true)
+            defer { delegate.textEditController.close() }
+            #expect(state.openTextEditClipID == secret.id)
+
+            delegate.requestTextEdit(of: plain, secretShown: false)
+            #expect(state.openTextEditClipID == plain.id)
+            #expect(!state.revealedSecretIDs.contains(secret.id))
+        }
+
+        @Test("Secret image drag never registers a file representation, and locked drag omits payload")
+        func whenSecretImageOrLockedCardDragged_thenNoTempFileOrPayloadLeaks() throws {
+            let imageItem = ClipboardItem(
+                type: .image,
+                previewText: "Secret photo",
+                sensitivity: .apiKey,
+                contentHash: UUID().uuidString,
+                byteSize: 8,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+            let sealed = try BlobEncryption().encrypt(Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+            imageItem.blob = ClipboardBlob(
+                encryptedData: sealed.ciphertext,
+                nonceData: sealed.nonce,
+                mimeType: "public.png"
+            )
+            #expect(!ClipboardCard.offersFileRepresentation(for: imageItem))
+
+            let lockedCard = ClipboardCard(item: imageItem, isPrivacyBlurred: false, previewsAllowed: false)
+            let provider = lockedCard.makeItemProvider()
+            #expect(provider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
+        }
     }
 }

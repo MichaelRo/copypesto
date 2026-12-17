@@ -16,6 +16,7 @@ extension ClipboardCard {
             done(Data(clipID.utf8), nil)
             return nil
         }
+        guard previewsAllowed, item.timedExpiry.map({ $0 > .now }) != false else { return provider }
         switch item.type {
         case .text, .code, .url, .color: registerText(on: provider)
         case .image: registerImage(on: provider)

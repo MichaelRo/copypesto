@@ -17,6 +17,7 @@ struct ClipInspectorView: View {
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
     @Environment(\.colorScheme) private var colorScheme
+    @State private var isAuthenticatingSecret = false
 
     private var theme: AppTheme {
         AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: colorScheme == .dark)
@@ -56,8 +57,7 @@ struct ClipInspectorView: View {
                 let canToggleSecret = item?.sensitivityRaw != nil && appState.authenticationAvailability == .available
                 TextEditView(
                     model: model, item: item, editor: editor, collections: pinboards.filter { !$0.isSmart },
-                    showsPreview: item
-                        .map { showsPreview($0, secretShown: isSecretShown || model.isEditable) } ?? false,
+                    showsPreview: item.map { showsPreview($0, secretShown: isSecretShown) } ?? false,
                     showsPersonalDetails: item.map { showsPersonalDetails($0, secretShown: isSecretShown) } ?? false,
                     canToggleNSFW: canToggleNSFW,
                     isNSFWShown: isNSFWShown,
@@ -70,17 +70,22 @@ struct ClipInspectorView: View {
                         }
                     },
                     canToggleSecret: canToggleSecret,
-                    isSecretShown: isSecretShown || model.isEditable,
+                    isSecretShown: isSecretShown,
                     onToggleSecret: {
                         guard let item else { return }
                         Task { await toggleSecret(for: item) }
                     }
                 )
-                .onChange(of: isSecretShown) { _, shown in
-                    guard let item, item.sensitivityRaw != nil else { return }
-                    Task { await syncSecretState(for: item, shown: shown) }
-                }
             }
+        }
+        .onChange(of: coveredByScreenShare) { _, covered in
+            guard covered, let item, item.sensitivityRaw != nil else { return }
+            appState.revealedSecretIDs.remove(item.id)
+            Task { await model.conceal() }
+        }
+        .onChange(of: isSecretShown) { _, shown in
+            guard let item, item.sensitivityRaw != nil else { return }
+            Task { await syncSecretState(for: item, shown: shown) }
         }
         .frame(minWidth: 480, minHeight: 400)
         .background(Color(hex: theme.groundHex(dark: colorScheme == .dark)) ?? .clear)
@@ -118,25 +123,26 @@ struct ClipInspectorView: View {
 
     /// A hidden secret's title and note stay hidden until shown, as on its hover card.
     private func showsPersonalDetails(_ item: ClipboardItem, secretShown: Bool) -> Bool {
-        item.sensitivity == nil || secretShown || model.isEditable
+        item.sensitivity == nil || secretShown
     }
 
     private func toggleSecret(for item: ClipboardItem) async {
-        let currentlyShown = appState.revealedSecretIDs.contains(item.id) || model.isEditable
-        if currentlyShown {
+        guard !isAuthenticatingSecret else { return }
+        if appState.revealedSecretIDs.contains(item.id) {
             if model.isEditable, model.hasUnsavedChanges {
                 await model.saveIfChanged()
             }
             appState.revealedSecretIDs.remove(item.id)
-            await model.conceal()
             return
         }
+        isAuthenticatingSecret = true
+        defer { isAuthenticatingSecret = false }
         guard await appState.authenticateInShelf(
             reason: String(localized: "Show a clip that is hidden"), inShelf: false
         ) else { return }
-        guard !item.isDeleted, !appState.isHistoryLockedNow() else { return }
+        guard !item.isDeleted, !appState.isHistoryLockedNow(),
+              !appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy) else { return }
         appState.revealedSecretIDs.insert(item.id)
-        await syncSecretState(for: item, shown: true)
     }
 
     private func syncSecretState(for item: ClipboardItem, shown: Bool) async {

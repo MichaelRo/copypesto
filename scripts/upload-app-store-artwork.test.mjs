@@ -257,4 +257,55 @@ test("uploadArtworkItems is idempotent on COMPLETE, cleans up zombies, supports 
     uploadChunked: async () => {},
   });
   assert.ok(logs409[0].includes("409 duplicate, skipping"));
+
+  // 5. --replace falls back to a suffixed asset when DELETE hits ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW
+  const callsReviewed = [];
+  await uploadArtworkItems([sampleItem], {
+    libraryId: "lib-1",
+    token: "tok",
+    replace: true,
+    log: () => {},
+    ascFetch: async (_tok, urlPath, init = {}) => {
+      callsReviewed.push(`${init.method || "GET"} ${urlPath}`);
+      if (urlPath.startsWith("/v1/appAssetLibraries/")) {
+        return {
+          data: [
+            {
+              id: "img-reviewed",
+              attributes: {
+                referenceName: "Pesto Dedicated Header (21:9)",
+                category: "CREATIVE_ASSETS",
+                assetDeliveryState: { state: "COMPLETE" },
+              },
+            },
+          ],
+        };
+      }
+      if (init.method === "DELETE") {
+        const err = new Error("409 previously reviewed");
+        err.status = 409;
+        err.codes = ["STATE_ERROR.ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW"];
+        throw err;
+      }
+      if (init.method === "POST") {
+        const body = JSON.parse(init.body);
+        assert.equal(body.data.attributes.referenceName, "Pesto Dedicated Header (21:9) updated");
+        return {
+          data: {
+            id: "img-new-reviewed",
+            attributes: { uploadOperations: [{ method: "PUT", url: "https://upload.example/1" }] },
+          },
+        };
+      }
+      if (init.method === "PATCH") return { data: { id: "img-new-reviewed" } };
+      throw new Error(`Unexpected: ${urlPath}`);
+    },
+    uploadChunked: async () => {},
+  });
+  assert.deepEqual(callsReviewed, [
+    "GET /v1/appAssetLibraries/lib-1/images?limit=200",
+    "DELETE /v1/appAssetLibraryImages/img-reviewed",
+    "POST /v1/appAssetLibraryImages",
+    "PATCH /v1/appAssetLibraryImages/img-new-reviewed",
+  ]);
 });

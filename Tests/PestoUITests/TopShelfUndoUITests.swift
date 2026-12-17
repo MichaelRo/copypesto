@@ -24,8 +24,10 @@ final class TopShelfUndoUITests: PestoUITestCase {
 
         // Create and delete a collection, then restore with ⌘Z
         element(AccessibilityID.newCollectionButton).click()
-        XCTAssertTrue(element(AccessibilityID.collectionNameField).waitUntilExists(timeout: 5))
-        app.typeText("TopWork\r")
+        let nameField = element(AccessibilityID.collectionNameField)
+        XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
+        nameField.click()
+        nameField.typeText("TopWork\r")
         let chip = element(AccessibilityID.collectionChip("TopWork"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5))
 

@@ -59,8 +59,10 @@ final class UndoDeleteTests: PestoUITestCase {
 
     private func createCollection(named name: String) -> XCUIElement {
         element(AccessibilityID.newCollectionButton).click()
-        XCTAssertTrue(element(AccessibilityID.collectionNameField).waitUntilExists(timeout: 5))
-        app.typeText("\(name)\r")
+        let nameField = element(AccessibilityID.collectionNameField)
+        XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
+        nameField.click()
+        nameField.typeText("\(name)\r")
         let chip = element(AccessibilityID.collectionChip(name))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5), "the collection \(name) was not created")
         return chip

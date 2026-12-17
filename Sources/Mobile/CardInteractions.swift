@@ -19,8 +19,7 @@ struct CardDragSource: ViewModifier {
                 if let collectionID, lock.isLocked(collectionID) {
                     return ClipDrag.provider(for: nil, clipID: card.item.id)
                 }
-                guard let clip = ClipContent.of(card.item) else { return NSItemProvider() }
-                return ClipDrag.provider(for: clip, clipID: card.item.id)
+                return ClipDrag.provider(for: ClipContent.of(card.item), clipID: card.item.id)
             }
         } else {
             content

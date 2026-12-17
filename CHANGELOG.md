@@ -5,12 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.11.0] - 2026-12-17
 ### Added
+- **Review Your Setup**: inspect your recent usage and get tailored suggestions for keyboard shortcuts, AutoFill, backup, and sync across Mac, iPhone, and iPad, with 90-day default history on new Macs. ([ADR 0125](decisions/0125-review-your-setup.md))
 - **Post-quantum sync and iOS inbox encryption**: X-Wing (ML-KEM-768 + X25519) key exchange for sync grants and the iOS share and keyboard inbox, hybrid Ed25519 + ML-DSA-65 sync signatures, and a sync suggestion prompting active pre-PQ users to rotate keys. ([ADR 0123](decisions/0123-post-quantum-sync-and-inbox.md))
 - **Pairing by one-time code and Devices in This Sync**: pair a Mac, iPhone, or iPad by scanning or showing a one-time QR or text pairing code (carrying no key), and inspect verified devices in a read-only **Devices in This Sync** list. ([ADR 0121](decisions/0121-pairing-by-code.md), [ADR 0122](decisions/0122-devices-in-this-sync.md))
 - **Ask in the Pesto keyboard**: ask on-device Apple Intelligence directly from the iOS keyboard's search field, with a quick-insert toggle in Settings. ([ADR 0116](decisions/0116-the-keyboard-asks-in-its-own-field.md))
 - **Sandboxed media and image decoding on Mac**: isolate local macOS image, GIF, and SVG decoding and media preparation in dedicated sandboxed XPC services (`PestoImageDecoder.xpc` and `PestoMediaHelper.xpc`) with hardened decode bounds across Core and iOS. ([ADR 0124](decisions/0124-sandboxed-media-and-decoding-isolation.md))
+- **New Clip composer on Mac and iOS Snippets settings**: write a new clip or snippet directly from the Mac shelf, manage Snippets settings on iPhone and iPad, and see a live sync status row in Sync settings.
 
 ### Changed
 - **In-place editing across Mac and iOS**: edit clip titles, notes, tags, and snippets directly in place in the Mac Clip window and iOS detail card, with automatic save-on-leave for text edits on iPhone and iPad, plus color, expiry, and privacy chips in iOS clip details. ([ADR 0111](decisions/0111-ios-text-edits-save-on-leaving-the-editor.md), [ADR 0117](decisions/0117-ios-clip-detail-edits-in-place.md), [ADR 0118](decisions/0118-the-mac-clip-window-edits-in-place.md), [ADR 0120](decisions/0120-the-snippet-editor-is-the-clip-layout-and-saves-in-place.md))
@@ -18,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Mark renamed to Color**: rename "Mark" to "Color" and simplify color styling without a separate Mark style toggle, while keeping the source app foot glow on masked secrets. ([ADR 0109](decisions/0109-masked-secrets-keep-the-source-app-foot-glow.md), [ADR 0110](decisions/0110-rename-mark-to-color-and-remove-mark-style.md))
 
 ### Fixed
-- **Security, sync, and shelf reliability**: updated Sparkle to 2.11.0 (fixing `GHSA-rw5q-p75w-q253`), prevented sync requests made as a pass ends from being dropped, preserved sender sensitivity judgments on sync, aligned shelf display limits and pending clip focus on reopen, paged `ModelContext` during sensitive-image rescans, and ensured delayed iOS text-edit merges redraw grid cards.
+- **Security, sync, and shelf reliability**: updated Sparkle to 2.11.0 (fixing `GHSA-rw5q-p75w-q253`), kept the iOS library scrolled to the top when new clips arrive, fixed RTL search field direction, smoothed GIF playback and Ask grid resets, prevented sync requests made as a pass ends from being dropped, preserved sender sensitivity judgments on sync, aligned shelf display limits and pending clip focus on reopen, paged `ModelContext` during sensitive-image rescans, and ensured delayed iOS text-edit merges redraw grid cards.
 
 ## [1.10.0] - 2026-12-06
 ### Added

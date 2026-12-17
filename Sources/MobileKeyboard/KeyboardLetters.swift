@@ -174,7 +174,7 @@ struct KeyboardLetters: View {
             .frame(width: width, height: height)
         }
         .buttonStyle(KeyboardKeyStyle(isAccent: true))
-        .accessibilityLabel(showsSearchIcon ? Text("Search") : Text("Done"))
+        .accessibilityLabel(showsSearchIcon ? Text("Search clips") : Text("Done"))
     }
 
     static func resolvedLayouts(

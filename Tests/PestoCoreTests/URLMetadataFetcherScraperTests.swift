@@ -90,4 +90,14 @@ struct URLMetadataFetcherScraperTests {
                 == URL(string: "https://media.example.com/anim.gif")
         )
     }
+
+    @Test("repeated unclosed <meta tags complete in linear time without catastrophic backtracking")
+    func whenHTMLHas256KBOfRepeatedOpenMetaTags_thenExtractionFinishesQuickly() {
+        let hostile = String(repeating: "<meta ", count: 40_000)
+        let start = ContinuousClock.now
+        #expect(URLMetadataFetcher.extractOGImageURL(from: hostile) == nil)
+        #expect(URLMetadataFetcher.extractTitle(from: hostile) == nil)
+        let elapsed = ContinuousClock.now - start
+        #expect(elapsed < .seconds(1))
+    }
 }

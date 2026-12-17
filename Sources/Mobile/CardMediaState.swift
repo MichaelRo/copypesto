@@ -87,11 +87,23 @@ final class CardMediaState {
         }
         if linkPicture == nil {
             let loaded = await CardMedia.linkMedia(for: itemID)
+            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+                return
+            }
             linkPicture = loaded.image
             linkIsAnimated = loaded.isAnimated
         }
         if await fetchPreview(), linkPicture == nil {
+            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+                return
+            }
             let loaded = await CardMedia.linkMedia(for: itemID)
+            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+                return
+            }
             linkPicture = loaded.image
             linkIsAnimated = loaded.isAnimated
         }

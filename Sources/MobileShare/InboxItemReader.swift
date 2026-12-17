@@ -93,17 +93,21 @@ enum InboxItemReader {
 
     private struct LoadedPDF {
         let data: Data?
-        let url: URL
         let size: Int?
+        let tooLarge: Bool
     }
 
     private struct LoadedFile {
-        let url: URL
         let poster: Data?
         let size: Int?
     }
 
     private static func pdf(from provider: NSItemProvider) async throws -> ReadResult? {
+        let directURL: URL? = if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            try? await fileURLObject(from: provider)
+        } else {
+            nil
+        }
         let type = UTType.pdf.identifier
         let loaded: LoadedPDF = try await withCheckedThrowingContinuation { continuation in
             _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
@@ -112,10 +116,17 @@ enum InboxItemReader {
                     return
                 }
                 let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                if let size, size <= InboxPolicy.maxPDFBytes, let bytes = try? Data(contentsOf: url), !bytes.isEmpty {
-                    continuation.resume(returning: LoadedPDF(data: bytes, url: url, size: size))
-                } else {
-                    continuation.resume(returning: LoadedPDF(data: nil, url: url, size: size))
+                do {
+                    let bytes = try CollectionFileReader.read(url, maxBytes: InboxPolicy.maxPDFBytes)
+                    continuation.resume(returning: LoadedPDF(
+                        data: bytes.isEmpty ? nil : bytes,
+                        size: size,
+                        tooLarge: false
+                    ))
+                } catch HistoryExporter.ImportError.fileTooLarge {
+                    continuation.resume(returning: LoadedPDF(data: nil, size: size, tooLarge: true))
+                } catch {
+                    continuation.resume(throwing: error)
                 }
             }
         }
@@ -125,40 +136,51 @@ enum InboxItemReader {
             }.value
             return ReadResult(item: item, previewPictureData: thumb, fileByteSize: loaded.size ?? bytes.count)
         }
-        guard let item = InboxItem.fileReference(loaded.url) else { return nil }
-        return ReadResult(item: item, previewPictureData: nil, fileByteSize: loaded.size)
+        if let directURL, let item = InboxItem.fileReference(directURL) {
+            return ReadResult(item: item, previewPictureData: nil, fileByteSize: loaded.size)
+        }
+        if loaded.tooLarge { throw InboxError.tooLarge }
+        return nil
     }
 
     private static func fileReference(of type: String, from provider: NSItemProvider) async throws -> ReadResult? {
-        let directURL: URL? = if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-            try? await fileURLObject(from: provider)
-        } else {
-            nil
+        guard provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+              let directURL = try? await fileURLObject(from: provider) else
+        {
+            throw Unreadable()
         }
-        let info: LoadedFile = try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+        let isVideo = FileClip.isVideo(directURL)
+            || UTType(type)?.conforms(to: .movie) == true
+            || UTType(type)?.conforms(to: .video) == true
+        if !isVideo {
+            let size = try? directURL.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            guard let item = InboxItem.fileReference(directURL) else { return nil }
+            return ReadResult(item: item, previewPictureData: nil, fileByteSize: size)
+        }
+        let info: LoadedFile = await withCheckedContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
                 guard let url else {
-                    if let directURL {
-                        continuation.resume(returning: LoadedFile(url: directURL, poster: nil, size: nil))
-                    } else {
-                        continuation.resume(throwing: error ?? Unreadable())
-                    }
+                    let size = try? directURL.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                    continuation.resume(returning: LoadedFile(poster: nil, size: size))
                     return
                 }
                 let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                let isVideo = FileClip.isVideo(url) || UTType(type)?.conforms(to: .movie) == true
-                    || UTType(type)?.conforms(to: .video) == true
                 // Extract the video frame before the provider's temporary URL disappears when this callback returns.
-                let poster = isVideo ? syncVideoPosterPNG(at: url, maxPixel: 660) : nil
-                continuation.resume(returning: LoadedFile(url: directURL ?? url, poster: poster, size: size))
+                let poster = syncVideoPosterPNG(at: url, maxPixel: 660)
+                continuation.resume(returning: LoadedFile(poster: poster, size: size))
             }
         }
-        guard let item = InboxItem.fileReference(info.url) else { return nil }
+        guard let item = InboxItem.fileReference(directURL) else { return nil }
         return ReadResult(item: item, previewPictureData: info.poster, fileByteSize: info.size)
     }
 
     private nonisolated static func syncVideoPosterPNG(at url: URL, maxPixel: Int) -> Data? {
-        let asset = AVURLAsset(url: url)
+        let asset = AVURLAsset(url: url, options: [
+            AVURLAssetAllowsCellularAccessKey: false,
+            AVURLAssetAllowsExpensiveNetworkAccessKey: false,
+            AVURLAssetAllowsConstrainedNetworkAccessKey: false,
+            AVURLAssetPreferPreciseDurationAndTimingKey: false
+        ])
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: maxPixel, height: maxPixel)
@@ -168,7 +190,10 @@ enum InboxItemReader {
             holder.withLock { $0 = image }
             semaphore.signal()
         }
-        _ = semaphore.wait(timeout: .now() + 2)
+        if semaphore.wait(timeout: .now() + 2) == .timedOut {
+            generator.cancelAllCGImageGeneration()
+            return nil
+        }
         guard let cgImage = holder.withLock({ $0 }) else { return nil }
         let dest = NSMutableData()
         guard let sink = CGImageDestinationCreateWithData(

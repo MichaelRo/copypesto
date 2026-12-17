@@ -20,10 +20,10 @@ public extension URLMetadataFetcher {
     /// resolving relative paths against `baseURL` when provided. Pure function — exposed for unit testing.
     nonisolated static func extractOGImageURL(from html: String, baseURL: URL? = nil) -> URL? {
         let patterns = [
-            #"<meta\s+[^>]*property=["']og:image(?::(?:secure_url|url))?["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*property=["']og:image(?::(?:secure_url|url))?["']"#,
-            #"<meta\s+[^>]*name=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*name=["']twitter:image(?::src)?["']"#
+            #"<meta\s+[^<>]*property=["']og:image(?::(?:secure_url|url))?["'][^<>]*content=["']([^"']+)["']"#,
+            #"<meta\s+[^<>]*content=["']([^"']+)["'][^<>]*property=["']og:image(?::(?:secure_url|url))?["']"#,
+            #"<meta\s+[^<>]*name=["']twitter:image(?::src)?["'][^<>]*content=["']([^"']+)["']"#,
+            #"<meta\s+[^<>]*content=["']([^"']+)["'][^<>]*name=["']twitter:image(?::src)?["']"#
         ]
         for pattern in patterns {
             guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
@@ -54,9 +54,9 @@ public extension URLMetadataFetcher {
 
     nonisolated static func extractTitle(from html: String) -> String? {
         let patterns = [
-            #"<meta\s+[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*property=["']og:title["']"#,
-            #"<title\b[^>]*>(.*?)</title>"#
+            #"<meta\s+[^<>]*property=["']og:title["'][^<>]*content=["']([^"']+)["']"#,
+            #"<meta\s+[^<>]*content=["']([^"']+)["'][^<>]*property=["']og:title["']"#,
+            #"<title\b[^<>]*>(.*?)</title>"#
         ]
         for pattern in patterns {
             guard let regex = try? NSRegularExpression(

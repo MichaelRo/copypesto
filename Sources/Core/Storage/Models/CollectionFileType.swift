@@ -37,13 +37,18 @@ public enum CollectionFileType {
     }
 
     /// Unpacks a `PSTO` binary envelope with a strict output byte cap (guarding against decompression bombs), or
-    /// returns legacy v1/v2 plain JSON bytes unchanged.
+    /// returns legacy v1/v2 plain JSON bytes unchanged (subject to the same cap).
     public static func unpack(_ data: Data, maxOutputBytes: Int = HistoryExporter.maxImportBytes) throws -> Data {
-        guard data.starts(with: envelopeMagic) else { return data }
+        guard maxOutputBytes >= 0 else { throw HistoryExporter.ImportError.fileTooLarge }
+        guard data.starts(with: envelopeMagic) else {
+            guard data.count <= maxOutputBytes else { throw HistoryExporter.ImportError.fileTooLarge }
+            return data
+        }
         guard data.count > headerLength else { throw CocoaError(.fileReadCorruptFile) }
-        let version = (UInt16(data[4]) << 8) | UInt16(data[5])
+        let start = data.startIndex
+        let version = (UInt16(data[start + 4]) << 8) | UInt16(data[start + 5])
         guard version == envelopeVersion else { throw HistoryExporter.ImportError.unsupportedVersion }
-        let compressed = data.subdata(in: headerLength..<data.count)
+        let compressed = Data(data.dropFirst(headerLength))
         return try boundedZlibDecompress(compressed, maxOutputBytes: maxOutputBytes)
     }
 
@@ -70,20 +75,25 @@ public enum CollectionFileType {
             stream.src_ptr = base
             stream.src_size = rawBuffer.count
             while true {
+                let prevSrcSize = stream.src_size
                 stream.dst_ptr = dstBuffer
                 stream.dst_size = chunkSize
                 let status = compression_stream_process(&stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue))
                 let produced = chunkSize - stream.dst_size
                 if produced > 0 {
-                    guard output.count + produced <= maxOutputBytes else {
+                    guard produced <= maxOutputBytes - output.count else {
                         throw HistoryExporter.ImportError.fileTooLarge
                     }
                     output.append(dstBuffer, count: produced)
                 }
                 switch status {
                 case COMPRESSION_STATUS_OK:
+                    guard produced > 0 || stream.src_size < prevSrcSize else {
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
                     continue
                 case COMPRESSION_STATUS_END:
+                    guard stream.src_size == 0 else { throw CocoaError(.fileReadCorruptFile) }
                     return
                 default:
                     throw CocoaError(.fileReadCorruptFile)

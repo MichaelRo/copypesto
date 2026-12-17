@@ -133,5 +133,19 @@ struct CollectionFileTypeTests {
         #expect(throws: HistoryExporter.ImportError.unsupportedVersion) {
             try CollectionFileType.unpack(futureVersion)
         }
+        // Non-zero startIndex Data slice unpacks cleanly without crashing.
+        let prefixed = Data([0x00, 0xFF]) + packed
+        let slice = prefixed.dropFirst(2)
+        #expect(try CollectionFileType.unpack(slice, maxOutputBytes: 100_000) == big)
+        // Legacy uncompressed JSON still respects maxOutputBytes.
+        let legacy = Data(repeating: 0x7B, count: 2048)
+        #expect(throws: HistoryExporter.ImportError.fileTooLarge) {
+            try CollectionFileType.unpack(legacy, maxOutputBytes: 1024)
+        }
+        // Corrupt zlib stream after a valid header is rejected.
+        let corrupt = Data([0x50, 0x53, 0x54, 0x4F, 0x00, 0x03, 0xFF, 0xFF, 0xFF, 0xFF])
+        #expect(throws: Error.self) {
+            try CollectionFileType.unpack(corrupt, maxOutputBytes: 100_000)
+        }
     }
 }

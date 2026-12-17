@@ -96,7 +96,7 @@ public enum FileClip {
     }
 
     public static func symbolName(for url: URL) -> String {
-        if isFolder(url) { return "folder.fill" }
+        if url.hasDirectoryPath { return "folder.fill" }
         let ext = url.pathExtension.lowercased()
         if videoExtensions.contains(ext) { return "film.fill" }
         if ext == "pdf" { return "doc.richtext.fill" }

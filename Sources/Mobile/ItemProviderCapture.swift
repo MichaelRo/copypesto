@@ -48,12 +48,11 @@ enum ItemProviderCapture {
             return await ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)?
                 .with(sourceImageURL: animatedAddress(from: provider))
         case .pdf:
-            let pdfData = try await data(of: UTType.pdf.identifier, from: provider)
-            if pdfData.count <= InboxPolicy.maxPDFBytes {
+            if let pdfData = try? await boundedPDFData(from: provider), !pdfData.isEmpty {
                 return ClipCapture.picture(pdfData, typeIdentifier: UTType.pdf.identifier)
             }
-            if let fileURL = try? await fileURL(of: UTType.pdf.identifier, from: provider) {
-                return ClipCapture.fileReference(fileURL)
+            if let direct = try? await loadFileURLObject(from: provider) {
+                return ClipCapture.fileReference(direct)
             }
             return nil
         case .link:
@@ -67,25 +66,23 @@ enum ItemProviderCapture {
             let encoding: String.Encoding = type == UTType.utf16PlainText.identifier ? .utf16 : .utf8
             guard let text = String(data: raw, encoding: encoding) else { throw Unreadable() }
             return ClipCapture.text(text)
-        case let .file(type):
-            let fileURL = try await fileURL(of: type, from: provider)
-            return ClipCapture.fileReference(fileURL)
+        case .file:
+            guard provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) else { return nil }
+            let direct = try await loadFileURLObject(from: provider)
+            return ClipCapture.fileReference(direct)
         }
     }
 
-    private static func fileURL(of typeIdentifier: String, from provider: NSItemProvider) async throws -> URL {
-        if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-            if let direct = try? await loadFileURLObject(from: provider) {
-                return direct
-            }
-        }
-        return try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
-                if let url {
-                    continuation.resume(returning: url)
-                } else {
+    private static func boundedPDFData(from provider: NSItemProvider) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { url, error in
+                guard let url else {
                     continuation.resume(throwing: error ?? Unreadable())
+                    return
                 }
+                continuation.resume(with: Result {
+                    try CollectionFileReader.read(url, maxBytes: InboxPolicy.maxPDFBytes)
+                })
             }
         }
     }

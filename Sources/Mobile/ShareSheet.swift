@@ -41,7 +41,7 @@ final class FileActivityItemSource: NSObject, UIActivityItemSource, @unchecked S
         metadata.title = title
         metadata.originalURL = url
         metadata.url = url
-        if let icon = UIImage(named: "AppIcon") {
+        if let icon = UIImage(named: "WelcomeJar") {
             metadata.iconProvider = NSItemProvider(object: icon)
         }
         return metadata

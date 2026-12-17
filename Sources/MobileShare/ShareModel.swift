@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import os
 import PestoCore
+import UIKit
 
 /// The share sheet's one job: read what was shared, show a Pesto-styled preview card, and on Save seal it into the
 /// inbox.
@@ -22,6 +23,20 @@ final class ShareModel {
         let title: String
         let detail: String?
         let pictureData: Data?
+        let previewImage: UIImage?
+
+        init(kind: PreviewKind, title: String, detail: String?, pictureData: Data?) {
+            self.kind = kind
+            self.title = title
+            self.detail = detail
+            self.pictureData = pictureData
+            previewImage = pictureData.flatMap(UIImage.init(data:))
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.kind == rhs.kind && lhs.title == rhs.title
+                && lhs.detail == rhs.detail && lhs.pictureData == rhs.pictureData
+        }
     }
 
     enum Phase: Equatable {
@@ -73,26 +88,33 @@ final class ShareModel {
     }
 
     func save() async {
-        guard let inbox, let item else { return }
+        guard case .ready = phase, let inbox, let pending = item else { return }
+        item = nil
         do {
-            try inbox.deposit(item)
+            try inbox.deposit(pending)
             phase = .saved
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved to Pesto"))
             try? await Task.sleep(for: .milliseconds(550))
             finish(true)
         } catch let error as InboxError {
             refuse(error)
         } catch {
             Self.logger.error("Saving a share failed: \(error.localizedDescription, privacy: .public)")
-            phase = .refused(String(localized: "Couldn\u{2019}t save to Pesto."))
+            let message = String(localized: "Couldn\u{2019}t save to Pesto.")
+            phase = .refused(message)
+            UIAccessibility.post(notification: .announcement, argument: message)
         }
     }
 
     func cancel() {
+        guard phase != .saved else { return }
         finish(false)
     }
 
     private func refuse(_ error: InboxError) {
-        phase = .refused(Self.message(for: error))
+        let message = Self.message(for: error)
+        phase = .refused(message)
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     static func message(for error: InboxError) -> String {

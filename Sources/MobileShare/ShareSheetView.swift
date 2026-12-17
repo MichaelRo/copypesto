@@ -10,8 +10,11 @@ struct ShareSheetView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                content
-                    .frame(maxWidth: .infinity, alignment: .top)
+                ScrollView {
+                    content
+                        .frame(maxWidth: .infinity, alignment: .top)
+                }
+                .scrollBounceBehavior(.basedOnSize)
                 if isReady {
                     Button {
                         Task { await model.save() }
@@ -23,9 +26,8 @@ struct ShareSheetView: View {
                             .padding(.vertical, 13)
                             .background(Self.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShareActionButtonStyle())
                 }
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -36,12 +38,7 @@ struct ShareSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { model.cancel() }
-                }
-                if isReady {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { Task { await model.save() } }
-                            .fontWeight(.semibold)
-                    }
+                        .disabled(model.phase == .saved)
                 }
             }
         }
@@ -73,6 +70,7 @@ struct ShareSheetView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.largeTitle)
                     .foregroundStyle(Self.accent)
+                    .accessibilityHidden(true)
                 Text("Saved to Pesto")
                     .font(.headline)
             }
@@ -84,6 +82,7 @@ struct ShareSheetView: View {
                 Image(systemName: "exclamationmark.circle")
                     .font(.title)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(message)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -97,12 +96,13 @@ struct ShareSheetView: View {
 
     private func previewCard(_ preview: ShareModel.Preview) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let data = preview.pictureData, let image = UIImage(data: data) {
+            if let image = preview.previewImage {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: 200)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel(preview.title)
             }
             switch preview.kind {
             case .picture:
@@ -176,5 +176,12 @@ struct ShareSheetView: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.75)
             }
+    }
+}
+
+private struct ShareActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.82 : 1)
     }
 }

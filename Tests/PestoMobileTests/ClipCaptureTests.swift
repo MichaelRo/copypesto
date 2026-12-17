@@ -41,7 +41,8 @@ struct ClipCaptureTests {
         #expect(ItemProviderCapture
             .choose(typeIdentifiers: ["com.adobe.photoshop-image"]) == .pictureToConvert("com.adobe.photoshop-image"))
         #expect(ItemProviderCapture.choose(typeIdentifiers: ["public.utf8-plain-text", "public.url"]) == .link)
-        #expect(ItemProviderCapture.choose(typeIdentifiers: ["public.file-url"]) == nil)
+        #expect(ItemProviderCapture.choose(typeIdentifiers: ["public.file-url"]) == .file("public.file-url"))
+        #expect(ItemProviderCapture.choose(typeIdentifiers: ["com.adobe.pdf"]) == .pdf)
         #expect(ItemProviderCapture.choose(typeIdentifiers: ["public.plain-text"]) == .text)
         #expect(ItemProviderCapture.choose(typeIdentifiers: ["com.example.unknown"]) == nil)
     }

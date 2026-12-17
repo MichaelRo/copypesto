@@ -24,26 +24,31 @@ struct KeyboardSettingsPanel: View {
                 }
             }
             .pickerStyle(.segmented)
-            VStack(alignment: .leading, spacing: 8) {
-                KeyboardSizePreview(
-                    size: size, entries: Array(sample.prefix(8)), chipTitles: chipTitles,
-                    theme: theme, appIcons: appIcons, allowsHorizontalScroll: true,
-                    picture: { entry in
-                        (QuickInsertThumbStore.current?.thumbnail(
-                            for: entry,
-                            key: KeyboardThumbnails.shared.setKey
-                        ) ?? entry.thumbnail)
-                            .flatMap { KeyboardThumbnails.shared.picture(for: entry.id, data: $0) }
-                            .map { ($0.image, $0.backdrop) }
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 8) {
+                    KeyboardSizePreview(
+                        size: size, entries: Array(sample.prefix(8)), chipTitles: chipTitles,
+                        theme: theme, appIcons: appIcons, allowsHorizontalScroll: true,
+                        picture: { entry in
+                            (QuickInsertThumbStore.current?.thumbnail(
+                                for: entry,
+                                key: KeyboardThumbnails.shared.setKey
+                            ) ?? entry.thumbnail)
+                                .flatMap { KeyboardThumbnails.shared.picture(for: entry.id, data: $0) }
+                                .map { ($0.image, $0.backdrop) }
+                        }
+                    )
+                    if openSettings == nil {
+                        Text("More settings are in Pesto: Settings → Keyboard & AutoFill.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                )
-                if openSettings == nil {
-                    Text("More settings are in Pesto: Settings → Keyboard & AutoFill.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

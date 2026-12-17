@@ -13,8 +13,8 @@ music="${PESTO_TEASER_MUSIC:-}"
 frames_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --website) website="$2"; shift 2 ;;
-    --music) music="$2"; shift 2 ;;
+    --website) [ $# -ge 2 ] || { echo "teaser.sh: --website requires a path" >&2; exit 2; }; website="$2"; shift 2 ;;
+    --music) [ $# -ge 2 ] || { echo "teaser.sh: --music requires a file" >&2; exit 2; }; music="$2"; shift 2 ;;
     --frames-only) frames_only=1; shift ;;
     *) echo "teaser.sh: unknown option $1" >&2; exit 2 ;;
   esac
@@ -86,4 +86,4 @@ if [ "$frames_only" = 1 ]; then
   exit 0
 fi
 (cd "$website/video/teaser" && ./scripts/make_film.sh --music "$music")
-echo "Done. Look at both films, then run the website's build and tests, and commit the files it changed."
+echo "Done. In $website run: npm run build && npm run poster && npm run og && npm run build && npx vitest run, then look at both films and posters."

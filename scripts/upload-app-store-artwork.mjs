@@ -23,6 +23,8 @@ export function parseUploadArgs(argv) {
   let bundleId = process.env.ASC_BUNDLE_ID || "net.copypesto.pesto";
   let dryRun = false;
   let help = false;
+  let replace = false;
+  let suffix = "";
   const only = new Set();
 
   for (let i = 0; i < argv.length; i++) {
@@ -31,7 +33,9 @@ export function parseUploadArgs(argv) {
       help = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
-    } else if (arg === "--dir" || arg === "--bundle-id" || arg === "--only") {
+    } else if (arg === "--replace") {
+      replace = true;
+    } else if (arg === "--dir" || arg === "--bundle-id" || arg === "--only" || arg === "--suffix") {
       const next = argv[i + 1];
       if (!next || next.startsWith("-")) {
         throw new Error(`Missing value for ${arg}`);
@@ -41,6 +45,8 @@ export function parseUploadArgs(argv) {
         artworkDir = path.resolve(next);
       } else if (arg === "--bundle-id") {
         bundleId = next;
+      } else if (arg === "--suffix") {
+        suffix = next.trim();
       } else {
         for (const item of next.split(",")) {
           if (item.trim()) only.add(item.trim());
@@ -51,7 +57,7 @@ export function parseUploadArgs(argv) {
     }
   }
 
-  return { artworkDir, bundleId, dryRun, help, only };
+  return { artworkDir, bundleId, dryRun, help, only, replace, suffix };
 }
 
 export function collectValidatedArtwork(artworkDir, only = new Set()) {
@@ -124,7 +130,15 @@ async function ascFetch(token, urlPath, init = {}) {
   if (res.status === 204) return null;
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`ASC API ${init.method || "GET"} ${urlPath} -> ${res.status}: ${text}`);
+    const err = new Error(`ASC API ${init.method || "GET"} ${urlPath} -> ${res.status}: ${text}`);
+    err.status = res.status;
+    try {
+      const parsed = text ? JSON.parse(text) : null;
+      err.codes = Array.isArray(parsed?.errors) ? parsed.errors.map((e) => e?.code).filter(Boolean) : [];
+    } catch {
+      err.codes = [];
+    }
+    throw err;
   }
   return text ? JSON.parse(text) : null;
 }
@@ -147,11 +161,107 @@ async function uploadChunked(uploadOperations, fileBuffer) {
   }
 }
 
+export async function listLibraryImages(fetchFn, token, libraryId) {
+  const images = [];
+  let nextUrl = `/v1/appAssetLibraries/${libraryId}/images?limit=200`;
+  while (nextUrl) {
+    const page = await fetchFn(token, nextUrl);
+    if (Array.isArray(page?.data)) {
+      images.push(...page.data);
+    }
+    nextUrl = page?.links?.next || null;
+  }
+  return images;
+}
+
+export async function uploadArtworkItems(
+  items,
+  { libraryId, ascFetch: fetchFn, uploadChunked: chunkUploader, token, replace = false, suffix = "", log = console.log }
+) {
+  const existing = await listLibraryImages(fetchFn, token, libraryId);
+  const byReferenceName = new Map();
+  for (const entry of existing) {
+    const refName = entry?.attributes?.referenceName;
+    if (refName && entry?.attributes?.category === "CREATIVE_ASSETS") {
+      byReferenceName.set(refName, entry);
+    }
+  }
+
+  for (const item of items) {
+    const referenceName = suffix ? `${item.referenceName} ${suffix}` : item.referenceName;
+    const current = byReferenceName.get(referenceName);
+    const state = current?.attributes?.assetDeliveryState?.state;
+    const isZombie = state === "AWAITING_UPLOAD" || state === "FAILED";
+
+    if (current && !replace && !isZombie) {
+      log(`Already uploaded (skipping): ${item.fileName} (${referenceName}, appAssetLibraryImages/${current.id})`);
+      continue;
+    }
+
+    if (current && (replace || isZombie)) {
+      try {
+        await fetchFn(token, `/v1/appAssetLibraryImages/${current.id}`, { method: "DELETE" });
+      } catch (err) {
+        if (err?.status === 409) {
+          throw new Error(
+            `Cannot replace '${referenceName}' (appAssetLibraryImages/${current.id}): it is attached to an active placement. Re-run with --suffix <tag> or unlink the placement in App Store Connect.`,
+            { cause: err }
+          );
+        }
+        throw err;
+      }
+    }
+
+    let created;
+    try {
+      created = await fetchFn(token, "/v1/appAssetLibraryImages", {
+        method: "POST",
+        body: JSON.stringify(
+          buildCreateImagePayload({
+            libraryId,
+            fileName: item.fileName,
+            fileSize: item.fileSize,
+            referenceName,
+          })
+        ),
+      });
+    } catch (err) {
+      const isDuplicate =
+        err?.status === 409 &&
+        Array.isArray(err?.codes) &&
+        err.codes.includes("ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE");
+      if (isDuplicate && !replace) {
+        log(`Already uploaded (409 duplicate, skipping): ${item.fileName} (${referenceName})`);
+        continue;
+      }
+      throw err;
+    }
+
+    const imageId = created.data.id;
+    const ops = created.data.attributes?.uploadOperations || [];
+    if (ops.length === 0) {
+      throw new Error(`ASC returned no uploadOperations for ${item.fileName}`);
+    }
+    await chunkUploader(ops, item.buffer);
+    await fetchFn(token, `/v1/appAssetLibraryImages/${imageId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        data: {
+          type: "appAssetLibraryImages",
+          id: imageId,
+          attributes: { uploaded: true },
+        },
+      }),
+    });
+    log(`Uploaded ${item.fileName} -> appAssetLibraryImages/${imageId}`);
+  }
+}
+
 async function main() {
-  const { artworkDir, bundleId, dryRun, help, only } = parseUploadArgs(process.argv.slice(2));
+  const { artworkDir, bundleId, dryRun, help, only, replace, suffix } = parseUploadArgs(process.argv.slice(2));
   if (help) {
     console.log(
-      "Usage: node scripts/upload-app-store-artwork.mjs [--dir <path>] [--bundle-id <id>] [--only universal,header,search] [--dry-run]"
+      "Usage: node scripts/upload-app-store-artwork.mjs [--dir <path>] [--bundle-id <id>] [--only universal,header,search] [--replace] [--suffix <tag>] [--dry-run]"
     );
     return;
   }
@@ -190,36 +300,14 @@ async function main() {
     throw new Error(`App Asset Library not found for app ${app.id}`);
   }
 
-  for (const item of items) {
-    const created = await ascFetch(token, "/v1/appAssetLibraryImages", {
-      method: "POST",
-      body: JSON.stringify(
-        buildCreateImagePayload({
-          libraryId: library.id,
-          fileName: item.fileName,
-          fileSize: item.fileSize,
-          referenceName: item.referenceName,
-        })
-      ),
-    });
-    const imageId = created.data.id;
-    const ops = created.data.attributes?.uploadOperations || [];
-    if (ops.length === 0) {
-      throw new Error(`ASC returned no uploadOperations for ${item.fileName}`);
-    }
-    await uploadChunked(ops, item.buffer);
-    await ascFetch(token, `/v1/appAssetLibraryImages/${imageId}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        data: {
-          type: "appAssetLibraryImages",
-          id: imageId,
-          attributes: { uploaded: true },
-        },
-      }),
-    });
-    console.log(`Uploaded ${item.fileName} -> appAssetLibraryImages/${imageId}`);
-  }
+  await uploadArtworkItems(items, {
+    libraryId: library.id,
+    ascFetch,
+    uploadChunked,
+    token,
+    replace,
+    suffix,
+  });
 
   console.log("Done. Submit and assign placements in App Store Connect Asset Library.");
 }

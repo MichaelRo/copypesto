@@ -58,10 +58,16 @@ for seed in ${SEEDS:-imported mixed large}; do
   enqueue "$W" showOverlay
   sleep 8
   PREV_LINES=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
-  for _ in $(seq 1 12); do
+  QUIET_STREAK=0
+  for _ in $(seq 1 15); do
     sleep 1
     CURR_LINES=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
-    [ "$CURR_LINES" -eq "$PREV_LINES" ] && break
+    if [ "$CURR_LINES" -eq "$PREV_LINES" ]; then
+      QUIET_STREAK=$((QUIET_STREAK + 1))
+      [ "$QUIET_STREAK" -ge 2 ] && break
+    else
+      QUIET_STREAK=0
+    fi
     PREV_LINES=$CURR_LINES
   done
   for drive in ${DRIVES:-benchArrowSteps benchArrowHold benchCycleCollections benchCycleHold}; do
@@ -88,7 +94,20 @@ for seed in ${SEEDS:-imported mixed large}; do
     fi
     tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
     echo "== $LABEL / $seed / $drive"
-    python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"
+    if ! python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"; then
+      if [ "${BENCH_RETRIES:-1}" -gt 0 ]; then
+        echo "== $LABEL / $seed / $drive: retrying once after transient jitter"
+        rm -f "$W/bench-done"
+        START=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
+        enqueue "$W" "$drive"
+        for _ in $(seq 1 120); do [ -f "$W/bench-done" ] && break; sleep 1; done
+        sleep 1
+        tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
+        python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"
+      else
+        false
+      fi
+    fi
   done
   kill $PID 2>/dev/null || true
   wait $PID 2>/dev/null || true

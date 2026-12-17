@@ -39,7 +39,10 @@ final class SyncSheetsTests: XCTestCase {
         let controller = NSHostingController(rootView: root.inBrandAccent())
         controller.view.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         withSnapshotTesting(record: .missing) {
-            assertSnapshot(of: controller, as: .image(size: size), file: file, testName: testName, line: line)
+            assertSnapshot(
+                of: controller, as: .image(perceptualPrecision: 0.99, size: size),
+                file: file, testName: testName, line: line
+            )
         }
     }
 

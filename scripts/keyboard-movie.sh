@@ -19,14 +19,23 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+runtime="$(scripts/pick-ios-simulator.sh --runtime)"
+[ -n "$runtime" ] || { echo "keyboard-movie.sh: no available iOS Simulator runtime found." >&2; exit 1; }
 case "${1:-iphone}" in
-    iphone) type=iPhone-18-Pro-Max; width=880 ;;
-    ipad) type=iPad-Pro-13-inch-M5-12GB; width=1080 ;;
+    iphone)
+        type="$(scripts/pick-ios-simulator.sh --device-type '^iPhone [0-9]+ Pro Max$' --runtime-id "$runtime")"
+        width=880
+        ;;
+    ipad)
+        type="$(scripts/pick-ios-simulator.sh --device-type '^iPad Pro 13-inch' --runtime-id "$runtime")"
+        width=1080
+        ;;
     *) exit 2 ;;
 esac
+[ -n "$type" ] || { echo "keyboard-movie.sh: missing Simulator device type for $runtime." >&2; exit 1; }
 make generate >"$take/generate.log"
 name="Pesto Keyboard Preview $(uuidgen)"
-device=$(xcrun simctl create "$name" "com.apple.CoreSimulator.SimDeviceType.$type" com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+device=$(xcrun simctl create "$name" "$type" "$runtime")
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b >"$take/boot.log"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryLevel 100 --batteryState charged

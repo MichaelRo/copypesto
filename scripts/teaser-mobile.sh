@@ -41,30 +41,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-runtime="$(xcrun simctl list runtimes available -j | python3 -c '
-import json, sys
-runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
-runtimes.sort(key=lambda r: (tuple(int(p) for p in r["version"].split(".")), len(r.get("supportedDeviceTypes", []))))
-print(runtimes[-1]["identifier"] if runtimes else "")
-')"
+runtime="$(scripts/pick-ios-simulator.sh --runtime)"
 [ -n "$runtime" ] || { echo "teaser-mobile.sh: no available iOS Simulator runtime found." >&2; exit 1; }
 
-pick_device_type() {
-  local pattern="$1"
-  xcrun simctl list runtimes available -j | python3 -c '
-import json, re, sys
-rt_id, pat = sys.argv[1], re.compile(sys.argv[2])
-runtimes = json.load(sys.stdin)["runtimes"]
-supported = next((r.get("supportedDeviceTypes", []) for r in runtimes if r["identifier"] == rt_id), [])
-matches = [d["identifier"] for d in supported if pat.search(d["name"])]
-print(matches[-1] if matches else "")
-' "$runtime" "$pattern"
-}
-
-phone_type="$(pick_device_type '^iPhone [0-9]+ Pro Max$')"
-[ -n "$phone_type" ] || phone_type="$(pick_device_type '^iPhone [0-9]+ Pro$')"
-pad_type="$(pick_device_type '^iPad Pro 13-inch')"
-[ -n "$pad_type" ] || pad_type="$(pick_device_type '^iPad Pro')"
+phone_type="$(scripts/pick-ios-simulator.sh --device-type '^iPhone [0-9]+ Pro Max$' --runtime-id "$runtime")"
+[ -n "$phone_type" ] || phone_type="$(scripts/pick-ios-simulator.sh --device-type '^iPhone [0-9]+ Pro$' --runtime-id "$runtime")"
+pad_type="$(scripts/pick-ios-simulator.sh --device-type '^iPad Pro 13-inch' --runtime-id "$runtime")"
+[ -n "$pad_type" ] || pad_type="$(scripts/pick-ios-simulator.sh --device-type '^iPad Pro' --runtime-id "$runtime")"
 [ -n "$phone_type" ] && [ -n "$pad_type" ] || {
   echo "teaser-mobile.sh: missing iPhone or iPad Simulator device type." >&2
   exit 1

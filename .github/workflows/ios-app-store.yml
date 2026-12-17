@@ -89,6 +89,12 @@ jobs:
           tools="$(scripts/install-tools.sh)"
           echo "$tools" >> "$GITHUB_PATH"
 
+      - name: Restore SwiftPM's download store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
+
       - name: Generate Xcode project
         run: make generate
 
@@ -163,6 +169,12 @@ jobs:
         run: |
           tools="$(scripts/install-tools.sh)"
           echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Restore SwiftPM's download store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
 
       - name: Generate Xcode project
         run: make generate
@@ -333,7 +345,7 @@ jobs:
   upload-artwork:
     name: Upload Creative Assets to ASC Asset Library
     needs: [frame-screenshots]
-    if: inputs.upload_artwork
+    if: inputs.upload_artwork || inputs.upload_screenshots
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 15
@@ -367,6 +379,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          REPLACE: "1"
         run: make upload-app-store-artwork
 
       - name: Clean up ephemeral ASC key
@@ -432,6 +445,12 @@ jobs:
         run: |
           tools="$(scripts/install-tools.sh)"
           echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Restore SwiftPM's download store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Pesto.resolved', 'Package.swift', 'Pesto.yml') }}
 
       - name: Materialize ASC API key
         env:

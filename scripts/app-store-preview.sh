@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 output="$PWD/.build/motion"
 derived="$PWD/.build/xcode-ios-app"
-simulator_version="27.2"
-runtime="com.apple.CoreSimulator.SimRuntime.iOS-${simulator_version/./-}"
+runtime="$(scripts/pick-ios-simulator.sh --runtime)"
+[ -n "$runtime" ] || { echo "app-store-preview.sh: no available iOS Simulator runtime found." >&2; exit 1; }
 architecture="$(uname -m)"
 sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 copy="Meet at Gate B7 at noon"
@@ -68,19 +68,15 @@ for tool in "${tools[@]}"; do
     command -v "$tool" >/dev/null || { echo "Install $tool before capturing previews." >&2; exit 1; }
 done
 
-phone="iPhone-18-Pro-Max"
-pad="iPad-Pro-13-inch-M5-12GB"
-runtimes=$(xcrun simctl list runtimes available)
-if ! grep -Fq "$runtime" <<<"$runtimes"; then
-    echo "Install the iOS $simulator_version Simulator runtime in Xcode Settings > Components." >&2
-    exit 1
-fi
-types=$(xcrun simctl list devicetypes)
+phone="$(scripts/pick-ios-simulator.sh --device-type '^iPhone [0-9]+ Pro Max$' --runtime-id "$runtime")"
+[ -n "$phone" ] || phone="$(scripts/pick-ios-simulator.sh --device-type '^iPhone [0-9]+ Pro$' --runtime-id "$runtime")"
+pad="$(scripts/pick-ios-simulator.sh --device-type '^iPad Pro 13-inch' --runtime-id "$runtime")"
+[ -n "$pad" ] || pad="$(scripts/pick-ios-simulator.sh --device-type '^iPad Pro' --runtime-id "$runtime")"
 for layout in "${layouts[@]}"; do
-    type=$phone
-    if [[ "$layout" == ipad ]]; then type=$pad; fi
-    if ! grep -Fq "com.apple.CoreSimulator.SimDeviceType.$type)" <<<"$types"; then
-        echo "Xcode is missing the $type simulator device type." >&2
+    type="$phone"
+    if [[ "$layout" == ipad ]]; then type="$pad"; fi
+    if [[ -z "$type" ]]; then
+        echo "Xcode is missing a compatible $layout simulator device type for $runtime." >&2
         exit 1
     fi
 done
@@ -125,7 +121,7 @@ capture() {
 
     if [[ "$mode" == trip ]]; then test="test_whenOrganizingATrip_thenCopyFlightAndGateTogether"; fi
 
-    device=$(xcrun simctl create "Pesto Preview $layout $appearance" "com.apple.CoreSimulator.SimDeviceType.$type" "$runtime")
+    device=$(xcrun simctl create "Pesto Preview $layout $appearance" "$type" "$runtime")
     devices+=("$device")
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b

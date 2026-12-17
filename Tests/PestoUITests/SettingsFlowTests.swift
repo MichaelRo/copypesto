@@ -166,6 +166,7 @@ final class SettingsFlowTests: PestoUITestCase {
         send(.openSettings)
         XCTAssertTrue(settingsWindow.waitUntilExists(timeout: 10))
         element(AccessibilityID.settingsSidebar("General")).click()
+        app.activate()
         let statusItem = app.statusItems.firstMatch
         guard statusItem.waitUntilExists(timeout: 10) else {
             // A full menu bar (Spotify, podcasts, ...) leaves Pesto's icon out; Settings then says so.

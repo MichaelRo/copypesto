@@ -11,6 +11,7 @@ import {
   buildCreateImagePayload,
   collectValidatedArtwork,
   parseUploadArgs,
+  uploadArtworkItems,
 } from "./upload-app-store-artwork.mjs";
 
 function crc32(buf) {
@@ -59,8 +60,10 @@ test("parseUploadArgs handles flags and validates missing values", () => {
   assert.throws(() => parseUploadArgs(["--dir"]), /Missing value for --dir/);
   assert.throws(() => parseUploadArgs(["--bundle-id", "--dry-run"]), /Missing value for --bundle-id/);
   assert.throws(() => parseUploadArgs(["--bogus"]), /Unknown argument/);
-  const parsed = parseUploadArgs(["--dry-run", "--only", "header,search", "--bundle-id", "net.copypesto.pesto"]);
+  const parsed = parseUploadArgs(["--dry-run", "--only", "header,search", "--bundle-id", "net.copypesto.pesto", "--replace", "--suffix", "v1.12.0"]);
   assert.equal(parsed.dryRun, true);
+  assert.equal(parsed.replace, true);
+  assert.equal(parsed.suffix, "v1.12.0");
   assert.equal(parsed.bundleId, "net.copypesto.pesto");
   assert.deepEqual([...parsed.only], ["header", "search"]);
   assert.equal(parseUploadArgs(["--help"]).help, true);
@@ -119,4 +122,139 @@ test("collectValidatedArtwork validates dimensions and rejects missing or malfor
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("uploadArtworkItems is idempotent on COMPLETE, cleans up zombies, supports --replace and --suffix, and handles 409", async () => {
+  const sampleItem = {
+    id: "header",
+    fileName: "header.png",
+    referenceName: "Pesto Dedicated Header (21:9)",
+    fileSize: 4,
+    buffer: Buffer.from([1, 2, 3, 4]),
+  };
+
+  // 1. Skips COMPLETE existing asset
+  const logsSkip = [];
+  await uploadArtworkItems([sampleItem], {
+    libraryId: "lib-1",
+    token: "tok",
+    log: (m) => logsSkip.push(m),
+    ascFetch: async (_tok, urlPath) => {
+      if (urlPath.startsWith("/v1/appAssetLibraries/")) {
+        return {
+          data: [
+            {
+              id: "img-existing",
+              attributes: {
+                referenceName: "Pesto Dedicated Header (21:9)",
+                category: "CREATIVE_ASSETS",
+                assetDeliveryState: { state: "COMPLETE" },
+              },
+            },
+          ],
+        };
+      }
+      throw new Error(`Unexpected call: ${urlPath}`);
+    },
+    uploadChunked: async () => {
+      throw new Error("should not upload");
+    },
+  });
+  assert.ok(logsSkip[0].includes("Already uploaded (skipping)"));
+
+  // 2. Deletes zombie AWAITING_UPLOAD reservation and re-uploads
+  const callsZombie = [];
+  await uploadArtworkItems([sampleItem], {
+    libraryId: "lib-1",
+    token: "tok",
+    log: () => {},
+    ascFetch: async (_tok, urlPath, init = {}) => {
+      callsZombie.push(`${init.method || "GET"} ${urlPath}`);
+      if (urlPath.startsWith("/v1/appAssetLibraries/")) {
+        return {
+          data: [
+            {
+              id: "img-zombie",
+              attributes: {
+                referenceName: "Pesto Dedicated Header (21:9)",
+                category: "CREATIVE_ASSETS",
+                assetDeliveryState: { state: "AWAITING_UPLOAD" },
+              },
+            },
+          ],
+        };
+      }
+      if (init.method === "DELETE") return null;
+      if (init.method === "POST") {
+        return { data: { id: "img-new", attributes: { uploadOperations: [{ url: "https://u", offset: 0, length: 4 }] } } };
+      }
+      if (init.method === "PATCH") return { data: { id: "img-new" } };
+      throw new Error(`Unexpected: ${urlPath}`);
+    },
+    uploadChunked: async () => {},
+  });
+  assert.deepEqual(callsZombie, [
+    "GET /v1/appAssetLibraries/lib-1/images?limit=200",
+    "DELETE /v1/appAssetLibraryImages/img-zombie",
+    "POST /v1/appAssetLibraryImages",
+    "PATCH /v1/appAssetLibraryImages/img-new",
+  ]);
+
+  // 3. --replace surfaces actionable message on 409 DELETE (in use by placement)
+  await assert.rejects(
+    () =>
+      uploadArtworkItems([sampleItem], {
+        libraryId: "lib-1",
+        token: "tok",
+        replace: true,
+        log: () => {},
+        ascFetch: async (_tok, urlPath, init = {}) => {
+          if (urlPath.startsWith("/v1/appAssetLibraries/")) {
+            return {
+              data: [
+                {
+                  id: "img-live",
+                  attributes: {
+                    referenceName: "Pesto Dedicated Header (21:9)",
+                    category: "CREATIVE_ASSETS",
+                    assetDeliveryState: { state: "COMPLETE" },
+                  },
+                },
+              ],
+            };
+          }
+          if (init.method === "DELETE") {
+            const err = new Error("409");
+            err.status = 409;
+            throw err;
+          }
+          throw new Error(`Unexpected: ${urlPath}`);
+        },
+        uploadChunked: async () => {},
+      }),
+    /--suffix/
+  );
+
+  // 4. --suffix appends tag and defensive 409 DUPLICATE on POST skips cleanly
+  const logs409 = [];
+  await uploadArtworkItems([sampleItem], {
+    libraryId: "lib-1",
+    token: "tok",
+    suffix: "v1.12.0",
+    log: (m) => logs409.push(m),
+    ascFetch: async (_tok, urlPath, init = {}) => {
+      if (urlPath.startsWith("/v1/appAssetLibraries/")) return { data: [] };
+      if (init.method === "POST") {
+        const body = JSON.parse(init.body);
+        assert.equal(body.data.attributes.referenceName, "Pesto Dedicated Header (21:9) v1.12.0");
+        const err = new Error("409 duplicate");
+        err.status = 409;
+        err.codes = ["ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE"];
+        throw err;
+      }
+      throw new Error(`Unexpected: ${urlPath}`);
+    },
+    uploadChunked: async () => {},
+  });
+  assert.ok(logs409[0].includes("409 duplicate, skipping"));
 });

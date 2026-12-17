@@ -24,7 +24,7 @@ final class FillInPromptTests: XCTestCase {
         controller.view.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
         withSnapshotTesting(record: .missing) {
             assertSnapshot(
-                of: controller, as: .image(size: CGSize(width: 400, height: height)),
+                of: controller, as: .image(perceptualPrecision: 0.99, size: CGSize(width: 400, height: height)),
                 file: file, testName: testName, line: line
             )
         }

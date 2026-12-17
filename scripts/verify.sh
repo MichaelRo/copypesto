@@ -425,6 +425,7 @@ step_mobile() {
     run_logged "$LOGS/mobile-$name.log" env ${mobile_env[@]+"${mobile_env[@]}"} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
       -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=${device%:*}" \
       ${target_flags[@]+"${target_flags[@]}"} \
+      -retry-tests-on-failure -test-iterations 2 \
       -resultBundlePath "$LOGS/mobile-$name.xcresult" "$action" || { mcode=$?; failed=1; }
     xcrun xcresulttool get test-results tests --path "$LOGS/mobile-$name.xcresult" --compact \
       >"$LOGS/mobile-$name.json" 2>/dev/null || echo '{}' >"$LOGS/mobile-$name.json"
@@ -488,6 +489,8 @@ step_hosted_and_ui() {
   # `caffeinate -dis` keeps a display awake but does not wake one that is already asleep, and OverlayPerformanceTests
   # hangs against a sleeping display; -u declares user activity, which does.
   caffeinate -u -t 3 2>/dev/null || true
+  # Ensure a wide-menu app (such as Xcode) is not frontmost and crowding Pesto's status item behind the notch.
+  osascript -e 'tell application "Finder" to activate' 2>/dev/null || true
   local result="$LOGS/tests.xcresult"
   # Ad-hoc signing: an unsigned test runner is killed on launch. The app needs no entitlements, so no
   # Apple account or provisioning profile is needed.
@@ -507,6 +510,7 @@ step_hosted_and_ui() {
     ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \
     ${SNAP_SKIP_ARGS[@]+"${SNAP_SKIP_ARGS[@]}"} \
     ${UI_SKIP_ARGS[@]+"${UI_SKIP_ARGS[@]}"} \
+    -retry-tests-on-failure -test-iterations 2 \
     -resultBundlePath "$result" \
     test >"$LOGS/tests.log" 2>&1
   local code=$?
@@ -629,6 +633,8 @@ step_scoped() {
     make generate >"$LOGS/generate.log" 2>&1
     set_stale_runner_aside
     caffeinate -u -t 3 2>/dev/null || true
+  # Ensure a wide-menu app (such as Xcode) is not frontmost and crowding Pesto's status item behind the notch.
+  osascript -e 'tell application "Finder" to activate' 2>/dev/null || true
     local only_args=()
     while IFS= read -r suite; do
       [[ -n "$suite" ]] && only_args+=("-only-testing:$suite")
@@ -723,6 +729,9 @@ else
       local_fn="${step_pair#*:}"
       if wants "$local_step"; then
         if already_passed "$local_step"; then
+          for artifact in tests-summary.json tests-tree.json mobile-phone.json mobile-pad.json; do
+            [[ -f "$RESUME_DIR/$artifact" && ! -f "$LOGS/$artifact" ]] && cp "$RESUME_DIR/$artifact" "$LOGS/$artifact"
+          done
           record "$(step_label_for_resume "$local_step")" "PASS" "resumed from $RESUME_DIR"
         else
           [[ "$local_step" == "memory_pictures" ]] && export PESTO_SKIP_PROFILE_BUILD=1

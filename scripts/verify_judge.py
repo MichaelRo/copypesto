@@ -12,6 +12,7 @@ Prints a one-line summary, then one line per problem. Exits 1 when a floor is mi
 scripts/verify-allowed-skips.txt does not name, so a green summary cannot hide tests that did not run.
 """
 import json
+import os
 import pathlib
 import re
 import sys
@@ -39,8 +40,10 @@ def is_allowed(name, allowed):
 MENU_BAR_SKIPS = (
     "ClearHistoryTests", "QuitBehaviourTests", "UpdateFlowTests/test_checkForUpdatesInTheMenu",
     "UpdateFlowTests/test_developmentBuild", "PasteboardAccessUITests", "PanelsAndMenuTests/test_statusMenu",
-    "PanelsAndMenuTests/test_statusItem",
+    "PanelsAndMenuTests/test_statusItem", "SettingsFlowTests/test_menuBarIcon_canBeHidden_andComesBack",
 )
+
+MAX_RETRIED_TESTS = int(os.environ.get("PESTO_VERIFY_MAX_RETRIES", "3"))
 
 
 def is_menu_bar_skip(name):
@@ -74,7 +77,9 @@ def collect_cases(tree):
         if node.get("nodeType") in ("Unit test bundle", "UI test bundle"):
             bundle = node.get("name")
         if node.get("nodeType") == "Test Case":
-            cases.append((bundle, node.get("nodeIdentifier", node.get("name", "?")), node.get("result")))
+            reps = [c.get("result") for c in node.get("children", []) if c.get("nodeType") == "Repetition"]
+            retried = node.get("result") == "Passed" and "Failed" in reps
+            cases.append((bundle, node.get("nodeIdentifier", node.get("name", "?")), node.get("result"), retried))
         for child in node.get("children", []):
             walk(child, bundle)
 
@@ -88,9 +93,12 @@ def judge_hosted(tree, includes_ui=True, includes_snapshots=False, allowed=None)
     cases = collect_cases(tree)
     passed = {"PestoTests": 0, "PestoUITests": 0, "PestoSnapshotTests": 0}
     skipped = []
-    for bundle, identifier, result in cases:
+    retried = []
+    for bundle, identifier, result, was_retried in cases:
         if result == "Passed" and bundle in passed:
             passed[bundle] += 1
+            if was_retried:
+                retried.append(identifier)
         elif result == "Skipped":
             skipped.append(identifier)
     problems = []
@@ -102,8 +110,14 @@ def judge_hosted(tree, includes_ui=True, includes_snapshots=False, allowed=None)
         problems.append(
             f"only {passed['PestoSnapshotTests']} snapshot tests passed, expected at least {SNAPSHOT_FLOOR}"
         )
+    if len(retried) > MAX_RETRIED_TESTS:
+        problems.append(
+            f"{len(retried)} tests needed retry ({', '.join(retried[:5])}); limit is {MAX_RETRIED_TESTS}"
+        )
     problems += [f"unexpected skip: {name}" for name in skipped if not is_allowed(name, allowed)]
     summary = f"hosted={passed['PestoTests']} ui={passed['PestoUITests']} skipped={len(skipped)}"
+    if retried:
+        summary += f" retried={len(retried)}"
     crowded = [name for name in skipped if is_menu_bar_skip(name)]
     if crowded:
         summary += f" (menu bar too full for Pesto's icon: {len(crowded)} status-menu tests skipped; close a menu-bar app and re-run)"
@@ -119,19 +133,24 @@ def judge_mobile(phone_tree, pad_tree, includes_ui=True, allowed=None, phone_onl
     unit = {}
     ui_passed = set()
     ui_skipped = set()
+    retried = []
     problems = []
     devices = (("iPhone", phone_tree),) if phone_only else (("iPhone", phone_tree), ("iPad", pad_tree))
     for device, tree in devices:
         unit[device] = 0
-        for bundle, identifier, result in collect_cases(tree):
+        for bundle, identifier, result, was_retried in collect_cases(tree):
             if bundle == "PestoMobileTests":
                 if result == "Passed":
                     unit[device] += 1
+                    if was_retried:
+                        retried.append(f"{device}:{identifier}")
                 elif result == "Skipped" and not is_allowed(identifier, allowed):
                     problems.append(f"unexpected skip on {device}: {identifier}")
             elif bundle == "PestoMobileUITests":
                 if result == "Passed":
                     ui_passed.add(identifier)
+                    if was_retried:
+                        retried.append(f"{device}:{identifier}")
                 elif result == "Skipped":
                     ui_skipped.add(identifier)
         if (device == "iPhone" or not pad_ui_only) and unit[device] < MOBILE_UNIT_FLOOR:
@@ -144,8 +163,14 @@ def judge_mobile(phone_tree, pad_tree, includes_ui=True, allowed=None, phone_onl
             for name in sorted(ui_skipped - ui_passed)
             if not is_allowed(name, allowed)
         ]
+    if len(retried) > MAX_RETRIED_TESTS:
+        problems.append(
+            f"{len(retried)} mobile tests needed retry ({', '.join(retried[:5])}); limit is {MAX_RETRIED_TESTS}"
+        )
     pad = "iPad not run" if phone_only else ("iPad ui-only" if pad_ui_only else f"iPad unit={unit['iPad']}")
     summary = f"iPhone unit={unit['iPhone']} {pad} ui={len(ui_passed)}"
+    if retried:
+        summary += f" retried={len(retried)}"
     return summary, problems
 
 

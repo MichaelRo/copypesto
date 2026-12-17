@@ -53,3 +53,4 @@ UpdateFlowTests/test_developmentBuild
 PasteboardAccessUITests/test_whenPasteboardAccess
 PanelsAndMenuTests/test_statusMenu
 PanelsAndMenuTests/test_statusItem
+SettingsFlowTests/test_menuBarIcon_canBeHidden_andComesBack

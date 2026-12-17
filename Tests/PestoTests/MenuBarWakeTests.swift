@@ -30,5 +30,17 @@ extension HostedGlobals {
             )
             #expect(config.menuBarIsFull)
         }
+
+        @Test("PESTO_UITEST_MENUBAR_ROOM=1 gives a picture a menu bar with room, whatever this Mac's bar holds")
+        func whenMenuBarRoomEnvSet_thenRuntimeConfigurationMarksRoom() {
+            let config = RuntimeConfiguration.parse(
+                arguments: ["-UITestMode"],
+                environment: ["PESTO_UITEST_MENUBAR_ROOM": "1"],
+                allowsTestHooks: true
+            )
+            #expect(config.menuBarHasRoom)
+            #expect(!RuntimeConfiguration.parse(arguments: ["-UITestMode"], environment: [:], allowsTestHooks: true)
+                .menuBarHasRoom)
+        }
     }
 }

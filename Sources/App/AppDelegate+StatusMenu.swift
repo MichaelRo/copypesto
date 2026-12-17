@@ -240,8 +240,11 @@ extension AppDelegate: NSMenuDelegate {
 
     /// False when the icon is turned off, and also when it is on but macOS left it out of a crowded menu bar.
     var menuBarIconIsOnScreen: Bool {
-        guard !(LaunchMode.current == .uiTest && RuntimeConfiguration.current.menuBarIsFull),
-              statusItem?.isVisible == true, let window = statusItem?.button?.window,
+        if LaunchMode.current == .uiTest {
+            if RuntimeConfiguration.current.menuBarIsFull { return false }
+            if RuntimeConfiguration.current.menuBarHasRoom { return statusItem?.isVisible == true }
+        }
+        guard statusItem?.isVisible == true, let window = statusItem?.button?.window,
               window.occlusionState.contains(.visible) else { return false }
         return MenuBarIconPlace.isOnScreen(frame: window.frame, screens: NSScreen.screens.map(\.frame))
     }

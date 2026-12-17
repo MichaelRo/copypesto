@@ -128,6 +128,9 @@ public struct RuntimeConfiguration: Equatable, Sendable {
     /// Makes the menu bar icon read as left out of a full menu bar, which a test Mac's bar cannot be relied on to be.
     /// UI-test mode only.
     public var menuBarIsFull: Bool
+    /// Makes the menu bar icon read as placed whenever it is on, so a documentation picture does not show the full-bar
+    /// caption of the Mac that took it. UI-test mode only.
+    public var menuBarHasRoom: Bool
     /// Overrides `PasteboardCaptureAccess.current()` in UI-test mode (`PESTO_UITEST_PASTEBOARD_ACCESS`).
     public var pasteboardAccess: PasteboardAccessStub?
     /// Forces embedded Touch ID prompt availability in UI-test mode (`PESTO_UITEST_EMBEDDED_BIOMETRICS=1`).
@@ -159,6 +162,7 @@ public struct RuntimeConfiguration: Equatable, Sendable {
         fakeUpdates: Bool = false,
         linkPreviewStubMillis: Int? = nil,
         menuBarIsFull: Bool = false,
+        menuBarHasRoom: Bool = false,
         pasteboardAccess: PasteboardAccessStub? = nil,
         embeddedBiometrics: Bool = false,
         readsPictureText: Bool = false
@@ -181,6 +185,7 @@ public struct RuntimeConfiguration: Equatable, Sendable {
         self.suggestionsLive = suggestionsLive
         self.linkPreviewStubMillis = linkPreviewStubMillis
         self.menuBarIsFull = menuBarIsFull
+        self.menuBarHasRoom = menuBarHasRoom
         self.pasteboardAccess = pasteboardAccess
         self.embeddedBiometrics = embeddedBiometrics
         self.readsPictureText = readsPictureText
@@ -226,6 +231,7 @@ public struct RuntimeConfiguration: Equatable, Sendable {
             fakeUpdates: environment["PESTO_UITEST_UPDATES"] == "1",
             linkPreviewStubMillis: environment["PESTO_UITEST_LINK_STUB_MS"].flatMap(Int.init),
             menuBarIsFull: environment["PESTO_UITEST_MENUBAR_FULL"] == "1",
+            menuBarHasRoom: environment["PESTO_UITEST_MENUBAR_ROOM"] == "1",
             pasteboardAccess: environment["PESTO_UITEST_PASTEBOARD_ACCESS"]
                 .flatMap(PasteboardAccessStub.init(rawValue:)),
             embeddedBiometrics: environment["PESTO_UITEST_EMBEDDED_BIOMETRICS"] == "1",

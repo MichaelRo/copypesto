@@ -186,8 +186,8 @@ render-app-store-artwork: ## [Release] Render App Store Connect Creative Assets 
 	node scripts/render-app-store-artwork.mjs $(if $(filter 1 true,$(DEBUG_GUIDES)),--debug-guides,)
 
 .PHONY: upload-app-store-artwork
-upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
-	node scripts/upload-app-store-artwork.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate, REPLACE=1 to replace existing)
+	node scripts/upload-app-store-artwork.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,) $(if $(filter 1 true,$(REPLACE)),--replace,)
 
 .PHONY: upload-app-store-screenshots
 upload-app-store-screenshots: ## [Release] Upload framed App Store screenshots via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)

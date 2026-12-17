@@ -345,7 +345,7 @@ jobs:
   upload-artwork:
     name: Upload Creative Assets to ASC Asset Library
     needs: [frame-screenshots]
-    if: inputs.upload_artwork
+    if: inputs.upload_artwork || inputs.upload_screenshots
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 15
@@ -379,6 +379,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          REPLACE: "1"
         run: make upload-app-store-artwork
 
       - name: Clean up ephemeral ASC key

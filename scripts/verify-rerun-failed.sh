@@ -38,7 +38,7 @@ import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path("scripts").resolve()))
 import verify_judge
 tree = json.loads(pathlib.Path(sys.argv[1]).read_text())
-for bundle, ident, result in verify_judge.collect_cases(tree):
+for bundle, ident, result, *_ in verify_judge.collect_cases(tree):
     if result == "Failed":
         print(f"-only-testing:{bundle}/{ident.removesuffix('()')}")
 PY

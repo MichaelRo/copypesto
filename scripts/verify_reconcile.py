@@ -164,7 +164,7 @@ def main(argv=None):
 
         merged_tree = merge_test_trees(orig_tree, rerun_tree, orig_failures)
         merged_cases = {
-            (bundle, normalize_id(ident)): result for bundle, ident, result in verify_judge.collect_cases(merged_tree)
+            (bundle, normalize_id(ident)): result for bundle, ident, result, *_ in verify_judge.collect_cases(merged_tree)
         }
         for failure in orig_failures:
             target = failure.get("targetName", "")
@@ -194,7 +194,7 @@ def main(argv=None):
             orig_mobile_tree = json.loads(orig_mobile_path.read_text())
             failed_cases = [
                 {"targetName": bundle, "testIdentifierString": ident}
-                for bundle, ident, result in verify_judge.collect_cases(orig_mobile_tree)
+                for bundle, ident, result, *_ in verify_judge.collect_cases(orig_mobile_tree)
                 if result == "Failed"
             ]
             if not failed_cases:
@@ -212,7 +212,7 @@ def main(argv=None):
                 return 1
             merged_tree = merge_test_trees(orig_mobile_tree, json.loads(rerun_mtree.read_text()), failed_cases)
             merged_cases = {
-                (bundle, normalize_id(ident)): result for bundle, ident, result in verify_judge.collect_cases(merged_tree)
+                (bundle, normalize_id(ident)): result for bundle, ident, result, *_ in verify_judge.collect_cases(merged_tree)
             }
             for failure in failed_cases:
                 target, ident = failure["targetName"], failure["testIdentifierString"]

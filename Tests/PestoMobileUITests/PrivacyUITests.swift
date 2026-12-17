@@ -110,16 +110,21 @@ final class PrivacyUITests: MobileUITestCase {
         XCTAssertNotEqual(outside.value as? String, before, "exception toggle should flip state")
     }
 
-    private func toggleSwitch(_ row: XCUIElement, in _: XCUIApplication) {
+    private func toggleSwitch(_ row: XCUIElement, in app: XCUIApplication) {
         _ = waitForSettledFrame(row)
         let before = row.value as? String
         tapSwitchControl(row)
         if waitForCondition(timeout: 3, { (row.value as? String) != before }) {
             return
         }
-        row.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5))
-            .withOffset(CGVector(dx: -26, dy: 0))
-            .tap()
+        // On iPad, the row may sit near the sheet's bottom inset or respond to a direct row tap.
+        row.tap()
+        if waitForCondition(timeout: 3, { (row.value as? String) != before }) {
+            return
+        }
+        app.swipeUp()
+        _ = waitForSettledFrame(row)
+        tapSwitchControl(row)
         _ = waitForCondition(timeout: 3) { (row.value as? String) != before }
     }
 

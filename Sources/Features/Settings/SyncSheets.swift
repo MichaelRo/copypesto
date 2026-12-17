@@ -108,7 +108,7 @@ struct SyncJoinSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Loading\u{2026}").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Loading\u{2026}").font(.title3.weight(.semibold)).pestoQuiet()
             }
             .frame(minHeight: 28, alignment: .leading)
             Text(label).pestoCaption()

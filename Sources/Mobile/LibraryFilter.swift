@@ -183,12 +183,14 @@ struct LibraryFilter: Equatable {
         clearSearchFilters()
     }
 
-    /// Ask Pesto's answer replaces the kind and date chips with what it found.
+    /// Ask Pesto's answer replaces the kind, date, sensitive, and remote chips with what it found.
     mutating func apply(_ query: AskPestoQuery) {
         kind = nil
         dateFilter = .all
         askedKinds = Set(query.types)
         askedRange = query.range
+        sensitiveOnly = query.sensitiveOnly
+        otherDevicesOnly = query.remoteOnly
     }
 
     mutating func clearAsk() {

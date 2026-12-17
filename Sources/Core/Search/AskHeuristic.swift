@@ -9,12 +9,13 @@ public enum AskHeuristic {
         "what", "which", "where", "when", "who", "how", "find", "show", "get", "search", "give", "list",
         "today", "yesterday", "week", "month", "recent", "recently", "ago", "last", "from",
         "link", "links", "url", "urls", "image", "images", "picture", "pictures", "screenshot", "screenshots",
-        "photo", "photos", "code", "snippet", "snippets", "file", "files", "document", "documents", "color", "colors"
+        "photo", "photos", "code", "snippet", "snippets", "file", "files", "document", "documents", "color", "colors",
+        "sensitive", "secret", "secrets", "remote", "synced"
     ]
 
     public static func looksLikeQuestion(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("@") else { return false }
         if trimmed.hasSuffix("?") { return true }
         let words = trimmed.split(whereSeparator: \.isWhitespace)
             .map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }

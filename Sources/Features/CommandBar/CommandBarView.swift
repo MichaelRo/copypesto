@@ -19,6 +19,7 @@ struct CommandBarView: View {
     /// from a binding that only runs when something else happens to redraw the bar. It used to work only because
     /// `AppState` republished every second while the shelf was open.
     @State private var showsRecentSearches = false
+    @State private var dismissedTokenHints = false
     /// The command bar's width, which sets the Find field's (`ShelfHeight.searchFieldWidth`).
     @State var commandBarWidth: CGFloat = 1512
     @AppStorage(Setting.searchHistory) private var searchHistoryRaw: String
@@ -464,17 +465,20 @@ struct CommandBarView: View {
                     refreshRecentSearches()
                 }
             }
-            .onChange(of: appState.searchText) { _, _ in refreshRecentSearches() }
+            .onChange(of: appState.searchText) { _, _ in
+                dismissedTokenHints = false
+                refreshRecentSearches()
+            }
             .onChange(of: searchHistoryRaw) { _, _ in refreshRecentSearches() }
             .popover(
-                isPresented: Binding(get: { showsRecentSearches }, set: recentSearchesPopoverChanged),
+                isPresented: Binding(
+                    get: { showsRecentSearches || (searchFocused && !dismissedTokenHints && !activeTokenHints.isEmpty)
+                    },
+                    set: searchPopoverChanged
+                ),
                 arrowEdge: popoverArrowEdge
             ) {
-                RecentSearchesList(queries: searchHistory) { query in
-                    appState.cancelAsk()
-                    appState.searchText = query
-                    showsRecentSearches = false
-                }
+                searchPopoverContent(history: searchHistory) { showsRecentSearches = false }
             }
 
             if !appState.searchText.isEmpty {
@@ -527,8 +531,11 @@ struct CommandBarView: View {
     }
 
     /// Dismissing the popover marks it closed so it stays dismissed during the current typing pass.
-    private func recentSearchesPopoverChanged(_ isShowing: Bool) {
-        showsRecentSearches = isShowing
+    private func searchPopoverChanged(_ isShowing: Bool) {
+        if !isShowing {
+            showsRecentSearches = false
+            if !activeTokenHints.isEmpty { dismissedTokenHints = true }
+        }
     }
 
     private func refreshRecentSearches() {

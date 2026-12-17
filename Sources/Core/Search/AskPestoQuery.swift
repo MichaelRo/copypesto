@@ -7,20 +7,32 @@ public struct AskPestoQuery: Sendable, Equatable {
     public var keywords: String
     public var types: [ClipboardType]
     public var range: AskDateRange
+    public var sensitiveOnly: Bool
+    public var remoteOnly: Bool
 
-    public init(keywords: String, types: [ClipboardType], range: AskDateRange) {
+    public init(
+        keywords: String,
+        types: [ClipboardType],
+        range: AskDateRange,
+        sensitiveOnly: Bool = false,
+        remoteOnly: Bool = false
+    ) {
         self.keywords = keywords
         self.types = types
         self.range = range
+        self.sensitiveOnly = sensitiveOnly
+        self.remoteOnly = remoteOnly
     }
 
     public var hasFilters: Bool {
-        !types.isEmpty || range != .all
+        !types.isEmpty || range != .all || sensitiveOnly || remoteOnly
     }
 
     public var summary: String {
         var parts: [String] = []
         if !types.isEmpty { parts.append(types.map(Self.plural).joined(separator: ", ")) }
+        if sensitiveOnly { parts.append(String(localized: "Sensitive")) }
+        if remoteOnly { parts.append(String(localized: "Other devices")) }
         switch range {
         case .all: break
         case .today: parts.append(String(localized: "today"))

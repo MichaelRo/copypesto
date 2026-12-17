@@ -42,6 +42,32 @@ extension CommandBarView {
         }
     }
 
+    /// Matching `@` filter token suggestions while the person is actively typing an `@` token in the search field.
+    var activeTokenHints: [SearchTokenHint] {
+        guard appState.isSearchActive, !appState.isHistoryLocked else { return [] }
+        return SearchTokenParser.autocompleteHints(
+            for: appState.searchText,
+            userTags: suggestionsModel.suggestions.topTags
+        )
+    }
+
+    @ViewBuilder
+    func searchPopoverContent(history: [String], dismissRecent: @escaping () -> Void) -> some View {
+        if !activeTokenHints.isEmpty {
+            SearchTokenSuggestionsList(hints: activeTokenHints) { hint in
+                appState.cancelAsk()
+                appState.searchText = SearchTokenParser.applying(hint, to: appState.searchText)
+                SearchFieldCaret.placeAtEnd()
+            }
+        } else {
+            RecentSearchesList(queries: history) { query in
+                appState.cancelAsk()
+                appState.searchText = query
+                dismissRecent()
+            }
+        }
+    }
+
     /// A mask that fades the last 12% of a strip at one edge.
     static func edgeFade(leading: Bool) -> LinearGradient {
         LinearGradient(

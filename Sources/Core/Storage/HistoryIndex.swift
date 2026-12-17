@@ -64,6 +64,7 @@ public struct HistoryRow: Sendable {
     public let copiedAt: Date
     let typeRaw: String
     let sourceBundleID: String?
+    let sourceBundleIDLowercased: String?
     let isNSFW: Bool
     let isSecret: Bool
     let isRemote: Bool
@@ -103,6 +104,7 @@ public struct HistoryRow: Sendable {
         timestamp = ts
         typeRaw = item.typeRaw
         sourceBundleID = item.sourceBundleID
+        sourceBundleIDLowercased = item.sourceBundleID?.lowercased()
         isNSFW = item.isNSFW
         isSecret = item.sensitivityRaw != nil
         isRemote = item.isRemote
@@ -217,12 +219,10 @@ public struct HistoryIndex: Sendable {
     /// The ids of the clips that pass `criteria`, in the history's order. A smart collection is the caller's rule,
     /// because it reads the clip itself; it replaces the plain collection check.
     public func matching(_ criteria: HistoryCriteria, smartCollection: ((UUID) -> Bool)? = nil) -> [UUID] {
-        let text = TextQuery(criteria.query)
+        let text = TextQuery(criteria.query, now: criteria.now ?? Date(), rows: rows)
         if text.cannotMatch { return [] }
-        // A whole language name ("java") means that language alone; only a part of a name ("javas") is a prefix.
-        let wholeLanguage = text.tagPrefix.map { prefix in rows.contains { $0.languageLowercased == prefix } } ?? false
         let matched = rows.filter { row in
-            Self.inScope(row, criteria, smartCollection) && text.matches(row, wholeLanguage: wholeLanguage)
+            Self.inScope(row, criteria, smartCollection) && text.matches(row)
                 && (!criteria.searchActive || Self.passesChips(row, criteria))
         }
         if criteria.collectionID != nil, smartCollection == nil {
@@ -269,28 +269,88 @@ public struct HistoryIndex: Sendable {
         return true
     }
 
-    /// What was typed: `@prefix` asks for a tag by prefix or a language (by prefix, or exactly when it is a whole name
-    /// in the history), anything else is folded text.
+    /// Parsed query: optional `@` filter tokens / `from:` app filters combined with folded plain-text terms.
+    /// Precomputes all filter sets and date windows once per search so per-row checks stay allocation-free.
     private struct TextQuery {
         let isEmpty: Bool
-        let tagPrefix: String?
+        let hasTokenFilters: Bool
+        let parsed: ParsedSearchQuery
+        let typeRawValues: Set<String>
+        let dateCutoff: Date?
+        let dateBefore: Date?
+        let tagChecks: [(prefix: String, wholeLanguage: Bool)]
         let needle: [UInt8]
         let cannotMatch: Bool
 
-        init(_ raw: String) {
-            let query = raw.trimmingCharacters(in: .whitespaces)
-            isEmpty = query.isEmpty
-            tagPrefix = query.hasPrefix("@") ? query.dropFirst().lowercased() : nil
-            needle = tagPrefix == nil ? Array(SearchMatching.fold(query).utf8) : []
+        init(_ raw: String, now: Date, rows: [HistoryRow]) {
+            let parsed = SearchTokenParser.parse(raw)
+            self.parsed = parsed
+            isEmpty = parsed.isEmpty
+            hasTokenFilters = parsed.hasStructuredFilters
+            typeRawValues = parsed.types.isEmpty ? [] : Set(parsed.types.map(\.rawValue))
+            if parsed.dateFilter != .all {
+                let window = ShelfFilter(
+                    hidesSensitive: false, searchActive: true, types: [], sources: [],
+                    date: parsed.dateFilter, sensitiveOnly: false, now: now
+                )
+                dateCutoff = window.dateCutoff
+                dateBefore = window.dateBefore
+            } else {
+                dateCutoff = nil
+                dateBefore = nil
+            }
+            // A whole language name ("java") means that language alone; only a part of a name ("javas") is a prefix.
+            tagChecks = parsed.tagPrefixes.map { prefix in
+                let exact = !prefix.isEmpty && rows.contains { $0.languageLowercased == prefix }
+                return (prefix, exact)
+            }
+            needle = parsed.text.isEmpty ? [] : Array(SearchMatching.fold(parsed.text).utf8)
             cannotMatch = needle.contains(HistoryRow.separator)
         }
 
-        func matches(_ row: HistoryRow, wholeLanguage: Bool) -> Bool {
+        func matches(_ row: HistoryRow) -> Bool {
             if isEmpty { return true }
-            guard let tagPrefix else { return row.contains(needle) }
-            if row.tagsLowercased.contains(where: { $0.hasPrefix(tagPrefix) }) { return true }
-            guard let language = row.languageLowercased, !tagPrefix.isEmpty else { return false }
-            return wholeLanguage ? language == tagPrefix : language.hasPrefix(tagPrefix)
+            if hasTokenFilters, !matchesTokens(row) { return false }
+            return needle.isEmpty || row.contains(needle)
+        }
+
+        private func matchesTokens(_ row: HistoryRow) -> Bool {
+            matchesFlagsAndKind(row) && matchesDateAndTags(row)
+        }
+
+        private func matchesFlagsAndKind(_ row: HistoryRow) -> Bool {
+            if parsed.sensitiveOnly, !row.isSecret, !row.isNSFW { return false }
+            if parsed.nsfwOnly, !row.isNSFW { return false }
+            if parsed.pinnedOnly, !row.isPinned { return false }
+            if parsed.snippetsOnly, !row.isTemplate,
+               !row.tagsLowercased.contains(where: { $0.hasPrefix("snippet") })
+            { return false }
+            if parsed.remoteOnly, !row.isRemote { return false }
+            if !typeRawValues.isEmpty, !typeRawValues.contains(row.typeRaw) { return false }
+            return true
+        }
+
+        private func matchesDateAndTags(_ row: HistoryRow) -> Bool {
+            if parsed.anyMark, row.mark == nil { return false }
+            if !parsed.marks.isEmpty, !(row.mark.map(parsed.marks.contains) ?? false) { return false }
+            if let cutoff = dateCutoff, row.timestamp < cutoff { return false }
+            if let before = dateBefore, row.timestamp >= before { return false }
+            if !parsed.appFilters.isEmpty {
+                guard let bundle = row.sourceBundleIDLowercased else { return false }
+                for app in parsed.appFilters where !bundle.contains(app) {
+                    return false
+                }
+            }
+            for check in tagChecks where !matchesTagOrLanguage(row, check) {
+                return false
+            }
+            return true
+        }
+
+        private func matchesTagOrLanguage(_ row: HistoryRow, _ check: (prefix: String, wholeLanguage: Bool)) -> Bool {
+            if row.tagsLowercased.contains(where: { $0.hasPrefix(check.prefix) }) { return true }
+            guard let language = row.languageLowercased, !check.prefix.isEmpty else { return false }
+            return check.wholeLanguage ? language == check.prefix : language.hasPrefix(check.prefix)
         }
     }
 

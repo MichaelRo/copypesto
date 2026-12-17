@@ -7,6 +7,8 @@ extension AppState {
         lastAsk = query
         searchTypeFilter = Set(query.types.map(\.rawValue))
         searchDateFilter = query.range
+        searchSensitiveOnly = query.sensitiveOnly
+        searchRemoteOnly = query.remoteOnly
         isSearchActive = true
         Announcer.announce(query.hasFilters || !query.keywords.isEmpty
             ? "Filters applied: \(query.summary)"
@@ -23,7 +25,10 @@ extension AppState {
 
     var offersAsk: Bool {
         let stillApplied = lastAsk.map {
-            Set($0.types.map(\.rawValue)) == searchTypeFilter && $0.range == searchDateFilter
+            Set($0.types.map(\.rawValue)) == searchTypeFilter
+                && $0.range == searchDateFilter
+                && $0.sensitiveOnly == searchSensitiveOnly
+                && $0.remoteOnly == searchRemoteOnly
         } ?? false
         return AskHeuristic.offersAsk(text: searchText, lastAppliedKeywords: stillApplied ? lastAsk?.keywords : nil)
     }

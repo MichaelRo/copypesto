@@ -6,6 +6,7 @@ import {
   buildVersionLocalizationAttributes,
   hasReleasedVersion,
   parseEnglishDoc,
+  resolveReviewDetailId,
   validateAll
 } from "./upload-app-store-metadata.mjs";
 
@@ -52,4 +53,25 @@ test("whenFirstVersionVsUpdateVersion_thenWhatsNewGatedProperly", () => {
 
   assert.equal(hasReleasedVersion([{ attributes: { appStoreState: "PREPARE_FOR_SUBMISSION" } }]), false);
   assert.equal(hasReleasedVersion([{ attributes: { appStoreState: "READY_FOR_SALE" } }]), true);
+});
+
+test("whenReviewDetailIsMissingFromVersionResponse_thenResolvesViaEndpointOrReturnsNull", async () => {
+  const fromIncluded = await resolveReviewDetailId(
+    { id: "v1", relationships: { appStoreReviewDetail: { data: { id: "rd-1" } } } },
+    [{ type: "appStoreReviewDetails", id: "rd-1" }],
+    async () => {
+      throw new Error("should not fetch when included");
+    }
+  );
+  assert.equal(fromIncluded, "rd-1");
+
+  const fromEndpoint = await resolveReviewDetailId(
+    { id: "v2" },
+    [],
+    async versionId => ({ id: `rd-for-${versionId}` })
+  );
+  assert.equal(fromEndpoint, "rd-for-v2");
+
+  const missing = await resolveReviewDetailId({ id: "v3" }, [], async () => null);
+  assert.equal(missing, null);
 });

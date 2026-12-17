@@ -223,6 +223,16 @@ async function removeOtherLocales(app, editable, token) {
   if (DRY_RUN) console.log("Dry run complete (nothing deleted).");
 }
 
+export async function resolveReviewDetailId(editable, versionsIncluded, fetchReviewDetail) {
+  const detailId = editable.relationships?.appStoreReviewDetail?.data?.id;
+  if (detailId) {
+    const existing = versionsIncluded?.find(x => x.type === "appStoreReviewDetails" && x.id === detailId);
+    if (existing) return existing.id;
+  }
+  const fetched = await fetchReviewDetail(editable.id);
+  return fetched?.id ?? null;
+}
+
 async function main() {
   const root = process.cwd();
   const en = parseEnglishDoc(path.join(root, "docs/app-store-ios.md"));
@@ -436,15 +446,20 @@ async function main() {
     console.log(`Synced ${locale}`);
   }
 
-  const detailId = editable.relationships?.appStoreReviewDetail?.data?.id;
-  const existingDetail = detailId
-    ? versions.included?.find(x => x.type === "appStoreReviewDetails" && x.id === detailId)
-    : null;
-  if (existingDetail) {
-    await asc("PATCH", `/v1/appStoreReviewDetails/${existingDetail.id}`, token, {
+  const existingDetailId = await resolveReviewDetailId(editable, versions.included, async versionId => {
+    try {
+      const res = await asc("GET", `/v1/appStoreVersions/${versionId}/appStoreReviewDetail`, token);
+      return res.data ?? null;
+    } catch (err) {
+      if (String(err?.message ?? "").includes("HTTP 404")) return null;
+      throw err;
+    }
+  });
+  if (existingDetailId) {
+    await asc("PATCH", `/v1/appStoreReviewDetails/${existingDetailId}`, token, {
       data: {
         type: "appStoreReviewDetails",
-        id: existingDetail.id,
+        id: existingDetailId,
         attributes: { demoAccountRequired: false, notes: en.reviewNotes }
       }
     });

@@ -351,6 +351,7 @@ final class AccessibilityAuditTests: PestoUITestCase {
             XCTAssertTrue(
                 element(AccessibilityID.aiResultPasteButton).waitUntilExists(timeout: 15), "no AI answer panel"
             )
+            parkPointer()
             try assertAuditPasses("AI answer panel, \(mode)", knownFindings: [
                 KnownAuditFinding(.contrast, "Contrast failed", on: .staticText, allowed: 2)
             ])

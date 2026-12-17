@@ -188,7 +188,7 @@ export async function uploadArtworkItems(
   }
 
   for (const item of items) {
-    const referenceName = suffix ? `${item.referenceName} ${suffix}` : item.referenceName;
+    let referenceName = suffix ? `${item.referenceName} ${suffix}` : item.referenceName;
     const current = byReferenceName.get(referenceName);
     const state = current?.attributes?.assetDeliveryState?.state;
     const isZombie = state === "AWAITING_UPLOAD" || state === "FAILED";
@@ -202,13 +202,35 @@ export async function uploadArtworkItems(
       try {
         await fetchFn(token, `/v1/appAssetLibraryImages/${current.id}`, { method: "DELETE" });
       } catch (err) {
-        if (err?.status === 409) {
+        const isPreviouslyReviewed =
+          err?.status === 409 &&
+          Array.isArray(err?.codes) &&
+          err.codes.includes("STATE_ERROR.ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW");
+        if (isPreviouslyReviewed) {
+          const contentTag =
+            item.filePath && fs.existsSync(item.filePath)
+              ? crypto.createHash("sha256").update(fs.readFileSync(item.filePath)).digest("hex").slice(0, 8)
+              : "updated";
+          referenceName = `${referenceName} ${contentTag}`;
+          const existingSuffixed = byReferenceName.get(referenceName);
+          const suffixedState = existingSuffixed?.attributes?.assetDeliveryState?.state;
+          if (existingSuffixed && suffixedState !== "AWAITING_UPLOAD" && suffixedState !== "FAILED") {
+            log(
+              `Already uploaded (skipping): ${item.fileName} (${referenceName}, appAssetLibraryImages/${existingSuffixed.id})`
+            );
+            continue;
+          }
+          log(
+            `Cannot delete reviewed '${current.attributes?.referenceName || referenceName}'; uploading new asset '${referenceName}'.`
+          );
+        } else if (err?.status === 409) {
           throw new Error(
             `Cannot replace '${referenceName}' (appAssetLibraryImages/${current.id}): it is attached to an active placement. Re-run with --suffix <tag> or unlink the placement in App Store Connect.`,
             { cause: err }
           );
+        } else {
+          throw err;
         }
-        throw err;
       }
     }
 

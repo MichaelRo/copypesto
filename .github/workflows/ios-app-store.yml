@@ -380,6 +380,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           REPLACE: "1"
+          SUFFIX: ${{ inputs.version }}
         run: make upload-app-store-artwork
 
       - name: Clean up ephemeral ASC key

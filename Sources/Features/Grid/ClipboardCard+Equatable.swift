@@ -28,6 +28,7 @@ extension ClipboardCard: Equatable {
             && lhs.isPrivacyBlurred == rhs.isPrivacyBlurred
             && lhs.availableCollections == rhs.availableCollections
             && lhs.revealedFromOutside == rhs.revealedFromOutside
+            && lhs.secretRevealedFromOutside == rhs.secretRevealedFromOutside
             && lhs.previewsAllowed == rhs.previewsAllowed
             && lhs.hideSecretsGeneration == rhs.hideSecretsGeneration
             && lhs.canRevealHidden == rhs.canRevealHidden

@@ -101,6 +101,7 @@ extension GridView {
             isPrivacyBlurred: isBlurred,
             availableCollections: collections,
             revealedFromOutside: revealedIDs.contains(item.id),
+            secretRevealedFromOutside: appState.revealedSecretIDs.contains(item.id),
             previewsAllowed: !appState.isHistoryLocked,
             mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false },
             hideSecretsGeneration: hideSecretsGeneration,
@@ -253,6 +254,13 @@ extension GridView {
                     appState.revealedCoverIDs.insert(item.id)
                 } else {
                     appState.revealedCoverIDs.remove(item.id)
+                }
+            },
+            secretRevealChanged: { item, shown in
+                if shown {
+                    appState.revealedSecretIDs.insert(item.id)
+                } else {
+                    appState.revealedSecretIDs.remove(item.id)
                 }
             }
         )

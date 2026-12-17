@@ -84,5 +84,64 @@ extension HostedGlobals {
             delegate.applyScreenShareSetting()
             #expect(!delegate.stackHUDController.viewModel.isCovered)
         }
+
+        @Test("Secret card drag includes clip-id and in-memory text without creating a cleartext temp file")
+        func whenDraggingSecretCard_thenNoCleartextTempFileIsRegistered() throws {
+            let item = ClipboardItem(
+                type: .text,
+                previewText: "••••1234",
+                sensitivity: .apiKey,
+                contentHash: UUID().uuidString,
+                byteSize: 24,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+            let sealed = try BlobEncryption().encrypt(Data("sk-test-secret-1234567890".utf8))
+            item.blob = ClipboardBlob(
+                encryptedData: sealed.ciphertext,
+                nonceData: sealed.nonce,
+                mimeType: "public.utf8-plain-text"
+            )
+            let card = ClipboardCard(item: item, isPrivacyBlurred: false)
+            #expect(card.concealment.allowsDrag)
+            #expect(!ClipboardCard.offersFileRepresentation(for: item))
+            let provider = card.makeItemProvider()
+            #expect(provider.hasItemConformingToTypeIdentifier("\(AppIdentity.bundleID).clip-id"))
+            #expect(provider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
+            #expect(provider.registeredTypeIdentifiers.count == 3)
+        }
+
+        @Test("Secret shown on the shelf opens Clip Details unlocked and editable, and lockHistory clears it")
+        func whenSecretRevealedOnShelf_thenClipDetailsOpensEditable() throws {
+            let delegate = AppDelegate()
+            let state = delegate.appState
+            let item = ClipboardItem(
+                type: .text,
+                previewText: "••••1234",
+                sensitivity: .apiKey,
+                contentHash: "rev-1",
+                byteSize: 25,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+            let sealed = try BlobEncryption().encrypt(Data("sk-test-secret-1234567890".utf8))
+            item.blob = ClipboardBlob(
+                encryptedData: sealed.ciphertext,
+                nonceData: sealed.nonce,
+                mimeType: "public.utf8-plain-text"
+            )
+            state.revealedSecretIDs.insert(item.id)
+            delegate.requestTextEdit(of: item, secretShown: false)
+            defer { delegate.textEditController.close() }
+
+            #expect(delegate.textEditController.model?.isEditable == true)
+            #expect(delegate.textEditController.model?.draft == "sk-test-secret-1234567890")
+
+            let previousLock = AppDefaults.store.value(for: Setting.biometricLockEnabled)
+            defer { AppDefaults.store.set(previousLock, for: Setting.biometricLockEnabled) }
+            AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
+            state.lockHistory()
+            #expect(state.revealedSecretIDs.isEmpty)
+        }
     }
 }

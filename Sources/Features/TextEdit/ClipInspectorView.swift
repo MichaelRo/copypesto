@@ -35,6 +35,7 @@ struct ClipInspectorView: View {
         let editor = appState.clipEditor(context: modelContext)
         let nsfwMode = NSFWMode(rawValue: nsfwModeRaw) ?? .blur
         let isNSFWShown = item.map { appState.revealedCoverIDs.contains($0.id) } ?? false
+        let isSecretShown = item.map { appState.revealedSecretIDs.contains($0.id) } ?? false
         let coveredByScreenShare = appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
         let coveredByStrictNSFW = skipSensitiveMedia && item?.isNSFW == true && !isNSFWShown
         Group {
@@ -52,10 +53,12 @@ struct ClipInspectorView: View {
                 let canToggleNSFW = item.map {
                     $0.isCoveredByContentFilter(in: nsfwMode) || (skipSensitiveMedia && $0.isNSFW)
                 } ?? false
+                let canToggleSecret = item?.sensitivityRaw != nil && appState.authenticationAvailability == .available
                 TextEditView(
                     model: model, item: item, editor: editor, collections: pinboards.filter { !$0.isSmart },
-                    showsPreview: item.map(showsPreview) ?? false,
-                    showsPersonalDetails: item.map(showsPersonalDetails) ?? false,
+                    showsPreview: item
+                        .map { showsPreview($0, secretShown: isSecretShown || model.isEditable) } ?? false,
+                    showsPersonalDetails: item.map { showsPersonalDetails($0, secretShown: isSecretShown) } ?? false,
                     canToggleNSFW: canToggleNSFW,
                     isNSFWShown: isNSFWShown,
                     onToggleNSFW: {
@@ -65,8 +68,18 @@ struct ClipInspectorView: View {
                         } else {
                             appState.revealedCoverIDs.insert(id)
                         }
+                    },
+                    canToggleSecret: canToggleSecret,
+                    isSecretShown: isSecretShown || model.isEditable,
+                    onToggleSecret: {
+                        guard let item else { return }
+                        Task { await toggleSecret(for: item) }
                     }
                 )
+                .onChange(of: isSecretShown) { _, shown in
+                    guard let item, item.sensitivityRaw != nil else { return }
+                    Task { await syncSecretState(for: item, shown: shown) }
+                }
             }
         }
         .frame(minWidth: 480, minHeight: 400)
@@ -78,11 +91,11 @@ struct ClipInspectorView: View {
 
     /// The window is a way of showing a clip, so it obeys the card's cover (`CardConcealment`, AGENTS.md): a picture
     /// the content filter blurs, a hidden secret or a clip still being judged shows its facts only.
-    private func showsPreview(_ item: ClipboardItem) -> Bool {
+    private func showsPreview(_ item: ClipboardItem, secretShown: Bool) -> Bool {
         Self.showsPreview(
             of: item, nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur,
             nsfwShown: appState.revealedCoverIDs.contains(item.id),
-            secretShown: model.isEditable,
+            secretShown: secretShown,
             readsPictureText: StorageService.readsImages(in: RuntimeConfiguration.current)
         )
     }
@@ -103,8 +116,42 @@ struct ClipInspectorView: View {
         ).allowsHoverDetail
     }
 
-    /// A hidden secret's title and note stay hidden too, as on its hover card.
-    private func showsPersonalDetails(_ item: ClipboardItem) -> Bool {
-        item.sensitivity == nil || model.isEditable
+    /// A hidden secret's title and note stay hidden until shown, as on its hover card.
+    private func showsPersonalDetails(_ item: ClipboardItem, secretShown: Bool) -> Bool {
+        item.sensitivity == nil || secretShown || model.isEditable
+    }
+
+    private func toggleSecret(for item: ClipboardItem) async {
+        let currentlyShown = appState.revealedSecretIDs.contains(item.id) || model.isEditable
+        if currentlyShown {
+            if model.isEditable, model.hasUnsavedChanges {
+                await model.saveIfChanged()
+            }
+            appState.revealedSecretIDs.remove(item.id)
+            await model.conceal()
+            return
+        }
+        guard await appState.authenticateInShelf(
+            reason: String(localized: "Show a clip that is hidden"), inShelf: false
+        ) else { return }
+        guard !item.isDeleted, !appState.isHistoryLockedNow() else { return }
+        appState.revealedSecretIDs.insert(item.id)
+        await syncSecretState(for: item, shown: true)
+    }
+
+    private func syncSecretState(for item: ClipboardItem, shown: Bool) async {
+        if shown {
+            guard !model.isEditable else { return }
+            let editable = TextEditOutcome.isEditable(type: item.type, analysisPending: item.analysisPending)
+                && item.byteSize <= TextEditPolicy.maxEditableBytes
+            guard editable, let text = item.blob?.decryptedText() else { return }
+            model.load(
+                clipID: item.id, text: text, revision: item.contentHash,
+                isMonospaced: item.type == .code || item.type == .color, isEditable: true,
+                focusesText: false, isPinned: item.isPinned
+            )
+        } else if model.isEditable {
+            await model.conceal()
+        }
     }
 }

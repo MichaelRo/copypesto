@@ -7,14 +7,25 @@ import UniformTypeIdentifiers
 // MARK: - Drag provider
 
 extension ClipboardCard {
+    private static let internalClipType = "\(AppIdentity.bundleID).clip-id"
+
     func makeItemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
+        let clipID = item.id.uuidString
+        provider.registerDataRepresentation(forTypeIdentifier: Self.internalClipType, visibility: .ownProcess) { done in
+            done(Data(clipID.utf8), nil)
+            return nil
+        }
         switch item.type {
         case .text, .code, .url, .color: registerText(on: provider)
         case .image: registerImage(on: provider)
         case .file: registerFiles(on: provider)
         }
         return provider
+    }
+
+    static func offersFileRepresentation(for item: ClipboardItem) -> Bool {
+        item.sensitivityRaw == nil
     }
 
     private func registerText(on provider: NSItemProvider) {
@@ -29,18 +40,22 @@ extension ClipboardCard {
                 return nil
             }
         }
-        // The Desktop and Finder windows take a file, not text data.
-        let name = DragFile.fileName(title: item.customTitle, date: item.timestamp, fileExtension: "txt")
-        registerFile(on: provider, type: UTType.plainText.identifier, name: name, data: Data(text.utf8))
+        // The Desktop and Finder windows take a file, not text data. Never write a secret clip to disk in cleartext.
+        if Self.offersFileRepresentation(for: item) {
+            let name = DragFile.fileName(title: item.customTitle, date: item.timestamp, fileExtension: "txt")
+            registerFile(on: provider, type: UTType.plainText.identifier, name: name, data: Data(text.utf8))
+        }
     }
 
     private func registerImage(on provider: NSItemProvider) {
         guard let blob = item.blob, let imageData = blob.decryptedData() else { return }
-        let name = DragFile.fileName(
-            title: item.customTitle, date: item.timestamp,
-            fileExtension: ImageExport.fileExtension(forUTI: blob.mimeType)
-        )
-        registerFile(on: provider, type: blob.mimeType, name: name, data: imageData)
+        if Self.offersFileRepresentation(for: item) {
+            let name = DragFile.fileName(
+                title: item.customTitle, date: item.timestamp,
+                fileExtension: ImageExport.fileExtension(forUTI: blob.mimeType)
+            )
+            registerFile(on: provider, type: blob.mimeType, name: name, data: imageData)
+        }
         for identifier in DragTypes.imageIdentifiers(storedUTI: blob.mimeType) {
             let isStoredForm = identifier != UTType.png.identifier || blob.mimeType == UTType.png.identifier
             let isRenderedSVG = identifier == UTType.png.identifier && blob.mimeType == DragTypes.svg

@@ -18,11 +18,11 @@ struct CardConcealmentTests {
         #expect(!card.allowsHoverDetail && !card.allowsQuickLook && !card.allowsAIActions && !card.allowsDrag)
     }
 
-    @Test("a sensitive card that has not been shown does the same until it is shown")
+    @Test("a sensitive card hides previews/hover/AI until shown, while still allowing drag")
     func sensitive() {
         let card = CardConcealment(screenShareBlur: false, sensitiveBlur: true)
         #expect(card.isConcealed)
-        #expect(!card.allowsHoverDetail && !card.allowsQuickLook && !card.allowsAIActions && !card.allowsDrag)
+        #expect(!card.allowsHoverDetail && !card.allowsQuickLook && !card.allowsAIActions && card.allowsDrag)
     }
 
     @Test("either cover is enough")
@@ -30,12 +30,12 @@ struct CardConcealmentTests {
         #expect(CardConcealment(screenShareBlur: true, sensitiveBlur: true).isConcealed)
     }
 
-    @Test("a masked secret that has not been shown hands out nothing, a drag included")
+    @Test("a masked secret hides previews/hover/AI until shown, while still allowing drag when not screen-sharing")
     func maskedSecretNotShown() {
         let card = CardConcealment(screenShareBlur: false, nsfwBlurred: false, maskedSecret: true, secretShown: false)
 
         #expect(card.isConcealed)
-        #expect(!card.allowsHoverDetail && !card.allowsQuickLook && !card.allowsAIActions && !card.allowsDrag)
+        #expect(!card.allowsHoverDetail && !card.allowsQuickLook && !card.allowsAIActions && card.allowsDrag)
     }
 
     @Test("a masked secret that is being shown can be dragged, and is covered again when it hides")

@@ -83,6 +83,7 @@ final class TextEditWindowController {
             appState.openTextEditClipID = nil
             if !appState.isOverlayVisible {
                 appState.revealedCoverIDs.remove(closedID)
+                appState.revealedSecretIDs.remove(closedID)
             }
         }
         if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }

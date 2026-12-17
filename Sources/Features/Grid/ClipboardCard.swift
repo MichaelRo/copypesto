@@ -33,6 +33,8 @@ struct ClipboardCard: View {
     var availableCollections: [CollectionRef] = []
     /// A hidden clip revealed from outside the card (Return on the keyboard-focused card).
     var revealedFromOutside = false
+    /// A secret clip revealed from outside the card (e.g. Clip Details window).
+    var secretRevealedFromOutside = false
     /// False while the history is locked: a locked shelf must not go out and fetch pages.
     var previewsAllowed = true
     var mayFetchPreview: @MainActor @Sendable () -> Bool = { true }
@@ -154,7 +156,7 @@ struct ClipboardCard: View {
                 isRenamingTitle = false
             }
             .onChange(of: hideSecretsGeneration) {
-                hideSecret()
+                hideSecret(notify: false)
                 isRenamingTitle = false
             }
             .onChange(of: previewsAllowed) { _, allowed in
@@ -171,6 +173,13 @@ struct ClipboardCard: View {
             .modifier(ShowRequestReceiver(request: showRequest, itemID: item.id, perform: showShortcut))
             .onChange(of: revealedFromOutside) { _, outside in
                 if !outside { isNSFWRevealed = false }
+            }
+            .onChange(of: secretRevealedFromOutside) { _, outside in
+                if outside, revealedSecret == nil, item.sensitivity != nil {
+                    revealedSecret = HiddenClipReveal.revealed(item)
+                } else if !outside, revealedSecret != nil {
+                    hideSecret(notify: false)
+                }
             }
             .task(id: loadKey) {
                 await loadThumbnailIfNeeded()

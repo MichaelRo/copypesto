@@ -31,6 +31,7 @@ extension AppState {
         isHistoryLocked = true
         openedLockedCollections = []
         revealedCoverIDs = []
+        revealedSecretIDs = []
         closeTextEditor?()
         closeNewClip?()
         clipboardBeforeLastItemWrite = ""

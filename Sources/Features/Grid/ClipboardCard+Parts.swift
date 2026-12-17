@@ -382,14 +382,19 @@ extension ClipboardCard {
         Task {
             guard let revealed = await CardReveal.reveal(item, authenticate: actions.authenticate) else { return }
             revealedSecret = revealed
+            actions.secretRevealChanged?(item, true)
         }
     }
 
-    func hideSecret() {
+    func hideSecret(notify: Bool = true) {
+        let wasShown = revealedSecret != nil
         revealedSecret = nil
         decodedJWT = nil
         if item.type == .image, item.sensitivity != nil {
             releaseOffscreenThumbnail()
+        }
+        if notify, wasShown {
+            actions.secretRevealChanged?(item, false)
         }
     }
 

@@ -29,36 +29,42 @@ export const iphoneSpecs = [
     source: resolveShot("iphone-keyboard.png", "ios-store-iphone-02-keyboard.png"),
     headline: "Paste clips in any app",
     subtitle: "Pinned clips, snippets, and collections in the keyboard.",
+    layout: "flat-elevated",
   },
   {
     id: "03-search-in-pictures",
     source: path.join(rawDir, "ios-store-iphone-02-search-in-pictures.png"),
     headline: "Search text inside pictures",
     subtitle: "Find words printed on boarding passes and receipts.",
+    layout: "hero-angled-right",
   },
   {
     id: "04-widget",
     source: resolveShot("iphone-widget.png", "ios-store-iphone-04-widget.png"),
     headline: "Clips on your Home Screen",
     subtitle: "Copy recent and pinned clips with one tap.",
+    layout: "tilt-left",
   },
   {
     id: "05-snippet-fill",
     source: path.join(rawDir, "ios-store-iphone-07-snippet-fill.png"),
     headline: "Snippets with quick fill-ins",
     subtitle: "Fill in blanks on the spot before you paste.",
+    layout: "tilt-right",
   },
   {
     id: "06-autofill",
     source: resolveShot("iphone-autofill.png", "ios-store-iphone-06-autofill.png"),
     headline: "AutoFill text, never passwords",
     subtitle: "Paste saved clips without enabling a third-party keyboard.",
+    layout: "tilt-left",
   },
   {
     id: "07-copy-as",
     source: path.join(rawDir, "ios-store-iphone-06-copy-as.png"),
     headline: "Format text with Copy As",
     subtitle: "Uppercase, Title Case, plain text, and more.",
+    layout: "flat-elevated",
   },
   {
     id: "08-sync",
@@ -83,24 +89,28 @@ export const ipadSpecs = [
     source: resolveShot("ipad-keyboard.png", "ios-store-ipad-02-keyboard.png"),
     headline: "Paste clips in Split View",
     subtitle: "Keep pinned clips and snippets open below any app.",
+    layout: "flat-elevated",
   },
   {
     id: "03-inspector",
     source: path.join(rawDir, "ios-store-ipad-03-inspector.png"),
     headline: "Inspect and edit any clip",
     subtitle: "Edit text, add titles, notes, and collections beside the grid.",
+    layout: "tilt-right",
   },
   {
     id: "04-smart-rules",
     source: path.join(rawDir, "ios-store-ipad-04-smart-collection-rules.png"),
     headline: "Sort clips with smart rules",
     subtitle: "Filter automatically by kind, app, or content.",
+    layout: "tilt-left",
   },
   {
     id: "05-collections",
     source: path.join(rawDir, "ios-store-ipad-02-collection.png"),
     headline: "Collections synced with your Mac",
     subtitle: "Everything organized and sealed under your own keys.",
+    layout: "hero-angled-right",
   },
 ];
 
@@ -144,19 +154,28 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
   const height = isPad ? 2064 : 2868;
   const padTop = isPad ? 72 : 104;
   const padSide = isPad ? 150 : 88;
-  const fontSize = isPad ? 78 : 88;
-  const subSize = isPad ? 36 : 38;
+  const fontSize = isPad ? 82 : 92;
+  const subSize = isPad ? 38 : 40;
   const bezelRadius = isPad ? 46 : 74;
   const bezelWidth = isPad ? 16 : 18;
   const stagePadBottom = isPad ? 72 : 90;
   const gap = isPad ? 44 : 48;
   const maxShotHeight = isPad ? 1560 : 2340;
   const islandHtml = isPad ? "" : `<div class="dynamic-island"></div>`;
-  const isHero = layout === "hero-angled";
   const isSyncPair = layout === "sync-pair" && Boolean(macDataUri);
   const heroTransform = isPad
-    ? "perspective(2600px) rotateY(-4.5deg) rotateX(2deg) rotateZ(-0.7deg)"
-    : "perspective(2200px) rotateY(-6.5deg) rotateX(2.5deg) rotateZ(-1.2deg)";
+    ? "perspective(2600px) rotateY(-4.2deg) rotateX(1.8deg) rotateZ(-0.6deg)"
+    : "perspective(2200px) rotateY(-4.8deg) rotateX(2.0deg) rotateZ(-0.9deg)";
+  const heroRightTransform = isPad
+    ? "perspective(2600px) rotateY(4.2deg) rotateX(1.8deg) rotateZ(0.6deg)"
+    : "perspective(2200px) rotateY(4.8deg) rotateX(2.0deg) rotateZ(0.9deg)";
+  const tiltDeg = isPad ? 0.9 : 1.3;
+  const bezelModifier = {
+    "hero-angled": " bezel-hero",
+    "hero-angled-right": " bezel-hero-right",
+    "tilt-left": " bezel-tilt-left",
+    "tilt-right": " bezel-tilt-right",
+  }[layout] || "";
 
   return `<!doctype html>
 <html>
@@ -195,15 +214,15 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
   h1 {
     color: #2B2F2A;
     font-size: ${fontSize}px;
-    font-weight: 700;
+    font-weight: 800;
     line-height: 1.06;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.022em;
     text-align: center;
     text-wrap: balance;
     max-width: ${isPad ? 2200 : 1120}px;
   }
   p.sub {
-    color: rgba(43, 47, 42, 0.68);
+    color: rgba(43, 47, 42, 0.76);
     font-size: ${subSize}px;
     font-weight: 500;
     line-height: 1.24;
@@ -219,6 +238,7 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
     justify-content: center;
     width: 100%;
     min-height: 0;
+    background: radial-gradient(ellipse 68% 58% at 50% 54%, rgba(47, 122, 73, 0.085) 0%, rgba(47, 122, 73, 0) 72%);
   }
   .bezel {
     position: relative;
@@ -262,6 +282,33 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
       6px 18px 38px rgba(31, 35, 32, 0.16),
       6px 4px 0 1px #232824,
       inset 0 0 0 2px rgba(255, 255, 255, 0.18);
+  }
+  .bezel-hero-right {
+    transform: ${heroRightTransform};
+    transform-origin: center center;
+    box-shadow:
+      -16px 56px 120px rgba(32, 54, 38, 0.28),
+      -6px 18px 38px rgba(31, 35, 32, 0.16),
+      -6px 4px 0 1px #232824,
+      inset 0 0 0 2px rgba(255, 255, 255, 0.18);
+  }
+  .bezel-tilt-left {
+    transform: rotate(-${tiltDeg}deg);
+    transform-origin: center center;
+    box-shadow:
+      14px 48px 104px rgba(32, 54, 38, 0.24),
+      4px 14px 32px rgba(31, 35, 32, 0.14),
+      0 0 0 2px rgba(31, 35, 32, 0.22),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+  }
+  .bezel-tilt-right {
+    transform: rotate(${tiltDeg}deg);
+    transform-origin: center center;
+    box-shadow:
+      -14px 48px 104px rgba(32, 54, 38, 0.24),
+      -4px 14px 32px rgba(31, 35, 32, 0.14),
+      0 0 0 2px rgba(31, 35, 32, 0.22),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.14);
   }
   .sync-pair {
     position: relative;
@@ -383,7 +430,7 @@ export function buildHtml({ dataUri, macDataUri = null, headline, subtitle, isPa
           <img src="${dataUri}" alt="">
         </div>
       </div>` : `
-      <div class="bezel${isHero ? " bezel-hero" : ""}">
+      <div class="bezel${bezelModifier}">
         ${islandHtml}
         <img src="${dataUri}" alt="">
       </div>`}

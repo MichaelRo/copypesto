@@ -47,14 +47,15 @@ export const ARTWORK_SPECS = [
     width: 3840,
     height: 2560,
     safeArea: { x: 836, y: 765, width: 2168, height: 1030 },
+    tray: { x: 1068, y: 880, width: 1704, height: 800, radius: 46 },
     cards: [
-      { kind: "swatch", cx: 1311, cy: 1208, width: 376, height: 520, rotateDeg: -2.5, zIndex: 1 },
-      { kind: "secret", cx: 1717, cy: 1192, width: 376, height: 520, rotateDeg: 1.5, zIndex: 2 },
-      { kind: "code", cx: 2123, cy: 1206, width: 376, height: 520, rotateDeg: -1.5, zIndex: 3 },
-      { kind: "jar", cx: 2529, cy: 1194, width: 376, height: 520, rotateDeg: 2.5, zIndex: 4 },
+      { kind: "swatch", cx: 1320, cy: 1218, width: 410, height: 500, rotateDeg: -4.0, zIndex: 1 },
+      { kind: "code", cx: 1695, cy: 1192, width: 430, height: 520, rotateDeg: -1.2, zIndex: 2 },
+      { kind: "secret", cx: 2105, cy: 1184, width: 454, height: 544, rotateDeg: 1.4, zIndex: 4, featured: true },
+      { kind: "jar", cx: 2515, cy: 1218, width: 410, height: 500, rotateDeg: 4.0, zIndex: 3 },
     ],
-    pill: { cx: 1920, cy: 1580, width: 760, height: 96, zIndex: 5 },
-    pin: { cx: 2694, cy: 968, size: 68, zIndex: 6 },
+    pill: { cx: 1920, cy: 1588, width: 920, height: 108, zIndex: 5, showShortcut: true },
+    pin: { cx: 2700, cy: 985, size: 72, zIndex: 6 },
   },
 ];
 
@@ -77,10 +78,11 @@ function buildCardHtml(card) {
   const padTop = (card.width * 0.075).toFixed(1);
   const padSide = (card.width * 0.075).toFixed(1);
   const padBot = (card.width * 0.065).toFixed(1);
-  const baseStyle = `left:${left}px;top:${top}px;width:${card.width}px;height:${card.height}px;border-radius:${radius}px;border:${border}px solid rgb(43 47 42 / 0.14);transform:rotate(${card.rotateDeg}deg);z-index:${card.zIndex};`;
+  const baseStyle = `left:${left}px;top:${top}px;width:${card.width}px;height:${card.height}px;border-radius:${radius}px;border:${border}px solid rgb(43 47 42 / 0.22);transform:rotate(${card.rotateDeg}deg);z-index:${card.zIndex};`;
+  const featuredClass = card.featured ? " card-featured" : "";
 
   if (card.kind === "swatch") {
-    return `<div class="card card-swatch" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;border-color:rgb(25 56 33 / 0.18);">
+    return `<div class="card card-swatch${featuredClass}" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;border-color:rgb(25 56 33 / 0.24);">
       <div class="swatch-bottom">
         <div class="swatch-hex">#3F7D4E</div>
         <div class="card-footer swatch-footer">
@@ -94,7 +96,7 @@ function buildCardHtml(card) {
   }
 
   if (card.kind === "secret") {
-    return `<div class="card card-cream card-secret" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;">
+    return `<div class="card card-cream card-secret${featuredClass}" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;">
       <div class="secret-top">
         <div class="secret-body">
           <svg class="secret-lock" viewBox="0 0 14 18" aria-hidden="true">
@@ -120,7 +122,7 @@ function buildCardHtml(card) {
   }
 
   if (card.kind === "code") {
-    return `<div class="card card-cream card-code" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;">
+    return `<div class="card card-cream card-code${featuredClass}" style="${baseStyle}padding:${padTop}px ${padSide}px ${padBot}px;">
       <pre class="code-body">func crush(_ basil: [Leaf]) -&gt; Pesto {
   // Toast the pine nuts first.</pre>
       <div class="card-footer">
@@ -132,7 +134,7 @@ function buildCardHtml(card) {
     </div>`;
   }
 
-  return `<div class="card card-jar" style="${baseStyle}">
+  return `<div class="card card-jar${featuredClass}" style="${baseStyle}">
     <svg class="jar-scene" viewBox="0 0 360 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="360" height="360" fill="#EFE7D8"/>
       <rect x="0" y="264" width="360" height="96" fill="#C67F5E"/>
@@ -211,11 +213,17 @@ ${leaves}
 }
 
 export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
-  const { width, height, safeArea, cards, pill, pin } = spec;
+  const { width, height, safeArea, tray, cards, pill, pin } = spec;
   const inner = insetRect(safeArea, 0.1);
   const pinLeft = pin.cx - pin.size / 2;
   const pinTop = pin.cy - pin.size / 2;
   const pinRim = Math.max(2, Number((pin.size * 0.045).toFixed(2)));
+  const trayHtml = tray
+    ? `<div class="shelf-tray" style="left:${tray.x}px;top:${tray.y}px;width:${tray.width}px;height:${tray.height}px;border-radius:${tray.radius}px;"></div>`
+    : "";
+  const shortcutHtml = pill.showShortcut
+    ? `<span class="search-kbd" aria-hidden="true">&#x21E7;&#x2318;V</span>`
+    : "";
   const guidesHtml = debugGuides
     ? `
     <div class="guide-overlay" data-debug-guides="true">
@@ -249,6 +257,16 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
     background: #FAF7EE;
   }
   .ground { position: absolute; inset: 0; }
+  .shelf-tray {
+    position: absolute;
+    z-index: 0;
+    background: rgb(255 253 249 / 0.72);
+    border: 2.5px solid rgb(43 47 42 / 0.16);
+    box-shadow:
+      0 24px 64px -12px rgb(47 122 73 / 0.16),
+      0 6px 18px rgb(43 47 42 / 0.08),
+      inset 0 2px 0 rgb(255 255 255 / 0.85);
+  }
   .card {
     position: absolute;
     container-type: inline-size;
@@ -258,6 +276,12 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
     box-shadow:
       0 4px 10px rgb(43 47 42 / 0.08),
       0 26px 56px -12px rgb(43 47 42 / 0.22);
+  }
+  .card-featured {
+    border: 4px solid #2F7A49 !important;
+    box-shadow:
+      0 12px 24px rgb(47 122 73 / 0.18),
+      0 36px 72px -12px rgb(31 54 38 / 0.34);
   }
   .card-cream {
     background: linear-gradient(180deg, #FDFCF8 66%, #EEF2EE 100%);
@@ -288,7 +312,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
   .swatch-bottom { display: flex; flex-direction: column; gap: 3.5cqw; }
   .swatch-hex {
     color: #FFFFFF;
-    font-size: 11.2cqw;
+    font-size: 12.2cqw;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.05;
@@ -316,7 +340,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
   }
   .secret-mono {
     font-family: "SF Mono", ui-monospace, Menlo, monospace;
-    font-size: 8cqw;
+    font-size: 9cqw;
     font-weight: 500;
     line-height: 1.35;
     color: #1E211E;
@@ -330,7 +354,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
   }
   .code-body {
     font-family: "SF Mono", ui-monospace, Menlo, monospace;
-    font-size: 6.9cqw;
+    font-size: 8.4cqw;
     font-weight: 500;
     line-height: 1.36;
     color: #1E211E;
@@ -375,12 +399,12 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
     justify-content: center;
     gap: ${Math.round(pill.height * 0.26)}px;
     padding: 0 ${Math.round(pill.height * 0.45)}px;
-    background: rgb(255 253 249 / 0.86);
+    background: rgb(255 253 249 / 0.94);
     backdrop-filter: blur(20px);
-    border: 2px solid rgb(43 47 42 / 0.12);
+    border: 2.5px solid rgb(47 122 73 / 0.35);
     box-shadow:
-      0 12px 32px rgb(43 47 42 / 0.14),
-      inset 0 1.5px 0 rgb(255 255 255 / 0.78);
+      0 14px 36px rgb(31 54 38 / 0.16),
+      inset 0 1.5px 0 rgb(255 255 255 / 0.85);
   }
   .search-icon {
     height: 44%;
@@ -389,9 +413,21 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
   }
   .search-text {
     font-size: ${Math.round(pill.height * 0.44)}px;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.015em;
-    color: #4A5049;
+    color: #1E211E;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .search-kbd {
+    margin-left: auto;
+    padding: ${Math.round(pill.height * 0.12)}px ${Math.round(pill.height * 0.22)}px;
+    border-radius: ${Math.round(pill.height * 0.22)}px;
+    background: rgb(47 122 73 / 0.1);
+    border: 1.5px solid rgb(47 122 73 / 0.24);
+    font-size: ${Math.round(pill.height * 0.3)}px;
+    font-weight: 600;
+    color: #2F7A49;
     line-height: 1;
     white-space: nowrap;
   }
@@ -455,6 +491,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
 <body>
   <div class="canvas">
     ${releaseArtGround(width, height)}
+    ${trayHtml}
     ${cards.map(buildCardHtml).join("\n    ")}
     <div class="search-pill" style="left:${pill.cx - pill.width / 2}px;top:${pill.cy - pill.height / 2}px;width:${pill.width}px;height:${pill.height}px;z-index:${pill.zIndex};">
       <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -462,6 +499,7 @@ export function buildArtworkHtml(spec, { debugGuides = false } = {}) {
         <path d="M15.8 15.8L21 21" stroke="#1E211E" stroke-width="2.6" stroke-linecap="round"/>
       </svg>
       <span class="search-text">Search or ask</span>
+      ${shortcutHtml}
     </div>
     <div class="pin-badge">
       <svg viewBox="0 0 16 20"><path d="M4.5 1.5h7a1 1 0 0 1 .7 1.7L11 4.4v4.1l1.9 2.2a1 1 0 0 1-.75 1.65H8.9V18a.9.9 0 0 1-1.8 0v-5.65H3.85a1 1 0 0 1-.75-1.65L5 8.5V4.4L3.8 3.2a1 1 0 0 1 .7-1.7Z"/></svg>

@@ -23,8 +23,9 @@ struct QuickInsertSetupSheet: View {
                         title: String(localized: "AutoFill (Text Insertion)"),
                         subtitle: String(
                             localized: """
-                            Insert recent, pinned, snippet, and collection clips in any text field \
-                            (listed under AutoFill & Passwords in iOS Settings).
+                            Insert recent, pinned, snippet, and collection clips in any text field. \
+                            Apple groups all text-insertion providers under AutoFill & Passwords in iOS Settings; \
+                            Pesto never stores or reads your passwords.
                             """
                         ),
                         isReady: isAutoFillEnabled

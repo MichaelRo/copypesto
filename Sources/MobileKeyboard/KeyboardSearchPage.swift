@@ -58,6 +58,14 @@ struct KeyboardSearchPage: View {
         return Text("Search your clips")
     }
 
+    static func showsSearchGlyph(for queryText: String) -> Bool {
+        !queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var showsSearchIcon: Bool {
+        Self.showsSearchGlyph(for: query.text)
+    }
+
     private var fit: KeyboardSearchLayout {
         KeyboardSearchLayout.fitting(size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape)
     }
@@ -74,7 +82,7 @@ struct KeyboardSearchPage: View {
             VStack(spacing: fit.rowGap) {
                 KeyboardLetters(
                     model: model, layout: showsDigits ? .digits : .letters(activeLayout),
-                    done: isRegular ? close : nil, fit: fit
+                    done: isRegular ? close : nil, showsSearchIcon: showsSearchIcon, fit: fit
                 )
                 .zIndex(1)
                 bottomRow(height: fit.keyHeight)
@@ -253,9 +261,17 @@ struct KeyboardSearchPage: View {
             spaceKey(height: height)
             if !isRegular {
                 Button(action: close) {
-                    Text("Done").fontWeight(.semibold).frame(width: 88, height: height)
+                    Group {
+                        if showsSearchIcon {
+                            Image(systemName: "magnifyingglass").fontWeight(.semibold)
+                        } else {
+                            Text("Done").fontWeight(.semibold)
+                        }
+                    }
+                    .frame(width: 88, height: height)
                 }
                 .buttonStyle(KeyboardKeyStyle(isAccent: true))
+                .accessibilityLabel(showsSearchIcon ? Text("Search") : Text("Done"))
             }
         }
         .font(.body)

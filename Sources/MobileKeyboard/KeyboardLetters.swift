@@ -21,8 +21,9 @@ struct KeyboardLetters: View {
 
     let model: KeyboardModel
     let layout: Layout
-    /// iPad puts Done at the end of the middle row, where Return is on its keyboard.
+    /// iPad puts Done (or Search when text is entered) at the end of the middle row, where Return is on its keyboard.
     var done: (() -> Void)?
+    var showsSearchIcon = false
     /// The search page's fit to the keyboard's height; the snippet page leaves it nil and keeps the system's keys.
     var fit: KeyboardSearchLayout?
 
@@ -163,9 +164,17 @@ struct KeyboardLetters: View {
 
     private func doneKey(_ action: @escaping () -> Void, width: CGFloat, height: CGFloat) -> some View {
         Button(action: action) {
-            Text("Done").fontWeight(.semibold).frame(width: width, height: height)
+            Group {
+                if showsSearchIcon {
+                    Image(systemName: "magnifyingglass").fontWeight(.semibold)
+                } else {
+                    Text("Done").fontWeight(.semibold)
+                }
+            }
+            .frame(width: width, height: height)
         }
         .buttonStyle(KeyboardKeyStyle(isAccent: true))
+        .accessibilityLabel(showsSearchIcon ? Text("Search") : Text("Done"))
     }
 
     static func resolvedLayouts(

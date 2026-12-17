@@ -78,7 +78,7 @@ struct KeyboardClipKey: View {
     private func feedbackBadge(_ feedback: Feedback) -> some View {
         let text: LocalizedStringKey = switch feedback {
         case .inserted: "Inserted \u{2713}"
-        case .copiedImage: "Copied, paste it"
+        case .copiedImage: "Copied \u{2014} tap Paste"
         }
         return Text(text)
             .font(.caption.weight(.semibold))

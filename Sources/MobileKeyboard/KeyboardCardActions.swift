@@ -2,9 +2,9 @@
 import PestoCore
 import SwiftUI
 
-/// What a keyboard card does, on the shelf and on the search page alike: a tap inserts (or copies a picture), a hold
-/// does the other insert, a picture's menu copies it or inserts its text. Touches go through `KeyboardCardPress`, so a
-/// card never holds up the row's scrolling.
+/// What a keyboard card does, on the shelf and on the search page alike: a tap inserts (or copies a picture); long
+/// press never pastes (matching AutoFill), and a picture's menu copies it or inserts its text. Touches go through
+/// `KeyboardCardPress`, so a card never holds up the row's scrolling.
 struct KeyboardCardActions: ViewModifier {
     let entry: QuickInsertEntry
     let returnsAfterInsert: Bool
@@ -27,7 +27,7 @@ struct KeyboardCardActions: ViewModifier {
                 }
         } else {
             content
-                .gesture(KeyboardCardPress(tap: { choose(false) }, hold: { choose(true) }))
+                .gesture(KeyboardCardPress(tap: { choose(false) }))
                 .accessibilityAction { choose(false) }
                 .accessibilityAction(named: returnsAfterInsert ? Text("Insert and Stay") : Text("Insert and Return")) {
                     choose(true)

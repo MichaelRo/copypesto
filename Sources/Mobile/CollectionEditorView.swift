@@ -198,7 +198,7 @@ struct CollectionEditorView: View {
         Task {
             defer { isExporting = false }
             if let url = await appState.exportCollection(board) {
-                exportedShare = ClipShare(file: url)
+                exportedShare = ClipShare(file: url, title: "\(board.name).\(CollectionFileType.fileExtension)")
             }
         }
     }

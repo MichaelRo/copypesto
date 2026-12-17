@@ -111,7 +111,10 @@ struct CollectionMenu: View {
                 Task {
                     defer { isExporting = false }
                     if let url = await appState.exportCollection(board) {
-                        library.sharing = ClipShare(file: url)
+                        library.sharing = ClipShare(
+                            file: url,
+                            title: "\(board.name).\(CollectionFileType.fileExtension)"
+                        )
                     }
                 }
             }

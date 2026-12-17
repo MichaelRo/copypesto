@@ -102,8 +102,8 @@ extension MobilePasteboardGlobals {
             #expect(library.state.clipboardOfferCount == board.changeCount)
         }
 
-        @Test("a Files-only clipboard URL does not leave an empty Paste item in the toolbar")
-        func whenOnlyAFileURLIsOnTheClipboard_thenPasteIsHidden() async throws {
+        @Test("a Files-only clipboard URL is supported and offered as a file clip")
+        func whenOnlyAFileURLIsOnTheClipboard_thenPasteIsOffered() async throws {
             let library = try await MobileTestLibrary()
             let board = pasteboard()
             let defaults = ThrowawayDefaults.make()
@@ -113,8 +113,8 @@ extension MobilePasteboardGlobals {
 
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
 
-            #expect(!library.state.hasSupportedPasteboardContent)
-            #expect(library.state.clipboardOfferCount == nil)
+            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(library.state.clipboardOfferCount == board.changeCount)
         }
 
         @Test("a foreground change is offered even with automatic capture on open enabled")

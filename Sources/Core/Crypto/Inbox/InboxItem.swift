@@ -43,8 +43,28 @@ public struct InboxItem: Equatable, Sendable {
         return text(url.absoluteString, at: date)
     }
 
+    public static func pdf(_ data: Data, at date: Date = .now) -> InboxItem? {
+        guard !data.isEmpty else { return nil }
+        return InboxItem(typeIdentifier: InboxPolicy.pdfTypeIdentifier, payload: data, createdAt: date)
+    }
+
+    public static func fileReference(_ url: URL, at date: Date = .now) -> InboxItem? {
+        guard url.isFileURL else { return nil }
+        let encoded = FileClip.encode([url])
+        guard !encoded.isEmpty else { return nil }
+        return InboxItem(
+            typeIdentifier: InboxPolicy.fileURLTypeIdentifier,
+            payload: Data(encoded.utf8),
+            createdAt: date
+        )
+    }
+
     public var text: String? {
         typeIdentifier == InboxPolicy.textTypeIdentifier ? String(data: payload, encoding: .utf8) : nil
+    }
+
+    public var fileURLText: String? {
+        typeIdentifier == InboxPolicy.fileURLTypeIdentifier ? String(data: payload, encoding: .utf8) : nil
     }
 
     /// The item as accepted on either side: a known type, inside its limit, and text that is UTF-8 and not blank.
@@ -55,6 +75,10 @@ public struct InboxItem: Equatable, Sendable {
         guard payload.count <= InboxPolicy.limit(forTypeIdentifier: typeIdentifier) else { throw InboxError.tooLarge }
         if typeIdentifier == InboxPolicy.textTypeIdentifier {
             guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw InboxError.unsupported
+            }
+        } else if typeIdentifier == InboxPolicy.fileURLTypeIdentifier {
+            guard let fileURLText, !FileClip.urls(from: fileURLText).isEmpty else {
                 throw InboxError.unsupported
             }
         }

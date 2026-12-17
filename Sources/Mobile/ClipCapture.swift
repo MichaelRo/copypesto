@@ -27,9 +27,24 @@ enum ClipCapture {
     }
 
     static func picture(_ data: Data, typeIdentifier: String, at date: Date = .now) -> PasteboardCapture? {
-        guard !data.isEmpty, storedPictureTypes.contains(typeIdentifier) else { return nil }
+        guard !data.isEmpty,
+              storedPictureTypes.contains(typeIdentifier) || typeIdentifier == InboxPolicy.pdfTypeIdentifier else
+        {
+            return nil
+        }
         return PasteboardCapture(
             typeIdentifier: typeIdentifier, payload: data, timestamp: date, contentHash: hash(of: data)
+        )
+    }
+
+    static func fileReference(_ url: URL, at date: Date = .now) -> PasteboardCapture? {
+        guard url.isFileURL else { return nil }
+        let encoded = FileClip.encode([url])
+        guard !encoded.isEmpty else { return nil }
+        let payload = Data(encoded.utf8)
+        return PasteboardCapture(
+            typeIdentifier: InboxPolicy.fileURLTypeIdentifier, payload: payload, payloadString: encoded,
+            timestamp: date, contentHash: hash(of: payload)
         )
     }
 

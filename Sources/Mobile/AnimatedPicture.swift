@@ -39,6 +39,7 @@ final class AnimatedImageView: UIImageView {
     private var lastRenderedIndex: Int?
     private var displayLink: CADisplayLink?
     private var activeObserver: (any NSObjectProtocol)?
+    private var resignObserver: (any NSObjectProtocol)?
 
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
@@ -48,6 +49,10 @@ final class AnimatedImageView: UIImageView {
             if let activeObserver {
                 NotificationCenter.default.removeObserver(activeObserver)
                 self.activeObserver = nil
+            }
+            if let resignObserver {
+                NotificationCenter.default.removeObserver(resignObserver)
+                self.resignObserver = nil
             }
         } else if activeObserver == nil {
             activeObserver = NotificationCenter.default.addObserver(
@@ -59,14 +64,21 @@ final class AnimatedImageView: UIImageView {
                     self?.updateDisplayLink()
                 }
             }
+            resignObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.willResignActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.displayLink?.invalidate()
+                    self?.displayLink = nil
+                }
+            }
         }
     }
 
     func configure(with animation: GIFFrames.Animation) {
-        let unchanged = currentAnimation?.data == animation.data
-            && currentAnimation?.maxPixel == animation.maxPixel
-            && currentAnimation?.durations == animation.durations
-        if unchanged {
+        if currentAnimation?.id == animation.id {
             updateDisplayLink()
             return
         }
@@ -111,7 +123,8 @@ final class AnimatedImageView: UIImageView {
                 target: DisplayLinkProxy(target: self),
                 selector: #selector(DisplayLinkProxy.tick(_:))
             )
-            link.add(to: .main, forMode: .common)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 30)
+            link.add(to: .main, forMode: .default)
             displayLink = link
         } else {
             displayLink?.invalidate()

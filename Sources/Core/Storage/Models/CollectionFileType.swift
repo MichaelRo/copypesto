@@ -1,20 +1,106 @@
 // SPDX-License-Identifier: MIT
+import Compression
 import Foundation
 import UniformTypeIdentifiers
 
-/// The `.pesto` file a collection is shared as (ADR 0045): one JSON file, declared in Info.plist as an exported type.
+/// The `.pesto` file a collection is shared as (ADR 0045): declared in Info.plist as `public.data` (not `public.json`,
+/// so messaging apps show a clean document tile rather than dumping raw JSON). Version 3 wraps the JSON payload in a
+/// compact `PSTO` zlib-compressed binary envelope; imports remain backward-compatible with v1/v2 plain JSON files.
 public enum CollectionFileType {
     public static let fileExtension = "pesto"
     public static let identifier = "\(AppIdentity.bundleID).collection"
     /// Files an import accepts: the new type and the plain `.json` that earlier versions wrote.
     public static let importableExtensions: Set<String> = [fileExtension, "json"]
+    /// Six-byte binary envelope header: ASCII "PSTO" + big-endian format version (3).
+    static let envelopeMagic = Data([0x50, 0x53, 0x54, 0x4F])
+    static let envelopeVersion: UInt16 = 3
+    private static let headerLength = 6
 
     public static var utType: UTType {
-        UTType(identifier) ?? UTType(exportedAs: identifier, conformingTo: .json)
+        UTType(identifier) ?? UTType(exportedAs: identifier, conformingTo: .data)
     }
 
     public static var importableTypes: [UTType] {
         [utType, .json]
+    }
+
+    /// Wraps JSON collection bytes in the compact `PSTO` v3 binary envelope so share targets treat it as an opaque
+    /// document rather than plain text.
+    public static func pack(_ jsonData: Data) throws -> Data {
+        let compressed = try (jsonData as NSData).compressed(using: .zlib) as Data
+        var out = Data(capacity: headerLength + compressed.count)
+        out.append(envelopeMagic)
+        out.append(UInt8(envelopeVersion >> 8))
+        out.append(UInt8(envelopeVersion & 0xFF))
+        out.append(compressed)
+        return out
+    }
+
+    /// Unpacks a `PSTO` binary envelope with a strict output byte cap (guarding against decompression bombs), or
+    /// returns legacy v1/v2 plain JSON bytes unchanged (subject to the same cap).
+    public static func unpack(_ data: Data, maxOutputBytes: Int = HistoryExporter.maxImportBytes) throws -> Data {
+        guard maxOutputBytes >= 0 else { throw HistoryExporter.ImportError.fileTooLarge }
+        guard data.starts(with: envelopeMagic) else {
+            guard data.count <= maxOutputBytes else { throw HistoryExporter.ImportError.fileTooLarge }
+            return data
+        }
+        guard data.count > headerLength else { throw CocoaError(.fileReadCorruptFile) }
+        let start = data.startIndex
+        let version = (UInt16(data[start + 4]) << 8) | UInt16(data[start + 5])
+        guard version == envelopeVersion else { throw HistoryExporter.ImportError.unsupportedVersion }
+        let compressed = Data(data.dropFirst(headerLength))
+        return try boundedZlibDecompress(compressed, maxOutputBytes: maxOutputBytes)
+    }
+
+    private static func boundedZlibDecompress(_ compressed: Data, maxOutputBytes: Int) throws -> Data {
+        let chunkSize = 64 * 1024
+        let dstBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: chunkSize)
+        defer { dstBuffer.deallocate() }
+
+        var output = Data()
+        try compressed.withUnsafeBytes { rawBuffer in
+            guard let base = rawBuffer.bindMemory(to: UInt8.self).baseAddress, !rawBuffer.isEmpty else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            var stream = compression_stream(
+                dst_ptr: dstBuffer,
+                dst_size: chunkSize,
+                src_ptr: base,
+                src_size: rawBuffer.count,
+                state: nil
+            )
+            let initStatus = compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB)
+            guard initStatus != COMPRESSION_STATUS_ERROR else { throw CocoaError(.fileReadCorruptFile) }
+            defer { compression_stream_destroy(&stream) }
+            stream.src_ptr = base
+            stream.src_size = rawBuffer.count
+            while true {
+                let prevSrcSize = stream.src_size
+                stream.dst_ptr = dstBuffer
+                stream.dst_size = chunkSize
+                let status = compression_stream_process(&stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue))
+                let produced = chunkSize - stream.dst_size
+                if produced > 0 {
+                    guard produced <= maxOutputBytes - output.count else {
+                        throw HistoryExporter.ImportError.fileTooLarge
+                    }
+                    output.append(dstBuffer, count: produced)
+                }
+                switch status {
+                case COMPRESSION_STATUS_OK:
+                    guard produced > 0 || stream.src_size < prevSrcSize else {
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                    continue
+                case COMPRESSION_STATUS_END:
+                    guard stream.src_size == 0 else { throw CocoaError(.fileReadCorruptFile) }
+                    return
+                default:
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+            }
+        }
+        return output
     }
 
     public enum OpenVerdict: Equatable, Sendable {
@@ -47,7 +133,8 @@ public enum CollectionFileType {
     /// file that is not a collection file, is from a newer version or holds more clips than a file may.
     public static func summary(of data: Data) throws -> Summary {
         guard data.count <= HistoryExporter.maxImportBytes else { throw HistoryExporter.ImportError.fileTooLarge }
-        let outline = try JSONDecoder().decode(CollectionOutline.self, from: data)
+        let json = try unpack(data, maxOutputBytes: HistoryExporter.maxImportBytes)
+        let outline = try JSONDecoder().decode(CollectionOutline.self, from: json)
         guard outline.version <= CollectionFilePolicy.currentVersion else {
             throw HistoryExporter.ImportError.unsupportedVersion
         }

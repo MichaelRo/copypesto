@@ -4,8 +4,8 @@ import Foundation
 
 /// The one way a file the person did not write is read for an import: opened without blocking, checked on the open
 /// descriptor to be a regular file, sized before any of it is read, and read no further than the limit.
-enum CollectionFileReader {
-    static func read(_ url: URL, maxBytes: Int) throws -> Data {
+public enum CollectionFileReader {
+    public static func read(_ url: URL, maxBytes: Int) throws -> Data {
         let descriptor = open(url.resolvingSymlinksInPath().path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else { throw CocoaError(.fileReadNoSuchFile) }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)

@@ -10,6 +10,7 @@ import UIKit
 /// or holding all decoded bitmaps in memory at once.
 enum GIFFrames {
     struct Animation {
+        let id = UUID()
         let data: Data
         let maxPixel: Int
         let durations: [TimeInterval]

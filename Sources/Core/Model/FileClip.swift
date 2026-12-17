@@ -86,4 +86,30 @@ public enum FileClip {
     public static func isFolder(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
     }
+
+    private static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "hevc"]
+    private static let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "flac", "aac", "ogg", "aiff"]
+    private static let archiveExtensions: Set<String> = ["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "dmg"]
+
+    public static func isVideo(_ url: URL) -> Bool {
+        videoExtensions.contains(url.pathExtension.lowercased())
+    }
+
+    public static func symbolName(for url: URL) -> String {
+        if url.hasDirectoryPath { return "folder.fill" }
+        let ext = url.pathExtension.lowercased()
+        if videoExtensions.contains(ext) { return "film.fill" }
+        if ext == "pdf" { return "doc.richtext.fill" }
+        if audioExtensions.contains(ext) { return "waveform" }
+        if archiveExtensions.contains(ext) { return "doc.zipper" }
+        return "doc.fill"
+    }
+
+    public static func symbolName(forText text: String) -> String {
+        let files = urls(from: text)
+        guard files.count == 1, let first = files.first else {
+            return files.count > 1 ? "doc.on.doc.fill" : "doc.fill"
+        }
+        return symbolName(for: first)
+    }
 }

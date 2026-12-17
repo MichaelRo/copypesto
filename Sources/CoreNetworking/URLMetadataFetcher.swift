@@ -418,8 +418,8 @@ extension URLMetadataFetcher {
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
-        // Limit HTML download to 64 KB so large pages are never read entirely
-        let download = BoundedDownload(limit: 64 * 1024)
+        // Limit HTML download to 256 KB so large pages with inline styles/JSON-LD before og:image still resolve
+        let download = BoundedDownload(limit: 256 * 1024)
         let owned = URLSession(
             configuration: ephemeralConfiguration(from: session.configuration),
             delegate: download,
@@ -440,7 +440,7 @@ extension URLMetadataFetcher {
     ) async
     -> ScrapedPageHead {
         let title = extractTitle(from: html)
-        guard let imageURL = extractOGImageURL(from: html), imageURL != pageURL else {
+        guard let imageURL = extractOGImageURL(from: html, baseURL: pageURL), imageURL != pageURL else {
             return ScrapedPageHead(title: title, ogImageData: nil)
         }
 

@@ -3,14 +3,45 @@ import Foundation
 import Observation
 import os
 import PestoCore
+import UIKit
 
-/// The share sheet's one job: read what was shared, show a line of it, and on Save seal it into the inbox.
+/// The share sheet's one job: read what was shared, show a Pesto-styled preview card, and on Save seal it into the
+/// inbox.
 @MainActor
 @Observable
 final class ShareModel {
+    enum PreviewKind: Equatable {
+        case text
+        case link(host: String?)
+        case picture
+        case pdf
+        case file(symbolName: String)
+    }
+
+    struct Preview: Equatable {
+        let kind: PreviewKind
+        let title: String
+        let detail: String?
+        let pictureData: Data?
+        let previewImage: UIImage?
+
+        init(kind: PreviewKind, title: String, detail: String?, pictureData: Data?) {
+            self.kind = kind
+            self.title = title
+            self.detail = detail
+            self.pictureData = pictureData
+            previewImage = pictureData.flatMap(UIImage.init(data:))
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.kind == rhs.kind && lhs.title == rhs.title
+                && lhs.detail == rhs.detail && lhs.pictureData == rhs.pictureData
+        }
+    }
+
     enum Phase: Equatable {
         case reading
-        case ready(preview: String, pictureData: Data? = nil)
+        case ready(Preview)
         case saved
         case refused(String)
     }
@@ -30,20 +61,23 @@ final class ShareModel {
         guard let inbox else { return refuse(.unavailable) }
         guard (try? inbox.publishedKey()) != nil else { return refuse(.noKey) }
         do {
-            guard let read = try await InboxItemReader.item(from: providers) else {
+            guard let result = try await InboxItemReader.read(from: providers) else {
                 let types = providers.flatMap(\.registeredTypeIdentifiers).joined(separator: ", ")
                 Self.logger.error("Nothing Pesto keeps among the shared types: \(types, privacy: .public)")
                 return refuse(.unsupported)
             }
+            let read = result.item
             item = read
-            let previewPicture: Data? = if read.text == nil {
+            let previewPicture: Data? = if let existing = result.previewPictureData {
+                existing
+            } else if read.text == nil, read.fileURLText == nil {
                 await Task.detached(priority: .userInitiated) {
                     ImageDownsampler.thumbnailPNG(from: read.payload, maxPixel: 660)
                 }.value
             } else {
                 nil
             }
-            phase = .ready(preview: Self.preview(of: read), pictureData: previewPicture)
+            phase = .ready(Self.makePreview(of: read, pictureData: previewPicture, byteSize: result.fileByteSize))
         } catch let error as InboxError {
             Self.logger.error("A share was refused: \(String(describing: error), privacy: .public)")
             refuse(error)
@@ -54,26 +88,33 @@ final class ShareModel {
     }
 
     func save() async {
-        guard let inbox, let item else { return }
+        guard case .ready = phase, let inbox, let pending = item else { return }
+        item = nil
         do {
-            try inbox.deposit(item)
+            try inbox.deposit(pending)
             phase = .saved
-            try? await Task.sleep(for: .milliseconds(700))
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved to Pesto"))
+            try? await Task.sleep(for: .milliseconds(550))
             finish(true)
         } catch let error as InboxError {
             refuse(error)
         } catch {
             Self.logger.error("Saving a share failed: \(error.localizedDescription, privacy: .public)")
-            phase = .refused(String(localized: "Couldn\u{2019}t save to Pesto."))
+            let message = String(localized: "Couldn\u{2019}t save to Pesto.")
+            phase = .refused(message)
+            UIAccessibility.post(notification: .announcement, argument: message)
         }
     }
 
     func cancel() {
+        guard phase != .saved else { return }
         finish(false)
     }
 
     private func refuse(_ error: InboxError) {
-        phase = .refused(Self.message(for: error))
+        let message = Self.message(for: error)
+        phase = .refused(message)
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     static func message(for error: InboxError) -> String {
@@ -88,8 +129,54 @@ final class ShareModel {
     }
 
     static func preview(of item: InboxItem) -> String {
+        if let fileText = item.fileURLText {
+            return FileClip.summary(of: fileText).title
+        }
+        if item.typeIdentifier == InboxPolicy.pdfTypeIdentifier {
+            return String(localized: "PDF Document")
+        }
         guard let text = item.text else { return String(localized: "Picture") }
         let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
         return String(line.trimmingCharacters(in: .whitespaces).prefix(120))
+    }
+
+    static func makePreview(of item: InboxItem, pictureData: Data?, byteSize: Int?) -> Preview {
+        let formattedSize = byteSize.map {
+            ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+        }
+        if let fileText = item.fileURLText {
+            let summary = FileClip.summary(of: fileText)
+            let symbol = FileClip.symbolName(forText: fileText)
+            let parts = [formattedSize, summary.subtitle.isEmpty ? nil : summary.subtitle].compactMap(\.self)
+            return Preview(
+                kind: .file(symbolName: symbol),
+                title: summary.title,
+                detail: parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} "),
+                pictureData: pictureData
+            )
+        }
+        if item.typeIdentifier == InboxPolicy.pdfTypeIdentifier {
+            return Preview(
+                kind: .pdf,
+                title: String(localized: "PDF Document"),
+                detail: formattedSize,
+                pictureData: pictureData
+            )
+        }
+        if let text = item.text {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
+               scheme == "http" || scheme == "https", url.host?.isEmpty == false
+            {
+                return Preview(kind: .link(host: url.host), title: trimmed, detail: url.host, pictureData: nil)
+            }
+            return Preview(kind: .text, title: String(trimmed.prefix(400)), detail: nil, pictureData: nil)
+        }
+        return Preview(
+            kind: .picture,
+            title: String(localized: "Picture"),
+            detail: formattedSize,
+            pictureData: pictureData
+        )
     }
 }

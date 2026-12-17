@@ -172,13 +172,19 @@ struct SharedInboxTests {
     @Test("an item of an unknown kind or over its limit is refused before anything is sealed")
     func whenUnknownOrOverTheLimit_thenRefused() throws {
         let key = InboxPublicKey(Curve25519.KeyAgreement.PrivateKey().publicKey)
-        let pdf = InboxItem(typeIdentifier: "com.adobe.pdf", payload: Data([1, 2, 3]), createdAt: date)
+        let unknown = InboxItem(typeIdentifier: "public.executable", payload: Data([1, 2, 3]), createdAt: date)
         let huge = InboxItem(
             typeIdentifier: "public.jpeg", payload: Data(count: InboxPolicy.maxPictureBytes + 1), createdAt: date
         )
+        let hugePDF = InboxItem(
+            typeIdentifier: InboxPolicy.pdfTypeIdentifier,
+            payload: Data(count: InboxPolicy.maxPDFBytes + 1),
+            createdAt: date
+        )
 
-        #expect(throws: InboxError.unsupported) { try InboxEnvelope.seal(pdf, to: key) }
+        #expect(throws: InboxError.unsupported) { try InboxEnvelope.seal(unknown, to: key) }
         #expect(throws: InboxError.tooLarge) { try InboxEnvelope.seal(huge, to: key) }
+        #expect(throws: InboxError.tooLarge) { try InboxEnvelope.seal(hugePDF, to: key) }
         #expect(InboxItem.text("  \n ") == nil)
         #expect(try InboxItem.link(#require(URL(string: "file:///etc/hosts"))) == nil)
     }
@@ -266,5 +272,21 @@ struct SharedInboxTests {
         #expect(InboxPolicy.handling(ofStoredPictureType: UTType.gif.identifier, byteCount: limit + 1) == .refuse)
         #expect(InboxPolicy.handling(ofStoredPictureType: UTType.png.identifier, byteCount: limit + 1) == .scaleDown)
         #expect(InboxPolicy.handling(ofStoredPictureType: UTType.heic.identifier, byteCount: 10) == .keep)
+    }
+
+    @Test("allowingFiles accepts PDFs, videos, and file references for the share sheet")
+    func whenAllowingFiles_thenPDFAndVideoAreChosen() throws {
+        #expect(SharedContentChoice.choose(typeIdentifiers: [UTType.pdf.identifier], allowingFiles: true) == .pdf)
+        #expect(SharedContentChoice.choose(typeIdentifiers: [UTType.mpeg4Movie.identifier], allowingFiles: true)
+            == .file(UTType.mpeg4Movie.identifier))
+        #expect(SharedContentChoice.choose(typeIdentifiers: [UTType.fileURL.identifier], allowingFiles: true)
+            == .file(UTType.fileURL.identifier))
+        let pdfItem = try #require(InboxItem.pdf(Data([0x25, 0x50, 0x44, 0x46])))
+        #expect(try pdfItem.validated() == pdfItem)
+        let videoURL = URL(fileURLWithPath: "/tmp/demo.mp4")
+        let fileItem = try #require(InboxItem.fileReference(videoURL))
+        #expect(try fileItem.validated() == fileItem)
+        #expect(FileClip.symbolName(for: videoURL) == "film.fill")
+        #expect(FileClip.symbolName(for: URL(fileURLWithPath: "/tmp/doc.pdf")) == "doc.richtext.fill")
     }
 }

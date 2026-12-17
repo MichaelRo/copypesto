@@ -35,6 +35,8 @@ final class CardMediaState {
         let isShown: Bool
         var byteSize: Int = 0
         var isConcealed: Bool = false
+        var isPending: Bool = false
+        var linkPreviews: Bool = false
     }
 
     /// A picture that holds a secret is decoded only while it is shown (ADR 0091); every other picture, once nothing
@@ -72,19 +74,45 @@ final class CardMediaState {
             picture = loaded
             loadedByteSize = byteSize
         case .url where item.sensitivityRaw == nil:
-            if linkPicture == nil {
-                let loaded = await CardMedia.linkMedia(for: item.id)
-                linkPicture = loaded.image
-                linkIsAnimated = loaded.isAnimated
-            }
-            if await fetchPreview(), linkPicture == nil {
-                let loaded = await CardMedia.linkMedia(for: item.id)
-                linkPicture = loaded.image
-                linkIsAnimated = loaded.isAnimated
-            }
+            await loadLinkMedia(for: item.id, fetchPreview: fetchPreview)
         default:
             break
         }
+    }
+
+    private func loadLinkMedia(for itemID: UUID, fetchPreview: () async -> Bool) async {
+        guard LinkPreviewPolicy.isEnabled() else {
+            clearLinkMedia()
+            return
+        }
+        if linkPicture == nil {
+            let loaded = await CardMedia.linkMedia(for: itemID)
+            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+                return
+            }
+            linkPicture = loaded.image
+            linkIsAnimated = loaded.isAnimated
+        }
+        if await fetchPreview(), linkPicture == nil {
+            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+                return
+            }
+            let loaded = await CardMedia.linkMedia(for: itemID)
+            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+                return
+            }
+            linkPicture = loaded.image
+            linkIsAnimated = loaded.isAnimated
+        }
+    }
+
+    private func clearLinkMedia() {
+        if linkPicture != nil { linkPicture = nil }
+        if linkAnimation != nil { linkAnimation = nil }
+        if linkIsAnimated { linkIsAnimated = false }
     }
 
     func load(

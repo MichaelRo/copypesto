@@ -93,7 +93,7 @@ public struct InboxDrain: Sendable {
         let hash = SHA256.hash(data: item.payload).map { String(format: "%02x", $0) }.joined()
         let isRemote = item.origin == .clipboard(isRemote: true)
         return PasteboardCapture(
-            typeIdentifier: item.typeIdentifier, payload: item.payload, payloadString: item.text,
+            typeIdentifier: item.typeIdentifier, payload: item.payload, payloadString: item.text ?? item.fileURLText,
             timestamp: min(item.createdAt, now), contentHash: hash, isRemote: isRemote
         )
         .with(sourceImageURL: item.sourceImageURL)

@@ -20,6 +20,7 @@ extension AppDelegate {
             .first(where: { Self.isSettingsWindow($0, overlay: overlayRef) })
         {
             Self.logger.notice("[settings] existing window found — raising")
+            settingsWindow = existing
             NSApp.setActivationPolicy(.regular)
             bringToFront(existing)
             if settingsWindowObserver == nil { attachSettingsCloseObserver(to: existing) }

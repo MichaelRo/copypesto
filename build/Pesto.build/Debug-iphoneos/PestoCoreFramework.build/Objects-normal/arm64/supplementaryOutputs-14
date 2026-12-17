@@ -1,0 +1,170 @@
+{
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Backup/PrivacyNetworkFacts.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PrivacyNetworkFacts.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PrivacyNetworkFacts.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PrivacyNetworkFacts.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PrivacyNetworkFacts.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PrivacyNetworkFacts.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Crypto/PostQuantumSupport.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PostQuantumSupport.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PostQuantumSupport.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PostQuantumSupport.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PostQuantumSupport.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PostQuantumSupport.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Imaging/PictureSignalReader.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignalReader.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignalReader.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignalReader.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignalReader.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignalReader.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Import/PastebotLibraryReader.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PastebotLibraryReader.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PastebotLibraryReader.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PastebotLibraryReader.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PastebotLibraryReader.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PastebotLibraryReader.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/PictureSignals.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignals.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignals.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignals.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignals.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureSignals.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/PinnedHotkeySlots.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeySlots.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeySlots.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeySlots.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeySlots.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeySlots.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/PinnedHotkeyWarning.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeyWarning.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeyWarning.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeyWarning.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeyWarning.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinnedHotkeyWarning.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/PasteboardWatcher.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PasteboardWatcher.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PasteboardWatcher.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PasteboardWatcher.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PasteboardWatcher.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PasteboardWatcher.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/PollPolicy.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollPolicy.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollPolicy.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollPolicy.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollPolicy.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollPolicy.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Predicate/PredicateEvaluatable.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateEvaluatable.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateEvaluatable.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateEvaluatable.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateEvaluatable.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateEvaluatable.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Predicate/PredicateRule.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRule.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRule.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRule.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRule.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRule.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Predicate/PredicateRuleSet.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRuleSet.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRuleSet.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRuleSet.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRuleSet.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PredicateRuleSet.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PerfSignposts.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerfSignposts.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerfSignposts.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerfSignposts.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerfSignposts.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerfSignposts.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PictureBackdrop.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureBackdrop.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureBackdrop.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureBackdrop.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureBackdrop.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureBackdrop.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PictureFit.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFit.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFit.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFit.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFit.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFit.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PictureFrame.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFrame.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFrame.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFrame.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFrame.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFrame.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PictureScrim.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureScrim.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureScrim.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureScrim.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureScrim.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureScrim.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PlatformImage.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PlatformImage.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PlatformImage.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PlatformImage.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PlatformImage.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PlatformImage.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/PollUntil.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollUntil.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollUntil.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollUntil.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollUntil.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PollUntil.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Models/Pinboard.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/Pinboard.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/Pinboard.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/Pinboard.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/Pinboard.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/Pinboard.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/PerceptualHasher.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerceptualHasher.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerceptualHasher.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerceptualHasher.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerceptualHasher.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PerceptualHasher.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/PictureFingerprint.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFingerprint.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFingerprint.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFingerprint.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFingerprint.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PictureFingerprint.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/PreviewTextCache.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PreviewTextCache.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PreviewTextCache.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PreviewTextCache.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PreviewTextCache.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PreviewTextCache.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Undo/PinboardSnapshot.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinboardSnapshot.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinboardSnapshot.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinboardSnapshot.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinboardSnapshot.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/PinboardSnapshot.swiftdeps"
+  }
+}

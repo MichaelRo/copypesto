@@ -17,7 +17,7 @@ struct CollectionFileTypeTests {
         #expect(CollectionFileType.identifier == "\(AppIdentity.bundleID).collection")
     }
 
-    @Test("Info.plist exports the type as JSON with the pesto extension", arguments: [
+    @Test("Info.plist exports the type as opaque data with the pesto extension", arguments: [
         "Sources/Resources/Info.plist",
         "Sources/Resources/PestoMobile-Info.plist"
     ])
@@ -27,7 +27,7 @@ struct CollectionFileTypeTests {
             $0["UTTypeIdentifier"] as? String == CollectionFileType.identifier
         })
         let conformsTo = try #require(declaration["UTTypeConformsTo"] as? [String])
-        #expect(Set(conformsTo) == ["public.json", "public.data"])
+        #expect(Set(conformsTo) == ["public.data"])
         let tags = try #require(declaration["UTTypeTagSpecification"] as? [String: Any])
         #expect(tags["public.filename-extension"] as? [String] == [CollectionFileType.fileExtension])
     }
@@ -110,6 +110,8 @@ struct CollectionFileTypeTests {
         defer { try? FileManager.default.removeItem(at: url) }
         try await HistoryExporter(modelContainer: container).writeCollection(id: boardID, to: url)
         #expect(CollectionFileType.openVerdict(for: url) == .accept)
+        let rawBytes = try Data(contentsOf: url)
+        #expect(rawBytes.starts(with: Data([0x50, 0x53, 0x54, 0x4F, 0x00, 0x03])))
 
         let destination = try ModelContainerSetup.makeInMemory()
         let result = try await HistoryExporter(modelContainer: destination).importCollection(
@@ -117,5 +119,19 @@ struct CollectionFileTypeTests {
         )
 
         #expect(result.collectionName == "Shared")
+    }
+
+    @Test("unpack refuses oversized decompressed payloads and unsupported envelope versions")
+    func whenEnvelopeIsOversizedOrNewerVersion_thenUnpackRejectsIt() throws {
+        let big = Data(repeating: 0x41, count: 64_000)
+        let packed = try CollectionFileType.pack(big)
+        #expect(throws: HistoryExporter.ImportError.fileTooLarge) {
+            try CollectionFileType.unpack(packed, maxOutputBytes: 4096)
+        }
+        var futureVersion = packed
+        futureVersion[5] = 9
+        #expect(throws: HistoryExporter.ImportError.unsupportedVersion) {
+            try CollectionFileType.unpack(futureVersion)
+        }
     }
 }

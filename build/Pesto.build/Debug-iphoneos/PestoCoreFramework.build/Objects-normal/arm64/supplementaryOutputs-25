@@ -1,0 +1,170 @@
+{
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Import/UnclutterLibraryReader.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UnclutterLibraryReader.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UnclutterLibraryReader.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UnclutterLibraryReader.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UnclutterLibraryReader.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UnclutterLibraryReader.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/TextLines.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextLines.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextLines.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextLines.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextLines.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextLines.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/TextSignature.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextSignature.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextSignature.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextSignature.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextSignature.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextSignature.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/TextEscaping.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEscaping.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEscaping.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEscaping.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEscaping.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEscaping.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/TextInsertion.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextInsertion.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextInsertion.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextInsertion.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextInsertion.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextInsertion.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/TextTransform.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextTransform.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextTransform.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextTransform.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextTransform.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextTransform.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/ToastPlacement.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ToastPlacement.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ToastPlacement.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ToastPlacement.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ToastPlacement.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ToastPlacement.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/TokenShape.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TokenShape.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TokenShape.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TokenShape.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TokenShape.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TokenShape.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/TrackingCheckDigit.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingCheckDigit.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingCheckDigit.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingCheckDigit.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingCheckDigit.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingCheckDigit.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/TrackingParameters.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingParameters.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingParameters.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingParameters.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingParameters.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TrackingParameters.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/URLRedirectUnwrapper.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/URLRedirectUnwrapper.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/URLRedirectUnwrapper.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/URLRedirectUnwrapper.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/URLRedirectUnwrapper.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/URLRedirectUnwrapper.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/TestHooks.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TestHooks.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TestHooks.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TestHooks.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TestHooks.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TestHooks.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/UITestCommand.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestCommand.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestCommand.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestCommand.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestCommand.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestCommand.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/UITestSupport.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestSupport.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestSupport.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestSupport.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestSupport.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UITestSupport.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Search/TextEmbedding.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEmbedding.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEmbedding.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEmbedding.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEmbedding.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEmbedding.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Models/ThumbnailService.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailService.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailService.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailService.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailService.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailService.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Models/ThumbnailServices.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailServices.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailServices.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailServices.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailServices.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailServices.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/TextArrival.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextArrival.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextArrival.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextArrival.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextArrival.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextArrival.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/TextEditOutcome.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditOutcome.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditOutcome.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditOutcome.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditOutcome.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditOutcome.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/TextEditPolicy.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditPolicy.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditPolicy.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditPolicy.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditPolicy.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/TextEditPolicy.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/ThumbnailCache.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailCache.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailCache.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailCache.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailCache.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/ThumbnailCache.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Undo/UndoChanges.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoChanges.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoChanges.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoChanges.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoChanges.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoChanges.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Undo/UndoEntry.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoEntry.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoEntry.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoEntry.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoEntry.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoEntry.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Undo/UndoHistory.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoHistory.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoHistory.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoHistory.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoHistory.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/UndoHistory.swiftdeps"
+  }
+}

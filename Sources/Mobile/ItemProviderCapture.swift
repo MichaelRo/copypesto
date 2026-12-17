@@ -9,10 +9,10 @@ import UniformTypeIdentifiers
 enum ItemProviderCapture {
     typealias Choice = SharedContentChoice
 
-    nonisolated static let acceptedTypes: [UTType] = [.image, .url, .plainText]
+    nonisolated static let acceptedTypes: [UTType] = [.image, .pdf, .url, .plainText, .movie, .audio, .fileURL, .item]
 
     nonisolated static func choose(typeIdentifiers: [String]) -> Choice? {
-        SharedContentChoice.choose(typeIdentifiers: typeIdentifiers)
+        SharedContentChoice.choose(typeIdentifiers: typeIdentifiers, allowingFiles: true)
     }
 
     struct Unreadable: Error {}
@@ -47,6 +47,15 @@ enum ItemProviderCapture {
             try Task.checkCancellation()
             return await ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)?
                 .with(sourceImageURL: animatedAddress(from: provider))
+        case .pdf:
+            let pdfData = try await data(of: UTType.pdf.identifier, from: provider)
+            if pdfData.count <= InboxPolicy.maxPDFBytes {
+                return ClipCapture.picture(pdfData, typeIdentifier: UTType.pdf.identifier)
+            }
+            if let fileURL = try? await fileURL(of: UTType.pdf.identifier, from: provider) {
+                return ClipCapture.fileReference(fileURL)
+            }
+            return nil
         case .link:
             return try await ClipCapture.link(url(from: provider))
         case .text:
@@ -58,6 +67,38 @@ enum ItemProviderCapture {
             let encoding: String.Encoding = type == UTType.utf16PlainText.identifier ? .utf16 : .utf8
             guard let text = String(data: raw, encoding: encoding) else { throw Unreadable() }
             return ClipCapture.text(text)
+        case let .file(type):
+            let fileURL = try await fileURL(of: type, from: provider)
+            return ClipCapture.fileReference(fileURL)
+        }
+    }
+
+    private static func fileURL(of typeIdentifier: String, from provider: NSItemProvider) async throws -> URL {
+        if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            if let direct = try? await loadFileURLObject(from: provider) {
+                return direct
+            }
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
+                if let url {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(throwing: error ?? Unreadable())
+                }
+            }
+        }
+    }
+
+    private static func loadFileURLObject(from provider: NSItemProvider) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadObject(ofClass: NSURL.self) { object, error in
+                if let url = (object as? NSURL)?.absoluteURL, url.isFileURL {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(throwing: error ?? Unreadable())
+                }
+            }
         }
     }
 

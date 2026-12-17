@@ -236,9 +236,10 @@ public actor HistoryExporter {
     }
 
     static func decodeCollection(_ data: Data) throws -> CollectionExportPayload {
+        let json = try CollectionFileType.unpack(data, maxOutputBytes: Self.maxImportBytes)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let payload = try decoder.decode(CollectionExportPayload.self, from: data)
+        let payload = try decoder.decode(CollectionExportPayload.self, from: json)
         guard payload.version <= CollectionFilePolicy.currentVersion else { throw ImportError.unsupportedVersion }
         guard payload.items.count <= CollectionFilePolicy.maxClips else { throw ImportError.tooManyRecords }
         return payload

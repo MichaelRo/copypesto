@@ -73,4 +73,21 @@ struct URLMetadataFetcherScraperTests {
         let relativeHtml = #"<html><head><meta property="og:image" content="/relative/path.png" /></head></html>"#
         #expect(URLMetadataFetcher.extractOGImageURL(from: relativeHtml) == nil)
     }
+
+    @Test("resolves relative og:image and og:image:url against pageURL")
+    func whenRelativeOrImageURLTag_thenResolvesAgainstBaseURL() throws {
+        let base = try #require(URL(string: "https://example.com/posts/pesto"))
+        let relativeHtml = #"<html><head><meta property="og:image" content="/assets/preview.gif" /></head></html>"#
+        #expect(
+            URLMetadataFetcher.extractOGImageURL(from: relativeHtml, baseURL: base)
+                == URL(string: "https://example.com/assets/preview.gif")
+        )
+
+        let imageURLHtml =
+            #"<html><head><meta property="og:image:url" content="https://media.example.com/anim.gif" /></head></html>"#
+        #expect(
+            URLMetadataFetcher.extractOGImageURL(from: imageURLHtml, baseURL: base)
+                == URL(string: "https://media.example.com/anim.gif")
+        )
+    }
 }

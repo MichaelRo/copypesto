@@ -9,7 +9,7 @@ struct FileBody: View {
     var body: some View {
         let files = FileClip.summary(of: preview)
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "doc.fill")
+            Image(systemName: FileClip.symbolName(forText: preview))
                 .font(.title)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)

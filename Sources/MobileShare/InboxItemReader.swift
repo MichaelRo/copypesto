@@ -1,50 +1,80 @@
 // SPDX-License-Identifier: MIT
+import AVFoundation
 import Foundation
+import ImageIO
+import os
 import PestoCore
 import UniformTypeIdentifiers
 
 /// Reads what another app shared, or what the keyboard saves from the clipboard (ADR 0104), into one inbox item within
 /// the extension's memory limit: a picture is read from its file only when it is small enough to keep as it is, and
 /// otherwise scaled down from the file by ImageIO (a GIF too large to keep whole is refused, not reduced to its first
-/// frame).
+/// frame). PDFs up to `InboxPolicy.maxPDFBytes` are kept sealed; videos and larger/other files become lightweight file
+/// references with an optional poster thumbnail for preview.
 @MainActor
 enum InboxItemReader {
     struct Unreadable: Error {}
+
+    struct ReadResult {
+        let item: InboxItem
+        /// Optional preview image (e.g. video poster frame or PDF first page) shown in the share sheet without copying
+        /// large binary payloads into the store.
+        let previewPictureData: Data?
+        let fileByteSize: Int?
+    }
 
     /// How much text is read, how large a picture may be kept as it is, and the longer side a larger one is scaled to.
     struct Budget {
         let maxTextBytes: Int
         let keepsOriginalUpTo: Int
         let maxPixel: Int
+        let allowsFiles: Bool
 
         static let share = Budget(
             maxTextBytes: InboxPolicy.maxTextBytes, keepsOriginalUpTo: InboxPolicy.maxPictureBytes,
-            maxPixel: InboxPolicy.maxConvertedPixel
+            maxPixel: InboxPolicy.maxConvertedPixel, allowsFiles: true
         )
         /// A keyboard has a fraction of a share extension's memory, and the text is copied again to be sealed.
-        static let keyboard = Budget(maxTextBytes: 2 * 1024 * 1024, keepsOriginalUpTo: 8 * 1024 * 1024, maxPixel: 2048)
+        static let keyboard = Budget(
+            maxTextBytes: 2 * 1024 * 1024, keepsOriginalUpTo: 8 * 1024 * 1024, maxPixel: 2048, allowsFiles: false
+        )
     }
 
     static func item(from providers: [NSItemProvider], budget: Budget = .share) async throws -> InboxItem? {
+        try await read(from: providers, budget: budget)?.item
+    }
+
+    static func read(from providers: [NSItemProvider], budget: Budget = .share) async throws -> ReadResult? {
         for provider in providers {
             let types = provider.registeredTypeIdentifiers
-            guard let choice = SharedContentChoice.choose(typeIdentifiers: types) else { continue }
-            if let item = try await item(choice, from: provider, budget: budget) { return item }
+            guard let choice = SharedContentChoice.choose(
+                typeIdentifiers: types, allowingFiles: budget.allowsFiles
+            ) else { continue }
+            if let result = try await read(choice, from: provider, budget: budget) { return result }
         }
         return nil
     }
 
-    private static func item(
+    private static func read(
         _ choice: SharedContentChoice, from provider: NSItemProvider, budget: Budget
     ) async throws
-    -> InboxItem? {
+    -> ReadResult? {
         switch choice {
         case let .picture(type):
-            return try await picture(of: type, from: provider, keepsOriginal: true, budget: budget)
+            guard let item = try await picture(of: type, from: provider, keepsOriginal: true, budget: budget) else {
+                return nil
+            }
+            return ReadResult(item: item, previewPictureData: nil, fileByteSize: item.payload.count)
         case let .pictureToConvert(type):
-            return try await picture(of: type, from: provider, keepsOriginal: false, budget: budget)
+            guard let item = try await picture(of: type, from: provider, keepsOriginal: false, budget: budget) else {
+                return nil
+            }
+            return ReadResult(item: item, previewPictureData: nil, fileByteSize: item.payload.count)
+        case .pdf:
+            return try await pdf(from: provider)
         case .link:
-            return try await InboxItem.link(url(from: provider))
+            guard let item = try await InboxItem.link(url(from: provider)) else { return nil }
+            return ReadResult(item: item, previewPictureData: nil, fileByteSize: nil)
         case .text:
             let registered = provider.registeredTypeIdentifiers
             let utf8 = UTType.utf8PlainText.identifier
@@ -54,7 +84,110 @@ enum InboxItemReader {
             guard raw.count <= budget.maxTextBytes else { throw InboxError.tooLarge }
             let encoding: String.Encoding = type == UTType.utf16PlainText.identifier ? .utf16 : .utf8
             guard let text = String(data: raw, encoding: encoding) else { throw Unreadable() }
-            return InboxItem.text(text)
+            guard let item = InboxItem.text(text) else { return nil }
+            return ReadResult(item: item, previewPictureData: nil, fileByteSize: nil)
+        case let .file(type):
+            return try await fileReference(of: type, from: provider)
+        }
+    }
+
+    private struct LoadedPDF {
+        let data: Data?
+        let url: URL
+        let size: Int?
+    }
+
+    private struct LoadedFile {
+        let url: URL
+        let poster: Data?
+        let size: Int?
+    }
+
+    private static func pdf(from provider: NSItemProvider) async throws -> ReadResult? {
+        let type = UTType.pdf.identifier
+        let loaded: LoadedPDF = try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+                guard let url else {
+                    continuation.resume(throwing: error ?? Unreadable())
+                    return
+                }
+                let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                if let size, size <= InboxPolicy.maxPDFBytes, let bytes = try? Data(contentsOf: url), !bytes.isEmpty {
+                    continuation.resume(returning: LoadedPDF(data: bytes, url: url, size: size))
+                } else {
+                    continuation.resume(returning: LoadedPDF(data: nil, url: url, size: size))
+                }
+            }
+        }
+        if let bytes = loaded.data, let item = InboxItem.pdf(bytes) {
+            let thumb = await Task.detached(priority: .userInitiated) {
+                ImageDownsampler.thumbnailPNG(from: bytes, maxPixel: 660)
+            }.value
+            return ReadResult(item: item, previewPictureData: thumb, fileByteSize: loaded.size ?? bytes.count)
+        }
+        guard let item = InboxItem.fileReference(loaded.url) else { return nil }
+        return ReadResult(item: item, previewPictureData: nil, fileByteSize: loaded.size)
+    }
+
+    private static func fileReference(of type: String, from provider: NSItemProvider) async throws -> ReadResult? {
+        let directURL: URL? = if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            try? await fileURLObject(from: provider)
+        } else {
+            nil
+        }
+        let info: LoadedFile = try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+                guard let url else {
+                    if let directURL {
+                        continuation.resume(returning: LoadedFile(url: directURL, poster: nil, size: nil))
+                    } else {
+                        continuation.resume(throwing: error ?? Unreadable())
+                    }
+                    return
+                }
+                let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                let isVideo = FileClip.isVideo(url) || UTType(type)?.conforms(to: .movie) == true
+                    || UTType(type)?.conforms(to: .video) == true
+                // Extract the video frame before the provider's temporary URL disappears when this callback returns.
+                let poster = isVideo ? syncVideoPosterPNG(at: url, maxPixel: 660) : nil
+                continuation.resume(returning: LoadedFile(url: directURL ?? url, poster: poster, size: size))
+            }
+        }
+        guard let item = InboxItem.fileReference(info.url) else { return nil }
+        return ReadResult(item: item, previewPictureData: info.poster, fileByteSize: info.size)
+    }
+
+    private nonisolated static func syncVideoPosterPNG(at url: URL, maxPixel: Int) -> Data? {
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixel, height: maxPixel)
+        let semaphore = DispatchSemaphore(value: 0)
+        let holder = OSAllocatedUnfairLock<CGImage?>(initialState: nil)
+        generator.generateCGImageAsynchronously(for: .zero) { image, _, _ in
+            holder.withLock { $0 = image }
+            semaphore.signal()
+        }
+        _ = semaphore.wait(timeout: .now() + 2)
+        guard let cgImage = holder.withLock({ $0 }) else { return nil }
+        let dest = NSMutableData()
+        guard let sink = CGImageDestinationCreateWithData(
+            dest as CFMutableData, UTType.png.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(sink, cgImage, nil)
+        guard CGImageDestinationFinalize(sink) else { return nil }
+        return dest as Data
+    }
+
+    private static func fileURLObject(from provider: NSItemProvider) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadObject(ofClass: NSURL.self) { object, error in
+                if let url = (object as? NSURL)?.absoluteURL, url.isFileURL {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(throwing: error ?? Unreadable())
+                }
+            }
         }
     }
 

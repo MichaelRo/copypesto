@@ -184,8 +184,8 @@ struct EntitlementsTests {
         #expect(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] } == [AppIdentity.urlScheme])
     }
 
-    @Test("the share extension is offered only for text, one link and one picture, never for everything")
-    func shareExtension_activatesForTextLinksAndPictures() throws {
+    @Test("the share extension activates only for explicit bounded types, never TRUEPREDICATE")
+    func shareExtension_activatesForTextLinksPicturesMoviesAndFiles() throws {
         let info = try plist("Sources/MobileShare/Info.plist")
         let extensionInfo = try #require(info["NSExtension"] as? [String: Any])
         #expect(extensionInfo["NSExtensionPointIdentifier"] as? String == "com.apple.share-services")
@@ -193,10 +193,13 @@ struct EntitlementsTests {
         let rule = try #require(attributes["NSExtensionActivationRule"] as? [String: Any])
         #expect(Set(rule.keys) == [
             "NSExtensionActivationSupportsText", "NSExtensionActivationSupportsWebURLWithMaxCount",
-            "NSExtensionActivationSupportsImageWithMaxCount"
+            "NSExtensionActivationSupportsImageWithMaxCount", "NSExtensionActivationSupportsMovieWithMaxCount",
+            "NSExtensionActivationSupportsFileWithMaxCount"
         ])
         #expect(rule["NSExtensionActivationSupportsWebURLWithMaxCount"] as? Int == 1)
         #expect(rule["NSExtensionActivationSupportsImageWithMaxCount"] as? Int == 1)
+        #expect(rule["NSExtensionActivationSupportsMovieWithMaxCount"] as? Int == 1)
+        #expect(rule["NSExtensionActivationSupportsFileWithMaxCount"] as? Int == 1)
     }
 
     @Test("Info.plist has no Apple Events purpose string, since nothing sends Apple Events")

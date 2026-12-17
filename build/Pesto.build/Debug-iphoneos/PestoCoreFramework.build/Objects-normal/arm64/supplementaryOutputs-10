@@ -1,0 +1,170 @@
+{
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Crypto/QuickInsert/KeyboardAdditionsFile.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditionsFile.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditionsFile.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditionsFile.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditionsFile.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditionsFile.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/KeyboardAdditions.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditions.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditions.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditions.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditions.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAdditions.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/KeyboardCaptureSettings.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCaptureSettings.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCaptureSettings.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCaptureSettings.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCaptureSettings.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCaptureSettings.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/KeyboardSize.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSize.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSize.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSize.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSize.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSize.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Model/LearnedRuleRow.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRuleRow.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRuleRow.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRuleRow.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRuleRow.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRuleRow.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeyboardFocusProbe.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardFocusProbe.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardFocusProbe.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardFocusProbe.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardFocusProbe.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardFocusProbe.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeyboardLayoutKeyCode.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardLayoutKeyCode.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardLayoutKeyCode.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardLayoutKeyCode.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardLayoutKeyCode.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardLayoutKeyCode.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeyboardMenu.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardMenu.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardMenu.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardMenu.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardMenu.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardMenu.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeyboardQuery.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardQuery.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardQuery.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardQuery.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardQuery.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardQuery.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeyboardSearchIndex.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSearchIndex.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSearchIndex.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSearchIndex.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSearchIndex.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSearchIndex.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeyboardSelection.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSelection.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSelection.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSelection.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSelection.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSelection.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Paste/KeystrokeSynthesizer.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeystrokeSynthesizer.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeystrokeSynthesizer.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeystrokeSynthesizer.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeystrokeSynthesizer.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeystrokeSynthesizer.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/KeyboardCapture.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCapture.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCapture.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCapture.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCapture.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardCapture.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Pasteboard/KeyboardPicturePaste.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardPicturePaste.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardPicturePaste.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardPicturePaste.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardPicturePaste.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardPicturePaste.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/KeyboardSizeStore.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSizeStore.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSizeStore.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSizeStore.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSizeStore.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardSizeStore.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/LaunchMigrator.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigrator.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigrator.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigrator.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigrator.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigrator.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Runtime/LaunchMode.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMode.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMode.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMode.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMode.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMode.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Search/KeyboardAsk.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAsk.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAsk.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAsk.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAsk.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/KeyboardAsk.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Security/LAContextEvaluating.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LAContextEvaluating.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LAContextEvaluating.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LAContextEvaluating.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LAContextEvaluating.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LAContextEvaluating.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Security/LearnedRulePeek.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeek.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeek.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeek.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeek.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeek.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Security/LearnedRulePeeks.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeeks.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeeks.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeeks.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeeks.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LearnedRulePeeks.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Seeding/LatencySeed.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LatencySeed.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LatencySeed.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LatencySeed.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LatencySeed.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LatencySeed.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/LastItemStore.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LastItemStore.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LastItemStore.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LastItemStore.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LastItemStore.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LastItemStore.swiftdeps"
+  },
+  "/Users/michaelroytman/Projects/copypesto/Sources/Core/Storage/Models/LaunchMigration+Standard.swift" : {
+    "const-values" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigration+Standard.swiftconstvalues",
+    "dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigration+Standard.d",
+    "diagnostics" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigration+Standard.dia",
+    "object" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigration+Standard.o",
+    "swift-dependencies" : "/Users/michaelroytman/Projects/copypesto/build/Pesto.build/Debug-iphoneos/PestoCoreFramework.build/Objects-normal/arm64/LaunchMigration+Standard.swiftdeps"
+  }
+}

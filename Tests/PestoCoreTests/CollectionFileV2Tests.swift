@@ -264,7 +264,8 @@ struct CollectionFileV2Tests {
         #expect(masks.count == 2)
 
         let file = try await source.exporter.exportCollectionFile(id: boardID)
-        let text = try #require(String(bytes: file.data, encoding: .utf8))
+        let unpacked = try CollectionFileType.unpack(file.data)
+        let text = try #require(String(bytes: unpacked, encoding: .utf8))
 
         #expect(file.exported == 1)
         #expect(file.skippedSensitive == 2)

@@ -5,23 +5,45 @@ struct ShareSheetView: View {
     let model: ShareModel
 
     private static let accent = BrandAccent.color
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         NavigationStack {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding()
-                .navigationTitle("Save to Pesto")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { model.cancel() }
+            VStack(spacing: 16) {
+                content
+                    .frame(maxWidth: .infinity, alignment: .top)
+                if isReady {
+                    Button {
+                        Task { await model.save() }
+                    } label: {
+                        Text("Save to Pesto")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 14))
+                    .tint(Self.accent)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+            .navigationTitle("Save to Pesto")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { model.cancel() }
+                }
+                if isReady {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { Task { await model.save() } }
-                            .disabled(!isReady)
+                            .fontWeight(.semibold)
                     }
                 }
+            }
         }
         .tint(Self.accent)
     }
@@ -35,26 +57,124 @@ struct ShareSheetView: View {
     private var content: some View {
         switch model.phase {
         case .reading:
-            ProgressView()
-        case let .ready(preview, pictureData):
-            if let pictureData, let image = UIImage(data: pictureData) {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Preparing preview\u{2026}")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 32)
+            .background(cardBackground)
+        case let .ready(preview):
+            previewCard(preview)
+        case .saved:
+            VStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(Self.accent)
+                Text("Saved to Pesto")
+                    .font(.headline)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 32)
+            .background(cardBackground)
+        case let .refused(message):
+            VStack(spacing: 10) {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.title)
+                    .foregroundStyle(.secondary)
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(24)
+            .background(cardBackground)
+        }
+    }
+
+    private func previewCard(_ preview: ShareModel.Preview) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let data = preview.pictureData, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: 220)
+                    .frame(maxWidth: .infinity, maxHeight: 200)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            } else {
-                Text(preview)
-                    .lineLimit(1)
-                    .font(.body)
             }
-        case .saved:
-            Label("Saved to Pesto", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(Self.accent)
-        case let .refused(message):
-            Text(message)
-                .font(.body)
-                .foregroundStyle(.secondary)
+            switch preview.kind {
+            case .picture:
+                EmptyView()
+            case .pdf:
+                metadataRow(symbol: "doc.richtext.fill", title: preview.title, detail: preview.detail)
+            case let .file(symbolName):
+                metadataRow(symbol: symbolName, title: preview.title, detail: preview.detail)
+            case let .link(host):
+                metadataRow(symbol: "link", title: host ?? preview.title, detail: preview.title)
+            case .text:
+                Text(preview.title)
+                    .font(.body)
+                    .lineLimit(6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            footerLine(preview)
         }
+        .padding(14)
+        .background(cardBackground)
+    }
+
+    private func metadataRow(symbol: String, title: String, detail: String?) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(Self.accent)
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private func footerLine(_ preview: ShareModel.Preview) -> some View {
+        let label = switch preview.kind {
+        case .text: String(localized: "Text")
+        case .link: String(localized: "Link")
+        case .picture: String(localized: "Image")
+        case .pdf: String(localized: "PDF")
+        case .file: String(localized: "File")
+        }
+        HStack(spacing: 6) {
+            Text(label)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            if case .picture = preview.kind, let detail = preview.detail {
+                Text("\u{00B7} \(detail)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.75)
+            }
     }
 }

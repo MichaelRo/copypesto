@@ -31,6 +31,7 @@ struct ClipCard: View {
     @Environment(\.cardClock) private var cardClock
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
+    @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
     @State var media = CardMediaState()
     @State private var isOnScreen = true
 
@@ -114,7 +115,9 @@ struct ClipCard: View {
                 id: item.id,
                 isShown: appState.secretReveal.isShown(item.id),
                 byteSize: item.byteSize,
-                isConcealed: concealment.isConcealed
+                isConcealed: concealment.isConcealed,
+                isPending: item.analysisPending,
+                linkPreviews: linkPreviews
             )) {
                 await media.load(
                     item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item.id),

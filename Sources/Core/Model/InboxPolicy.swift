@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// (`ClipSizePolicy`); a larger one is scaled down to `maxConvertedPixel` on its longer side, or refused.
 public enum InboxPolicy {
     public static let textTypeIdentifier = UTType.utf8PlainText.identifier
+    public static let pdfTypeIdentifier = UTType.pdf.identifier
+    public static let fileURLTypeIdentifier = UTType.fileURL.identifier
 
     /// Picture formats ingest stores as they are; anything else is converted to PNG first.
     public static let storedPictureTypes: Set<String> = [
@@ -15,6 +17,7 @@ public enum InboxPolicy {
     ]
 
     public static let maxTextBytes = ClipSizePolicy.maxTextBytes
+    public static let maxPDFBytes = 10 * ClipSizePolicy.megabyte
     public static let maxPictureBytes = 20 * ClipSizePolicy.megabyte
     public static let maxConvertedPixel = 2560
     public static let maxPendingFiles = 50
@@ -44,10 +47,17 @@ public enum InboxPolicy {
     }
 
     public static func accepts(typeIdentifier: String) -> Bool {
-        typeIdentifier == textTypeIdentifier || storedPictureTypes.contains(typeIdentifier)
+        typeIdentifier == textTypeIdentifier
+            || typeIdentifier == pdfTypeIdentifier
+            || typeIdentifier == fileURLTypeIdentifier
+            || storedPictureTypes.contains(typeIdentifier)
     }
 
     public static func limit(forTypeIdentifier typeIdentifier: String) -> Int {
-        typeIdentifier == textTypeIdentifier ? maxTextBytes : maxPictureBytes
+        switch typeIdentifier {
+        case textTypeIdentifier, fileURLTypeIdentifier: maxTextBytes
+        case pdfTypeIdentifier: maxPDFBytes
+        default: maxPictureBytes
+        }
     }
 }

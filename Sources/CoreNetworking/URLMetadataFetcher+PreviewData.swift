@@ -16,12 +16,12 @@ public extension URLMetadataFetcher {
             .replacingOccurrences(of: "&amp;", with: "&")
     }
 
-    /// Extracts an image URL from HTML `<meta>` tags (og:image, og:image:secure_url, twitter:image).
-    /// Pure function — exposed for unit testing.
-    nonisolated static func extractOGImageURL(from html: String) -> URL? {
+    /// Extracts an image URL from HTML `<meta>` tags (og:image, og:image:url, og:image:secure_url, twitter:image),
+    /// resolving relative paths against `baseURL` when provided. Pure function — exposed for unit testing.
+    nonisolated static func extractOGImageURL(from html: String, baseURL: URL? = nil) -> URL? {
         let patterns = [
-            #"<meta\s+[^>]*property=["']og:image(?::secure_url)?["'][^>]*content=["']([^"']+)["']"#,
-            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*property=["']og:image(?::secure_url)?["']"#,
+            #"<meta\s+[^>]*property=["']og:image(?::(?:secure_url|url))?["'][^>]*content=["']([^"']+)["']"#,
+            #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*property=["']og:image(?::(?:secure_url|url))?["']"#,
             #"<meta\s+[^>]*name=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']"#,
             #"<meta\s+[^>]*content=["']([^"']+)["'][^>]*name=["']twitter:image(?::src)?["']"#
         ]
@@ -33,7 +33,8 @@ public extension URLMetadataFetcher {
             {
                 let raw = String(html[matchRange]).trimmingCharacters(in: .whitespacesAndNewlines)
                 let urlString = decodeHTMLEntities(raw)
-                if let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                let resolved = URL(string: urlString, relativeTo: baseURL)?.absoluteURL ?? URL(string: urlString)
+                if let url = resolved, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
                     return url
                 }
             }

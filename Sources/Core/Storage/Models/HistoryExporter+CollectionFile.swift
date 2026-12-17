@@ -73,11 +73,7 @@ extension HistoryExporter {
             ),
             items: records
         )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(payload)
-        guard data.count <= Self.maxImportBytes else { throw ImportError.fileTooLarge }
+        let data = try Self.encodeCollectionPayload(payload)
         return CollectionExportFile(
             data: data,
             exported: records.count,
@@ -88,6 +84,17 @@ extension HistoryExporter {
             skippedOverLimit: skippedOverLimit,
             skippedPictures: skippedPictures
         )
+    }
+
+    private static func encodeCollectionPayload(_ payload: CollectionExportPayload) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let jsonData = try encoder.encode(payload)
+        guard jsonData.count <= Self.maxImportBytes else { throw ImportError.fileTooLarge }
+        let data = try CollectionFileType.pack(jsonData)
+        guard data.count <= Self.maxImportBytes else { throw ImportError.fileTooLarge }
+        return data
     }
 
     /// What a record adds to the file, the free text included, so a near-cap export skips a clip instead of failing.

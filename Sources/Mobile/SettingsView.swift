@@ -457,7 +457,7 @@ private extension SettingsView {
                         ShareFile.remove(url)
                         return
                     }
-                    exportedShare = ClipShare(file: url)
+                    exportedShare = ClipShare(file: url, title: "pesto-history.json")
                 }
             }
             .disabled(historyExportTask != nil)

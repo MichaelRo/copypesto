@@ -105,4 +105,14 @@ struct CardMediaCoverTests {
         await state.load(item, container: nil, isShown: false, isConcealed: true, loadPicture: { _, _ in still() })
         #expect(state.picture == nil)
     }
+
+    @Test("CardMediaState.Key changes when analysisPending clears or linkPreviews toggles")
+    func whenPendingOrLinkPreviewsChanges_thenKeyChanges() {
+        let id = UUID()
+        let pending = CardMediaState.Key(id: id, isShown: false, isPending: true, linkPreviews: true)
+        let settled = CardMediaState.Key(id: id, isShown: false, isPending: false, linkPreviews: true)
+        let disabled = CardMediaState.Key(id: id, isShown: false, isPending: false, linkPreviews: false)
+        #expect(pending != settled)
+        #expect(settled != disabled)
+    }
 }

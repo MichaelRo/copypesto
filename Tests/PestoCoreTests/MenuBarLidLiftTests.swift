@@ -2,7 +2,7 @@
 import Testing
 @testable import PestoCore
 
-/// The lid lift (ADR 0101) is a small state machine.
+/// The lid lift (ADR 0013) is a small state machine.
 ///
 /// States: `idle` and `lifting`. Transitions: `idle` goes to `lifting` on a stored clip that the conditions allow and
 /// that comes at least 400 ms after the previous lift began (the lift lasts 244 ms, so none is running by then);

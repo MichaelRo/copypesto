@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 
 /// Selection mode: Select All, the count and Done sit in the top bar and the bottom bar holds only action icons, so
-/// nothing wraps or collapses on any iPhone width or text size (ADR 0097).
+/// nothing wraps or collapses on any iPhone width or text size (ADR 0015).
 @MainActor
 final class SelectionLayoutUITests: MobileUITestCase {
     private let barLabels = ["Copy All", "Move to Collection", "Color", "Privacy", "Pin", "Delete"]

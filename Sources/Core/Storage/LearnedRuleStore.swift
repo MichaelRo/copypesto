@@ -3,7 +3,7 @@ import Foundation
 import os
 import Synchronization
 
-/// Where what Pesto learned from a person's sensitivity choices lives (ADR 0090): one sealed file in the support
+/// Where what Pesto learned from a person's sensitivity choices lives (ADR 0003): one sealed file in the support
 /// folder,
 /// never synced, backed up, exported or shared with an extension. Read once, lazily; a copy reads the rules from memory
 /// and never writes, and a choice writes the whole file off the calling thread.
@@ -67,14 +67,14 @@ public final class LearnedRuleStore: Sendable {
         return update { $0.applying(change) }
     }
 
-    /// Cover this site, added by hand in Settings (ADR 0093). False when learning is off or the text is no site.
+    /// Cover this site, added by hand in Settings (ADR 0003). False when learning is off or the text is no site.
     @discardableResult
     public func coverSite(_ typed: String) -> Bool {
         guard learns, LearnedSensitivityJudge.siteKey(from: typed) != nil else { return false }
         return apply(LearnedSensitivityJudge.change(coveringSite: typed, rules: all(), at: clock()))
     }
 
-    /// Always cover clips from this app, from the menu command or added by hand in Settings (ADR 0093). Returns the
+    /// Always cover clips from this app, from the menu command or added by hand in Settings (ADR 0003). Returns the
     /// change so the menu command can keep it with its Undo step; nil when learning is off or nothing was written.
     @discardableResult
     public func coverApp(bundleID: String, name: String?) -> LearnedRuleChange? {
@@ -86,7 +86,7 @@ public final class LearnedRuleStore: Sendable {
     }
 
     /// What Always Cover Clips from … names for a copy from this app, or nil when the command is not offered: no known
-    /// app, a copy from another device, a rule for the app already, or learning off (ADR 0093).
+    /// app, a copy from another device, a rule for the app already, or learning off (ADR 0003).
     public func coverAppOffer(bundleID: String?, appName: String?, isRemote: Bool) -> String? {
         guard learns, !isRemote, let bundleID, !bundleID.isEmpty, !all().contains(.coverApp, bundleID) else {
             return nil

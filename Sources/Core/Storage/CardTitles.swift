@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Which title a card draws where (ADR 0094). The person's title is a label of their own and never replaces what the
+/// Which title a card draws where (ADR 0015). The person's title is a label of their own and never replaces what the
 /// clip says about itself: a link keeps its page title beside it. The one cover that hides it is the screen-share
 /// cover (`CardConcealment.showsPersonTitle`).
 public enum CardTitles {

@@ -3,7 +3,7 @@ import Foundation
 import os
 import PestoCore
 
-/// The share extension's inbox (ADR 0047): each time Pesto comes to the front it publishes its inbox key in the app
+/// The share extension's inbox (ADR 0021): each time Pesto comes to the front it publishes its inbox key in the app
 /// group and adds what was shared while it was away, through ingest. A hosted test drives `drainInbox` itself; a
 /// UI-test launch keeps the key in memory and the inbox in its own folder.
 extension MobileAppState {

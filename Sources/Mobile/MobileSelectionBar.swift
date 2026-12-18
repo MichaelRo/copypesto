@@ -132,7 +132,7 @@ struct MobileSelectionBar: View {
         .accessibilityLabel(String(localized: "Move to Collection"))
     }
 
-    /// Every mark color and Remove Mark on every selected clip, as one Undo step (ADRs 0089, 0095).
+    /// Every mark color and Remove Mark on every selected clip, as one Undo step (ADR 0015).
     private func markMenu(_ selected: [ClipboardItem]) -> some View {
         Menu {
             ForEach(ClipMark.allCases, id: \.rawValue) { mark in
@@ -163,7 +163,7 @@ struct MobileSelectionBar: View {
 
     /// The card menu's Privacy, for the whole selection: Mark as Sensitive on what can be marked (hidden clips are left
     /// out and the person is told) and Treat as Secret on the unmasked texts. Not a Secret stays one clip at a time,
-    /// behind Touch ID (ADR 0090).
+    /// behind Touch ID (ADR 0003).
     @ViewBuilder
     private func privacyMenu(_ selected: [ClipboardItem]) -> some View {
         let plan = ShelfBulk.sensitivityPlan(

@@ -70,7 +70,7 @@ public struct KeystrokeSynthesizer: Sendable {
         Self.logger.debug("Paste tier 2: CGEvent Cmd+V posted to HID tap")
     }
 
-    /// Presses one key with no modifier: the advance key of a paste stack (ADR 0087).
+    /// Presses one key with no modifier: the advance key of a paste stack (ADR 0009).
     public func synthesizeKey(_ keyCode: CGKeyCode) throws {
         let source = CGEventSource(stateID: .privateState)
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The welcome over the library: full screen on an iPhone, a centered form sheet on an iPad, where swiping it down is
-/// Skip (ADR 0057).
+/// Skip (ADR 0012).
 struct WelcomePresentation: ViewModifier {
     @Environment(MobileAppState.self) private var appState
     let onDismiss: () -> Void

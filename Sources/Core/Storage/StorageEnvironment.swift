@@ -39,7 +39,7 @@ public struct StorageEnvironment: Sendable {
     public var pixelDigest: @Sendable (Data) -> Data? = { PerceptualHasher.pixelDigest(imageData: $0) }
     /// Names the app a bundle ID belongs to. iOS cannot look one up (`UnknownSourceApps`).
     public var sourceApps: any SourceAppResolving = SourceApps.resolver()
-    /// What the person taught on this device (ADR 0090). A test gets a file of its own.
+    /// What the person taught on this device (ADR 0003). A test gets a file of its own.
     public var learnedRules: LearnedRuleStore = .shared
 
     public init(

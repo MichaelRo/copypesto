@@ -103,12 +103,12 @@ extension StorageService {
         return applied ? UndoEntry(.group(undoing ? kept.reversed() : kept)) : nil
     }
 
-    /// A sensitivity choice goes back with what it taught (ADR 0090): undo forgets the rule, redo teaches it again.
+    /// A sensitivity choice goes back with what it taught (ADR 0003): undo forgets the rule, redo teaches it again.
     private func applyChoice(_ entry: UndoEntry, undoing: Bool) throws -> Bool {
         let change: LearnedRuleChange
         switch entry.kind {
         case let .sensitivityMarked(edits, taught):
-            // A rule taught on a clip that was already covered has no edit: undoing still forgets the rule (ADR 0093).
+            // A rule taught on a clip that was already covered has no edit: undoing still forgets the rule (ADR 0003).
             guard try applyEdits(edits, undoing: undoing) || (edits.isEmpty && !taught.isEmpty) else { return false }
             change = taught
         case let .secretChosen(replacements, taught, _):
@@ -289,7 +289,7 @@ extension StorageService {
         undoHistory.record(UndoEntry(entry))
     }
 
-    /// A text edit may go back to a text another clip holds (ADR 0053); a `.text` replacement also refreshes the
+    /// A text edit may go back to a text another clip holds (ADR 0016); a `.text` replacement also refreshes the
     /// clip's link preview and similarity entry.
     private func applyReplacements(
         _ replacements: [ClipReplacement], undoing: Bool, kind: ReplacementKind

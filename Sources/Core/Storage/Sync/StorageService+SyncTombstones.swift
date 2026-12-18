@@ -6,7 +6,7 @@ import SwiftData
 extension StorageService {
     /// The tombstone for a clip the person deleted. With sync on it also carries the plain SHA-256 of the text (read
     /// before the clip and its blob go) and a stamp, so another Mac removes its own copy of the same text too; unless a
-    /// clip that stays here holds that text (an edit made it so, ADR 0053), when only the id goes.
+    /// clip that stays here holds that text (an edit made it so, ADR 0016), when only the id goes.
     func syncTombstone(for item: ClipboardItem, textStays: Bool) -> DeletedItemTombstone {
         applyMayHaveTombstones = true
         let tombstone = DeletedItemTombstone(id: item.id)

@@ -16,7 +16,7 @@ struct MobileBatch3Tests {
         #expect(!PrivacyCoverHost.covers(in: .background, isLocked: true))
     }
 
-    @Test("iOS keyboard, AutoFill and widgets default to on; clips outside while locked default to off (ADR 0055)")
+    @Test("iOS keyboard, AutoFill and widgets default to on; clips outside while locked default to off (ADR 0020)")
     func whenFreshDefaults_thenOutsideSurfacesDefaultOn() {
         #expect(Setting.quickInsertEnabled.defaultValue == true)
         #expect(Setting.keyboardEnabled.defaultValue == true)

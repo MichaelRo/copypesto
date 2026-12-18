@@ -2,7 +2,7 @@
 import Foundation
 import Security
 
-/// Keychain items in one named access group that the iOS app and its AutoFill extension both hold (ADR 0051): this
+/// Keychain items in one named access group that the iOS app and its AutoFill extension both hold (ADR 0022): this
 /// device only, never synchronized, readable after the first unlock. Every query names the group, so nothing here
 /// reads or writes the app's own items (the history key, the inbox key, the sync keys).
 public struct SharedKeychainSecretStore: SecretStoring {

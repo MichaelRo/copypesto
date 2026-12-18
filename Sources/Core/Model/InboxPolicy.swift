@@ -2,7 +2,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// The bounds of the sealed inbox the share extension writes and the app empties (ADR 0047). A share extension runs
+/// The bounds of the sealed inbox the share extension writes and the app empties (ADR 0021). A share extension runs
 /// under a memory limit near 120 MB, so a picture it keeps is a fifth of what one copy may be on a Mac
 /// (`ClipSizePolicy`); a larger one is scaled down to `maxConvertedPixel` on its longer side, or refused.
 public enum InboxPolicy {

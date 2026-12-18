@@ -4,7 +4,7 @@ import PestoCore
 import Synchronization
 import Testing
 
-@Suite("Make Question waits for the on-device model's name only so long (ADR 0120)")
+@Suite("Make Question waits for the on-device model's name only so long (ADR 0016)")
 struct QuestionNameLimitTests {
     /// A model call that ignores cancellation and answers only when the test opens it. Order, not a clock: thousands
     /// of tests run in parallel and starve the cooperative pool for seconds, so an elapsed-time check fails there.

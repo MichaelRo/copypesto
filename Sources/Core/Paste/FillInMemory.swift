@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What a snippet remembers of the last prompt: a value per field, sealed with the clip's metadata (ADR 0017). A value
+/// What a snippet remembers of the last prompt: a value per field, sealed with the clip's metadata (ADR 0016). A value
 /// that looks like a secret is never kept, nor is one too long to be a name or a reference.
 public enum FillInMemory {
     public static let maxValueLength = 500

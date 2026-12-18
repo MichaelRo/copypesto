@@ -38,7 +38,7 @@ struct CardFaceTests {
         #expect(face(.image, aspect: 1, concealed: true, secret: true) == .covered(isSecret: true))
     }
 
-    @Test("a picture fills the card only near the card's shape (ADR 0041)", arguments: [0.8, 1.0, 1.11, 1.35])
+    @Test("a picture fills the card only near the card's shape (ADR 0015)", arguments: [0.8, 1.0, 1.11, 1.35])
     func whenPictureIsNearTheCardsShape_thenItFills(aspect: Double) {
         #expect(face(.image, aspect: aspect) == .picture(.fill, isAnimated: false))
     }
@@ -56,7 +56,7 @@ struct CardFaceTests {
         #expect(face(.image, aspect: 3, animated: true) == .picture(.fit, isAnimated: true))
     }
 
-    @Test("a receipt fills from its top; a square screenshot and a small icon are shown whole (ADR 0080)")
+    @Test("a receipt fills from its top; a square screenshot and a small icon are shown whole (ADR 0015)")
     func whenReceiptCaptureOrIcon_thenThePlacementFollowsTheirKind() {
         #expect(face(.image, aspect: 0.3) == .picture(.fillFromTop, isAnimated: false))
         let capture = CardFace.decide(.init(

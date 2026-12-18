@@ -91,7 +91,7 @@ struct ImageDownsamplerTests {
         return try #require(rep.colorAt(x: x, y: y)).alphaComponent
     }
 
-    @Test("a transparent picture keeps its clear parts in a snapshot thumbnail, within the byte bound (ADR 0088)")
+    @Test("a transparent picture keeps its clear parts in a snapshot thumbnail, within the byte bound (ADR 0006)")
     func whenTransparent_thenThumbnailKeepsAlpha() throws {
         let thumbnail = try #require(
             ImageDownsampler.snapshotThumbnail(

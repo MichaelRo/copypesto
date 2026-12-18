@@ -28,7 +28,7 @@ final class LibraryModel {
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
     var textEdit: TextEditSession?
     var textFocusRequest: UUID?
-    /// Saves a finished draft (`MobileAppState.connectTextEdits`): leaving the editor keeps what was typed (ADR 0111).
+    /// Saves a finished draft (`MobileAppState.connectTextEdits`): leaving the editor keeps what was typed (ADR 0016).
     @ObservationIgnored var saveTextEdit: ((TextEditSession) -> Void)?
     /// The parts of the open clip that count as its text (the card, a question's fields) holding focus now.
     @ObservationIgnored private var focusedPlaces: Set<String> = []
@@ -93,7 +93,7 @@ final class LibraryModel {
     private(set) var orderVersion = 0
     @ObservationIgnored let order = GridOrder()
 
-    /// New Snippet's sheet, the one snippet editor of its own (ADR 0120): an existing snippet is edited in its card.
+    /// New Snippet's sheet, the one snippet editor of its own (ADR 0016): an existing snippet is edited in its card.
     struct SnippetEditorTarget: Equatable, Identifiable {
         var initialText = ""
 
@@ -122,7 +122,7 @@ final class LibraryModel {
         openClipID = id
     }
 
-    /// The card menu's Edit Text…: the detail opens with the cursor in its card (ADR 0117), which takes the request
+    /// The card menu's Edit Text…: the detail opens with the cursor in its card (ADR 0016), which takes the request
     /// once its text is loaded.
     func openForTyping(_ id: UUID) {
         open(id)
@@ -149,7 +149,7 @@ final class LibraryModel {
         textEdit = TextEditSession(clipID: id, revision: revision, original: text, draft: text)
     }
 
-    /// Text typed into the detail's card (ADR 0117). A draft starts only once the text differs, over the revision it
+    /// Text typed into the detail's card (ADR 0016). A draft starts only once the text differs, over the revision it
     /// was shown at, and keeps that start while it runs; typing into another clip saves the open draft first.
     func type(_ text: String, in id: UUID, original: String, revision: String) {
         if let edit = textEdit, edit.clipID != id { finishTextEdit() }
@@ -169,7 +169,7 @@ final class LibraryModel {
         if edit.hasChanges { saveTextEdit?(edit) }
     }
 
-    /// The clip's text and its questions count as one place (ADR 0120): moving between them saves nothing, and the
+    /// The clip's text and its questions count as one place (ADR 0016): moving between them saves nothing, and the
     /// draft is saved once focus has left them all.
     func editingFocus(_ place: String, _ focused: Bool) {
         leaving?.cancel()
@@ -187,7 +187,7 @@ final class LibraryModel {
         }
     }
 
-    /// Make Question on a clip that is not a snippet yet writes the draft itself (ADR 0120): the draft ends here so
+    /// Make Question on a clip that is not a snippet yet writes the draft itself (ADR 0016): the draft ends here so
     /// leaving the text does not save it a second time over the old revision.
     func handOverTextEdit() {
         leaving?.cancel()

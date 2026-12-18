@@ -5,7 +5,7 @@ import SwiftUI
 
 extension DataSettings {
     /// Touch ID, a file panel, then a read-only copy of the library that is planned from each clip's size and date
-    /// alone, so a library of any size opens the sheet quickly and holds nothing (ADR 0032).
+    /// alone, so a library of any size opens the sheet quickly and holds nothing (ADR 0011).
     func importFromPaste() {
         Task {
             guard await ProtectedAction.permitted(reason: "Import clips from Paste") else {

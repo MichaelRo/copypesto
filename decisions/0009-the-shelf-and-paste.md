@@ -1,81 +1,86 @@
-# 0009. Paste waits for the target's keyboard, a click focuses and a double click pastes, and the hover card is a window of its own
+# 0009. The Mac shelf pastes cleanly, searches in one three-zone Find bar, offers a non-activating hover card, and splits clips into stacks
 
-Status: Accepted; search key handling is superseded by ADR 0016, and the hover card's pointer rule is amended by ADR 0034
+Status: Accepted
 
 ## Context
-Choosing a clip should land it in the previously frontmost app without a manual ⌘V, and nothing should land by accident.
-A synthesized ⌘V depends on the target being frontmost and key at that instant, behaves oddly in some apps (Electron,
-games) and needs Accessibility, which a person may decline. The shelf is a non-activating panel, so after it closes the
-target is frontmost but not yet key; a ⌘V posted too early is dropped silently. A fixed sleep covered that at a cost of
-over half a second per paste.
-
-A single click that pastes sends text into another app on a stray click or when selecting cards for Delete. A transient
-`NSPopover` for the hover card could not be reached with a pointer, drew glass on glass, ignored Reduce Motion, and
-swallowed the click that dismissed it.
+Choosing a clip on the Mac shelf must land it reliably in the previously frontmost app without stray clicks pasting by
+accident, without shifting cards when opening Find or showing an offer, and without leaking covered content through a
+hover card, menu transform or stack panel.
 
 ## Decision
-**Paste has three tiers; each failure falls through quietly** (`PasteCoordinator.executePaste`):
-1. **Accessibility direct write** of text into the target's focused element (`AccessibilityWriter`, off the main actor).
-   Skipped for non-text clips, an unsettable value, no Accessibility, and text over 200,000 bytes
-   (`PasteCoordinator.directWriteLimit`), which targets insert slowly on their main thread.
-2. **A synthesized ⌘V** (`KeystrokeSynthesizer`, key code from `KeyboardLayoutKeyCode`), only if
-   `CGPreflightPostEventAccess()` or Accessibility trust allows it and the captured target is still frontmost
-   (`PasteCoordinator.keystrokeTier`).
-3. **A toast**, "Press ⌘V to paste". The payload is already on the pasteboard.
+**Three-tier paste (`PasteCoordinator.executePaste`) and focus restoration:**
+1. **Accessibility direct write** (`AccessibilityWriter`, off main actor) for text up to 200,000 bytes
+   (`PasteCoordinator.directWriteLimit`) when Accessibility is granted and the target element is settable.
+2. **Synthesized ⌘V** (`KeystrokeSynthesizer`, layout-aware `KeyboardLayoutKeyCode`) when `CGPreflightPostEventAccess()`
+   or Accessibility allows it and the captured target is still frontmost.
+3. **Toast fallback** ("Press ⌘V to paste"); the payload is already on the pasteboard.
 
-**The wait ends when the system says the target has the keyboard.** `KeyboardFocusProbing` (`SystemKeyboardFocusProbe`)
-asks Accessibility for the focused application; `FocusRestoration.waitForKeyboardFocus` polls it every 5 ms and returns
-once it is the target. 500 ms (200 ms on the activation-notification path) are ceilings, not delays; without
-Accessibility the probe answers nil and the ceiling is waited out. An app that reports the keyboard early gets a per-app
-settle, never a longer wait for everyone. The shelf hides in `PanelMotion.hideDuration` (0.12 s) because a paste waits
-for it.
+`FocusRestoration.waitForKeyboardFocus` polls `SystemKeyboardFocusProbe` every 5 ms (500 ms ceiling; 200 ms on
+activation notification) until the target holds keyboard focus; the shelf hides in `PanelMotion.hideDuration` (0.12 s).
+Every paste runs through `PasteTaskTracker` (cancelled on sleep/wake/lock) and `OwnWriteGate` (`AppState.writeToPasteboard`)
+so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState.beginWrite(protected: true)`
+(`.currentHostOnly`, concealed, cleared after `secretClearDelay` 30 s).
 
-**Clicks.** `ShelfTap.route` (`Core/Paste/ShelfActions.swift`) decides: a click only focuses a card; a double click
-pastes; ⌘-click and ⇧-click select; with a selection a click toggles membership and a double click is ignored. VoiceOver
-gets one step (`ShelfClick.activate`). The quick menu keeps one-click paste, and the floating window pastes (or copies)
-in place on one click. Keys act on the keyboard-focused card, never the hovered one; hover counts only after the pointer
-moves more than 4 pt.
+**Clicks, keyboard navigation & Find bar:**
+- `ShelfTap.route` (`Core/Paste/ShelfActions.swift`): single click focuses; double click pastes; ⌘-click / ⇧-click
+  select (single click toggles while a selection exists). VoiceOver activates in one step (`ShelfClick.activate`).
+  Quick menu and floating window keep single-click action. Hover requires > 4 pt pointer motion.
+- `ClickHintPolicy` shows "Return or a double-click pastes." after a focus-only click for 4 s, at most 3 times per Mac
+  and never after a double-click paste (`Setting.clickHintShownCount`, `Setting.doubleClickPasted`).
+- Delete removes the selection (or focused card) behind an in-shelf confirmation (`ShelfDeleteConfirmation`); ⌘K opens
+  the focused card's context menu via `FocusedCardAnchor`; Esc unwinds one layer (prompt → Quick Look → hover card →
+  selection → shelf).
+- **Three-zone Find bar** (one 28 pt row inside the 46 pt command block, moving zero cards:
+  `ShelfGeometryTests.test_openingFind_movesNoCard`): scope strip left (collections, then apps), centered 320–480 pt
+  field with Ask and Cancel in the middle, one-click filter chips right (including a Date chip for custom ranges beyond
+  Today/Yesterday). Chosen filters appear as removable tokens inside the field.
+- **Search key handling (`KeyNavCoordinator.handleSearchMode`):** bare `←`, `→`, `↑`, `↓` move between result cards;
+  Return pastes (⇧Return plain text; in the floating window Return copies); modifier arrows (`⌥`/`⌘`/`⇧`/`⌃`), Home and
+  End edit the query caret.
+- **`NoResultsAdvice`:** names active filters and offers **Clear Filters** (keeping query text), or offers **Clear
+  Search** when no filter is active, reachable via Tab/Shift-Tab.
+- **Offer capsules (`ShelfBannerCapsule` / `ShelfCapsuleChrome`):** Suggestion, Undo and import offers share one 30 pt
+  glass-capsule chrome matching the selection bar; system status/error banners remain full-width bands.
 
-**Delete and actions.** Delete removes the whole selection, or the focused card when none is selected
-(`ShelfDeletion.targets`), and asks inside the shelf (`ShelfDeleteConfirmation`): Return deletes, Esc keeps, and while
-the question is up no other key reaches the grid. ⌘K opens the focused card's context menu, also while searching, never
-while the history is locked; the focused card reports an anchor (`FocusedCardAnchor`) and a right-click is posted at its
-center, so the menu stays one definition. The key is mapped in `Sources/Core/Runtime/ShelfCommand.swift`. Esc goes back
-one step: a prompt, Quick Look, the hover card, the selection, then the shelf.
+**Hover card (`HoverCardPanel`) & Copy Recognized Text:**
+- Borderless, non-activating child `NSPanel` that never becomes key (`HoverCardHost`), positioned away from the shelf
+  (above on Bottom, below on Top, 8 pt gap, clamped, card material never glass, solid under Reduce Transparency).
+- Takes pointer events only when its body scrolls (> 180 pt) or when it shows its one button — **Copy Text** on a
+  picture with recognized text (`HoverCardCopyButton`: label + 8 pt wash each side, 22 pt tall, no minimum width,
+  tracking-area hover) — staying open for 450 ms (`DetailPopoverPolicy.grace`). Keyboard reveal times out after 30 s.
+  Shows body + one `DetailFact` footer line; VoiceOver reads facts from the focused card.
+- **Copy Recognized Text** (`RecognizedText.isOffered`: unlocked, uncovered, non-secret picture with a sealed text file
+  or < 500-char preview; never falls back to preview on decrypt error) writes off the write gate
+  (`AppState.copyRecognizedText`) so the copied text becomes its own new clip at the front while the picture stays put.
 
-**Selection actions.** With two or more selected text or code clips, **Paste All** (⌘P) pastes them at once joined by a
-blank line (`ClipJoin.join`; it creates no clip). **Paste One by One** (⇧⌘P) pastes the first clip when the shelf
-closes, readies the next through `OwnWriteGate`, and pastes it on the person's next plain ⌘V in any app
-(`StackKeyPolicy.isUserPaste`: no other modifier, not Pesto's own). That needs a global key monitor
-(`StackPasteSession`), started only with Accessibility and `LaunchMode.current.usesSystemIntegrations`. Without
-Accessibility, the key bound to Open the shelf (⇧⌘V by default) puts the next clip on the clipboard. The next clip is
-readied 300 ms after a paste. A progress panel ("Pasting 2/5") has Cancel; the status menu offers "Stop Pasting One by
-One"; opening the shelf ends a watched run. The double ⌘C Append keeps its own name.
+**Paste stacks, Split to Stack & Advance Key:**
+- Two+ selected text/code clips offer **Paste All** (⌘P, joined by blank line) and **Paste One by One** (⇧⌘P), which
+  readies the next clip 300 ms after each user plain-⌘V via `StackPasteSession` (Accessibility + `usesSystemIntegrations`
+  only; without Accessibility, the shelf hotkey advances).
+- A single qualifying text/code clip (uncovered, ≤ 1 MB, non-pending, decrypted blob only) offers **Paste Lines One by
+  One** (2+ non-blank lines) and **Paste Cells One by One** (`StackSplit`, tab-separated cells > lines). Secret parts
+  stay protected and masked in the stack HUD.
+- The stack panel's **Then** menu (`Setting.stackAdvanceKey`: Nothing, Tab, Return; Accessibility only) posts an
+  unmodified Tab/Return from a private event source after each item except the last, waiting up to 1 s for ⌘ release
+  (skipping if ⌘ stays held so ⌘Tab never triggers).
 
-**The hover card** is `HoverCardPanel`, one borderless, non-activating child `NSPanel` of the shelf or floating window
-that never becomes key (`HoverCardHost` serves the whole app; a new card replaces the old). It sits above the clip on a
-bottom shelf and away from the shelf on a Top shelf and above clips in the floating window
-(`ShelfPosition.hoverCardOpensAbove`), centered, clamped to the screen, 8 pt gap, no arrow. It is card material, not
-glass, solid under Reduce Transparency, and does not animate under Reduce Motion. It takes the pointer only when its
-body scrolls (text and code past 180 pt) and then stays open while the pointer crosses to it
-(`DetailPopoverPolicy.grace`, 450 ms); otherwise it is click-through. It has no buttons: actions live in the context
-menu and ⌘K, and a long clip is read in Quick Look. A keyboard reveal lasts until focus moves, a key is typed or a
-scroll starts, with a 30-second timeout. It shows the body, then one footer line of `DetailFact`s (Core, tested).
-VoiceOver gets the facts from the focused card (`voiceOverContent`), since focus never enters the panel.
+**Structured Paste As / Copy As (`JSON` and `Markdown`):**
+- `StructuredPaste` gates eligibility before decryption (never hidden/secret even while shown, filtered, pending,
+  covered, non-text/code, > 1 MB text or > 2 MB rich payload). Shown first in Paste As… / Copy As… only when qualifying:
+  - `JSON` (replaces JSON Pretty-Print): pretty-prints non-indented JSON preserving key order and exact numbers, or
+    converts CSV/TSV with a non-prose header into an array of string-valued objects (bounds: 1 MB in, 5 MB out, 200 cols).
+  - `Markdown`: converts rich HTML (parsed by `HTMLTree`, never WebKit/AppKit, so zero network loads; 128 KB / 96 depth /
+    150k nodes), RTFD or RTF (main-actor `NSAttributedString`, 32 KB) to GFM keeping only `http`/`https`/`mailto`/relative
+    links.
 
 ## Consequences
-- Key press to clip is about 180 ms for text and most kinds; `make bench-latency paste` guards it (a dropped ⌘V shows as
-  a row with no arrival).
-- Every paste runs through `PasteTaskTracker`, so sleep, wake and lock cancel it. A pasted secret leaves the pasteboard
-  after `secretClearDelay` (30 seconds) unless something else was copied; a Paste One by One that waits longer finds it
-  cleared.
-- A covered or hidden card gets no hover card, Quick Look or drag (`CardConcealment`, ADR 0003); a new way to show a
-  clip's content goes through it.
-- Tests: `PasteCoordinatorTests`, `FocusRestorationTests`, `ShelfActionsTests`, `StackKeyPolicyTests`,
-  `DetailPopoverPolicyTests`, `DetailPopoverContentTests`, `DetailFactsTextTests`; UI tests `StackPasteTests`,
-  `DeleteConfirmationTests`, `KeyboardNavigationTests`, `CardDetailPopoverTests` double-click to paste. Reduce Motion,
-  Reduce Transparency, Increase Contrast, VoiceOver and a second display are checked by hand.
+- Paste latency stays ~180 ms (`make bench-latency paste`). Covered/hidden cards get zero hover card, Quick Look,
+  structured transform or stack split side doors (ADR 0003).
+- Tests: `PasteCoordinatorTests`, `FocusRestorationTests`, `ShelfActionsTests`, `ShelfGeometryTests`,
+  `StackKeyPolicyTests`, `StackSplitTests`, `DetailPopoverPolicyTests`, `CopyRecognizedTextTests`,
+  `StructuredPasteTests`, `NoResultsAdviceUITests`, `ShelfClickHintUITests`, `StackPasteTests`.
 
 ## Docs affected
 `docs/guide/using-pesto.md`, `docs/guide/shortcuts.md`, `docs/copy-guide.md`, `docs/feature-reference.md`,
-`docs/testing.md`.
+`docs/design/search-and-return.md`, `docs/design/website-shelf-spec.md`, `Sources/Core/Paste/CLAUDE.md`,
+`Sources/Features/Overlay/CLAUDE.md`.

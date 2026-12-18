@@ -27,7 +27,7 @@ enum ShelfPrewarm {
         }
     }
 
-    /// A picture that holds a secret, or is still waiting for its scan, is decoded only when shown (ADR 0091).
+    /// A picture that holds a secret, or is still waiting for its scan, is decoded only when shown (ADR 0003).
     static func prewarmsPicture(_ item: ClipboardItem) -> Bool {
         item.type == .image && item.sensitivityRaw == nil && !item.analysisPending
     }

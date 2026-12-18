@@ -2,7 +2,7 @@
 import Foundation
 
 /// A fixed-size MinHash of a text's word shingles: two texts that share most of their words in order have signatures
-/// that agree in about that share of positions (ADR 0017). It is derived data, sealed wherever it is stored, and tells
+/// that agree in about that share of positions (ADR 0016). It is derived data, sealed wherever it is stored, and tells
 /// nothing a reader without the key could use.
 public struct TextSignature: Equatable, Sendable {
     public static let width = 64

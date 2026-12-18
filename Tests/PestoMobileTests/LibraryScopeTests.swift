@@ -46,7 +46,7 @@ struct LibraryScopeTests {
         #expect(LibraryScope.collection(board.id).ids(in: index, query: "") == [kept.id])
     }
 
-    @Test("a locked collection's clips leave All and search, and show on its chip only once opened (ADR 0081)")
+    @Test("a locked collection's clips leave All and search, and show on its chip only once opened (ADR 0003)")
     func whenACollectionIsLocked_thenItsClipsShowOnlyOnItsOpenedChip() async throws {
         let library = try await MobileTestLibrary()
         let hidden = try await library.add("salad secret")

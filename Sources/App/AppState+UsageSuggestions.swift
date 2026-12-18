@@ -23,7 +23,7 @@ extension AppState {
     }
 
     /// Keep Them and Turn On change one setting the person can change back in Settings; the two others open the place
-    /// in Settings where the choice lives. Pesto never sets a shortcut or a backup for the person (ADR 0125).
+    /// in Settings where the choice lives. Pesto never sets a shortcut or a backup for the person (ADR 0012).
     func acceptUsageSuggestion(_ suggestion: ShelfSuggestion) {
         switch suggestion {
         case .keepRemoteCopies:
@@ -64,7 +64,7 @@ extension AppState {
         }
     }
 
-    /// Counts what a shelf paste says about habits (ADR 0125): the clip before the newest is what Paste the Previous
+    /// Counts what a shelf paste says about habits (ADR 0012): the clip before the newest is what Paste the Previous
     /// Clip pastes; the newest as plain text is what the plain-text shortcut pastes; quick pastes in a row are what
     /// Paste One by One does. Read before the paste moves the clip to the front.
     func noteShelfPasteHabits(_ item: ClipboardItem, plainText: Bool) {

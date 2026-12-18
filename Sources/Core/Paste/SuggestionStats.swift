@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What the shelf's suggestions did on this Mac, from the ledger it already keeps (ADR 0014, ADR 0017). Nothing is sent
+/// What the shelf's suggestions did on this Mac, from the ledger it already keeps (ADR 0014, ADR 0016). Nothing is sent
 /// anywhere; the person may copy the summary into an issue.
 public struct SuggestionStats: Equatable, Sendable {
     public struct Row: Equatable, Sendable {

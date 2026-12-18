@@ -2,11 +2,11 @@
 import Foundation
 import Testing
 
-@Suite("Only a person's choice teaches a sensitivity rule (ADR 0090)")
+@Suite("Only a person's choice teaches a sensitivity rule (ADR 0003)")
 struct LearnedRuleTeachersTests {
     /// Sync, a backup restore, Undo, AppleScript and Shortcuts change a clip's flags too; none of them may teach. The
     /// two files allowed are the choices a person makes on a card.
-    /// `LearnedRuleStore` is the one place a person adds a site or an app by hand in Settings (ADR 0093); the menu
+    /// `LearnedRuleStore` is the one place a person adds a site or an app by hand in Settings (ADR 0003); the menu
     /// command Always Cover Clips from an App reaches it through `ClipEditor`.
     private let teachers: Set<String> = [
         "ClipEditor.swift", "StorageService+SecretChoices.swift", "LearnedRuleStore.swift"

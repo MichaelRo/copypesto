@@ -27,12 +27,12 @@ public struct UndoEntry: Sendable {
         case clipsEdited([ClipEdit])
         case collectionsChanged(CollectionChangeKind, [CollectionChange])
         case clipsAdded(AddedClips)
-        /// A clip made a snippet in place: its text and its pin go back together (ADR 0075).
+        /// A clip made a snippet in place: its text and its pin go back together (ADR 0016).
         case snippetsMade([ClipReplacement])
         case textReplaced([ClipReplacement])
-        /// Mark as Sensitive or Not Sensitive, and the site rule it taught (ADR 0090): undo forgets the rule.
+        /// Mark as Sensitive or Not Sensitive, and the site rule it taught (ADR 0003): undo forgets the rule.
         case sensitivityMarked([ClipEdit], LearnedRuleChange)
-        /// Treat as Secret (`hidden`) or Not a Secret, and the text rule it taught (ADR 0090).
+        /// Treat as Secret (`hidden`) or Not a Secret, and the text rule it taught (ADR 0003).
         case secretChosen([ClipReplacement], LearnedRuleChange, hidden: Bool)
         /// Several changes made by one action (a new collection and the clips moved into it). Undo takes them back
         /// in reverse order, redo does them again in order.

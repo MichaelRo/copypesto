@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Devices in This Sync on the Mac (ADR 0122): read-only, this Mac first, only devices this Mac verified.
+/// Devices in This Sync on the Mac (ADR 0017): read-only, this Mac first, only devices this Mac verified.
 struct SyncDeviceRows: View {
     let devices: [SyncDeviceEntry]
     var thisDevice: SyncDeviceKind = .mac

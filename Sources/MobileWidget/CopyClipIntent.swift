@@ -6,7 +6,7 @@ import PestoCore
 import UIKit
 import UniformTypeIdentifiers
 
-/// A tile's in-place copy (ADR 0052). It runs in the widget's process, opens the sealed snapshot, and puts that clip's
+/// A tile's in-place copy (ADR 0023). It runs in the widget's process, opens the sealed snapshot, and puts that clip's
 /// whole text on the clipboard: only a clip the snapshot carries whole text for, so nothing is cut short and nothing
 /// beyond the snapshot is read. Anything else is copied by opening Pesto.
 struct CopyClipIntent: AppIntent {

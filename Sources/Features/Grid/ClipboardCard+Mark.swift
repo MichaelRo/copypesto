@@ -12,7 +12,7 @@ extension ClipboardCard {
         )
     }
 
-    /// Which parts of the mark this card draws (ADR 0095).
+    /// Which parts of the mark this card draws (ADR 0015).
     var markStyle: MarkStyle {
         MarkStyle.decide(
             choice: .both,

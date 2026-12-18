@@ -8,7 +8,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     public var userNote: String?
     public var tags: [String] = []
     public var customSymbolName: String?
-    /// The color the person marked the clip with (ADR 0089). Synced and backed up.
+    /// The color the person marked the clip with (ADR 0015). Synced and backed up.
     public var mark: ClipMark?
     public var collectionOrder: Int?
     public var ogTitle: String?
@@ -17,29 +17,29 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// Version of the link preview pipeline that produced `linkPreviewFetched`. Clips stamped before v2 with no title,
     /// site name, or image (e.g. poisoned by the legacy 64 KB HTML cap) automatically recover once.
     public var linkPreviewVersion: Int?
-    /// What the person last typed into each fill-in of a snippet, sealed with the rest (ADR 0017).
+    /// What the person last typed into each fill-in of a snippet, sealed with the rest (ADR 0016).
     public var fieldMemory: [String: String]?
-    /// The clip's `TextSignature`, for noticing clips that look alike (ADR 0017). Derived data, sealed with the rest.
+    /// The clip's `TextSignature`, for noticing clips that look alike (ADR 0016). Derived data, sealed with the rest.
     public var signature: [UInt32]?
     /// The days (counted from the reference date) on which the clip was pasted, the last thirty at most.
     public var pasteDays: [Int]?
     /// When the clip was first copied, kept once a paste, a copy or a re-copy moves its `timestamp` to the front, so a
     /// collection can keep a clip where it was. Absent until the first of those.
     public var copiedAt: Date?
-    /// How the clip was made on this iPhone or iPad (ADR 0049). Never synced or backed up.
+    /// How the clip was made on this iPhone or iPad (ADR 0002). Never synced or backed up.
     public var captureMethod: CaptureMethod?
-    /// What rules a lookalike picture out without decoding it (ADR 0077). Derived from this device's decoder: never
+    /// What rules a lookalike picture out without decoding it (ADR 0002). Derived from this device's decoder: never
     /// synced or backed up.
     public var pictureFingerprint: PictureFingerprint?
-    /// Whether the picture is a screen capture or a photo, and whether it has real transparency (ADR 0088). Read from
+    /// Whether the picture is a screen capture or a photo, and whether it has real transparency (ADR 0006). Read from
     /// the stored bytes on this device: never synced or backed up, since sync and a restore copy the picture again.
     public var pictureSignals: PictureSignals?
     /// The person marked the clip Sensitive, or an Always Cover rule took it in: it is covered in every content-filter
-    /// mode, Show included (ADR 0093). Local to this device, never synced or backed up, so a carried record can never
+    /// mode, Show included (ADR 0003). Local to this device, never synced or backed up, so a carried record can never
     /// clear it.
     public var alwaysCovered: Bool?
     /// The person chose Not a Secret for this clip on this device, so a record from another device that still says
-    /// hidden does not hide it again, for the categories that choice may relax (ADR 0092). Local to this device, never
+    /// hidden does not hide it again, for the categories that choice may relax (ADR 0003). Local to this device, never
     /// synced or backed up; Treat as Secret clears it.
     public var shownByChoice: Bool?
     /// Other devices' clip IDs folded into this clip during sync (exact-hash twins or perceptual lookalikes). Never

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Asks the on-device model for better names for a snippet's fill-ins (ADR 0017, ADR 0005). The model reads the
+/// Asks the on-device model for better names for a snippet's fill-ins (ADR 0016, ADR 0005). The model reads the
 /// template
 /// with numbered blanks, so none of the values the fields stand for goes with it, and it is asked once, on a click.
 public enum SnippetNaming {

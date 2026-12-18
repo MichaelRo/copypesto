@@ -2,7 +2,7 @@
 import Foundation
 
 /// Whether an active sync group is still on pre-post-quantum cryptography and ready to rotate to a new epoch
-/// (ADR 0123).
+/// (ADR 0018).
 public enum SyncPostQuantumReadiness: Equatable, Sendable {
     case notApplicable
     case upToDate

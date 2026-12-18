@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What Pesto's keyboard shows (ADRs 0061, 0062): chips like the Mac shelf's (Recent, Pinned, Snippets when they have
+/// What Pesto's keyboard shows (ADR 0022): chips like the Mac shelf's (Recent, Pinned, Snippets when they have
 /// clips, then the collections the person chose) and a search by the word before the caret. Without Full Access iOS
 /// keeps the shared container and the shared Keychain group closed to a keyboard, so the set is not even asked for.
 public struct KeyboardMenu: Equatable, Sendable {
@@ -45,10 +45,10 @@ public struct KeyboardMenu: Equatable, Sendable {
     public let accent: WidgetSnapshot.Theme
     public let keyboardSize: KeyboardSize
     public let setCreatedAt: Date?
-    /// The person's Apple Intelligence switch, carried by the set (ADR 0116): Ask may use the model only while it is
+    /// The person's Apple Intelligence switch, carried by the set (ADR 0022): Ask may use the model only while it is
     /// on.
     public let asksWithModel: Bool
-    /// The icons of the listed clips' apps (ADR 0074); none while locked.
+    /// The icons of the listed clips' apps (ADR 0022); none while locked.
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
     private let collections: [QuickInsertCollection]
@@ -199,7 +199,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         }
     }
 
-    /// What a question asked for (ADR 0116): the keywords as `entries(matching:)` finds them, else every clip newest
+    /// What a question asked for (ADR 0022): the keywords as `entries(matching:)` finds them, else every clip newest
     /// first, narrowed to any of `types` and to `range` with the shelf's edges: from its start, and before its end
     /// only for a finished day or a chosen range, so a clip dated a little ahead of the clock is still today's.
     public func entries(

@@ -3,7 +3,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// Reads `PictureSignals` from a picture's file (ADR 0088).
+/// Reads `PictureSignals` from a picture's file (ADR 0006).
 ///
 /// macOS and iOS write `UserComment = "Screenshot"` into every screenshot they save, and a camera records its exposure.
 /// A maker's name alone is not enough: an image generator writes one too ("Ideogram AI"). Every macOS screenshot also

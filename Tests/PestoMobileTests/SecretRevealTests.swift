@@ -20,7 +20,7 @@ extension MobilePasteboardGlobals {
             #expect(!reveal.isShown(id))
         }
 
-        @Test("a locked collection opens only after authentication, and closes with everything shown (ADR 0081)")
+        @Test("a locked collection opens only after authentication, and closes with everything shown (ADR 0003)")
         func whenACollectionIsOpened_thenItClosesWithHideAll() async {
             let id = UUID()
             let refused = SecretReveal(
@@ -106,7 +106,7 @@ extension MobilePasteboardGlobals {
             #expect(library.state.secretReveal.concealment(for: item, nsfwMode: .blur).isConcealed)
         }
 
-        @Test("a pending image waits behind the cover in every filter mode while its text is read (ADR 0091)")
+        @Test("a pending image waits behind the cover in every filter mode while its text is read (ADR 0003)")
         func whenImageAnalysisPending_thenPendingCoverHoldsInEveryNSFWMode() async throws {
             let library = try await MobileTestLibrary()
             let item = try await library.add("pending-gif")

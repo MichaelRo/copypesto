@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import Pesto
 
-@Suite("The snippet text's coloring leaves alone what it must (ADR 0120)")
+@Suite("The snippet text's coloring leaves alone what it must (ADR 0016)")
 @MainActor
 struct SnippetBodyHighlightTests {
     private func coordinator(highlights: Bool) -> (SnippetBodyEditor.Coordinator, NSTextView) {

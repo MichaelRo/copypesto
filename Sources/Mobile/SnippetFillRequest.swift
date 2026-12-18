@@ -3,7 +3,7 @@ import Foundation
 import PestoCore
 
 /// A snippet copied from the library: either it copies at once (dates, times and IDs fill themselves) or it asks
-/// first. Only a pinned, non-secret clip with placeholders is a snippet (ADR 0017).
+/// first. Only a pinned, non-secret clip with placeholders is a snippet (ADR 0016).
 struct SnippetFillRequest: Identifiable, Equatable {
     enum Outcome: Equatable {
         case ask(SnippetFillRequest)

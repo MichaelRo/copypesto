@@ -362,7 +362,7 @@ struct ClipboardCard: View {
         standardCard
             .frame(width: cardDimensions.width, height: cardDimensions.height)
             .clipShape(RoundedRectangle(cornerRadius: Self.cardCornerRadius))
-            // Under the covers, which draw the mark themselves (ADR 0089), and under the focus ring.
+            // Under the covers, which draw the mark themselves (ADR 0015), and under the focus ring.
             .overlay(alignment: .topLeading) { markTab }
             .overlay {
                 if item.analysisPending, item.type != .image {

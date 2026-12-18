@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What leaving the Clip window's text asks for (ADR 0118): nothing, a save, or the stored text put back in place of a
+/// What leaving the Clip window's text asks for (ADR 0016): nothing, a save, or the stored text put back in place of a
 /// blank draft (a clip is never empty, so a cleared text is not a refusal).
 public enum TextEditLeave: Equatable, Sendable {
     case nothing
@@ -26,7 +26,7 @@ public enum TextEditSaveResult: Equatable, Sendable {
     }
 }
 
-/// The Mac's rules around `StorageService.updateText` (ADR 0048, ADR 0050): which card offers Edit Text, when Save is
+/// The Mac's rules around `StorageService.updateText` (ADR 0016): which card offers Edit Text, when Save is
 /// ready, and how each refusal is said.
 public enum TextEditPolicy {
     /// The editor holds the whole text in a text view on the main thread; past this a clip is not offered.
@@ -52,7 +52,7 @@ public enum TextEditPolicy {
         draft != original && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Leaving the text (focus moving on, ⌘S, closing the window) saves only a real change (ADR 0118).
+    /// Leaving the text (focus moving on, ⌘S, closing the window) saves only a real change (ADR 0016).
     public static func onLeave(original: String, draft: String) -> TextEditLeave {
         guard draft != original else { return .nothing }
         return draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .restore : .save
@@ -89,7 +89,7 @@ public enum TextEditPolicy {
         }
     }
 
-    /// Whether a clip offers Make Snippet (ADR 0075): text or code the person can see, not a secret, not still being
+    /// Whether a clip offers Make Snippet (ADR 0016): text or code the person can see, not a secret, not still being
     /// judged and not a snippet already. The Mac's Clip window and the iPhone's menus ask the same question.
     public static func offersMakeSnippet(
         type: ClipboardType, analysisPending: Bool, isSecret: Bool, isSnippet: Bool, concealment: CardConcealment
@@ -116,7 +116,7 @@ public enum TextEditPolicy {
         }
     }
 
-    /// What a revised Make Question (ADR 0120) came to, in the words a text save uses, with the clip's next revision.
+    /// What a revised Make Question (ADR 0016) came to, in the words a text save uses, with the clip's next revision.
     public static func commit(for conversion: RevisedSnippetConversion) -> Commit {
         switch conversion {
         case let .converted(revision): Commit(result: .saved, revision: revision)

@@ -144,7 +144,7 @@ final class OnboardingAndStatesTests: PestoUITestCase {
         let linkPreviews = element(AccessibilityID.onboardingLinkPreviewsToggle)
         let retention = element(AccessibilityID.onboardingRetentionPicker)
         let updates = element(AccessibilityID.onboardingUpdatesToggle)
-        XCTAssertFalse(element("onboarding-menu-bar").exists, "the menu bar switch left setup (ADR 0125)")
+        XCTAssertFalse(element("onboarding-menu-bar").exists, "the menu bar switch left setup (ADR 0012)")
         XCTAssertTrue(devices.waitUntilExists(timeout: 5), "no other-devices choice under More options")
         XCTAssertTrue(linkPreviews.waitUntilExists(timeout: 5), "no link-previews choice under More options")
         XCTAssertTrue(retention.waitUntilExists(timeout: 5), "no retention picker under More options")

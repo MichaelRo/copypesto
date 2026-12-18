@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 public enum ShelfEmptyState: Equatable, Sendable {
     case storageUnavailable
-    /// A collection locked on this Mac and not opened since the shelf opened (ADR 0081).
+    /// A collection locked on this Mac and not opened since the shelf opened (ADR 0003).
     case lockedCollection
     case noResults
     case emptyCollection

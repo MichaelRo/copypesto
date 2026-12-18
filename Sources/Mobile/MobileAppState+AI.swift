@@ -5,7 +5,7 @@ import PestoCore
 import SwiftData
 import UIKit
 
-/// AI actions and Describe Image on iOS (ADR 0058): Apple's on-device model only, through Core's coordinator, the
+/// AI actions and Describe Image on iOS (ADR 0020): Apple's on-device model only, through Core's coordinator, the
 /// same switch and the same rules as the Mac (ADR 0005). Nothing a clip holds goes to a service; a secret is never
 /// offered; the answer lives in `aiResult` while its sheet is up and is gone with the lock.
 extension MobileAppState {
@@ -132,7 +132,7 @@ extension MobileAppState {
     }
 
     /// Copy in the sheet: the answer goes on the clipboard and becomes a clip of its own, as Copy Recognized Text
-    /// does (ADR 0037), because iOS has no watcher to capture it.
+    /// does (ADR 0009), because iOS has no watcher to capture it.
     @discardableResult
     func copyAIResult() async -> Bool {
         guard let result = aiResult, result.canPaste else { return false }

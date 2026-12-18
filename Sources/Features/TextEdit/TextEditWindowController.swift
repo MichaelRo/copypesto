@@ -3,7 +3,7 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// The one Clip window (ADRs 0050, 0071, 0118): a titled, key window, since the shelf never becomes key, opened above
+/// The one Clip window (ADR 0016): a titled, key window, since the shelf never becomes key, opened above
 /// the shelf without closing it. Asking again brings it forward; it takes the new clip only while nothing is typed in
 /// it. Its close button, ⌘W and Esc keep an edit: the text is saved first, and a refused save keeps the window open.
 @MainActor
@@ -156,7 +156,7 @@ private final class TextEditCloseGuard: NSObject, NSWindowDelegate {
         model?.windowShouldClose() ?? true
     }
 
-    /// Switching to another app keeps the edit, as leaving the text does (ADR 0118).
+    /// Switching to another app keeps the edit, as leaving the text does (ADR 0016).
     func windowDidResignKey(_: Notification) {
         guard let model else { return }
         Task { await model.saveIfChanged(quietly: true) }

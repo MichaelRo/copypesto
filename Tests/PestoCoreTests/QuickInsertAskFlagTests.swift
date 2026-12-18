@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-/// The keyboard cannot read Pesto's settings, so the set carries the Apple Intelligence switch for Ask (ADR 0116).
+/// The keyboard cannot read Pesto's settings, so the set carries the Apple Intelligence switch for Ask (ADR 0022).
 @Suite("The quick-insert set tells the keyboard whether Ask may use the model")
 @MainActor
 struct QuickInsertAskFlagTests {

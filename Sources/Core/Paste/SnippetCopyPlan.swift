@@ -2,7 +2,7 @@
 import Foundation
 
 /// What copying a snippet needs from the person where there is no target app to read from (the iPhone and iPad
-/// library, ADR 0017): the fields to ask for, whether `{{clipboard}}` or `{{selection}}` will be filled from what the
+/// library, ADR 0016): the fields to ask for, whether `{{clipboard}}` or `{{selection}}` will be filled from what the
 /// person enters in the sheet, and the placeholders that have nothing to read and come out empty.
 public struct SnippetCopyPlan: Equatable, Sendable {
     public let fields: [SnippetField]

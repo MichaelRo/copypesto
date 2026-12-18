@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The color mark style (ADR 0110): a text card takes both tab and tint; a picture takes the tab and never tints; a
+/// The color mark style (ADR 0015): a text card takes both tab and tint; a picture takes the tab and never tints; a
 /// selected card sets its tint aside; and the ten dots are shapes under Differentiate Without Color.
 @MainActor
 extension ClipboardCardTests {

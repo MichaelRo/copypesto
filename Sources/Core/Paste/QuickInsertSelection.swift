@@ -2,7 +2,7 @@
 import Foundation
 import SwiftData
 
-/// Which clips the quick-insert set holds (ADR 0051): pinned clips, then snippets that need nothing from the person,
+/// Which clips the quick-insert set holds (ADR 0022): pinned clips, then snippets that need nothing from the person,
 /// then the newest text, each newest first, within `QuickInsertPolicy`. Only text a field can take (text, code, a
 /// link as its address, a color as its value), and only what `ShortcutClipSearch.isOfferedOutsidePesto` allows.
 public enum QuickInsertSelection {
@@ -43,17 +43,17 @@ public enum QuickInsertSelection {
         }
     }
 
-    /// Which collections the quick-insert set carries (ADR 0062).
+    /// Which collections the quick-insert set carries (ADR 0022).
     public enum CollectionMode: Equatable, Sendable {
         case all
         case custom([UUID])
     }
 
-    /// What the person chose in iOS Settings for the keyboard and AutoFill (ADR 0062).
+    /// What the person chose in iOS Settings for the keyboard and AutoFill (ADR 0022).
     public struct Options: Equatable, Sendable {
         public var collectionMode: CollectionMode
         public var hiddenCollectionIDs: Set<UUID>
-        /// Collections locked on this device (ADR 0081): neither their chips nor their clips are carried.
+        /// Collections locked on this device (ADR 0003): neither their chips nor their clips are carried.
         public var lockedCollectionIDs: Set<UUID>
         public var returnsAfterInsert: Bool
         public var keyboardSize: KeyboardSize
@@ -61,9 +61,9 @@ public enum QuickInsertSelection {
         public var keyboardEnabled: Bool
         public var autoFillEnabled: Bool
         public var rememberFillIns: Bool
-        /// What the keyboard does with a copy made while it is open (ADR 0104); off unless the keyboard is on.
+        /// What the keyboard does with a copy made while it is open (ADR 0022); off unless the keyboard is on.
         public var capture: KeyboardCaptureSettings
-        /// Pesto's Apple Intelligence switch, carried for the keyboard's Ask (ADR 0116).
+        /// Pesto's Apple Intelligence switch, carried for the keyboard's Ask (ADR 0022).
         public var asksWithModel: Bool
 
         public var collectionIDs: [UUID] {

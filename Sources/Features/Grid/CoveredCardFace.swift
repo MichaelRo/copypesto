@@ -3,8 +3,8 @@ import PestoCore
 import SwiftUI
 
 /// The cover over a card hidden for a screen share or by the content filter. It takes `CoverFacts` and, for the content
-/// filter's blur only, the person's own title, so no other fact about the clip can be drawn here (ADR 0028; the
-/// person's mark is one of them, ADR 0089, and their title the other, ADR 0094).
+/// filter's blur only, the person's own title, so no other fact about the clip can be drawn here (ADR 0003; the
+/// person's mark is one of them, ADR 0015, and their title the other, ADR 0015).
 struct CoveredCardFace: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var systemDifferentiateWithoutColor
@@ -37,8 +37,8 @@ struct CoveredCardFace: View {
             }
     }
 
-    /// The number and the age, at the foot where every other card keeps its line of facts (ADR 0044). Never the app:
-    /// ADR 0028 allows the cover three facts, and ADR 0089 the mark.
+    /// The number and the age, at the foot where every other card keeps its line of facts (ADR 0015). Never the app:
+    /// ADR 0003 allows the cover three facts, and ADR 0015 the mark.
     private var foot: some View {
         HStack(spacing: 6) {
             if let number = facts.numberLabel {

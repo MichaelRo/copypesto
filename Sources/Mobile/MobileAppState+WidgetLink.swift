@@ -3,7 +3,7 @@ import Foundation
 import PestoCore
 import SwiftData
 
-/// A clip tapped on the widget (ADR 0052): `pesto://clip/<UUID>` copies it through the library's one copy path,
+/// A clip tapped on the widget (ADR 0023): `pesto://clip/<UUID>` copies it through the library's one copy path,
 /// `…/show` opens it in the library, `…/open` hands a link clip's web address to the browser. Only a clip the widget
 /// may still show is acted on; an unknown or no-longer-eligible id only opens the library, and any other URL is
 /// ignored.

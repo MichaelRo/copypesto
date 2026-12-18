@@ -48,7 +48,7 @@ struct LinkBody: View {
     let link: LinkDisplay
     let metrics: CardMetrics
     var hasTitle = false
-    /// The link's own page title, a caption above the host (ADR 0094); the person's title is the kicker the frame
+    /// The link's own page title, a caption above the host (ADR 0015); the person's title is the kicker the frame
     /// draws.
     var pageTitle: String?
 

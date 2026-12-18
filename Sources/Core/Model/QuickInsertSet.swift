@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What the app keeps ready for AutoFill's text insertion and the keyboard (ADRs 0051, 0061, 0062), sealed in the app
+/// What the app keeps ready for AutoFill's text insertion and the keyboard (ADR 0022), sealed in the app
 /// group. A set written before collections opens with none and the keyboard returning after an insert.
 public struct QuickInsertSet: Codable, Equatable, Sendable {
     public let createdAt: Date
@@ -16,12 +16,12 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
     public let autoFillEnabled: Bool
     public let isLocked: Bool
     public let expiresAt: Date?
-    /// Each listed app's icon once, by bundle ID (ADR 0074): a PNG of at most `SourceAppIcons.maxIconBytes`.
+    /// Each listed app's icon once, by bundle ID (ADR 0022): a PNG of at most `SourceAppIcons.maxIconBytes`.
     public let appIcons: [String: Data]
-    /// What the keyboard does with a copy made while it is open (ADR 0104); off in a set written before it.
+    /// What the keyboard does with a copy made while it is open (ADR 0022); off in a set written before it.
     public let capture: KeyboardCaptureSettings
     /// Pesto's Apple Intelligence switch, which the keyboard cannot read itself: Ask may use the on-device model only
-    /// while it is on (ADR 0116). A set written before it decodes as off, so Ask uses the rules.
+    /// while it is on (ADR 0022). A set written before it decodes as off, so Ask uses the rules.
     public let asksWithModel: Bool
 
     public init(

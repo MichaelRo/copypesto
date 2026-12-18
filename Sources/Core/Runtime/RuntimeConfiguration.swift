@@ -35,10 +35,10 @@ public enum SeedProfile: String, Equatable, Sendable {
     /// Three text clips, one of them pasted often enough for a shortcut offer (`SeedFixtures.suggestionClipID`).
     case suggestion
     /// A text clip and a photo of a bank card whose number is printed in two lines of two groups, read by the real text
-    /// recognizer, so it becomes a hidden credit card (ADR 0091; `SeedFixtures`).
+    /// recognizer, so it becomes a hidden credit card (ADR 0003; `SeedFixtures`).
     case secretPicture
     /// A link and a card number, which the harness gives a title of the person's own (and the link a page title), for
-    /// the two-title card of ADR 0094 (`SeedFixtures.titledLinkText`).
+    /// the two-title card of ADR 0015 (`SeedFixtures.titledLinkText`).
     case titledClips
 }
 

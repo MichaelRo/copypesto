@@ -3,7 +3,7 @@
 import Foundation
 
 /// Turns the fill-ins of other snippet tools into Pesto's: Raycast's `{argument}` and TextExpander's `%filltext`,
-/// `%fillarea`, `%fillpopup` and `%fillpart` (ADR 0017).
+/// `%fillarea`, `%fillpopup` and `%fillpart` (ADR 0016).
 enum FillInImport {
     private static let raycast: NSRegularExpression? = try? NSRegularExpression(
         pattern: #"(?<!\{)\{argument((?:\s+[^{}]*)?)\}(?!\})"#

@@ -18,7 +18,7 @@ public struct ShelfClipFacts: Equatable, Sendable {
     /// On how many different days of the last month the clip was pasted.
     public let pasteDaysInWindow: Int
     /// How many clips look like this one (itself included), on how many days they were copied, and the one that stands
-    /// for the family: the same for every member (ADR 0017).
+    /// for the family: the same for every member (ADR 0016).
     public let familySize: Int
     public let familyDays: Int
     public let familyRepresentative: UUID?

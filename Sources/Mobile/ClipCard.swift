@@ -229,7 +229,7 @@ struct ClipCard: View {
         )
     }
 
-    /// Which parts of the mark this card draws (ADR 0095): a picture, a color and a covered face take the tab alone.
+    /// Which parts of the mark this card draws (ADR 0015): a picture, a color and a covered face take the tab alone.
     func markStyle(face: CardFace) -> MarkStyle {
         let kind: MarkCardKind
         let covered: Bool
@@ -263,7 +263,7 @@ struct ClipCard: View {
         return Color.primary.opacity(contrast == .increased ? 0.45 : 0.14)
     }
 
-    /// The source app's color at the card's foot (ADR 0068): the clip's own sampled color, else the one a Mac's catalog
+    /// The source app's color at the card's foot (ADR 0013): the clip's own sampled color, else the one a Mac's catalog
     /// gave for its app.
     private var glow: CardGlow? {
         let isDark = colorScheme == .dark

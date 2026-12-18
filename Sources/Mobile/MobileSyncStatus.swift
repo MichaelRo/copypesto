@@ -3,7 +3,7 @@ import Foundation
 import PestoCore
 
 /// The one status line of the Sync screen. Only a completed exchange (`SyncStatus.upToDate`) reads as success; a
-/// folder that cannot be used is a repair, whatever the controller last said (ADR 0018).
+/// folder that cannot be used is a repair, whatever the controller last said (ADR 0017).
 struct MobileSyncStatus: Equatable {
     enum Tone: Equatable {
         case good

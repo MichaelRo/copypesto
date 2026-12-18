@@ -2,7 +2,7 @@
 import Testing
 @testable import PestoCore
 
-@Suite("A person's title and a link's page title (ADR 0094)")
+@Suite("A person's title and a link's page title (ADR 0015)")
 struct CardTitlesTests {
     @Test("a link with both titles shows the person's title as the kicker and keeps the page title")
     func whenLinkHasBoth_thenKickerAndPageTitle() {

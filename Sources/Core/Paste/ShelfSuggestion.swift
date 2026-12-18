@@ -12,7 +12,7 @@ public enum ShelfSuggestionKind: String, CaseIterable, Sendable {
     case keepRemoteCopies, loadLinkPreviews, shelfShortcut, backUpPinned
     case previousClipShortcut, plainTextShortcut, pasteOneByOne
 
-    /// The usage suggestions of ADR 0125: from the person's own counts, about a setting, once ever.
+    /// The usage suggestions of ADR 0012: from the person's own counts, about a setting, once ever.
     public var isUsage: Bool {
         switch self {
         case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,

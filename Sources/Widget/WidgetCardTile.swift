@@ -13,7 +13,7 @@ struct WidgetCardTile: View {
     var copied = false
     var isWholeWidget = false
     var isRoomy = false
-    /// The app's icon from the snapshot (ADR 0074).
+    /// The app's icon from the snapshot (ADR 0022).
     var appIcon: Data?
 
     @Environment(\.widgetRenderingMode) private var renderingMode
@@ -65,7 +65,7 @@ struct WidgetCardTile: View {
         .accessibilityLabel(copied ? String(localized: "Copied") : WidgetClipSpeech.label(clip, now: now))
     }
 
-    /// The foot glow in the app's color, as Pesto's card draws it (ADR 0068): only in full color, where a tinted or
+    /// The foot glow in the app's color, as Pesto's card draws it (ADR 0013): only in full color, where a tinted or
     /// clear Home Screen and the Mac's desktop would turn it into a grey smear, and never on a picture or a color.
     private var glow: CardGlow? {
         guard renderingMode == .fullColor, clip.kind != .image, clip.kind != .color else { return nil }

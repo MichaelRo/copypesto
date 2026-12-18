@@ -3,10 +3,10 @@ import Combine
 import PestoCore
 import SwiftUI
 
-/// Settings → Privacy → Learned from Your Choices (ADR 0090): the switch, what Treat as Secret, Not a Secret and Mark
+/// Settings → Privacy → Learned from Your Choices (ADR 0003): the switch, what Treat as Secret, Not a Secret and Mark
 /// as Sensitive taught on this device, Forget per rule (swipe or the button) and Forget All. A text rule's text is
 /// shown only through Show, after Face ID, Touch ID or the passcode, read from the live history and dropped by the
-/// History Lock (ADR 0093).
+/// History Lock (ADR 0003).
 struct LearnedRulesSettingsView: View {
     @Environment(MobileAppState.self) private var appState
     @AppStorage(Setting.learnsFromChoices) private var learnsFromChoices: Bool

@@ -24,7 +24,7 @@ struct ClipMarkStyleTests {
         }
     }
 
-    @Test("the palette is ten colors in order with these exact light and dark values (ADR 0095)")
+    @Test("the palette is ten colors in order with these exact light and dark values (ADR 0015)")
     func whenPaletteIsRead_thenItIsTheTenAgreed() {
         let light = ["C90D23", "B85A00", "EEDA37", "317F04", "1A73D5", "852FBC", "CC2F7C", "0B7E7A", "7A4B22", "4D535B"]
         let dark = ["FF7979", "FFA14B", "F7E04F", "66D45C", "5ABDF2", "C583F3", "FF8DC0", "4FD6C8", "B98A62", "A1A5AB"]

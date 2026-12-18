@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// The first-run welcome (ADR 0057): shown once over the library, again only when Settings asks, and never in a test
+/// The first-run welcome (ADR 0012): shown once over the library, again only when Settings asks, and never in a test
 /// or UI-test launch unless it is asked for.
 extension MobileAppState {
     func presentWelcomeOnFirstLaunch(

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Settings → Data → Backup: a summary of where the clips are, one switch for "Back up this Mac", and what it keeps.
 /// The backup is one encrypted file for this Mac, in a folder the person chose (iCloud Drive is suggested), protected
-/// by a passphrase or a recovery key, kept up to date by itself unless they say otherwise (ADR 0019). Off until set up,
+/// by a passphrase or a recovery key, kept up to date by itself unless they say otherwise (ADR 0012). Off until set up,
 /// and per Mac: turning it off is how a work Mac stays out of it. Restoring is always a deliberate act.
 struct BackupSettings: View {
     private enum ActiveSheet: Identifiable {

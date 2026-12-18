@@ -128,7 +128,7 @@ extension HostedGlobals {
         }
 
         /// The same window six times with one line changed: the 8×8 hash nominates each earlier screenshot and its
-        /// fingerprint rules it out with no full decode (ADR 0077; 262 to 620 ms on these pictures without that). The
+        /// fingerprint rules it out with no full decode (ADR 0002; 262 to 620 ms on these pictures without that). The
         /// last copy repeats the sixth one's pixels in another file, which is compared pixel by pixel and only
         /// reported.
         @Test("a 5K screenshot that looks like earlier ones becomes a card under 200 ms")

@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// Where the app keeps the AutoFill set and its key, and whether the person wants one (ADR 0051). A hosted test names
+/// Where the app keeps the AutoFill set and its key, and whether the person wants one (ADR 0022). A hosted test names
 /// its own folder and key storage; a UI-test launch keeps the key in memory and the file in its own folder.
 @MainActor
 struct QuickInsertTarget {
@@ -10,7 +10,7 @@ struct QuickInsertTarget {
     let keys: QuickInsertKeyStore
     let isEnabled: @MainActor () -> Bool
 
-    /// The keyboard's own clips beside the set (ADR 0104), which the app only ever removes.
+    /// The keyboard's own clips beside the set (ADR 0022), which the app only ever removes.
     var additions: KeyboardAdditionsFile {
         KeyboardAdditionsFile(root: file.root)
     }
@@ -23,7 +23,7 @@ struct QuickInsertTarget {
         QuickInsertThumbStore(root: file.root)
     }
 
-    /// The collections and the after-insert choice the person made for the keyboard (ADR 0062).
+    /// The collections and the after-insert choice the person made for the keyboard (ADR 0022).
     var options: @MainActor () -> QuickInsertSelection.Options = { QuickInsertTarget.options(from: AppDefaults.store) }
 
     static func options(from defaults: UserDefaults) -> QuickInsertSelection.Options {

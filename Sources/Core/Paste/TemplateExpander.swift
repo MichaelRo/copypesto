@@ -64,7 +64,7 @@ public enum TemplateExpander {
     }
 
     /// Whether every placeholder in `text` is one Pesto fills alone, without the person, the clipboard or the target
-    /// app: a date, a time, a new ID or the caret. AutoFill inserts only such a snippet (ADR 0051).
+    /// app: a date, a time, a new ID or the caret. AutoFill inserts only such a snippet (ADR 0022).
     public static func fillsWithoutAsking(_ text: String) -> Bool {
         guard let regex = tokenRegex else { return false }
         let ns = text as NSString

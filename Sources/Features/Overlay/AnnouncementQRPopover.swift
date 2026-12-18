@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The announcement's link as a QR code to scan with a phone, beside a button that opens it on this Mac (ADR 0106).
+/// The announcement's link as a QR code to scan with a phone, beside a button that opens it on this Mac (ADR 0001).
 struct AnnouncementQRPopover: View {
     let url: URL
     let open: () -> Void

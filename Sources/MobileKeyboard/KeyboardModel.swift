@@ -4,8 +4,8 @@ import Observation
 import PestoCore
 import UIKit
 
-/// What the keyboard's view draws: the menu, the text selected in the app (ADR 0105), the search page's own query
-/// (ADR 0063) and whether iOS wants the keyboard's own switch key.
+/// What the keyboard's view draws: the menu, the text selected in the app (ADR 0022), the search page's own query
+/// (ADR 0022) and whether iOS wants the keyboard's own switch key.
 @MainActor
 @Observable
 final class KeyboardModel {
@@ -18,24 +18,24 @@ final class KeyboardModel {
     var showsGlobeKey = true
     /// What became of the last save, shown in the chip row for a moment.
     var captureNotice: KeyboardCaptureNotice?
-    /// The text selected in the app, which the Save Selection chip saves (ADR 0105).
+    /// The text selected in the app, which the Save Selection chip saves (ADR 0022).
     var selection: String?
     /// The search page's query while it is open, nil when it is closed. Its letter keys change only this: the model
     /// has no way to reach the app's text field.
     private(set) var searchQuery: KeyboardQuery?
 
-    /// The search Done or Ask left on the shelf (ADRs 0112, 0116): the shelf shows its matches under a term chip
+    /// The search Done or Ask left on the shelf (ADR 0022): the shelf shows its matches under a term chip
     /// until the chip's clear button, another chip or the keyboard hiding drops it.
     private(set) var shelfFilter: KeyboardShelfFilter?
 
-    /// The one question in flight (ADR 0116); a test hands in one with its own interpreter.
+    /// The one question in flight (ADR 0022); a test hands in one with its own interpreter.
     var asker = KeyboardAsk()
 
     @ObservationIgnored var announce: @MainActor (String) -> Void = {
         UIAccessibility.post(notification: .announcement, argument: $0)
     }
 
-    /// The Ask signpost (ADR 0116), from the tap until the answer applies or something drops it; it carries no text.
+    /// The Ask signpost (ADR 0022), from the tap until the answer applies or something drops it; it carries no text.
     @ObservationIgnored private var asking: PerfInterval?
 
     var isSearching: Bool {
@@ -71,7 +71,7 @@ final class KeyboardModel {
         searchQuery = nil
     }
 
-    /// The Ask control: the page's own words, and nothing else, become the question (ADR 0116). Its answer closes the
+    /// The Ask control: the page's own words, and nothing else, become the question (ADR 0022). Its answer closes the
     /// page through `finishAsk`; an edit, Done, a close or a second Ask drops it first. The task is for a test to
     /// await.
     @discardableResult
@@ -135,7 +135,7 @@ final class KeyboardModel {
 
 extension KeyboardModel {
     /// The one place the keyboard's height is decided: the chosen size, taller only for the snippet fill page. The
-    /// search page keeps the shelf's height (ADR 0114), which `KeyboardSearchMetricsTests` pins through this.
+    /// search page keeps the shelf's height (ADR 0022), which `KeyboardSearchMetricsTests` pins through this.
     func keyboardHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
         KeyboardLayout.totalHeight(
             size: keyboardSize, isRegular: isRegular, isLandscape: isLandscape, isFillingSnippet: isFillingSnippet

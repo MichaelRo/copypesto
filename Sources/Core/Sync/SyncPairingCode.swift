@@ -3,7 +3,7 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 
-/// Eight words both Macs show while one approves the other's join (interim mode, ADR 0018, ADR 0039). They are derived
+/// Eight words both Macs show while one approves the other's join (interim mode, ADR 0017). They are derived
 /// from both public keys and the vault, so a provider that swaps a key shows the two Macs different words. Eighty bits,
 /// stretched with PBKDF2, so a provider that grinds key pairs on both sides until the two screens match (a birthday
 /// search) pays for a slow derivation on every guess and needs about 2^40 of them.

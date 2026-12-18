@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Settings → Data → Backup (ADR 0078): a backup made by hand and kept where the person chooses in Files, and a
+/// Settings → Data → Backup (ADR 0010): a backup made by hand and kept where the person chooses in Files, and a
 /// restore from any backup file. Nothing runs on a schedule and no folder is remembered.
 struct BackupSettingsView: View {
     @Environment(MobileAppState.self) private var appState

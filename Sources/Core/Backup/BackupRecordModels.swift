@@ -28,10 +28,10 @@ public struct BackupItemMetadata: Codable, Sendable, Equatable {
     public var shortcutLastUsedAt: Date?
     /// The clip's place among the ones its collection was arranged by hand. Absent in backups made before it existed.
     public var collectionOrder: Int?
-    /// When the clip was first copied, once a use had moved its `timestamp` on (ADR 0021). Absent in backups made
+    /// When the clip was first copied, once a use had moved its `timestamp` on (ADR 0007). Absent in backups made
     /// before it existed and for a clip never used.
     public var copiedAt: Date?
-    /// The clip's color mark (ADR 0089). Absent in backups made before it existed.
+    /// The clip's color mark (ADR 0015). Absent in backups made before it existed.
     public var mark: ClipMark?
 
     public init(

@@ -9,7 +9,7 @@ struct DecodePopoverKeys {
     var copy: @MainActor () -> Void
 }
 
-/// What Decode JWT shows for a hidden token (ADR 0020): header and payload, the times as dates, and a plain note that
+/// What Decode JWT shows for a hidden token (ADR 0003): header and payload, the times as dates, and a plain note that
 /// nothing was verified. Its text lives only in this view's inputs.
 struct JWTDecodePopover: View {
     let result: JWTDecodeResult

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Restore from Backup (ADR 0078): any `.pestobackup`, a Mac's included, opened with its passphrase or recovery key,
+/// Restore from Backup (ADR 0010): any `.pestobackup`, a Mac's included, opened with its passphrase or recovery key,
 /// shown, and mixed in only after the person confirms. Clips already here are skipped and nothing is reordered.
 struct RestoreBackupSheet: View {
     let file: URL

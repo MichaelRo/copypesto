@@ -43,7 +43,7 @@ extension MobileAppState {
         return finishCopy(item, content: .text(transform.apply(to: text, language: item.detectedLanguage)))
     }
 
-    /// Decode JWT (ADR 0020): the same authentication as Show, the token read and held for the sheet in memory only.
+    /// Decode JWT (ADR 0003): the same authentication as Show, the token read and held for the sheet in memory only.
     /// Nil when it was not offered, was refused, or the clip is not a readable token.
     @discardableResult
     func decodeJWT(_ item: ClipboardItem) async -> JWTDecodeResult? {
@@ -73,7 +73,7 @@ extension MobileAppState {
         return finishCopy(item, content: .text(format.string(for: color)))
     }
 
-    /// ADR 0037: the recognized text goes on the clipboard and becomes a clip of its own; the picture stays.
+    /// ADR 0009: the recognized text goes on the clipboard and becomes a clip of its own; the picture stays.
     @discardableResult
     func copyRecognizedText(of item: ClipboardItem, store: RecognizedTextStore = RecognizedTextStore()) async -> Bool {
         guard !isHistoryLockedNow(), canUseBeforeExpiry(item),

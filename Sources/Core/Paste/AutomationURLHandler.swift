@@ -111,7 +111,7 @@ public final class AutomationURLHandler {
         }
     }
 
-    /// A widget's link acts only on a clip that may still be shown outside Pesto (ADR 0052, 0059); an unknown or no
+    /// A widget's link acts only on a clip that may still be shown outside Pesto (ADR 0023); an unknown or no
     /// longer eligible id only opens the shelf, so a link from anywhere can do no more than the widget could. While
     /// contents are covered, Show and Open only open the shelf: neither may type the clip's text into the search or
     /// open it in a browser on a shared screen. Copy still copies, as a covered card's paste does (ADR 0003).

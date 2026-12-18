@@ -351,7 +351,7 @@ struct SnippetsView: View {
         }
     }
 
-    /// The snippet's Clip window, in front of Settings, which stays open and gets the keyboard back (ADR 0120).
+    /// The snippet's Clip window, in front of Settings, which stays open and gets the keyboard back (ADR 0016).
     private func edit(_ snippet: ClipboardItem) {
         guard ClipText.full(of: snippet) != nil else {
             unreadableAlert = true

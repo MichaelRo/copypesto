@@ -3,7 +3,7 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// Which collections the keyboard shows as chips and AutoFill lists, in the person's order (ADR 0062). Recent, Pinned
+/// Which collections the keyboard shows as chips and AutoFill lists, in the person's order (ADR 0022). Recent, Pinned
 /// and Snippets are always there; this configures collections shown after them.
 struct KeyboardCollectionsView: View {
     @Environment(MobileAppState.self) private var appState

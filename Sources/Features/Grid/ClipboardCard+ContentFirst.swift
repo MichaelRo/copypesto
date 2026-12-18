@@ -33,7 +33,7 @@ extension ClipboardCard {
         CardInkOverlay.onPicture(scheme: colorScheme)
     }
 
-    // MARK: - The foot glow (ADR 0068)
+    // MARK: - The foot glow (ADR 0013)
 
     /// Whether the card's foot glows: only a card drawn on its fill, never a picture, a color, a covered or a pending
     /// one. `GlassCardModifier` decides the color (the app's, or for an app with none, the theme's, muted).
@@ -101,7 +101,7 @@ extension ClipboardCard {
     }
 
     /// A link's picture card draws the person's title and the page title together on its gradient (`urlImageBody`), so
-    /// the line of facts carries no chip of its own (ADR 0094).
+    /// the line of facts carries no chip of its own (ADR 0015).
     var fullBleedLinkChromeTitle: String? {
         nil
     }
@@ -212,7 +212,7 @@ extension ClipboardCard {
         }
     }
 
-    /// Rename keeps the card's own layout: the field takes the title's place (ADR 0094).
+    /// Rename keeps the card's own layout: the field takes the title's place (ADR 0015).
     @ViewBuilder
     private func pictureTitlePill(title: String?, over: CardInkOverlay) -> some View {
         if isRenamingTitle {

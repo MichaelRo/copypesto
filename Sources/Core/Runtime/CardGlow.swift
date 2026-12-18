@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The foot glow (ADR 0068): the source app's color rising from a card's foot to 40% of its height, so a clip says
+/// The foot glow (ADR 0013): the source app's color rising from a card's foot to 40% of its height, so a clip says
 /// where it came from without a band or a border. The sampled icon color is normalized in OKLCH (its hue kept,
 /// lightness fixed per appearance, chroma capped) so every app glows at the same strength; a hue near basil (focus) or
 /// gold (collections) is muted, and a near-neutral icon draws nothing (falling back to the theme's accent). Both light
@@ -33,7 +33,7 @@ public struct CardGlow: Equatable, Sendable {
         guard let sampled = fromApp ?? fromTheme else { return nil }
         let muted = fromApp == nil || near(sampled.hue, basilHue, within: 22) || near(sampled.hue, goldHue, within: 18)
         let targetChroma = fromApp == nil ? max(sampled.chroma, 0.06) : sampled.chroma
-        // In dark a yellow or olive at the glow's lightness is brown, so it keeps only a hint of colour (ADR 0102).
+        // In dark a yellow or olive at the glow's lightness is brown, so it keeps only a hint of colour (ADR 0013).
         let darkCap = isDark && (40...110).contains(sampled.hue) ? 0.06 : 1
         let chroma = min(targetChroma, muted ? 0.09 : 0.17, darkCap)
         let base = isGlass ? (isDark ? 0.16 : 0.15) : (isDark ? 0.15 : 0.21)

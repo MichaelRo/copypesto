@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// ADR 0094: a link keeps its page title beside the person's own, and a hidden secret keeps the name its owner gave it
+/// ADR 0015: a link keeps its page title beside the person's own, and a hidden secret keeps the name its owner gave it
 /// while its value stays hidden.
 final class CardTitlesUITests: PestoUITestCase {
     private func openShelf() {

@@ -3,7 +3,7 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// The search page's keys (ADRs 0063, 0066): the letters of one of the person's own keyboards (`SearchKeyboardLayout`)
+/// The search page's keys (ADR 0022): the letters of one of the person's own keyboards (`SearchKeyboardLayout`)
 /// with Shift, caps lock and accents, or numbers and punctuation, and Delete where that layout puts it. They type into
 /// Pesto's own search field and nowhere else: the only thing this view holds is the model, whose search methods change
 /// only the query, and neither knows the app's text field (`KeyboardSearchTests` scans both).

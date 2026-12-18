@@ -2,14 +2,14 @@
 import CryptoKit
 import Foundation
 
-/// Which side of a pairing shows the code (ADR 0121): a device in the group that can give the key, or one that needs
+/// Which side of a pairing shows the code (ADR 0017): a device in the group that can give the key, or one that needs
 /// it.
 public enum SyncPairingRole: UInt8, Sendable {
     case approve = 1
     case join = 2
 }
 
-/// A one-time pairing code (ADR 0121), shown as a QR code and scanned inside Pesto. It carries the vault, the shower's
+/// A one-time pairing code (ADR 0017), shown as a QR code and scanned inside Pesto. It carries the vault, the shower's
 /// device id and a fingerprint of its public keys, and a random secret that authenticates the one artifact the other
 /// side writes into the untrusted folder. It never carries a key. The secret lives only in memory, on both devices.
 public struct SyncPairingOffer: Equatable, Sendable {

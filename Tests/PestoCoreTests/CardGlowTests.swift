@@ -32,7 +32,7 @@ struct CardGlowTests {
         #expect(safari.chroma <= 0.17 + 1e-9)
     }
 
-    @Test("in dark a yellow or olive app color glows with little chroma, so the foot never turns brown (ADR 0102)")
+    @Test("in dark a yellow or olive app color glows with little chroma, so the foot never turns brown (ADR 0013)")
     func whenDarkAndYellowish_thenChromaIsCapped() throws {
         let notes = "#FAD927"
         let figma = "#F24E1E"
@@ -73,7 +73,7 @@ struct CardGlowTests {
                 if dark, let macGround = glow.blended(over: "3B403B") {
                     #expect(ContrastRatio.between("B4B6B3", macGround) >= 4.5, "Mac foot \(hex)")
                 }
-                // Each theme's opaque dark card (ADR 0102).
+                // Each theme's opaque dark card (ADR 0013).
                 for theme in AppTheme.allCases where dark {
                     let foot = try #require(glow.blended(over: theme.cardHex(dark: true)))
                     #expect(ContrastRatio.between("B4B6B3", foot) >= 4.5, "\(theme) foot \(hex)")

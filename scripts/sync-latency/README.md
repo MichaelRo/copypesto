@@ -1,4 +1,4 @@
-# iCloud Drive latency (phase 0 of ADR 0018)
+# iCloud Drive latency (phase 0 of ADR 0017)
 
 Measures how long a file written on Mac A takes to be seen on Mac B through iCloud Drive, so the poll interval and the
 budget in `docs/sync-design.md` come from numbers. Nothing here ships and nothing here touches Pesto's data: the files

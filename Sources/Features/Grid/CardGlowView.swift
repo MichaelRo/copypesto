@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The foot glow on a Mac card (ADR 0068): Core's `CardGlow` rising from the foot, over the card's fill and under its
+/// The foot glow on a Mac card (ADR 0013): Core's `CardGlow` rising from the foot, over the card's fill and under its
 /// content. Nothing when the card has none.
 struct CardGlowView: View {
     let glow: CardGlow?

@@ -7,19 +7,19 @@ public struct SyncCuration: Codable, Equatable, Sendable {
     public var userNote: String?
     public var tags: [String] = []
     public var customSymbolName: String?
-    /// The clip's color mark (ADR 0089). Absent from records written before it existed. A build that predates it
+    /// The clip's color mark (ADR 0015). Absent from records written before it existed. A build that predates it
     /// drops it when it writes the clip again.
     public var mark: ClipMark?
     public var collectionID: UUID?
     public var collectionOrder: Int?
-    /// When the clip was first copied, once a use has moved its `timestamp` on (ADR 0021). Absent from records
+    /// When the clip was first copied, once a use has moved its `timestamp` on (ADR 0007). Absent from records
     /// written before it existed and for a clip never used.
     public var copiedAt: Date?
     public var isPinned = false
     public var expiresAt: Date?
     /// Whether the clip is flagged as sensitive/NSFW (either by screening or manually). Optional for older logs.
     public var isNSFW: Bool?
-    /// The clip's secret verdict as the sending device holds it (`SensitivityCategory.rawValue`, ADR 0092), so a
+    /// The clip's secret verdict as the sending device holds it (`SensitivityCategory.rawValue`, ADR 0003), so a
     /// choice no scan can reproduce stays hidden on the other device. Absent from records written before it existed
     /// and for a clip that holds no secret; never `credential`. A build that predates it ignores it.
     public var sensitivity: String?
@@ -36,7 +36,7 @@ public struct SyncItemRecord: Codable, Equatable, Sendable {
     public var timestamp: Date
     public var sourceBundleID: String?
     public var sourceAppName: String?
-    /// The source app's icon color, `#RRGGBB` (ADR 0068). Absent from records written before it existed.
+    /// The source app's icon color, `#RRGGBB` (ADR 0013). Absent from records written before it existed.
     public var sourceColorHex: String?
     public var isRemote = false
     public var blobName: String?

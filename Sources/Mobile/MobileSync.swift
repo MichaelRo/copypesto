@@ -4,7 +4,7 @@ import Observation
 import PestoCore
 import SwiftData
 
-/// Sync on an iPhone or iPad (ADR 0046): the folder the person picked, held open while the app is in front, and Core's
+/// Sync on an iPhone or iPad (ADR 0020): the folder the person picked, held open while the app is in front, and Core's
 /// `SyncController` on it. Exchanges run on turning sync on, at launch, on each return to the foreground, when the
 /// folder reports a change, on the controller's poll, on pull to refresh and in a background refresh (`SyncExchange`).
 @MainActor
@@ -81,7 +81,7 @@ final class MobileSync {
         controller?.keyMode
     }
 
-    /// Devices in This Sync (ADR 0122), only while sync runs.
+    /// Devices in This Sync (ADR 0017), only while sync runs.
     var devices: [SyncDeviceEntry] {
         controller?.devices ?? []
     }
@@ -218,7 +218,7 @@ final class MobileSync {
         controller?.refresh()
     }
 
-    // MARK: Pairing by code (ADR 0121)
+    // MARK: Pairing by code (ADR 0017)
 
     func showPairingCode() {
         controller?.showPairingCode()

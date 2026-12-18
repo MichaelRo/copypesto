@@ -102,9 +102,9 @@ public struct ClipEditor: Equatable {
         if changesFilter { didEdit() }
     }
 
-    /// Mark as Sensitive or Mark as Not Sensitive (ADR 0090). On a link it also teaches a site rule once the change is
+    /// Mark as Sensitive or Mark as Not Sensitive (ADR 0003). On a link it also teaches a site rule once the change is
     /// saved; the rule rides with the Undo step, so undoing the mark forgets it. A clip the person marks is covered in
-    /// every content-filter mode (ADR 0093): `mode` is the one the person sees, so a clip the filter flagged but a
+    /// every content-filter mode (ADR 0003): `mode` is the one the person sees, so a clip the filter flagged but a
     /// Show mode left uncovered is offered, and takes, Mark as Sensitive.
     public func toggleSensitive(_ item: ClipboardItem, in mode: NSFWMode = NSFWMode.current()) {
         let before = ClipFieldState(item)
@@ -128,7 +128,7 @@ public struct ClipEditor: Equatable {
     }
 
     /// Mark as Sensitive or Not Sensitive on several clips: one save and one Undo step, with the site rules the links
-    /// among them teach going back together (ADR 0090). A clip already in the wanted state is left alone.
+    /// among them teach going back together (ADR 0003). A clip already in the wanted state is left alone.
     public func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
         let changing = items.filter { sensitive ? !$0.isAlwaysCovered : $0.isNSFW }
         guard !changing.isEmpty else { return }
@@ -155,7 +155,7 @@ public struct ClipEditor: Equatable {
         didEdit()
     }
 
-    /// Always Cover Clips from an App (ADR 0093): teaches the app rule, covers this clip with it, and keeps both in one
+    /// Always Cover Clips from an App (ADR 0003): teaches the app rule, covers this clip with it, and keeps both in one
     /// Undo step. The one place a cover-app rule is taught from a clip, and only by that menu command. Nothing happens
     /// for a clip with no known app, or while learning is off.
     public func alwaysCoverClips(fromAppOf item: ClipboardItem) {
@@ -194,7 +194,7 @@ public struct ClipEditor: Equatable {
     }
 
     /// A clip moved into a collection locked on this device leaves the last-item file, which `pesto` and AppleScript
-    /// read without asking (ADR 0081).
+    /// read without asking (ADR 0003).
     private static func forgetOutsideIfLocked(_ items: [ClipboardItem]) {
         let locked = LockedCollections.current()
         guard !locked.isEmpty else { return }

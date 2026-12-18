@@ -2,12 +2,12 @@
 import Foundation
 import SwiftData
 
-/// Treat as Secret and Not a Secret (ADR 0090). Each is one Undo step, carries the clip's stored content (never
+/// Treat as Secret and Not a Secret (ADR 0003). Each is one Undo step, carries the clip's stored content (never
 /// plaintext) and what it taught, and is undone by forgetting that lesson. The text itself is not changed, so the
 /// content hash, and every rule keyed by it, stays.
 public extension StorageService {
     /// Hides a text or code clip with the whole preview masked, and teaches that this exact text is a secret. Every
-    /// other clip that holds the same text (ADR 0053) is hidden with it, in the same Undo step.
+    /// other clip that holds the same text (ADR 0016) is hidden with it, in the same Undo step.
     @discardableResult
     func treatAsSecret(id: UUID) throws -> SecretChoiceOutcome {
         guard let item = try choosableClip(id: id) else { return .missing }
@@ -149,7 +149,7 @@ extension StorageService {
         return SensitiveContentDetector.detect(in: text, relaxingHeuristics: true) == nil ? nil : .stillSecret
     }
 
-    /// The other clips that hold this clip's text (ADR 0053) and are in the state the choice changes.
+    /// The other clips that hold this clip's text (ADR 0016) and are in the state the choice changes.
     private func twins(
         of item: ClipboardItem, where qualifies: (ClipboardItem) -> Bool
     ) throws

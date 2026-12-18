@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// What a locked collection shows until Face ID, Touch ID or the passcode opens it (ADR 0081).
+/// What a locked collection shows until Face ID, Touch ID or the passcode opens it (ADR 0003).
 struct LockedCollectionView: View {
     let collectionID: UUID
     @Environment(MobileAppState.self) private var appState

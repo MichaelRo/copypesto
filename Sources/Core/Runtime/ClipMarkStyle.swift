@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-/// How a clip's mark is drawn (ADR 0089, ADR 0095): one color per appearance, drawn as a circle, and a shape for
+/// How a clip's mark is drawn (ADR 0015): one color per appearance, drawn as a circle, and a shape for
 /// Differentiate Without Color. Every
 /// color reads at 3:1 on every theme's ground (a mark is a graphic, WCAG 1.4.11), except light Yellow, which no yellow
 /// can reach on a light ground and which carries a dark stroke instead.

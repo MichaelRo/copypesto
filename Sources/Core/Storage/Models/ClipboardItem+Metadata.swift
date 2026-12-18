@@ -99,7 +99,7 @@ public extension ClipboardItem {
     }
 
     /// Whether the content filter's cover is drawn over this clip in `mode` (Show draws it only for a clip the person
-    /// covered themselves, ADR 0093). The metadata is opened only when the clip is flagged and the mode would not
+    /// covered themselves, ADR 0003). The metadata is opened only when the clip is flagged and the mode would not
     /// cover it anyway.
     func isCoveredByContentFilter(in mode: NSFWMode) -> Bool {
         isNSFW && (mode.blursCards || isAlwaysCovered)
@@ -165,14 +165,14 @@ public extension ClipboardItem {
     }
 
     /// Where a new clip came from: another device over Universal Clipboard, and how it was handed over on iOS (sealed,
-    /// this device only, ADR 0049).
+    /// this device only, ADR 0002).
     internal func takeOrigin(of capture: PasteboardCapture) {
         isRemote = capture.isRemote
         if let method = capture.captureMethod { updateMetadata { $0.captureMethod = method } }
     }
 
     /// When the clip was first copied. `timestamp` is when it was last used, which is what puts it in front in the
-    /// history; a collection orders by this one so a paste does not move a clip inside it (ADR 0021).
+    /// history; a collection orders by this one so a paste does not move a clip inside it (ADR 0007).
     var copiedAt: Date {
         metadata.copiedAt ?? timestamp
     }
@@ -190,7 +190,7 @@ public extension ClipboardItem {
     }
 
     /// Records a paste or mobile copy: increments `pasteCount`, brings the clip to the front, and remembers the day so
-    /// a habit can be told from a burst (ADR 0017).
+    /// a habit can be told from a burst (ADR 0016).
     func notePasted(at date: Date) {
         pasteCount += 1
         bringToFront(at: date)

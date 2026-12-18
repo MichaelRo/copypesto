@@ -5,7 +5,7 @@ import PestoCore
 import Testing
 @testable import Pesto
 
-@Suite("The QR code that opens the iPhone app's listing on a phone (ADR 0106)")
+@Suite("The QR code that opens the iPhone app's listing on a phone (ADR 0001)")
 @MainActor
 struct CompanionQRCodeTests {
     private func read(_ image: CGImage) throws -> [String] {

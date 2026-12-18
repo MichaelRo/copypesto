@@ -3,7 +3,7 @@ import PestoCore
 import SwiftUI
 
 /// The Sync half of the Backup and Sync group: the switch with what it is not, the real state, where the copies live,
-/// where the key lives, the devices this Mac verified (read-only, ADR 0122), adding a device by a pairing code, and
+/// where the key lives, the devices this Mac verified (read-only, ADR 0017), adding a device by a pairing code, and
 /// Reset Sync and Leave Sync.
 struct SyncRows: View {
     let controller: SyncController
@@ -237,7 +237,7 @@ struct SyncSheetHost: ViewModifier {
             SyncShowCodeSheet(controller: controller, payload: payload, expiresAt: expiresAt)
         case .codeExpired: SyncCodeEndedSheet(controller: controller, scannedTwice: false)
         case .codeScannedTwice: SyncCodeEndedSheet(controller: controller, scannedTwice: true)
-        // A Mac never scans a code (ADR 0121), so it is never waiting for one or asked about one it scanned.
+        // A Mac never scans a code (ADR 0017), so it is never waiting for one or asked about one it scanned.
         default: EmptyView()
         }
     }

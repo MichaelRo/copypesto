@@ -45,7 +45,7 @@ public enum JWTDecodeResult: Equatable, Sendable {
     case unreadable
 }
 
-/// Reads a JWT's header and payload. It never looks at the signature and never claims a token is valid (ADR 0020).
+/// Reads a JWT's header and payload. It never looks at the signature and never claims a token is valid (ADR 0003).
 public enum JWTDecoder {
     public static let maxInputCharacters = 16 * 1024
     public static let maxPartBytes = 64 * 1024

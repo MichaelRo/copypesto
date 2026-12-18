@@ -6,7 +6,7 @@ import UIKit
 struct CardMenu: View {
     let card: ClipCard
 
-    /// What this clip's menu offers: the facts `CardMenuModel` orders (ADR 0097's menu order, shared with the Mac).
+    /// What this clip's menu offers: the facts `CardMenuModel` orders (ADR 0015's menu order, shared with the Mac).
     private var facts: CardMenuFacts {
         let item = card.item
         let offer = card.appState.copyOffer(for: item)
@@ -201,7 +201,7 @@ struct CardMenu: View {
         .accessibilityIdentifier(MobileAccessibilityID.privacyMenu)
     }
 
-    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0090).
+    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0003).
     @ViewBuilder
     private func secretChoiceButton(_ choice: SecretChoice, item: ClipboardItem) -> some View {
         switch choice {

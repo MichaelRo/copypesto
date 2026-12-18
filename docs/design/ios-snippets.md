@@ -1,6 +1,6 @@
 # Snippets on iPhone and iPad: Create and Edit with Fill-Ins
 
-Extends ADR 0017 (snippets and fill-in questions), ADR 0046 (iOS app), ADR 0048 (text edit and sealing), ADR 0051 (AutoFill quick-insert), and `docs/design/ios-library.md`.
+Extends ADR 0016 (snippets and fill-in questions), ADR 0020 (iOS app), ADR 0016 (text edit and sealing), ADR 0022 (AutoFill quick-insert), and `docs/design/ios-library.md`.
 
 A snippet on iPhone and iPad uses the exact same model as the Mac (`docs/design/snippets-and-suggestions.md`): a pinned clip whose text contains a `{{placeholder}}`, automatically filed in the smart `Snippets` collection (`PredicateRuleSet.snippetsCollectionID`) and synced across devices without any schema change.
 
@@ -15,7 +15,7 @@ A snippet on iPhone and iPad uses the exact same model as the Mac (`docs/design/
 2. **Edit an existing snippet (`Edit Snippet…`):**
    - In `CardMenu` (long press on a card) and `ClipDetailView` (alongside `Edit Text` and in the `More` menu), any unlocked, non-concealed snippet (`item.isTemplate && appState.canEditText(item)`) offers **Edit Snippet…**.
    - Plain **Edit Text** remains untouched for quick raw edits.
-   - **Make Snippet…** in `CardMenu` and `ClipDetailView` (plain text and code that is not a secret or a snippet, `canMakeSnippet`, the Mac's `TextEditPolicy.offersMakeSnippet`) opens this editor on the clip's whole text (`SnippetEditorTarget.convert`); Save turns `{variable}` into fill-ins and makes the same clip the snippet, pinned, with one Undo (ADR 0075). Without a placeholder it is refused with a reason.
+   - **Make Snippet…** in `CardMenu` and `ClipDetailView` (plain text and code that is not a secret or a snippet, `canMakeSnippet`, the Mac's `TextEditPolicy.offersMakeSnippet`) opens this editor on the clip's whole text (`SnippetEditorTarget.convert`); Save turns `{variable}` into fill-ins and makes the same clip the snippet, pinned, with one Undo (ADR 0016). Without a placeholder it is refused with a reason.
 
 ---
 

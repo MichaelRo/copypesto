@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Parks every non-English translation out of the String Catalogs, or restores them.
 
-Pesto ships in English only (ADR 0096). The translations are kept, not deleted: `park` moves each non-English
+Pesto ships in English only (ADR 0001). The translations are kept, not deleted: `park` moves each non-English
 localization from Sources/Resources/<Catalog>.xcstrings into localization/parked/<Catalog>.xcstrings (same JSON format,
 outside every target), and `--restore` merges them back. Park then restore reproduces the original catalog byte for byte.
 

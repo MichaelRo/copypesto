@@ -17,7 +17,7 @@ public enum SyncFlow: Equatable, Sendable {
     case enterRecoveryKey
     case recoveryKey(String)
     case failed(String)
-    /// This device shows a one-time pairing code (ADR 0121).
+    /// This device shows a one-time pairing code (ADR 0017).
     case showingCode(payload: String, expiresAt: Date)
     case codeExpired
     /// Two devices sent a request under one code, so neither was allowed and the code ended.
@@ -33,7 +33,7 @@ public enum SyncFlow: Equatable, Sendable {
 public struct SyncPendingJoin: Equatable, Sendable {
     public let request: SyncJoinRequest
     public let words: [String]
-    /// The request carried a tag made with the code this device shows: one tap allows it, with no words (ADR 0121).
+    /// The request carried a tag made with the code this device shows: one tap allows it, with no words (ADR 0017).
     public let byCode: Bool
     /// Another device in the sync already has this name.
     public let nameInUse: Bool
@@ -105,11 +105,11 @@ public final class SyncController {
     public internal(set) var keepsHere = 0
     public internal(set) var pendingJoin: SyncPendingJoin?
     public internal(set) var peerDeviceNames: [String: String] = [:]
-    /// Devices in This Sync (ADR 0122): this device first, then every device it verified in this epoch.
+    /// Devices in This Sync (ADR 0017): this device first, then every device it verified in this epoch.
     public internal(set) var devices: [SyncDeviceEntry] = []
-    /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0123).
+    /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public internal(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
-    /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0068).
+    /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0013).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     var env: Environment
@@ -120,7 +120,7 @@ public final class SyncController {
     var identity: SyncIdentity?
     var approverID: String?
     var expectedApproverKeys: SyncDevicePublicKeys?
-    /// The pairing code this device shows, and when it began showing it; in memory only, never written (ADR 0121).
+    /// The pairing code this device shows, and when it began showing it; in memory only, never written (ADR 0017).
     @ObservationIgnored var shownOffer: SyncPairingOffer?
     @ObservationIgnored var shownOfferStartedAt: Date?
     /// The code a joiner already used, kept until it expires so a second device that scanned it is noticed.

@@ -3,8 +3,8 @@ import Combine
 import PestoCore
 import SwiftUI
 
-/// Settings → Privacy → Learned from your choices (ADR 0090): the switch, what Treat as Secret, Not a Secret and Mark
-/// as Sensitive taught on this Mac, Forget per rule and Forget All, and a site or an app added by hand (ADR 0093). A
+/// Settings → Privacy → Learned from your choices (ADR 0003): the switch, what Treat as Secret, Not a Secret and Mark
+/// as Sensitive taught on this Mac, Forget per rule and Forget All, and a site or an app added by hand (ADR 0003). A
 /// text rule shows only the app it came from; Show reads the text from the live history after Touch ID or the
 /// password, and Hide, or closing Settings, puts it away.
 struct LearnedRulesSettings: View {

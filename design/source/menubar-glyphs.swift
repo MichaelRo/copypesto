@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Derives the "history locked", "clip contents hidden" and "capturing paused" menu-bar glyphs from each base glyph
-// (ADR 0101: the master jar and its Nunito p): the same jar with a round badge in its lower right corner, a clear ring
+// (ADR 0013: the master jar and its Nunito p): the same jar with a round badge in its lower right corner, a clear ring
 // around the badge and the symbol cut out of
 // the badge. The badge is drawn by hand on the pixel grid of each scale (the 2x badge is a 12 px disc with a 1.5 px
 // ring and

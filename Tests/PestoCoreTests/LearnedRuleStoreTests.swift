@@ -4,7 +4,7 @@ import Synchronization
 import Testing
 @testable import PestoCore
 
-@Suite("The sealed, per-device file of learned sensitivity rules (ADR 0090)")
+@Suite("The sealed, per-device file of learned sensitivity rules (ADR 0003)")
 struct LearnedRuleStoreTests {
     private struct KeychainLocked: Error {}
 

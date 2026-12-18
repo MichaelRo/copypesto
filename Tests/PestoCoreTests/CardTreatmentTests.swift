@@ -30,13 +30,13 @@ struct CardTreatmentTests {
         #expect(CardTreatment.decide(input(.image, picture: ordinary)) == .fullBleedPicture(.fill, isAnimated: false))
     }
 
-    @Test("a 3:2 picture is shown whole over a blurred copy (ADR 0041)")
+    @Test("a 3:2 picture is shown whole over a blurred copy (ADR 0015)")
     func whenWidePicture_thenFit() {
         let pass = CardTreatmentInput.Picture(aspectRatio: 1.5, isAnimated: false)
         #expect(CardTreatment.decide(input(.image, picture: pass)) == .fullBleedPicture(.fit, isAnimated: false))
     }
 
-    @Test("a GIF fills the card in the animated range and says it is one; a very wide GIF fits whole (ADR 0080)")
+    @Test("a GIF fills the card in the animated range and says it is one; a very wide GIF fits whole (ADR 0015)")
     func whenGIF_thenAnimatedFullBleed() {
         let gif = CardTreatmentInput.Picture(aspectRatio: 1, isAnimated: true)
         #expect(CardTreatment.decide(input(.image, picture: gif)) == .fullBleedPicture(.fill, isAnimated: true))
@@ -46,13 +46,13 @@ struct CardTreatmentTests {
         #expect(CardTreatment.decide(input(.image, picture: bannerGif)) == .fullBleedPicture(.fit, isAnimated: true))
     }
 
-    @Test("a phone screenshot is shown whole over a blurred copy (ADR 0041)")
+    @Test("a phone screenshot is shown whole over a blurred copy (ADR 0015)")
     func whenTallScreenshot_thenFit() {
         let tall = CardTreatmentInput.Picture(aspectRatio: 0.46, isAnimated: false)
         #expect(CardTreatment.decide(input(.image, picture: tall)) == .fullBleedPicture(.fit, isAnimated: false))
     }
 
-    @Test("a receipt fills from its top (ADR 0080)")
+    @Test("a receipt fills from its top (ADR 0015)")
     func whenReceipt_thenFillFromTop() {
         let receipt = CardTreatmentInput.Picture(aspectRatio: 0.3, isAnimated: false)
         #expect(
@@ -60,7 +60,7 @@ struct CardTreatmentTests {
         )
     }
 
-    @Test("a square screen capture is not cropped; the card's own size and shape decide (ADR 0080)")
+    @Test("a square screen capture is not cropped; the card's own size and shape decide (ADR 0015)")
     func whenScreenCaptureOrSmall_thenFit() {
         let capture = CardTreatmentInput.Picture(aspectRatio: 1, isAnimated: false, isScreenCapture: true)
         #expect(CardTreatment.decide(input(.image, picture: capture)) == .fullBleedPicture(.fit, isAnimated: false))
@@ -75,7 +75,7 @@ struct CardTreatmentTests {
         #expect(CardTreatment.decide(input(.image, picture: onKeyboard)) == .fullBleedPicture(.fit, isAnimated: false))
     }
 
-    @Test("a transparent picture is shown whole over the card's own ground, whatever its shape (ADR 0088)")
+    @Test("a transparent picture is shown whole over the card's own ground, whatever its shape (ADR 0006)")
     func whenTransparent_thenFitOverTheCardsGround() {
         let logo = CardTreatmentInput.Picture(aspectRatio: 1, isAnimated: false, hasTransparency: true)
         let tall = CardTreatmentInput.Picture(aspectRatio: 0.3, isAnimated: false, hasTransparency: true)

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The search page (ADR 0063): Pesto's own search field, the matching clips in one row, and letters (or numbers) that
+/// The search page (ADR 0022): Pesto's own search field, the matching clips in one row, and letters (or numbers) that
 /// type into that field only. Picking a clip is the one thing that reaches the app, through `pick`.
 struct KeyboardSearchPage: View {
     let model: KeyboardModel
@@ -166,7 +166,7 @@ struct KeyboardSearchPage: View {
         KeyboardSearchCaret(color: accent, lastEdit: query.text)
     }
 
-    /// The matches, led by the Ask control once the field holds words (ADR 0116). The control stays in the lead slot
+    /// The matches, led by the Ask control once the field holds words (ADR 0022). The control stays in the lead slot
     /// while the matches scroll beside it, and Done never asks.
     @ViewBuilder
     private func matchRow(_ fit: KeyboardSearchLayout) -> some View {

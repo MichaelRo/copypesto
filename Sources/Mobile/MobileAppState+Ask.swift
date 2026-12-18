@@ -2,7 +2,7 @@
 import PestoCore
 import UIKit
 
-/// Ask Pesto on iOS (ADR 0058): the sentence in the search field becomes words, kinds and a date range, as the Mac's
+/// Ask Pesto on iOS (ADR 0020): the sentence in the search field becomes words, kinds and a date range, as the Mac's
 /// Ask button does it (ADR 0005). Apple's on-device model reads it when it can run; otherwise, or when it fails,
 /// `RuleBasedQueryInterpreter` does, so the chip works with Apple Intelligence off.
 extension MobileAppState {

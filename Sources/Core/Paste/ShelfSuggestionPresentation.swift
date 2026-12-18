@@ -7,7 +7,7 @@ public struct ShelfSuggestionPresentation: Equatable, Sendable {
     public let targetSlot: Int?
     public let clipTitle: String?
     public let isNotice: Bool
-    /// Set after Keep Them or Turn On (ADR 0125): the capsule says what changed and offers Undo.
+    /// Set after Keep Them or Turn On (ADR 0012): the capsule says what changed and offers Undo.
     public let turnedOn: ShelfSuggestionKind?
 
     public init(

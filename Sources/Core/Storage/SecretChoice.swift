@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The person's own say on whether a text is a secret (ADR 0090): Treat as Secret hides an unmasked text, Not a Secret
+/// The person's own say on whether a text is a secret (ADR 0003): Treat as Secret hides an unmasked text, Not a Secret
 /// shows one the scan's heuristics masked. A card, a menu and the iOS detail all ask here which one a clip offers.
 public enum SecretChoice: Sendable, Equatable {
     case treatAsSecret

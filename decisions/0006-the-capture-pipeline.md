@@ -1,81 +1,64 @@
-# 0006. The watcher polls on an input-driven timer, a copy shows at once and is judged afterwards, and ingest is bounded
+# 0006. The watcher polls on an input-driven timer, a copy shows at once and waits for its full verdict before revealing pixels, and ingest is bounded
 
-Status: Accepted; the pending-picture cover is amended by ADR 0079
+Status: Accepted
 
 ## Context
-`NSPasteboard` posts no notification when it changes, only `changeCount`, so a clipboard manager polls. A copy nearly
-always follows input (⌘C or a click), which predicts when the board is about to change. Judging a copy (OCR, the model's
-screening of a picture, link checks, the secret scan) is slow, but nothing sensitive may become visible before it is
-judged.
-Ingest cost does not follow one quantity: text follows bytes (about 115 ms and 10 MB of memory per megabyte), a picture
-follows pixels (a decoded bitmap is 4 bytes a pixel, OCR about 10, and a flat PNG is a few megabytes at any size).
+`NSPasteboard` posts no notification when it changes, only `changeCount`, so a Mac clipboard manager must poll. Copies
+nearly always follow user input, allowing adaptive polling without wasting idle CPU. Judging large text and pictures
+(on-device screening, OCR, secret scan) takes hundreds of milliseconds, yet a copy must land on the shelf quickly
+without ever flashing an explicit picture or a photo of a credit card before its verdict finishes. Ingest must also be
+strictly bounded by bytes, pixels and decodes.
 
 ## Decision
-**Polling.** `PasteboardWatcher` uses a `DispatchSourceTimer` on its own serial queue, not a runloop `Timer`, which
-stops
-firing while a modal panel changes the runloop mode and would drop copies made under a file dialog. With
-`start(adaptive: true)` the period is `PollPolicy.period(secondsSinceInput:)`: 60 ms for 3 seconds after the last key,
-click or pointer movement, 200 ms up to 30 seconds, 500 ms after that. Input age comes from
-`CGEventSource.secondsSinceLastEventType`, which needs no permission. A tick that finds another running returns; the
-next
-tick takes the copy in order. The idle CPU budget (`AGENTS.md`) is for the 500 ms tier, and `start()` without `adaptive`
-keeps the fixed 200 ms period that the budget test measures. There are no tiers by battery or thermal state.
+**Input-driven polling (Mac).** `PasteboardWatcher` uses a `DispatchSourceTimer` on its own serial queue (never a
+runloop `Timer`, which stalls under modal panels). With `start(adaptive: true)`, `PollPolicy.period(secondsSinceInput:)`
+polls at 60 ms for 3 s after the last keyboard/pointer event (`CGEventSource.secondsSinceLastEventType`, no permission
+needed), 200 ms up to 30 s, and 500 ms thereafter. Overlapping ticks return immediately so copies stay ordered.
 
-**A picture, or a text over 100 KB (`StorageService.backgroundTextBytes`), is saved first and judged afterwards.**
-`StorageService.ingest` classifies it, checks for a duplicate, applies the ingest rules, encrypts it and saves it with
-`ClipboardItem.analysisPending = true`; `startAnalysis` then reads its text, asks the model, checks the link and scans
-for
-secrets, and `finishAnalysis` fills in the preview or OCR text, sensitivity and content-filter mark and clears the flag.
-At
-most two clips are judged at a time (`analysisSlots`). Shorter text, links, colors and files are judged before saving.
-- Nothing readable is stored while a clip is pending: no preview, OCR text or mask. The card shows an opaque "Checking"
-  surface, `CardConcealment` covers it through `pendingAnalysis` (no hover card, Quick Look, AI action or drag) and it
-does
-  not decode its picture. A paste works at once (ADR 0003).
-- A pending clip is invisible to what would describe it: the last-item file (ADR 0011) is written when it is judged, a
-  backup leaves it out and counts it withheld, and it has no search text or vector.
-- A clip pending at quit is judged at the next launch (`resumePendingAnalysis`); one deleted meanwhile stays deleted.
-  `waitForBackgroundWork()` waits for judging and search vectors.
-- Nothing suspends between the final duplicate check and the insert, so two copies arriving together find each other.
+**Card-first ingest and verdict-gated display.** Pictures and text over 100 KB (`StorageService.backgroundTextBytes`)
+save immediately with `ClipboardItem.analysisPending = true`, then run `startAnalysis` (at most two concurrent
+`analysisSlots`) and finalize in `finishAnalysis`. Shorter text, links, colors and files are judged synchronously before
+save.
+- While pending, no preview, OCR text, search vector, backup entry, sync record or `last-item.json` entry is written.
+  `CardConcealment.waitsForVerdict` covers pending text with an opaque "Checking" face and covers pending pictures with
+  a quiet `photo` placeholder (no words, no spinner) while either the content filter screens pictures or OCR secret
+  scanning will run (`readsPictureText`). `finishNSFWCheck` records the screener flag immediately, but only
+  `finishAnalysis` clears `analysisPending` after OCR and the secret scan finish (ADR 0003).
+- No pixels are decoded for a covered or waiting card on Mac or iOS; paste still works immediately (ADR 0003).
+- A browser GIF is fetched only after its still passes screening, and the downloaded GIF is screened before replacing
+  the still (ADR 0005). A verdict only adds flags; a flagged clip stays flagged.
+- Clips pending at quit resume at next launch (`resumePendingAnalysis`). Nothing suspends between the final duplicate
+  check and insert.
 
-**Bounds.**
-- Bytes (`ClipSizePolicy`): text-like copies (`public.text`, `public.url`) up to 10 MB (`maxTextBytes`), pictures and
-  other
-  data up to 100 MB (`maxOtherBytes`). Text appended to the latest clip may not exceed the limit. Nothing is truncated;
-a
-  refusal (`ClipSizePolicy.TooLarge`) shows a plain banner on the shelf for two minutes.
-- Pixels: nothing decodes above `ImageDownsampler.maxDecodedPixels` (24 MP, a full 6K screen) at full size.
-  `ImageDownsampler.boundedImage` scales larger pictures down; OCR (`OCRService`) and any new reader of picture pixels
-use
-  it or `ImageDownsampler.thumbnailPNG`. `PerceptualHasher.pixelDigest` uses the same limit; a picture over it is never
-a
-  duplicate.
-- Decodes: the 8x8 perceptual hash only nominates candidates (Hamming distance at most `similarityThreshold` 5, among
-  the
-  newest 50 pictures, `StorageService+Dedup`); a duplicate needs identical decoded pixels, and at most
-  `PerceptualHasher.maxDecodedCandidates` (5) nominees are compared, so one copy costs at most five decodes.
-- OCR: `.accurate` with language correction on a detached utility task, on device, only after the duplicate check,
-  stored
-  as the preview capped at 500 characters and scanned for secrets like any text. A failed read is logged, not "no text".
-  Pictures over 24 MP are read from the scaled copy; tiling would find more at several times the cost and is not done.
-- Secret scan: `SensitiveContentDetector.maxScannedBytes` equals `maxTextBytes`, so no accepted text has an unscanned
-  tail.
-  One pass sees at most `maxWindowBytes` (50,000); larger text goes in windows of whole lines, a longer line in
-  10,000-character pieces. A pattern spanning a window boundary can be missed.
+**Strict ingest bounds.**
+- **Bytes (`ClipSizePolicy`):** text/URL clips up to 10 MB (`maxTextBytes`); pictures and other data up to 100 MB
+  (`maxOtherBytes`). Oversized copies are refused (`ClipSizePolicy.TooLarge`) with a two-minute shelf banner, never
+  truncated.
+- **Pixels & decoding isolation:** nothing decodes above `ImageDownsampler.maxDecodedPixels` (24 MP) at full size;
+  untrusted decodes run in the networkless sandboxed `PestoImageDecoder.xpc` helper on macOS and with strict in-sandbox
+  bounds on iOS (ADR 0019).
+- **Deduplication & parallel picture passes:** at ingest, PNGs run three bounded passes in parallel (interlaced PNGs
+  sequentially to bound peak memory): (1) 8×8 perceptual hash nominating at most 5 candidates within Hamming distance 5
+  among the newest 50 pictures, (2) sealed `PictureFingerprint` (ADR 0002) ruling out lookalikes without full decodes,
+  and (3) sealed `PictureSignals` (`PictureSignalReader`: `{Exif}UserComment == "Screenshot"` → screenshot, camera
+  exposure/aperture/lens → photo, and a ≤ 32 px alpha coverage check ≥ 2% → transparent; never storing camera make/model
+  or location). Full `pixelDigest` comparison runs only for remaining nominees (at most 5 decodes).
+- **OCR:** `.accurate` on-device Vision OCR on a detached utility task after deduplication; first 500 chars sealed as
+  preview, up to 100,000 UTF-8 bytes sealed in `RecognizedTextStore` unless a secret is found (ADRs 0002, 0003).
+- **Secret scan:** scans the full accepted text up to `maxTextBytes` (10 MB) in 50,000-byte windows and full OCR text up
+  to 100,000 bytes (ADR 0003).
 
 ## Consequences
-- Copy to card is within the `AGENTS.md` budgets (`make bench-latency copy`); a picture's verdict arrives about half a
-  second later and uncovers the card. Wait from copy to notice is about 30 ms after input instead of 100 ms.
-- `NSPasteboard.setData` does not bump `changeCount`, so a writer that clears the board and then waits can hide its clip
-  from a poll between the two; Pesto builds the data first.
-- A reader of every clip's preview must expect an empty one; a test that reads a picture's verdict calls
-  `waitForBackgroundWork()`. The limits are constants: raising one needs new measurements.
+- Copy-to-card stays within the 200 ms budget (`make bench-latency copy`) while lookalike 5K screenshots avoid 250–600 ms
+  full decodes.
+- Pending pictures show the quiet placeholder until both screening and OCR secret scan finish (hundreds of milliseconds),
+  closing the window where a card photo or explicit image could flash on screen or sync prematurely.
+- `PictureSignals` lets screenshots from chats/AirDrop stay uncropped and transparent logos render cleanly on the card
+  ground across all surfaces (ADR 0015).
 - Tests: `PollPolicyTests`, `WatcherPerformanceTests`, `CardFirstIngestTests`, `IngestConcurrencyTests`,
-  `CopyLatencyPerformanceTests`, `ClipSizePolicyTests`, `ClipSizeLimitTests`, `ImageDownsamplerTests`,
-  `LargePictureMemoryTests`, `OCRLargePictureAccuracyTests`, `SensitiveContentDetectorTests`.
+  `CopyLatencyPerformanceTests`, `ClipSizePolicyTests`, `ImageDownsamplerTests`, `LargePictureMemoryTests`,
+  `LookalikeDedupeTests`, `PictureFingerprintTests`, `PictureSignalReaderTests`, `OCRLargePictureAccuracyTests`.
 
 ## Docs affected
-- `Sources/Core/Pasteboard/CLAUDE.md`
-- `Sources/Core/Storage/CLAUDE.md`
-- `docs/perf/budgets-2026-10.md`
-- `docs/testing.md`
+`Sources/Core/Pasteboard/CLAUDE.md`, `Sources/Core/Storage/CLAUDE.md`, `docs/perf/budgets-2026-10.md`,
+`docs/testing.md`, `docs/design/ios-library.md`, `docs/feature-reference.md`.

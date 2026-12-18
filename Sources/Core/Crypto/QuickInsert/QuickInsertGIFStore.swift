@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// Sealed per-GIF sidecar files in the App Group (ADR 0061, ADR 0104): keeps `QuickInsertFile` under its 256 KB budget
+/// Sealed per-GIF sidecar files in the App Group (ADR 0022): keeps `QuickInsertFile` under its 256 KB budget
 /// while allowing the keyboard to paste real `UTType.gif` payloads and stream frames with minimal RAM.
 public struct QuickInsertGIFStore: Sendable {
     public static let maxGIFCount = 8

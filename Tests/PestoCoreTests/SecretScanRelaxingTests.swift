@@ -2,7 +2,7 @@
 import Testing
 @testable import PestoCore
 
-@Suite("The secret scan, with its heuristics relaxed for one text the person said is not a secret (ADR 0090)")
+@Suite("The secret scan, with its heuristics relaxed for one text the person said is not a secret (ADR 0003)")
 struct SecretScanRelaxingTests {
     @Test("a heuristic finding is dropped when relaxed and kept otherwise", arguments: [
         "k3v9P2xLqR8nA7Fz1JbWmYsTcUe5Hg6XnMpZjQ4D",

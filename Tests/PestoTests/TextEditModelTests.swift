@@ -7,7 +7,7 @@ import SwiftUI
 import Testing
 @testable import Pesto
 
-@Suite("The Clip window's text draft (ADR 0118)")
+@Suite("The Clip window's text draft (ADR 0016)")
 @MainActor
 struct TextEditModelTests {
     private final class Store {

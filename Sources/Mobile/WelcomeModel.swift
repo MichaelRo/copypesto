@@ -17,9 +17,9 @@ enum WelcomeStep: Int, CaseIterable {
     }
 }
 
-/// Where the welcome is (ADR 0057). Link previews are switched on when the second step appears, with the switch in
+/// Where the welcome is (ADR 0012). Link previews are switched on when the second step appears, with the switch in
 /// view, and only where nothing is stored: the first step, or a welcome skipped there, leaves them off. The person
-/// moves by Continue, a swipe or a dot, and a dot reaches only a step already shown (ADR 0098).
+/// moves by Continue, a swipe or a dot, and a dot reaches only a step already shown (ADR 0012).
 @MainActor
 @Observable
 final class WelcomeModel {

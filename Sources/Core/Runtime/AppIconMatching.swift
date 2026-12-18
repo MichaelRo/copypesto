@@ -6,7 +6,7 @@ import Foundation
 /// when the person leaves the settings, because each change shows a system alert.
 public enum AppIconMatching {
     /// iOS shows an alert for every icon change that the app cannot suppress, so there the switch starts off and the
-    /// icon changes only after the person turns it on (ADR 0076). The Mac changes its icon silently.
+    /// icon changes only after the person turns it on (ADR 0023). The Mac changes its icon silently.
     public static var isOnByDefault: Bool {
         #if os(iOS)
         false

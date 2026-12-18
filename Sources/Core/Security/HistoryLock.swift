@@ -135,7 +135,7 @@ public enum HistoryLockPolicy {
 /// outside the shelf, such as in Quick Look: the mask is only worth having if the way round it asks first.
 public enum HiddenClipReveal {
     /// What Show puts on a hidden card: the start of a text, or the picture itself, which is drawn from the store and
-    /// never read as text (ADR 0091).
+    /// never read as text (ADR 0003).
     public enum RevealedClip: Equatable, Sendable {
         case text(String)
         case picture

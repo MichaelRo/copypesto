@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Judges a copy with what Pesto learned on this device, and says what a person's choice teaches (ADR 0090). A rule
+/// Judges a copy with what Pesto learned on this device, and says what a person's choice teaches (ADR 0003). A rule
 /// that
 /// hides more may cover a site; a rule that shows a secret matches one exact text and only relaxes the heuristics.
 /// Strict admission never asks here: a learned rule never drops a copy.
@@ -63,7 +63,7 @@ public enum LearnedSensitivityJudge {
         return host.isEmpty ? nil : host
     }
 
-    /// Whether new copies from this app arrive covered (ADR 0093). Never drops a copy: the caller only flags it.
+    /// Whether new copies from this app arrive covered (ADR 0003). Never drops a copy: the caller only flags it.
     public static func coversApp(bundleID: String?, rules: LearnedSensitivityRules) -> Bool {
         guard let bundleID, !rules.isEmpty else { return false }
         return rules.contains(.coverApp, bundleID)

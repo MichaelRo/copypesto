@@ -2,7 +2,7 @@
 import Foundation
 import SwiftData
 
-/// The clip behind a learned text rule and up to a limit of its text (ADR 0093).
+/// The clip behind a learned text rule and up to a limit of its text (ADR 0003).
 public struct LearnedRuleClipText: Equatable, Sendable {
     public let clipID: UUID
     public let text: String
@@ -16,7 +16,7 @@ public struct LearnedRuleClipText: Equatable, Sendable {
 public extension StorageService {
     /// The clip in the live history whose keyed content hash is `contentHash`, with the first `limit` characters of its
     /// text, for Show on a learned text rule. Nil when no clip holds it, or the only clips that do are in a collection
-    /// locked on this device (ADR 0081). The rule never holds the text, so Clear History makes it unreachable. The
+    /// locked on this device (ADR 0003). The rule never holds the text, so Clear History makes it unreachable. The
     /// caller asks the person to authenticate first.
     func learnedRuleClip(contentHash: String, locked: Set<UUID>, limit: Int) throws -> LearnedRuleClipText? {
         for clip in try modelContext.fetch(Self.holding([contentHash]))

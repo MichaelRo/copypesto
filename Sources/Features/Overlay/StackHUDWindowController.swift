@@ -16,7 +16,7 @@ final class StackHUDViewModel {
     var pastesWithCommandV = true
     /// What to press, from `StackHint`: the person's ⌘V, or the key bound to Open the shelf.
     var hint = ""
-    /// The key pressed after each clip (ADR 0087); offered only when the person's own ⌘V pastes, which is when Pesto
+    /// The key pressed after each clip (ADR 0009); offered only when the person's own ⌘V pastes, which is when Pesto
     /// may post keys.
     var advanceKey: StackAdvanceKey = .none
     var isCovered = false

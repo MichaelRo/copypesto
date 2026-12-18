@@ -36,7 +36,7 @@ make teaser TEASER_MUSIC=~/Downloads/morning_in_the_piazza.mp4   # frames, then 
 ## What the frame test does
 
 `TeaserFramesTests` is one story in order (`test_film_story`: the shelf, find, a snippet, a secret, hide): every scene starts on the shelf
-the scene before left, because a copy or a paste moves a clip to the front (ADR 0021). The frames are named `<scene>-<nn>` and
+the scene before left, because a copy or a paste moves a clip to the front (ADR 0007). The frames are named `<scene>-<nn>` and
 the film's shot list in `video/teaser/src/copy.json` (`timeline.shots`) says when each one is on screen. Beside every frame the
 test attaches `<scene>-<nn>-layout`: where each card is, in the backdrop's points, under the name the film knows the card by.
 The film moves the cards between two frames by those names, so:

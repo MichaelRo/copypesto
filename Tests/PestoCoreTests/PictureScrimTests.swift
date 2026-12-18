@@ -62,7 +62,7 @@ struct PictureScrimTests {
 
 @Suite("Picture fit")
 struct PictureFitTests {
-    @Test("the fill range matches ADR 0041")
+    @Test("the fill range matches ADR 0015")
     func fillRangeMatchesADR() {
         #expect(PictureFit.fillRange == 0.8...1.35)
     }

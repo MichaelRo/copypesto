@@ -6,13 +6,13 @@
 public struct CardConcealment: Equatable, Sendable {
     public let isConcealed: Bool
     public let isNSFWBlurred: Bool
-    /// Decode JWT reads a hidden token after the same authentication as Show (ADR 0020), so it is the one way in a
+    /// Decode JWT reads a hidden token after the same authentication as Show (ADR 0003), so it is the one way in a
     /// masked cover allows; a screen share, Hide Clip Contents or a content filter cover does not.
     public let allowsDecode: Bool
     /// The person's own title is not part of what a cover hides (1Password and Keychain show a name and hide the
-    /// value), except under the screen-share cover and Hide Clip Contents, which show no title anywhere (ADR 0094).
+    /// value), except under the screen-share cover and Hide Clip Contents, which show no title anywhere (ADR 0015).
     public let showsPersonTitle: Bool
-    /// Masked text secrets keep their source app foot glow (ADR 0109); screen-share, NSFW, and pending covers do not.
+    /// Masked text secrets keep their source app foot glow (ADR 0003); screen-share, NSFW, and pending covers do not.
     public let allowsFootGlow: Bool
     /// Dragging is blocked under screen-share / Hide Clip Contents and pending analysis; masked secrets and NSFW cards
     /// may still be dragged to organize collections or drop in-memory (matching paste semantics, never writing temp
@@ -44,8 +44,8 @@ public struct CardConcealment: Equatable, Sendable {
         allowsUnblockedDrag = !screenShareBlur && !pendingAnalysis
     }
 
-    /// A clip saved before it was judged stays covered until its verdict (ADR 0079). A picture waits while the content
-    /// filter screens pictures and while its text will be read for secrets (ADR 0091): a photo of a card is not
+    /// A clip saved before it was judged stays covered until its verdict (ADR 0006). A picture waits while the content
+    /// filter screens pictures and while its text will be read for secrets (ADR 0003): a photo of a card is not
     /// known for what it is until that reading ends, so it never draws first. Only a picture that nothing can hide
     /// shows at once.
     public static func waitsForVerdict(

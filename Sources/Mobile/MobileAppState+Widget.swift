@@ -4,7 +4,7 @@ import os
 import PestoCore
 import SwiftData
 
-/// The Recent Clips widget's snapshot (ADR 0052): kept only while a Pesto widget is installed, asked when Pesto becomes
+/// The Recent Clips widget's snapshot (ADR 0023): kept only while a Pesto widget is installed, asked when Pesto becomes
 /// active and when it leaves the foreground; rewritten a moment after the history changes, one write at a time;
 /// emptied at once by Clear History; with no widget, no file and no key.
 extension MobileAppState {

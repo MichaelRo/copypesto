@@ -4,7 +4,7 @@ import Testing
 @testable import PestoCore
 @testable import PestoMobile
 
-@Suite("Sync on an iPhone: pairing by a scanned code (ADR 0121)", .serialized, .timeLimit(.minutes(1)))
+@Suite("Sync on an iPhone: pairing by a scanned code (ADR 0017)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct MobileSyncCodeTests {
     let picked: URL

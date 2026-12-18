@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Places its one subview at the rect `frame` gives for the size offered, so a fitted picture sits where Core's
-/// `PictureFrame` says on every card size without a `GeometryReader` (ADR 0080).
+/// `PictureFrame` says on every card size without a `GeometryReader` (ADR 0015).
 struct PictureFrameLayout: Layout {
     let frame: @Sendable (CGSize) -> CGRect
 

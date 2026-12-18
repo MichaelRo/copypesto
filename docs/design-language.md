@@ -7,8 +7,8 @@ website repository.
 ## Rules
 1. **Basil is for action and focus.** Accent colors draw through `@Environment(\.pestoAccent)`, never
    `Color.accentColor`. Grounds are garlic, parmesan and pine nut in light; in dark each theme has its own (`1C211E`, `26231D`,
-   `28221C`), never pure black; the one exception is Mortar's dark ground, a near-black `0C1012` (ADR 0013) so the four themes tell apart. A dark card on the solid shelf is opaque, its ground lifted one step (ADR 0102). Gold is a glow, and gold text only as `7A5F00` / `E3C04A`.
-2. **Glass is chrome, not content, and optional.** The shelf is a plain ground in the theme's color by default and one glass surface when the person chooses Glass (ADR 0035); cards are material with a hairline border; Settings
+   `28221C`), never pure black; the one exception is Mortar's dark ground, a near-black `0C1012` (ADR 0013) so the four themes tell apart. A dark card on the solid shelf is opaque, its ground lifted one step (ADR 0013). Gold is a glow, and gold text only as `7A5F00` / `E3C04A`.
+2. **Glass is chrome, not content, and optional.** The shelf is a plain ground in the theme's color by default and one glass surface when the person chooses Glass (ADR 0013); cards are material with a hairline border; Settings
    uses the system grouped form.
 3. **Settings, pane by pane.**
    - Every pane opens with `SettingsPaneHeader`: a 48 pt tile (accent glyph on accent at 16%), the pane name in
@@ -39,7 +39,7 @@ website repository.
 7. **Motion** goes through `Motion.animation`, one idea per moment, off under Reduce Motion. Humor lives in pictures
    (the leaf, the jar), never in controls.
 
-8. **Two letterforms, both Nunito (ADR 0100).** The jar's letter is a lowercase p in Nunito Black and the wordmark is
+8. **Two letterforms, both Nunito (ADR 0013).** The jar's letter is a lowercase p in Nunito Black and the wordmark is
    `pesto` in Nunito Bold, one color and no leaf. Both are font outlines held once in `design/master`; nothing draws a
    letter by hand and the app ships no font.
 

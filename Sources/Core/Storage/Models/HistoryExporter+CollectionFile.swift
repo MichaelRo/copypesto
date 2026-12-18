@@ -26,7 +26,7 @@ extension HistoryExporter {
 
     /// The collection as a version 2 file: each clip with its original data, except a secret, a hidden clip, a file
     /// clip, one not yet judged and one over `CollectionFilePolicy.maxPayloadBytes`, which are left out and counted, as
-    /// are clips past the file's `maxClips` (ADR 0045). The newest clips are kept.
+    /// are clips past the file's `maxClips` (ADR 0011). The newest clips are kept.
     public func exportCollectionFile(id: UUID) throws -> CollectionExportFile {
         let boards = try modelContext.fetch(FetchDescriptor<Pinboard>())
         guard let board = boards.first(where: { $0.id == id }) else {
@@ -166,7 +166,7 @@ extension HistoryExporter {
         let record: HistoryRecord
     }
 
-    /// Records that carry data go through `StorageService.ingest` as a live copy would (ADR 0045): the type is read
+    /// Records that carry data go through `StorageService.ingest` as a live copy would (ADR 0011): the type is read
     /// from the data, never from the file, the data is sealed under the history key, and a secret in text is masked.
     /// Each record's data is dropped once it is stored, and the ids added so far are in `insertedIDs` whatever happens
     /// next, so a failure part-way still leaves an Undo that covers them.

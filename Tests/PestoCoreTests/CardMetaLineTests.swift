@@ -38,7 +38,7 @@ struct CardMetaLineTests {
         ])
     }
 
-    @Test("a focused picture keeps its dimensions over the app's name, whose icon stays on the line (ADR 0080)")
+    @Test("a focused picture keeps its dimensions over the app's name, whose icon stays on the line (ADR 0015)")
     func whenPictureActive_thenDimensionsOutlastTheAppName() {
         let lines = CardMetaLine.candidates(.init(
             source: "Preview", age: "4m ago", measure: ["1920 \u{00D7} 1080"], isActive: true,

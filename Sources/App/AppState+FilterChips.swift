@@ -91,7 +91,7 @@ extension AppState {
         isSearchActive = true
     }
 
-    /// Clears what could hide the clip and asks the shelf to focus it when it opens (ADR 0093).
+    /// Clears what could hide the clip and asks the shelf to focus it when it opens (ADR 0003).
     func prepareToShowClip(_ id: UUID) {
         cancelAsk()
         searchText = ""

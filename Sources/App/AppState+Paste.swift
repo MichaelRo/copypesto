@@ -106,7 +106,7 @@ extension AppState {
         }
     }
 
-    /// Copy Recognized Text (ADR 0037): an ordinary copy, off the write gate, so the watcher records the text as a
+    /// Copy Recognized Text (ADR 0009): an ordinary copy, off the write gate, so the watcher records the text as a
     /// clip of its own. The picture is not a use and stays where it is. A text that cannot be read is said so, never
     /// replaced by the preview.
     @discardableResult

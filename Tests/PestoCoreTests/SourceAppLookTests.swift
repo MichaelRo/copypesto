@@ -6,7 +6,7 @@ import Testing
 @testable import PestoCore
 
 /// The keyboard, AutoFill and the widgets draw a clip's card as Pesto does, with its app's icon and the foot glow in
-/// the app's color (ADR 0074), so the two sealed files carry each clip's app and color, and each app's icon once.
+/// the app's color (ADR 0022), so the two sealed files carry each clip's app and color, and each app's icon once.
 @Suite("The sealed sets carry each clip's app and color, and the apps' icons")
 @MainActor
 struct SourceAppLookTests {

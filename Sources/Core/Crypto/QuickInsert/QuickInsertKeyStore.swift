@@ -2,8 +2,8 @@
 import CryptoKit
 import Foundation
 
-/// The quick-insert key (ADR 0051): a `SharedFileKeyStore` under `AppIdentity.quickInsertKeyAccount` in the Keychain
-/// group the app, its AutoFill extension and its keyboard share (ADR 0061). It opens the quick-insert file and nothing
+/// The quick-insert key (ADR 0022): a `SharedFileKeyStore` under `AppIdentity.quickInsertKeyAccount` in the Keychain
+/// group the app, its AutoFill extension and its keyboard share (ADR 0022). It opens the quick-insert file and nothing
 /// else.
 public struct QuickInsertKeyStore: Sendable {
     private let store: SharedFileKeyStore

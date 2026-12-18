@@ -3,7 +3,7 @@ import Foundation
 import os
 import PestoCore
 
-/// Editing a clip's text from the detail (ADR 0048): Core seals and judges it again, and Undo is offered as after a
+/// Editing a clip's text from the detail (ADR 0016): Core seals and judges it again, and Undo is offered as after a
 /// delete. A hidden clip is edited only while it is shown.
 extension MobileAppState {
     private static let editLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileTextEdit")
@@ -24,7 +24,7 @@ extension MobileAppState {
 
     /// A draft is written only over the text it was started from: a clip changed by sync meanwhile keeps that change.
     /// A snippet's draft turns `{name}` into a question first, and one that loses its last placeholder is saved as a
-    /// plain pinned clip, said in the Undo banner (ADR 0120).
+    /// plain pinned clip, said in the Undo banner (ADR 0016).
     private func saveFinishedTextEdit(_ edit: LibraryModel.TextEditSession) {
         guard !isHistoryLockedNow(), let item = historyStore?.item(for: edit.clipID) else { return }
         let isSnippet = item.isPinned && edit.original.contains("{{")

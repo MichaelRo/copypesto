@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 /// What the keyboard does with a copy made while it is open: nothing, or save it at once (iOS then asks unless Pesto
-/// may paste from other apps). ADR 0119 retired the Save Button; a stored or sealed "button" reads as off.
+/// may paste from other apps). ADR 0022 retired the Save Button; a stored or sealed "button" reads as off.
 public enum KeyboardCaptureMode: String, Codable, CaseIterable, Sendable {
     case off
     case automatic

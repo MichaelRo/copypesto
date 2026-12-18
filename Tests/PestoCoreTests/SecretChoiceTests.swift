@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import PestoCore
 
-@Suite("Treat as Secret, Not a Secret and Mark as Sensitive, with what they teach (ADR 0090)")
+@Suite("Treat as Secret, Not a Secret and Mark as Sensitive, with what they teach (ADR 0003)")
 @MainActor
 struct SecretChoiceTests {
     private let token = "k3v9P2xLqR8nA7Fz1JbWmYsTcUe5Hg6XnMpZjQ4D"

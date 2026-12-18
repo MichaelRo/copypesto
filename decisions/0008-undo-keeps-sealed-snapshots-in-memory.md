@@ -3,58 +3,51 @@
 Status: Accepted
 
 ## Context
-Deleting clips and collections was final: a mistaken Delete on a selection lost the clips and their pins, notes and
-shortcuts, and an in-shelf confirmation was the only guard. Clip data is sealed at rest and the history can be wiped on
-purpose (ADR 0002), so an undo must not become a second place where plaintext or a deleted clip outlives a wipe. The
-shelf also has a performance budget (open under 100 ms, memory under 150 MB).
+Deleting clips and collections used to be final: a mistaken Delete on a selection lost clips together with their pins,
+notes and shortcuts. Clip data is sealed at rest and history can be wiped on purpose (ADR 0002), so undo must never
+become a second place where plaintext or a deleted clip outlives a wipe, a lock or a quit. The shelf also has tight
+latency and memory budgets (< 100 ms open, < 150 MB steady-state).
 
 ## Decision
-1. **What can be undone:** every change a person makes to a clip or a collection: deleting clips or a collection;
-   editing a clip (title, note, tags, icon, collection, pin, paste shortcut, sensitive mark, expiry, its place in a
-   collection); dragging a clip to a collection chip; creating, editing, duplicating and reordering collections,
-   including a smart collection's rule; adding a snippet and editing its text; and importing snippets, a collection
-   file or a library. Cmd-Z undoes the newest action and Shift-Cmd-Z redoes it, in the shelf's grid and in an empty
-   search field; a text field with text keeps them for its own text. In Settings the Edit menu's Undo and Redo do the
-   same, named for the action ("Undo Delete 3 Clips").
-2. **A banner** reads "Deleted 3 clips · Undo" for a delete from the shelf, and VoiceOver announces it. A delete that
-   cannot be undone shows none, and the delete question says which it is ("You can undo this with ⌘Z" or "This can't be
-   undone") from the same policy.
-3. **The stack is in memory only** (`UndoHistory`): at most 20 entries and 16 MB (`UndoPolicy.maxEntries`,
-   `maxHeldBytes`); past either, the oldest goes first. It holds the clip's stored, still sealed bytes
-   (`ClipSnapshot`), never plaintext, and never writes to disk.
-4. **Restore is a re-insert under the same id**, not a soft-delete flag, which would touch every read of the history.
-   The tombstone a user delete writes is removed on undo and written again on redo. A clip copied again meanwhile (same
-   content hash) is not duplicated; a paste shortcut another clip took stays with it; a collection whose name was taken
-   returns with a numbered name.
-5. **Edits are undone field by field**, so a background change to the same clip (a count, a newer preview) is left
-   alone; an edit that changes nothing records nothing. A collection change holds the collection before and after
-   (`CollectionStore`); a snippet's new text holds the clip's sealed content before and after. An addition is taken
-   back without a tombstone, so it can be imported again.
-6. **What is never held** (`UndoPolicy`): a clip that expires on its own (burn after paste, a kept password-manager
-   copy), a credential, one still being analyzed, one over `maxClipBytes` (4 MB, judged from the plain `byteSize`
-   column), and a batch of more than `maxClipsPerEntry` (200) clips. A batch with one such clip is deleted for good as a
-   whole; an import over 200 clips or with such a clip is not undoable.
-7. **Not undoable by design:** Clear History and Clear Everything, retention and clear-on-quit deletions, a restore from
-   a backup, appending by a second Cmd-C, a paste, and what Pesto changes on its own (picture screening, link previews,
-   the search vector). These record nothing.
-8. **Every path that wipes history calls `undoHistory.clear()`:** Clear History, Clear Everything, key recovery and
-   locking the history, which also takes the banner down. Undo and redo do nothing while the history is locked.
+1. **What can be undone:** every user-initiated mutation to a clip or collection: deleting clips or collections; editing
+   clip text or properties (title, note, tags, color mark, collection, pin, paste shortcut, sensitivity choice, expiry,
+   collection order); dragging a clip to a collection chip; creating, editing, duplicating and reordering collections
+   (including smart rules); converting a clip to a snippet or editing a snippet in place (ADR 0016); and importing
+   snippets, collection files or small libraries. Every mutation must go through `ClipEditor`, `CollectionStore` or
+   `StorageService` (never a view calling `try? save()` or creating a second `StorageService`). ⌘Z undoes and ⇧⌘Z
+   redoes in the shelf grid and an empty search field; active text fields keep their own undo, and Settings uses
+   `EditMenuUndo`.
+2. **Banner:** shelf deletes show a `ShelfBannerCapsule` ("Deleted 3 clips · Undo", ADR 0009) announced to VoiceOver;
+   non-undoable deletes show no banner and state "This can't be undone" in the confirmation.
+3. **In-memory sealed stack (`UndoHistory`):** capped at 20 entries and 16 MB (`UndoPolicy.maxEntries`, `maxHeldBytes`;
+   oldest evicted first). Stores only the clip's existing sealed bytes (`ClipSnapshot`, including sealed
+   `recognizedTextFile` counted toward the 16 MB cap), never plaintext, and never writes to disk.
+4. **ID-based restore:** restoring re-inserts under the original clip id (not a soft-delete flag), removes any user
+   tombstone (re-written on redo), and restores by id even when another clip holds the same text
+   (`ClipSnapshot.textAlsoHeldBy` skips restore only if the id is back or a *new* post-delete copy holds the text,
+   ADR 0016). A paste shortcut reassigned meanwhile stays with its new owner; colliding collection names restore with a
+   numeric suffix.
+5. **Field-by-field edits & learned rules:** edits undo field by field so background updates (counts, previews) remain
+   intact; no-op edits record nothing. Undoing a sensitivity choice (Treat as Secret, Not a Secret, Mark as Sensitive,
+   Always Cover Clips from App) also forgets the learned rule it taught; redo re-teaches it while learning is on
+   (ADR 0003).
+6. **Excluded from Undo (`UndoPolicy`):** self-expiring clips (burn after paste, kept password-manager credentials,
+   ADR 0004), credentials, pending-analysis clips, clips over `maxClipBytes` (4 MB, checked via plain `byteSize`), and
+   batches over `maxClipsPerEntry` (200 clips). Any batch containing an excluded clip is non-undoable as a whole.
+7. **Not undoable by design:** Clear History, Clear Everything, retention and clear-on-quit sweeps, backup restores,
+   double-⌘C appends, pastes, and automatic background analysis (screening, link previews, vectors).
+8. **Wipe invariant:** every path that wipes or locks history (`clearHistory`, `clearEverything`, key recovery, History
+   Lock) calls `undoHistory.clear()` and dismisses any undo banner. Undo and redo are no-ops while locked.
 
 ## Consequences
-- A deleted clip's sealed bytes stay in memory until the stack passes its limits, the person locks or wipes, or the app
-  quits. After a relaunch a deleted clip is gone for good.
-- A new column on `ClipboardItem` or `Pinboard` must be copied by `ClipSnapshot` / `PinboardSnapshot`
-  (`ClipDeleteUndoTests` fails until it is).
-- The shelf is a panel that never becomes key and so never sees the Edit menu's key equivalents: `KeyNavCoordinator`
-  handles its keys, and the Edit menu serves the Settings window and leaves a text field its own undo (`EditMenuUndo`).
-- Nothing runs on ingest, search, scroll or opening the shelf. `make bench-undo` (`UndoPerformanceTests`,
-  `UndoHistoryMemoryTests`) measures recording, restoring, editing, a reorder of 200 clips, the copy path with a full
-  stack and the stack's memory at its limits; the numbers are in `docs/perf/undo-2026-10.md`.
-- Rejected: a soft-delete flag with a trash (clips stay on disk longer than asked, and about 86 read sites change);
-  persisting the stack (it would outlive a lock, a quit and a wipe); undo for Clear History (too large, and the wrong
-  thing to keep after a person asked to clear).
+- Deleted clips' sealed bytes remain in memory only until evicted, locked, wiped or quit.
+- Any new `ClipboardItem` or `Pinboard` column must be copied by `ClipSnapshot` / `PinboardSnapshot`
+  (`ClipDeleteUndoTests` fails otherwise).
+- No undo work runs on ingest, search, scroll or shelf open; `make bench-undo` guards memory and latency
+  (`docs/perf/undo-2026-10.md`).
+- Tests: `ClipDeleteUndoTests`, `UndoPerformanceTests`, `UndoHistoryMemoryTests`, `SyncTextEditTests`.
 
 ## Docs affected
-`AGENTS.md`, `docs/guide/shortcuts.md`, `docs/guide/using-pesto.md`, `docs/guide/privacy-and-security.md`,
-`docs/feature-reference.md`, `docs/perf/undo-2026-10.md`, `Sources/Core/Storage/CLAUDE.md`,
-`Sources/Features/Overlay/CLAUDE.md`, `CHANGELOG.md`.
+`AGENTS.md` (security invariant 7), `docs/guide/shortcuts.md`, `docs/guide/using-pesto.md`,
+`docs/guide/privacy-and-security.md`, `docs/feature-reference.md`, `docs/perf/undo-2026-10.md`,
+`Sources/Core/Storage/CLAUDE.md`, `Sources/Features/Overlay/CLAUDE.md`.

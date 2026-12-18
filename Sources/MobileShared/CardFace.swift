@@ -75,7 +75,7 @@ enum CardFace: Equatable {
     }
 
     /// What a card writes above its content: the person's title as a kicker, and for a link its page title beside it
-    /// (ADR 0094). A cover keeps the person's title (a name is not the secret) and hides the page title; the
+    /// (ADR 0015). A cover keeps the person's title (a name is not the secret) and hides the page title; the
     /// screen-share cover and Hide Clip Contents (`showsPersonTitle` false) show neither.
     static func faceTitles(
         type: ClipboardType,

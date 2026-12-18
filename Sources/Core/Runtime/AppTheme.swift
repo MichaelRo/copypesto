@@ -78,7 +78,7 @@ public enum AppTheme: String, CaseIterable, Sendable {
     }
 
     /// The solid shelf's ground: what its accent and text must read on. Light is the plain ground with the theme's
-    /// wash over it. Dark is each theme's own colour (ADR 0102): the wash over one green-grey base gave Parmesan and
+    /// wash over it. Dark is each theme's own colour (ADR 0013): the wash over one green-grey base gave Parmesan and
     /// Pine nut an olive cast.
     public func groundHex(dark: Bool) -> String {
         switch (self, dark) {
@@ -103,7 +103,7 @@ public enum AppTheme: String, CaseIterable, Sendable {
     }
 
     /// An opaque dark card: one step lighter than its ground, in the ground's hue with less of its colour, so it reads
-    /// as a surface and not as a grey film over it (ADR 0102). Any dark ground works, so the widget and the iPhone
+    /// as a surface and not as a grey film over it (ADR 0013). Any dark ground works, so the widget and the iPhone
     /// derive theirs from the ground they already carry.
     public static func cardHex(onDarkGround ground: String) -> String {
         guard let color = OKLCH(hex: ground) else { return ContrastRatio.blend("FFFFFF", over: ground, alpha: 0.10) }

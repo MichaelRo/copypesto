@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// Sealed per-picture thumbnail files in the App Group (ADR 0113), beside the quick-insert set so the set carries
+/// Sealed per-picture thumbnail files in the App Group (ADR 0022), beside the quick-insert set so the set carries
 /// text and a picture's thumbnail never takes a clip's room. A file is named by the clip and the revision of the
 /// picture it was made from, so a picture that did not change keeps its file and is neither decoded nor written again.
 public struct QuickInsertThumbStore: Sendable {
@@ -90,7 +90,7 @@ public struct QuickInsertThumbStore: Sendable {
         return try? read(id: id, revision: revision, with: key)
     }
 
-    /// What a card draws for `entry`: its sidecar, else the thumbnail a set from before ADR 0113 or the keyboard's
+    /// What a card draws for `entry`: its sidecar, else the thumbnail a set from before ADR 0022 or the keyboard's
     /// additions carry inline.
     public func thumbnail(for entry: QuickInsertEntry, keys: QuickInsertKeyStore) -> Data? {
         thumbnail(for: entry, key: try? keys.key())

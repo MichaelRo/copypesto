@@ -1,0 +1,71 @@
+# 0020. Pesto for iPhone and iPad shares one PestoCore dynamic framework from iOS 18+, captures explicitly, and matches the Mac's History Lock and covers
+
+Status: Accepted
+
+## Context
+Pesto for iPhone and iPad brings the synced clipboard library, on-device AI, smart collections, Decode JWT and privacy
+controls to mobile devices without duplicating Core logic or inflating the app bundle with five static copies of
+`PestoCore` across the app and its four extensions. iOS provides no background clipboard watching and runs every target
+inside the App Sandbox.
+
+## Decision
+**Single shared `PestoCore` module, dynamic iOS framework & iOS 18+ floor.**
+- `Sources/Core` is one module compiling for macOS 15+ and iOS/iPadOS 18+ (`PlatformFenceTests` enforces `#if os(macOS)`
+  fences on Mac-only files and prevents growth of Mac-only files in Core). `Sources/Mobile` (`PestoMobile`) imports
+  `Core/` and `Shared/`, never `Features/` or `App/`.
+- **One embedded dynamic framework on iOS (`PestoCoreFramework`):** `Pesto.app/Frameworks/PestoCore.framework` is
+  embedded once and linked with `embed: false` by `PestoShare`, `PestoAutoFill`, `PestoKeyboard` and `PestoWidget`
+  (`APPLICATION_EXTENSION_API_ONLY`, shipping its own `Sources/MobileCoreFramework/PrivacyInfo.xcprivacy`). Networking
+  lives solely in `PestoCoreNetworkingLibrary`, statically linked by the app alone (`ExtensionBinaryNetworkTests`,
+  `scripts/check-ios-size.sh`, `make check-mobile-size`).
+- **iOS 18+ compatibility:** all targets (app, four extensions, framework, tests) inherit iOS 18.0. Liquid Glass and
+  Foundation Models apply where available (iOS 26+ for AI actions, iOS 27+ for Describe Image/picture screening); iOS 18
+  uses native materials and Xcode-generated fallback icons. Control Center's Open Pesto control reads no clip.
+- **Explicit capture & platform limits:** iOS never watches the clipboard in the background; clips enter only via
+  explicit user action (Paste button, new note, Share extension, drag-drop, Shortcut, or opt-in keyboard copy saving,
+  ADRs 0021, 0022), all through `StorageService.ingest`, with device-local `CaptureMethod` sealed in `ItemMetadata`
+  (ADR 0002). The app's single clipboard writer is `MobileClipboard.write` (secrets `localOnly` + 120 s expiry).
+  Mac-only features omitted on iOS: background watcher, global hotkeys, direct paste into other apps, Mac app importers,
+  RTF snippet expansion, SVG rasterization and chunked AI summaries.
+
+**Sync & local parity on iOS.**
+- iOS is a peer sync device with its own per-install history key (ADR 0002), user-picked security-scoped sync folder
+  bookmark (auto-renewed when stale, ref-counted per holder; ADR 0017), and iCloud Keychain sync key under the shared
+  bundle ID (or manual recovery/words/QR pairing).
+- **Mac feature parity on iOS:**
+  - **Decode JWT:** same authentication gate and bounds as Mac (ADR 0003); held only in `MobileAppState.decodedJWT`,
+    unselectable, cleared on lock/clear/background/cover; Copy Payload uses protected write.
+  - **Copy As JSON & Markdown:** shared `StructuredPaste` with identical refusals (ADR 0009).
+  - **Whole GIFs:** `SharedContentChoice` prefers GIF over still; outgoing share writes temporary `.gif` with complete
+    file protection in `pesto-share` (removed on share end, lock, Clear History or launch).
+  - **AI actions & Ask Pesto:** `AIActionsMenu` follows `AIAvailability.presentation` (never on secrets/covered/locked;
+    bounded single-pass input); Ask Pesto sits as an **Ask** chip in search (`FallbackQueryInterpreter`), clearing on
+    lock.
+  - **Smart collections:** Plain/Smart editor validated by `PredicateValidator`, preserving unknown future rules.
+
+**History Lock, covers, App Switcher & outside-surfaces toggle.**
+- Uses `Setting.biometricLockEnabled` (off by default) and the single `AuthenticationGrace` window (`MobileHistoryLock`).
+  Locks at launch and after foreground absence past the timeout, replacing the library with a lock screen and clearing
+  search text, `PreviewTextCache`, Undo, shown secrets, decoded JWTs and active sheets; pauses sync, inbox drain,
+  Shortcuts and widget links. `resumePendingAnalysis` runs on boot after migrations.
+- **Outside surfaces while locked (`Setting.showsClipsOutsideWhileLocked`, off by default):** while History Lock is on,
+  the widget snapshot carries `isLocked = true` with zero clips ("Locked — Open Pesto to see your clips") and the
+  AutoFill/keyboard quick-insert set is emptied. Opting in writes them under their normal no-secret, no-locked-collection
+  rules (ADRs 0003, 0022, 0023).
+- **Screen-capture & App Switcher covers:** `Setting.screenSharingPrivacy` (off by default) reacts to
+  `sceneCaptureState` through `ContentCover`; manual "Hide clip contents now" is non-persistent; covered iOS foot lines
+  obey `CoverFacts` (age only, no app/title; ADR 0003). An inactive scene is covered by a plain window so the App
+  Switcher snapshot never exposes cards.
+- `EntitlementsTests` pins every iOS target's exact entitlement keys.
+
+## Consequences
+- Dynamic framework sharing shrinks the unsigned iOS archive from ~47.6 MB to ~29.0 MB with zero network symbols in
+  extensions.
+- Every Core change must build for both macOS 15 and iOS 18 (`make build-mobile`, `make test-mobile`).
+- Tests: `PlatformFenceTests`, `EntitlementsTests`, `ExtensionBinaryNetworkTests`, `MobileSubmissionTests`,
+  `MobileHistoryLockTests`, `MobileContentCoverTests`, `MobileAppStateTests`, `MobileAITests`, `AskPestoLibraryTests`,
+  `SmartCollectionEditingTests`, `GIFSharingTests`, `PrivacyUITests`.
+
+## Docs affected
+`AGENTS.md` (module boundaries, Mobile paragraph), `Sources/Mobile/CLAUDE.md`, `docs/development.md`,
+`docs/architecture.md`, `docs/design/ios-library.md`, `docs/guide/iphone-and-ipad.md`, `docs/testing.md`, `README.md`.

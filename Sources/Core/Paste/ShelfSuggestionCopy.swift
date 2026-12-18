@@ -80,7 +80,7 @@ public enum ShelfSuggestionCopy {
         }
     }
 
-    /// The capsule's line for a usage suggestion (ADR 0125): Pesto is the subject when Pesto acted, "you" when the
+    /// The capsule's line for a usage suggestion (ADR 0012): Pesto is the subject when Pesto acted, "you" when the
     /// person did, and it never says what was copied, only how many.
     public static func usageTitle(_ suggestion: ShelfSuggestion) -> String? {
         switch suggestion {

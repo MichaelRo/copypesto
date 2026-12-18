@@ -45,7 +45,7 @@ let lidLayer = "<path d=\"\(roundedRect(lid.x, lid.y, lid.width, lid.height, lid
 let jarLayer = "<path d=\"\(shoulderedRect(body.x, body.y, body.width, body.height, top: body.top, bottom: body.bottom))\" "
     + "fill=\"#FAF7EE\"/>"
 
-/// The jar's letter is a lowercase p in Nunito Black (ADR 0100): the outline `make-master.swift` cut from the font and
+/// The jar's letter is a lowercase p in Nunito Black (ADR 0013): the outline `make-master.swift` cut from the font and
 /// centred on the body, read from the master's geometry, so this script never draws a letter and needs no font.
 let geometryURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("../master/pesto-jar-geometry.json").standardized

@@ -3,7 +3,7 @@ import Foundation
 import PestoCore
 import Testing
 
-@Suite("A snippet's text shows what pasting it asks (ADR 0120)")
+@Suite("A snippet's text shows what pasting it asks (ADR 0016)")
 struct SnippetHighlightingTests {
     private func spans(_ text: String) -> [(String, SnippetHighlighting.Style)] {
         SnippetHighlighting.spans(in: text).map { ((text as NSString).substring(with: $0.range), $0.style) }

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What one widget draws from the snapshot it opened (ADR 0052): no snapshot is "Open Pesto to show your clips", a
-/// locked one is "Locked", a hidden one (the Mac covering clip contents, ADR 0059) "Clip contents hidden", an empty
+/// What one widget draws from the snapshot it opened (ADR 0023): no snapshot is "Open Pesto to show your clips", a
+/// locked one is "Locked", a hidden one (the Mac covering clip contents, ADR 0023) "Clip contents hidden", an empty
 /// one "No clips yet", otherwise the newest clips its family has room for. A widget set to a collection the snapshot
 /// does not carry (none chosen yet, deleted, or past `WidgetSnapshotPolicy.maxCollections`) is "Choose a collection"
-/// (ADR 0060).
+/// (ADR 0023).
 public struct WidgetContent: Equatable, Sendable {
     public enum State: Equatable, Sendable {
         case unavailable
@@ -23,7 +23,7 @@ public struct WidgetContent: Equatable, Sendable {
     public let source: WidgetClipSource
     /// The collection a widget set to one shows, while the snapshot carries it.
     public let collection: WidgetCollection?
-    /// The page shown, clamped to the pages there are, and how many there are (ADR 0067).
+    /// The page shown, clamped to the pages there are, and how many there are (ADR 0023).
     public let page: Int
     public let pageCount: Int
 

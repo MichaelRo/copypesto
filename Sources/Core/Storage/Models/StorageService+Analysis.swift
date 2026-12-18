@@ -18,7 +18,7 @@ struct IngestAnalysisInput {
     let screensContent: Bool
     var needsPerceptualHash = false
     var knownNSFW: Bool?
-    /// The clip's stored, keyed hash and what the person taught (ADR 0090), read once per copy.
+    /// The clip's stored, keyed hash and what the person taught (ADR 0003), read once per copy.
     var contentHash: String?
     var learned = LearnedSensitivityRules.empty
 
@@ -39,7 +39,7 @@ struct IngestAnalysisInput {
 struct IngestAnalysis {
     /// The first `CardPreviewText.previewLength` characters of the picture's text: its preview.
     var ocrText: String?
-    /// The whole text, up to `RecognizedText.maxBytes` (ADR 0034). Kept in a file only when it is longer than the
+    /// The whole text, up to `RecognizedText.maxBytes` (ADR 0009). Kept in a file only when it is longer than the
     /// preview and nothing in it is a secret.
     var recognizedText: String?
     var isNSFW = false
@@ -135,7 +135,7 @@ extension StorageService {
 
     /// Judges a clip that was saved without being judged, then fills in what was found. Tracked, so
     /// `waitForBackgroundWork()` and a test can wait for it. `gifSource` is the address of a browser's GIF for this
-    /// still picture: it is fetched once the picture's content-filter verdict is in, never before (ADR 0079).
+    /// still picture: it is fetched once the picture's content-filter verdict is in, never before (ADR 0006).
     func startAnalysis(of itemID: UUID, input: IngestAnalysisInput, gifSource: URL? = nil) {
         let recognizer = textRecognizer
         let screener = imageScreener
@@ -216,13 +216,13 @@ extension StorageService {
         untrackBackgroundTask(id, for: itemID)
     }
 
-    /// A clip in a collection locked on this device (ADR 0081), or one the person covered (ADR 0093), stays out of the
+    /// A clip in a collection locked on this device (ADR 0003), or one the person covered (ADR 0003), stays out of the
     /// last-item file, which `pesto` and AppleScript read without asking.
     func keepsOutOfLastItemFile(_ item: ClipboardItem) -> Bool {
         item.isAlwaysCovered || ShortcutClipSearch.isInLockedCollection(item, locked: LockedCollections.current())
     }
 
-    /// An app the person asked to cover (ADR 0093): flagged after admission, so it can never drop a copy. A clip that
+    /// An app the person asked to cover (ADR 0003): flagged after admission, so it can never drop a copy. A clip that
     /// arrives with a verdict of its own (sync, a restore) is not a new copy from the app.
     func coverIfAppRuleApplies(
         to item: ClipboardItem, capture: PasteboardCapture, rules: LearnedSensitivityRules, knownNSFW: Bool?
@@ -234,7 +234,7 @@ extension StorageService {
     }
 
     /// Stores the screener's flag as soon as it answers, so a flagged picture is blurred while its text is read. The
-    /// picture stays pending: its verdict also holds the secret scan, which `finishAnalysis` ends (ADR 0091).
+    /// picture stays pending: its verdict also holds the secret scan, which `finishAnalysis` ends (ADR 0003).
     func finishNSFWCheck(of itemID: UUID, isNSFW: Bool) {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
@@ -299,7 +299,7 @@ extension StorageService {
         startEmbedding(for: item, text: input.text)
     }
 
-    /// The whole text of a picture is kept in its own sealed file when the preview cut it (ADR 0034), after the clip is
+    /// The whole text of a picture is kept in its own sealed file when the preview cut it (ADR 0009), after the clip is
     /// saved, so a failed save leaves no file. A secret keeps none: only the mask is stored for it.
     private func keepRecognizedText(_ text: String?, for item: ClipboardItem) {
         guard item.type == .image, item.sensitivityRaw == nil, let text, RecognizedText.needsFile(text) else { return }

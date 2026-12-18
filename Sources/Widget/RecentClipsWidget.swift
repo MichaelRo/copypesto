@@ -3,8 +3,8 @@ import PestoCore
 import SwiftUI
 import WidgetKit
 
-/// Recent Clips on the Home Screen of an iPhone or iPad (ADR 0052) and on the Mac's desktop (ADR 0059): one card, two,
-/// four or (on iPad) eight, with page buttons on medium and large (ADR 0067).
+/// Recent Clips on the Home Screen of an iPhone or iPad (ADR 0023) and on the Mac's desktop (ADR 0023): one card, two,
+/// four or (on iPad) eight, with page buttons on medium and large (ADR 0023).
 struct RecentClipsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(

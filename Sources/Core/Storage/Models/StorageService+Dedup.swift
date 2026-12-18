@@ -6,7 +6,7 @@ import SwiftData
 import UniformTypeIdentifiers
 
 extension StorageService {
-    /// The clips that hold this content, the one used most recently first (ADR 0053): an edit can give two clips one
+    /// The clips that hold this content, the one used most recently first (ADR 0016): an edit can give two clips one
     /// text, and a fresh copy of it moves only that one.
     static func holding(_ forms: [String]) -> FetchDescriptor<ClipboardItem> {
         FetchDescriptor<ClipboardItem>(
@@ -217,7 +217,7 @@ extension StorageService {
             predicate: #Predicate { $0.id == itemID && $0.contentHash == contentHash }
         )
         desc.fetchLimit = 1
-        // A clip hidden while its vector was computed (Treat as Secret, ADR 0090) keeps none.
+        // A clip hidden while its vector was computed (Treat as Secret, ADR 0003) keeps none.
         guard let item = try modelContext.fetch(desc).first, item.sensitivityRaw == nil else { return }
         item.embeddingData = embeddingData
         try saveOrRollback()

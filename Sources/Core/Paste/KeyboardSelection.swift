@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The text the person selected in the app, which the keyboard offers to save as a clip (ADR 0105): as it is, without
+/// The text the person selected in the app, which the keyboard offers to save as a clip (ADR 0022): as it is, without
 /// the blank space around it, never blank and never over the size the keyboard reads a copy at. It is read from the
 /// field each time and kept only by saving it.
 public enum KeyboardSelection {

@@ -2,7 +2,7 @@
 import PestoCore
 
 /// What Show puts on a hidden card once the person has been authenticated: the start of a text, or the picture, which
-/// the card then loads through `ThumbnailService` (ADR 0091).
+/// the card then loads through `ThumbnailService` (ADR 0003).
 @MainActor
 enum CardReveal {
     static func reveal(

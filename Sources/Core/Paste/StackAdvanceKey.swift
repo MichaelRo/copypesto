@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The key Pesto presses in the target app after each clip of a paste stack (ADR 0087), so the next ⌘V lands in the
+/// The key Pesto presses in the target app after each clip of a paste stack (ADR 0009), so the next ⌘V lands in the
 /// next field (Tab) or row (Return).
 public enum StackAdvanceKey: String, CaseIterable, Sendable {
     case none

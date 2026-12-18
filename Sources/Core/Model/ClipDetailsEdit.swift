@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The Clip Inspector's rules for what it saves (ADR 0071): a blank title or note is none, a tag is typed without its
+/// The Clip Inspector's rules for what it saves (ADR 0016): a blank title or note is none, a tag is typed without its
 /// `@` (the Mac's search) or `#` (iOS), kept once whatever its case, and several may be typed at once separated by
 /// commas.
 public enum ClipDetailsEdit {

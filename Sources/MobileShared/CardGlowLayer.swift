@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The foot glow drawn behind a card's content and over its fill (ADR 0068): Core's `CardGlow` rising from the foot.
+/// The foot glow drawn behind a card's content and over its fill (ADR 0013): Core's `CardGlow` rising from the foot.
 /// `reach` stretches the stops for a short card (the keyboard's), where 40% of the height is too little to read.
 struct CardGlowLayer: View {
     let glow: CardGlow?

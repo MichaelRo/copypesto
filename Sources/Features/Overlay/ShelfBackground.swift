@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The shelf surface (ADR 0035): a plain ground that is the theme's own colour, or Liquid Glass (a material before
+/// The shelf surface (ADR 0013): a plain ground that is the theme's own colour, or Liquid Glass (a material before
 /// macOS 26), either carrying a wash of the focused card's source app colour. Reduce Transparency always gives the
 /// plain ground; the glass is chrome and never goes on a card.
 struct ShelfBackground: View {

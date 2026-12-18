@@ -32,7 +32,7 @@ public enum SensitiveContentDetector {
     /// still sees at most 50 KB, which is what keeps the patterns from running away on pathological input.
     ///
     /// `relaxingHeuristics` skips the three guesses a person can overrule with Not a Secret (the entropy check,
-    /// `name = secret` assignments and `password:` lines, ADR 0090); every exact matcher still runs.
+    /// `name = secret` assignments and `password:` lines, ADR 0003); every exact matcher still runs.
     public static func detect(in payload: String, relaxingHeuristics: Bool = false) -> Result? {
         let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -44,7 +44,7 @@ public enum SensitiveContentDetector {
         return match(in: trimmed, relaxingHeuristics: relaxingHeuristics)
     }
 
-    /// What Treat as Secret stores (ADR 0090): the whole preview is masked, since no matcher says what part is secret.
+    /// What Treat as Secret stores (ADR 0003): the whole preview is masked, since no matcher says what part is secret.
     public static let markedSecret = Result(category: .markedSecret, maskedPreview: dotsOnlyMask)
 
     private static func match(in trimmed: String, relaxingHeuristics relaxed: Bool) -> Result? {
@@ -134,7 +134,7 @@ public enum SensitiveContentDetector {
 
     /// The longest text `detectAnywhere` reads line by line and word by word: the whole text a picture's recognized
     /// text
-    /// can hold (`RecognizedText.maxBytes`, ADR 0034), so a key deep in a long screenshot is found like one at the top.
+    /// can hold (`RecognizedText.maxBytes`, ADR 0009), so a key deep in a long screenshot is found like one at the top.
     static let maxLineScanBytes = 100_000
 
     /// Like `detect`, but for text that merely *contains* a secret, such as OCR of a screenshot: tries the whole
@@ -158,7 +158,7 @@ public enum SensitiveContentDetector {
 
     /// A card whose groups text recognition put on separate lines (or two to a line), which no one-line pattern joins.
     /// Only runs of consecutive all-digit tokens in a printed grouping count, a token with a letter ends a run, and the
-    /// digits still have to pass Luhn and start like an issuer's number, so a column of years is not a card (ADR 0091).
+    /// digits still have to pass Luhn and start like an issuer's number, so a column of years is not a card (ADR 0003).
     private static func splitCardMatch(in tokens: [Substring]) -> Result? {
         var run: [Substring] = []
         for token in tokens {
@@ -414,7 +414,7 @@ public enum SensitiveContentDetector {
         return nil
     }
 
-    /// Bcrypt and argon2 hashes: an exact shape, so a person's Not a Secret never relaxes it (ADR 0090).
+    /// Bcrypt and argon2 hashes: an exact shape, so a person's Not a Secret never relaxes it (ADR 0003).
     private static func passwordHashMatch(_ text: String) -> Result? {
         if text.hasPrefix("$2a$") || text.hasPrefix("$2b$") || text.hasPrefix("$2y$") || text.hasPrefix("$argon2") {
             return Result(category: .password, maskedPreview: hiddenCountMask(text.count))

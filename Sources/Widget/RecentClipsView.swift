@@ -4,11 +4,11 @@ import SwiftUI
 import WidgetKit
 
 /// The widget on the theme's ground: Pesto cards, one filling a small widget, two side by side in a medium one, two by
-/// two in a large one and two by four in an extra large one, with page buttons on medium and large (ADR 0067), each
+/// two in a large one and two by four in an extra large one, with page buttons on medium and large (ADR 0023), each
 /// card doing what "When a Clip Is Chosen" says; "No clips yet" for an empty list, "Choose a
-/// collection" for a collection the snapshot does not carry (ADR 0060), "Open Pesto to show your clips" when there is
+/// collection" for a collection the snapshot does not carry (ADR 0023), "Open Pesto to show your clips" when there is
 /// no snapshot to show. On the Mac a message opens the shelf, which is also when Pesto
-/// asks whether a widget is installed (ADR 0059).
+/// asks whether a widget is installed (ADR 0023).
 struct RecentClipsView: View {
     let entry: RecentClipsEntry
     /// Set by a test, which has no widget family in its environment.

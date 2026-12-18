@@ -4,7 +4,7 @@ import PestoCore
 
 extension AppDelegate {
     /// Builds the sync controller and, if the person had sync on, starts it again. Normal launches only, and only once
-    /// sync is available (ADR 0018). A UI-test launch gets a folder in its own work directory and keys held in memory,
+    /// sync is available (ADR 0017). A UI-test launch gets a folder in its own work directory and keys held in memory,
     /// never the Keychain or iCloud Drive.
     func startSyncIfNeeded() {
         let isUITest = LaunchMode.current == .uiTest

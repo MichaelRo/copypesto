@@ -2,7 +2,7 @@
 import UIKit
 import XCTest
 
-/// The first-run welcome (ADR 0057) on a seeded, isolated launch that asks for it, and the one-time AutoFill tip.
+/// The first-run welcome (ADR 0012) on a seeded, isolated launch that asks for it, and the one-time AutoFill tip.
 /// Every step attaches a screenshot, in light and dark and at a large accessibility text size.
 @MainActor
 final class WelcomeUITests: MobileUITestCase {

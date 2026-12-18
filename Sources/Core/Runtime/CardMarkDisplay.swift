@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-/// What a card draws for its mark (ADR 0089): a short tab flush with its top edge, for finding marked clips along a
+/// What a card draws for its mark (ADR 0015): a short tab flush with its top edge, for finding marked clips along a
 /// row, and a dot in the line of facts, which becomes a shape under Differentiate Without Color.
 public struct CardMarkDisplay: Equatable, Sendable {
     public let mark: ClipMark

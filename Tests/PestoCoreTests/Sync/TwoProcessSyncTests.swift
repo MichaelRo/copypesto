@@ -181,7 +181,7 @@ struct TwoProcessSyncTests {
         try await verifyRepairsAndCorruption(configA: configA, peerA: &peerA, peerB: peerB)
     }
 
-    @Test("a clip one process treats as a secret arrives hidden in the other when secrets sync (ADR 0092)")
+    @Test("a clip one process treats as a secret arrives hidden in the other when secrets sync (ADR 0003)")
     func whenOnePeerHidesAClip_thenTheOtherShowsItMasked() async throws {
         let exe = try syncPeerToolURL()
         let root = FileManager.default.temporaryDirectory

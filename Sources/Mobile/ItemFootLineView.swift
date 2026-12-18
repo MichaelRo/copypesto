@@ -12,7 +12,7 @@ struct ItemFootLineView: View {
     var hidesTitle = false
     var trailingMark: String?
     /// A covered card (screen share, Hide Clip Contents, the content filter's blur) draws only what `CoverFacts`
-    /// allows: its age, never the app's name or tile (ADR 0028).
+    /// allows: its age, never the app's name or tile (ADR 0003).
     var covered = false
     @Environment(\.clipRevision) private var revision
     @Environment(\.cardClock) private var clock
@@ -66,7 +66,7 @@ extension ItemFootLineView {
 }
 
 extension CardFootLineView {
-    /// The foot of a covered card: the age from `CoverFacts` and nothing else (ADR 0028). No app, no device, no title.
+    /// The foot of a covered card: the age from `CoverFacts` and nothing else (ADR 0003). No app, no device, no title.
     static func coveredLine(for item: ClipboardItem, now: Date) -> CardFootLine {
         let facts = CoverFacts(item: item, number: nil, inCollection: false, now: now)
         return CardFootLine(symbol: nil, texts: [facts.age])
@@ -93,8 +93,8 @@ extension EnvironmentValues {
     /// each.
     @Entry var cardClock: Date?
     @Entry var peerDeviceNames: [String: String] = [:]
-    /// The apps other devices named (ADR 0068); a card shows the app's icon from it.
+    /// The apps other devices named (ADR 0013); a card shows the app's icon from it.
     @Entry var sourceAppCatalog: SourceAppCatalogStore?
-    /// False where the card's tab and tint both show its mark (`MarkStyle.showsDot`, ADR 0103).
+    /// False where the card's tab and tint both show its mark (`MarkStyle.showsDot`, ADR 0015).
     @Entry var cardShowsMarkDot = true
 }

@@ -3,10 +3,10 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// The keyboard as a small Pesto shelf (ADRs 0061, 0062): chips on top like the Mac shelf's (a search kept by Done,
+/// The keyboard as a small Pesto shelf (ADR 0022): chips on top like the Mac shelf's (a search kept by Done,
 /// then Recent, Pinned, Snippets and the chosen collections), the clips as cards in a row that scrolls sideways (one
 /// or two rows on iPhone, one on iPad), or the numbers pad, above Globe, 123, Search, Space, Return and Delete. The
-/// search key opens `KeyboardSearchPage` (ADR 0063); its Done keeps a query's matches on the shelf (ADR 0112).
+/// search key opens `KeyboardSearchPage` (ADR 0022); its Done keeps a query's matches on the shelf (ADR 0022).
 struct KeyboardRootView: View {
     let model: KeyboardModel
     let keys: KeyboardKeys

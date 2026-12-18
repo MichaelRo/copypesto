@@ -40,7 +40,7 @@ enum KeyboardLayout {
         return CGFloat(count) * card.height + CGFloat(max(count - 1, 0)) * 6
     }
 
-    /// The search page keeps this height (ADR 0114); only the snippet fill page, with its own field and letters,
+    /// The search page keeps this height (ADR 0022); only the snippet fill page, with its own field and letters,
     /// is taller.
     static func totalHeight(
         size: KeyboardSize, isRegular: Bool, isLandscape: Bool, isFillingSnippet: Bool

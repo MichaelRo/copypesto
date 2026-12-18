@@ -2,7 +2,7 @@
 import Testing
 @testable import PestoCore
 
-@Suite("A card whose digit groups text recognition split across lines (ADR 0091)")
+@Suite("A card whose digit groups text recognition split across lines (ADR 0003)")
 struct SplitCardDetectionTests {
     @Test("a card with each 4-digit group on its own line is found")
     func whenCardGroupsAreOnSeparateLines_thenDetectAnywhereFindsCreditCard() {

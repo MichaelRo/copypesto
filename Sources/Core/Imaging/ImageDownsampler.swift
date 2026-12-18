@@ -67,7 +67,7 @@ public enum ImageDownsampler {
         return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 
-    /// The thumbnail a widget or keyboard snapshot carries: a JPEG, or for a transparent picture (ADR 0088) a PNG that
+    /// The thumbnail a widget or keyboard snapshot carries: a JPEG, or for a transparent picture (ADR 0006) a PNG that
     /// keeps its clear parts, made smaller until it fits `maxBytes`. A JPEG has no alpha, and its clear parts would be
     /// drawn black.
     public static func snapshotThumbnail(from data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool)

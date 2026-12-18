@@ -8,7 +8,7 @@ public enum CardLayout {
     /// the real shelf, 2026-11-13). Every app icon carries a 32 pt drawing, so 18 is a sharp reduction.
     public static let sourceTileSize: CGFloat = 18
     /// The content starts this far under the card's top edge, the same as its side margins. No header band sits
-    /// above it (ADR 0044).
+    /// above it (ADR 0015).
     public static let contentTopInset: CGFloat = 10
 
     /// Vertical space claimed by a 1-line title kicker and its gap above the body.

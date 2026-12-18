@@ -61,7 +61,7 @@ public extension StorageService {
         return (item.id, before == nil)
     }
 
-    /// Makes a text or code clip a snippet in place (ADR 0075): the same clip takes the new text and is pinned, so its
+    /// Makes a text or code clip a snippet in place (ADR 0016): the same clip takes the new text and is pinned, so its
     /// note, tags, collection and place stay, and one Undo takes back both the text and the pin. The text must hold a
     /// `{{placeholder}}` (`ClipboardItem.isTemplate`); a caller turns `{name}` into fill-ins first. A secret, a clip
     /// still being judged or one that is not text is refused. Throws `ClipSizePolicy.TooLarge` for a text over the
@@ -80,7 +80,7 @@ public extension StorageService {
         return .converted
     }
 
-    /// `convertToSnippet` for a window that showed the clip at `revision` (ADR 0120): nothing is written when the
+    /// `convertToSnippet` for a window that showed the clip at `revision` (ADR 0016): nothing is written when the
     /// clip's content changed since or the clip is gone. The check, the write and the new revision are one turn of
     /// the actor.
     func convertToSnippet(

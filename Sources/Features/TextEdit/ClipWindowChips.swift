@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The Clip window's row of properties under the card (ADR 0118): Pinned, the collection, the color, the expiry and
+/// The Clip window's row of properties under the card (ADR 0016): Pinned, the collection, the color, the expiry and
 /// the privacy state when set, the tags, and a field for a new tag. Each change goes through `ClipEditor` (or the pin
 /// and secret paths the card menu uses), so it is recorded for Undo once.
 struct ClipWindowChips: View {
@@ -150,7 +150,7 @@ struct ClipWindowChips: View {
         let items: [PopUpMenuItem]
     }
 
-    /// Shown only when the clip is sensitive or a secret; each chip's menu holds the one way back (ADR 0118).
+    /// Shown only when the clip is sensitive or a secret; each chip's menu holds the one way back (ADR 0016).
     private var privacyChips: [PrivacyChip] {
         var chips: [PrivacyChip] = []
         if actions.isSensitive {

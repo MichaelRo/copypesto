@@ -3,10 +3,10 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-/// One test per guard of the pairing code that the end-to-end suites do not isolate (ADR 0121): each fails when its
+/// One test per guard of the pairing code that the end-to-end suites do not isolate (ADR 0017): each fails when its
 /// guard is removed.
 @Suite(
-    "Sync controller: each guard of a pairing code holds on its own (ADR 0121)",
+    "Sync controller: each guard of a pairing code holds on its own (ADR 0017)",
     .serialized,
     .timeLimit(.minutes(1))
 )

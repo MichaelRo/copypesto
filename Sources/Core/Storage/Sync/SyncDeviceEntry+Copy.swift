@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What a row of Devices in This Sync says (ADR 0122): what is known, nothing more. Never "online", "connected" or
+/// What a row of Devices in This Sync says (ADR 0017): what is known, nothing more. Never "online", "connected" or
 /// "last seen": a quiet device and a hidden one look the same from here.
 public extension SyncDeviceEntry {
     static var listTitle: String {

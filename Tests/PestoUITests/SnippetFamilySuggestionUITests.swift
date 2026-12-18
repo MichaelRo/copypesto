@@ -2,7 +2,7 @@
 import XCTest
 
 /// Three messages that differ only in a name and an order number, copied over three days: pasting one from the shelf
-/// makes the shelf offer one snippet with a fill-in for what changes (ADR 0017), and accepting it opens the editor with
+/// makes the shelf offer one snippet with a fill-in for what changes (ADR 0016), and accepting it opens the editor with
 /// the shared text and the fields already in place.
 final class SnippetFamilySuggestionUITests: PestoUITestCase {
     private let dwell: TimeInterval = 1.5

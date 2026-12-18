@@ -16,11 +16,11 @@ struct GlassCardModifier: ViewModifier {
     let isLifted: Bool
     var isSuggested: Bool = false
     let cornerRadius: CGFloat
-    /// The source app's color at the card's foot (ADR 0068); `showsGlow` is false on a picture, a color or a covered
+    /// The source app's color at the card's foot (ADR 0013); `showsGlow` is false on a picture, a color or a covered
     /// card.
     var glowColorHex: String?
     var showsGlow = false
-    /// The wash of a mark's color over a text card's fill (ADR 0095); nil when the card takes none.
+    /// The wash of a mark's color over a text card's fill (ADR 0015); nil when the card takes none.
     var markTint: Color?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.shelfDrawsGlass) private var shelfDrawsGlass

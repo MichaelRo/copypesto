@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 
 /// A photo of a bank card is a secret like its number typed out: the library covers it with the lock, a Card badge
-/// and no thumbnail, and Show draws the picture only after authentication (ADR 0091). The picture's text is read by
+/// and no thumbnail, and Show draws the picture only after authentication (ADR 0003). The picture's text is read by
 /// the real recognizer, two groups to a line.
 @MainActor
 final class SecretPictureUITests: MobileUITestCase {

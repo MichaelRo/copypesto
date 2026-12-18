@@ -91,7 +91,7 @@ struct QuickInsertSetupSheet: View {
                     }
                 }
 
-                // Part of setting up the keyboard, so the choice is met here and not only in Settings (ADR 0104).
+                // Part of setting up the keyboard, so the choice is met here and not only in Settings (ADR 0022).
                 Section {
                     Toggle("Save automatically", isOn: Binding(
                         get: { KeyboardCaptureMode(stored: keyboardCapture) == .automatic },

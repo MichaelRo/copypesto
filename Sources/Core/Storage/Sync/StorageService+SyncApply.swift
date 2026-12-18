@@ -108,13 +108,13 @@ extension StorageService {
         item.isPinned = curation.isPinned
         item.expiresAt = curation.expiresAt
         if let isNSFW = curation.isNSFW {
-            // A record may cover a clip here, never uncover one the person covered on this device (ADR 0093).
+            // A record may cover a clip here, never uncover one the person covered on this device (ADR 0003).
             item.isNSFW = isNSFW || item.isAlwaysCovered
         }
         try adoptCarriedSensitivity(curation.sensitivity, on: item)
     }
 
-    /// A clip hidden on the sending device is hidden here (ADR 0092). This device's own verdict wins when it has one;
+    /// A clip hidden on the sending device is hidden here (ADR 0003). This device's own verdict wins when it has one;
     /// otherwise the carried category is taken, an unknown one as a secret the person hid. It only ever adds: a record
     /// with no category never shows a clip, and only the person's Not a Secret does, behind authentication. That
     /// choice, made here, also outlasts a later record that still says hidden, for the categories it may relax; a card
@@ -165,7 +165,7 @@ extension StorageService {
     }
 
     /// A clip this device holds under the record's id is that clip, whatever its text: an edit can give two clips one
-    /// text, and both stay (ADR 0053). Otherwise a clip is the same clip on every device when its text is the same
+    /// text, and both stay (ADR 0016). Otherwise a clip is the same clip on every device when its text is the same
     /// (its plain SHA-256), whatever id each device gave it, so two Macs that copied the same words never disagree
     /// about which one is "the" clip; this device keeps its own id.
     private func applyItem(

@@ -313,7 +313,7 @@ extension GridView {
                     showsFirstCopyTime: showsFirstCopy,
                     isBlurred: blurred
                 )
-                // A new text is a new card: the main context's merge alone does not redraw it (ADR 0050).
+                // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
                 .id(TextArrival.drawnKey(of: item))
                     .id(item.id)
                     .transition(cardTransition)

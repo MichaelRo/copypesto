@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The one line of facts at the foot of a card, which took the place of the header band (ADR 0044): what the line may
+/// The one line of facts at the foot of a card, which took the place of the header band (ADR 0015): what the line may
 /// say, from the fullest wording to the shortest, so the view shows the first that fits. At rest it is the app's name
 /// and the age; the clip's size joins on the card that is focused or pointed at; a title the person gave takes the
 /// app's place and is the last thing given up.
@@ -17,7 +17,7 @@ public enum CardMetaLine {
         public var isActive: Bool
         /// True when the card face already shows the custom title, so the foot line keeps the source app and age.
         public var showsTitleOnFace: Bool
-        /// A picture's dimensions say more than the app's name, whose icon is on the line anyway (ADR 0080).
+        /// A picture's dimensions say more than the app's name, whose icon is on the line anyway (ADR 0015).
         public var measureOutlastsSource: Bool
 
         public init(

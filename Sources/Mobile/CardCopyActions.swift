@@ -4,7 +4,7 @@ import PestoCore
 /// The copy actions a clip's menus offer besides Copy, decided from what the clip is, as the Mac's context menu does:
 /// nothing for a secret or a covered, filtered or still-judged clip (ADR 0003), the Mac's text transforms for text,
 /// code and links, the color formats for a color, Copy Recognized Text and Save to Photos for a picture. A secret
-/// offers one thing: Decode JWT, on a token, after the same authentication as Show (ADR 0020).
+/// offers one thing: Decode JWT, on a token, after the same authentication as Show (ADR 0003).
 enum CardCopyActions {
     struct Facts: Equatable {
         let type: ClipboardType

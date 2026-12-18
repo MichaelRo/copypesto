@@ -9,7 +9,7 @@ import Foundation
 /// `HTMLMarkdown`, never by AppKit). Nil when the document held nothing to write as Markdown, and past a bound.
 @MainActor
 public enum RTFMarkdown {
-    /// AppKit reads RTF at about 0.6 ms per KB on the main actor, and the menu asks when it opens (measured, ADR 0033),
+    /// AppKit reads RTF at about 0.6 ms per KB on the main actor, and the menu asks when it opens (measured, ADR 0009),
     /// so this is much smaller than the HTML bound.
     public static let maxInputBytes = 32_000
     public static let maxOutputBytes = 5_000_000

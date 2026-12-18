@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// The Ask control that leads the search page's matches (ADR 0116, design A): the app's Ask chip moved to the
+/// The Ask control that leads the search page's matches (ADR 0022, design A): the app's Ask chip moved to the
 /// keyboard, sparkles and "Ask". It is a card where the matches are cards and a pill where they are pills, plain while
 /// the words read like a search, in the accent once they read like a question, and a spinner while it asks.
 struct KeyboardAskControl: View {

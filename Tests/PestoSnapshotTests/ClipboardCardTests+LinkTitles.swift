@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// ADR 0094: the person's title is a kicker above a link's page title; a secret keeps its title; the screen-share cover
+/// ADR 0015: the person's title is a kicker above a link's page title; a secret keeps its title; the screen-share cover
 /// shows none. Each case is drawn at the Large and the Small card, light and dark.
 @MainActor
 extension ClipboardCardTests {

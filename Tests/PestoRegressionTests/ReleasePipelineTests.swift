@@ -37,7 +37,7 @@ struct ReleasePipelineTests {
         #expect(!result.output.contains("TEAM_ID_PLACEHOLDER"), "a placeholder survived")
     }
 
-    @Test("the widget's profile signs the Controls extension, and only beside the sync profile (ADR 0059)")
+    @Test("the widget's profile signs the Controls extension, and only beside the sync profile (ADR 0023)")
     func widgetProfileSignsTheExtension() throws {
         let both = try renderExportOptions(team: "ABCDE12345", profiles: ["Pesto Sync", "Pesto Controls"])
         #expect(both.code == 0, "\(both.output)")

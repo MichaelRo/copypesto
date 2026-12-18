@@ -219,7 +219,7 @@ struct LibraryGrid: View {
         return id
     }
 
-    /// The collection on screen when it is locked on this device and not opened (ADR 0081).
+    /// The collection on screen when it is locked on this device and not opened (ADR 0003).
     private var lockedScope: UUID? {
         guard case let .collection(id) = library.filter.scope else { return nil }
         let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)

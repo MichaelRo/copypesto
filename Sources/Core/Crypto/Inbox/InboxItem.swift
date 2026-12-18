@@ -9,7 +9,7 @@ public struct InboxItem: Equatable, Sendable {
     public let sourceImageURL: URL?
     public let origin: Origin
 
-    /// Where an item came from: the share sheet, or a copy the keyboard saw (ADR 0104), which may have come from
+    /// Where an item came from: the share sheet, or a copy the keyboard saw (ADR 0022), which may have come from
     /// another device.
     public enum Origin: Equatable, Sendable {
         case share

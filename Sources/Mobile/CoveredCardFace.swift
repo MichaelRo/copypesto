@@ -7,7 +7,7 @@ import SwiftUI
 struct CoveredCardFace: View {
     let item: ClipboardItem
     let isSecret: Bool
-    /// The person's own title, the kicker above the lock, the mask or the eye: a name is not the secret (ADR 0094).
+    /// The person's own title, the kicker above the lock, the mask or the eye: a name is not the secret (ADR 0015).
     /// Nil under the screen-share cover and Hide Clip Contents, which set `hidesTitle` so the foot line names none.
     var title: String?
     var hidesTitle = false
@@ -44,7 +44,7 @@ struct CoveredCardFace: View {
     }
 
     /// A picture waiting only for its verdict is drawn as a picture that has not loaded yet, edge to edge with its
-    /// facts on pills, so it becomes the picture with no step between (ADR 0079). Nothing of the picture is drawn.
+    /// facts on pills, so it becomes the picture with no step between (ADR 0006). Nothing of the picture is drawn.
     private var waitsAsAPicture: Bool {
         !isSecret && item.type == .image && item.analysisPending && !item.isNSFW
             && !appState.secretReveal.isCoveredForPrivacy(item.id)

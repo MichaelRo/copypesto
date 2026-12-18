@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
 
-/// Where a picture shown whole sits on its card (ADR 0080). It is never shrunk to keep a fixed band free for the line
+/// Where a picture shown whole sits on its card (ADR 0015). It is never shrunk to keep a fixed band free for the line
 /// of facts: it fits the card less `minimumBand`, so a tall one keeps nearly the whole height and only its last few
 /// points pass under the pills (which carry their own ground, `PictureScrim`). Height left over goes below the
 /// picture first, up to `footerBand`, so a wide picture clears the facts; anything beyond that is shared top and

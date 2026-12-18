@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-/// ADR 0017's performance gate for noticing look-alike clips: what a signature costs at ingest, what the index holds,
+/// ADR 0016's performance gate for noticing look-alike clips: what a signature costs at ingest, what the index holds,
 /// what a lookup costs, and whether it finds the families it should. It measures on a developer Mac and only emits on
 /// CI (the `CI` variable). Run it optimized: `swift test -Xswiftc -O --filter SimilarityPerformance`.
 @Suite("Similarity performance")

@@ -20,7 +20,7 @@ public protocol PredicateEvaluatable {
     var detectedLanguage: String? { get }
     var sensitivityRaw: String? { get }
     var tags: [String] { get }
-    /// The clip's color mark (ADR 0089).
+    /// The clip's color mark (ADR 0015).
     var mark: ClipMark? { get }
     var timestamp: Date { get }
     var mimeType: String? { get }

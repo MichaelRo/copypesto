@@ -56,7 +56,7 @@ public struct SetupReview: Equatable, Sendable {
         .map(\.choice)
     }
 
-    /// The rows Mac setup's More options and the iOS welcome show, without notes (ADR 0057).
+    /// The rows Mac setup's More options and the iOS welcome show, without notes (ADR 0012).
     public static func setupChoices(for platform: SetupPlatform) -> [SetupChoice] {
         switch platform {
         case .mac: [.remoteCopies, .linkPreviews, .retention, .updateChecks]

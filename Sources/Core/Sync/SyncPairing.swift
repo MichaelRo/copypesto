@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// `devices/<id>/join.pestojoin`: a new Mac says it wants to join (interim mode, ADR 0018). It carries only public
+/// `devices/<id>/join.pestojoin`: a new Mac says it wants to join (interim mode, ADR 0017). It carries only public
 /// keys,
 /// signed by the new Mac, and it is readable by anyone with the folder; what protects the join is the words both
 /// Macs show (`SyncPairingCode`), which a provider that swapped a key could not make match.
@@ -15,7 +15,7 @@ public struct SyncJoinRequest: Codable, Equatable, Sendable {
     /// can allow it.
     public var approverKeyID: String
     public var createdAt: Date
-    /// Set only when the joiner scanned the approver's pairing code (ADR 0121); absent, the bytes are what they always
+    /// Set only when the joiner scanned the approver's pairing code (ADR 0017); absent, the bytes are what they always
     /// were.
     public var pairingTag: String?
     public var signature: String = ""
@@ -98,7 +98,7 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     public var approver: SyncDevicePublicKeys
     public var encapsulatedKey: Data
     public var sealedKey: Data
-    /// Set only when the approver scanned the joiner's pairing code (ADR 0121).
+    /// Set only when the approver scanned the joiner's pairing code (ADR 0017).
     public var pairingTag: String?
     public var signature: String = ""
     public var pqSignature: String?

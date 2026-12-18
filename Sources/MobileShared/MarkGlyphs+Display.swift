@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// A card's mark dot on iOS (ADR 0089), in the colors of the appearance it is drawn in, ringed in the ground under it.
+/// A card's mark dot on iOS (ADR 0015), in the colors of the appearance it is drawn in, ringed in the ground under it.
 struct CardMarkDot: View {
     @Environment(\.colorScheme) private var colorScheme
     let display: CardMarkDisplay

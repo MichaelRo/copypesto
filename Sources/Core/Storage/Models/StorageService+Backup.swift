@@ -267,7 +267,7 @@ extension StorageService {
     }
 
     /// A clip this restore brought back does not count as one already here: two clips in the backup can hold one
-    /// text (an edit made it so, ADR 0053), and both come back.
+    /// text (an edit made it so, ADR 0016), and both come back.
     private func restoreItem(
         _ record: BackupRecord, deleted: Set<UUID>, collectionIDs: Set<UUID>, restored: inout Set<UUID>,
         summary: inout BackupRestoreSummary
@@ -341,7 +341,7 @@ extension StorageService {
         item.expiresAt = meta.expiresAt
         item.pasteCount = meta.pasteCount
         if meta.isNSFW { item.isNSFW = true }
-        // Treat as Secret is the person's choice, not something the scan finds again (ADR 0090).
+        // Treat as Secret is the person's choice, not something the scan finds again (ADR 0003).
         if meta.sensitivityRaw == SensitivityCategory.markedSecret.rawValue, item.sensitivityRaw == nil {
             let mask = SensitiveContentDetector.markedSecret
             try applySensitivity(mask, preview: mask.maskedPreview, to: item)

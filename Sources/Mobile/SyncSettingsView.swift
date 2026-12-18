@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Sync on this iPhone or iPad: the real state, the folder, the key, and the devices this one verified (read-only,
-/// ADR 0122), and Reset Sync as the one repair.
+/// ADR 0017), and Reset Sync as the one repair.
 struct SyncSettingsView: View {
     @Environment(MobileAppState.self) private var appState
 

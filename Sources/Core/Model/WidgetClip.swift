@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// One clip as the widget draws it (ADR 0052): what a widget shows, and a short text's whole content so a tile can
+/// One clip as the widget draws it (ADR 0023): what a widget shows, and a short text's whole content so a tile can
 /// copy it in place.
 public struct WidgetClip: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
@@ -21,11 +21,11 @@ public struct WidgetClip: Codable, Equatable, Identifiable, Sendable {
     public let isPinned: Bool
     /// A JPEG at most `WidgetSnapshotPolicy.thumbnailMaxPixel` on its longer side, or a PNG for a transparent picture.
     public let thumbnail: Data?
-    /// The app it came from, a key of `WidgetSnapshot.appIcons` (ADR 0074).
+    /// The app it came from, a key of `WidgetSnapshot.appIcons` (ADR 0022).
     public let sourceBundleID: String?
-    /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0068).
+    /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0013).
     public let sourceColorHex: String?
-    /// A screen capture or a transparent picture is placed as on the Mac and in the library (ADR 0088).
+    /// A screen capture or a transparent picture is placed as on the Mac and in the library (ADR 0006).
     public let pictureSignals: PictureSignals?
 
     public init(

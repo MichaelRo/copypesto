@@ -1,53 +1,49 @@
-# 0014. Shelf suggestions offer shortcuts, free idle keys and suggest snippets without moving cards
+# 0014. Shelf suggestions offer shortcuts, free idle keys and suggest snippets on device without moving cards, and declined offers back off once
 
-Status: Accepted. The snippet moment (trigger, thresholds, what accepting does) is superseded by [0017](0017-smart-snippets.md), and the one-time deferral cadence by [0015](0015-a-declined-suggestion-comes-back-once.md).
+Status: Accepted
 
 ## Context
-People who use Pesto often paste the same clips repeatedly from the shelf without realizing they can pin them to a global
-shortcut (`⌃1` to `⌃9`) or turn repetitive text into expandable snippets. Furthermore, shortcuts that were assigned
-often become dormant when tasks finish, leaving the 9 slots occupied. Other clipboard tools interrupt the user with modal
-prompts, move existing cards, bind new keys without consent, or send clip data to remote services.
+People paste the same clips repeatedly without noticing global shortcut slots (`⌃1`–`⌃9`) or smart snippets, and old
+pinned shortcuts can go dormant. Suggestions must stay strictly on-device, never bind keys unasked, never move cards or
+steal keyboard focus, and back off cleanly when declined or ignored.
 
 ## Decision
-Pesto introduces shelf suggestions, governed strictly by on-device policy (`ShelfSuggestionPolicy`) and local paste
-counts kept on the Mac. UI text and code strictly use the term "suggestion" (never "magic", "smart slot", or similar terms).
+All shelf suggestions are governed locally by `ShelfSuggestionPolicy` (and `UsageSuggestionPolicy`, ADR 0012) using
+local paste counts. UI copy uses "suggestion" (never "magic" or "smart slot").
 
-1. **Four suggestion moments**:
-   - **Shortcut offer**: Offered when an unassigned clip has been pasted at least 6 times in the last 14 days, with at least
-     one paste from the shelf in the current run, and a shortcut slot (`⌃1`–`⌃9`) is free. Accepting pins the clip, assigns
-     the slot, and offers Undo.
-   - **Shortcut reminder**: Offered when a clip already assigned to `⌃1`–`⌃9` is pasted from the shelf at least 5 times in
-     the current run, while its global shortcut has not been used in at least 14 days. Carries a single "Got It" button.
-   - **Dormant shortcut release**: Offered when a pinned shortcut has not been used in at least 60 days (measured against
-     `shortcutLastUsedAt` or the suggestion feature arming date). Accepting frees the shortcut slot while keeping the clip
-     pinned in history.
-   - **Snippet suggestion**: Offered when an unpinned text clip has been pasted at least 8 times in the last 14 days and
-     meets template eligibility (`SnippetSuggester`). Accepting navigates to Settings → Snippets with the clip pre-filled.
-
-2. **Presentation and non-intrusiveness invariants**:
-   - Suggestions draw inside a bottom overlay (`BannerFill(tint: accent)`), sharing the bottom slot with the Undo bar.
-     They never move existing cards or the toolbar.
-   - Banners say "this clip", never quoting or naming clip contents.
-   - Suggestions never take keyboard focus and never bind global keyboard shortcuts.
-   - A target card is highlighted with a 2 pt accent ring and a dashed ghost keycap with `pestoPop` spring settle.
-   - Suggestions wait for a 1.5 s dwell time before appearing, and respect a 3-day quiet period after first onboarding
-     and a 24-hour minimum interval between presentations.
-
-3. **Ledger and suppression**:
-   - A 200-line capped ledger (`SuggestionLedger`) tracks shown suggestions, declines, and resolutions.
-   - Declining a clip requires doubling its paste count before it can ever be suggested again. Declining four suggestions
-     in a row turns the feature off with a temporary notice.
-   - **Wipe paths**: Clear History (`.all`), Clear Everything, and Backup Restore wipe the ledger, declines, and runtime tally.
-     Locking history or covering cards (e.g. screen sharing) suppresses active suggestion UI and cancels dwell timers without
-     clearing the ledger or user preferences.
+1. **Four clip suggestion moments:**
+   - **Shortcut offer:** unassigned clip pasted on ≥ 3 distinct days in the last 30 (`habitMinimumDays = 3`) with a free
+     `⌃1`–`⌃9` slot. Accepting pins, assigns the slot and offers Undo.
+   - **Shortcut reminder:** clip bound to `⌃1`–`⌃9` pasted from the shelf ≥ 5 times in the current run while its global
+     shortcut went unused for ≥ 14 days ("Got It" button only; not counted as a decline).
+   - **Dormant shortcut release:** pinned shortcut unused for ≥ 60 days (`shortcutLastUsedAt` or arming date). Accepting
+     frees the slot while keeping the clip pinned.
+   - **Snippet suggestion:** triggered by repeated look-alike clips (`TemplateInferrer`, ADR 0016) or eligible unpinned
+     repeated text; accepting opens the clip/snippet flow pre-filled with inferred placeholders.
+2. **Non-intrusive presentation:**
+   - Draws inside the bottom `ShelfBannerCapsule` slot (shared with Undo, ADR 0009), never moving cards or toolbar,
+     never stealing focus, and never quoting clip text ("this clip").
+   - Target card shows a 2 pt accent ring and dashed ghost keycap (`pestoPop`).
+   - Respects a 1.5 s dwell time (facts load when dwell finishes so the first open after launch sees fresh counts), a
+     3-day post-onboarding quiet window, and a 24-hour minimum interval between offers.
+   - Paste counting includes shelf Return, double-click, ⌘1–9, Paste As, ⇧Return and floating window; excludes `⌃1`–`9`
+     (tracked via `shortcutLastUsedAt`), Paste All, stacks, URL scheme, AppleScript and quick-paste-last.
+3. **Ledger, one-time backoff & wipe paths:**
+   - `SuggestionLedger` (capped at 200 entries; prunes deleted clips on load) tracks shows, declines and timestamps.
+   - **No Thanks backs off once:** the same kind may return for that clip only after both its paste count doubles from
+     the decline count and 30 days pass. A second No Thanks for that kind and clip is final.
+   - **Ignored = soft decline:** 3 unanswered shelf shows count as one decline for that kind only (leaving other kinds
+     open). Four consecutive declines turn suggestions off with a brief notice.
+   - **Wipe & suppression:** Clear History (`.all`), Clear Everything, backup restore and Reset Suggestions wipe the
+     ledger and runtime tally (alongside `UsageEvidence`, ADR 0012). History Lock and covered cards suppress active UI
+     and cancel dwell timers without clearing the ledger.
 
 ## Consequences
-- `ClipboardItem` adds a lightweight nullable column `shortcutLastUsedAt: Date?`, backed up in encrypted metadata.
-- Pesto discovers shortcuts and snippets naturally with zero network activity and strict local privacy.
+- `ClipboardItem.shortcutLastUsedAt: Date?` tracks shortcut activity (carried in encrypted backup metadata).
+- Declined offers neither disappear forever on one stray click nor nag continuously.
+- Tests: `ShelfSuggestionPolicyTests`, `SuggestionLedgerTests`, `ShelfSuggestionUITests`, `SnippetSuggestionsTests`,
+  `SnippetFamilySuggestionUITests`, `UsageSuggestionUITests`.
 
 ## Docs affected
-- `README.md`
-- `docs/guide/shortcuts.md`
-- `docs/guide/settings.md`
-- `docs/guide/using-pesto.md`
-- `docs/guide/privacy-and-security.md`
+`README.md`, `docs/guide/shortcuts.md`, `docs/guide/settings.md`, `docs/guide/using-pesto.md`,
+`docs/guide/privacy-and-security.md`.

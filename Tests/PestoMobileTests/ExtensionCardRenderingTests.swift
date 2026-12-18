@@ -6,7 +6,7 @@ import UIKit
 @testable import PestoCore
 @testable import PestoMobile
 
-/// The keyboard, AutoFill and the widgets draw Pesto's card (ADR 0074): the foot glows in the app's color, the size
+/// The keyboard, AutoFill and the widgets draw Pesto's card (ADR 0022): the foot glows in the app's color, the size
 /// preview shows as many rows as the keyboard will. Pictures go to `.build/extension-card-renders` for a person to see.
 @Suite("Extension cards are the app's cards")
 @MainActor

@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-@Suite("A person's own sensitivity rules: a mark covers in every mode, and an app can be covered (ADR 0093)")
+@Suite("A person's own sensitivity rules: a mark covers in every mode, and an app can be covered (ADR 0003)")
 @MainActor
 struct OwnSensitivityRulesTests {
     private func capture(_ text: String, app: String? = nil) -> PasteboardCapture {

@@ -526,10 +526,10 @@ final class AccessibilityAuditTests: PestoUITestCase {
     }
 }
 
-/// Review Your Setup and the usage suggestion capsule (ADR 0125).
+/// Review Your Setup and the usage suggestion capsule (ADR 0012).
 extension AccessibilityAuditTests {
     /// Three skipped copies from other devices on two days ending today, in `UsageEvidence`'s stored shape, so both
-    /// the review's Worth a look and the shelf's usage suggestion have something to show (ADR 0125).
+    /// the review's Worth a look and the shelf's usage suggestion have something to show (ADR 0012).
     private static var skippedCopiesEvidence: String {
         let calendar = Calendar.current
         let origin = calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: 0))

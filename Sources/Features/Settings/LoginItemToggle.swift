@@ -6,7 +6,7 @@ import SwiftUI
 
 struct LoginItemToggle: View {
     let title: String
-    /// Setup's last step passes true: the switch opens already on, once (`LoginItemSetupDefault`, ADR 0024).
+    /// Setup's last step passes true: the switch opens already on, once (`LoginItemSetupDefault`, ADR 0012).
     var appliesSetupDefault = false
     private let service: LoginItemService
     private let bundlePath: String

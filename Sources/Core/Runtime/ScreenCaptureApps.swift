@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
-/// The screenshot tools whose pictures are screen captures (ADR 0080): their words run to the edges, so they are
-/// cropped less. A capture pasted from elsewhere counts when its own file says it is a screenshot (ADR 0088).
+/// The screenshot tools whose pictures are screen captures (ADR 0015): their words run to the edges, so they are
+/// cropped less. A capture pasted from elsewhere counts when its own file says it is a screenshot (ADR 0006).
 public enum ScreenCaptureApps {
     public static let bundleIDs: Set<String> = [
         "com.apple.screencaptureui",

@@ -5,7 +5,7 @@ import Testing
 
 @Suite("A stack writes what a clip pastes, never what its panel shows")
 struct StackWriteTextTests {
-    @Test("writeStackItem never writes previewText, which is a secret's mask (ADR 0087)")
+    @Test("writeStackItem never writes previewText, which is a secret's mask (ADR 0009)")
     func writerUsesTheTextToWrite() throws {
         let source = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("App/AppState+Paste.swift"), encoding: .utf8

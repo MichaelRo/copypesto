@@ -74,7 +74,7 @@ struct LockScreenClipsProvider: AppIntentTimelineProvider {
     }
 }
 
-/// Lock Screen accessory widget (ADR 0084): circular, rectangular, and inline views respect iOS privacy redaction.
+/// Lock Screen accessory widget (ADR 0023): circular, rectangular, and inline views respect iOS privacy redaction.
 struct LockScreenClipsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(

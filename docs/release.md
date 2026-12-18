@@ -79,7 +79,7 @@ imply a 1.1.1 nobody got).
    website is deployed: it builds `/appcast.xml` from its release notes (`src/content/releases/`). Every shipped copy polls this URL forever, so it must be live and
    must not move after the first public release. If it ever has to, keep a redirect on the old host.
 5. **Without sync, no profile is needed**: `Pesto.entitlements` is empty. Backup is a file in a folder and needs nothing.
-   Multi-device sync is described in ADR 0018 and below.
+   Multi-device sync is described in ADR 0017 and below.
 
 ## The sync key in iCloud Keychain (optional; needs a provisioning profile)
 Sync works without this: a Mac that is not signed for it keeps the sync key as a this-device item and joins another Mac
@@ -107,7 +107,7 @@ makes macOS refuse to launch the app, which is why `PestoSync.entitlements` is u
 A development build signed "Pesto Development" can never use the iCloud key, so it always takes the this-device path.
 
 ## The Mac widget (optional; needs two provisioning profiles)
-The Recent Clips widget on the Mac (ADR 0059) exists only in a release signed with the sync profile above **and** a
+The Recent Clips widget on the Mac (ADR 0023) exists only in a release signed with the sync profile above **and** a
 profile for the Controls extension, which carries the widget. Without `WIDGET_PROFILE` nothing about the release
 changes and the widget is not in the gallery. On macOS an app group claim that no profile authorizes clears the app's
 "entitlements validated" flag, and the data protection keychain then refuses the sync key's iCloud item: never ship a

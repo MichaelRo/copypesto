@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Turns clips that differ in a few words into one snippet with a fill-in where they differ (ADR 0017). It works on
+/// Turns clips that differ in a few words into one snippet with a fill-in where they differ (ADR 0016). It works on
 /// text already in memory, keeps none of it, and proposes nothing it is not sure of: at most five fields and at least
 /// half of the words shared.
 public enum TemplateInferrer {

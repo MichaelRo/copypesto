@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// A compact Pesto clip card for the search page's `.strip` and `.inline` rows (ADR 0114): a continuous rounded card
+/// A compact Pesto clip card for the search page's `.strip` and `.inline` rows (ADR 0022): a continuous rounded card
 /// using Pesto's card surface fill, subtle hairline border, and kind cue (thumbnail, snippet, link, or color), while
 /// preserving the keyboard's exact configured height.
 struct KeyboardMatchPill: View {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// One letter on the search page (ADR 0066), drawn and pressed like iOS's: a callout over the key while it is held,
+/// One letter on the search page (ADR 0022), drawn and pressed like iOS's: a callout over the key while it is held,
 /// and after a moment the accents, chosen by sliding along them and typed on release. It types through `type`, which
 /// the letters view routes to Pesto's own query only.
 struct KeyboardLetterKey: View {

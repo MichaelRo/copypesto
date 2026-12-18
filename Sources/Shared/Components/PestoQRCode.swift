@@ -3,7 +3,7 @@ import CoreGraphics
 import Foundation
 
 /// A QR code in Pesto's colors, drawn with Core Graphics so the Mac and the iPhone share it: round basil dots and
-/// rounded position squares on a garlic-cream card, the Basil jar in the middle (ADR 0106, ADR 0121). The code is dark
+/// rounded position squares on a garlic-cream card, the Basil jar in the middle (ADR 0001, ADR 0017). The code is dark
 /// on light in both appearances, as cameras expect, at the highest error correction so the jar never stops it reading.
 /// In dark mode the card is dimmed a little, flat, with a hairline edge and no glows; the dots stay at least 7:1.
 enum PestoQRCode {

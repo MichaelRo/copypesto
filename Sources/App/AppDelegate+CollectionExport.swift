@@ -7,7 +7,7 @@ import SwiftData
 extension AppDelegate {
     /// The one way a collection is exported, from its menu on the shelf and from Settings. The shelf closes first: a
     /// save panel that took the keyboard would close it under the panel.
-    /// A locked collection is exported only after Touch ID or the password (ADR 0081).
+    /// A locked collection is exported only after Touch ID or the password (ADR 0003).
     func requestCollectionExportAfterAsking(id: UUID) {
         Task { @MainActor in
             guard await appState.confirmsLockedCollectionAction(

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("Mark style: tab, tint or both (ADR 0095)")
+@Suite("Mark style: tab, tint or both (ADR 0015)")
 struct MarkStyleTests {
     private func decide(
         _ choice: MarkStyleChoice, _ kind: MarkCardKind, selected: Bool = false, covered: Bool = false,

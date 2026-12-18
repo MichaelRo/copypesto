@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// The quick-insert file (ADR 0051): `PESTOQIS`, a version byte, then the set sealed under the shared quick-insert key
+/// The quick-insert file (ADR 0022): `PESTOQIS`, a version byte, then the set sealed under the shared quick-insert key
 /// (`SealedFileEnvelope` in the `.quickInsert` format).
 public enum QuickInsertEnvelope {
     public static func seal(_ set: QuickInsertSet, with key: SymmetricKey) throws -> Data {

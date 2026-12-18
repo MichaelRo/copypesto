@@ -78,7 +78,7 @@ struct ClipPropertyChips: Equatable {
         self.privacy = privacy
     }
 
-    /// The detail's card draws the clip's mark as its grid card does (ADR 0095): a picture or a color takes the tab
+    /// The detail's card draws the clip's mark as its grid card does (ADR 0015): a picture or a color takes the tab
     /// alone, and so does a covered card, which never takes the color's wash.
     static func cardMarkStyle(type: ClipboardType, isShown: Bool, accessibility: MarkStyle.Accessibility) -> MarkStyle {
         MarkStyle.decide(

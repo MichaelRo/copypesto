@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 import os
 
-/// Empties the shared inbox into the history (ADR 0047): each file is opened with the app's private key and ingested
+/// Empties the shared inbox into the history (ADR 0021): each file is opened with the app's private key and ingested
 /// through `StorageService.ingest`, so the size limit, the secret scan, masking, sealing and sync apply as for any
 /// copy. A file is removed once ingested, refused or found unreadable; only one the store failed to save is kept for
 /// the next activation, until `InboxPolicy.maxAge`. Running it twice ingests nothing twice: an ingested file is gone,

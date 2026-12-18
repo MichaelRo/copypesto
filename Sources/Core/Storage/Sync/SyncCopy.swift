@@ -83,7 +83,7 @@ public enum SyncCopy {
         "No other device has announced itself in this folder yet. Open Pesto on the other device first."
     }
 
-    // MARK: Pairing by code (ADR 0121)
+    // MARK: Pairing by code (ADR 0017)
 
     public static func pairingNeedsSyncOn(_ device: SyncDeviceKind = .mac) -> String {
         "Turn sync on for \(device.thisDevice) to show or scan a pairing code."

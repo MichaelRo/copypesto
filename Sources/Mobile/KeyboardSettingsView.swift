@@ -154,7 +154,7 @@ struct KeyboardSettingsView: View {
         )
     }
 
-    /// Copies made while the keyboard is open (ADR 0104): never a password or anything an app marks private.
+    /// Copies made while the keyboard is open (ADR 0022): never a password or anything an app marks private.
     private var captureSection: some View {
         Section {
             Toggle("Save automatically", isOn: savesAutomaticallyBinding)

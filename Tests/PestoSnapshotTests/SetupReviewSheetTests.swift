@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// Review Your Setup on the Mac (ADR 0125): with Worth a look, and all set. Baselines are OS-specific (see
+/// Review Your Setup on the Mac (ADR 0012): with Worth a look, and all set. Baselines are OS-specific (see
 /// `ClipboardCardTests`).
 @MainActor
 final class SetupReviewSheetTests: XCTestCase {

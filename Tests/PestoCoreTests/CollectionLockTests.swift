@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-@Suite("Locked collections (ADR 0081)")
+@Suite("Locked collections (ADR 0003)")
 struct CollectionLockTests {
     private let vault = UUID()
     private let open = UUID()

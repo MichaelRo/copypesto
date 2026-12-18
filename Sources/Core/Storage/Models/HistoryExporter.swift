@@ -247,7 +247,7 @@ public actor HistoryExporter {
 
     /// Adds a collection file's clips to the collection of the same name, or to a new one. Nothing from the file's ids
     /// is kept: clips and the collection get new ids, and a clip the history already holds (by content) is not added
-    /// twice. A clip with a payload goes through `StorageService.ingest` like a live copy (ADR 0045); one without (a
+    /// twice. A clip with a payload goes through `StorageService.ingest` like a live copy (ADR 0011); one without (a
     /// version 1 file) takes the text-only path. With an `undoHistory` the import is one action that Undo takes back.
     private func importCollection(
         _ payload: CollectionExportPayload, storage: StorageService, exclusionRules: ExclusionRules,
@@ -366,7 +366,7 @@ public actor HistoryExporter {
     }
 
     /// `atFirstCopy` is a collection file's clip: it enters the history now, and the file's date is only when it was
-    /// first copied (ADR 0021). Otherwise a date after now is brought back to now.
+    /// first copied (ADR 0007). Otherwise a date after now is brought back to now.
     private func makeItem(
         from record: HistoryRecord,
         id: UUID,

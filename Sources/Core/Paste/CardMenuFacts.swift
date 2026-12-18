@@ -11,7 +11,7 @@ public struct CardMenuFacts: Equatable, Sendable {
 
     public var platform: Platform
     public var type: ClipboardType
-    /// Covered for a screen share or by Hide Clip Contents: only paste, copy, Show and Delete remain (ADR 0028).
+    /// Covered for a screen share or by Hide Clip Contents: only paste, copy, Show and Delete remain (ADR 0003).
     public var isCovered = false
     /// A mask or a content-filter blur hides the clip (`CardConcealment.isConcealed`).
     public var isConcealed = false
@@ -27,7 +27,7 @@ public struct CardMenuFacts: Equatable, Sendable {
     public var hasPasteSplit = false
     public var canEditText = false
     public var secretChoice: SecretChoice?
-    /// The app a copy came from, when Always Cover Clips from that app is offered (ADR 0093): a known source app, no
+    /// The app a copy came from, when Always Cover Clips from that app is offered (ADR 0003): a known source app, no
     /// rule for it yet and "Learn from my choices" on. Nil offers nothing.
     public var coverAppName: String?
     public var unavailable: Set<CardMenuEntry> = []

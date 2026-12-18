@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("Devices in This Sync: only what this device verified (ADR 0122)", .serialized, .timeLimit(.minutes(1)))
+@Suite("Devices in This Sync: only what this device verified (ADR 0017)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 final class SyncDeviceListTests {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-devices-\(UUID().uuidString)")

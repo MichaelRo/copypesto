@@ -19,14 +19,14 @@ snippets exist (reorderable, deletable without re-spawning, and re-offered in Se
 - Placeholders (`TemplateExpander`): `{{date}}`, `{{date:dmy}}`, `{{date:mdy}}`, `{{time}}`, `{{datetime}}` in the person's locale, short style,
   `{{isodate}}`, `{{weekday}}`, `{{date+Nd}}`/`{{date-Nd}}`, `{{clipboard}}`, `{{selection}}`, `{{uuid}}`, `{{app}}` (the paste target's name)
   and `{{cursor}}`. Unknown tokens such as `{{name}}` are left as typed.
-- **Fill-ins** (ADR 0017, `FillInParser`, `SnippetField`): `{{input:Label}}` (attributes `default="…"` and `multiline`),
+- **Fill-ins** (ADR 0016, `FillInParser`, `SnippetField`): `{{input:Label}}` (attributes `default="…"` and `multiline`),
   `{{choice:Label options="a|b"}}` and `{{optional:Label}}…{{/optional}}` are asked in a small non-activating panel
   (`FillInPromptWindowController`) inside the paste task; a label used twice asks once; without answers (a path that cannot
   ask) the defaults are used. A value typed is inserted literally, never expanded again. The panel serves every paste path
   through `AppDelegate.expandedPayload` (shelf, `⌃N`, quick paste, AppleScript); a stack asks for all its snippets' fields
   when it starts (`AppState.expandedStackItems`). The last answers are kept as `ItemMetadata.fieldMemory` (sealed), unless a
   value looks like a secret or Settings → Snippets → Remember fill-in values is off.
-- **Look-alike suggestion** (ADR 0017): each ordinary text clip of 40 to 2,000 characters gets a `TextSignature` (64-position
+- **Look-alike suggestion** (ADR 0016): each ordinary text clip of 40 to 2,000 characters gets a `TextSignature` (64-position
   MinHash of its word shingles, digits read as one mark) after its card is shown, sealed in `ItemMetadata.signature`; a
   `SimilarityIndex` in memory (banded, ~2 MB at 5,000 clips) finds clips that are at least half alike. A family of three or more
   over two or more days, with one of them just pasted from the shelf, is offered as one snippet; `TemplateInferrer` aligns
@@ -42,7 +42,7 @@ snippets exist (reorderable, deletable without re-spawning, and re-offered in Se
 - Saving and editing a snippet go through `StorageService.ingest` (`addSnippet`, `updateSnippet`), so the text is
   sealed, masked if sensitive, searchable and in every backup (ADR 0002). Text the history already holds is pinned in
   place instead of becoming a second clip. The Add Snippet sheet (`SnippetDraft`) refuses text with no placeholder,
-  because it would be saved and never listed, and offers Add Question and Fill From Mac menus; questions are tinted in the text and listed in a When you paste panel (ADR 0017).
+  because it would be saved and never listed, and offers Add Question and Fill From Mac menus; questions are tinted in the text and listed in a When you paste panel (ADR 0016).
 - **Snippet suggestions** (`SnippetSuggester`): `SnippetStarters` (five templates, each with a placeholder and a one-line
   blurb in Pesto's voice) and text pasted from the shelf three or more times. Never offered: a secret, a picture, a
   pinned clip, text under 8 or over 2,000 characters. At most three; a dismissed id is remembered

@@ -6,10 +6,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Pesto's optional keyboard (ADRs 0061-0063). It types numbers and punctuation into the app, and with Full Access
+/// Pesto's optional keyboard (ADR 0022-0063). It types numbers and punctuation into the app, and with Full Access
 /// inserts the clips of the sealed quick-insert set that AutoFill reads too; its search page's letters type only into
 /// its own field. It never opens the store, the history key or the inbox's private key and makes no network request.
-/// Only `KeyboardClipboardCapture` reads the general pasteboard, and only what the person chose to save (ADR 0104).
+/// Only `KeyboardClipboardCapture` reads the general pasteboard, and only what the person chose to save (ADR 0022).
 final class KeyboardViewController: UIInputViewController {
     private nonisolated static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
 
@@ -18,7 +18,7 @@ final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     private let capture = KeyboardClipboardCapture()
     private var openedSet: QuickInsertSet?
-    /// What the keyboard saved that Pesto has not taken yet, and the set's key it is sealed under (ADR 0104).
+    /// What the keyboard saved that Pesto has not taken yet, and the set's key it is sealed under (ADR 0022).
     private var additions = KeyboardAdditions()
     /// The selection just saved, so its chip does not come back for the same text.
     private var savedSelection: String?
@@ -54,7 +54,7 @@ final class KeyboardViewController: UIInputViewController {
                     Self.logger.error("Saving keyboard size failed: \(error.localizedDescription, privacy: .public)")
                 }
             },
-            // Opening Pesto needs Full Access on iOS 26 (ADR 0072); without it the keyboard says where the settings
+            // Opening Pesto needs Full Access on iOS 26 (ADR 0022); without it the keyboard says where the settings
             // are.
             openURL: hasFullAccess ? { [weak self] url in
                 guard let self else { return }

@@ -21,11 +21,11 @@ struct CardAccessibility {
     let isSelected: Bool
     /// The name the person gave the clip, if any.
     var title: String?
-    /// A link's own page title, beside the person's (ADR 0094).
+    /// A link's own page title, beside the person's (ADR 0015).
     var pageTitle: String?
     /// Set for a clip masked as a secret: VoiceOver says what kind it is, and the mask without the dots.
     var secretCategory: SensitivityCategory?
-    /// "marked red", for a clip the person marked (ADR 0089).
+    /// "marked red", for a clip the person marked (ADR 0015).
     var mark: String?
 
     var label: String {

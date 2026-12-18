@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 /// One sealed file in the app group that the iOS app writes, whole and atomically, and an extension only reads (ADR
-/// 0051, ADR 0052). It never holds plaintext, and a read takes at most the format's bound.
+/// 0051, ADR 0023). It never holds plaintext, and a read takes at most the format's bound.
 public struct SealedGroupFile: Sendable {
     public let root: URL
     public let format: SealedFileFormat

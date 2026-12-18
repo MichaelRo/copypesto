@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What the chip row says for a moment after the keyboard tried to save a copy (ADR 0104).
+/// What the chip row says for a moment after the keyboard tried to save a copy (ADR 0022).
 enum KeyboardCaptureNotice: Equatable {
     case saved
     case needsPesto

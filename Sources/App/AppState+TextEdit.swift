@@ -3,12 +3,12 @@ import Foundation
 import os
 import PestoCore
 
-/// The one way the Mac saves a clip's new text (ADR 0048, ADR 0050): Core seals and judges it again and records one
+/// The one way the Mac saves a clip's new text (ADR 0016): Core seals and judges it again and records one
 /// Undo; this says what happened in words the Edit Text window shows, and offers Undo on the shelf.
 extension AppState {
     private static let textEditLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "TextEdit")
 
-    /// The Clip window's save (ADR 0118): written only over `revision` when one is given, and the clip's content hash
+    /// The Clip window's save (ADR 0016): written only over `revision` when one is given, and the clip's content hash
     /// after it comes back as the revision the next save starts from.
     func saveEditedText(id: UUID, text: String, revision: String?) async -> TextEditCommit {
         func refused(_ words: String) -> TextEditCommit {
@@ -41,7 +41,7 @@ extension AppState {
         return TextEditCommit(result: result, revision: next)
     }
 
-    /// Make Question on a clip that is not pinned (ADR 0120): the clip becomes a snippet in place over the revision the
+    /// Make Question on a clip that is not pinned (ADR 0016): the clip becomes a snippet in place over the revision the
     /// window showed, as one Undo that takes back the text, the title and the pin together.
     func makeClipASnippet(id: UUID, title: String, text: String, revision: String) async -> TextEditCommit {
         func refused(_ words: String) -> TextEditCommit {
@@ -71,7 +71,7 @@ extension AppState {
         return commit
     }
 
-    /// The on-device model's name for a question made from `selection` (ADR 0120), or nil when it is unavailable,
+    /// The on-device model's name for a question made from `selection` (ADR 0016), or nil when it is unavailable,
     /// fails or is slower than `QuestionNaming.limit`: Make Question then names it by its kind.
     nonisolated static func questionName(in text: String, selection: NSRange) async -> String? {
         await QuestionNaming.name(in: text, selection: selection, using: AIActionCoordinator.onDevice)

@@ -5,7 +5,7 @@ import Testing
 @testable import PestoCore
 
 extension HostedGlobals {
-    @Suite("Locked collections in the app (ADR 0081)", .serialized)
+    @Suite("Locked collections in the app (ADR 0003)", .serialized)
     @MainActor
     struct CollectionLockIntegrationTests {
         @Test("a clip in a locked collection is not put on the pasteboard until its collection is opened")

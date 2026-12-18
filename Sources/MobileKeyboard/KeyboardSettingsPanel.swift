@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Settings inside the keyboard (ADR 0066), opened from the gear chip at the end of the chip row: the card size,
+/// Settings inside the keyboard (ADR 0022), opened from the gear chip at the end of the chip row: the card size,
 /// chosen while seeing the person's own cards at that size and in as many rows as the keyboard will show (the keyboard
 /// resizes with it), and the way to the rest in Pesto.
 struct KeyboardSettingsPanel: View {

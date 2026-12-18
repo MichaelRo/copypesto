@@ -7,7 +7,7 @@ public enum ManualBackupError: Error, Equatable, Sendable {
     case storeNotOnDisk
 }
 
-/// Writes one backup file the person asked for (iPhone and iPad, ADR 0078). Unlike `AutoBackupService` it replaces
+/// Writes one backup file the person asked for (iPhone and iPad, ADR 0010). Unlike `AutoBackupService` it replaces
 /// nothing, so there is no guard against a shrinking history: the file is new and the person picks where it goes.
 /// It is streamed to `<url>.partial` and moved to `url` only once the manifest is written; a failure leaves neither.
 public struct ManualBackupWriter: Sendable {

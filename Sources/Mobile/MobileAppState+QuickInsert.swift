@@ -5,7 +5,7 @@ import os
 import PestoCore
 import SwiftData
 
-/// The set AutoFill inserts from (ADR 0051): written a moment after the history changes and when Pesto leaves the
+/// The set AutoFill inserts from (ADR 0022): written a moment after the history changes and when Pesto leaves the
 /// foreground, emptied by Clear History, and removed with its key when the setting is off or there is no history.
 extension MobileAppState {
     private nonisolated static let quickInsertLogger = Logger(
@@ -22,7 +22,7 @@ extension MobileAppState {
         Task { await writeQuickInsertAsync() }
     }
 
-    /// Medium was dropped (ADR 0115): Settings' picker shows only a stored value it has a row for.
+    /// Medium was dropped (ADR 0022): Settings' picker shows only a stored value it has a row for.
     static func migrateKeyboardSizeIfNeeded(defaults: UserDefaults = AppDefaults.store) {
         let stored = defaults.value(for: Setting.keyboardSize)
         if let size = KeyboardSize(rawValue: stored), size.rawValue != stored {
@@ -219,7 +219,7 @@ extension MobileAppState {
         let catalogColors: [String: String]
     }
 
-    /// A card's app and color outside Pesto, as the library's card draws them (ADR 0068): the clip's own sampled
+    /// A card's app and color outside Pesto, as the library's card draws them (ADR 0013): the clip's own sampled
     /// color, else the one a Mac's catalog gave its app.
     nonisolated static func sourceAppLook(of item: ClipboardItem, catalogColors: [String: String]) -> SourceAppLook {
         let own = item.sourceAppLook

@@ -2,7 +2,7 @@
 import UIKit
 import XCTest
 
-/// A text clip made a snippet under its card in the detail (ADR 0120), then filled in: Return in a one-line field
+/// A text clip made a snippet under its card in the detail (ADR 0016), then filled in: Return in a one-line field
 /// copies, as the Mac prompt and AutoFill do (`docs/design/search-and-return.md`).
 @MainActor
 final class SnippetFillUITests: MobileUITestCase {

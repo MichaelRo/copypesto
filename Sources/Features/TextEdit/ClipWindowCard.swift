@@ -2,9 +2,9 @@
 import PestoCore
 import SwiftUI
 
-/// The clip in the Clip window, drawn as its card on the shelf (ADR 0118): the card's fill, hairline and shadow, the
+/// The clip in the Clip window, drawn as its card on the shelf (ADR 0016): the card's fill, hairline and shadow, the
 /// color's tab and wash, an accent ring while the text has the keyboard, and the card's facts in its foot with Make
-/// Snippet… or a snippet's Insert at the end (ADR 0120).
+/// Snippet… or a snippet's Insert at the end (ADR 0016).
 struct ClipWindowCard<Content: View, Accessory: View>: View {
     let item: ClipboardItem?
     let isFocused: Bool

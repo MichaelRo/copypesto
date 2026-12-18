@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// The one-time tip after the first pin or snippet (ADR 0057): a card in the library, not a modal. Turn On switches
+/// The one-time tip after the first pin or snippet (ADR 0012): a card in the library, not a modal. Turn On switches
 /// Pesto's AutoFill setting on and opens iOS's AutoFill settings, while Set Up opens the guided checklist for both
 /// AutoFill and Pesto Keyboard.
 struct AutoFillTipBanner: View {

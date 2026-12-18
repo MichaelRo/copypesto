@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-@Suite("What the keyboard does with a copy made while it is open (ADR 0104)")
+@Suite("What the keyboard does with a copy made while it is open (ADR 0022)")
 struct KeyboardCaptureTests {
     private let text = ["public.utf8-plain-text", "public.html"]
     private let picture = ["com.apple.uikit.image", "public.heic", "public.png", "public.jpeg"]
@@ -30,7 +30,7 @@ struct KeyboardCaptureTests {
         }
     }
 
-    @Test("Automatically saves a new text, picture or link copy; there is no button mode to offer one (ADR 0119)")
+    @Test("Automatically saves a new text, picture or link copy; there is no button mode to offer one (ADR 0022)")
     func whenANewSupportedCopyArrives_thenOnlyAutomaticallySaves() {
         for types in [text, picture, link] {
             #expect(decide(.automatic, types: types) == .save, "\(types)")
@@ -82,7 +82,7 @@ struct KeyboardCaptureTests {
         #expect(!KeyboardCapture.isFromAnotherDevice(types: text))
     }
 
-    @Test("the setting defaults to off, reads the retired Save Button as off, and is backed up (ADR 0119)")
+    @Test("the setting defaults to off, reads the retired Save Button as off, and is backed up (ADR 0022)")
     func whenTheSettingIsRead_thenOnlyKnownModesCount() throws {
         #expect(Setting.keyboardCapture.defaultValue == KeyboardCaptureMode.off.rawValue)
         #expect(KeyboardCaptureMode(stored: "automatic") == .automatic)

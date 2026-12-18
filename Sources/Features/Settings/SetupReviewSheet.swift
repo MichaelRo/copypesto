@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Review Your Setup on the Mac (ADR 0125): what is worth a look first, then every choice setup made, each with its
+/// Review Your Setup on the Mac (ADR 0012): what is worth a look first, then every choice setup made, each with its
 /// real control. The rows are computed once when the sheet opens, so nothing moves while the person looks.
 struct SetupReviewSheet: View {
     let review: SetupReview

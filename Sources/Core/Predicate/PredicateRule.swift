@@ -35,7 +35,7 @@ public extension PredicateRule {
         /// Derived content shape: gif | image | link | code | json | curl | text | color | file.
         /// Computed at filter time — no new stored column.
         case contentShape
-        /// The clip's color mark by its stored name (ADR 0089).
+        /// The clip's color mark by its stored name (ADR 0015).
         case mark
         /// Whether the clip has any mark, one a later version added included.
         case isMarked

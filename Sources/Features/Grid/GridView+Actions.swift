@@ -45,7 +45,7 @@ extension GridView {
         }
     }
 
-    /// Show in History from a learned rule: focuses and scrolls to the clip once the shelf holds it (ADR 0093).
+    /// Show in History from a learned rule: focuses and scrolls to the clip once the shelf holds it (ADR 0003).
     func focusPendingClip() {
         guard !isPinnedHost, let id = appState.pendingFocusClipID,
               let index = cachedFilteredIDs.firstIndex(of: id) else { return }
@@ -142,7 +142,7 @@ extension GridView {
         }
     }
 
-    /// ⌘I: the Clip Inspector for the focused clip (ADR 0071); the shelf stays open behind it.
+    /// ⌘I: the Clip Inspector for the focused clip (ADR 0016); the shelf stays open behind it.
     func showFocusedDetails() {
         guard displayedItems.indices.contains(focusedIndex) else { return }
         showDetails(of: displayedItems[focusedIndex])
@@ -245,7 +245,7 @@ extension GridView {
         }
     }
 
-    /// No results offers Ask Pesto as the iPhone does (ADR 0070).
+    /// No results offers Ask Pesto as the iPhone does (ADR 0009).
     var offersAskOnNoResults: Bool {
         emptyState == .noResults && !copyOnly && appState.offersAsk
     }
@@ -533,7 +533,7 @@ extension GridView {
         }
     }
 
-    /// Copy Recognized Text (ADR 0037): the text becomes a clip of its own and the picture stays where it is.
+    /// Copy Recognized Text (ADR 0009): the text becomes a clip of its own and the picture stays where it is.
     @discardableResult
     func copyRecognizedText(_ item: ClipboardItem) -> Bool {
         guard appState.copyRecognizedText(of: item) else { return false }

@@ -113,7 +113,7 @@ struct RecognizedTextIngestTests {
         #expect(!RecognizedText.isOffered(for: item, store: store))
     }
 
-    @Test("a card whose groups sit on separate lines masks the picture and keeps no file (ADR 0091)")
+    @Test("a card whose groups sit on separate lines masks the picture and keeps no file (ADR 0003)")
     func whenPictureTextHoldsSplitCard_thenClipIsCreditCardAndKeepsNoRecognizedTextFile() async throws {
         let (_, item) = try await read(words(300) + "\nVISA\n4242\n4242\n4242\n4242\nJ SMITH\n" + words(50))
 

@@ -22,20 +22,20 @@ struct CardActions: Equatable {
     var aiAction: (@MainActor (ClipboardItem, AIAction) -> Void)?
     /// Marks a clip sensitive or not.
     var toggleSensitive: (@MainActor (ClipboardItem) -> Void)?
-    /// Always Cover Clips from the app this clip came from (ADR 0093).
+    /// Always Cover Clips from the app this clip came from (ADR 0003).
     var alwaysCoverApp: (@MainActor (ClipboardItem) -> Void)?
     /// What that command names, asked when the menu opens; nil offers nothing.
     var coverAppOffer: (@MainActor (ClipboardItem) -> String?)?
-    /// Treat as Secret: hides a text clip with its whole preview masked, and learns its exact text (ADR 0090).
+    /// Treat as Secret: hides a text clip with its whole preview masked, and learns its exact text (ADR 0003).
     var treatAsSecret: (@MainActor (ClipboardItem) -> Void)?
-    /// Not a Secret: shows a text the scan's heuristics hid, after Touch ID or the password (ADR 0090).
+    /// Not a Secret: shows a text the scan's heuristics hid, after Touch ID or the password (ADR 0003).
     var notASecret: (@MainActor (ClipboardItem) -> Void)?
     /// Sets or clears a clip's expiry; `nil` removes it.
     var setExpiry: (@MainActor (ClipboardItem, Date?) -> Void)?
     var quickLook: (@MainActor (ClipboardItem) -> Void)?
     /// Asks the person to authenticate inside the shelf; nil falls back to the system dialog.
     var authenticate: (@MainActor (String) async -> Bool)?
-    /// Decode JWT on a hidden token: authenticates like Show, then reads the header and payload (ADR 0020). Nil when
+    /// Decode JWT on a hidden token: authenticates like Show, then reads the header and payload (ADR 0003). Nil when
     /// the person did not authenticate.
     var decodeJWT: (@MainActor (ClipboardItem) async -> JWTDecodeResult?)?
     /// Copy Payload: puts text read from a hidden clip on the pasteboard, concealed.
@@ -43,7 +43,7 @@ struct CardActions: Equatable {
     var decodePopoverKeys: (@MainActor (DecodePopoverKeys?) -> Void)?
     var copyProtectedText: (@MainActor (String) -> Void)?
     var pasteAs: (@MainActor (ClipboardItem, TextTransform) -> Void)?
-    /// Pastes the parts of a text clip one by one, as a stack (ADR 0087).
+    /// Pastes the parts of a text clip one by one, as a stack (ADR 0009).
     var pasteSplit: (@MainActor (ClipboardItem, StackSplit) -> Void)?
     /// Writes the transformed text to the pasteboard without closing the shelf or pasting.
     var copyTransformed: (@MainActor (ClipboardItem, TextTransform) -> Void)?
@@ -51,7 +51,7 @@ struct CardActions: Equatable {
     var copyAsFile: (@MainActor (ClipboardItem) -> Void)?
     /// Writes the clip to a temporary file and pastes it into the app behind the shelf.
     var pasteAsFile: (@MainActor (ClipboardItem) -> Void)?
-    /// The JSON and Markdown entries this clip qualifies for (ADR 0033). Asked when the menu opens, never while the
+    /// The JSON and Markdown entries this clip qualifies for (ADR 0009). Asked when the menu opens, never while the
     /// card draws; empty while the history is locked.
     var structuredTransforms: (@MainActor (ClipboardItem) -> [TextTransform])?
     /// An entity quick action (Call, Compose Email, Open in Maps).
@@ -61,13 +61,13 @@ struct CardActions: Equatable {
     /// Picks a pinned hotkey slot (1 to 9), or `nil` to clear it.
     var assignHotkey: (@MainActor (ClipboardItem, Int?) -> Void)?
     var togglePin: (@MainActor (ClipboardItem) -> Void)?
-    /// Opens the Clip window with its text ready to edit (ADRs 0050, 0071); the shelf stays open behind it.
+    /// Opens the Clip window with its text ready to edit (ADR 0016); the shelf stays open behind it.
     var editText: (@MainActor (ClipboardItem) -> Void)?
-    /// Opens the Clip window on any clip (⌘I): its details, and its text when Edit Text is offered (ADR 0071).
+    /// Opens the Clip window on any clip (⌘I): its details, and its text when Edit Text is offered (ADR 0016).
     var showDetails: (@MainActor (ClipboardItem) -> Void)?
     /// Writes the clip to the pasteboard without pasting or closing the shelf.
     var copy: (@MainActor (ClipboardItem) -> Void)?
-    /// Whether a picture offers Copy Recognized Text (ADR 0034): asked when the menu opens or the hover card is about
+    /// Whether a picture offers Copy Recognized Text (ADR 0009): asked when the menu opens or the hover card is about
     /// to
     /// show, never while a card draws. False while the history is locked.
     var recognizedTextOffered: (@MainActor (ClipboardItem) -> Bool)?
@@ -98,7 +98,7 @@ struct CardActions: Equatable {
     var willPin: (@MainActor (ClipboardItem) -> Bool)?
     /// What Mark as Sensitive does for this card and the selection it is part of.
     var sensitivityPlan: (@MainActor (ClipboardItem) -> ShelfBulk.SensitivityPlan)?
-    /// Marks a clip, or the selection it is part of, with a color; `nil` removes the mark (ADR 0089).
+    /// Marks a clip, or the selection it is part of, with a color; `nil` removes the mark (ADR 0015).
     var setMark: (@MainActor (ClipboardItem, ClipMark?) -> Void)?
     /// Asks to delete. The shelf shows the confirmation, so every path to a delete shares one alert.
     var delete: (@MainActor (ClipboardItem) -> Void)?

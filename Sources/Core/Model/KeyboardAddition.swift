@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// A copy the keyboard saved into the inbox, shown as a card until Pesto has made it a clip (ADR 0104). It names the
+/// A copy the keyboard saved into the inbox, shown as a card until Pesto has made it a clip (ADR 0022). It names the
 /// inbox file it was sealed into, so the keyboard can tell when the app has taken it.
 public struct KeyboardAddition: Codable, Equatable, Sendable {
     public let entry: QuickInsertEntry

@@ -6,7 +6,7 @@ import SQLite3
 /// A read-only copy of a Paste library that is read in pieces: first only each clip's size and date, to plan the
 /// import (`plan`), then the clips themselves a few at a time (`records`). Nothing of the library is held in memory
 /// between calls, so a library of any size costs one batch. The copy sits in a temporary folder until `discard()` or
-/// the end of the snapshot, and the original is never opened for writing (ADR 0011, ADR 0032).
+/// the end of the snapshot, and the original is never opened for writing (ADR 0011).
 public actor PasteLibrarySnapshot {
     public struct Batch: Sendable {
         public let records: [PasteImportRecord]

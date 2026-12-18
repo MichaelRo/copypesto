@@ -15,7 +15,7 @@ struct MobileBackupFile: Identifiable, Equatable {
     let summary: BackupExportSummary
 }
 
-/// The backup the person asks for by hand on iPhone and iPad (ADR 0078): written with the format and key store the
+/// The backup the person asks for by hand on iPhone and iPad (ADR 0010): written with the format and key store the
 /// Mac uses (ADR 0010), handed to Files, and restored from any `.pestobackup`, a Mac's included.
 extension MobileAppState {
     static func makeBackupKeyStore(mode: LaunchMode = .current) -> BackupKeyStore {

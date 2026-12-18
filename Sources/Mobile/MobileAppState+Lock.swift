@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// What the History Lock does to the app (ADR 0054), as the Mac's `AppState.lockHistory` does: nothing decrypted
+/// What the History Lock does to the app (ADR 0020), as the Mac's `AppState.lockHistory` does: nothing decrypted
 /// stays in memory, Undo forgets, Shortcuts find nothing, sync pauses, and what was shared or tapped on a widget
 /// waits for the unlock. With the lock on and `showsClipsOutsideWhileLocked` off, outside surfaces lock with the
 /// app and expire after the grace window.

@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import PestoCore
 
-@Suite("Show on a learned text rule asks first, reads the live history, and never stores the text (ADR 0093)")
+@Suite("Show on a learned text rule asks first, reads the live history, and never stores the text (ADR 0003)")
 @MainActor
 struct LearnedRulePeekTests {
     private func capture(_ text: String) -> PasteboardCapture {

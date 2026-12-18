@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What Show has put on the learned-rules list (ADR 0093), per rule. The History Lock empties it, and an answer that
+/// What Show has put on the learned-rules list (ADR 0003), per rule. The History Lock empties it, and an answer that
 /// arrives once the history is locked (the lock came while Face ID or Touch ID was asking) is dropped.
 public struct LearnedRulePeeks: Equatable, Sendable {
     public enum Peeked: Equatable, Sendable {

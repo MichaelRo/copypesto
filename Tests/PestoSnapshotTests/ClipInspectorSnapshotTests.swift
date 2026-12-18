@@ -7,8 +7,8 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The Clip window (ADR 0071): a text clip with a title, note and tags, editable; a snippet edited in the same card
-/// with its questions under it (ADR 0120); and a hidden secret, details only.
+/// The Clip window (ADR 0016): a text clip with a title, note and tags, editable; a snippet edited in the same card
+/// with its questions under it (ADR 0016); and a hidden secret, details only.
 @MainActor
 final class ClipInspectorSnapshotTests: XCTestCase {
     private func snapshot(

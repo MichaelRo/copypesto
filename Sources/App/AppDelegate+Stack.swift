@@ -51,7 +51,7 @@ extension AppDelegate {
         stackHUDController.update(stack: stack)
     }
 
-    /// Tab or Return in the target app after a clip, so the next ⌘V lands in the next field (ADR 0087). Called only
+    /// Tab or Return in the target app after a clip, so the next ⌘V lands in the next field (ADR 0009). Called only
     /// while clips are left; the key goes before the next clip is written, and the app reads the keys in order.
     private func pressAdvanceKey(after stack: PasteStack) {
         let stored = AppDefaults.store.value(for: Setting.stackAdvanceKey)

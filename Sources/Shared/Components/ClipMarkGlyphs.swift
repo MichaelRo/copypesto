@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// A mark's dot in a card's line of facts (ADR 0089), or its shape under Differentiate Without Color, ringed in the
+/// A mark's dot in a card's line of facts (ADR 0015), or its shape under Differentiate Without Color, ringed in the
 /// ground it sits on. Plain values in, so the Mac and iOS cards draw it alike; Core decides them (`CardMarkDisplay`,
 /// `ClipMarkStyle`).
 struct MarkGlyph: View {
@@ -56,7 +56,7 @@ struct MarkTab: View {
     }
 }
 
-/// The ten figures a mark takes under Differentiate Without Color, each filling a square (ADR 0095).
+/// The ten figures a mark takes under Differentiate Without Color, each filling a square (ADR 0015).
 struct MarkFigure: Shape {
     enum Kind: String {
         case circle, triangle, square, diamond, hexagon, star, heart, drop, cross, crescent

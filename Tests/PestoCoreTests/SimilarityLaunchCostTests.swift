@@ -5,7 +5,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-/// What noticing look-alike clips costs outside the ingest path (ADR 0017): opening every stored signature at launch,
+/// What noticing look-alike clips costs outside the ingest path (ADR 0016): opening every stored signature at launch,
 /// and
 /// the suggestion facts the shelf asks for when it opens. It measures and emits; the budgets are generous because the
 /// test store is in memory and runs unoptimized. Run optimized for real numbers: `swift test -Xswiftc -O --filter

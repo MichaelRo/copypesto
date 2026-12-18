@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The iPhone app's announcement on the shelf and the QR popover its Get Pesto for iPhone opens (ADR 0106), drawn one
+/// The iPhone app's announcement on the shelf and the QR popover its Get Pesto for iPhone opens (ADR 0001), drawn one
 /// above the other as the popover sits under the banner. Baselines are OS-specific (see `ClipboardCardTests`).
 @MainActor
 final class AnnouncementSnapshotTests: XCTestCase {

@@ -51,7 +51,7 @@ struct LibraryCardRenderingTests {
         )
         item.customTitle = title
         item.sourceAppName = "Notes"
-        // Mail's sampled color, so every text card renders with the foot glow (ADR 0068).
+        // Mail's sampled color, so every text card renders with the foot glow (ADR 0013).
         item.sourceDominantColorHex = "#0B8BFD"
         context.insert(item)
         return item
@@ -163,7 +163,7 @@ struct LibraryCardRenderingTests {
         ]
     }
 
-    /// ADR 0080: a phone screenshot shown whole from the top, a receipt filled from its top.
+    /// ADR 0015: a phone screenshot shown whole from the top, a receipt filled from its top.
     private func fittedPictureCases(in context: ModelContext) -> [RenderCase] {
         [
             RenderCase(

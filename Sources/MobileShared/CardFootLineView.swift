@@ -15,9 +15,9 @@ struct CardFootLineView: View {
     var trailingMark: String?
     var trailingSymbol: String?
     var onTrailingSymbolTap: (() -> Void)?
-    /// The source app's icon, when this device knows it (ADR 0068); it takes the place of the line's symbol.
+    /// The source app's icon, when this device knows it (ADR 0013); it takes the place of the line's symbol.
     var appIcon: UIImage?
-    /// The person's mark (ADR 0089), drawn before the pin.
+    /// The person's mark (ADR 0015), drawn before the pin.
     var mark: CardMarkDisplay?
     @Environment(\.pestoSurface) private var surface
 

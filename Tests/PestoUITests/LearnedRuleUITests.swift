@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// Settings → Privacy → Learned from your choices (ADR 0093): Show on a text rule after Touch ID, a rule added by hand.
+/// Settings → Privacy → Learned from your choices (ADR 0003): Show on a text rule after Touch ID, a rule added by hand.
 /// The authentication stub (`uitestAuthenticationGranted`) answers for Touch ID in UI-test mode.
 final class LearnedRuleUITests: PestoUITestCase {
     private let clipText = "Remember to renew the domain"

@@ -407,7 +407,7 @@ struct ClipTextEditTests {
         #expect(try clip(id).blob?.decryptedText() == "small")
     }
 
-    @Test("a snippet's text is edited as any text is, and stays a pinned snippet (ADR 0120)")
+    @Test("a snippet's text is edited as any text is, and stays a pinned snippet (ADR 0016)")
     func whenSnippetEdited_thenItIsATextEditAndStaysASnippet() async throws {
         let id = try #require(try await service.addSnippet("Dear {{name}}", title: "Greeting"))
         #expect(try await service.updateText(id: id, text: "Hello {{name}}") == .saved)

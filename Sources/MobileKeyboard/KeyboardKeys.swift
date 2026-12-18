@@ -14,7 +14,7 @@ struct KeyboardKeys {
     var setKeyboardSize: ((KeyboardSize) -> Void)?
     /// Opens a `pesto://` link in the host app (only works when Full Access is granted).
     var openURL: ((URL) -> Void)?
-    /// Saves the text the person selected in the app as a clip (ADR 0105).
+    /// Saves the text the person selected in the app as a clip (ADR 0022).
     var saveSelection: ((String) -> Void)?
     var adjustCaret: ((Int) -> Void)?
     var documentID: (() -> UUID)?

@@ -11,7 +11,7 @@ enum SnippetNote: Equatable {
 /// starts from; nil when unknown).
 typealias TextEditCommit = TextEditPolicy.Commit
 
-/// What the Clip window (ADRs 0071, 0118) holds for one clip: the text as last saved, the revision it was read at, the
+/// What the Clip window (ADR 0016) holds for one clip: the text as last saved, the revision it was read at, the
 /// draft and the last refusal. There is no Save: leaving the text, ⌘S and closing the window save a real change, and a
 /// draft is written only over the revision it started from. `isEditable` is false for a clip whose content is not text
 /// the person may edit (a picture, a file, a hidden secret); the window then shows the content and edits the details.
@@ -23,7 +23,7 @@ final class TextEditModel {
     private(set) var revision: String
     private(set) var isMonospaced: Bool
     private(set) var isEditable: Bool
-    /// Edit Text asks for the text's focus; Show Details (⌘I) opens with nothing focused (ADR 0118).
+    /// Edit Text asks for the text's focus; Show Details (⌘I) opens with nothing focused (ADR 0016).
     private(set) var focusesText: Bool
     var draft: String {
         didSet { if draft != oldValue { snippetNote = nil } }
@@ -32,20 +32,20 @@ final class TextEditModel {
     private(set) var message: String?
     /// A pinned clip is a snippet while its text holds a placeholder; its `{name}` becomes a question on save.
     private(set) var isPinned: Bool
-    /// Said quietly after a save that took a snippet's last placeholder away (ADR 0120); the next edit clears it.
+    /// Said quietly after a save that took a snippet's last placeholder away (ADR 0016); the next edit clears it.
     private(set) var snippetNote: SnippetNote?
     /// Make Question is waiting for the on-device model's name.
     private(set) var isNamingQuestion = false
     private(set) var isSaving = false
     @ObservationIgnored private let save: (UUID, String, String) async -> TextEditCommit
-    /// Make Question on a clip that is not pinned: clip, title, text, revision (ADR 0120).
+    /// Make Question on a clip that is not pinned: clip, title, text, revision (ADR 0016).
     @ObservationIgnored private let makeSnippet: (UUID, String, String, String) async -> TextEditCommit
     /// The on-device model's name for a question made from a selection, nil when it is unavailable or slow.
     @ObservationIgnored private let nameQuestion: (String, NSRange) async -> String?
     @ObservationIgnored private var textHasFocus = false
     @ObservationIgnored private var questionsHaveFocus = false
     @ObservationIgnored var onClose: (() -> Void)?
-    /// True when a save would raise Touch ID first; a save the person did not ask for then waits (ADR 0118).
+    /// True when a save would raise Touch ID first; a save the person did not ask for then waits (ADR 0016).
     @ObservationIgnored var asksToUnlock: () -> Bool = { false }
     @ObservationIgnored private var pendingSave: Task<Bool, Never>?
     /// The save the close button started, which closes the window when it succeeds.
@@ -152,7 +152,7 @@ final class TextEditModel {
 
     static let focusSettling = Duration.milliseconds(150)
 
-    /// The text view and the questions section report focus here. They count as one place (ADR 0120): moving between
+    /// The text view and the questions section report focus here. They count as one place (ADR 0016): moving between
     /// them saves nothing, and leaving both saves quietly once focus has settled.
     @discardableResult
     func focusMoved(text: Bool? = nil, questions: Bool? = nil) -> Task<Void, Never>? {
@@ -167,7 +167,7 @@ final class TextEditModel {
         }
     }
 
-    /// Make Question (ADR 0120): the selection, or a question at the caret, becomes `{{input:…}}`. In a pinned clip it
+    /// Make Question (ADR 0016): the selection, or a question at the caret, becomes `{{input:…}}`. In a pinned clip it
     /// is an edit like any other; a clip that is not pinned becomes a snippet in one write that also carries what was
     /// typed before, so one Undo takes it all back. Returns where the question's name now is, to select it.
     func makeQuestion(selection: NSRange, title: String, fallbackName: String) async -> NSRange? {

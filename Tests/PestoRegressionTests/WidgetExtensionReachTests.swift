@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// PestoCore is linked into the Mac's Controls extension in every build (ADR 0059), and the iOS widget links it too.
+/// PestoCore is linked into the Mac's Controls extension in every build (ADR 0023), and the iOS widget links it too.
 /// The
 /// widget opens only its sealed snapshot with its own key: no code in the extensions may reach the history key, the
 /// store, or the network.

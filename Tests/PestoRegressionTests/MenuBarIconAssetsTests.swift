@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import Testing
 
-/// ADR 0101: the menu bar's jar is drawn by `design/source/menubar-icon.swift` and `menubar-glyphs.swift` for 18 pt (18
+/// ADR 0013: the menu bar's jar is drawn by `design/source/menubar-icon.swift` and `menubar-glyphs.swift` for 18 pt (18
 /// px
 /// at 1x, 36 px at 2x), black and alpha only, so the system tints it. A hand-edited or re-exported PNG fails here.
 @Suite("The menu bar icon assets")

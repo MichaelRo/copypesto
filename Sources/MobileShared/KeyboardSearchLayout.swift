@@ -2,7 +2,7 @@
 import CoreGraphics
 import PestoCore
 
-/// How the search page fills the keyboard's own height (ADR 0114): the field, the matches, three letter rows and the
+/// How the search page fills the keyboard's own height (ADR 0022): the field, the matches, three letter rows and the
 /// bottom row. The keys take what the field and the matches leave, up to the system keyboard's key height; the matches
 /// are Pesto cards where they fit beside keys that size, a strip of pills where a strip does, and otherwise share the
 /// field's row, as the system's suggestions share the predictive bar.

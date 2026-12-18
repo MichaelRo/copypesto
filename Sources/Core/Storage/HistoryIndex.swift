@@ -19,7 +19,7 @@ public struct HistoryCriteria: Sendable {
     public var pinnedOnly: Bool
     public var query: String
     public var now: Date?
-    /// Locked collections (ADR 0081): their clips only on their own opened chip.
+    /// Locked collections (ADR 0003): their clips only on their own opened chip.
     public var collectionLock: CollectionLock
 
     public init(

@@ -2,7 +2,7 @@
 import UIKit
 import XCTest
 
-/// The iPhone and iPad pass for the History Lock and the content cover (ADR 0054): the lock screen draws no card,
+/// The iPhone and iPad pass for the History Lock and the content cover (ADR 0020): the lock screen draws no card,
 /// and Hide Clip Contents covers every card until one is shown.
 @MainActor
 final class PrivacyUITests: MobileUITestCase {

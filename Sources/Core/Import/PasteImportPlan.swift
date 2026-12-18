@@ -19,7 +19,7 @@ public struct ImportCap: Sendable, Equatable {
 }
 
 /// Which clips of a Paste library an import takes, decided from each clip's size and date alone, so the library is
-/// never held in memory (ADR 0032). Pinboards come first, in Paste's order; then history, newest first. The first clip
+/// never held in memory (ADR 0011). Pinboards come first, in Paste's order; then history, newest first. The first clip
 /// that does not fit ends the list, so "the newest N" is exactly that. What Pesto's own retention setting would remove
 /// again at the next cleanup is not imported either.
 public struct PasteImportPlan: Sendable, Equatable {

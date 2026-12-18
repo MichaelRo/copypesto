@@ -114,7 +114,7 @@ struct ThemeShelfMiniature: View {
                         .overlay {
                             let focused = index == 1
                             cardShape.strokeBorder(
-                                focused ? accent : Color.primary.opacity(0.14),
+                                focused ? accent : (dark ? Color.white : Color.black).opacity(0.14),
                                 lineWidth: focused ? metrics.focusLineWidth : 0.5
                             )
                         }

@@ -34,6 +34,7 @@ extension AppState {
     func shelfDidOpen() {
         shelfSuggestionDwellTask?.cancel()
         shelfSuggestionDwellTask = nil
+        isShelfOpenDwellPending = false
 
         checkAndApplyBiometricLock()
         if isHistoryLocked ||
@@ -44,11 +45,13 @@ extension AppState {
             return
         }
 
+        isShelfOpenDwellPending = true
         shelfSuggestionDwellTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(1500))
             guard !Task.isCancelled, let self else { return }
             await self.refreshShelfSuggestionFacts()
             guard !Task.isCancelled else { return }
+            self.isShelfOpenDwellPending = false
             self.shelfSuggestionDwellTask = nil
             self.evaluateShelfSuggestion()
         }
@@ -58,6 +61,7 @@ extension AppState {
         hideClickHint()
         shelfSuggestionDwellTask?.cancel()
         shelfSuggestionDwellTask = nil
+        isShelfOpenDwellPending = false
 
         if let suggestion = shelfSuggestion?.suggestion {
             var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
@@ -141,6 +145,7 @@ extension AppState {
 
     func focusedClipChanged(_ id: UUID?) {
         focusedClipID = id
+        guard !isShelfOpenDwellPending else { return }
         shelfSuggestionDwellTask?.cancel()
         shelfSuggestionDwellTask = nil
         guard id != nil,
@@ -385,5 +390,6 @@ extension AppState {
         shelfSuggestion = nil
         shelfSuggestionDwellTask?.cancel()
         shelfSuggestionDwellTask = nil
+        isShelfOpenDwellPending = false
     }
 }

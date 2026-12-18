@@ -25,6 +25,17 @@ extension SyncFolderService {
     }
 
     @concurrent
+    static func readLeftMarkersOffMain(layout: SyncFolderLayout, deviceIDs: Set<String>) async -> [String: Data] {
+        var markers: [String: Data] = [:]
+        for id in deviceIDs {
+            if let data = SyncSmallFile.read(layout.leftMarker(id)) {
+                markers[id] = data
+            }
+        }
+        return markers
+    }
+
+    @concurrent
     static func recoverOwnLogOffMain(
         layout: SyncFolderLayout,
         deviceID: String,

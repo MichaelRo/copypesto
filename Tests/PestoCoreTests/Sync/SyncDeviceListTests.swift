@@ -343,6 +343,117 @@ final class SyncDeviceListTests {
         water.adoptMark(of: "mac-c", from: readAhead)
         #expect(water.admitted?.map(\.deviceID) == ["mac-b"])
     }
+
+    @Test("a planted unsigned left marker never forgets a device's high-water mark or enables rollback")
+    func whenAnUnsignedLeftMarkerIsPlanted_thenHighWaterMarkStaysProtected() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        try await b.site.copy("from b")
+        await settle(a, b)
+        let savedMark = try #require(a.highWater.mark(for: "mac-b"))
+
+        b.controller.suspend()
+        try FileManager.default.removeItem(at: layout.device("mac-b"))
+        try FileManager.default.createDirectory(
+            at: layout.leftMarker("mac-b").deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try Data().write(to: layout.leftMarker("mac-b"))
+        await settle(a)
+        #expect(a.highWater.mark(for: "mac-b") == savedMark)
+
+        try Data(count: 64).write(to: layout.leftMarker("mac-b"))
+        await settle(a)
+        #expect(a.highWater.mark(for: "mac-b") == savedMark)
+    }
+
+    @Test("a signed left marker arriving before the device folder disappears still adopts clips once the folder goes")
+    func whenSignedLeftMarkerArrivesBeforeFolderRemoval_thenAdoptionStillSucceeds() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        try await b.site.copy("from b")
+        await settle(a, b)
+        #expect(a.highWater.mark(for: "mac-b") != nil)
+
+        // Simulate iCloud Drive delivering left/<id> before removing devices/<id>.
+        let backup = folder.appendingPathExtension("b-folder")
+        defer { try? FileManager.default.removeItem(at: backup) }
+        try FileManager.default.copyItem(at: layout.device("mac-b"), to: backup)
+        b.controller.leave()
+        try FileManager.default.copyItem(at: backup, to: layout.device("mac-b"))
+
+        // Pass 1: devices/mac-b still present, left/mac-b signed -> noteDepartures records departed and clears pin.
+        await settle(a)
+        #expect(a.highWater.departed?.contains("mac-b") == true)
+        #expect(a.highWater.mark(for: "mac-b") != nil)
+
+        // Pass 2: devices/mac-b now disappears -> adoption must still verify via water.departed and forget mark.
+        try FileManager.default.removeItem(at: layout.device("mac-b"))
+        await settle(a)
+        #expect(a.highWater.mark(for: "mac-b") == nil)
+    }
+
+    @Test("cold start after another device ran Reset Sync deletes old grants and clears stale epoch marks")
+    func whenColdStartingAfterResetSync_thenOldGrantsAndEpochMarksAreCleared() async throws {
+        let a = try await first()
+        let b = try await joinByWords("mac-b", approver: a)
+        try await a.site.copy("epoch 1 clip")
+        await settle(a, b)
+        #expect(b.highWater.mark(for: "mac-a")?.epoch == 1)
+
+        // Plant an epoch-1 grant directory for mac-b to verify cold-start cleanup.
+        let oldGrantDir = layout.grants("mac-b")
+        try FileManager.default.createDirectory(at: oldGrantDir, withIntermediateDirectories: true)
+        try Data("stale-grant".utf8).write(to: oldGrantDir.appendingPathComponent("old.pestogrant"))
+
+        // Simulate shared iCloud Keychain delivering the new epoch key to B while B is quit.
+        b.controller.suspend()
+        await a.controller.reset()
+        guard case .recoveryKey = a.controller.flow else {
+            Issue.record("expected recovery key after reset")
+            return
+        }
+        let vault2 = try #require(
+            try SyncGroupManager.open(layout: layout, keyStore: a.keyStore, preferring: nil).ready
+        )
+        try b.keyStore.saveSyncKey(vault2.key, vaultID: vault2.vault.vaultID, epoch: vault2.epoch)
+
+        let relaunched = b.relaunched()
+        relaunched.resumeIfEnabled()
+        time.advance()
+        await relaunched.syncNow()
+
+        #expect(!FileManager.default.fileExists(atPath: oldGrantDir.path))
+        #expect(b.highWater.marks.values.allSatisfy { $0.epoch == vault2.epoch })
+    }
+
+    @Test("openGroup prefers the joined vault ID when a lower vault ID is planted alongside it")
+    func whenLowerVaultIDIsPlanted_thenOpenGroupPrefersJoinedVault() throws {
+        let key1 = SyncKey.generate()
+        let key2 = SyncKey.generate()
+        let dev1 = SyncDeviceKeys.generate()
+        let dev2 = SyncDeviceKeys.generate()
+        let joinedID = Data(repeating: 0xAA, count: 16)
+        let plantedID = Data(repeating: 0x01, count: 16)
+        let keyStore = ThisDeviceSyncKeyStore(secrets: MemorySecrets())
+        try keyStore.saveSyncKey(key1, vaultID: joinedID, epoch: 1)
+        try keyStore.saveSyncKey(key2, vaultID: plantedID, epoch: 1)
+
+        let vaultJoined = SyncVault.create(vaultID: joinedID, epoch: 1, syncKey: key1, creator: dev1)
+        let vaultPlanted = SyncVault.create(vaultID: plantedID, epoch: 1, syncKey: key2, creator: dev2)
+        try FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
+        try vaultJoined.serialized(signedBy: dev1).write(to: layout.vault(epoch: 1))
+        try vaultPlanted.serialized(signedBy: dev2)
+            .write(to: layout.root.appendingPathComponent("vault-0001-planted.pestovault"))
+
+        let opened = try SyncGroupManager.openGroup(layout: layout, keyStore: keyStore, preferring: joinedID)
+        #expect(opened?.vault.vaultID == joinedID)
+    }
+}
+
+private extension SyncMac {
+    var highWater: SyncHighWater {
+        environment.highWater.load()
+    }
 }
 
 private extension SyncGroupOpening {

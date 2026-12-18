@@ -242,4 +242,17 @@ struct MobileSyncCodeTests {
         await exchange(mac, phone)
         #expect(mac.controller.isEnabled)
     }
+
+    @Test("leaving foreground ends an active pairing code even while background sync still holds the folder")
+    func whenForegroundDeactivatesDuringBackgroundSync_thenPairingCodeEnds() async throws {
+        defer { try? FileManager.default.removeItem(at: picked) }
+        let phone = try await phoneWithAGroup()
+        phone.sync.activate(for: .background)
+        phone.sync.showPairingCode()
+        _ = try payload(phone.sync.flow)
+
+        phone.sync.deactivate(for: .foreground)
+
+        #expect(phone.sync.flow == .codeExpired)
+    }
 }

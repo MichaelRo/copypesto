@@ -209,8 +209,11 @@ public enum SyncGroupManager {
     }
 
     /// The group as it stands now, or nil when the folder holds none this Mac can open.
-    public static func openGroup(layout: SyncFolderLayout, keyStore: any SyncKeyStoring) throws -> SyncGroup? {
-        if case let .ready(group) = try open(layout: layout, keyStore: keyStore) { return group }
+    public static func openGroup(
+        layout: SyncFolderLayout, keyStore: any SyncKeyStoring, preferring joined: Data? = nil
+    ) throws
+    -> SyncGroup? {
+        if case let .ready(group) = try open(layout: layout, keyStore: keyStore, preferring: joined) { return group }
         return nil
     }
 

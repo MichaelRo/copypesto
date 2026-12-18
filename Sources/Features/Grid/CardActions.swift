@@ -104,6 +104,8 @@ struct CardActions: Equatable {
     var delete: (@MainActor (ClipboardItem) -> Void)?
     /// A hidden clip was shown or hidden again, so the keyboard and the card agree.
     var revealChanged: (@MainActor (ClipboardItem, Bool) -> Void)?
+    /// A secret clip was revealed or hidden again, keeping the shelf and Clip Details in sync.
+    var secretRevealChanged: (@MainActor (ClipboardItem, Bool) -> Void)?
 }
 
 extension EnvironmentValues {

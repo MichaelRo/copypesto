@@ -14,6 +14,10 @@ public struct CardConcealment: Equatable, Sendable {
     public let showsPersonTitle: Bool
     /// Masked text secrets keep their source app foot glow (ADR 0109); screen-share, NSFW, and pending covers do not.
     public let allowsFootGlow: Bool
+    /// Dragging is blocked under screen-share / Hide Clip Contents and pending analysis; masked secrets and NSFW cards
+    /// may still be dragged to organize collections or drop in-memory (matching paste semantics, never writing temp
+    /// files to disk for secrets).
+    private let allowsUnblockedDrag: Bool
 
     public init(screenShareBlur: Bool, sensitiveBlur: Bool) {
         isConcealed = screenShareBlur || sensitiveBlur
@@ -21,6 +25,7 @@ public struct CardConcealment: Equatable, Sendable {
         allowsDecode = false
         showsPersonTitle = !screenShareBlur
         allowsFootGlow = !screenShareBlur && !sensitiveBlur
+        allowsUnblockedDrag = !screenShareBlur
     }
 
     /// `nsfwBlurred` is a picture or clip blurred by the content filter; `maskedSecret` is a clip whose preview is a
@@ -36,6 +41,7 @@ public struct CardConcealment: Equatable, Sendable {
         allowsDecode = !screenShareBlur && !nsfwBlurred && !pendingAnalysis
         showsPersonTitle = !screenShareBlur
         allowsFootGlow = !screenShareBlur && !nsfwBlurred && !pendingAnalysis
+        allowsUnblockedDrag = !screenShareBlur && !pendingAnalysis
     }
 
     /// A clip saved before it was judged stays covered until its verdict (ADR 0079). A picture waits while the content
@@ -63,6 +69,6 @@ public struct CardConcealment: Equatable, Sendable {
     }
 
     public var allowsDrag: Bool {
-        !isConcealed
+        allowsUnblockedDrag
     }
 }

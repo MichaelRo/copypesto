@@ -376,6 +376,11 @@ struct GridView: View {
                 } else {
                     appState.revealedCoverIDs = []
                 }
+                if let openID = appState.openTextEditClipID, appState.revealedSecretIDs.contains(openID) {
+                    appState.revealedSecretIDs = [openID]
+                } else {
+                    appState.revealedSecretIDs = []
+                }
                 hideSecretsGeneration += 1
                 quickLookController.close()
             }

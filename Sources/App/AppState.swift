@@ -410,6 +410,7 @@ final class AppState {
     @ObservationIgnored var showToast: (@MainActor (StatusToast) -> Void)?
     @ObservationIgnored var openFloatingWindowFromOverlay: (@MainActor () -> Void)?
     var revealedCoverIDs: Set<UUID> = []
+    var revealedSecretIDs: Set<UUID> = []
     var openTextEditClipID: UUID?
     var isNewClipOpen = false
     /// Opens the Clip window; the flag says the clip's secret is shown on its card now, so its text may be edited.

@@ -370,7 +370,9 @@ extension AppDelegate: NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(makeItem("About Pesto", action: #selector(statusShowAbout)))
-        menu.addItem(makeItem("Check for Updates…", action: #selector(statusCheckUpdates)))
+        if appState.stagedUpdate == nil {
+            menu.addItem(makeItem("Check for Updates…", action: #selector(statusCheckUpdates)))
+        }
         menu.addItem(makeItem("Settings…", action: #selector(statusOpenSettings), key: ","))
         let quit = makeItem("Quit Pesto", action: #selector(NSApplication.terminate(_:)), key: "q", target: NSApp)
         quit.setAccessibilityIdentifier(Self.statusQuitIdentifier)

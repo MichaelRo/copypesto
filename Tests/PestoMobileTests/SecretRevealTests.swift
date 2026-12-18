@@ -71,7 +71,7 @@ extension MobilePasteboardGlobals {
 
             let covered = library.state.secretReveal.concealment(for: item, nsfwMode: .blur)
             #expect(covered.isConcealed)
-            #expect(!covered.allowsDrag)
+            #expect(!covered.allowsHoverDetail && !covered.allowsQuickLook && !covered.allowsAIActions)
             let summary = ClipSummary.make(item, concealment: covered)
             #expect(summary.isCovered)
             #expect(!summary.title.contains(secret))

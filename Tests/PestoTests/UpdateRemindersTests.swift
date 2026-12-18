@@ -60,18 +60,21 @@ struct UpdateRemindersTests {
         #expect(neither.whatsNew == StagedUpdate.releasesPage)
     }
 
-    @Test("the menu offers Restart to Update and What's New while an update is staged, and not otherwise")
+    @Test("the menu replaces Check for Updates with Restart to Update and What's New while an update is staged")
     func whenUpdateStaged_thenTheMenuOffersIt() {
         let delegate = AppDelegate()
         let menu = NSMenu()
         delegate.menuNeedsUpdate(menu)
-        #expect(!menu.items.map(\.title).contains("Restart to Update\u{2026}"))
+        let idleTitles = menu.items.map(\.title)
+        #expect(!idleTitles.contains("Restart to Update\u{2026}"))
+        #expect(idleTitles.contains("Check for Updates\u{2026}"))
 
         delegate.appState.stagedUpdate = update()
         delegate.menuNeedsUpdate(menu)
         let titles = menu.items.map(\.title)
         #expect(titles.contains("Restart to Update\u{2026}"))
         #expect(titles.contains("What\u{2019}s New\u{2026}"))
+        #expect(!titles.contains("Check for Updates\u{2026}"))
     }
 
     @Test("the menu's Restart to Update runs the staged install")

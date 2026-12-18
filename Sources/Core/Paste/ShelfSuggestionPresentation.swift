@@ -5,7 +5,7 @@ public struct ShelfSuggestionPresentation: Equatable, Sendable {
     public let suggestion: ShelfSuggestion?
     public let targetClipID: UUID?
     public let targetSlot: Int?
-    public let clipTitle: String?
+    public let shelfPastes: Int?
     public let isNotice: Bool
     /// Set after Keep Them or Turn On (ADR 0125): the capsule says what changed and offers Undo.
     public let turnedOn: ShelfSuggestionKind?
@@ -14,7 +14,7 @@ public struct ShelfSuggestionPresentation: Equatable, Sendable {
         suggestion: ShelfSuggestion?,
         targetClipID: UUID? = nil,
         targetSlot: Int? = nil,
-        clipTitle: String? = nil,
+        shelfPastes: Int? = nil,
         isNotice: Bool = false,
         turnedOn: ShelfSuggestionKind? = nil
     ) {
@@ -25,7 +25,7 @@ public struct ShelfSuggestionPresentation: Equatable, Sendable {
         } else {
             self.targetSlot = targetSlot
         }
-        self.clipTitle = clipTitle
+        self.shelfPastes = shelfPastes
         self.isNotice = isNotice
         self.turnedOn = turnedOn
     }

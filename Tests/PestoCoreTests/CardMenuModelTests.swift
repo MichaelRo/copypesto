@@ -110,14 +110,33 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.privacyEntries(shown).contains(.hideAgain))
     }
 
-    @Test("Edit Text is offered for text and code only")
-    func whenOtherTypes_thenNoEditText() {
+    @Test("Edit Text is offered for every text-backed clip type and never for pictures, files, or concealed clips")
+    func whenOtherTypes_thenEditTextFollowsTextEditOutcome() {
         for platform in [CardMenuFacts.Platform.mac, .iOS] {
             for type in ClipboardType.allCases {
                 let offered = CardMenuModel.layout(for: facts(platform, type)).all.contains(.editText)
-                #expect(offered == (type == .text || type == .code), "\(platform) \(type)")
+                let expected = TextEditOutcome.isEditable(type: type, analysisPending: false)
+                #expect(offered == expected, "\(platform) \(type)")
             }
         }
+        var pendingURL = facts(.mac, .url)
+        pendingURL.isPending = true
+        #expect(!CardMenuModel.layout(for: pendingURL).all.contains(.editText))
+    }
+
+    @Test("a concealed clip on the Mac never offers Open Link or Open With")
+    func whenConcealedOnMac_thenNoOpenLinkOrOpenWith() {
+        var secretURL = facts(.mac, .url)
+        secretURL.isConcealed = true
+        secretURL.isHiddenSecret = true
+        secretURL.hasOpenableLink = true
+        #expect(!CardMenuModel.layout(for: secretURL).all.contains(.openLink))
+
+        var secretText = facts(.mac, .text)
+        secretText.isConcealed = true
+        secretText.isHiddenSecret = true
+        secretText.hasEntityActions = true
+        #expect(!CardMenuModel.layout(for: secretText).all.contains(.openWith))
     }
 
     @Test("Save to Photos is for a picture only, on iOS")

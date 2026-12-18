@@ -30,6 +30,8 @@ extension AppState {
             }
         } catch let refusal as ClipSizePolicy.TooLarge {
             return refused(refusal.message)
+        } catch let refusal as MediaAdmissionError {
+            return refused(refusal.localizedDescription)
         } catch {
             Self.textEditLogger.error("Editing a clip failed: \(error.localizedDescription, privacy: .public)")
             return refused(TextEditPolicy.failedMessage)
@@ -59,6 +61,8 @@ extension AppState {
             )
         } catch let refusal as ClipSizePolicy.TooLarge {
             return refused(refusal.message)
+        } catch let refusal as MediaAdmissionError {
+            return refused(refusal.localizedDescription)
         } catch {
             Self.textEditLogger.error("Making a snippet failed: \(error.localizedDescription, privacy: .public)")
             return refused(TextEditPolicy.failedMessage)

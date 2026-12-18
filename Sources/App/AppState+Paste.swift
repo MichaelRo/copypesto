@@ -14,8 +14,7 @@ extension AppState {
 
     /// A paste from the shelf or the quick menu counts, and moves the clip to the front of the history.
     func notePasted(_ item: ClipboardItem, in context: ModelContext) {
-        item.pasteCount += 1
-        item.bringToFront(at: Date())
+        item.notePasted(at: Date())
         attempt("Couldn’t save the change") { try context.saveOrRollback() }
     }
 

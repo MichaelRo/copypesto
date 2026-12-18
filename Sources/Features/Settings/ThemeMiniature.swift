@@ -90,7 +90,7 @@ struct ThemeShelfMiniature: View {
             HStack(spacing: metrics.cardSpacing) {
                 ForEach(0..<3, id: \.self) { index in
                     cardShape
-                        .fill(dark ? Color(hex: theme.cardHex(dark: true)) ?? .clear : Color.black.opacity(0.07))
+                        .fill(Color(hex: theme.cardHex(dark: dark)) ?? .clear)
                         // A card has no header band: its clip drawn as text lines at the top, and at the foot the app's
                         // mark and a line of text.
                         .overlay(alignment: .topLeading) {
@@ -112,9 +112,11 @@ struct ThemeShelfMiniature: View {
                         }
                         .clipShape(cardShape)
                         .overlay {
-                            if index == 1 {
-                                cardShape.strokeBorder(accent, lineWidth: metrics.focusLineWidth)
-                            }
+                            let focused = index == 1
+                            cardShape.strokeBorder(
+                                focused ? accent : (dark ? Color.white : Color.black).opacity(0.14),
+                                lineWidth: focused ? metrics.focusLineWidth : 0.5
+                            )
                         }
                 }
             }

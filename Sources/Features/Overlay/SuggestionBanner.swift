@@ -32,14 +32,12 @@ struct SuggestionBanner: View {
             return ShelfSuggestionCopy.shortcutOfferTitle(
                 pasteCount: pasteCount,
                 keyString: "⌃\(slot)",
-                isPinned: isPinned,
-                clipTitle: presentation.clipTitle
+                isPinned: isPinned
             )
         case let .shortcutReminder(_, slot):
             return ShelfSuggestionCopy.reminderTitle(
-                shelfPastes: 5,
-                keyString: "⌃\(slot)",
-                clipTitle: presentation.clipTitle
+                shelfPastes: presentation.shelfPastes ?? ShelfSuggestionPolicy.Thresholds.reminderShelfPastes,
+                keyString: "⌃\(slot)"
             )
         case let .shortcutRelease(_, slot, weeks):
             return ShelfSuggestionCopy.dormantTitle(keyString: "⌃\(slot)", weeks: weeks)

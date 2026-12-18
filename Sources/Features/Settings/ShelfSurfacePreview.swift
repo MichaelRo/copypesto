@@ -21,10 +21,12 @@ struct ShelfSurfacePreview: View {
         )
     }
 
+    private var theme: AppTheme {
+        AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: scheme == .dark)
+    }
+
     private var ground: Color {
-        let dark = scheme == .dark
-        let theme = AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: dark)
-        return Color(hex: theme.groundHex(dark: dark)) ?? Color.opaqueSurface
+        Color(hex: theme.groundHex(dark: scheme == .dark)) ?? Color.opaqueSurface
     }
 
     var body: some View {
@@ -61,7 +63,10 @@ struct ShelfSurfacePreview: View {
     }
 
     private var cardFill: Color {
-        if surface == .solid, scheme == .light { return .white }
+        if surface == .solid {
+            return Color(hex: theme.cardHex(dark: scheme == .dark))
+                ?? (scheme == .light ? .white : Color.primary.opacity(0.10))
+        }
         return Color.primary.opacity(0.10)
     }
 

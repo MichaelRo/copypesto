@@ -337,7 +337,7 @@ jobs:
             exit 0
           fi
           gh api repos/MichaelRo/copypesto-website/dispatches -f event_type=app-docs-updated || true
-          gh workflow run bump.yml -R MichaelRo/homebrew-copypesto -f version="$VERSION" || true
+          gh workflow run bump.yml -R MichaelRo/homebrew-copypesto || true
 
       - name: Summarize dry run
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}

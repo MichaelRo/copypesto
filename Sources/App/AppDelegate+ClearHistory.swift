@@ -10,6 +10,9 @@ extension AppDelegate {
         guard let service = storageService else { return }
         do {
             try await service.clearNonPinned(in: .all)
+            appState.historyStore?.dropSearchText()
+            appState.dismissUndoOffer()
+            appState.clearShelfSuggestions()
             QuickLookPreviewController.sweepStaleTempFiles()
             await rewriteWidgetAfterClear()
         } catch {
@@ -22,10 +25,13 @@ extension AppDelegate {
     func requestClearHistory(_ range: ClearRange) {
         guard let service = storageService else { return }
         Task { @MainActor in
+            guard await ProtectedAction.permitted(reason: String(localized: "clear clipboard history")) else { return }
             let count = await (try? service.nonPinnedCount(in: range)) ?? 0
             guard count > 0, confirmClear(count: count, range: range) else { return }
             do {
                 let ids = try await service.clearNonPinned(in: range)
+                appState.historyStore?.dropSearchText()
+                appState.dismissUndoOffer()
                 QuickLookPreviewController.sweepStaleTempFiles()
                 AutoBackupSettings().lowerBaseline(by: ids.count)
                 await rewriteWidgetAfterClear()

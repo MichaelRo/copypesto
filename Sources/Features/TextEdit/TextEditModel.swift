@@ -252,10 +252,11 @@ final class TextEditModel {
         message = words
     }
 
-    /// The clip became a secret while open (ADR 0003): what was typed is saved first, then the text leaves the window.
+    /// The clip became a secret or was covered while open (ADR 0003): save silently if unlocked so screen-sharing cover
+    /// never triggers a passive Touch ID prompt, then clear the text from the window.
     func conceal() async {
         guard isEditable else { return }
-        await saveIfChanged()
+        await saveIfChanged(quietly: true)
         isEditable = false
         original = ""
         draft = ""

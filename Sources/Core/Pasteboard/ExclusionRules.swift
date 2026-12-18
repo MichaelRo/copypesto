@@ -144,12 +144,25 @@ public struct ExclusionRules: Sendable {
         concealedKeepEnd(typeIdentifiers: typeIdentifiers, sources: sources, now: now) != nil
     }
 
+    /// The allowed built-in app that lets a concealed copy in, together with when its allowance ends: chooses the
+    /// earliest end among matching allowed sources so a copy never outlives the shortest allowance that could explain
+    /// it. Nil when the copy is not concealed or no allowed app made it.
+    public func concealedAllowance(
+        typeIdentifiers: [String], sources: [String?], now: Date = .now
+    )
+    -> (bundleID: String, end: Date)? {
+        guard typeIdentifiers.contains(where: Self.concealedTypeMarkers.contains) else { return nil }
+        return sources.compactMap(\.self)
+            .filter { isAllowedNow($0, now: now) }
+            .compactMap { id in allowedUntil[id].map { (bundleID: id, end: $0) } }
+            .min { $0.end < $1.end }
+    }
+
     /// When the allowance that lets a concealed copy in ends: the earliest end among the allowed apps that may have
     /// made it, so a copy is never kept longer than the shortest allowance that could explain it. Nil when the copy
     /// is not concealed or no allowed app made it.
     public func concealedKeepEnd(typeIdentifiers: [String], sources: [String?], now: Date = .now) -> Date? {
-        guard typeIdentifiers.contains(where: Self.concealedTypeMarkers.contains) else { return nil }
-        return sources.compactMap(\.self).filter { isAllowedNow($0, now: now) }.compactMap { allowedUntil[$0] }.min()
+        concealedAllowance(typeIdentifiers: typeIdentifiers, sources: sources, now: now)?.end
     }
 
     /// True iff the pasteboard contents should be dropped silently.

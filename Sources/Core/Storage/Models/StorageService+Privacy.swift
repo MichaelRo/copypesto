@@ -33,6 +33,8 @@ public extension StorageService {
         try modelContext.fetch(FetchDescriptor<Pinboard>()).forEach(modelContext.delete)
         try saveOrRollback()
         linkPreviews.deleteAll()
+        linkPreviewCache.clear()
+        ThumbnailService.clearAll()
         recognizedTexts.deleteAll()
         lastItemStore.clear()
         ExceptionRecorder.clear(in: AppPaths.supportDirectory)

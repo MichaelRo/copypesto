@@ -47,6 +47,18 @@ public actor ThumbnailService {
         }
     }
 
+    public nonisolated static func clearAll() {
+        animatedPreviews.removeAllObjects()
+        stillPreviews.removeAllObjects()
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { ThumbnailCache.shared.clear() }
+        } else {
+            Task { @MainActor in
+                ThumbnailCache.shared.clear()
+            }
+        }
+    }
+
     public func thumbnail(for itemID: UUID, maxPixel: Int) async -> Thumbnail? {
         let stillKey = "\(itemID.uuidString):\(maxPixel)" as NSString
         if let cached = Self.animatedPreviews.object(forKey: itemID as NSUUID) {

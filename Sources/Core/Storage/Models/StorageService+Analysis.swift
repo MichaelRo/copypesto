@@ -140,11 +140,6 @@ extension StorageService {
         let recognizer = textRecognizer
         let screener = imageScreener
         let taskID = UUID()
-        if input.clipType == .image, RuntimeConfiguration.current.mode != .uiTest, let imageData = input.image {
-            Task.detached(priority: .userInitiated) {
-                await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
-            }
-        }
         let task = Task.detached(priority: .utility) { [self] in
             var precomputedNSFW: Bool? = input.knownNSFW
             if precomputedNSFW == nil, input.clipType == .image, input.screensContent, let imageData = input.image {
@@ -156,9 +151,9 @@ extension StorageService {
                     await finishNSFWCheck(of: itemID, isNSFW: sensitive)
                 }
             }
-            if let gifSource, !Task.isCancelled {
+            if let gifSource, !Task.isCancelled, !(input.screensContent && precomputedNSFW == true) {
                 await startGIFUpgrade(
-                    of: itemID, from: gifSource, screens: input.screensContent && precomputedNSFW != true
+                    of: itemID, from: gifSource, screens: input.screensContent
                 )
             }
             await acquireAnalysisSlot()
@@ -169,6 +164,16 @@ extension StorageService {
                     input, recognizer: recognizer, screener: screener, precomputedNSFW: precomputedNSFW
                 )
                 completedAnalysis = analysis
+                if !Task.isCancelled,
+                   RuntimeConfiguration.current.mode != .uiTest,
+                   input.clipType == .image,
+                   analysis.sensitivity == nil,
+                   !analysis.isNSFW,
+                   let imageData = input.image,
+                   await mayPrewarmThumbnail(for: itemID)
+                {
+                    await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
+                }
                 if !Task.isCancelled {
                     await finishAnalysis(of: itemID, input: input, analysis: analysis)
                 }
@@ -216,10 +221,19 @@ extension StorageService {
         untrackBackgroundTask(id, for: itemID)
     }
 
-    /// A clip in a collection locked on this device (ADR 0081), or one the person covered (ADR 0093), stays out of the
-    /// last-item file, which `pesto` and AppleScript read without asking.
+    private func mayPrewarmThumbnail(for itemID: UUID) -> Bool {
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+        descriptor.fetchLimit = 1
+        guard let item = try? modelContext.fetch(descriptor).first else { return false }
+        return item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
+    }
+
+    /// A clip in a collection locked on this device (ADR 0081), or one covered by the content filter or the person's
+    /// sensitivity choice (ADR 0003), stays out of the last-item file, which `pesto` and AppleScript read without
+    /// asking.
     func keepsOutOfLastItemFile(_ item: ClipboardItem) -> Bool {
-        item.isAlwaysCovered || ShortcutClipSearch.isInLockedCollection(item, locked: LockedCollections.current())
+        item.isCoveredByContentFilter(in: NSFWMode.current())
+            || ShortcutClipSearch.isInLockedCollection(item, locked: LockedCollections.current())
     }
 
     /// An app the person asked to cover (ADR 0093): flagged after admission, so it can never drop a copy. A clip that
@@ -241,6 +255,7 @@ extension StorageService {
         guard let item = try? modelContext.fetch(descriptor).first, item.analysisPending else { return }
         item.isNSFW = isNSFW || item.isAlwaysCovered
         try? saveOrRollback()
+        if keepsOutOfLastItemFile(item) { lastItemStore.clear(ifItemID: item.id) }
     }
 
     /// Stores the verdict on the clip and uncovers it. A clip deleted meanwhile stays deleted.
@@ -336,8 +351,8 @@ extension StorageService {
         item: ClipboardItem, payloadString: String, gifSource: URL?,
         judgedLater: Bool, analysisInput: IngestAnalysisInput
     ) {
-        if let gifSource, !judgedLater {
-            startGIFUpgrade(of: item.id, from: gifSource, screens: analysisInput.screensContent && !item.isNSFW)
+        if let gifSource, !judgedLater, !(analysisInput.screensContent && item.isNSFW) {
+            startGIFUpgrade(of: item.id, from: gifSource, screens: analysisInput.screensContent)
         }
         if judgedLater {
             startAnalysis(of: item.id, input: analysisInput, gifSource: gifSource)

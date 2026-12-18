@@ -198,6 +198,22 @@ struct AutomationURLHandlerTests {
         #expect(host.events.isEmpty)
     }
 
+    @Test("summary refuses covered-screen, NSFW, and always-covered clips")
+    func whenSummaryTargetsCoveredOrNSFWClip_thenNothing() async throws {
+        let id = try await ingest("something long enough to summarise cleanly")
+        host.isContentCovered = true
+        await run(.summary(id))
+        #expect(host.events.isEmpty)
+
+        host.isContentCovered = false
+        let context = ModelContext(container)
+        let item = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+        item.isNSFW = true
+        try context.save()
+        await run(.summary(id))
+        #expect(host.events.isEmpty)
+    }
+
     @Test("while locked, paste, collection and summary open the lock screen and touch nothing", arguments: [0, 1, 2])
     func whenLocked_thenOnlyTheShelf(which: Int) async throws {
         let id = try await ingest("something long enough to summarise")

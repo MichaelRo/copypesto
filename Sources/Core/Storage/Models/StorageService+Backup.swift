@@ -128,8 +128,8 @@ extension StorageService {
             summary.skippedSensitive += 1
             return nil
         }
-        let isKeptCredential = item.sensitivityRaw == SensitivityCategory.credential.rawValue
-        if item.sensitivityRaw != nil, !includeSensitive || isKeptCredential {
+        let isKeptCredential = item.isKeptConcealedCopy
+        if isKeptCredential || (item.sensitivityRaw != nil && !includeSensitive) {
             summary.skippedSensitive += 1
             return nil
         }

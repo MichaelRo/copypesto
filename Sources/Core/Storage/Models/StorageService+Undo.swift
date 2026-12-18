@@ -250,7 +250,9 @@ extension StorageService {
             let snapshots: [ClipSnapshot]
             if doomed.isEmpty {
                 snapshots = []
-            } else if let held = try undoSnapshots(of: doomed, survivors: survivingHolders(of: doomed)) {
+            } else if let held = try undoSnapshots(of: doomed, survivors: survivingHolders(of: doomed)),
+                      held.count == doomed.count
+            {
                 snapshots = held
             } else {
                 return nil

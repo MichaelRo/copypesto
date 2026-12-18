@@ -13,6 +13,7 @@ final class ClearHistoryCommand: NSScriptCommand {
             return nil
         }
         MainActor.assumeIsolated {
+            guard ScriptingContext.historyIsAccessible else { return }
             _ = Task { await ScriptingContext.clearHistory?(range) }
         }
         return nil

@@ -371,4 +371,47 @@ struct MobileHistoryLockTests {
         await library.state.unlockHistory()
         #expect(try surfaces.quickCount() == 1)
     }
+
+    @Test("device lock clears the authentication grace window even when History Lock is off")
+    func whenDeviceLocks_thenGraceClearsEvenWithLockOff() async throws {
+        let setting = LockSetting(false)
+        let time = TimeBox()
+        let library = try await library(setting, time: time)
+        let grace = library.state.historyLock.grace
+        grace.record(now: time.now)
+        #expect(grace.isActive(window: 300, now: time.now))
+
+        library.state.deviceDidLock()
+        #expect(!grace.isActive(window: 300, now: time.now))
+        #expect(!library.state.isHistoryLocked)
+    }
+
+    @Test("a zero timeout locks immediately on background and grants no outside grace window")
+    func whenTimeoutIsZero_thenLocksImmediatelyAndGrantsNoOutsideGrace() async throws {
+        let setting = LockSetting(true)
+        setting.minutes = 0
+        let time = TimeBox()
+        let library = try await library(setting, time: time)
+        await library.state.unlockHistory()
+
+        #expect(library.state.historyLock.locksImmediatelyOnBackground)
+        #expect(library.state.historyLock.outsideExpiresAt(at: time.now) == nil)
+
+        library.state.didLeaveForeground()
+        #expect(library.state.isHistoryLocked)
+    }
+
+    @Test("undo does nothing when the history is locked")
+    func whenHistoryIsLocked_thenUndoIsIgnored() async throws {
+        let setting = LockSetting(true)
+        let library = try await library(setting)
+        await library.state.unlockHistory()
+        let note = try await library.add("keep locked")
+        await library.state.delete([note.id])
+        library.state.lockHistory()
+
+        await library.state.undo()
+        await library.state.unlockHistory()
+        #expect(library.store.items.isEmpty)
+    }
 }

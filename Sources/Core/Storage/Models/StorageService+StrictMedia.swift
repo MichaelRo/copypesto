@@ -41,7 +41,13 @@ extension StorageService {
         }
         if NSFWURLDetector.isExplicit(urlString: address.absoluteString) { throw MediaAdmissionError.sensitive }
         if !capture.payload.isEmpty { try await verifyPicture(capture.payload, source: address) }
-        guard let remoteGIFFetcher, let received = await remoteGIFFetcher(address),
+        guard let remoteGIFFetcher else {
+            // Link previews are off (or no fetcher is installed): admit the already-verified local still and strip
+            // `sourceImageURL` so no remote GIF upgrade runs later.
+            if !capture.payload.isEmpty { return capture.with(sourceImageURL: nil) }
+            throw MediaAdmissionError.unavailable
+        }
+        guard let received = await remoteGIFFetcher(address),
               received.count <= Self.largestUpgradedGIFBytes else { throw MediaAdmissionError.unavailable }
         try await verifyPicture(received, source: address)
         let payload: Data

@@ -207,6 +207,10 @@ final class KeyboardViewController: UIInputViewController {
         let stamp = file?.modificationDate
         if openedStamp != .some(stamp), loadingStamp != .some(stamp) {
             loadClips(file, stamp: stamp)
+        } else if openedSet?.isLockedAt(.now) == true, model.menu.state != .locked {
+            additions = KeyboardAdditions()
+            KeyboardThumbnails.shared.removeAll()
+            showSet()
         }
         applyMenu()
     }
@@ -274,8 +278,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func showSet() {
-        let shown = openedSet?.showing(additions.items)
-        model.menu = KeyboardMenu(hasFullAccess: true) { shown }
+        let now = Date.now
+        if openedSet?.isLockedAt(now) == true {
+            additions = KeyboardAdditions()
+            KeyboardThumbnails.shared.removeAll()
+        }
+        let shown = openedSet?.showing(additions.items, at: now)
+        model.menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
     }
 
     private func captureFinished(_ outcome: KeyboardClipboardCapture.Outcome) {
@@ -309,7 +318,7 @@ final class KeyboardViewController: UIInputViewController {
     /// Shown at once and kept in the sealed additions file, so a switch to another keyboard and back still shows it.
     /// Under the History Lock the keyboard saves into the inbox but keeps and shows nothing.
     private func add(_ addition: KeyboardAddition) {
-        guard isAppearing, let openedSet, !openedSet.isLocked, let setKey else { return }
+        guard isAppearing, let openedSet, !openedSet.isLockedAt(.now), let setKey else { return }
         additions = additions.adding(addition)
         showSet()
         applyMenu()

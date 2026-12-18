@@ -6,7 +6,9 @@ import PestoCore
 extension MobileAppState {
     func loadLinkPreview(for item: ClipboardItem, hasStoredImage: Bool = false) async -> Bool {
         guard let container = historyContainer,
-              !AppDefaults.store.value(for: Setting.skipSensitiveMedia) || !item.isNSFW else { return false }
+              NSFWMode.Selection.current().allowsLinkPreview(
+                  url: item.displayPreviewText, isFlagged: item.isNSFW
+              ) else { return false }
         let editor = clipEditor(context: container.mainContext)
         return await linkPreviewLoader.load(item, hasStoredImage: hasStoredImage, isHistoryLocked: { [weak self] in
             self?.isHistoryLockedNow() ?? true

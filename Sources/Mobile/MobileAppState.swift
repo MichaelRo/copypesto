@@ -21,6 +21,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     /// False when the disk store would not open and the history lives in memory until the app quits.
     private(set) var storeIsOnDisk = false
     private(set) var hasBooted = false
+    /// Non-nil when the encryption key is missing, wrong, or unreachable while encrypted rows exist (ADR 0002).
+    private(set) var keyRecoveryState: KeyStartupDecision?
+    @ObservationIgnored private var pendingBootEnvironment: (() -> StorageEnvironment)?
     /// The last thing done or refused, shown as a banner for a few seconds.
     var notice: Notice?
     /// The newest action Undo can take back, offered in a banner after a delete (ADR 0008).
@@ -187,7 +190,8 @@ final class MobileAppState: ClipboardShortcutHandling {
 
     func boot(
         openers: StorageBoot.Openers = MobileAppState.standardOpeners,
-        environment: (() -> StorageEnvironment)? = nil
+        environment: (() -> StorageEnvironment)? = nil,
+        keyStartupCheck: ((ModelContext) -> KeyStartupDecision)? = nil
     ) {
         guard !hasBooted else { return }
         hasBooted = true
@@ -195,6 +199,73 @@ final class MobileAppState: ClipboardShortcutHandling {
         historyContainer = boot.container
         storeIsOnDisk = boot.isOnDisk
         guard let container = boot.container else { return }
+        let decision = evaluateKeyStartup(in: ModelContext(container), override: keyStartupCheck)
+        if decision == .keychainUnavailable || decision == .keyMissingWithExistingData
+            || decision == .keyDoesNotOpenHistory
+        {
+            BlobEncryption.setMintingLocked(true)
+            keyRecoveryState = decision
+            pendingBootEnvironment = environment
+            return
+        }
+        finishBoot(container: container, environment: environment)
+    }
+
+    func retryKeyRecovery(keyStartupCheck: ((ModelContext) -> KeyStartupDecision)? = nil) {
+        guard let container = historyContainer, keyRecoveryState != nil else { return }
+        let decision = evaluateKeyStartup(in: ModelContext(container), override: keyStartupCheck)
+        guard decision == .ready || decision == .freshInstall else {
+            keyRecoveryState = decision
+            return
+        }
+        BlobEncryption.setMintingLocked(false)
+        keyRecoveryState = nil
+        let env = pendingBootEnvironment
+        pendingBootEnvironment = nil
+        finishBoot(container: container, environment: env)
+    }
+
+    func startEmptyAfterKeyLoss() throws {
+        guard let container = historyContainer, keyRecoveryState != nil else { return }
+        try UnreadableHistory.discard(in: ModelContext(container))
+        LinkPreviewImageStore().deleteAll()
+        RecognizedTextStore().deleteAll()
+        emptyQuickInsert()
+        if let widget, widgetIsInstalled || widget.file.exists { performWidgetEmpty() }
+        BlobEncryption.setMintingLocked(false)
+        keyRecoveryState = nil
+        let env = pendingBootEnvironment
+        pendingBootEnvironment = nil
+        finishBoot(container: container, environment: env)
+    }
+
+    private func evaluateKeyStartup(
+        in context: ModelContext, override: ((ModelContext) -> KeyStartupDecision)?
+    )
+    -> KeyStartupDecision {
+        if let override { return override(context) }
+        guard LaunchMode.current.usesSystemIntegrations else { return .ready }
+        let blobCount = (try? context.fetchCount(FetchDescriptor<ClipboardBlob>())) ?? 0
+        let previewCount = (try? context.fetchCount(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.previewCiphertext != nil }
+        ))) ?? 0
+        let presence = BlobEncryption.keyPresence()
+        let canaryOpens: Bool? = presence == .present ? Self.keyOpensSomeHistory(in: context) : nil
+        return KeyStartupDecision.evaluate(
+            presence: presence, encryptedRowCount: blobCount + previewCount, canaryOpens: canaryOpens
+        )
+    }
+
+    private static func keyOpensSomeHistory(in context: ModelContext) -> Bool? {
+        var descriptor = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.byteSize)])
+        descriptor.fetchLimit = 5
+        guard let items = try? context.fetch(descriptor) else { return nil }
+        let blobs = items.compactMap(\.blob)
+        guard !blobs.isEmpty else { return nil }
+        return blobs.contains { $0.decryptedData() != nil }
+    }
+
+    private func finishBoot(container: ModelContainer, environment: (() -> StorageEnvironment)?) {
         let store = HistoryStore(container: container)
         store.setVisible(!historyLock.isLocked)
         historyStore = store

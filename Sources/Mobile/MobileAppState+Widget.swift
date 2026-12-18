@@ -91,6 +91,7 @@ extension MobileAppState {
     }
 
     private func performWidgetWrite() async {
+        guard keyRecoveryState == nil else { return }
         guard let target = widget, widgetIsInstalled, target.isEnabled() else { return }
         guard let container = historyContainer else { return dropWidgetFile(target) }
         if historyLock.holdsOutsideSurfaces {

@@ -64,6 +64,10 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         asksWithModel = try container.decodeIfPresent(Bool.self, forKey: .asksWithModel) ?? false
     }
 
+    public func isLockedAt(_ now: Date) -> Bool {
+        isLocked || (expiresAt.map { now >= $0 } ?? false)
+    }
+
     public func withExpiresAt(_ expiresAt: Date?) -> QuickInsertSet {
         QuickInsertSet(
             createdAt: createdAt, entries: entries, collections: collections,

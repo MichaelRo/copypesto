@@ -74,6 +74,7 @@ extension MobileAppState {
     }
 
     func writeQuickInsertAsync() async {
+        guard keyRecoveryState == nil else { return }
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
         quickInsertGeneration &+= 1

@@ -61,3 +61,93 @@ struct LockScreenView: View {
         await appState.unlockHistory()
     }
 }
+
+/// Shown when the device Keychain key is missing, wrong, or unreachable while encrypted rows exist (ADR 0002),
+/// preventing silent key minting that would permanently strand restored clips.
+struct KeyRecoveryScreenView: View {
+    let decision: KeyStartupDecision
+    @Environment(MobileAppState.self) private var appState
+    @Environment(\.pestoSurface) private var ground
+    @Environment(\.pestoAccent) private var accent
+    @State private var confirmsDiscard = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        ZStack {
+            ground.ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 18) {
+                    Image(systemName: decision == .keychainUnavailable ? "key.slash" : "exclamationmark.lock")
+                        .font(.system(.largeTitle))
+                        .foregroundStyle(accent)
+                        .accessibilityHidden(true)
+                    Text(
+                        decision == .keychainUnavailable
+                            ? "Pesto can\u{2019}t reach your Keychain"
+                            : "Pesto can\u{2019}t unlock your history"
+                    )
+                    .font(.title2.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(Color.statusBad)
+                            .multilineTextAlignment(.center)
+                    }
+                    if decision == .keychainUnavailable {
+                        Button("Try Again") { appState.retryKeyRecovery() }
+                            .buttonStyle(.pestoProminent)
+                    } else {
+                        Button("Try Again") { appState.retryKeyRecovery() }
+                            .buttonStyle(.pestoProminent)
+                        Button("Start With Empty History", role: .destructive) { confirmsDiscard = true }
+                            .confirmationDialog(
+                                "Start with an empty history?", isPresented: $confirmsDiscard, titleVisibility: .visible
+                            ) {
+                                Button("Start With Empty History", role: .destructive) {
+                                    do {
+                                        try appState.startEmptyAfterKeyLoss()
+                                    } catch {
+                                        errorMessage =
+                                            String(localized: "Couldn\u{2019}t clear the unreadable history.")
+                                    }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text(
+                                    "Unreadable clips on this device will be removed. " +
+                                        "You can restore a backup afterwards in Settings."
+                                )
+                            }
+                    }
+                }
+                .padding(32)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(.separator.opacity(0.35), lineWidth: 0.5)
+                )
+                .padding(24)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var message: String {
+        switch decision {
+        case .keychainUnavailable:
+            "Pesto keeps the key to your clipboard history in the Keychain, and it isn\u{2019}t available right now. " +
+                "Your history has not been changed."
+        case .keyMissingWithExistingData:
+            "The encryption key for your history is no longer in this device\u{2019}s Keychain, which can happen " +
+                "after restoring from another device."
+        default:
+            "The encryption key in this device\u{2019}s Keychain does not open your history."
+        }
+    }
+}

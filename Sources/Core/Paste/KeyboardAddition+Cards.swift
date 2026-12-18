@@ -7,7 +7,7 @@ public extension KeyboardAddition {
         let line = text.split(whereSeparator: \.isNewline).lazy
             .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         guard let line, text.utf8.count <= QuickInsertPolicy.maxEntryBytes,
-              SensitiveContentDetector.detect(in: text) == nil else { return nil }
+              SensitiveContentDetector.detectAnywhere(in: text) == nil else { return nil }
         let entry = QuickInsertEntry(
             id: UUID(), section: .recent, kind: isLink(text) ? .url : .text,
             title: EncodedText.prefix(line, maxCharacters: QuickInsertPolicy.maxTitleCharacters), text: text,

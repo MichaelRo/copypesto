@@ -102,4 +102,51 @@ struct StorageServiceStrictLinkTests {
         #expect(try context.fetchCount(FetchDescriptor<DeletedItemTombstone>()) == 0)
         #expect(try context.fetch(FetchDescriptor<ClipboardItem>()).map(\.displayPreviewText) == [ordinary])
     }
+
+    private struct PermittedScreener: ImageSensitivityScreening {
+        func isSensitive(imageData _: Data) async -> Bool {
+            false
+        }
+
+        func verdict(imageData _: Data) async -> ImageScreeningVerdict {
+            .permitted
+        }
+    }
+
+    @Test("Strict with no remote GIF fetcher admits a verified local still and strips sourceImageURL")
+    func whenStrictHasNoRemoteFetcher_thenVerifiedStillIsAdmittedWithoutUpgradeURL() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.imageScreener = PermittedScreener()
+            $0.skipSensitiveMedia = { true }
+            $0.remoteGIFFetcher = nil
+        })
+        let png = try #require(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        ))
+        let url = try #require(URL(string: "https://example.org/photo.gif"))
+        let stillCapture = PasteboardCapture(
+            typeIdentifier: "public.png", payload: png, contentHash: png.sha256Hex, sourceImageURL: url
+        )
+        try await service.ingest(stillCapture)
+        let context = ModelContext(container)
+        let items = try context.fetch(FetchDescriptor<ClipboardItem>())
+        #expect(items.count == 1)
+
+        let emptyCapture = PasteboardCapture(
+            typeIdentifier: "public.png", payload: Data(), contentHash: Data().sha256Hex, sourceImageURL: url
+        )
+        await #expect(throws: MediaAdmissionError.unavailable) {
+            try await service.ingest(emptyCapture)
+        }
+
+        let nilReturningContainer = try ModelContainerSetup.makeInMemory()
+        let nilReturningService = StorageService(modelContainer: nilReturningContainer, environment: .testing {
+            $0.imageScreener = PermittedScreener()
+            $0.skipSensitiveMedia = { true }
+            $0.remoteGIFFetcher = { _ in nil }
+        })
+        try await nilReturningService.ingest(stillCapture)
+        #expect(try ModelContext(nilReturningContainer).fetch(FetchDescriptor<ClipboardItem>()).count == 1)
+    }
 }

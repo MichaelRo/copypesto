@@ -571,6 +571,11 @@ extension AccessibilityAuditTests {
             defaults: [
                 "hasOnboarded": "true", "shelfSuggestionsArmedAt": String(armed),
                 "usageEvidence": Self.skippedCopiesEvidence
+            ],
+            knownFindings: [
+                // Matches `selection bar` above: the audit measures `.primary` text inside the translucent
+                // `.shelfCapsuleChrome()` capsule against whatever dark window sits behind the shelf in light mode.
+                KnownAuditFinding(.contrast, "Contrast failed", on: .staticText, allowed: 1)
             ]
         ) {
             showOverlay()

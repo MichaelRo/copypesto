@@ -103,15 +103,7 @@ extension ClipboardCard {
     func loadURLMetadataIfNeeded() async {
         guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, item.sensitivityRaw == nil,
               let url = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(url),
-              allowsLinkPreview(for: url) else
-        {
-            if item.type == .url, !LinkPreviewPolicy.isEnabled() {
-                urlOGImage = nil
-                urlOGImageIsAnimated = false
-                urlFavicon = nil
-            }
-            return
-        }
+              allowsLinkPreview(for: url) else { return }
         // Decode the stored OG image (persisted from a previous fetch). Rows saved before the image store
         // existed still carry it inline until the launch-time migration moves it.
         let itemID = item.id

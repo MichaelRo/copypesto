@@ -109,9 +109,9 @@ final class AppState {
         }
     }
 
-    /// A clip the shelf should focus once it shows it: Show in History from a learned rule (ADR 0093).
+    /// A clip the shelf should focus once it shows it: Show in History from a learned rule (ADR 0003).
     var pendingFocusClipID: UUID?
-    /// Locked collections opened with Touch ID or the password since the shelf last closed (ADR 0081).
+    /// Locked collections opened with Touch ID or the password since the shelf last closed (ADR 0003).
     var openedLockedCollections: Set<UUID> = []
     var hasAccessibilityPermission = false
     /// How far the block above the row (the banners, then the command bar) passes its budget
@@ -139,7 +139,7 @@ final class AppState {
         didSet { if isContentHiddenManually != oldValue { onContentCoverChanged?() } }
     }
 
-    /// Set by the delegate when it keeps a widget snapshot, which holds no clip while contents are covered (ADR 0059).
+    /// Set by the delegate when it keeps a widget snapshot, which holds no clip while contents are covered (ADR 0023).
     @ObservationIgnored var onContentCoverChanged: (() -> Void)?
 
     func isContentCovered(screenSharingPrivacy: Bool) -> Bool {
@@ -231,7 +231,7 @@ final class AppState {
 
     /// Set by AppDelegate after containers are initialized.
     @ObservationIgnored var historyContainer: ModelContainer?
-    /// Sync (ADR 0018): built at launch by `startSyncIfNeeded`; nil in a launch that uses no system integrations.
+    /// Sync (ADR 0017): built at launch by `startSyncIfNeeded`; nil in a launch that uses no system integrations.
     var syncController: SyncController?
     /// The single writer for deleting and clearing history. Set once storage is up.
     @ObservationIgnored var storageService: StorageService?
@@ -426,7 +426,7 @@ final class AppState {
     @ObservationIgnored var closeNewClip: (@MainActor () -> Void)?
     /// Exports a collection to a file the person chooses; closes the shelf first when it is open. Set by the delegate.
     @ObservationIgnored var exportCollection: (@MainActor (UUID) -> Void)?
-    /// A collection was locked or unlocked on this Mac: the widget's snapshot is written again without it (ADR 0081).
+    /// A collection was locked or unlocked on this Mac: the widget's snapshot is written again without it (ADR 0003).
     @ObservationIgnored var collectionLockChanged: (@MainActor () -> Void)?
     /// Asks for a collection file and imports it; closes the shelf first when it is open. Set by the delegate.
     @ObservationIgnored var importCollection: (@MainActor () -> Void)?
@@ -530,7 +530,7 @@ final class AppState {
     // MARK: - Biometric lock
 
     /// Whether the lock's interval has passed, without applying it: a save the person did not ask for (focus moving
-    /// on, the window losing key) waits rather than raising Touch ID (ADR 0118).
+    /// on, the window losing key) waits rather than raising Touch ID (ADR 0016).
     var historyLockIsDue: Bool {
         HistoryLockPolicy.isLocked(
             enabled: AppDefaults.store.value(for: Setting.biometricLockEnabled),

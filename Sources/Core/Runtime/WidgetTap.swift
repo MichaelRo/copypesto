@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What a tap on a widget tile does (ADR 0052), chosen in the widget's configuration as "When a clip is tapped".
+/// What a tap on a widget tile does (ADR 0023), chosen in the widget's configuration as "When a clip is tapped".
 public enum WidgetTapAction: String, CaseIterable, Codable, Sendable {
     case copy
     case openInPesto

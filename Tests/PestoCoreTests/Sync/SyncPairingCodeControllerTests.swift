@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("Sync controller: pairing by a scanned code (ADR 0121)", .serialized, .timeLimit(.minutes(1)))
+@Suite("Sync controller: pairing by a scanned code (ADR 0017)", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 final class SyncPairingCodeControllerTests: PairingCodeSuite {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-pair-code-\(UUID().uuidString)")

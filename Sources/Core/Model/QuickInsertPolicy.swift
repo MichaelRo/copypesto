@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The bounds of the quick-insert set (ADR 0051, widened by ADR 0113): a list an AutoFill extension or the keyboard
+/// The bounds of the quick-insert set (ADR 0022): a list an AutoFill extension or the keyboard
 /// opens and draws well inside its memory limit. The set carries text; thumbnails sit beside it in sealed sidecar files
 /// (`QuickInsertThumbStore`), so a picture never takes a clip's room.
 public enum QuickInsertPolicy {
     public static let maxPinned = 100
     public static let maxSnippets = 100
     public static let maxRecent = 500
-    /// The collections the person may choose for the keyboard and AutoFill, and the clips each carries (ADR 0062).
+    /// The collections the person may choose for the keyboard and AutoFill, and the clips each carries (ADR 0022).
     public static let maxCollections = 12
     /// Stored in `Setting.keyboardCollections` when all eligible collections should appear until customized.
     public static let allCollectionsToken = "*"
     public static let maxCollectionClips = 60
     public static let maxCollectionNameCharacters = 40
     /// How many of a plain collection's newest members are put in its order, and how many of the newest clips a smart
-    /// collection's rules are matched against: wider than the widget's, which shows eight (ADR 0076).
+    /// collection's rules are matched against: wider than the widget's, which shows eight (ADR 0023).
     public static let collectionScanLimit = 300
     public static let smartScanLimit = 300
     /// A longer clip is not offered: inserting a whole document into a text field is not what this is for.
@@ -30,7 +30,7 @@ public enum QuickInsertPolicy {
     public static let maxPictures = 120
     /// What every clip's titles and source may take together, so a set of long names still seals under `maxFileBytes`.
     public static let maxMetadataBytes = 512 * 1024
-    /// The apps' icons (ADR 0074), on top of the clips' budget so an icon never pushes a clip out.
+    /// The apps' icons (ADR 0022), on top of the clips' budget so an icon never pushes a clip out.
     public static let maxAppIcons = 12
     public static let maxAppIconBytes = 48 * 1024
     public static let maxTitleCharacters = 120

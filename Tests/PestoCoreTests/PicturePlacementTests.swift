@@ -3,14 +3,14 @@ import CoreGraphics
 import Testing
 @testable import PestoCore
 
-@Suite("Picture placement (ADR 0080)")
+@Suite("Picture placement (ADR 0015)")
 struct PicturePlacementTests {
     private let medium = CGSize(width: 180, height: 160)
     private let keyboard = CGSize(width: 150, height: 88)
 
     // MARK: - Fill or fit
 
-    @Test("a photo near the Mac card's shape still fills it, as ADR 0041 had it", arguments: [0.8, 1.0, 1.33, 1.35])
+    @Test("a photo near the Mac card's shape still fills it, as ADR 0015 had it", arguments: [0.8, 1.0, 1.33, 1.35])
     func whenPhotoNearTheCardShape_thenFill(aspect: Double) {
         #expect(PictureFit.decide(aspectRatio: aspect) == .fill)
     }

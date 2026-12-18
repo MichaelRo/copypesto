@@ -3,7 +3,7 @@ import os
 import PestoCore
 import UIKit
 
-/// The keyboard's one reader of the clipboard (ADR 0104). While the keyboard is open with Full Access it looks at the
+/// The keyboard's one reader of the clipboard (ADR 0022). While the keyboard is open with Full Access it looks at the
 /// change count and the types of a new copy, which iOS gives without asking, and lets `KeyboardCapture` decide: save
 /// it at once (only when the person chose Automatically) or leave it alone. What it saves is sealed into the app's
 /// inbox, as the share sheet's items are; it never opens the store or the history key.
@@ -63,7 +63,7 @@ final class KeyboardClipboardCapture {
         enqueue { await self.save(providers, isRemote: isRemote) }
     }
 
-    /// The text the person selected in the app and chose to save (ADR 0105). It never goes through the clipboard, so
+    /// The text the person selected in the app and chose to save (ADR 0022). It never goes through the clipboard, so
     /// it arrives in Pesto as a share does.
     func save(selection text: String) {
         guard let item = InboxItem.text(text) else {

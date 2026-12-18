@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// One letter layout for the keyboard's own search field (ADR 0066), as iOS draws it for that language: the rows, a
+/// One letter layout for the keyboard's own search field (ADR 0022), as iOS draws it for that language: the rows, a
 /// shift layer where the script has one, the long-press accents, and where Delete sits. The search page offers the
 /// layouts of the person's own keyboards (`resolved`).
 public struct SearchKeyboardLayout: Equatable, Identifiable, Sendable {

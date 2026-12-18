@@ -23,33 +23,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [1.11.0] - 2026-12-17
 ### Added
-- **Review Your Setup**: inspect your recent usage and get tailored suggestions for keyboard shortcuts, AutoFill, backup, and sync across Mac, iPhone, and iPad, with 90-day default history on new Macs. ([ADR 0125](decisions/0125-review-your-setup.md))
-- **Post-quantum sync and iOS inbox encryption**: X-Wing (ML-KEM-768 + X25519) key exchange for sync grants and the iOS share and keyboard inbox, hybrid Ed25519 + ML-DSA-65 sync signatures, and a sync suggestion prompting active pre-PQ users to rotate keys. ([ADR 0123](decisions/0123-post-quantum-sync-and-inbox.md))
-- **Pairing by one-time code and Devices in This Sync**: pair a Mac, iPhone, or iPad by scanning or showing a one-time QR or text pairing code (carrying no key), and inspect verified devices in a read-only **Devices in This Sync** list. ([ADR 0121](decisions/0121-pairing-by-code.md), [ADR 0122](decisions/0122-devices-in-this-sync.md))
-- **Ask in the Pesto keyboard**: ask on-device Apple Intelligence directly from the iOS keyboard's search field, with a quick-insert toggle in Settings. ([ADR 0116](decisions/0116-the-keyboard-asks-in-its-own-field.md))
-- **Sandboxed media and image decoding on Mac**: isolate local macOS image, GIF, and SVG decoding and media preparation in dedicated sandboxed XPC services (`PestoImageDecoder.xpc` and `PestoMediaHelper.xpc`) with hardened decode bounds across Core and iOS. ([ADR 0124](decisions/0124-sandboxed-media-and-decoding-isolation.md))
+- **Review Your Setup**: inspect your recent usage and get tailored suggestions for keyboard shortcuts, AutoFill, backup, and sync across Mac, iPhone, and iPad, with 90-day default history on new Macs. ([ADR 0012](decisions/0012-settings-and-shortcuts.md))
+- **Post-quantum sync and iOS inbox encryption**: X-Wing (ML-KEM-768 + X25519) key exchange for sync grants and the iOS share and keyboard inbox, hybrid Ed25519 + ML-DSA-65 sync signatures, and a sync suggestion prompting active pre-PQ users to rotate keys. ([ADR 0018](decisions/0018-post-quantum-sync-and-inbox.md))
+- **Pairing by one-time code and Devices in This Sync**: pair a Mac, iPhone, or iPad by scanning or showing a one-time QR or text pairing code (carrying no key), and inspect verified devices in a read-only **Devices in This Sync** list. ([ADR 0017](decisions/0017-multi-device-sync.md))
+- **Ask in the Pesto keyboard**: ask on-device Apple Intelligence directly from the iOS keyboard's search field, with a quick-insert toggle in Settings. ([ADR 0022](decisions/0022-ios-quick-insert-autofill-and-keyboard.md))
+- **Sandboxed media and image decoding on Mac**: isolate local macOS image, GIF, and SVG decoding and media preparation in dedicated sandboxed XPC services (`PestoImageDecoder.xpc` and `PestoMediaHelper.xpc`) with hardened decode bounds across Core and iOS. ([ADR 0019](decisions/0019-sandboxed-media-and-decoding-isolation.md))
 - **New Clip composer on Mac and iOS Snippets settings**: write a new clip or snippet directly from the Mac shelf, manage Snippets settings on iPhone and iPad, and see a live sync status row in Sync settings.
 
 ### Changed
-- **In-place editing across Mac and iOS**: edit clip titles, notes, tags, and snippets directly in place in the Mac Clip window and iOS detail card, with automatic save-on-leave for text edits on iPhone and iPad, plus color, expiry, and privacy chips in iOS clip details. ([ADR 0111](decisions/0111-ios-text-edits-save-on-leaving-the-editor.md), [ADR 0117](decisions/0117-ios-clip-detail-edits-in-place.md), [ADR 0118](decisions/0118-the-mac-clip-window-edits-in-place.md), [ADR 0120](decisions/0120-the-snippet-editor-is-the-clip-layout-and-saves-in-place.md))
-- **Keyboard search, capacity, and automatic capture**: carry more clips with sealed thumbnail sidecars, keep the search page at keyboard height, preserve search matches on Done, drop the Medium keyboard size (defaulting to System), and replace the Save button with Off or Automatically capture modes. ([ADR 0112](decisions/0112-keyboard-search-done-keeps-the-matches.md), [ADR 0113](decisions/0113-the-keyboard-carries-far-more-clips-with-thumbnails-beside-the-set.md), [ADR 0114](decisions/0114-the-keyboard-search-page-keeps-the-keyboards-height.md), [ADR 0115](decisions/0115-the-keyboard-drops-medium-and-defaults-to-system.md), [ADR 0119](decisions/0119-the-keyboard-drops-its-save-button.md))
-- **Mark renamed to Color**: rename "Mark" to "Color" and simplify color styling without a separate Mark style toggle, while keeping the source app foot glow on masked secrets. ([ADR 0109](decisions/0109-masked-secrets-keep-the-source-app-foot-glow.md), [ADR 0110](decisions/0110-rename-mark-to-color-and-remove-mark-style.md))
+- **In-place editing across Mac and iOS**: edit clip titles, notes, tags, and snippets directly in place in the Mac Clip window and iOS detail card, with automatic save-on-leave for text edits on iPhone and iPad, plus color, expiry, and privacy chips in iOS clip details. ([ADR 0016](decisions/0016-smart-snippets-and-clip-editing.md))
+- **Keyboard search, capacity, and automatic capture**: carry more clips with sealed thumbnail sidecars, keep the search page at keyboard height, preserve search matches on Done, drop the Medium keyboard size (defaulting to System), and replace the Save button with Off or Automatically capture modes. ([ADR 0022](decisions/0022-ios-quick-insert-autofill-and-keyboard.md))
+- **Mark renamed to Color**: rename "Mark" to "Color" and simplify color styling without a separate Mark style toggle, while keeping the source app foot glow on masked secrets. ([ADR 0003](decisions/0003-secrets-are-masked-and-shown-on-request.md), [ADR 0015](decisions/0015-cards-colors-and-menus.md))
 
 ### Fixed
 - **Security, sync, and shelf reliability**: updated Sparkle to 2.11.0 (fixing `GHSA-rw5q-p75w-q253`), kept the iOS library scrolled to the top when new clips arrive, fixed RTL search field direction, smoothed GIF playback and Ask grid resets, prevented sync requests made as a pass ends from being dropped, preserved sender sensitivity judgments on sync, aligned shelf display limits and pending clip focus on reopen, paged `ModelContext` during sensitive-image rescans, and ensured delayed iOS text-edit merges redraw grid cards.
 
 ## [1.10.0] - 2026-12-06
 ### Added
-- **Clip color marks and picture signals**: mark any clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from the card menu or selection bar, choose Tab, Tint, or Both under Mark style, and see fitted pictures and transparent logos cleanly on the card ground. ([ADR 0088](decisions/0088-a-picture-says-what-it-is.md), [ADR 0089](decisions/0089-a-clip-can-carry-a-color-mark.md), [ADR 0095](decisions/0095-ten-mark-colors-and-an-optional-tint.md), [ADR 0103](decisions/0103-the-mark-dot-steps-aside-where-tab-and-tint-show.md))
-- **Learned sensitivity rules**: use Treat as Secret, Not a Secret, and Always Cover Clips from an App to teach Pesto per device without sending rules anywhere. ([ADR 0090](decisions/0090-learned-sensitivity-rules.md), [ADR 0093](decisions/0093-your-own-sensitivity-rules.md))
-- **Paste Lines or Cells One by One and Then: Tab or Return**: split a text clip's lines or spreadsheet cells into a stack and advance between fields automatically. ([ADR 0087](decisions/0087-split-to-stack-and-advance-key.md))
+- **Clip color marks and picture signals**: mark any clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from the card menu or selection bar, choose Tab, Tint, or Both under Mark style, and see fitted pictures and transparent logos cleanly on the card ground. ([ADR 0006](decisions/0006-the-capture-pipeline.md), [ADR 0015](decisions/0015-cards-colors-and-menus.md))
+- **Learned sensitivity rules**: use Treat as Secret, Not a Secret, and Always Cover Clips from an App to teach Pesto per device without sending rules anywhere. ([ADR 0003](decisions/0003-secrets-are-masked-and-shown-on-request.md))
+- **Paste Lines or Cells One by One and Then: Tab or Return**: split a text clip's lines or spreadsheet cells into a stack and advance between fields automatically. ([ADR 0009](decisions/0009-the-shelf-and-paste.md))
 - **Clean AI Formatting and Fix Broken Lines**: two new text transforms in Paste As and Copy As, plus `UIColor`, CSS variable, and Tailwind outputs for color clips.
 - **Pinned chip in the Mac shelf**: when you have uncollected pinned clips, a Pinned chip appears next to All in the chip bar.
-- **iOS 18.0 support, animated GIFs in the keyboard, and timed mobile expiry**: lowered iPhone and iPad minimum OS to 18.0, added animated GIF caching and pasting in the Pesto keyboard, added timed clip expiry (1 hour, 24 hours, or 1 week) on iPhone and iPad, and added the one-time iPhone app QR announcement on Mac. ([ADR 0104](decisions/0104-the-keyboard-saves-copies-made-while-it-is-open.md), [ADR 0106](decisions/0106-the-iphone-app-is-announced-once-on-the-mac.md), [ADR 0107](decisions/0107-ios-and-ipados-start-at-18.md))
+- **iOS 18.0 support, animated GIFs in the keyboard, and timed mobile expiry**: lowered iPhone and iPad minimum OS to 18.0, added animated GIF caching and pasting in the Pesto keyboard, added timed clip expiry (1 hour, 24 hours, or 1 week) on iPhone and iPad, and added the one-time iPhone app QR announcement on Mac. ([ADR 0022](decisions/0022-ios-quick-insert-autofill-and-keyboard.md), [ADR 0001](decisions/0001-free-and-open-source-no-feature-gating.md), [ADR 0020](decisions/0020-ios-platform-architecture-and-locks.md))
 
 ### Changed
-- **Refreshed brand art, dark appearance, and settings order**: updated to the Nunito wordmark, lowercase jar mark, 18 pt menu bar jar with capture lid lift, per-theme warm neutral dark grounds, History first in Data settings, and miniature appearance previews on iPhone and iPad. ([ADR 0100](decisions/0100-the-jars-letter-is-a-lowercase-p-and-the-wordmark-is-set-in-nunito.md), [ADR 0101](decisions/0101-the-menu-bar-jar-is-hinted-for-18-pt-and-lifts-its-lid-on-a-capture.md), [ADR 0102](decisions/0102-dark-has-a-ground-per-theme-and-an-opaque-card.md), [ADR 0108](decisions/0108-data-starts-with-history.md))
-- **English only.** The app, its extensions and the App Store listing are in English while the translations get a native review. The translations are kept, not deleted. ([ADR 0096](decisions/0096-english-only-until-reviewed.md))
+- **Refreshed brand art, dark appearance, and settings order**: updated to the Nunito wordmark, lowercase jar mark, 18 pt menu bar jar with capture lid lift, per-theme warm neutral dark grounds, History first in Data settings, and miniature appearance previews on iPhone and iPad. ([ADR 0013](decisions/0013-appearance-and-shelf-position.md), [ADR 0012](decisions/0012-settings-and-shortcuts.md))
+- **English only.** The app, its extensions and the App Store listing are in English while the translations get a native review. The translations are kept, not deleted. ([ADR 0001](decisions/0001-free-and-open-source-no-feature-gating.md))
 
 ### Fixed
 - **Finder shows the new icon after an update.** The first launch of each version asks macOS to read the app's bundle again, so Finder no longer keeps the previous icon.
@@ -57,14 +57,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [1.9.0] - 2026-11-30
 ### Added
-- **The Clip window**: open a single clip in its own floating window for reading or reference while you work. ([ADR 0071](decisions/0071-the-clip-window-shows-any-clips-details.md))
-- **Touch ID collection lock**: lock any collection on this Mac behind Touch ID or your account password. ([ADR 0081](decisions/0081-a-collection-can-be-locked-on-this-device.md))
+- **The Clip window**: open a single clip in its own floating window for reading or reference while you work. ([ADR 0016](decisions/0016-smart-snippets-and-clip-editing.md))
+- **Touch ID collection lock**: lock any collection on this Mac behind Touch ID or your account password. ([ADR 0003](decisions/0003-secrets-are-masked-and-shown-on-request.md))
 - **Three-zone Find bar and Ask**: search with a centered field, language, app, and date-range filter chips, and on-device Ask queries directly from Find.
-- **Make Snippet in place and QR actions**: convert any text clip into a reusable snippet in place, and act on QR codes and barcodes in images. ([ADR 0075](decisions/0075-a-clip-becomes-a-snippet-in-place.md))
+- **Make Snippet in place and QR actions**: convert any text clip into a reusable snippet in place, and act on QR codes and barcodes in images. ([ADR 0016](decisions/0016-smart-snippets-and-clip-editing.md))
 - **Strict content filtering**: require verified pictures in strict media mode, with unified strictness controls across devices.
 
 ### Changed
-- **Jar mark and card polish**: updated the app icon to the Pesto jar mark, added the Pesto wordmark to the About window, and tuned card foot glows and picture placement across themes. ([ADR 0080](decisions/0080-a-picture-is-placed-by-its-shape-and-its-kind.md))
+- **Jar mark and card polish**: updated the app icon to the Pesto jar mark, added the Pesto wordmark to the About window, and tuned card foot glows and picture placement across themes. ([ADR 0015](decisions/0015-cards-colors-and-menus.md))
 - **Menu bar and card menus**: enlarged the menu bar mark, simplified card menus, and restored search arrow editing and app-chip exclusions.
 
 ### Fixed
@@ -88,7 +88,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [1.7.0] - 2026-11-13
 ### Changed
-- A clip card has no header any more: the clip starts at the top of the card, and one line at the foot shows its ⌘ number, the app it came from (icon and name) and how long ago. The size joins that line on the card you are looking at. Text cards show more lines. ([ADR 0044](decisions/0044-a-card-has-no-header-one-line-of-facts-at-its-foot.md))
+- A clip card has no header any more: the clip starts at the top of the card, and one line at the foot shows its ⌘ number, the app it came from (icon and name) and how long ago. The size joins that line on the card you are looking at. Text cards show more lines. ([ADR 0015](decisions/0015-cards-colors-and-menus.md))
 - The shelf's buttons are chip-shaped, the search filters sit in one row, a hidden or covered card shows its number and age at the foot, and the search field grows out of its button.
 - Every animation in Pesto now uses the same four motions, so the shelf, the search bar, toasts and settings move alike.
 - The setup steps and the theme pictures in Settings fill their space.
@@ -119,11 +119,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - While an update is waiting, the menu bar menu and General offer **Restart to Update** and **What's New**.
 
 ### Changed
-- Pictures wider or taller than a card are shown whole over a blurred copy of themselves, not cropped. ([ADR 0041](decisions/0041-a-picture-fills-the-card-only-near-its-shape.md))
+- Pictures wider or taller than a card are shown whole over a blurred copy of themselves, not cropped. ([ADR 0015](decisions/0015-cards-colors-and-menus.md))
 
 ## [1.4.0] - 2026-11-07
 ### Changed
-- The shelf is solid by default. The translucent Liquid Glass look, the earlier default, is an option in Settings, Appearance. ([ADR 0035](decisions/0035-shelf-surface-solid-or-glass.md))
+- The shelf is solid by default. The translucent Liquid Glass look, the earlier default, is an option in Settings, Appearance. ([ADR 0013](decisions/0013-appearance-and-shelf-position.md))
 - Short text clips and link hosts lead in prominent sizing; cards covered during screen sharing show clear kind and age badges.
 - New backup passphrases need twelve characters and pass a strength check.
 
@@ -142,14 +142,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [1.2.0] - 2026-11-02
 ### Added
-- Multi-device sync through encrypted folders (off by default). ([ADR 0018](decisions/0018-multi-device-sync.md))
+- Multi-device sync through encrypted folders (off by default). ([ADR 0017](decisions/0017-multi-device-sync.md))
 - Dedicated importers for eleven clipboard managers, any CSV, JSON or text file, and Raycast snippets.
 - Decode JWT from a card; lone emojis and symbols get glyph cards; `{{clipboard}}` and `{{uuid}}` snippet placeholders.
 
 ### Changed
 - Settings → Data: backup is a switch, *Back up this Mac*, under a line that says your clips stay on this Mac and what the
   backup is doing. The fourth tile shows the time of the last backup, or *Needs you* when the last run could not save.
-  *Restore from Backup…* counts what it would add before you confirm. ([ADR 0019](decisions/0019-backup-and-sync-group.md))
+  *Restore from Backup…* counts what it would add before you confirm. ([ADR 0012](decisions/0012-settings-and-shortcuts.md))
 
 ## [1.1.0] - 2026-10-28
 ### Added

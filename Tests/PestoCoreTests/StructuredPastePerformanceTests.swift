@@ -5,7 +5,7 @@ import Testing
 @testable import PestoCore
 
 /// What opening a clip's menu and pasting cost at the largest clip each entry will read. `swift test` builds without
-/// optimization, so the budgets here are about ten times the release numbers recorded in ADR 0033 and only catch a
+/// optimization, so the budgets here are about ten times the release numbers recorded in ADR 0009 and only catch a
 /// change that makes a step much slower; on CI the numbers are printed only.
 @MainActor
 @Suite("JSON and Markdown entries: cost at the limits")

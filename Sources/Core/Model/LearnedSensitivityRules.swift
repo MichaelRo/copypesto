@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// One thing Pesto learned from a person's choice about a clip, on this device only (ADR 0090). A site rule is keyed by
+/// One thing Pesto learned from a person's choice about a clip, on this device only (ADR 0003). A site rule is keyed by
 /// the exact host; a text rule by the clip's keyed content hash, never the text.
 public struct LearnedSensitivityRule: Codable, Sendable, Hashable, Identifiable {
     public enum Kind: String, Codable, Sendable, CaseIterable {
@@ -13,7 +13,7 @@ public struct LearnedSensitivityRule: Codable, Sendable, Hashable, Identifiable 
         case secretValue
         /// The scan's three heuristics skip this exact text.
         case notSecretValue
-        /// New copies from this app (keyed by bundle ID) arrive covered as Sensitive, in every filter mode (ADR 0093).
+        /// New copies from this app (keyed by bundle ID) arrive covered as Sensitive, in every filter mode (ADR 0003).
         case coverApp
 
         public var isAboutSite: Bool {
@@ -103,7 +103,7 @@ public struct LearnedSensitivityRules: Sendable, Equatable, Codable {
 
     /// Past the cap a rule that shows goes first, then one that hides, oldest first: forgetting a shown site or text
     /// only lets the scan judge it again, while forgetting a hidden one would show it. An app cover goes last: only an
-    /// explicit command makes one, and nothing would teach it again (ADR 0093).
+    /// explicit command makes one, and nothing would teach it again (ADR 0003).
     private static func capped(_ oldestFirst: [LearnedSensitivityRule]) -> [LearnedSensitivityRule] {
         var excess = oldestFirst.count - maxCount
         guard excess > 0 else { return oldestFirst }

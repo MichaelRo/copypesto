@@ -34,7 +34,7 @@ struct UsageSuggestionPolicyTests {
         )
     }
 
-    @Test("skipped copies are offered only on a Mac that never chose about them (set up before ADR 0042)")
+    @Test("skipped copies are offered only on a Mac that never chose about them (set up before ADR 0012)")
     func whenRemoteCopiesNeverChosen_thenOffered() {
         var facts = UsageSuggestionFacts()
         facts.remoteCopiesNeverChosen = true
@@ -275,9 +275,9 @@ struct UsageSuggestionShelfTests {
     }
 }
 
-@Suite("Which Macs never chose about copies from other devices and link previews (ADR 0042)")
+@Suite("Which Macs never chose about copies from other devices and link previews (ADR 0012)")
 struct UsageSuggestionNeverChosenTests {
-    @Test("a Mac set up before ADR 0042 that never touched the switches has never chosen")
+    @Test("a Mac set up before ADR 0012 that never touched the switches has never chosen")
     func whenSetUpBefore0042_thenNeverChosen() {
         let defaults = ThrowawayDefaults.make()
         defaults.set(true, for: Setting.hasOnboarded)

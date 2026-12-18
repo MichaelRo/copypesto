@@ -51,7 +51,7 @@ public struct AppAnnouncement: Identifiable, Sendable, Equatable {
     /// Compiled-in announcement catalog: timed or gated entries that ship with a release.
     public static let catalog: [AppAnnouncement] = [iPhoneLaunch]
 
-    /// The iPhone and iPad app, told once to each Mac person with a history worth taking along (ADR 0106).
+    /// The iPhone and iPad app, told once to each Mac person with a history worth taking along (ADR 0001).
     public static let iPhoneLaunch = AppAnnouncement(
         id: "ios-launch",
         symbol: "iphone",

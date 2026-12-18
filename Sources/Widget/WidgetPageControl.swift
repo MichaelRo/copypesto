@@ -4,7 +4,7 @@ import SwiftUI
 import WidgetKit
 
 /// The page buttons of a medium widget (a narrow column at the trailing edge) or a large one (a strip at the bottom),
-/// shown only while there is more than one page (ADR 0067). Each button runs `ShowClipPageIntent`; the dots say where
+/// shown only while there is more than one page (ADR 0023). Each button runs `ShowClipPageIntent`; the dots say where
 /// the widget is.
 struct WidgetPageControl: View {
     let key: String

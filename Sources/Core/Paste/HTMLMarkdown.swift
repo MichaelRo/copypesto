@@ -6,7 +6,7 @@ import Foundation
 /// itself and requests nothing it names (`HTMLTree`). Nil when the markup held nothing to write as Markdown, so a
 /// styled `<span>` from any web page does not get the entry, and when it is past a bound.
 public enum HTMLMarkdown {
-    /// Converted at about 0.1 ms per KB in a release build (measured, ADR 0033), asked when the menu opens.
+    /// Converted at about 0.1 ms per KB in a release build (measured, ADR 0009), asked when the menu opens.
     public static let maxInputBytes = 128_000
     public static let maxOutputBytes = 5_000_000
     static let maxTableCells = 100_000

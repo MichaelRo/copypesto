@@ -62,7 +62,7 @@ struct MobileQuickInsertThumbnailTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.target.thumbs.directory.path))
     }
 
-    @Test("the written set carries Pesto's Apple Intelligence switch for the keyboard's Ask (ADR 0116)")
+    @Test("the written set carries Pesto's Apple Intelligence switch for the keyboard's Ask (ADR 0022)")
     func whenTheSwitchFlips_thenTheWrittenSetFollows() async throws {
         let library = try await MobileTestLibrary()
         let defaults = ThrowawayDefaults.make()

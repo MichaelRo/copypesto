@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Back Up Now (ADR 0078): how the file is protected, then the file is written, the recovery key shown when it is
+/// Back Up Now (ADR 0010): how the file is protected, then the file is written, the recovery key shown when it is
 /// new, and Files asked where to keep it. The file waits in the temporary folder only while this sheet is open.
 struct BackupNowSheet: View {
     @Environment(MobileAppState.self) private var appState

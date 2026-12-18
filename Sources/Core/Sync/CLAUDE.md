@@ -1,9 +1,9 @@
 # Core/Sync — notes
 
-The sync file format and keys (ADR 0018), pure CryptoKit and value types: stamps, records, segments, vault, head, manifest, pairing,
+The sync file format and keys (ADR 0017), pure CryptoKit and value types: stamps, records, segments, vault, head, manifest, pairing,
 key stores. No SwiftData, no Storage types, no networking (`SyncNetworkScanTests`; `Sync` may import only `Crypto` and `Runtime`, ADR 0007, `CoreDirectoryCycleTests`). Everything that
 touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `SyncFolderService`, `SyncController`). The user-facing side is
-`Features/Settings/Sync*.swift`. Design and decisions: `decisions/0018-multi-device-sync.md`, `docs/sync-design.md`.
+`Features/Settings/Sync*.swift`. Design and decisions: `decisions/0017-multi-device-sync.md`, `docs/sync-design.md`.
 
 ## High-risk zones
 
@@ -18,19 +18,19 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
 
 - **The two-process sync tests register a termination handler before launching each peer.** Calling `Process.waitUntilExit()` on a Swift Testing worker can stall after the child has exited. The handler signals a bounded wait so cleanup can finish.
 
-- **A clip's secret verdict is in `SyncCuration.sensitivity` (ADR 0092).** The receiver adds it and never removes one (a record without it never unmasks); it reads an unknown value as `markedSecret`; it teaches no learned rule. A credential never carries one.
+- **A clip's secret verdict is in `SyncCuration.sensitivity` (ADR 0003).** The receiver adds it and never removes one (a record without it never unmasks); it reads an unknown value as `markedSecret`; it teaches no learned rule. A credential never carries one.
 
-- **A Mac's app catalog (`apps.pestoapps`, ADR 0068) is the one place an app's icon travels.** A new record kind would make an older device refuse the whole segment (`SyncRecord.parse`), so additions to what a clip says go in optional fields of `SyncItemRecord`, and anything per app in that file.
+- **A Mac's app catalog (`apps.pestoapps`, ADR 0017) is the one place an app's icon travels.** A new record kind would make an older device refuse the whole segment (`SyncRecord.parse`), so additions to what a clip says go in optional fields of `SyncItemRecord`, and anything per app in that file.
 
 - **Wall-clock timestamps drift across devices.** Sort by `(timestamp, sequenceNumber, deviceID)`, not by `timestamp` alone.
 
 - **Slices crash CryptoKit and HPKE** when `startIndex` is not zero: copy with `Data(...)` before sealing, opening or indexing.
-- **A record is matched by id first, then by its plain SHA-256** (ADR 0053): a clip held here under the record's id is that clip whatever its text; a record whose id is unknown here is the clip with the same text. A deletion is a tombstone by id and hash (by id alone while another clip still holds the text), and only the same id's tombstone is removed by a re-copy.
+- **A record is matched by id first, then by its plain SHA-256** (ADR 0016): a clip held here under the record's id is that clip whatever its text; a record whose id is unknown here is the clip with the same text. A deletion is a tombstone by id and hash (by id alone while another clip still holds the text), and only the same id's tombstone is removed by a re-copy.
 - **A deleted picture may be known by a folded ID.** A hash-bearing deletion can identify the local keeper by its sealed alias list even when the bytes differ. Remember the removed IDs locally so old logs cannot replay the keeper. An ID-only withdrawal does not follow aliases.
 - **A snapshot is a segment whose manifest says so** (`snapshot`): a reader that is behind applies it despite the gap. Compaction (`SyncFolderService+Compaction.swift`) re-sends only what this Mac last wrote, never what it received.
 - **A segment the Mac refuses is not recorded as read**: it is read again once the cause (a key, a clock, a damaged file) is fixed.
 - **A clip with no stamp never leaves.** The journal stamps only while sync is on, so the history from before needs a stamp: a joining or new-epoch device restamps everything (`.notFrom`), the device that makes the group restamps at `turnOn`, and an announced device stamps whatever is still unstamped once per store (`.unstamped`, remembered in `SyncHighWater.sentUnstampedHistory`), which repairs a first device that made its group before `turnOn` did. Only once: a clip copied during Pause Sync stays on the device, and a received clip (`syncOrigin`) is never stamped as this device's. Ending this device's judgment of a received clip stamps only when the verdict adds what a record carries (a secret, a cover): a stamp for the reading alone outranked the sender's later edit (`SyncReceivedJudgmentTests`).
-- **A small file in the folder (vault, device record, identity, grant, join request, app catalog) is read through `SyncSmallFile`, never `Data(contentsOf:)`** (ADR 0038, `SyncSmallFileScanTests`): the folder is untrusted and a planted multi-gigabyte file would be loaded whole. A tombstone carries no hash of a clip that holds a secret.
+- **A small file in the folder (vault, device record, identity, grant, join request, app catalog) is read through `SyncSmallFile`, never `Data(contentsOf:)`** (ADR 0017, `SyncSmallFileScanTests`): the folder is untrusted and a planted multi-gigabyte file would be loaded whole. A tombstone carries no hash of a clip that holds a secret.
 - **Where the folder comes from is a `SyncFolderSource`** (`Core/Storage/Sync`): the Mac passes a path, the iOS app a
   `BookmarkedSyncFolder` (the picked folder as a security-scoped bookmark in `Setting.syncFolderBookmark`, held open
   from `resolve` or `choose` to `relinquish`, in balance). `SyncController` only ever sees the URL. A stale bookmark
@@ -42,13 +42,13 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
   cancellation between records, so a pass never runs on after the security scope ended.
 - **Sync wording takes a `SyncDeviceKind`**: a Mac reads the sentences it always had (`SyncCopyTests` pins them); an
   iPhone or iPad names itself and calls the others devices. A new sync sentence takes the kind too.
-- **A pairing code carries no key and lives only in memory** (`SyncPairingOffer`, ADR 0121): a fingerprint of the
+- **A pairing code carries no key and lives only in memory** (`SyncPairingOffer`, ADR 0017): a fingerprint of the
   shower's keys and a one-time secret, five minutes, one use. Only a tag that verifies under the live code opens the
   one-tap path; an untagged request stays on the words, neither a tagged request nor one addressed to no one (Flow B) is
   ever offered to the word flow, and a bad tag is ignored, never counted (a cap let planted files hide the real request). Flow A tags
   the request, Flow B the grant. `pairingTag` is optional and absent from untagged bytes; never give it a default.
-- **Devices in This Sync lists only what this device verified** (ADR 0122): a device record that opened under the
+- **Devices in This Sync lists only what this device verified** (ADR 0017): a device record that opened under the
   current key, pinned in `SyncHighWater.pins` so a hidden device stays listed as vanished; kind and "added by" only from
   `about.pestoinfo` opened under that record's keys. Never list from `identity.pestokey`, a join request or an older
   epoch. `SyncDeviceRecord` gets no field (an older reader would refuse it); a new detail goes in `SyncDeviceAbout`.
-- **A Mac keeps the group and epoch it joined** (`SyncHighWater.vaultFloor`, ADR 0039): `open(preferring:)` ignores a vault planted beside the real one, and an older epoch or another group is refused. Leave Sync and a folder change clear the floor (they reset the high-water state); Reset Sync resets only the marks (`resetMarks`), never the floor. The pairing words are eight and stretched; change the derivation and the fixed vector in `SyncFormatTests` fails on purpose.
+- **A Mac keeps the group and epoch it joined** (`SyncHighWater.vaultFloor`, ADR 0017): `open(preferring:)` ignores a vault planted beside the real one, and an older epoch or another group is refused. Leave Sync and a folder change clear the floor (they reset the high-water state); Reset Sync resets only the marks (`resetMarks`), never the floor. The pairing words are eight and stretched; change the derivation and the fixed vector in `SyncFormatTests` fails on purpose.

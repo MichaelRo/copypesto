@@ -2,7 +2,7 @@
 import Foundation
 
 /// Which collections are locked on this device and which of them the person has opened since the shelf or the app
-/// last closed (ADR 0081). A locked collection's clips show only on its own chip, once opened; they never join All,
+/// last closed (ADR 0003). A locked collection's clips show only on its own chip, once opened; they never join All,
 /// Pinned, a search across everything or a smart collection, and never leave Pesto.
 public struct CollectionLock: Hashable, Sendable {
     public private(set) var locked: Set<UUID>

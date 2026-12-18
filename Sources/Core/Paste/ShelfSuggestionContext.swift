@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What the usage suggestions need (ADR 0125), read only when the suggestions are asked for.
+/// What the usage suggestions need (ADR 0012), read only when the suggestions are asked for.
 public struct UsageSuggestionInput: Equatable, Sendable {
     public var facts: UsageSuggestionFacts
     public var evidence: UsageEvidence

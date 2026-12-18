@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What the app keeps ready for its Recent Clips widget (ADR 0052, 0059), sealed in the app group: the newest clips
-/// that may be shown outside Pesto, the collections a widget may be set to and their clips (ADR 0060), and the theme's
+/// What the app keeps ready for its Recent Clips widget (ADR 0023), sealed in the app group: the newest clips
+/// that may be shown outside Pesto, the collections a widget may be set to and their clips (ADR 0023), and the theme's
 /// colors, which the widget cannot read from the app's settings.
 public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public struct Theme: Codable, Equatable, Sendable {
@@ -43,12 +43,12 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// The History Lock is on and the person keeps clips off the Home Screen while it is: the widget says Locked.
     public let isLocked: Bool
     /// The Mac is covering clip contents (Hide Clip Contents, or a screen share it detected): the widget says so and
-    /// holds no clip (ADR 0059). iOS never writes it.
+    /// holds no clip (ADR 0023). iOS never writes it.
     public let isHidden: Bool
     /// When History Lock grace expires on iOS (if `showsClipsOutsideWhileLocked` is off): once reached, the widget
     /// switches to Locked even while Pesto is suspended in the background.
     public let expiresAt: Date?
-    /// Each shown app's icon once, by bundle ID (ADR 0074): a PNG of at most `SourceAppIcons.maxIconBytes`.
+    /// Each shown app's icon once, by bundle ID (ADR 0023): a PNG of at most `SourceAppIcons.maxIconBytes`.
     public let appIcons: [String: Data]
 
     public init(

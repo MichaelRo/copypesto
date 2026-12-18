@@ -3,7 +3,7 @@ import AppIntents
 import Foundation
 import PestoCore
 
-/// A collection the widget may be set to show (ADR 0060). The picker lists only what the sealed snapshot carries: the
+/// A collection the widget may be set to show (ADR 0023). The picker lists only what the sealed snapshot carries: the
 /// extension never opens the store.
 struct WidgetCollectionEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Collection"

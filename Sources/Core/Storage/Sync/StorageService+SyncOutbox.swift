@@ -38,7 +38,7 @@ public extension StorageService {
         /// and a stamp later than any withdrawal is what lets a clip come back. Everything else is left alone.
         case sensitive
         /// Clips and collections that carry no stamp at all: what a device held before its sync was on and never sent
-        /// (a first device before its turn-on stamped the history, ADR 0056). A stamped row is left alone.
+        /// (a first device before its turn-on stamped the history, ADR 0017). A stamped row is left alone.
         case unstamped
     }
 

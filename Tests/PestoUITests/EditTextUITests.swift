@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// ADRs 0050 and 0118: Edit Text from the card's menu opens the Clip window; the text is saved when the window closes
+/// ADR 0016: Edit Text from the card's menu opens the Clip window; the text is saved when the window closes
 /// (Esc, the close button) or on ⌘S, and ⌘Z on the shelf brings the old text back.
 final class EditTextUITests: PestoUITestCase {
     private var editWindow: XCUIElement {
@@ -33,7 +33,7 @@ final class EditTextUITests: PestoUITestCase {
         let original = "Meet at the north gate"
         let edited = "Meet at the south gate"
         openEditor(for: original)
-        XCTAssertTrue(overlay.exists, "the shelf stays open behind the Clip window (ADR 0071)")
+        XCTAssertTrue(overlay.exists, "the shelf stays open behind the Clip window (ADR 0016)")
 
         replaceText(with: edited)
         capture("edit-text-window")
@@ -118,7 +118,7 @@ final class EditTextUITests: PestoUITestCase {
             )
         ).firstMatch
         XCTAssertTrue(covered.waitUntilExists(timeout: 5), "editor did not cover text")
-        waitForNonExistence(editor, timeout: 5, "the whole Clip window is covered, the text too (ADR 0071)")
+        waitForNonExistence(editor, timeout: 5, "the whole Clip window is covered, the text too (ADR 0016)")
 
         send(.toggleHideContents)
         XCTAssertTrue(editor.waitUntilExists(timeout: 5), "editor did not uncover")

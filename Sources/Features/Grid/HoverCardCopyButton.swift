@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Copy Text in the hover card of a picture that read some text (ADR 0034): the accent text of the card, with a wash
+/// Copy Text in the hover card of a picture that read some text (ADR 0009): the accent text of the card, with a wash
 /// behind it while the pointer is on it and a whole header row to aim at. After a click it says Copied for two seconds.
 /// The hover card is a window that is never key, where SwiftUI's `onHover` is not reliable, so the pointer is read by a
 /// tracking area (`PointerTracker`).

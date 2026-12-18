@@ -49,7 +49,7 @@ struct QuickMenuTests {
         #expect(shown.first?.previewText == "clip 6")
     }
 
-    @Test("a clip of a locked collection is never in the quick menu, and others take its place (ADR 0081)")
+    @Test("a clip of a locked collection is never in the quick menu, and others take its place (ADR 0003)")
     func lockedClipIsNotOffered() throws {
         let container = try ModelContainerSetup.makeInMemory()
         let context = ModelContext(container)

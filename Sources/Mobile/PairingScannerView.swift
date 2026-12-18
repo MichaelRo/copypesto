@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import VisionKit
 
-/// The camera, reading QR codes only, inside Pesto (ADR 0121). It hands each code it sees to `onScan`, which says
+/// The camera, reading QR codes only, inside Pesto (ADR 0017). It hands each code it sees to `onScan`, which says
 /// whether it was used. A refused code is offered again only after a pause, so holding it in view neither repeats the
 /// refusal every frame nor gives up on it: the other device's files may still be arriving through iCloud.
 struct PairingScannerView: UIViewControllerRepresentable {

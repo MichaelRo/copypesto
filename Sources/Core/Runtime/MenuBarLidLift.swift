@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-/// When the menu bar jar lifts its lid (ADR 0101). A capture is an event, so it may move although a menu bar state
+/// When the menu bar jar lifts its lid (ADR 0013). A capture is an event, so it may move although a menu bar state
 /// change stays instant. This decides the schedule and the guards; the app draws the frames. It holds a lift in
 /// progress
 /// and when the last one began, so a burst of copies is one lift.

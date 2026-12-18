@@ -19,7 +19,7 @@ private struct RunResult {
 }
 
 extension HostedGlobals {
-    /// What keeping a picture's whole text (ADR 0034) costs: footprint after a run of screenshots whose text is as long
+    /// What keeping a picture's whole text (ADR 0002) costs: footprint after a run of screenshots whose text is as long
     /// as the cap allows, against the same run with a 500-character text, and the time the reading takes after the card
     /// is on the shelf.
     @Suite("Memory and time kept after screenshots with long text", .serialized)

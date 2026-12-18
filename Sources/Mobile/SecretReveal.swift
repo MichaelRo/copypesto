@@ -9,7 +9,7 @@ import PestoCore
 @Observable
 final class SecretReveal {
     private(set) var shown: Set<UUID> = []
-    /// The Mac's screen-share cover (ADR 0003, ADR 0054): `ContentCover` over a recording, mirroring or AirPlay that
+    /// The Mac's screen-share cover (ADR 0003, ADR 0020): `ContentCover` over a recording, mirroring or AirPlay that
     /// iOS reports for the scene, with the Mac's setting; Hide Clip Contents covers by hand and is not saved.
     var isScreenCaptured = false {
         didSet { forgetShowsUnlessCovered() }
@@ -25,7 +25,7 @@ final class SecretReveal {
 
     private(set) var shownUnderCover: Set<UUID> = []
     private(set) var shownNSFW: Set<UUID> = []
-    /// Locked collections opened since the app last left the foreground or locked (ADR 0081).
+    /// Locked collections opened since the app last left the foreground or locked (ADR 0003).
     private(set) var openedCollections: Set<UUID> = []
     @ObservationIgnored private let authenticator: any UserAuthenticating
     @ObservationIgnored private let grace: AuthenticationGrace
@@ -120,7 +120,7 @@ final class SecretReveal {
     }
 
     /// A picture still being judged waits behind its placeholder while the content filter is on, so an explicit
-    /// picture or GIF never flashes before screening finishes (ADR 0079).
+    /// picture or GIF never flashes before screening finishes (ADR 0006).
     func concealment(for item: ClipboardItem, nsfwMode: NSFWMode = .current()) -> CardConcealment {
         CardConcealment(
             screenShareBlur: isCoveredForPrivacy(item.id),

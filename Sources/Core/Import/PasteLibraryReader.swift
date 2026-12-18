@@ -6,7 +6,7 @@ import SQLite3
 /// Finds Paste's local Core Data mirror (`Paste.db`) and opens a copy of it as a `PasteLibrarySnapshot`. It works on a
 /// copy, so a running Paste is never disturbed and the original is never opened for writing; it never writes anywhere
 /// but a temporary folder the snapshot removes. See `decisions/0011-read-only-surfaces.md` and
-/// `decisions/0032-paste-import-keeps-pinboards-and-newest.md`.
+/// `decisions/0011-read-only-surfaces.md`.
 public enum PasteLibraryReader {
     public enum ReadError: Error, Equatable {
         case notFound

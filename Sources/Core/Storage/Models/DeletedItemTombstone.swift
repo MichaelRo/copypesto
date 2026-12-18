@@ -10,7 +10,7 @@ import SwiftData
 public final class DeletedItemTombstone {
     @Attribute(.unique) public var id: UUID
     public var deletedAt: Date
-    /// Sync (ADR 0018): the plain SHA-256 of what was deleted (read before the clip went), so another Mac can remove
+    /// Sync (ADR 0017): the plain SHA-256 of what was deleted (read before the clip went), so another Mac can remove
     /// its own copy of the same text under a different id; the stamp of the deletion; "item" or "collection".
     public var plainHash: String?
     public var changeClock: String?

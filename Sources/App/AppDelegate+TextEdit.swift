@@ -60,10 +60,10 @@ extension AppDelegate {
         )
     }
 
-    /// The Clip window for any clip (ADR 0071), above the shelf without closing it. Its text is editable only when Edit
-    /// Text would be (ADR 0050) and the clip is no secret or its secret is shown on its card (that Show already asked
+    /// The Clip window for any clip (ADR 0016), above the shelf without closing it. Its text is editable only when Edit
+    /// Text would be (ADR 0016) and the clip is no secret or its secret is shown on its card (that Show already asked
     /// for Touch ID): a hidden clip's text is never read here. Only Edit Text (`secretShown`, which Show Details never
-    /// passes) puts the focus in the text (ADR 0118).
+    /// passes) puts the focus in the text (ADR 0016).
     func requestTextEdit(of item: ClipboardItem, secretShown: Bool) {
         guard !appState.isHistoryLockedNow() else { return }
         let isSecretRevealed = secretShown || appState.revealedSecretIDs.contains(item.id)
@@ -84,7 +84,7 @@ extension AppDelegate {
         )
     }
 
-    /// What quitting waits for: the Clip window's typed text is saved (ADR 0118: there is no Save to forget), then
+    /// What quitting waits for: the Clip window's typed text is saved (ADR 0016: there is no Save to forget), then
     /// Clear on Quit runs. Nil when there is nothing to wait for.
     func workBeforeQuitting() -> (@MainActor () async -> Void)? {
         let editing = textEditController.model.flatMap { $0.hasUnsavedChanges ? $0 : nil }

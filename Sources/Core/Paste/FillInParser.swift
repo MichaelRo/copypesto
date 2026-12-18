@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Reads the fill-in tokens of a snippet (`docs/design/snippets-and-suggestions.md`, ADR 0017). A malformed token is
+/// Reads the fill-in tokens of a snippet (`docs/design/snippets-and-suggestions.md`, ADR 0016). A malformed token is
 /// not a field and pastes as typed.
 public enum FillInParser {
     static let maxLabelLength = 60

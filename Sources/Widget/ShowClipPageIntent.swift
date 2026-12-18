@@ -3,7 +3,7 @@ import AppIntents
 import Foundation
 import PestoCore
 
-/// The page buttons of a medium or large widget (ADR 0067): moves the page and lets WidgetKit draw the widget again.
+/// The page buttons of a medium or large widget (ADR 0023): moves the page and lets WidgetKit draw the widget again.
 /// It runs in the widget extension and touches only the extension's own page store; it reads no clip.
 struct ShowClipPageIntent: AppIntent {
     static let title: LocalizedStringResource = "Show More Clips"

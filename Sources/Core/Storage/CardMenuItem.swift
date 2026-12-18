@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-/// The groups of a card's context menu, so the menu of a covered card is one tested list (ADR 0028) rather than a
+/// The groups of a card's context menu, so the menu of a covered card is one tested list (ADR 0003) rather than a
 /// condition on each item.
 public enum CardMenuItem: CaseIterable, Sendable {
     case paste

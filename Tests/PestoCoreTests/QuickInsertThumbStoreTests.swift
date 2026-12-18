@@ -152,7 +152,7 @@ struct QuickInsertThumbStoreTests {
         #expect(store.fileURL(for: UUID(), revision: "") == nil)
     }
 
-    @Test("a card draws its sidecar, else the thumbnail a set from before ADR 0113 carried inline")
+    @Test("a card draws its sidecar, else the thumbnail a set from before ADR 0022 carried inline")
     func whenAnEntryHasNoSidecar_thenTheInlineThumbnailIsUsed() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

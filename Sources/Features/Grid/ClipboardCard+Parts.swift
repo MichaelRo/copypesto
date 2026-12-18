@@ -23,7 +23,7 @@ extension ClipboardCard {
     }
 
     /// The person's title when this card may show it: a cover shows it, except the screen-share cover and Hide Clip
-    /// Contents (ADR 0094).
+    /// Contents (ADR 0015).
     var personTitle: String? {
         CardTitles.person(item.customTitle, concealment: concealment)
     }
@@ -38,7 +38,7 @@ extension ClipboardCard {
         return CardTitles.link(custom: nil, og: item.ogTitle, concealed: concealment.isConcealed).pageTitle
     }
 
-    /// A link's own page title. The person's title is a kicker above it and never replaces it (ADR 0094).
+    /// A link's own page title. The person's title is a kicker above it and never replaces it (ADR 0015).
     var faceLinkTitle: String? {
         trimmedOgTitle
     }
@@ -158,7 +158,7 @@ extension ClipboardCard {
     }
 
     /// The field takes the place of the resting title and has the same line height: a hidden title line reserves it and
-    /// the field is laid over it, so the Remove button's taller hit target moves nothing (ADR 0094).
+    /// the field is laid over it, so the Remove button's taller hit target moves nothing (ADR 0015).
     var renameOverlay: some View {
         Text(" ")
             .scaledFont(size: bodySize(12), weight: .semibold, maxScale: 1.2)
@@ -213,7 +213,7 @@ extension ClipboardCard {
 
     /// Top to bottom: favicon and host, the page title, then the path. Under the person's kicker (drawn by
     /// `classicTitleSlot`) the page title has two lines and without one three; when space runs out the path goes first,
-    /// then the page title's second line. The host never goes (ADR 0094).
+    /// then the page title's second line. The host never goes (ADR 0015).
     var urlRichBody: some View {
         let hasKicker = hasTopTitleSlot
         let budget = CardLayout.textHeightBudget(for: cardDimensions, hasTitle: hasKicker)
@@ -299,7 +299,7 @@ extension ClipboardCard {
     }
 
     /// A picture that holds a secret wears the same cover as a text: a lock, the mask and a label that says it is a
-    /// picture. Show draws the picture in place under it (ADR 0091).
+    /// picture. Show draws the picture in place under it (ADR 0003).
     private var secretPictureBody: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 5) {
@@ -414,7 +414,7 @@ extension ClipboardCard {
         decodedJWT = nil
     }
 
-    /// Decode JWT: the same authentication as Show, and the popover goes where Show goes (ADR 0020).
+    /// Decode JWT: the same authentication as Show, and the popover goes where Show goes (ADR 0003).
     func decodeJWT() {
         guard let decode = actions.decodeJWT else { return }
         Task {

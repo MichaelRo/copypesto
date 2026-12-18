@@ -184,7 +184,7 @@ struct PasteImportStreamingTests {
         }
         await snapshot.discard()
 
-        // The process footprint of such a group was measured once at 1.4 times the group (ADR 0032); it is not
+        // The process footprint of such a group was measured once at 1.4 times the group (ADR 0011); it is not
         // asserted here because every suite running beside this one moves it.
         #expect(largestGroup <= 2 * PasteLibrarySnapshot.batchBytes)
         #expect(groups > 10, "40 clips of 5 MB should not be one group")

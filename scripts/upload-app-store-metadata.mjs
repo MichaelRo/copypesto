@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 // Sync App Store Connect listing metadata, categories, 4+ age rating, localizations and reviewer notes from
-// docs/app-store-ios.md (and docs/app-store-localizations.md, parked: ADR 0096). Only the locales in ASC_LOCALES upload
+// docs/app-store-ios.md (and docs/app-store-localizations.md, parked: ADR 0001). Only the locales in ASC_LOCALES upload
 // (default en-US). `--remove-other-locales` deletes the listing's other localizations from the editable version and app info.
 // Requires ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (pass --dry-run to validate locally).
 

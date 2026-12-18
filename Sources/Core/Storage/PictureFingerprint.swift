@@ -6,7 +6,7 @@ import ImageIO
 import Synchronization
 import UniformTypeIdentifiers
 
-/// A finer look at a picture than the 8×8 hash, cheap enough to take at copy time (ADR 0077). It can only show that two
+/// A finer look at a picture than the 8×8 hash, cheap enough to take at copy time (ADR 0002). It can only show that two
 /// pictures differ, and only when both are PNG files read the same way: ImageIO scales the same pixels from another
 /// container, interlacing or bit depth further apart than a few changed words are.
 public struct PictureFingerprint: Codable, Equatable, Sendable {
@@ -66,9 +66,9 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         self.init(imageSource: source)
     }
 
-    /// The 8×8 hash, the fingerprint and the signals (ADR 0088) of one picture. Each is a pass over the whole file, so
+    /// The 8×8 hash, the fingerprint and the signals (ADR 0006) of one picture. Each is a pass over the whole file, so
     /// they run side by side and a copy waits for the slowest. An interlaced PNG runs them in turn, because passes at
-    /// once hold its pixels several times. The caller is blocked, and no thread of Swift's pool is needed (ADR 0077).
+    /// once hold its pixels several times. The caller is blocked, and no thread of Swift's pool is needed (ADR 0002).
     struct Readings {
         var hash: String?
         var fingerprint: PictureFingerprint?

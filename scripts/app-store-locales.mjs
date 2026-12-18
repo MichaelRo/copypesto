@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Which App Store localizations a run may touch (ADR 0096: English only until a reviewed language is ready).
+// Which App Store localizations a run may touch (ADR 0001: English only until a reviewed language is ready).
 
 export const DEFAULT_LOCALES = ["en-US"];
 

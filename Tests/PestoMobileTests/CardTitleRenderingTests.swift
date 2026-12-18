@@ -7,7 +7,7 @@ import UIKit
 @testable import PestoCore
 @testable import PestoMobile
 
-@Suite("A person's title on the iPhone's cards (ADR 0094)")
+@Suite("A person's title on the iPhone's cards (ADR 0015)")
 @MainActor
 struct CardTitleRenderingTests {
     private func makeItem(

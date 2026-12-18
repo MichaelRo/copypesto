@@ -6,7 +6,7 @@ import SwiftUI
 /// New Snippet.
 struct MobileSnippetQuestionList: View {
     @Binding var text: String
-    /// Reports a question's fields taking or losing focus, so the detail counts them as the text's place (ADR 0120).
+    /// Reports a question's fields taking or losing focus, so the detail counts them as the text's place (ADR 0016).
     var onFocus: (String, Bool) -> Void = { _, _ in }
     @Environment(\.pestoAccent) private var accent
 

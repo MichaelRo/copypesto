@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// Settings → Privacy → Learned from your choices (ADR 0090), empty and with one rule of each kind. Baselines are
+/// Settings → Privacy → Learned from your choices (ADR 0003), empty and with one rule of each kind. Baselines are
 /// OS-specific (see `ClipboardCardTests`).
 @MainActor
 final class LearnedRulesSettingsSnapshotTests: XCTestCase {

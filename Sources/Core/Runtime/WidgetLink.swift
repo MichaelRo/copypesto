@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The links a clip on the iOS widget opens (ADR 0052): `pesto://clip/<UUID>` copies it, `…/show` opens it in Pesto
+/// The links a clip on the iOS widget opens (ADR 0023): `pesto://clip/<UUID>` copies it, `…/show` opens it in Pesto
 /// and `…/open` opens a link clip in the browser. Any other shape, an added query, fragment, port, user or path part,
 /// or an id that is not a UUID, is not a widget link.
 public enum WidgetLink {

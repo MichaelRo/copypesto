@@ -7,13 +7,14 @@ import Testing
 
 @Suite("NetworkGuard")
 struct NetworkGuardTests {
-    /// Hosts allowed in any source file. Feedback has an exact, file-scoped allowlist (ADR 0085).
+    /// Hosts allowed in any source file. Feedback has an exact, file-scoped allowlist (ADR 0005).
     private static let allowedLiteralHosts: Set<String> = [
         "maps.apple.com", // "Open in Maps" for a detected address: opened by the user, not fetched by Pesto
         // "Track with ..." for a detected tracking number: the carrier's page is opened in the user's browser
         "www.ups.com", "tools.usps.com", "www.fedex.com", "www.dhl.com",
         "copypesto.net", // Sparkle appcast (user-controlled updates); see Info.plist SUFeedURL
-        "apps.apple.com" // the iPhone app's listing, opened by the person from a link or the announcement (ADR 0106)
+        "apps.apple.com" // the iPhone app's listing, opened by the person from a link or the announcement (ADRs 0001,
+        // 0005)
     ]
 
     private static let feedbackFile = "Sources/Shared/Components/FeedbackLinks.swift"

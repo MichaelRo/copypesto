@@ -273,7 +273,7 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 - Real DMG Gatekeeper, Launch at Login reboot, missing Keychain recovery, and real TCC prompt flows are automated in `scripts/vm/` (Tart macOS VMs) and only need a manual pass when changing notarization, entitlements, or Sparkle major versions.
 
 **Shortcuts and pasting**
-- Copy Recognized Text (2026-11-06, ADR 0034): screenshot a page of text, a receipt and a picture with no text (⇧⌃⌘4 to
+- Copy Recognized Text (2026-11-06, ADR 0009): screenshot a page of text, a receipt and a picture with no text (⇧⌃⌘4 to
   the clipboard), wait for each card to finish loading, and check *Copy Recognized Text* and *Copy Text* on hover (`HoverCardClickTests` cannot tell a real first click in a never-key window from a sent event: check one by hand). Pass: pasting gives all the text, plain/secret pictures have no entry, *Copied* shows for two seconds, the shelf under the card still takes clicks, Reduce Motion has no animation, and screen sharing/Hide Clip Contents hides both.
 - ⌘[ and ⌘] (2026-11-04): with a 5,000-clip history and three collections, hold ⌘] across all of them and back (`LargeHistoryPerformanceTests` times the filtering; `scripts/check-collection-switch-flash.sh` checks frames; the redraw feel is checked by eye). Pass: each collection's clips appear in one step with no flash or stutter.
 - AI result Paste & Long Summarize (needs Apple Intelligence on hardware): run Summarize or Key Points on a short clip and a very long text, wait over 20 seconds on the result panel, and press Return. Pass: the answer for the whole text lands in the target app, Copy Result files it in history, Paste does not, and the source clip moves to the front (`AIEvalsTests` / `AIResultDelayedPasteUITests` cover the deterministic stub path).
@@ -281,14 +281,14 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 - Drag cards out of the shelf onto a real app window behind the glass (e.g. Claude desktop input, Notes, Safari address bar, Desktop, Finder — `scripts/drag-and-hover/` covers the pointer leave/re-enter clearance). Pass: the shelf goes click-through outside the panel, drops land as expected, holding > 3 s mid-drag keeps the shelf open, and Esc cancels cleanly.
 - Copy a GIF with Copy Image in live Chrome, Arc, and Edge (`BrowserGIFDumpTests` replays captured dumps; spot-check live browsers after major browser updates). Pass: it plays on the card.
 - Remote photos and Paste the Previous Clip after an iPhone copy (hardware Universal Clipboard, iOS): copy a photo or PDF on the iPhone, then paste a file clip whose file you deleted (`RemotePastePreviousTests` and `DeletedFilePasteTests` cover the core/hosted logic). Pass: nothing from the phone is kept, "Left out of your history" counts it in Settings → Privacy, ⌘V still pastes it, and a toast warns for the deleted file.
-- Split to a stack with an advance key (ADR 0087), on hardware with Accessibility (`StackPasteTests` and `StackAdvanceKeyTests` automate *Then: Tab* advance-key recording, no key after the last clip, and `"Contents hidden"` in the HUD): copy three lines and a 2×3 range from Numbers. *Paste Lines One by One* into a Safari form with *Then: Tab*, and *Paste Cells One by One* into a Numbers column with *Then: Return*. Pass: the *Then* menu opens from the panel without taking focus from the target; each ⌘V fills the next field, no key after the last clip, and holding ⌘ for 2 s after a ⌘V presses nothing (never ⌘Tab). With a secret split, the panel shows only dots.
-- A snippet with fill-ins (ADR 0017), on hardware in Mail, Notes, a browser field and Terminal (`FillInPromptUITests` automates shelf paste, prompt expansion on confirm, and Escape cancel; `FillInPromptPanelTests` verifies the non-activating keyable panel properties): paste from the shelf, `⌃N`, and Paste the Previous Clip (including Paste One by One with a fill-in in the selection). Pass: prompt opens without stealing Dock/menu bar, Return pastes within ~300 ms, Esc pastes nothing, and ⌃⌘Q lock keeps the prompt open.
+- Split to a stack with an advance key (ADR 0009), on hardware with Accessibility (`StackPasteTests` and `StackAdvanceKeyTests` automate *Then: Tab* advance-key recording, no key after the last clip, and `"Contents hidden"` in the HUD): copy three lines and a 2×3 range from Numbers. *Paste Lines One by One* into a Safari form with *Then: Tab*, and *Paste Cells One by One* into a Numbers column with *Then: Return*. Pass: the *Then* menu opens from the panel without taking focus from the target; each ⌘V fills the next field, no key after the last clip, and holding ⌘ for 2 s after a ⌘V presses nothing (never ⌘Tab). With a secret split, the panel shows only dots.
+- A snippet with fill-ins (ADR 0016), on hardware in Mail, Notes, a browser field and Terminal (`FillInPromptUITests` automates shelf paste, prompt expansion on confirm, and Escape cancel; `FillInPromptPanelTests` verifies the non-activating keyable panel properties): paste from the shelf, `⌃N`, and Paste the Previous Clip (including Paste One by One with a fill-in in the selection). Pass: prompt opens without stealing Dock/menu bar, Return pastes within ~300 ms, Esc pastes nothing, and ⌃⌘Q lock keeps the prompt open.
 - App filter chip hover feel (`AppChipHoverTests` moves a real pointer and records video in the result bundle): spot-check by hand on a real history to confirm the hover expansion feels steady.
 
 **Privacy**
 - Copy from 1Password or Apple Passwords (spot-check live apps after OS/app updates; `ExclusionRulesTests` and `BundleIDDriftTests` cover the bundle IDs). Pass: it is not captured.
 - Real Touch ID hardware prompt & password fallback (`ShelfAuthenticationTests` and `BiometricLockOverlayUITests` cover the grace timer and UI-test flow; spot-check real Touch ID sensor once per release). Pass: Touch ID unlocks, password fallback works, and the grace window is shared across protected actions.
-- A photo of a real card (iPhone camera, AirDropped) and a screenshot of a card number, both copied (ADR 0091; `SplitCardDetectionTests` and `RecognizedTextIngestTests` cover the scan, `SecretPictureUITests` the cover with a drawn card). Pass: both are covered before any thumbnail appears (lock, "Picture" label, dots and a Card badge, with the content filter on and set to Show), Show asks for Touch ID and then draws the picture, Hide covers it again, and a paste still writes the picture.
+- A photo of a real card (iPhone camera, AirDropped) and a screenshot of a card number, both copied (ADR 0003; `SplitCardDetectionTests` and `RecognizedTextIngestTests` cover the scan, `SecretPictureUITests` the cover with a drawn card). Pass: both are covered before any thumbnail appears (lock, "Picture" label, dots and a Card badge, with the content filter on and set to Show), Show asks for Touch ID and then draws the picture, Hide covers it again, and a paste still writes the picture.
 - Live Google Meet screen share in Chrome (whole screen and single window, `ScreenShareDetector` logic is unit-tested). Pass: cards cover within 3 s when sharing starts.
 
 **Look and feel**
@@ -309,7 +309,7 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 - `TopShelfUndoUITests` verifies the banner fits inside the top shelf and is reachable after deleting a clip or collection.
   It uses ⌘Z to verify both items return. `make bench-undo` measures timing.
 
-**Cards, cover, No Results and the click hint (ADRs 0026 to 0029)**
+**Cards, cover, No Results and the click hint (ADRs 0003, 0009, 0015)**
 - Content-first cards visual spot-check on physical display (`test_coveredCard_showsNumberKindAndAge`, `CardConcealmentTests`, `CoveredMenuWiringTests`, `FilterMenuLabelTests` cover automated checks).
 
 The November hand-check audit retains physical checks for actual host keyboard height, swift scroll reversals, the
@@ -318,7 +318,7 @@ cross-device iCloud delivery. Simulator and hosted tests cover the surrounding l
 and UI state.
 
 ## The Mac widget (a release signed with both profiles)
-Only an exported build made with `SYNC_PROFILE` and `WIDGET_PROFILE` can show it (ADR 0059, `docs/release.md`); the
+Only an exported build made with `SYNC_PROFILE` and `WIDGET_PROFILE` can show it (ADR 0023, `docs/release.md`); the
 snapshot logic is covered by `WidgetSnapshotKeeperTests`, `WidgetSnapshotGateTests`, `WidgetSharingTests` and the
 `pesto://clip` cases of `AutomationURLHandlerTests`. By hand, on that build:
 - `scripts/check-widget-signing.sh` passes; the launched app logs no `AMFI` or "No matching profile found", and sync
@@ -361,7 +361,7 @@ also compiles `Tests/PestoCoreTests/Sync`, which proves the sync format and its 
 AppKit is left out in `Pesto.yml`. The gate does not run these tests yet. A simulator has no iCloud Keychain, no real
 iCloud Drive and no Face ID hardware: those are hand checks on a device. `LayoutSwapUITests` (iPad) forces the library's size class with `PESTO_UITEST_SIZE_CLASS` and flips it with a control only a `-UITestMode` Debug build carries (`UITestLayout`), because XCUITest cannot resize an iPad window: it proves an unsaved Edit Text draft, the search text, the open clip and the first visible card (`PESTO_UITEST_EXTRA_CLIPS` seeds filler notes so the grid scrolls) survive the swap there and back; a real Split View resize stays a hand check. `LibraryEditingUITests` (iPhone) edits a clip's
 text in the detail, goes from Dark back to System and samples the ground and the Settings sheet for light pixels,
-picks a collection's icon, and shows the "Add what you copied" banner. The capture cover is also on screen in `PrivacyUITests` through `PESTO_UITEST_DEFAULT_uitestForcesSceneCapture=true` (with `screenSharingPrivacy=true`), a DEBUG-only switch honored only in `-UITestMode`: the simulator never reports a real capture (UIKit's `sceneCaptureState` trait can be overridden by an app but not set from outside, `simctl io recordVideo` does not change it, and the simulator's external display is not a mirror), so a real recording, mirroring and AirPlay stay hand checks. Pass 2 adds `MobileSnippetTests`, `MobileRetentionTests`, `MobileLinkPreviewTests`, `GIFAddressTests`, `CardCopyActionsTests`, `MobileAddClipboardTests` and the date and Other Devices chips in `LibraryFilterTests`; each uses fakes, temp folders and a fetcher that counts calls, never the network. The History Lock and the cover (ADR 0054) are unit-tested in `MobileHistoryLockTests` and `MobileContentCoverTests` (a lock built with closures for its setting and timeout, never the real preferences) and on screen in `PrivacyUITests` (iPhone: the lock screen with no card, `PESTO_UITEST_DEFAULT_biometricLockEnabled=true` and `uitestAuthenticationGranted`; Hide Clip Contents). `simctl io recordVideo` does not change the scene's capture trait, so the cover during a real recording, mirroring or AirPlay, Face ID and the App Switcher picture are hand checks on a device. The background sync refresh is unit-tested
+picks a collection's icon, and shows the "Add what you copied" banner. The capture cover is also on screen in `PrivacyUITests` through `PESTO_UITEST_DEFAULT_uitestForcesSceneCapture=true` (with `screenSharingPrivacy=true`), a DEBUG-only switch honored only in `-UITestMode`: the simulator never reports a real capture (UIKit's `sceneCaptureState` trait can be overridden by an app but not set from outside, `simctl io recordVideo` does not change it, and the simulator's external display is not a mirror), so a real recording, mirroring and AirPlay stay hand checks. Pass 2 adds `MobileSnippetTests`, `MobileRetentionTests`, `MobileLinkPreviewTests`, `GIFAddressTests`, `CardCopyActionsTests`, `MobileAddClipboardTests` and the date and Other Devices chips in `LibraryFilterTests`; each uses fakes, temp folders and a fetcher that counts calls, never the network. The History Lock and the cover (ADR 0020) are unit-tested in `MobileHistoryLockTests` and `MobileContentCoverTests` (a lock built with closures for its setting and timeout, never the real preferences) and on screen in `PrivacyUITests` (iPhone: the lock screen with no card, `PESTO_UITEST_DEFAULT_biometricLockEnabled=true` and `uitestAuthenticationGranted`; Hide Clip Contents). `simctl io recordVideo` does not change the scene's capture trait, so the cover during a real recording, mirroring or AirPlay, Face ID and the App Switcher picture are hand checks on a device. The background sync refresh is unit-tested
 (`SyncExchangeTests`: the scheduling decision, the declared task, the same exchange as pull to refresh); a real
 background launch is a hand check on a device.
 
@@ -371,7 +371,7 @@ and in the iOS app (`MobileInboxTests`, `MobileShortcutsTests`), always with a t
 the real app group or Keychain. `PestoShare` itself has no test target: the system share sheet cannot be driven from a
 UI test of Pesto, so sharing from Safari or Notes into Pesto is a hand check (build, launch Pesto once, share, reopen).
 
-The AutoFill set (ADR 0051) is tested in Core on the Mac (`QuickInsertSelectionTests`: what may enter, the order and
+The AutoFill set (ADR 0022) is tested in Core on the Mac (`QuickInsertSelectionTests`: what may enter, the order and
 the bounds; `QuickInsertEnvelopeTests`: sealing, refusals, no plaintext in the bytes; `QuickInsertMenuTests`: the
 picker's sections, search and empty states) and in the iOS app (`MobileQuickInsertTests`: off means no file and no
 Keychain read, a history change and leaving the foreground write it, Clear History empties it, a clip made secret
@@ -381,7 +381,7 @@ AutoFill & Passwords listed Pesto and accepted the switch. Calendar offered Auto
 menu. Verify end-to-end insertion on a signed test device. A hosted picker demo checks the selection and text
 insertion callback in a sample form. It cannot confirm system integration.
 
-The keyboard (ADR 0061) reads the same set. Its decisions are tested in Core (`KeyboardMenuTests`: the four states,
+The keyboard (ADR 0022) reads the same set. Its decisions are tested in Core (`KeyboardMenuTests`: the four states,
 that without Full Access the set is never loaded and the order of sections; `QuickInsertEntryLabelTests`: a snippet
 shown as it would insert; `QuickInsertEnvelopeTests`: the file's modification date that
 tells the keyboard to re-open it, and `openSet`, the read AutoFill and the keyboard share). The iOS test target compiles
@@ -390,7 +390,7 @@ tells the keyboard to re-open it, and `openSet`, the read AutoFill and the keybo
 UI test cannot add a keyboard in iOS Settings or grant it Full Access, so the keyboard in another app is a hand check
 on a device (below).
 
-The widget snapshot (ADR 0052) is tested in Core (`WidgetSnapshotSelectionTests`: what may enter, the order and the
+The widget snapshot (ADR 0023) is tested in Core (`WidgetSnapshotSelectionTests`: what may enter, the order and the
 bounds, the fullest snapshot still sealing; `WidgetSnapshotSealingTests`: refusals, no plaintext in the file, neither
 file's key opening the other; `WidgetContentTests`: each family's clips and state and the timeline's moments;
 `WidgetLinkTests`: the three accepted link shapes; `WidgetTapTests`: what each setting does to each kind, and the http(s)-only rule) and in the iOS app (`MobileWidgetTests`: no widget means no file and no
@@ -408,7 +408,7 @@ scope, and stages a stale link), a this-device key in `MemorySecrets` and a temp
 Drive. A real iCloud Drive folder picked in the file picker, the sync key arriving through iCloud Keychain on a
 device, file-presenter callbacks from the iCloud daemon and the app's return from the background are hand checks.
 
-Pass 3 (ADR 0058) is covered in `CardCopyActionsTests` (Copy As JSON and Markdown, Decode JWT: what is offered, that it asks first, that Copy Payload closes it), `JWTDecodingTextTests` (Core), `GIFSharingTests`, `GIFSharingInTests` and the GIF cases of `SharedInboxTests` (a GIF beside a still is kept whole, one over the limit refused), `CardAIActionsTests` and `MobileAITests` (what is offered or greyed out and why; a fake model, never the real one), `AskPestoLibraryTests` (the chip, the rules by hand with the model off, the index narrowed to kinds and a day) and `SmartCollectionEditingTests` (every field makes a valid rule, Undo, a newer Pesto's rules kept). `Pass3UITests` (iPhone) drives Decode JWT with and without authentication (`PESTO_UITEST_JWT=1` adds a token; `PESTO_UITEST_DEFAULT_uitestAuthenticationGranted`), an AI action on the fixture model (`PESTO_UITEST_AI_FIXTURE=1`), the greyed-out menu with `PESTO_UITEST_DEFAULT_appleIntelligenceEnabled=false`, the Ask chip and a smart collection.
+Pass 3 (ADR 0020) is covered in `CardCopyActionsTests` (Copy As JSON and Markdown, Decode JWT: what is offered, that it asks first, that Copy Payload closes it), `JWTDecodingTextTests` (Core), `GIFSharingTests`, `GIFSharingInTests` and the GIF cases of `SharedInboxTests` (a GIF beside a still is kept whole, one over the limit refused), `CardAIActionsTests` and `MobileAITests` (what is offered or greyed out and why; a fake model, never the real one), `AskPestoLibraryTests` (the chip, the rules by hand with the model off, the index narrowed to kinds and a day) and `SmartCollectionEditingTests` (every field makes a valid rule, Undo, a newer Pesto's rules kept). `Pass3UITests` (iPhone) drives Decode JWT with and without authentication (`PESTO_UITEST_JWT=1` adds a token; `PESTO_UITEST_DEFAULT_uitestAuthenticationGranted`), an AI action on the fixture model (`PESTO_UITEST_AI_FIXTURE=1`), the greyed-out menu with `PESTO_UITEST_DEFAULT_appleIntelligenceEnabled=false`, the Ask chip and a smart collection.
 
 ### iPhone and iPad: what only a device can check
 
@@ -430,45 +430,45 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
   press inserts and stays, with a checkmark. Note which keyboard the tap lands on with three or more keyboards. A clip
   with a secret never appears.
 - **Fresh set**: pin another clip in Pesto, switch back to the keyboard: it shows without restarting anything.
-- **Chips and collections** (ADR 0062): in Pesto's iOS settings, under AutoFill and keyboard, open Collections and add two and reorder
+- **Chips and collections** (ADR 0022): in Pesto's iOS settings, under AutoFill and keyboard, open Collections and add two and reorder
   them: the keyboard's chips follow, after Recent, Pinned and Snippets. A clip copied on the Mac shows a laptop.
 - **Word search**: in Notes type `basil`, switch to Pesto: a `"basil"` chip leads and only matches show; pick one:
   `basil` is replaced by the clip. Type `zzq`: the chip dims and the clips show unfiltered; × drops it. With the caret
   inside a word, no chip. Repeat the replace in a Safari web page's text field (each Delete must remove one
   character there too), and with "Stay in Pesto" tap a second match: the first clip is not touched.
-- **Search page** (ADR 0063): tap the magnifying glass: the field, a row of clips and the letters show and the keyboard
+- **Search page** (ADR 0022): tap the magnifying glass: the field, a row of clips and the letters show and the keyboard
   grows; type `bas`: the row narrows and nothing appears in the app's field; 123 types digits into the search; pick a
   clip: it is inserted and the page closes; Done closes it without inserting.
-- **Ask** (ADR 0116): at the largest set (ADR 0113), with Instruments' `os_signpost` instrument (`net.copypesto.pesto`
+- **Ask** (ADR 0022): at the largest set (ADR 0022), with Instruments' `os_signpost` instrument (`net.copypesto.pesto`
   subsystem, `Ask` category, `"Ask"` interval from the tap to the filters, attached to All Processes) and Xcode's
   memory gauge attached to `PestoKeyboard`, type `links from last week` and tap Ask, once right after the keyboard
   opens (cold) and once again (warm). Pass: the control spins with Asking…, the word matches stay on screen, the page
   closes into the chip with what it found, VoiceOver reads the filters, and memory stays within the keyboard limit.
-  Record both times in ADR 0116. Typing while it asks drops the answer. Again with Pesto's Apple Intelligence switch
+  Record both times in ADR 0022. Typing while it asks drops the answer. Again with Pesto's Apple Intelligence switch
   off, and on an iOS 18 device or simulator: the rules answer, with no model.
-- **Layouts and keys** (ADR 0066): with English and Hebrew keyboards added in iOS Settings, the language key names the
+- **Layouts and keys** (ADR 0022): with English and Hebrew keyboards added in iOS Settings, the language key names the
   layout and holding space switches to Hebrew (Delete at the end of the top row); a held key shows its callout, a longer
   hold on `e` offers é, and sliding picks one; Shift once, a double tap locks caps. Add Korean: ㅎ ㅏ ㄴ types 한 and
   Delete leaves 하. Add Japanese: the field says it needs the system keyboard. Compare the keys side by side with
   Apple's keyboard (height, gaps, the callout).
-- **Save Selection** (ADR 0105): select a sentence in Notes and switch to Pesto: *Save Selection* leads the chips; a
+- **Save Selection** (ADR 0022): select a sentence in Notes and switch to Pesto: *Save Selection* leads the chips; a
   tap says *Saved*, the clip leads All and the chip goes until another selection. Return always types a new line.
-- **Settings inside the keyboard** (ADR 0074): the gear chip at the end of the chips opens them; Small,
+- **Settings inside the keyboard** (ADR 0022): the gear chip at the end of the chips opens them; Small,
   Medium and Large resize the keyboard while your cards preview the size, two rows at Medium and Large upright; the
   Large preview fits without clipping the header; the ↗ button opens Pesto at Keyboard & AutoFill. Pesto's own
   Keyboard & AutoFill page shows the same preview framed as the keyboard and follows the size picker. The AutoFill
-  picker has no gear (ADR 0073).
-- **Cards like the app's** (ADR 0074): with sync on and clips from the Mac, keyboard, AutoFill and widget cards lead
+  picker has no gear (ADR 0022).
+- **Cards like the app's** (ADRs 0022, 0023): with sync on and clips from the Mac, keyboard, AutoFill and widget cards lead
   their foot line with the app's icon and glow faintly in its color, light and dark; Increase Contrast turns the glow
   off; a tinted or clear Home Screen and the Mac's desktop widget show no glow or icon.
-- **Language key** (ADR 0074): with English and Hebrew keyboards, the search page shows EN beside 123; a tap shows HE
+- **Language key** (ADR 0022): with English and Hebrew keyboards, the search page shows EN beside 123; a tap shows HE
   and Hebrew letters; with one keyboard there is no key. Holding space still switches.
 - **Scrolling the row** (with 20 or more clips, some pictures): fling the cards left, and while they still glide fling
   them back; start some drags slowly on a card, some near the screen's edges. Pass: the row always follows the finger
   at once, no card inserts during a drag, a tap still inserts and a hold still does the other insert. With "Stay in
   Pesto", insert a clip: the row stays where it was (it used to jump back to the first card).
 
-### Widget pages on a device (ADR 0067)
+### Widget pages on a device (ADR 0023)
 - Add a medium and a large Recent Clips widget: medium shows two cards side by side, large two by two, each near the
   card's shape; on iPad add the extra large one (two by four, no page buttons).
 - Press the chevrons: the page turns within a second, the dots follow, the last page wraps to the first. Press a dozen
@@ -485,13 +485,13 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
 - **No paste prompt**: in all of the above, iOS never asks to allow a paste from Pesto.
 - **Memory**: run `PestoKeyboard` from Xcode attached to Notes and watch the memory gauge while the full set shows and
   the pad opens and closes: it stays well under the keyboard extension limit, and drops after the keyboard is hidden.
-- **Lock Screen widgets** (ADR 0084): test circular, rectangular, and inline widgets on a physical iPhone. Upgrade
+- **Lock Screen widgets** (ADR 0023): test circular, rectangular, and inline widgets on a physical iPhone. Upgrade
   widgets with both old toggle values. Verify their source and tap choices persist. Test while locked and unlocked
   with the iOS Lock Screen Widgets setting both on and off. A redacted widget must disclose no clip text, collection
   name, source, VoiceOver detail or clip-specific action. Verify History Lock, content cover and expiry separately.
 - **iPad**: the cards in three columns, and the same states with a hardware keyboard attached.
 
-Backup by hand (ADR 0078) is unit-tested in `MobileBackupTests` (a backup made on one state restored on another, the recovery key shown only when needed, a weak passphrase, secrets left out, saved and cancelled) and on screen in `BackupUITests` (iPhone: a recovery-key-only backup shows its key before Save to Files is enabled; the key store is in memory and Files is never opened). Hand checks on a device: save to iCloud Drive and restore from a file that is not downloaded yet (the coordinated read brings it down), restore a Mac's backup with its passphrase and with its recovery key, and send the app away during a large restore.
+Backup by hand (ADR 0010) is unit-tested in `MobileBackupTests` (a backup made on one state restored on another, the recovery key shown only when needed, a weak passphrase, secrets left out, saved and cancelled) and on screen in `BackupUITests` (iPhone: a recovery-key-only backup shows its key before Save to Files is enabled; the key store is in memory and Files is never opened). Hand checks on a device: save to iCloud Drive and restore from a file that is not downloaded yet (the coordinated read brings it down), restore a Mac's backup with its passphrase and with its recovery key, and send the app away during a large restore.
 
 ## Lessons from the test suite
 

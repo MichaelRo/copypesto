@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("What the keyboard offers to save from the text the person selected (ADR 0105)")
+@Suite("What the keyboard offers to save from the text the person selected (ADR 0022)")
 struct KeyboardSelectionTests {
     @Test("a selection is offered as it is, without the blank space around it, lines included")
     func whenTextIsSelected_thenItIsOfferedTrimmed() {

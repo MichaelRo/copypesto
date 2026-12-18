@@ -77,7 +77,7 @@ extension HostedGlobals {
             #expect(state.isHistoryLockedNow())
         }
 
-        @Test("locking the history ends a pairing code on screen at once (ADR 0121)")
+        @Test("locking the history ends a pairing code on screen at once (ADR 0017)")
         func lock_endsAShownPairingCode() async throws {
             AppDefaults.store.set(true, forKey: key)
             defer { AppDefaults.store.removeObject(forKey: key) }

@@ -28,7 +28,7 @@ final class DocScreenshotTests: PestoUITestCase {
         capture("showcase-light")
     }
 
-    /// ADR 0035: the shelf on Glass, for the Shelf surface paragraph of the guide. The other pictures show the default.
+    /// ADR 0013: the shelf on Glass, for the Shelf surface paragraph of the guide. The other pictures show the default.
     func test_shelf_glass() {
         showShelf(mode: "light", surface: "glass")
         capture("showcase-glass")

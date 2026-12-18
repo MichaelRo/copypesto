@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// The keyboard's additions in the app group (ADR 0104): written by the keyboard, removed by the app on Clear History,
+/// The keyboard's additions in the app group (ADR 0022): written by the keyboard, removed by the app on Clear History,
 /// the History Lock and when the keyboard is turned off. Sealed under a key derived from the quick-insert key, so that
 /// key still opens only the set, and the additions key only this file.
 public struct KeyboardAdditionsFile: Sendable {

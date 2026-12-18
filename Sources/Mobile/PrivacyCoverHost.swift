@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-/// The App Switcher keeps a picture of the app as it left (ADR 0054): when the scene enters the background while
+/// The App Switcher keeps a picture of the app as it left (ADR 0020): when the scene enters the background while
 /// unlocked, a window above sheets covers it calmly so no card, detail or editor appears in the snapshot, while
 /// `.inactive` system prompts such as Face ID are never obscured.
 struct PrivacyCoverHost: UIViewRepresentable {

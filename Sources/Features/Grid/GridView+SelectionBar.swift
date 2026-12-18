@@ -169,7 +169,7 @@ extension GridView {
         }
     }
 
-    /// Paste Lines / Cells One by One (ADR 0087): one clip's parts become a stack, started like Paste One by One. A
+    /// Paste Lines / Cells One by One (ADR 0009): one clip's parts become a stack, started like Paste One by One. A
     /// secret's parts stay protected and are pasted without being shown.
     func pasteSplitOneByOne(_ item: ClipboardItem, by split: StackSplit) {
         guard !appState.isHistoryLockedNow(), !appState.isWithheldByCollectionLock(item) else { return }

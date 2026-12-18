@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// New Snippet (ADR 0120), the one snippet editor with a sheet of its own because there is no clip yet: a title, the
+/// New Snippet (ADR 0016), the one snippet editor with a sheet of its own because there is no clip yet: a title, the
 /// text with its questions drawn as they are typed and Insert ▾ under it, then "When you copy" and the starters. An
 /// existing snippet is edited in its own card in the detail.
 struct MobileSnippetEditorView: View {

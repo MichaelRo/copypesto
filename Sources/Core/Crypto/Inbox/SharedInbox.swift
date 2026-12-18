@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The app group's inbox (ADR 0047): the public key the app publishes, and one sealed file per shared item. The share
+/// The app group's inbox (ADR 0021): the public key the app publishes, and one sealed file per shared item. The share
 /// extension only seals and deposits; the app reads, opens and removes. Nothing here ever holds plaintext on disk.
 public struct SharedInbox: Sendable {
     public let root: URL

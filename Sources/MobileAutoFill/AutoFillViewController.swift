@@ -5,7 +5,7 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// The AutoFill extension's principal class (ADR 0051). It offers text insertion and nothing else: every password,
+/// The AutoFill extension's principal class (ADR 0022). It offers text insertion and nothing else: every password,
 /// passkey and one-time-code entry point is cancelled. It opens the sealed quick-insert set with the shared key and
 /// never the store, the history key or the inbox.
 final class AutoFillViewController: ASCredentialProviderViewController {

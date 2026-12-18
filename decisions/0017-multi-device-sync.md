@@ -1,0 +1,95 @@
+# 0017. Multi-device sync uses encrypted, signed per-device logs in a chosen folder, hardened pairing by code or eight words, and a verified read-only device list
+
+Status: Accepted
+
+## Context
+Backups (ADR 0010) restore a point-in-time archive; they do not keep multiple Macs, iPhones and iPads in step. Sync
+must keep the history key strictly this-device-only (ADR 0002), use zero Pesto servers or new network endpoints
+(ADR 0005), treat the sync folder (iCloud Drive, Dropbox or any synced folder) as untrusted eventually consistent
+storage, keep secrets masked and opt-in (ADR 0003), and provide trustworthy pairing and device visibility without
+exposing an attackable device-management surface.
+
+## Decision
+**One-writer folder layout (`Pesto Sync/`, `Core/Sync` with zero networking APIs, `SyncNetworkScanTests`).**
+- `vault-<epoch>.pestosync` (starting at `vault-1.pestosync`, incrementing on Reset Sync): written once per epoch by
+  the creator (magic, version, 16-byte vault id, `HMAC(syncKey, "pesto.sync.check.v1" | vault id | epoch)`, signed).
+- `left/<device id>`: root-level signed departure marker written on Leave Sync.
+- `devices/<device id>/` (random device id, strictly `[A-Za-z0-9][A-Za-z0-9_-]*`, ≤ 64 bytes, never a path traversal):
+  - `device.pestodev`: sealed under sync key, signed (device id, name, Ed25519 + ML-DSA-65 signing keys, X25519 + X-Wing
+    agreement keys, epoch, `createdAt`; ADR 0018).
+  - `about.pestoinfo`: sealed under epoch sync key (AAD: group, epoch, device id), signed over exact bytes (device kind,
+    who this device allowed and when).
+  - `log/<first seq>-<last seq>.pestolog`: immutable segments written `.partial` → renamed; compacted past 100 segments
+    into a new `.pestolog` segment whose signed manifest sets `snapshot: true`.
+  - `blobs/<HMAC(HKDF(syncKey, "pesto.sync.blobname.v1"), plain SHA-256)>.pestoblob`: immutable payloads > 256 KB.
+  - `apps.pestoapps` (`SyncAppCatalog`, written by Macs only, up to 128 newest apps, ≤ 8 KB PNG icons, sealed and signed;
+    read into `SourceAppCatalogStore` on iOS, max 256 apps, cleared by Clear History; ADR 0013).
+  - `head.pestohead`: signed cursor file for this device.
+- Foreign files and provider conflict copies are ignored. Undownloaded cloud placeholders (`SF_DATALESS` on any
+  provider, `SyncFileAvailability`) are requested in background and skipped until hydrated.
+
+**Cryptographic framing, merge & trust hardening.**
+- **Per-file subkeys & signatures:** `HKDF(syncKey, salt: file id, info: "pesto.sync.file.v1")`, chunk AAD
+  `SHA256(magic | file id) | index | isManifest`. Every manifest chains the previous manifest hash, chunk tags digest,
+  epoch and sequence range, and is signed by the device's own key (`SyncTrust.deviceKeyIDs` enforces signer == device;
+  hybrid Ed25519 + ML-DSA-65 on OS 26+, ADR 0018).
+- **Small-file cap (`SyncSmallFile`, `SyncSmallFileScanTests`):** refuses non-regular files (FIFO/pipe hang) and any
+  vault, device, identity, grant, join request, about or app-catalog file > 1 MiB before reading.
+- **Sealed high-water marks & vault floor (`SyncHighWater.vaultFloor`):** each device pins the joined group id, highest
+  epoch, per-peer sequence/chain hash, and verified peers. Hidden newer vaults (epoch rollback), swapped groups, forks,
+  broken chains, bad signatures and timestamps > 7 days ahead are refused.
+- **Separate sync key & opt-in per device (`Setting.syncEnabled`, default `false`):** never auto-enabled; history key
+  never syncs. Uses iCloud Keychain (`kSecAttrSynchronizable`, account `sync-key.<vault id>.<epoch>`) when profile-signed
+  (`make release SYNC_PROFILE=…`, `scripts/check-sync-signing.sh`), or a this-device Keychain item joined manually.
+  Turning off stops I/O; Leave Sync writes the signed `left/<device id>` departure marker, removes `devices/<device id>`,
+  disables the journal, clears `SyncHighWater` and rotates `syncDeviceSerial`, without deleting keys (deleting a
+  synchronizable iCloud Keychain sync key would remove it from other devices on the same Apple Account; only Reset Sync
+  rotates the epoch key).
+  On iOS, folder access is reference-counted per holder (foreground + background refresh), cancellation is checked
+  between segments/records, and stale bookmarks renew automatically when resolvable.
+- **Merge through `StorageService.ingest`:** hybrid logical clock `(wall ms, counter, device id)`. Matches by id first
+  (remote text edits replace in place via `StorageService.replaceText` keeping local metadata/shortcuts, ADR 0016), then
+  by plain SHA-256 content digest for independent copies. Only `DeletionReason.user` tombstones travel (never retention);
+  tombstones omit `plainHash` for unsynced secrets, credentials, and when another clip still holds the text (ADR 0016).
+  Withdrawals name id only. Local echo guards are restored after sync inserts.
+- **Secrets & tighten-only privacy (ADR 0003):** secrets stay local unless "Also sync clips with secrets" is enabled;
+  credentials (`credential`) and clips > 10 MB never sync. `SyncCuration.sensitivity` travels when secrets sync;
+  receivers only tighten and map unknown categories to `markedSecret`. Sync never uncovers `alwaysCovered`, never
+  teaches learned rules, and Strict filtering refusals advance the cursor without emitting peer deletions.
+
+**Three ways to join (when not using iCloud Keychain) & Reset Sync.**
+1. **Recovery key:** 256-bit sync key in base32 with 2-byte checksum behind fresh authentication (ADR 0003).
+2. **Eight stretched pairing words (`SyncPairingCode`):** 80 bits via PBKDF2-HMAC-SHA256 (600,000 iterations) over
+   vault id and sorted public keys (`v2` includes PQ keys, ADR 0018); join requests expire after 24 h; grant keys are
+   verified with `SyncVault.accepts` before saving; sync key transfers via HPKE grant (X-Wing v2 on OS 26+, ADR 0018).
+3. **One-time QR pairing code (`SyncPairingOffer`, `PESTO-PAIR:1:`):** carries zero key — only version, role, group id,
+   key fingerprint, 32-byte in-memory random secret (5-minute lifetime, never written to disk/logs, ended by Cancel/Lock/
+   Leave/Reset/backgrounding), expiry and device id. Proved via HKDF+HMAC-SHA256 `pairingTag` inside the signed request
+   (Flow A: member shows, iPhone/iPad scans) or signed grant (Flow B: joiner shows, enrolled iPhone/iPad scans). Two
+   scanners cancel the code; bad tags are silently ignored without rate-cap DoS; tagged requests never fall back to
+   words; drawn only after Show and covered during screen sharing.
+- **Reset Sync (`ProtectedAction`):** generates a fresh sync key and new epoch (`vault-<epoch>.pestosync`), drops old
+  `.pestogrant` files, and is the sole action to rotate access (must be paired with removing a lost device from Apple ID
+  when using iCloud Keychain).
+
+**Read-only verified device list ("Devices in This Sync").**
+- Lists only devices whose `device.pestodev` opened under the current epoch key and verified its signature (never
+  `identity.pestokey`, join requests or old epochs).
+- Verified devices are pinned in sealed high-water storage; if a device's files disappear without a signed Leave Sync
+  marker, it stays listed as "No changes received since <date>" (making provider hiding visible). "Added by <name>"
+  comes only from verified `about.pestoinfo`. Never shows device ids, fingerprints, "Online"/"Connected", or a Remove
+  button (per-device removal requires a future rekey ADR).
+
+## Consequences
+- The folder provider sees only existence of sync, device count, file sizes and timing — never clip content, names or
+  deduped blob identity.
+- A compromised enrolled member holding the sync key can still write arbitrary clips; per-device key pinning on first
+  sight and per-device removal remain future work.
+- Tests: `SyncFormatTests`, `SyncMergeTests`, `SyncSmallFileTests`, `SyncSmallFileScanTests`, `SyncFolderServiceTests`,
+  `SyncControllerTests`, `SyncFileAvailabilityTests`, `SyncTextEditTests`, `SyncCancellationTests`,
+  `SyncFolderBookmarkTests`, `SyncPairingOfferTests`, `SyncPairingCodeControllerTests`, `SyncPairingCodeGuardTests`,
+  `SyncPairingCodeTimingTests`, `SyncDeviceListTests`, `SyncNetworkScanTests`, `SyncCaptureMethodTests`.
+
+## Docs affected
+`AGENTS.md` (security invariant 2, sync pitfall), `Sources/Core/Sync/CLAUDE.md`, `docs/sync-design.md`,
+`docs/guide/privacy-and-security.md`, `docs/guide/settings.md`, `docs/guide/faq.md`, `docs/feature-reference.md`, `README.md`.

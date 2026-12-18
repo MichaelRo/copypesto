@@ -2,9 +2,9 @@
 import PestoCore
 import SwiftUI
 
-/// The setters of the Clip window's ••• menu and of its expiry and privacy chips (ADR 0118), on the paths the card
+/// The setters of the Clip window's ••• menu and of its expiry and privacy chips (ADR 0016), on the paths the card
 /// menu uses: the expiry through `ClipEditor`, Mark as Sensitive through `ClipEditor.setSensitive`, and Treat as Secret
-/// and Not a Secret through `AppState`, which asks for Touch ID where the shelf does (ADRs 0003, 0090, 0093).
+/// and Not a Secret through `AppState`, which asks for Touch ID where the shelf does (ADR 0003).
 @MainActor
 struct ClipWindowActions {
     let item: ClipboardItem
@@ -14,7 +14,7 @@ struct ClipWindowActions {
     /// Shows a refusal in the window, where the person is looking, rather than on the shelf.
     var report: (String) -> Void = { _ in }
 
-    /// The ••• menu sets what has no chip yet; the way back is on the chip that appears (ADR 0118).
+    /// The ••• menu sets what has no chip yet; the way back is on the chip that appears (ADR 0016).
     var menuItems: [PopUpMenuItem] {
         var items: [PopUpMenuItem] = []
         if item.pinnedHotkeyIndex == nil {
@@ -105,7 +105,7 @@ struct ClipWindowActions {
         !item.isDeleted && item.modelContext != nil && !appState.isHistoryLockedNow()
     }
 
-    /// Through the card menu's path: one Undo, and a slot another clip held moves here (ADR 0118).
+    /// Through the card menu's path: one Undo, and a slot another clip held moves here (ADR 0016).
     func assignShortcut(_ slot: Int?) {
         guard canSave else { return }
         let id = item.id

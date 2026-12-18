@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The two iPhone and iPad library tips that speak from the person's own numbers (ADR 0125). Each is offered once
+/// The two iPhone and iPad library tips that speak from the person's own numbers (ADR 0012). Each is offered once
 /// ever and never while the history is locked; the library shows one banner at a time, and the clipboard offer wins.
 public enum MobileHabitTips {
     public static let addCopiesCount = 5

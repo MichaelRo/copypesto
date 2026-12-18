@@ -160,7 +160,7 @@ extension AppDelegate {
         }
     }
 
-    /// ADR 0094: the link gets a title of the person's own beside its page title, and the card number a name.
+    /// ADR 0015: the link gets a title of the person's own beside its page title, and the card number a name.
     private func titleSeededClips() {
         guard let context = appState.historyContainer?.mainContext,
               let items = try? context.fetch(FetchDescriptor<ClipboardItem>()) else { return }

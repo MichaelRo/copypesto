@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// A color a person marks a clip with (ADR 0089), named by color as Finder tags are: what each one means is theirs.
+/// A color a person marks a clip with (ADR 0015), named by color as Finder tags are: what each one means is theirs.
 /// Stored by name, synced and backed up. A name this version does not know (a mark a later version adds) is kept as it
 /// is, so an edit made here never drops it, and is not shown.
 public struct ClipMark: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {

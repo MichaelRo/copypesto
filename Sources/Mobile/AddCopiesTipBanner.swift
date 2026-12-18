@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The one-time banner for a person who adds copies with the Paste button (ADR 0125): Turn On switches on "Add copies
+/// The one-time banner for a person who adds copies with the Paste button (ADR 0012): Turn On switches on "Add copies
 /// when Pesto opens", ✕ closes it for good.
 struct AddCopiesTipBanner: View {
     let count: Int

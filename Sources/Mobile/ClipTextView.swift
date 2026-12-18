@@ -43,7 +43,7 @@ private struct ClipTextDrawing: Equatable {
     let accent: UIColor
 }
 
-/// A clip's text typed into where it is shown (ADR 0117, 0120): a `UITextView`, so a snippet's questions, fills and
+/// A clip's text typed into where it is shown (ADR 0016): a `UITextView`, so a snippet's questions, fills and
 /// optional sections are drawn as they are typed on iOS 18 too, and its edit menu carries Make Question.
 struct ClipTextView: UIViewRepresentable {
     @Binding var text: String

@@ -31,7 +31,7 @@ public enum AppIdentity {
     public static let quickInsertFileName = "quick-insert.pestoquick"
     public static let keyboardAdditionsFileName = "keyboard-additions.pestoquick"
     /// The Keychain group the iOS app, its AutoFill extension and its keyboard share, after the team prefix their
-    /// entitlements files name as `$(AppIdentifierPrefix)` (ADRs 0051, 0061).
+    /// entitlements files name as `$(AppIdentifierPrefix)` (ADR 0022).
     public static let quickInsertKeychainGroupName = "\(bundleID).quick-insert"
     /// The Info.plist key both iOS bundles carry `$(AppIdentifierPrefix)` in, so the code knows the group's full name.
     public static let appIdentifierPrefixInfoKey = "PestoAppIdentifierPrefix"
@@ -44,17 +44,17 @@ public enum AppIdentity {
         quickInsertKeychainGroup(prefix: appIdentifierPrefix(in: bundle))
     }
 
-    /// The scheme of `pesto://` links: the Mac's automation links and the iOS widget's links to a clip (ADR 0052).
+    /// The scheme of `pesto://` links: the Mac's automation links and the iOS widget's links to a clip (ADR 0023).
     public static let urlScheme = "pesto"
     public static let widgetBundleID = "\(bundleID).widget"
     /// The kind of the iOS Recent Clips widget, which the app names when it reloads its timelines.
     public static let widgetKind = "\(bundleID).recent-clips"
-    /// The kind of the iOS Lock Screen accessory widget (ADR 0065).
+    /// The kind of the iOS Lock Screen accessory widget (ADR 0023).
     public static let lockScreenWidgetKind = "\(bundleID).lock-screen-clips"
     public static let widgetKinds = [widgetKind, lockScreenWidgetKind]
     public static let widgetKeyAccount = "\(bundleID).widgetKey"
     public static let widgetSnapshotFileName = "widget-snapshot.pestowidget"
-    /// The Keychain group the iOS app and its widget share (ADR 0052), after the team prefix.
+    /// The Keychain group the iOS app and its widget share (ADR 0023), after the team prefix.
     public static let widgetKeychainGroupName = "\(bundleID).widget"
 
     public static func widgetKeychainGroup(prefix: String) -> String {

@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// Collections locked on this iPhone or iPad (ADR 0081): a setting of the device; locking needs nothing, unlocking,
+/// Collections locked on this iPhone or iPad (ADR 0003): a setting of the device; locking needs nothing, unlocking,
 /// deleting and exporting ask first; the widget and the keyboard set are written again without them.
 @MainActor
 extension MobileAppState {

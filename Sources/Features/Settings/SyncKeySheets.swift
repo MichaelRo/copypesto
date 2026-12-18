@@ -20,7 +20,7 @@ struct SyncKeychainOffSheet: View {
 }
 
 /// A build or folder without iCloud Keychain: the key comes from another device or from a recovery key. A code an
-/// iPhone or iPad scans comes first, then the words, then the recovery key (ADR 0121).
+/// iPhone or iPad scans comes first, then the words, then the recovery key (ADR 0017).
 struct SyncNeedsKeySheet: View {
     let controller: SyncController
 

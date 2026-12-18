@@ -133,7 +133,7 @@ public extension PasteStack.Item {
     }
 
     /// One plain-text item per part of `text`, cut to the stack's limits by the parts' own sizes, and how many were
-    /// left out (ADR 0087). A secret's parts stay protected and show only a mask.
+    /// left out (ADR 0009). A secret's parts stay protected and show only a mask.
     static func parts(
         of text: String, by split: StackSplit, isProtected: Bool
     )

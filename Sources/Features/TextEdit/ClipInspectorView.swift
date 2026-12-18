@@ -3,7 +3,7 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// The Clip window (ADRs 0071, 0118): one column on the theme's ground, the clip drawn as its card with its title above
+/// The Clip window (ADR 0016): one column on the theme's ground, the clip drawn as its card with its title above
 /// and its properties below, each saved as it is changed and recorded for Undo through `ClipEditor`.
 struct ClipInspectorView: View {
     let model: TextEditModel

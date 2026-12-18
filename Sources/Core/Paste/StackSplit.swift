@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// How one text clip becomes a paste stack (ADR 0087): one item per line, or one per tab-separated cell, read row by
+/// How one text clip becomes a paste stack (ADR 0009): one item per line, or one per tab-separated cell, read row by
 /// row, the way a range copied from a spreadsheet arrives.
 public enum StackSplit: String, CaseIterable, Sendable {
     case lines

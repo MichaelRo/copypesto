@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("What Pesto learns from a person's sensitivity choices (ADR 0090)")
+@Suite("What Pesto learns from a person's sensitivity choices (ADR 0003)")
 struct LearnedSensitivityRulesTests {
     private let day = Date(timeIntervalSince1970: 1_800_000_000)
     private let key = "k3v9P2xLqR8nA7Fz1JbWmYsTcUe5Hg6XnMpZjQ4D"

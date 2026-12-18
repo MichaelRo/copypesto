@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import PestoCore
 
-/// The search page's letters type into Pesto's own field and never into the app (ADR 0063).
+/// The search page's letters type into Pesto's own field and never into the app (ADR 0022).
 @Suite("The keyboard's search page")
 @MainActor
 struct KeyboardSearchTests {
@@ -323,7 +323,7 @@ struct KeyboardSearchTests {
         }
     }
 
-    @Test("Ask is fed only the page's own query: no other text reaches the interpreter (ADR 0116)")
+    @Test("Ask is fed only the page's own query: no other text reaches the interpreter (ADR 0022)")
     func whenScanned_thenAskReadsOnlyTheQuery() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources/MobileKeyboard")

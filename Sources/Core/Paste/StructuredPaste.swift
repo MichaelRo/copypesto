@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The JSON and Markdown entries of Paste As and Copy As (ADR 0033): which a clip qualifies for, and what they write.
+/// The JSON and Markdown entries of Paste As and Copy As (ADR 0009): which a clip qualifies for, and what they write.
 /// The one place that decides, so a card's menu and the paste read the same rule.
 ///
 /// A clip that is hidden, filtered, still being screened or too big is never read: the answer is "none" before any

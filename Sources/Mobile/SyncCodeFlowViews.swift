@@ -3,7 +3,7 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// The pairing-code steps of the sync sheet (ADR 0121): the code this device shows, the one-tap Allow when a scan
+/// The pairing-code steps of the sync sheet (ADR 0017): the code this device shows, the one-tap Allow when a scan
 /// arrives, waiting for the other device, allowing a device whose code this one scanned, and a code that ended.
 struct SyncCodeFlowContent: View {
     let sync: MobileSync

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Devices in This Sync on the iPhone and iPad (ADR 0122): read-only, this device first, only devices it verified.
+/// Devices in This Sync on the iPhone and iPad (ADR 0017): read-only, this device first, only devices it verified.
 struct SyncDevicesSection: View {
     let devices: [SyncDeviceEntry]
     let thisDevice: SyncDeviceKind

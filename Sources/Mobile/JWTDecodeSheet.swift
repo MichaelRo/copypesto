@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// What Decode JWT shows for a hidden token (ADR 0020): header and payload, the times as dates and a plain note that
+/// What Decode JWT shows for a hidden token (ADR 0003): header and payload, the times as dates and a plain note that
 /// nothing was verified. Its text lives only in the app state's `decodedJWT`, and the sheet is gone with the lock.
 struct JWTDecodeSheet: View {
     let result: JWTDecodeResult

@@ -3,7 +3,7 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// Adds a site or an app to what Pesto covers, by hand (ADR 0093). A site is a host name; an app is chosen from the
+/// Adds a site or an app to what Pesto covers, by hand (ADR 0003). A site is a host name; an app is chosen from the
 /// apps running now or typed as a bundle ID. Both only cover more: nothing here drops a copy.
 struct LearnedRuleAddSheet: View {
     private enum Kind: String, CaseIterable {

@@ -24,7 +24,7 @@ struct ShelfPrewarmTests {
         #expect(ShelfPrewarm.prewarmsPicture(picture()))
     }
 
-    @Test("a picture holding a secret, or still waiting for its scan, is decoded only when shown (ADR 0091)")
+    @Test("a picture holding a secret, or still waiting for its scan, is decoded only when shown (ADR 0003)")
     func whenPictureIsSecretOrPending_thenItIsNotPrewarmed() {
         #expect(!ShelfPrewarm.prewarmsPicture(picture(secret: true)))
         #expect(!ShelfPrewarm.prewarmsPicture(picture(pending: true)))

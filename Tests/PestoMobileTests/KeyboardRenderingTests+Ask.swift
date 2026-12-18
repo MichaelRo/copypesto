@@ -5,7 +5,7 @@ import Testing
 import UIKit
 @testable import PestoCore
 
-/// The Ask control on the search page and the asked chip on the shelf (ADR 0116, design A).
+/// The Ask control on the search page and the asked chip on the shelf (ADR 0022, design A).
 extension KeyboardRenderingTests {
     @Test("Ask leads the matches at every size: plain for words, accented for a question, spinning while asking")
     func whenAskIsOffered_thenItDrawsInEveryModeAndState() async throws {

@@ -5,7 +5,7 @@ import Testing
 @testable import Pesto
 
 /// The Clip window is a way of showing a clip, so a picture still waiting for its verdict shows no pixels there
-/// either (ADR 0091): Show Details… is offered on a pending card.
+/// either (ADR 0003): Show Details… is offered on a pending card.
 @Suite("The Clip window waits for a picture's verdict")
 @MainActor
 struct ClipInspectorPendingPictureTests {

@@ -6,7 +6,7 @@ import UIKit
 /// A picture fills its card edge to edge when its shape is near the card's (a very tall one from its top); otherwise it
 /// is shown whole over a blurred, darkened still copy of itself, or the card's own ground when it is transparent,
 /// placed
-/// by `PictureFrame` (ADR 0041, ADR 0080, ADR 0088). The line of facts sits on pills, never on a scrim.
+/// by `PictureFrame` (ADR 0015, ADR 0006). The line of facts sits on pills, never on a scrim.
 struct PictureCardFace<Foot: View>: View {
     let image: UIImage?
     let fit: PictureFit
@@ -14,7 +14,7 @@ struct PictureCardFace<Foot: View>: View {
     var backdrop = PictureBackdrop.blurredCopy
     var animation: GIFFrames.Animation?
     var title: String?
-    /// The link's page title under a kicker (ADR 0094).
+    /// The link's page title under a kicker (ADR 0015).
     var caption: String?
     var subtitle: String?
     @ViewBuilder let foot: () -> Foot

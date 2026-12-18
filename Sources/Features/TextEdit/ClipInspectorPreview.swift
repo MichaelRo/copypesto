@@ -6,7 +6,7 @@ import QuickLookThumbnailing
 import SwiftData
 import SwiftUI
 
-/// The Clip window's content for a clip it does not edit (ADR 0071): a picture as large as the pane allows, a file
+/// The Clip window's content for a clip it does not edit (ADR 0016): a picture as large as the pane allows, a file
 /// as its Quick Look preview (several as a list), and anything else as its hover card. The caller decides whether
 /// the clip may be shown at all (`CardConcealment`).
 struct ClipInspectorPreview: View {

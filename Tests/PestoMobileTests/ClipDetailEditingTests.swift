@@ -4,7 +4,7 @@ import Testing
 @testable import PestoCore
 @testable import PestoMobile
 
-@Suite("The detail names the clip above it and edits everything in place, with no mode to switch (ADR 0117)")
+@Suite("The detail names the clip above it and edits everything in place, with no mode to switch (ADR 0016)")
 @MainActor
 struct ClipDetailEditingTests {
     @Test("the title comes first, then the clip's card, then its collection and tags, its note and similar clips")
@@ -72,7 +72,7 @@ struct ClipDetailEditingTests {
         #expect(model.textEdit?.revision == saved.contentHash, "the next draft starts over the saved text")
     }
 
-    @Test("moving from the text to a question's field and back saves nothing; leaving both saves once (ADR 0120)")
+    @Test("moving from the text to a question's field and back saves nothing; leaving both saves once (ADR 0016)")
     func whenFocusMovesBetweenTextAndQuestions_thenOnlyLeavingBothSaves() async throws {
         let model = LibraryModel()
         var saves: [String] = []

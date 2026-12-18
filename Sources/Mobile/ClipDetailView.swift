@@ -3,7 +3,7 @@ import PestoCore
 import SwiftData
 import SwiftUI
 
-/// One clip whole, in a sheet on a compact width and in the inspector on a regular one (ADR 0117): its title above it,
+/// One clip whole, in a sheet on a compact width and in the inspector on a regular one (ADR 0016): its title above it,
 /// the clip as its Pesto card with its text typed into in place and its facts at the foot, then its collection, tags
 /// and note, all edited where they are shown, with Copy, Share and More in the toolbar.
 struct ClipDetailView: View {
@@ -127,7 +127,7 @@ struct ClipDetailView: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    /// What the card holds (ADR 0117, 0120): the text typed into where it is shown (a snippet's too), a very long one
+    /// What the card holds (ADR 0016): the text typed into where it is shown (a snippet's too), a very long one
     /// opened for editing on request, and everything else (a picture, a covered clip) shown as it is.
     @ViewBuilder
     private func cardContent(_ item: ClipboardItem, concealment: CardConcealment) -> some View {

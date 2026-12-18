@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import PestoCore
 
-@Suite("A copy is judged with what the person taught on this device (ADR 0090)")
+@Suite("A copy is judged with what the person taught on this device (ADR 0003)")
 @MainActor
 struct LearnedRulesIngestTests {
     private let token = "k3v9P2xLqR8nA7Fz1JbWmYsTcUe5Hg6XnMpZjQ4D"

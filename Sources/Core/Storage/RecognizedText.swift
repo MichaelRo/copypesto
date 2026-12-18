@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Copy Recognized Text on a picture (ADR 0034): how much of the text Pesto keeps, and which pictures offer it. The one
+/// Copy Recognized Text on a picture (ADR 0009): how much of the text Pesto keeps, and which pictures offer it. The one
 /// place that decides, before anything is decrypted, so a covered or hidden picture cannot be asked for its text.
 public enum RecognizedText {
     /// A picture's text is kept up to this many bytes of UTF-8. A screenshot of a page is a few thousand.

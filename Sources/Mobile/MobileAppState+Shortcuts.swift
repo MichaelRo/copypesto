@@ -5,7 +5,7 @@ import os
 import PestoCore
 import UniformTypeIdentifiers
 
-/// What the Shortcuts actions do, in the app's own process (ADR 0047): Add goes through ingest like any capture, and a
+/// What the Shortcuts actions do, in the app's own process (ADR 0021): Add goes through ingest like any capture, and a
 /// search hands out only what `ShortcutClipSearch` offers, so a secret's text never leaves through Shortcuts.
 extension MobileAppState {
     enum ShortcutFailure: Error, Equatable, CustomLocalizedStringResourceConvertible {

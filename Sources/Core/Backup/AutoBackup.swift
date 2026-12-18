@@ -139,7 +139,7 @@ public struct AutoBackupSettings {
         return "Pesto Backup \u{2013} \(safeMacName(name)) (\(fragment)).pestobackup"
     }
 
-    /// A backup saved by hand from an iPhone or iPad (ADR 0078): named like the Mac's, with the minute it was made,
+    /// A backup saved by hand from an iPhone or iPad (ADR 0010): named like the Mac's, with the minute it was made,
     /// so two saved on one day do not replace each other in the folder the person picks.
     public static func exportFileName(
         device name: String, deviceID: String, date: Date, timeZone: TimeZone = .current

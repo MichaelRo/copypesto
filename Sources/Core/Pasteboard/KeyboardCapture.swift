@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The one rule for a copy the keyboard sees while it is open (ADR 0104), decided from the change count and the
+/// The one rule for a copy the keyboard sees while it is open (ADR 0022), decided from the change count and the
 /// copy's types alone, before anything of its content is read: a change is handled once; a concealed or transient
 /// marker, or nothing Pesto keeps, leaves it alone; a copy from another device is kept only when the person keeps
 /// those.

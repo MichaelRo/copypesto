@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-/// The keyboard's Ask (ADR 0116). States: idle, asking(question). Ask moves to asking and replaces any question in
+/// The keyboard's Ask (ADR 0022). States: idle, asking(question). Ask moves to asking and replaces any question in
 /// flight; an answer for the current question applies once and returns to idle; cancel (an edit, the page closing,
 /// the keyboard hiding, the set going away, a pick) returns to idle and no earlier answer may apply after it.
 @Suite("The keyboard's Ask applies only the answer to the question still being asked")

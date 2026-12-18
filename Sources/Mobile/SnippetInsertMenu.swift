@@ -14,7 +14,7 @@ enum SnippetQuestionKind: String, CaseIterable, Identifiable {
     }
 }
 
-/// Insert ▾ under a snippet's text (ADR 0120): Make Question on the selection, a question of a kind, or an automatic
+/// Insert ▾ under a snippet's text (ADR 0016): Make Question on the selection, a question of a kind, or an automatic
 /// fill, each put in at the caret. The same menu sits under a snippet's card and in New Snippet.
 struct SnippetInsertMenu: View {
     /// Puts a token in at the caret, replacing the selection.

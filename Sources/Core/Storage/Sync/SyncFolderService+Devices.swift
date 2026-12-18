@@ -4,7 +4,7 @@ import os
 
 private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "SyncDevices")
 
-/// Devices in This Sync (ADR 0122). A device is listed only once its record opened under the current key with a valid
+/// Devices in This Sync (ADR 0017). A device is listed only once its record opened under the current key with a valid
 /// signature (`SyncGroup.devices`); it is then pinned in the sealed high-water record, so a provider that hides its
 /// files cannot hide it from the list, only make it "vanished". Kind and "added by" come only from details files that
 /// open under the keys of a verified record.

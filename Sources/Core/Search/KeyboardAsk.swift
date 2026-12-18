@@ -2,7 +2,7 @@
 import Foundation
 import Observation
 
-/// The keyboard's Ask (ADR 0116): one question at a time turned into filters, on the device. A new question replaces
+/// The keyboard's Ask (ADR 0022): one question at a time turned into filters, on the device. A new question replaces
 /// the one in flight, and `cancel` (an edit, the page closing, the keyboard hiding, the set going away, a pick) drops
 /// it. Only the answer to the question still being asked applies, and it applies once.
 @MainActor

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// A collection as the widget offers it in its settings (ADR 0060): what the picker lists and an empty widget draws,
+/// A collection as the widget offers it in its settings (ADR 0023): what the picker lists and an empty widget draws,
 /// never its rules or anything about its clips.
 public struct WidgetCollection: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID

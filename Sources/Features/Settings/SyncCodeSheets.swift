@@ -3,7 +3,7 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// The pairing code on this Mac (ADR 0121). To add a device it turns in place into the one-tap Allow when the scanner's
+/// The pairing code on this Mac (ADR 0017). To add a device it turns in place into the one-tap Allow when the scanner's
 /// request arrives; to join, it waits for the grant. The code is covered while the screen is shared until the person
 /// says to show it, and VoiceOver never reads what it holds.
 struct SyncShowCodeSheet: View {

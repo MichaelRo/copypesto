@@ -3,7 +3,7 @@ import Foundation
 import os
 import PestoCore
 
-/// Treat as Secret and Not a Secret from a shelf card (ADR 0090). Not a Secret shows text the scan hid, so it asks
+/// Treat as Secret and Not a Secret from a shelf card (ADR 0003). Not a Secret shows text the scan hid, so it asks
 /// for Touch ID or the password like Show does; both offer Undo and redraw the card once the change reaches it.
 extension AppState {
     private static let secretChoiceLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "SecretChoice")
@@ -84,7 +84,7 @@ extension AppState {
         }
     }
 
-    /// A choice changes every clip that holds the same text (ADR 0053), so each of their cards is redrawn.
+    /// A choice changes every clip that holds the same text (ADR 0016), so each of their cards is redrawn.
     private func clipsHoldingTheTextOf(_ id: UUID) -> [UUID] {
         historyStore?.catchUpIfNeeded()
         guard let historyStore, let hash = historyStore.item(for: id)?.contentHash else { return [id] }

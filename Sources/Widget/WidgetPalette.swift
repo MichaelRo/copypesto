@@ -9,7 +9,7 @@ struct WidgetPalette {
     /// The hairline-bordered card inside a row: white on a light ground, the dark ground lifted one step on a dark one.
     let card: Color
     let isDark: Bool
-    /// The theme's accent as hex, the glow of a card whose app gives no color (ADR 0068).
+    /// The theme's accent as hex, the glow of a card whose app gives no color (ADR 0013).
     let accentHex: String
 
     init(theme: WidgetSnapshot.Theme, isDark: Bool) {

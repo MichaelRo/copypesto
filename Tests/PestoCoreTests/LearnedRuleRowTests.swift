@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("How Settings lists a learned rule (ADR 0090)")
+@Suite("How Settings lists a learned rule (ADR 0003)")
 struct LearnedRuleRowTests {
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)

@@ -5,7 +5,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-@Suite("A clip's secret verdict travels with it (ADR 0092)", .serialized)
+@Suite("A clip's secret verdict travels with it (ADR 0003)", .serialized)
 @MainActor
 struct SyncSecretCategoryTests {
     private func itemMeta(_ record: SyncRecord) throws -> SyncItemRecord {

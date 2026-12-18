@@ -2,7 +2,7 @@
 import AppKit
 import PestoCore
 
-/// The menu bar's jar images (ADR 0101). They are drawn for 18 pt, 18 px at 1x and 36 px at 2x, so they are shown at
+/// The menu bar's jar images (ADR 0013). They are drawn for 18 pt, 18 px at 1x and 36 px at 2x, so they are shown at
 /// that size and never stretched.
 enum StatusItemGlyph {
     static let sizeInPoints: CGFloat = 18

@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The jar on its shelf with one cream card: when its step comes into view the card drops onto the shelf after a beat,
-/// then the jar's leaf settles, once (ADR 0057). The layers come from `design/source/brand-art.py --mobile`. Under
+/// then the jar's leaf settles, once (ADR 0012). The layers come from `design/source/brand-art.py --mobile`. Under
 /// Reduce Motion the final frame is drawn.
 struct WelcomeKeepArt: View {
     let isActive: Bool

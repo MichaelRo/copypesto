@@ -2,7 +2,7 @@
 import Foundation
 
 /// Joins Korean jamo typed one at a time into syllables, as the two-set (Dubeolsik) keyboard does, for the keyboard's
-/// own search field (ADR 0066). Anything that is not a compatibility jamo is appended as it is.
+/// own search field (ADR 0022). Anything that is not a compatibility jamo is appended as it is.
 public enum HangulComposer {
     private static let syllableBase: UInt32 = 0xAC00
     private static let syllableLast: UInt32 = 0xD7A3

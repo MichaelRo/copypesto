@@ -2,7 +2,7 @@
 import CoreGraphics
 import Foundation
 
-/// What a collection file may hold (ADR 0045). Version 2 adds, per clip, the clip's original data as base64.
+/// What a collection file may hold (ADR 0011). Version 2 adds, per clip, the clip's original data as base64.
 public enum CollectionFilePolicy {
     public static let currentVersion = 2
     public static let maxPayloadBytes = UndoPolicy.maxClipBytes

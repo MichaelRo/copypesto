@@ -13,9 +13,9 @@ public struct ShortcutClip: Equatable, Sendable {
     }
 }
 
-/// What a Shortcuts action or an entity query may hand out (ADR 0003, ADR 0047). A clip holding a secret is masked
+/// What a Shortcuts action or an entity query may hand out (ADR 0003, ADR 0021). A clip holding a secret is masked
 /// on screen, so a shortcut must not be a way round the mask: it is never matched and never returned, nor is a clip
-/// still being judged or one the content filter covers, nor one in a collection locked on this device (ADR 0081): every
+/// still being judged or one the content filter covers, nor one in a collection locked on this device (ADR 0003): every
 /// function takes the locked set, so a new caller cannot forget it.
 public enum ShortcutClipSearch {
     public static let scanLimit = 500
@@ -44,7 +44,7 @@ public enum ShortcutClipSearch {
         ).isConcealed && item.sensitivityRaw == nil
     }
 
-    /// What may be kept ready for another app to insert without Pesto on screen (AutoFill, ADR 0051): what Shortcuts
+    /// What may be kept ready for another app to insert without Pesto on screen (AutoFill, ADR 0022): what Shortcuts
     /// may have, but never a clip the content filter flagged whatever the filter's setting, nor one that expires,
     /// since the copy kept for insertion would outlive it.
     public static func isOfferedOutsidePesto(_ item: ClipboardItem, locked: Set<UUID>) -> Bool {

@@ -5,7 +5,7 @@ import os
 import PestoCore
 import Synchronization
 
-/// Opens the snapshot the app wrote (ADR 0052) with the key of the Keychain group only the app and the widget hold,
+/// Opens the snapshot the app wrote (ADR 0023) with the key of the Keychain group only the app and the widget hold,
 /// caching the decoded snapshot keyed by file stamp and key digest so page flips redraw without decrypting or
 /// decoding JSON again. Any missing file, missing key, or read failure clears the cache and returns nil.
 enum WidgetSnapshotReader {

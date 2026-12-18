@@ -13,7 +13,7 @@ extension ClipboardCard {
         )
     }
 
-    /// Covered until the verdict: a large text always, a picture while the content filter screens pictures (ADR 0079).
+    /// Covered until the verdict: a large text always, a picture while the content filter screens pictures (ADR 0006).
     var waitsForVerdict: Bool {
         CardConcealment.waitsForVerdict(type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode)
     }
@@ -25,7 +25,7 @@ extension ClipboardCard {
     }
 
     /// A picture that holds a secret draws its pixels only after Show: the prewarmed thumbnail in the cache is not
-    /// read for it, and none is loaded (ADR 0091).
+    /// read for it, and none is loaded (ADR 0003).
     var secretPictureStaysCovered: Bool {
         item.type == .image && item.sensitivity != nil && revealedSecret != .picture
     }
@@ -42,7 +42,7 @@ extension ClipboardCard {
         isBlurredAsSensitive || isCoveredForPrivacy || item.sensitivity != nil
     }
 
-    /// Asked when the menu opens: a covered card offers nothing, a masked secret only while it is shown (ADR 0050).
+    /// Asked when the menu opens: a covered card offers nothing, a masked secret only while it is shown (ADR 0016).
     var offersTextEdit: Bool {
         TextEditPolicy.isOffered(
             type: item.type, analysisPending: item.analysisPending, hasBlob: item.blob != nil,

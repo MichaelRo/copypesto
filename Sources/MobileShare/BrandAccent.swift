@@ -3,7 +3,7 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// The brand green for an extension, which cannot read the person's theme (ADR 0047): the share extension and the
+/// The brand green for an extension, which cannot read the person's theme (ADR 0021): the share extension and the
 /// AutoFill extension both draw with it.
 enum BrandAccent {
     static let color = Color(uiColor: UIColor { traits in

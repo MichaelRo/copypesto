@@ -7,7 +7,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The Backup and Sync cards of Settings → Data (ADR 0022), both off, as a grouped form. Baselines are OS-specific
+/// The Backup and Sync cards of Settings → Data (ADR 0012), both off, as a grouped form. Baselines are OS-specific
 /// (see `ClipboardCardTests`).
 @MainActor
 final class DataCardsSnapshotTests: XCTestCase {

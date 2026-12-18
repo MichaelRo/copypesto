@@ -18,7 +18,7 @@ public enum OnboardingDefaults {
         if !defaults.hasValue(for: Setting.keepsRemoteCopies) {
             defaults.set(true, for: Setting.keepsRemoteCopies)
         }
-        // Only ever lengthened, and only for a new install: a shorter default would delete clips (ADR 0125).
+        // Only ever lengthened, and only for a new install: a shorter default would delete clips (ADR 0012).
         if !defaults.hasValue(for: Setting.retentionDays) {
             defaults.set(newInstallRetentionDays, for: Setting.retentionDays)
         }

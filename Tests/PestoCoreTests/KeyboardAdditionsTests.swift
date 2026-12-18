@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("What the keyboard saved stays in it until Pesto has the clip (ADR 0104)")
+@Suite("What the keyboard saved stays in it until Pesto has the clip (ADR 0022)")
 struct KeyboardAdditionsTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 

@@ -68,7 +68,7 @@
     <true/>
     <key>OSAScriptingDefinition</key>
     <string>Pesto.sdef</string>
-    <!-- A shared collection: one JSON file with the extension .pesto (ADR 0045). The identifier is AppIdentity.bundleID + ".collection" (CollectionFileTypeTests). -->
+    <!-- A shared collection: one JSON file with the extension .pesto (ADR 0011). The identifier is AppIdentity.bundleID + ".collection" (CollectionFileTypeTests). -->
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>

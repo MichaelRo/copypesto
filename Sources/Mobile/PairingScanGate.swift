@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Which codes the scanner hands on (ADR 0121): nothing after one was used, and a refused code again only after a
+/// Which codes the scanner hands on (ADR 0017): nothing after one was used, and a refused code again only after a
 /// pause, so a code held in view is neither refused every frame nor given up on while the other device's files arrive.
 struct PairingScanGate {
     enum Outcome: Equatable {

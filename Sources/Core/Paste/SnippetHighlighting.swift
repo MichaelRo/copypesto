@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// How a snippet's text is drawn where it is typed (ADR 0120): questions in the accent, fills quiet, and the body of an
+/// How a snippet's text is drawn where it is typed (ADR 0016): questions in the accent, fills quiet, and the body of an
 /// optional section dimmed, so the text shows what pasting it will ask without a preview.
 public enum SnippetHighlighting {
     public enum Style: Equatable, Sendable {

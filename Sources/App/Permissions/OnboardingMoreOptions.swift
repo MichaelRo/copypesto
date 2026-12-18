@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Setup's More options: the setup subset of Review Your Setup's rows, without evidence or labels (ADR 0057, 0125).
+/// Setup's More options: the setup subset of Review Your Setup's rows, without evidence or labels (ADR 0012).
 struct OnboardingMoreOptions: View {
     var appState: AppState
 

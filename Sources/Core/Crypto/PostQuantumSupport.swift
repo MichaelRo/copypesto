@@ -9,7 +9,7 @@ public enum PostQuantumError: Error, Equatable, Sendable {
 }
 
 /// Availability, exact wire sizes, and OS-26+ CryptoKit wrappers for X-Wing HPKE and ML-DSA-65 so `PestoCore`
-/// continues to deploy to macOS 15 and iOS 18 (ADR 0107, ADR 0123).
+/// continues to deploy to macOS 15 and iOS 18 (ADR 0020, ADR 0018).
 public enum PostQuantumSupport: Sendable {
     public static let xWingPublicKeyBytes = 1216
     public static let xWingEncapsulatedKeyBytes = 1120

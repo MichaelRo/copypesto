@@ -2,7 +2,7 @@
 import Foundation
 import SwiftData
 
-/// Which clips the widget snapshot holds (ADR 0052, 0060): the newest clips, the newest pinned ones and the clips of
+/// Which clips the widget snapshot holds (ADR 0023): the newest clips, the newest pinned ones and the clips of
 /// the first collections, of any kind that `ShortcutClipSearch.isOfferedOutsidePesto` allows, within
 /// `WidgetSnapshotPolicy`, each reduced to what a widget draws and, for a short text, its whole text for an in-place
 /// copy.
@@ -15,7 +15,7 @@ public enum WidgetSnapshotSelection {
         public var fullText: (ClipboardItem) -> String?
         public var recognizedText: (ClipboardItem) -> String?
         public var sourceApp: (ClipboardItem) -> SourceAppLook
-        /// Collections locked on this device (ADR 0081), whose clips are never shown.
+        /// Collections locked on this device (ADR 0003), whose clips are never shown.
         public var lockedCollections: Set<UUID> = []
 
         public init(

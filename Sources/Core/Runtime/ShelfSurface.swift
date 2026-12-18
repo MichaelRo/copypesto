@@ -2,7 +2,7 @@
 import Foundation
 
 /// What the shelf is drawn on: Liquid Glass that shows a little of the desktop, or a plain ground that is the same on
-/// every desktop (ADR 0035). Reduce Transparency always gives the plain ground.
+/// every desktop (ADR 0013). Reduce Transparency always gives the plain ground.
 public enum ShelfSurface: String, CaseIterable, Sendable {
     case glass
     case solid

@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 /// What Leave Sync writes into `left/<id>`: the leaving device's signature over the group, epoch and its id. The marker
-/// is a file anyone with the folder can create, so Devices in This Sync drops a row only for a signed one (ADR 0122).
+/// is a file anyone with the folder can create, so Devices in This Sync drops a row only for a signed one (ADR 0017).
 /// V1 is 64-byte Ed25519; v2 (`PSTOLFT2`) carries hybrid Ed25519 + ML-DSA-65.
 public enum SyncDeparture {
     private static let v2Magic = Data("PSTOLFT2".utf8)

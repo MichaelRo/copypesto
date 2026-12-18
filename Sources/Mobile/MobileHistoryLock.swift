@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import PestoCore
 
-/// The History Lock on iPhone and iPad (ADR 0054), decided by the Mac's `HistoryLockPolicy` with the one
+/// The History Lock on iPhone and iPad (ADR 0020), decided by the Mac's `HistoryLockPolicy` with the one
 /// `AuthenticationGrace` window as its timeout: locked at launch, and again once Pesto has been out of the foreground
 /// for that long. An unlock starts a new grace window, as on the Mac.
 @MainActor

@@ -16,7 +16,7 @@ public enum Setting {
     /// The theme for dark appearance; empty means the same one as `appTheme`.
     public static let appThemeDark = SettingKey("appThemeDark", default: "")
     public static let appIcon = SettingKey("appIcon", default: AppIconChoice.basil.rawValue)
-    /// The app icon follows the theme (`AppIconMatching`): on for the Mac, off for iPhone and iPad (ADR 0076).
+    /// The app icon follows the theme (`AppIconMatching`): on for the Mac, off for iPhone and iPad (ADR 0013).
     public static let matchesAppIcon = SettingKey("matchesAppIcon", default: AppIconMatching.isOnByDefault)
     public static let cardSize = SettingKey("cardSize", default: "large")
     public static let cardWidth = SettingKey("cardWidth", default: 0)
@@ -43,17 +43,17 @@ public enum Setting {
 
     public static let skipSensitiveMedia = SettingKey("skipSensitiveMedia", default: false)
     public static let nsfwMode = SettingKey("nsfwMode", default: "blur")
-    /// Pesto learns from Mark as Sensitive, Treat as Secret and Not a Secret on this device (ADR 0090).
+    /// Pesto learns from Mark as Sensitive, Treat as Secret and Not a Secret on this device (ADR 0003).
     public static let learnsFromChoices = SettingKey("learnsFromSensitivityChoices", default: true)
     /// Universal Clipboard copies. Off on a Mac until its welcome turns it on; on for iPhone and iPad, which kept a
-    /// Mac's copy before the setting reached them (ADR 0104).
+    /// Mac's copy before the setting reached them (ADR 0022).
     public static let keepsRemoteCopies = SettingKey("keepsRemoteCopies", default: remoteCopiesKeptByDefault)
     #if os(iOS)
     private static let remoteCopiesKeptByDefault = true
     #else
     private static let remoteCopiesKeptByDefault = false
     #endif
-    /// Sync (ADR 0018): off until the person turns it on, per Mac, and never carried by the settings backup or export.
+    /// Sync (ADR 0017): off until the person turns it on, per Mac, and never carried by the settings backup or export.
     public static let syncEnabled = SettingKey("syncEnabled", default: false)
     public static let syncIncludesSecrets = SettingKey("syncIncludesSecrets", default: false)
     public static let syncFolderPath = SettingKey("syncFolderPath", default: "")
@@ -67,17 +67,17 @@ public enum Setting {
     public static let automaticCaptureStatus = SettingKey("automaticCaptureStatus", default: "")
     /// iOS: the clipboard's change count last offered, added or written by Pesto, so one copy is offered once.
     public static let lastSeenPasteboardChange = SettingKey("lastSeenPasteboardChange", default: -1)
-    /// iOS: keep a small sealed set of pinned and recent text ready for AutoFill's text insertion (ADR 0051).
+    /// iOS: keep a small sealed set of pinned and recent text ready for AutoFill's text insertion (ADR 0022).
     public static let quickInsertEnabled = SettingKey("quickInsertEnabled", default: true)
     public static let keyboardEnabled = SettingKey("keyboardEnabled", default: true)
     public static let autoFillEnabled = SettingKey("autoFillEnabled", default: true)
     public static let widgetsEnabled = SettingKey("widgetsEnabled", default: true)
-    /// Off by default (ADR 0055, restored by ADR 0081): with the History Lock on, widgets, AutoFill and the keyboard
+    /// Off by default (ADRs 0003, 0020): with the History Lock on, widgets, AutoFill and the keyboard
     /// are
     /// empty unless the person turns this on.
     public static let showsClipsOutsideWhileLocked = SettingKey("showsClipsOutsideWhileLocked", default: false)
     /// iOS: the collections the keyboard and AutoFill carry, in the person's order, as comma-separated ids or `*` for
-    /// all eligible collections (ADR 0062).
+    /// all eligible collections (ADR 0022).
     public static let keyboardCollections = SettingKey(
         "keyboardCollections",
         default: QuickInsertPolicy.allCollectionsToken
@@ -86,20 +86,20 @@ public enum Setting {
     public static let defaultPasteCollectionID = SettingKey("defaultPasteCollectionID", default: "")
     /// iOS: collections hidden from the iPhone chip bar on this device only, as comma-separated UUID strings.
     public static let hiddenMobileCollections = SettingKey("hiddenMobileCollections", default: "")
-    /// Collections locked on this device (ADR 0081), as comma-separated UUID strings: their clips show only inside
+    /// Collections locked on this device (ADR 0003), as comma-separated UUID strings: their clips show only inside
     /// the collection, after Touch ID, Face ID or the password, and never leave Pesto.
     public static let lockedCollections = SettingKey("lockedCollections", default: "")
-    /// iOS: after a tap inserts a clip, the keyboard moves to the person's own keyboard (ADR 0062).
+    /// iOS: after a tap inserts a clip, the keyboard moves to the person's own keyboard (ADR 0022).
     public static let keyboardReturnsAfterInsert = SettingKey("keyboardReturnsAfterInsert", default: true)
-    /// iOS: what the keyboard does with a copy made while it is open (`KeyboardCaptureMode`, ADR 0104).
+    /// iOS: what the keyboard does with a copy made while it is open (`KeyboardCaptureMode`, ADR 0022).
     public static let keyboardCapture = SettingKey("keyboardCapture", default: "off")
-    /// iOS: how tall the keyboard is (Small, System, Large; ADR 0115).
+    /// iOS: how tall the keyboard is (Small, System, Large; ADR 0022).
     public static let keyboardSize = SettingKey("keyboardSize", default: KeyboardSize.system.rawValue)
     /// In the widget extension's own preferences: the clip a tile last copied in place and when, as
-    /// `<UUID>@<seconds since 1970>`, so that tile shows Copied for a moment (ADR 0052). Never any content.
+    /// `<UUID>@<seconds since 1970>`, so that tile shows Copied for a moment (ADR 0023). Never any content.
     public static let widgetLastCopy = SettingKey("widgetLastCopy", default: "")
     /// In the widget extension's own preferences: the page each medium or large widget shows (`WidgetPaging.Pages`
-    /// as JSON). Never any content; the app never reads it (ADR 0067).
+    /// as JSON). Never any content; the app never reads it (ADR 0023).
     public static let widgetPages = SettingKey("widgetPages", default: "")
     public static let deviceID = SettingKey("deviceID", default: "")
     public static let opensQuickMenuAtCursor = SettingKey("opensQuickMenuAtCursor", default: false)
@@ -110,7 +110,7 @@ public enum Setting {
     )
     /// When the History Lock was last switched on; an unlock from before it does not count (`HistoryLockPolicy`).
     public static let historyLockSwitchedOnAt = SettingKey("historyLockSwitchedOnAt", default: Date.distantPast)
-    /// When the person last saved a backup from the iPhone or iPad by hand (ADR 0078); distant past until then.
+    /// When the person last saved a backup from the iPhone or iPad by hand (ADR 0010); distant past until then.
     public static let lastManualBackup = SettingKey("lastManualBackup", default: Date.distantPast)
     public static let authenticationGraceMinutes = SettingKey(
         "authenticationGraceMinutes", default: 5
@@ -138,7 +138,7 @@ public enum Setting {
     // MARK: General
 
     public static let pinnedWindowAutoPaste = SettingKey("pinnedWindowAutoPaste", default: true)
-    /// The key pressed after each clip of a paste stack, a `StackAdvanceKey` raw value (ADR 0087).
+    /// The key pressed after each clip of a paste stack, a `StackAdvanceKey` raw value (ADR 0009).
     public static let stackAdvanceKey = SettingKey("stackAdvanceKey", default: "none")
     public static let pictureSaveFolder = SettingKey("pictureSaveFolder", default: "")
     public static let soundEffects = SettingKey(SoundEffectPolicy.defaultsKey, default: false)
@@ -175,14 +175,14 @@ public enum Setting {
     public static let samplesSeeded = SettingKey("samplesSeeded", default: false)
     /// Whether the person has been offered, or has answered, the first-launch offer to import another app's history.
     public static let importOffered = SettingKey("importOffered", default: false)
-    /// Whether setup has already offered "Launch Pesto at login" turned on (ADR 0024); this Mac's own state.
+    /// Whether setup has already offered "Launch Pesto at login" turned on (ADR 0012); this Mac's own state.
     public static let loginItemOffered = SettingKey("loginItemOffered", default: false)
     public static let onboardingDefaultsOffered = SettingKey("onboardingDefaultsOffered", default: false)
-    /// Whether the iPhone and iPad welcome has been shown, finished or skipped (ADR 0057); this device's own state.
+    /// Whether the iPhone and iPad welcome has been shown, finished or skipped (ADR 0012); this device's own state.
     public static let welcomeShown = SettingKey("welcomeShown", default: false)
-    /// Whether the one-time AutoFill tip has been shown or answered on iPhone and iPad (ADR 0057).
+    /// Whether the one-time AutoFill tip has been shown or answered on iPhone and iPad (ADR 0012).
     public static let autoFillTipShown = SettingKey("autoFillTipShown", default: false)
-    /// Whether the one-time "Add copies when Pesto opens" banner has been shown on iPhone and iPad (ADR 0125).
+    /// Whether the one-time "Add copies when Pesto opens" banner has been shown on iPhone and iPad (ADR 0012).
     public static let addCopiesTipShown = SettingKey("addCopiesTipShown", default: false)
     /// Ids of snippet suggestions (a starter's id, or a clip's UUID) the person dismissed, one per line.
     public static let dismissedSnippetSuggestions = SettingKey("dismissedSnippetSuggestions", default: "")
@@ -209,7 +209,7 @@ public enum Setting {
     public static let legacyAIKeysRemoved = SettingKey("legacyAIKeysRemoved", default: false)
     public static let shelfSuggestionsArmedAt = SettingKey("shelfSuggestionsArmedAt", default: 0)
     public static let shelfSuggestionsLastShownAt = SettingKey("shelfSuggestionsLastShownAt", default: 0)
-    /// When the last usage suggestion showed (ADR 0125), in seconds since 1970: they stay a week apart.
+    /// When the last usage suggestion showed (ADR 0012), in seconds since 1970: they stay a week apart.
     public static let usageSuggestionLastShownAt = SettingKey("usageSuggestionLastShownAt", default: 0)
     public static let shelfSuggestionDeclines = SettingKey("shelfSuggestionDeclines", default: 0)
     public static let shelfSuggestionLedger = SettingKey("shelfSuggestionLedger", default: "")

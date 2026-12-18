@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The collections locked on this device (ADR 0081), as `Setting.lockedCollections` stores them.
+/// The collections locked on this device (ADR 0003), as `Setting.lockedCollections` stores them.
 public enum LockedCollections {
     public static func ids(from stored: String) -> Set<UUID> {
         Set(stored.split(separator: ",").compactMap {

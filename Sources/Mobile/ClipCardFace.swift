@@ -15,7 +15,7 @@ struct ClipCardFace: View {
     var inCollection = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// False under the screen-share cover and Hide Clip Contents, which show no title of any kind (ADR 0094).
+    /// False under the screen-share cover and Hide Clip Contents, which show no title of any kind (ADR 0015).
     var showsPersonTitle = true
 
     private var isConcealed: Bool {

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The first-run welcome (ADR 0057): three steps moved by Continue, a swipe or a dot, with Skip on every step. It
+/// The first-run welcome (ADR 0012): three steps moved by Continue, a swipe or a dot, with Skip on every step. It
 /// asks iOS for no permission and fetches nothing while it is open.
 struct WelcomeView: View {
     @Environment(MobileAppState.self) private var appState

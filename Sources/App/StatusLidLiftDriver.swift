@@ -2,7 +2,7 @@
 import AppKit
 import PestoCore
 
-/// Plays the lid lift on the menu bar button (ADR 0101): a few image swaps on `MenuBarLidLift`'s schedule from a
+/// Plays the lid lift on the menu bar button (ADR 0013): a few image swaps on `MenuBarLidLift`'s schedule from a
 /// main-actor task. It is an AppKit image swap, not a SwiftUI animation, so `Motion.animation` has nothing to route;
 /// Reduce Motion is still honoured, through the lift's conditions and by cancelling when the setting changes.
 @MainActor

@@ -150,7 +150,7 @@ public enum CardMenuModel {
             && facts.canEditText && !facts.isConcealed
     }
 
-    /// Mark as Sensitive and Mark as Not Sensitive cover a clip in every filter mode (ADR 0093). A covered clip and a
+    /// Mark as Sensitive and Mark as Not Sensitive cover a clip in every filter mode (ADR 0003). A covered clip and a
     /// clip hidden as a secret (it has Treat as Secret and Not a Secret) do not offer it; on iOS a concealed one does
     /// not either. Every clip type can be marked.
     public static func canMarkSensitive(

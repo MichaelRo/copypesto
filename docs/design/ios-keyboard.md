@@ -1,18 +1,18 @@
 # Optional iOS Keyboard Extension (`PestoKeyboard`) — Research & Design Spec
 
-Status: Shipped (`PestoKeyboard` is implemented per accepted ADRs 0061–0063; extensions beyond those are proposed in ADR 0064).
-Builds on ADR 0051 (sealed quick-insert set for AutoFill) and ADR 0055 (History Lock and `showsClipsOutsideWhileLocked`).
-Amends ADR 0046 ("No keyboard extension"): the keyboard stays strictly **optional** while AutoFill (`PestoAutoFill`) remains the zero-Full-Access default.
+Status: Shipped (`PestoKeyboard` is implemented per accepted ADR 0022).
+Builds on ADR 0022 (sealed quick-insert set for AutoFill) and ADR 0020 (History Lock and `showsClipsOutsideWhileLocked`).
+Amends ADR 0020 ("No keyboard extension"): the keyboard stays strictly **optional** while AutoFill (`PestoAutoFill`) remains the zero-Full-Access default.
 
 ---
 
 ## 1. Context and Motivation
 
-ADR 0046 originally excluded a custom keyboard extension because iOS isolates third-party keyboards unless the user grants **Allow Full Access**, which triggers Apple's system alert stating that the keyboard could transmit everything the user types. ADR 0051 shipped `PestoAutoFill` (`net.copypesto.pesto.autofill`) using iOS 18+ `ProvidesTextToInsert` instead.
+ADR 0020 originally excluded a custom keyboard extension because iOS isolates third-party keyboards unless the user grants **Allow Full Access**, which triggers Apple's system alert stating that the keyboard could transmit everything the user types. ADR 0022 shipped `PestoAutoFill` (`net.copypesto.pesto.autofill`) using iOS 18+ `ProvidesTextToInsert` instead.
 
 In practice, AutoFill's text-insertion sheet takes two to three taps through the system field menu and is unavailable in some custom text views (games, WebViews, or fields that suppress AutoFill). A dedicated optional keyboard (`PestoKeyboard`) offers one-tap insertion right beside the system keyboard for people who explicitly add it in **Settings > General > Keyboard > Keyboards**.
 
-To keep Pesto's security invariants intact (ADR 0002, ADR 0003, ADR 0051):
+To keep Pesto's security invariants intact (ADR 0002, ADR 0003, ADR 0022):
 - The keyboard extension **never** accesses the SwiftData history store, the per-install history key (`AppIdentity.blobKeyAccount`), the inbox key (`AppIdentity.inboxKeyAccount`), or sync keys.
 - It **never** links networking or analytics code and holds no network entitlement.
 - It reads **only** the sealed quick-insert set already maintained for AutoFill (`quick-insert.pestoquick`).
@@ -27,7 +27,7 @@ Everything required to produce, seal, filter, and clear the insertable clip set 
 |---|---|---|
 | `QuickInsertSet` | `Sources/Core/Model/QuickInsertSet.swift` | Codable payload (`createdAt`, `[QuickInsertEntry]`), plus `.empty`. |
 | `QuickInsertEntry` | `Sources/Core/Model/QuickInsertEntry.swift` | Entry `id`, `section` (`.pinned`, `.snippets`, `.recent`), `kind`, `title`, `text`, `expandsOnInsert`. |
-| `QuickInsertPolicy` | `Sources/Core/Model/QuickInsertPolicy.swift` | Bounds (ADR 0113): max 100 pinned, 100 snippets, 500 recent, 12 collections of 60, from the newest 800 clips; 32 KB per entry; 1 MB of text and fill-ins; pictures' recognized text up to 8 KB each and 512 KB in all (then 1 KB each, never dropped), at most 120 pictures; 512 KB of titles and sources; 3 MB file read cap; 120-char title cap; 1 s rewrite debounce. |
+| `QuickInsertPolicy` | `Sources/Core/Model/QuickInsertPolicy.swift` | Bounds (ADR 0022): max 100 pinned, 100 snippets, 500 recent, 12 collections of 60, from the newest 800 clips; 32 KB per entry; 1 MB of text and fill-ins; pictures' recognized text up to 8 KB each and 512 KB in all (then 1 KB each, never dropped), at most 120 pictures; 512 KB of titles and sources; 3 MB file read cap; 120-char title cap; 1 s rewrite debounce. |
 | `QuickInsertMenu` | `Sources/Core/Model/QuickInsertMenu.swift` | View-ready model (`State`: `.unavailable`, `.empty`, `.ready`) and `groups(matching:)` grouped by section. |
 | `QuickInsertSelection` | `Sources/Core/Paste/QuickInsertSelection.swift` | Picks eligible `.text`, `.code`, `.url`, `.color`, and bounded `.image` thumbnail clips allowed by `ShortcutClipSearch.isOfferedOutsidePesto` (excludes secrets, pending analysis, flagged clips, and expiring clips). Snippets remain eligible for AutoFill when `TemplateExpander.fillsWithoutSystemContext` holds (`KeyboardMenu` excludes interactive `expandsOnInsert` snippets via `fillsWithoutAsking`). |
 | `QuickInsertEntry.insertionText(at:)` | `Sources/Core/Paste/QuickInsertEntry+Insertion.swift` | Expands dates/times/UUIDs and strips `{{cursor}}` (`clipboardProvider: { "" }`). |
@@ -36,8 +36,8 @@ Everything required to produce, seal, filter, and clear the insertable clip set 
 | `QuickInsertKeyStore` | `Sources/Core/Crypto/QuickInsert/QuickInsertKeyStore.swift` | Stores/loads the AES-256 key (`AppIdentity.quickInsertKeyAccount`) via `SharedKeychainSecretStore` in `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert`. |
 | `QuickInsertThumbStore` | `Sources/Core/Crypto/QuickInsert/QuickInsertThumbStore.swift` | Per-picture sealed thumbnail files (`quick-insert-thumbs/<id>.<revision>.pestothumb`, AES-GCM under the quick-insert key with id and revision as associated data; 24 KB each, 4 MB in all). The app rewrites only the ones whose revision changed; the keyboard opens one per visible card and falls back to an inline thumbnail for an older set. |
 | `QuickInsertTarget` & `MobileAppState+QuickInsert.swift` | `Sources/Mobile/` | Rewrites `quick-insert.pestoquick` 1 s after store saves and on leaving foreground; empties on Clear History or when `historyLock.holdsOutsideSurfaces`; removes file + key when disabled. |
-| `Setting.quickInsertEnabled` | `Sources/Core/Runtime/Setting.swift` | Boolean (`false` by default) controlling whether the app writes `quick-insert.pestoquick`. |
-| `Setting.showsClipsOutsideWhileLocked` | `Sources/Core/Runtime/Setting.swift` | Boolean (`false` by default; ADR 0055). When History Lock is on and this is off, `MobileAppState+QuickInsert` writes `QuickInsertSet.empty`. |
+| `Setting.quickInsertEnabled` | `Sources/Core/Runtime/Setting.swift` | Boolean (`true` by default) controlling whether the app writes `quick-insert.pestoquick`. |
+| `Setting.showsClipsOutsideWhileLocked` | `Sources/Core/Runtime/Setting.swift` | Boolean (`false` by default; ADR 0020). When History Lock is on and this is off, `MobileAppState+QuickInsert` writes `QuickInsertSet.empty`. |
 | `AutoFillViewController` & `InsertPickerView` | `Sources/MobileAutoFill/` | Reference consumer: opens `QuickInsertFile.current` with `QuickInsertKeyStore`, builds `QuickInsertMenu`, handles `.unavailable` / `.empty` / `.ready`, shares `Sources/MobileShare/BrandAccent.swift`. |
 
 Note: `TemplateExpander.fillsWithoutAsking` currently excludes `{{clipboard}}`, `{{app}}`, interactive fill-in fields, and returns `true` for `{{date}}`, `{{time}}`, `{{datetime}}`, `{{isodate}}`, `{{weekday}}`, `{{date+Nd}}` / `{{date-Nd}}`, `{{uuid}}`, and `{{cursor}}` (plus `{{selection}}` which expands to `""` via default `selectionProvider`). `QuickInsertSelection` uses `TemplateExpander.fillsWithoutSystemContext` so interactive fill-in snippets (and bounded `fieldMemory`) are preserved for AutoFill while `KeyboardMenu` filters them out.
@@ -82,7 +82,7 @@ When the user enables **Allow Full Access** in iOS Settings (requiring `Requests
 
 **Pasteboard behavior (`UIPasteboard.general`) even with Full Access:**
 - On iOS 16+, reading `UIPasteboard.general` programmatically triggers the system **"PestoKeyboard would like to paste from..."** permission dialog unless the user manually sets **Settings > Apps > Pesto > Paste from Other Apps** to **Allow** or interacts with a `UIPasteControl`.
-- **Design rule (ADR 0104):** only `KeyboardClipboardCapture` touches the pasteboard. It reads the change count and the types, which never prompt, and reads a copy's contents only with *Save automatically* on; under Ask that read prompts, and a declined read leaves the copy alone. The keyboard has no paste control (ADR 0119 retired the Save button). Switching keyboards never prompts. What it saved shows among its recent clips from `keyboard-additions.pestoquick`, sealed under a key derived from the quick-insert key, until Pesto has drained it.
+- **Design rule (ADR 0022):** only `KeyboardClipboardCapture` touches the pasteboard. It reads the change count and the types, which never prompt, and reads a copy's contents only with *Save automatically* on; under Ask that read prompts, and a declined read leaves the copy alone. The keyboard has no paste control (ADR 0022 retired the Save button). Switching keyboards never prompts. What it saved shows among its recent clips from `keyboard-additions.pestoquick`, sealed under a key derived from the quick-insert key, until Pesto has drained it.
 
 ---
 
@@ -231,7 +231,7 @@ Model the view state cleanly in a testable pure struct (similar to `QuickInsertM
    - Never log clip text, titles, or key material (`Logger` logs only error types, never content).
    - Add `MobileKeyboard` to `AccentUsageTests`, `VocabularyTests`, `LocalizationRoutingTests`, and `EntitlementsTests`.
    - Note on iOS distribution: Adding `net.copypesto.pesto.keyboard` requires a matching App ID and provisioning profile in Apple Developer Portal with **App Groups** (`group.net.copypesto.pesto`) enabled; Keychain Sharing (`keychain-access-groups`) is automatically authorized per-team by the provisioning profile.
-   - Write an ADR when shipping `PestoKeyboard` to formally amend ADR 0046's "No keyboard extension" clause.
+   - Write an ADR when shipping `PestoKeyboard` to formally amend ADR 0020's "No keyboard extension" clause.
 
 ---
 
@@ -246,23 +246,23 @@ Model the view state cleanly in a testable pure struct (similar to `QuickInsertM
    - `KeyboardViewController.swift` & `KeyboardRootView.swift` (`UIInputViewController`, `UIHostingController`, explicit height constraint, `needsInputModeSwitchKey`, `hasFullAccess` reload)
 3. Register `PestoKeyboard` in `Pesto.yml` and embed it in `PestoMobile`, then run `make generate`.
 4. Update `EntitlementsTests.swift`, `MobileSubmissionTests.swift`, `VocabularyTests.swift`, `LocalizationRoutingTests.swift`, `AccentUsageTests.swift`, and add unit tests in `Tests/PestoMobileTests/` for `KeyboardMenuModel` & `KeyboardStarter` (restricted vs full access, `.unavailable` / `.empty` / `.ready`, starter expansion).
-5. Update `SettingsView.swift` copy (and `ADR 0046` amendment ADR).
+5. Update `SettingsView.swift` copy (and `ADR 0020` amendment ADR).
 
-## 8. The keyboard after ADR 0066 (2026-11-25)
-Sections 5.1–5.3 describe the first version; ADRs 0062, 0063 and 0066 supersede them where they differ, and ADR 0105 removes the word search and Return's Insert: selected text offers *Save Selection*, and All is newest first.
+## 8. The keyboard after ADR 0022 (2026-11-25)
+Sections 5.1–5.3 describe the first version; ADR 0022 supersedes them where they differ and removes the word search and Return's Insert: selected text offers *Save Selection*, and All is newest first.
 - **Shelf:** the library's chips with a round search key beside them; a gear chip at the end of the row (no word,
-  ADR 0074) opens settings inside the keyboard (`KeyboardSettingsPanel`: back to Clips, Keyboard Settings, an Open
+  ADR 0022) opens settings inside the keyboard (`KeyboardSettingsPanel`: back to Clips, Keyboard Settings, an Open
   Pesto button; the size, with the person's own cards previewed at it in as many rows as the keyboard will show,
   `KeyboardSizePreview`). Pesto's own Keyboard & AutoFill page shows the same preview with sample clips, framed as
   the keyboard. Cards are the app's cards (`QuickInsertCardFace`): the app's icon leads the foot line and the foot
-  glows in the app's color (ADRs 0068, 0074). iOS's bottom row: 123, globe (when iOS asks for it), space, delete, return. A word search rings its first
+  glows in the app's color (ADRs 0013, 0022). iOS's bottom row: 123, globe (when iOS asks for it), space, delete, return. A word search rings its first
   match and Return reads Insert.
 - **Search page:** the field, a tray of results (one row at Small and Medium, two at Large, one in landscape, five
   on iPad; `KeyboardSearchMetrics`), the letters of the person's own keyboards (`SearchKeyboardLayout`: 18 layouts,
   shift layers, long-press accents, Korean composed by `HangulComposer`), and 123, globe, a language key with the
-  layout's two capitals when there are two or more (not a globe: iOS's globe leaves Pesto; ADR 0074), space (a hold
+  layout's two capitals when there are two or more (not a globe: iOS's globe leaves Pesto; ADR 0022), space (a hold
   also moves to the next layout) and Done. iPad puts Delete on the top row and Done on the middle row, with Shift on both sides.
-  **Ask** (`KeyboardAskControl`, ADR 0116) leads the matches, a card or a pill like them: plain for words, in the
+  **Ask** (`KeyboardAskControl`, ADR 0022) leads the matches, a card or a pill like them: plain for words, in the
   accent for a question, a spinner with Asking… while it asks. It closes the page into the term chip with what it
   found; only the field's text reaches the model.
 - **Not typeable here:** Japanese and Chinese, which need an input method; the field's placeholder says so.

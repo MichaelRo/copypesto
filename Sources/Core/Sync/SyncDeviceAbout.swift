@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// `devices/<id>/about.pestoinfo` (ADR 0122): what a device says about itself, its kind and the devices it allowed,
+/// `devices/<id>/about.pestoinfo` (ADR 0017): what a device says about itself, its kind and the devices it allowed,
 /// sealed under the epoch's sync key and signed by the device. `PSTOINF1` carries Ed25519; `PSTOINF2` carries hybrid
 /// Ed25519 + ML-DSA-65.
 public struct SyncDeviceAbout: Codable, Equatable, Sendable {

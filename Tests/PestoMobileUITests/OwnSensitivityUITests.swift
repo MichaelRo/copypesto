@@ -2,8 +2,7 @@
 import UIKit
 import XCTest
 
-/// A person's own Mark as Sensitive covers any clip in every filter mode, and a covered card names no app (ADR 0093,
-/// ADR 0028).
+/// A person's own Mark as Sensitive covers any clip in every filter mode, and a covered card names no app (ADR 0003).
 @MainActor
 final class OwnSensitivityUITests: MobileUITestCase {
     private var idiom: String {

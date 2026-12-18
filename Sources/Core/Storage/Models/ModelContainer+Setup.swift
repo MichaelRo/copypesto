@@ -25,7 +25,7 @@ enum PestoMigrationPlan: SchemaMigrationPlan {
 /// Opens the SwiftData store used at runtime: **clips.store** (`ClipboardItem`, `ClipboardBlob`,
 /// `DeletedItemTombstone`, `Pinboard`), the history, at
 /// `~/Library/Application Support/net.copypesto.pesto/clips.store`. CloudKit is never used: sync is the encrypted
-/// folder (ADR 0018). `StorageBoot.run` decides what happens when it will not open.
+/// folder (ADR 0017). `StorageBoot.run` decides what happens when it will not open.
 public enum ModelContainerSetup {
     private static func supportDirectory() throws -> URL {
         let appSupport = AppPaths.supportDirectory

@@ -61,7 +61,7 @@ public enum NSFWURLDetector: Sendable {
         return blocklist.contains { h == $0 || h.hasSuffix("." + $0) }
     }
 
-    /// The two checks of a host that no learned rule overrides (ADR 0090).
+    /// The two checks of a host that no learned rule overrides (ADR 0003).
     public static func isBuiltInExplicit(host: String) -> Bool {
         isBlocklisted(host: host) || hostContainsExplicitStem(host)
     }

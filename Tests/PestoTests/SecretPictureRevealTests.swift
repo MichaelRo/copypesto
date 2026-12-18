@@ -16,7 +16,7 @@ private struct FixedText: TextRecognizing {
 }
 
 extension HostedGlobals {
-    @Suite("Show on a hidden clip that is a picture (ADR 0091)", .serialized)
+    @Suite("Show on a hidden clip that is a picture (ADR 0003)", .serialized)
     @MainActor
     struct SecretPictureRevealTests {
         private let container: ModelContainer

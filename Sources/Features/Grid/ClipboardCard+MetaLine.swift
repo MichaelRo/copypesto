@@ -3,7 +3,7 @@ import PestoCore
 import SwiftUI
 
 /// How the line of facts is drawn on one kind of card. `over` is set on a picture or a color, where the card's own
-/// text colors would not read: on a picture everything sits on the pill ground (ADR 0026's contrast rule), on a color
+/// text colors would not read: on a picture everything sits on the pill ground (ADR 0015's contrast rule), on a color
 /// it is the fill's own ink.
 struct MetaLineStyle {
     var over: CardInkOverlay?
@@ -37,13 +37,13 @@ extension ClipboardCard {
         )
     }
 
-    /// The one line of facts at the foot of every card (ADR 0044): the shortcut number, where the clip came from, its
+    /// The one line of facts at the foot of every card (ADR 0015): the shortcut number, where the clip came from, its
     /// age (and its size on the card being looked at), then what the person did to it (expiry, snippet, shortcut, pin,
     /// collection).
     func metaLine(_ style: MetaLineStyle) -> some View {
         var facts = metaFacts
         facts.showsWholeClip = style.wholeClip
-        // A picture's dimensions join its line on the focused card (ADR 0080); a color's measure is its own label.
+        // A picture's dimensions join its line on the focused card (ADR 0015); a color's measure is its own label.
         if style.over != nil, item.type != .image { facts.measure = [] }
         #if DEBUG
         let nameOnlyFixture = SourceIconCache.shared.isNameOnlyFixture(forBundleID: item.sourceBundleID)
@@ -62,7 +62,7 @@ extension ClipboardCard {
                 metaRow(text: texts.last, namesCollection: false, style: style)
                 // A GIF says what it is by moving; the age is worth more than its label on a narrow card.
                 metaRow(text: texts.last, namesCollection: false, style: style.withoutGIFLabel)
-                // The tab still says the color; a shape (Differentiate Without Color) never gives way (ADR 0089).
+                // The tab still says the color; a shape (Differentiate Without Color) never gives way (ADR 0015).
                 if markDisplay?.givesWayWhenNarrow == true {
                     metaRow(text: texts.last, namesCollection: false, style: style.withoutGIFLabel, showsMark: false)
                 }

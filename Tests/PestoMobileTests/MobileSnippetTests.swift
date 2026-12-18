@@ -309,7 +309,7 @@ extension MobilePasteboardGlobals {
             try await library.refreshed()
         }
 
-        @Test("a snippet's text saves in place, {name} becomes a question, and Undo takes it back (ADR 0120)")
+        @Test("a snippet's text saves in place, {name} becomes a question, and Undo takes it back (ADR 0016)")
         func whenSnippetDraftSaved_thenItIsWrittenInPlace() async throws {
             let library = try await MobileTestLibrary()
             let item = try await snippet(library, "Hi {{input:Name}}")

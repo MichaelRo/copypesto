@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 // MARK: - Context menu
 
 extension ClipboardCard {
-    /// A card covered for a screen share offers only `CardMenuItem.coveredAllowed` (ADR 0028).
+    /// A card covered for a screen share offers only `CardMenuItem.coveredAllowed` (ADR 0003).
     func offers(_ menuItem: CardMenuItem) -> Bool {
         menuItem.isOffered(covered: isCoveredForPrivacy)
     }
@@ -134,7 +134,7 @@ extension ClipboardCard {
         }
     }
 
-    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0090).
+    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0003).
     @ViewBuilder
     func secretChoiceButton(_ choice: SecretChoice) -> some View {
         switch choice {

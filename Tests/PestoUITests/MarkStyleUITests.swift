@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// Color action (ADR 0110): coloring a text card Teal from its menu leaves the card saying it is colored teal.
+/// Color action (ADR 0015): coloring a text card Teal from its menu leaves the card saying it is colored teal.
 final class MarkStyleUITests: PestoUITestCase {
     private let firstClip = "Remember to renew the domain"
 

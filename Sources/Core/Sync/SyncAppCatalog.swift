@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 /// `devices/<id>/apps.pestoapps`: the apps a Mac's clips came from, with each one's name, icon and color, so a device
-/// that cannot look an app up (an iPhone) can show them (ADR 0068). Sealed under the sync key and signed by the Mac,
+/// that cannot look an app up (an iPhone) can show them (ADR 0017). Sealed under the sync key and signed by the Mac,
 /// like its head; written only by that Mac, read through `SyncSmallFile`. It holds no clip and no clip's text, only
 /// what the shelf already shows beside a clip. An older device ignores the file.
 public struct SyncAppCatalog: Codable, Equatable, Sendable {

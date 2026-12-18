@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// What the iOS backup screens say, decided here where the tests reach it (ADR 0078).
+/// What the iOS backup screens say, decided here where the tests reach it (ADR 0010).
 enum BackupText {
     static let notOnDisk =
         String(localized: "Pesto can\u{2019}t back up or restore while your history is not saved on this device.")

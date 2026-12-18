@@ -45,15 +45,15 @@ struct WidgetFootLine: View {
     }
 }
 
-/// A picture as its card draws it: filling the tile when its shape is near a card's (ADR 0041), otherwise whole over a
-/// blurred, darkened copy of itself, or over the tile's own ground when it is transparent (ADR 0088); the picture
+/// A picture as its card draws it: filling the tile when its shape is near a card's (ADR 0015), otherwise whole over a
+/// blurred, darkened copy of itself, or over the tile's own ground when it is transparent (ADR 0015); the picture
 /// symbol when the snapshot has no thumbnail.
 struct WidgetPicture: View {
     let data: Data?
     var sourceBundleID: String?
     var signals: PictureSignals?
 
-    /// The foot line's height in a tile, which a wide picture shown whole clears (ADR 0080).
+    /// The foot line's height in a tile, which a wide picture shown whole clears (ADR 0015).
     private nonisolated static let footerBand: CGFloat = 28
 
     var body: some View {

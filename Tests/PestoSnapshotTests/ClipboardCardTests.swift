@@ -156,7 +156,7 @@ final class ClipboardCardTests: XCTestCase {
         snapshotCard(ClipboardCard(item: item), named: "light", colorScheme: .light)
     }
 
-    /// ADR 0035: on the solid shelf a light card is opaque white on the theme's own ground (the Basil light ground).
+    /// ADR 0013: on the solid shelf a light card is opaque white on the theme's own ground (the Basil light ground).
     func test_textCard_onTheSolidShelf_light() throws {
         let ctx = try makeContext()
         let item = makeItem(in: ctx, type: .text, preview: "Light card on the solid shelf")
@@ -368,7 +368,7 @@ final class ClipboardCardTests: XCTestCase {
         )
     }
 
-    // MARK: - Content first (ADR 0026)
+    // MARK: - Content first (ADR 0015)
 
     func test_pictureCard_fillsTheCard() throws {
         defer { ThumbnailCache.shared.clear() }

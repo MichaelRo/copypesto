@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import PestoCore
 
-@Suite("Sync pairing by code: the offer, its payload, the key fingerprint and the tags (ADR 0121)")
+@Suite("Sync pairing by code: the offer, its payload, the key fingerprint and the tags (ADR 0017)")
 struct SyncPairingOfferTests {
     let vaultID = Data((0..<16).map { UInt8($0) })
     let now = Date(timeIntervalSince1970: 1_800_000_000)

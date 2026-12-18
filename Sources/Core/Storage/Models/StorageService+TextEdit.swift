@@ -4,11 +4,11 @@ import Foundation
 import SwiftData
 
 public extension StorageService {
-    /// Replaces the text of a text, code, link or color clip (ADR 0048). The text is sealed and judged as a copy is
+    /// Replaces the text of a text, code, link or color clip (ADR 0016). The text is sealed and judged as a copy is
     /// (blob and preview bound to the clip's id, a new content hash, the secret scan, the kind and language read
     /// again, a new search vector and signature); what the person did around it stays: title, note, tags, collection,
     /// pin, first copy and place in the history. An edit is not a use, so the clip does not move. The text may be one
-    /// another clip already holds (ADR 0053). One Undo takes it back, and sync sends it as a change of the same clip.
+    /// another clip already holds (ADR 0016). One Undo takes it back, and sync sends it as a change of the same clip.
     /// Rules that rewrite a copy are not applied: the person
     /// typed this. A secret is edited only once it is shown; that is the caller's rule.
     @discardableResult
@@ -31,7 +31,7 @@ public extension StorageService {
         return .saved
     }
 
-    /// `updateText` for a draft started at `revision` (ADR 0118): nothing is written when the clip's content changed
+    /// `updateText` for a draft started at `revision` (ADR 0016): nothing is written when the clip's content changed
     /// since (sync, another window) or the clip is gone, so a change that arrived meanwhile is never overwritten
     /// unseen.
     /// The check, the write and the new revision are one turn of the actor.
@@ -92,7 +92,7 @@ extension StorageService {
     }
 
     /// A pinned clip that gained its first placeholder brings the Snippets collection; the last snippet losing its own
-    /// lets it go (ADR 0120).
+    /// lets it go (ADR 0016).
     private func followSnippets(after item: ClipboardItem) throws {
         if item.isTemplate {
             try ensureSnippetsCollection()
@@ -102,7 +102,7 @@ extension StorageService {
         }
     }
 
-    /// A snippet stays a text snippet whatever its text reads as (ADR 0120): a template is not a link to open or a
+    /// A snippet stays a text snippet whatever its text reads as (ADR 0016): a template is not a link to open or a
     /// color to show, and only text and code are listed as snippets.
     static func classifyEdit(_ text: String, of item: ClipboardItem) -> ContentClassifier.Result {
         let classified = ContentClassifier.classify(text: text)
@@ -132,7 +132,7 @@ extension StorageService {
         }
     }
 
-    /// A kept password-manager copy (ADR 0004) and a text the person hid with Treat as Secret (ADR 0090) stay hidden
+    /// A kept password-manager copy (ADR 0004) and a text the person hid with Treat as Secret (ADR 0003) stay hidden
     /// whatever they are changed to; anything else is scanned again, with what the person taught, so a secret added is
     /// masked and a secret removed is shown.
     private func applyEditedText(

@@ -31,7 +31,7 @@ struct AppThemeTests {
         theme.groundHex(dark: dark)
     }
 
-    @Test("in dark each theme has its own ground, and the warm ones stay warm instead of turning olive (ADR 0102)")
+    @Test("in dark each theme has its own ground, and the warm ones stay warm instead of turning olive (ADR 0013)")
     func whenDark_thenEachThemeHasItsOwnWarmOrCoolGround() throws {
         #expect(ground(of: .basil, dark: true) == "1C211E")
         #expect(ground(of: .parmesan, dark: true) == "26231D")
@@ -43,7 +43,7 @@ struct AppThemeTests {
         }
     }
 
-    @Test("a dark card is its ground lifted one step: opaque, plainly above it, and no more colorful (ADR 0102)")
+    @Test("a dark card is its ground lifted one step: opaque, plainly above it, and no more colorful (ADR 0013)")
     func whenDark_thenTheCardIsTheGroundLifted() throws {
         let expected: [AppTheme: String] = [
             .basil: "303331", .parmesan: "383632", .pineNut: "393531", .mortar: "1E2122"

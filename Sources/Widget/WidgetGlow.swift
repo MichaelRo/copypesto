@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The foot glow behind a widget card's content (ADR 0068): Core's `CardGlow` rising from the foot, as the app's card
+/// The foot glow behind a widget card's content (ADR 0013): Core's `CardGlow` rising from the foot, as the app's card
 /// draws it.
 struct WidgetGlow: View {
     let glow: CardGlow

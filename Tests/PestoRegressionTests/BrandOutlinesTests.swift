@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// ADR 0100: the jar's p and the wordmark are font outlines held once, in `design/master`, and every shipped letter is
+/// ADR 0013: the jar's p and the wordmark are font outlines held once, in `design/master`, and every shipped letter is
 /// derived from them. A hand-edited asset, or a generator that draws a letter itself, fails here.
 @Suite("The brand outlines")
 struct BrandOutlinesTests {

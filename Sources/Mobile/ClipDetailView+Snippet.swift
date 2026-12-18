@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// A snippet in the detail (ADR 0120): its card is its text, Insert ▾ sits under it (Make Snippet… under a clip that
+/// A snippet in the detail (ADR 0016): its card is its text, Insert ▾ sits under it (Make Snippet… under a clip that
 /// can become one), and "When you copy" lists its questions while the text asks any.
 extension ClipDetailView {
     func textEditor(_ item: ClipboardItem, stored: String, scrolls: Bool = false) -> ClipTextEditor {
@@ -79,7 +79,7 @@ extension ClipDetailView {
         textHandle.select(NSRange(location: step.cursorLocation, length: 0), whenShowing: step.text)
     }
 
-    /// Make Question (ADR 0120). A snippet's draft takes the question; a clip that is not one yet is made one in a
+    /// Make Question (ADR 0016). A snippet's draft takes the question; a clip that is not one yet is made one in a
     /// single write that carries the draft, so the draft is handed over first and never saved twice.
     func makeQuestion(_ item: ClipboardItem, stored: String, at selection: NSRange) {
         guard !isMakingQuestion else { return }

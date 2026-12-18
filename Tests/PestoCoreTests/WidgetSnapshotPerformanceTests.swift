@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-/// What one widget snapshot costs to choose over a large history in collections (ADR 0060): every clip has sealed
+/// What one widget snapshot costs to choose over a large history in collections (ADR 0023): every clip has sealed
 /// metadata, so each one a collection's order reads is an AES-GCM open. The app rewrites the snapshot a second after
 /// every save while a widget is installed. It asserts on a developer Mac and only measures on CI (`CI` or `PESTO_CI`).
 @Suite("Widget snapshot performance", .serialized)

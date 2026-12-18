@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The widget's families on iPhone and iPad (ADRs 0052, 0067), named here so Core decides each one's grid of card
+/// The widget's families on iPhone and iPad (ADR 0023), named here so Core decides each one's grid of card
 /// tiles. Each grid keeps a tile near the card's 10:9 shape inside the family's content area: one tile fills a small
 /// widget, two sit side by side in a medium one, two by two in a large one, two by four in an extra large one (iPad).
 public enum WidgetSize: CaseIterable, Sendable {
@@ -39,7 +39,7 @@ public enum WidgetSize: CaseIterable, Sendable {
         grid(accessibilityText: accessibilityText).columns
     }
 
-    /// Medium and large page through the list (ADR 0067); a small widget is one card and an extra large one has room
+    /// Medium and large page through the list (ADR 0023); a small widget is one card and an extra large one has room
     /// for all it shows.
     public var pages: Bool {
         self == .medium || self == .large

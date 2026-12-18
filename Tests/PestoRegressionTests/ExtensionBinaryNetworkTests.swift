@@ -120,7 +120,7 @@ struct ExtensionBinaryNetworkTests {
             if targetBlock.contains("target: PestoCoreFramework") {
                 #expect(
                     targetBlock.contains("target: PestoCoreFramework\n        embed: false"),
-                    "\(target) must not embed PestoCoreFramework: the app embeds it once (ADR 0099)"
+                    "\(target) must not embed PestoCoreFramework: the app embeds it once (ADR 0020)"
                 )
                 #expect(
                     !targetBlock.contains("path: Sources/Core\n"),

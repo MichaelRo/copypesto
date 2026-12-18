@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The hover card: the clip itself, more than the card has room for. The whole text (rendered when it is Markdown,
 /// highlighted when it is code), a link's title and address, a picture larger, a file's paths, a colour as a swatch,
-/// then one line of facts. It has one button, Copy Text on a picture that read some text (ADR 0034); every other action
+/// then one line of facts. It has one button, Copy Text on a picture that read some text (ADR 0009); every other action
 /// lives in the card's context menu, where it works on the whole clip. A card that scrolls or has the button takes the
 /// pointer; the rest let it through (`HoverCardHost`). A secret shows only facts.
 struct CardDetailPopover: View {

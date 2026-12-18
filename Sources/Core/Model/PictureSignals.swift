@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-/// What a picture's own file says about it, read once when it is copied (ADR 0088): whether it is a screen capture or a
+/// What a picture's own file says about it, read once when it is copied (ADR 0006): whether it is a screen capture or a
 /// camera's photo, and whether it has real transparency. Never the camera's name or anything else it records.
 public struct PictureSignals: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {

@@ -3,7 +3,7 @@ import AuthenticationServices
 import PestoCore
 import SwiftUI
 
-/// Review Your Setup on iPhone and iPad (ADR 0125), pushed inside Settings so Set Up… opens the existing pages. The
+/// Review Your Setup on iPhone and iPad (ADR 0012), pushed inside Settings so Set Up… opens the existing pages. The
 /// rows are computed once when the page opens, so nothing moves while the person looks.
 struct MobileSetupReviewView: View {
     @Environment(MobileAppState.self) private var appState

@@ -140,7 +140,7 @@ struct CoveredMenuWiringTests {
         )
         #expect(
             actions.contains("appState.copyRecognizedText(of: item)"),
-            "the grid copies through AppState, where the lock is asked and the write is an ordinary copy (ADR 0037)"
+            "the grid copies through AppState, where the lock is asked and the write is an ordinary copy (ADR 0009)"
         )
         let paste = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("App/AppState+Paste.swift"), encoding: .utf8

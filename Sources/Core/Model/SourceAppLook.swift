@@ -2,7 +2,7 @@
 import Foundation
 
 /// The app a clip came from and its color, as the keyboard, AutoFill and the widgets carry them to draw a card's icon
-/// and foot glow (ADRs 0068, 0074). A color is kept only as `#RRGGBB` and never as the placeholder grey.
+/// and foot glow (ADRs 0013, 0022). A color is kept only as `#RRGGBB` and never as the placeholder grey.
 public struct SourceAppLook: Equatable, Sendable {
     public static let placeholderColor = "#888888"
 

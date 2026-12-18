@@ -54,7 +54,7 @@ public final class StackPasteSession {
         }
     }
 
-    /// Presses the stack's advance key in the target app once ⌘ is up (ADR 0087). Nothing is pressed if ⌘ stays down
+    /// Presses the stack's advance key in the target app once ⌘ is up (ADR 0009). Nothing is pressed if ⌘ stays down
     /// past the wait or the stack stops first. A test launch records the key to `stack-advance-keys.log` instead of
     /// posting a real keystroke.
     public func pressAfterCommandRelease(

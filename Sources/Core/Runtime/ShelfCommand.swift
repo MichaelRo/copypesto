@@ -24,7 +24,7 @@ public enum ShelfCommand: Equatable, Sendable {
     case pasteNth(Int)
     case returnKey
     case showHidden
-    /// ⌘I: the Clip Inspector for the focused clip (ADR 0071).
+    /// ⌘I: the Clip Inspector for the focused clip (ADR 0016).
     case showDetails
 
     private static let byCharacter: [String: ShelfCommand] = [

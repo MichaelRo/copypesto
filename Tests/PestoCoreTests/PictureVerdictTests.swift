@@ -29,7 +29,7 @@ private struct FixedScreener: ImageSensitivityScreening {
     }
 }
 
-@Suite("A picture's verdict includes the secret scan (ADR 0091)", .serialized)
+@Suite("A picture's verdict includes the secret scan (ADR 0003)", .serialized)
 struct PictureVerdictTests {
     private let container: ModelContainer
     private let started = AsyncStream<Void>.makeStream()
@@ -135,7 +135,7 @@ struct PictureVerdictTests {
     }
 }
 
-@Suite("Whether a pending picture waits for its verdict (ADR 0091)")
+@Suite("Whether a pending picture waits for its verdict (ADR 0003)")
 struct PictureWaitsForVerdictTests {
     @Test("with the filter on Show, a picture whose text will be read still waits for the secret scan")
     func whenFilterIsShowAndPictureIsPending_thenWaitsForVerdict() {

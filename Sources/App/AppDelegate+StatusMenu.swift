@@ -210,7 +210,7 @@ extension AppDelegate: NSMenuDelegate {
         trackStatusItemState()
     }
 
-    /// The lid lifts when a clip is stored (ADR 0101), unless the lift's conditions say to stay still.
+    /// The lid lifts when a clip is stored (ADR 0013), unless the lift's conditions say to stay still.
     private func startLidLift() {
         let state = appState
         lidLiftDriver = StatusLidLiftDriver(
@@ -257,7 +257,7 @@ extension AppDelegate: NSMenuDelegate {
     /// The glyph carries a pause badge while capture is paused and says so to VoiceOver, which otherwise learns it only
     /// by opening the
     /// menu. State in the menu bar is instant on purpose: nobody asked for movement there. A stored clip is an event,
-    /// not a state, and the only thing that moves (`StatusLidLiftDriver`, ADR 0101); a state change cuts it short.
+    /// not a state, and the only thing that moves (`StatusLidLiftDriver`, ADR 0013); a state change cuts it short.
     private func trackStatusItemState() {
         applyStatusItemState()
         withObservationTracking {

@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// The one quick-insert file in the app group (ADRs 0051, 0061). Only the app writes it; AutoFill and the keyboard only
+/// The one quick-insert file in the app group (ADR 0022). Only the app writes it; AutoFill and the keyboard only
 /// read it.
 public struct QuickInsertFile: Sendable {
     private let file: SealedGroupFile

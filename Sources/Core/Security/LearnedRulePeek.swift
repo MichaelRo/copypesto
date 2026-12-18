@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Show on a learned text rule in Settings (ADR 0093): the person proves who they are through the one
+/// Show on a learned text rule in Settings (ADR 0003): the person proves who they are through the one
 /// `AuthenticationGrace` window (ADR 0003), and only then is the live history asked for the text behind the rule's
 /// keyed hash. The text is returned, never stored, and never logged.
 public struct LearnedRulePeek: Sendable {

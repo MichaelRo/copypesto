@@ -3,7 +3,7 @@ import Foundation
 import os
 import PestoCore
 
-/// Treat as Secret and Not a Secret from a card's menu (ADR 0090). Not a Secret shows text the scan hid, so it asks
+/// Treat as Secret and Not a Secret from a card's menu (ADR 0003). Not a Secret shows text the scan hid, so it asks
 /// for Face ID or the passcode like Show does; both offer Undo and redraw the card once the change reaches it.
 extension MobileAppState {
     private static let secretChoiceLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "SecretChoice")

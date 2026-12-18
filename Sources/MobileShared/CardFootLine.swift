@@ -48,7 +48,7 @@ struct CardFootLine: Equatable {
         }
     }
 
-    /// How a clip made on this device came in, in place of the device's name (ADR 0049).
+    /// How a clip made on this device came in, in place of the device's name (ADR 0002).
     static func label(_ method: CaptureMethod) -> String {
         switch method {
         case .paste: String(localized: "Pasted")

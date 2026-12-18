@@ -67,7 +67,7 @@ extension ClipboardCardTests {
         snapshotCard(ClipboardCard(item: item, shortcutNumber: 3))
     }
 
-    // MARK: - ADR 0080
+    // MARK: - ADR 0015
 
     func test_pictureCard_phoneScreenshotKeepsNearlyTheWholeHeight() throws {
         defer { ThumbnailCache.shared.clear() }
@@ -152,7 +152,7 @@ extension ClipboardCardTests {
         )
     }
 
-    // MARK: - ADR 0088
+    // MARK: - ADR 0006
 
     /// A logo on a clear ground: a ring and a bar, nothing behind them.
     func sampleLogo(side: CGFloat) -> NSImage {

@@ -4,7 +4,7 @@ import PestoCore
 import SwiftUI
 
 /// A borderless, non-activating panel that can take typing without bringing Pesto forward, so the app being pasted into
-/// stays frontmost (ADR 0009, ADR 0017).
+/// stays frontmost (ADR 0009, ADR 0016).
 final class FillInPromptPanel: NSPanel {
     var onEscape: (() -> Void)?
 

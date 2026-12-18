@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
 
-/// Whether a picture card crops the picture to fill the card or shows all of it (ADR 0041, ADR 0080). A card is about
+/// Whether a picture card crops the picture to fill the card or shows all of it (ADR 0015). A card is about
 /// as wide as it is tall, so anything much wider or taller than that loses a third of its words or more when filled (a
 /// 3:2 boarding pass lost "G" of GATE); those are shown whole. The ranges are measured against the card's own shape, so
 /// the wide keyboard card fills a 16:9 photo and fits a square one.

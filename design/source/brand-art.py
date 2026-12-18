@@ -53,7 +53,7 @@ renderVals() {{ return {{}}; }}
 </html>
 """
 
-# The jar's lowercase p (ADR 0100) in 1024-canvas units: the outer contour and its counter, filled even-odd.
+# The jar's lowercase p (ADR 0013) in 1024-canvas units: the outer contour and its counter, filled even-odd.
 PATH_P = GEO["p"]["outerPath"] + " " + GEO["p"]["counterPath"]
 LEAF = "M340,524 A190,190 0 0 1 524,340 A190,190 0 0 1 340,524 Z"
 # The jar (design board, 2026-11-25, "C1"), the same geometry as icon-layers.swift: lid, a gap, body, the p.
@@ -164,7 +164,7 @@ a6 = SV(f'<rect x="40" y="184" width="280" height="10" rx="5" fill="#DCC9A0"/>' 
 
 STATES = {"NoClips": a1, "NoResults": a2, "Paused": a3, "Blocked": a4, "Unavailable": a5, "Welcome": a6}
 
-# The iPhone and iPad welcome (ADR 0057) moves its art, so each picture is a stack of layers on one 360 x 240 canvas
+# The iPhone and iPad welcome (ADR 0012) moves its art, so each picture is a stack of layers on one 360 x 240 canvas
 # that the app draws on top of each other. No filters: the asset catalog's SVG reader does not draw them.
 def bars(x, y, accent, widths=(50, 44, 48)):
     lines = "".join(f'<rect x="{x}" y="{y + 14 + 12 * i}" width="{w}" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>'
@@ -185,7 +185,7 @@ def basil_icon(x, y, size):
             f'<g transform="translate(100 100) scale(0.8046)">{jar_mark}</g></g>')
 
 def wordmark_svg(color="#000000"):
-    """The wordmark: "pesto" in Nunito Bold, one path, one fill, from the master's geometry (ADR 0100)."""
+    """The wordmark: "pesto" in Nunito Bold, one path, one fill, from the master's geometry (ADR 0013)."""
     mark = GEO["wordmark"]
     width, height = f"{mark['width']:g}", f"{mark['height']:g}"
     return (f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" xmlns="http://www.w3.org/2000/svg">'

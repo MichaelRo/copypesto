@@ -90,7 +90,7 @@ extension ClipboardCard {
                 if let title = faceLinkTitle {
                     Text(title)
                         // Text size capped: fills a fixed-size card's image scrim. One step above the person's
-                        // title, as on the rich link (ADR 0094).
+                        // title, as on the rich link (ADR 0015).
                             .scaledFont(size: 12, weight: .semibold, maxScale: 1.3)
                             .foregroundStyle(over.ink.opacity(PictureScrim.nameOpacity))
                             .lineLimit(2)

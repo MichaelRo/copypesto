@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// How Settings lists one learned rule (ADR 0090), on the Mac and on iOS: a site by its name, a text as "A copied
+/// How Settings lists one learned rule (ADR 0003), on the Mac and on iOS: a site by its name, a text as "A copied
 /// text" with the app it came from, never its content.
 public struct LearnedRuleRow: Identifiable, Sendable, Equatable {
     public let id: String
@@ -10,7 +10,7 @@ public struct LearnedRuleRow: Identifiable, Sendable, Equatable {
     public let detail: String
     public let isAboutSite: Bool
     public let isAboutApp: Bool
-    /// The keyed content hash of a text rule, which Show looks up in the live history (ADR 0093); nil for a site or an
+    /// The keyed content hash of a text rule, which Show looks up in the live history (ADR 0003); nil for a site or an
     /// app.
     public let textHash: String?
 

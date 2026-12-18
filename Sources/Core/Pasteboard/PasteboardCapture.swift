@@ -25,7 +25,7 @@ public struct PasteboardCapture: Sendable {
     public private(set) var sourceImageURL: URL?
     /// Formatted flavours (RTF, RTFD, HTML) captured alongside a text copy so formatting survives a normal paste.
     public let richPayload: RichTextPayload?
-    /// How the person handed this to Pesto on iOS; sealed with the clip on this device only (ADR 0049).
+    /// How the person handed this to Pesto on iOS; sealed with the clip on this device only (ADR 0002).
     public var captureMethod: CaptureMethod?
 
     /// The Mac app that made the copy. A Universal Clipboard copy comes from another device, so whichever Mac app is in

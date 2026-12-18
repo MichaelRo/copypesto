@@ -6,7 +6,7 @@ import os
 import PestoCore
 import UniformTypeIdentifiers
 
-/// Reads what another app shared, or what the keyboard saves from the clipboard (ADR 0104), into one inbox item within
+/// Reads what another app shared, or what the keyboard saves from the clipboard (ADR 0022), into one inbox item within
 /// the extension's memory limit: a picture is read from its file only when it is small enough to keep as it is, and
 /// otherwise scaled down from the file by ImageIO (a GIF too large to keep whole is refused, not reduced to its first
 /// frame). PDFs up to `InboxPolicy.maxPDFBytes` are kept sealed; videos and larger/other files become lightweight file

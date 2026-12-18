@@ -14,7 +14,7 @@ struct CollectionChip: View {
     let symbolName: String
     let color: Color
     var isSelected: Bool = false
-    /// Locked on this Mac (ADR 0081): a small lock follows the name.
+    /// Locked on this Mac (ADR 0003): a small lock follows the name.
     var isLocked = false
     /// What VoiceOver says when it should differ from the visible name ("All" is "All collections").
     var spokenName: String?

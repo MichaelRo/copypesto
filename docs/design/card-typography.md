@@ -1,6 +1,6 @@
 # Shelf card typography: let the clip be the loudest thing on its card
 
-> **History.** ADR 0044 (2026-11-12) removed the card header this note designs; what it says about the header band,
+> **History.** ADR 0015 (2026-11-12) removed the card header this note designs; what it says about the header band,
 > its wash and the lines the body gets is no longer true. The reasoning about type sizes still holds.
 
 **Design only: needs your
@@ -16,7 +16,7 @@ eye before any SwiftUI changes.**
   `(height − 44 − 34 − 10) ÷ (18 × scale)` lines: 3, 5 and 6.
 
 ## Status
-**Superseded in part (ADR 0026).** The 34 pt quiet header band below is still every card's header except a picture, GIF or color card: there the header floats over the clip with no band, and the clip fills the card. Everything below describes the band cards.
+**Superseded in part (ADR 0015).** The 34 pt quiet header band below is still every card's header except a picture, GIF or color card: there the header floats over the clip with no band, and the clip fills the card. Everything below describes the band cards.
 
 Option B is implemented (2026-10-21): `CardLayout` (Core) holds the header height, tile size, the gap under the header
 and the footer reserve; `ClipboardCard+Parts.swift` and `RemoteSourceTile` use them. The check on a real shelf with all

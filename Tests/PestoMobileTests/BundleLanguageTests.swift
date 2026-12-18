@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// ADR 0096: every build is English. iOS picks the app's language from the `.lproj` folders it carries, and then
+/// ADR 0001: every build is English. iOS picks the app's language from the `.lproj` folders it carries, and then
 /// draws its own buttons (Done, Edit, Share) in that language, so one stray `he.lproj` (left by an incremental build
 /// after the languages were parked) put Hebrew system buttons beside English ones.
 @Suite("The app and its extensions carry English alone")

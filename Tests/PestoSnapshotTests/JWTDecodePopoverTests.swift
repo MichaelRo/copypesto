@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The Decode JWT popover (ADR 0020). Baselines are OS-specific (see `ClipboardCardTests`).
+/// The Decode JWT popover (ADR 0003). Baselines are OS-specific (see `ClipboardCardTests`).
 @MainActor
 final class JWTDecodePopoverTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

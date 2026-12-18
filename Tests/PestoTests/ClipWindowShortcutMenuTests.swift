@@ -2,7 +2,7 @@
 import Testing
 @testable import Pesto
 
-@Suite("The Clip window's paste-shortcut menu (ADR 0118)")
+@Suite("The Clip window's paste-shortcut menu (ADR 0016)")
 @MainActor
 struct ClipWindowShortcutMenuTests {
     private func titles(_ items: [PopUpMenuItem]) -> [String] {

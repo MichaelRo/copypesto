@@ -8,11 +8,11 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         public var epoch: UInt32
         public var sequence: UInt64
         public var manifestHash: String
-        /// When the newest applied segment was written, by the writer's own clock (ADR 0122).
+        /// When the newest applied segment was written, by the writer's own clock (ADR 0017).
         public var lastChange: Date?
     }
 
-    /// A device this one verified in the current epoch (ADR 0122), kept so a device whose files vanish stays listed.
+    /// A device this one verified in the current epoch (ADR 0017), kept so a device whose files vanish stays listed.
     public struct Pin: Codable, Equatable, Sendable {
         public var name: String
         public var kind: String?

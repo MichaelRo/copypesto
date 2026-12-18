@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// A collection keeps a clip where it was only because every use of a clip moves it to the front through
-/// `ClipboardItem.bringToFront(at:)`, which remembers the first copy (ADR 0021). A bare `item.timestamp = …` would
+/// `ClipboardItem.bringToFront(at:)`, which remembers the first copy (ADR 0007). A bare `item.timestamp = …` would
 /// move a clip inside its collection again without any test failing, so none may exist outside an initializer.
 @Suite("Writers of a clip's timestamp")
 struct TimestampWritersTests {

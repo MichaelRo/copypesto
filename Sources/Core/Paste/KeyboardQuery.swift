@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The text in the keyboard's own search field (ADR 0063). Its letter keys type here and nowhere else: never into the
+/// The text in the keyboard's own search field (ADR 0022). Its letter keys type here and nowhere else: never into the
 /// app the person is writing in. It lives only while the search page is open.
 public struct KeyboardQuery: Equatable, Sendable {
     public static let maxLength = 64

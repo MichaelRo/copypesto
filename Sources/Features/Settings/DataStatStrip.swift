@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// What the history amounts to, at the top of Data: how many clips, how much disk, how old the oldest is. Counts and
-/// sizes only, so it needs no unlock. Backup state is not here: the chips and the Backup card say it (ADR 0022).
+/// sizes only, so it needs no unlock. Backup state is not here: the chips and the Backup card say it (ADR 0012).
 struct DataStatStrip: View {
     @Environment(AppState.self) private var appState: AppState
     @Environment(\.modelContext) private var modelContext

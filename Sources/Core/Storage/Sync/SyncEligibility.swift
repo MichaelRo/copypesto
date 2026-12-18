@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Which clips may leave this Mac (ADR 0018). A clip that holds a secret stays unless the person opted in to syncing
+/// Which clips may leave this Mac (ADR 0017). A clip that holds a secret stays unless the person opted in to syncing
 /// those; a credential (a password manager's copy kept under an allowance, ADR 0004) never goes; a clip over 10 MB
 /// does not go; a clip that has not been judged yet waits, because its category is not known (ADR 0006).
 public enum SyncEligibility {

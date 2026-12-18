@@ -3,8 +3,8 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// A clip of the quick-insert set drawn as Pesto's card (ADR 0074): the card's white (white at 10 percent in dark) with
-/// its hairline, the face `CardFace` decides, the foot glow in the app's color (ADR 0068) and one foot line led by the
+/// A clip of the quick-insert set drawn as Pesto's card (ADR 0022): the card's white (white at 10 percent in dark) with
+/// its hairline, the face `CardFace` decides, the foot glow in the app's color (ADR 0013) and one foot line led by the
 /// app's icon. The keyboard, the AutoFill picker and the keyboard's size preview all draw this one card.
 struct QuickInsertCardFace: View {
     let entry: QuickInsertEntry

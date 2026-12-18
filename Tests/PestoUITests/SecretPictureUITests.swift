@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// A photo of a bank card is a secret like its number typed out (ADR 0091): the shelf covers it with the lock, the
+/// A photo of a bank card is a secret like its number typed out (ADR 0003): the shelf covers it with the lock, the
 /// mask and a Card badge before any thumbnail is drawn, and Show draws the picture in place after authentication.
 final class SecretPictureUITests: PestoUITestCase {
     private func openShelf(authenticationGranted: Bool) {

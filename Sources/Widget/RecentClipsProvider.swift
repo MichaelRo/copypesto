@@ -10,7 +10,7 @@ struct RecentClipsEntry: TimelineEntry {
     var source: WidgetClipSource = .recent
     /// The tile that copied in place a moment ago, which says Copied until the next entry.
     var copiedID: UUID?
-    /// The page a medium or large widget shows (ADR 0067).
+    /// The page a medium or large widget shows (ADR 0023).
     var page = 0
 }
 

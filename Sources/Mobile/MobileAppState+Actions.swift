@@ -332,7 +332,7 @@ extension MobileAppState {
         }
     }
 
-    /// One Undo step for every clip marked together (ADR 0089); `nil` removes the mark.
+    /// One Undo step for every clip marked together (ADR 0015); `nil` removes the mark.
     func setMark(_ mark: ClipMark?, on items: [ClipboardItem]) {
         guard let context = items.first?.modelContext else { return }
         let changing = items.filter { $0.mark != mark }
@@ -340,7 +340,7 @@ extension MobileAppState {
         clipEditor(context: context).edit(changing) { $0.mark = mark }
     }
 
-    /// Mark as Sensitive or Not Sensitive on several clips: one Undo step (ADR 0090).
+    /// Mark as Sensitive or Not Sensitive on several clips: one Undo step (ADR 0003).
     func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
         guard let context = items.first?.modelContext else { return }
         clipEditor(context: context).setSensitive(items, to: sensitive)
@@ -476,7 +476,7 @@ extension MobileAppState {
     }
 
     /// Pesto left the foreground: whatever was shown hides again (ADR 0003), and the AutoFill set and the widget's
-    /// snapshot are brought up to date before iOS may suspend the app (ADR 0051, ADR 0052).
+    /// snapshot are brought up to date before iOS may suspend the app (ADR 0022, ADR 0023).
     func didLeaveForeground() {
         isActivated = false
         if UsageEvidence.countsAsCopiedThenLeft(copiedAt: lastClipCopyAt, leftAt: clock()) {

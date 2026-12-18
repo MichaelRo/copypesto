@@ -39,7 +39,7 @@ public enum ShelfBulk {
         /// True marks them sensitive; false marks them not sensitive (every one already was).
         public var makeSensitive: Bool
         /// Clips left alone: covered ones and hidden secrets, which are changed one at a time (Show, Not a Secret),
-        /// where Touch ID is asked (ADR 0003, ADR 0090). A bulk action never reads or reveals them.
+        /// where Touch ID is asked (ADR 0003). A bulk action never reads or reveals them.
         public var skipped: Int
     }
 
@@ -74,7 +74,7 @@ public enum ShelfBulk {
     }
 
     /// Treat as Secret on a selection hides its unmasked texts. Not a Secret is never offered for several clips: it
-    /// asks for Touch ID and relaxes the scan for one exact text at a time (ADR 0090).
+    /// asks for Touch ID and relaxes the scan for one exact text at a time (ADR 0003).
     public static func treatAsSecretTargets(_ clips: [SecretCandidate]) -> [UUID] {
         clips.filter {
             SecretChoice.offered(type: $0.type, sensitivityRaw: $0.sensitivityRaw, analysisPending: $0.analysisPending)

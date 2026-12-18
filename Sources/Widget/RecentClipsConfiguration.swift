@@ -3,8 +3,8 @@ import AppIntents
 import PestoCore
 import WidgetKit
 
-/// The widget's own settings (ADR 0052): what a tap on a clip does, and whether it shows the newest clips, the pinned
-/// ones or one collection (ADR 0060), which it offers from the collections the snapshot carries.
+/// The widget's own settings (ADR 0023): what a tap on a clip does, and whether it shows the newest clips, the pinned
+/// ones or one collection (ADR 0023), which it offers from the collections the snapshot carries.
 struct RecentClipsConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Recent Clips"
     static let description =

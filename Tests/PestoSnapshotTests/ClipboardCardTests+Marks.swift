@@ -5,9 +5,9 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// A marked card (ADR 0089): a tab flush with the top edge and a dot in the line of facts, on every kind of card. The
+/// A marked card (ADR 0015): a tab flush with the top edge and a dot in the line of facts, on every kind of card. The
 /// text cards here use the Tab style, because under Both the tab and the tint already say the color and the dot steps
-/// aside (ADR 0103).
+/// aside (ADR 0015).
 @MainActor
 extension ClipboardCardTests {
     func test_markedPinnedTextCard_hasATabAndADotBeforeThePin() throws {

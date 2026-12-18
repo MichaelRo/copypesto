@@ -3,8 +3,8 @@ import CryptoKit
 import Foundation
 
 /// A random AES-256 key that the iOS app and one extension both read, kept under its own account in a Keychain group
-/// they share (`SharedKeychainSecretStore`). Each key opens one sealed group file and nothing else (ADR 0051, ADR
-/// 0052): never the store, the inbox, sync or the other file.
+/// they share (`SharedKeychainSecretStore`). Each key opens one sealed group file and nothing else (ADRs 0022,
+/// 0023): never the store, the inbox, sync or the other file.
 public struct SharedFileKeyStore: Sendable {
     private let secrets: any SecretStoring
     public let account: String

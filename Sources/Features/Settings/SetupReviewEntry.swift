@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The first row of General: the way back to setup's choices, and to what is worth a look (ADR 0125).
+/// The first row of General: the way back to setup's choices, and to what is worth a look (ADR 0012).
 struct SetupReviewEntry: View {
     @Environment(AppState.self) private var appState: AppState
     @State private var review: SetupReview?

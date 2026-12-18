@@ -2,7 +2,7 @@
 
 /// The surface-harmonized ground under text laid over a picture (the line of facts, a rich link's title), and the
 /// arithmetic that keeps that text readable over the worst-case picture (pure white in dark appearance, pure black in
-/// light appearance). A picture card has no header and no scrim since ADR 0044; what is left is the pill ground and the
+/// light appearance). A picture card has no header and no scrim since ADR 0015; what is left is the pill ground and the
 /// link picture's gradient.
 public enum PictureScrim {
     public static let topOpacity = 0.90

@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// Collections locked on this Mac (ADR 0081): the lock is a setting of the device, opening one asks through the one
+/// Collections locked on this Mac (ADR 0003): the lock is a setting of the device, opening one asks through the one
 /// authentication window, and what was opened closes with the shelf, the History Lock or the screen going to sleep.
 @MainActor
 extension AppState {

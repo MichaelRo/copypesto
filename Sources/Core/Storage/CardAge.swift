@@ -2,7 +2,7 @@
 import Foundation
 
 /// The age under a card's title. In the history it follows use; in a collection it follows the first copy, the same
-/// date the collection orders by, so a paste does not change it (ADR 0021).
+/// date the collection orders by, so a paste does not change it (ADR 0007).
 public enum CardAge {
     public static func interval(for item: ClipboardItem, inCollection: Bool, now: Date = .now) -> TimeInterval {
         now.timeIntervalSince(inCollection ? item.copiedAt : item.timestamp)

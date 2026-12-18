@@ -28,7 +28,7 @@ struct QuickMenuView: View {
     }
 
     /// Five clips, newest first, with the shelf's rule that clips hidden as sensitive stay out of sight. A clip of a
-    /// locked collection never shows here (ADR 0081), so a few more are fetched to make up for them.
+    /// locked collection never shows here (ADR 0003), so a few more are fetched to make up for them.
     nonisolated static func descriptor(hidesSensitive: Bool) -> FetchDescriptor<ClipboardItem> {
         var descriptor = FetchDescriptor<ClipboardItem>(
             predicate: hidesSensitive ? #Predicate { !$0.isNSFW } : nil,

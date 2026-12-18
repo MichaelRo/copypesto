@@ -8,7 +8,7 @@ public enum KeyboardSize: String, Codable, CaseIterable, Sendable {
     case system
     case large
 
-    /// Medium, dropped in ADR 0115, reads as System wherever it was stored: the setting, the shared record and the set.
+    /// Medium, dropped in ADR 0022, reads as System wherever it was stored: the setting, the shared record and the set.
     public init?(rawValue: String) {
         switch rawValue {
         case "small": self = .small

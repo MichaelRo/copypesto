@@ -4,7 +4,7 @@ import os
 import PestoCore
 import SwiftData
 
-/// Export and import on iPhone and iPad: `.pesto` collections (ADR 0045) and history JSON parity with macOS.
+/// Export and import on iPhone and iPad: `.pesto` collections (ADR 0011) and history JSON parity with macOS.
 extension MobileAppState {
     private static let transferLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileTransfer")
 

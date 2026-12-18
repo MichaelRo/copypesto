@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// Settings → Data → Backup (ADR 0078). The key store is in memory under a UI-test launch and the file waits in the
+/// Settings → Data → Backup (ADR 0010). The key store is in memory under a UI-test launch and the file waits in the
 /// temporary folder; the test never opens Files, so nothing is saved anywhere real.
 @MainActor
 final class BackupUITests: MobileUITestCase {

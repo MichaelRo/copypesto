@@ -2,7 +2,7 @@
 import AppIntents
 import Foundation
 
-/// Finds clips by their text. A clip holding a secret is never among them (ADR 0003, ADR 0047).
+/// Finds clips by their text. A clip holding a secret is never among them (ADR 0003, ADR 0021).
 struct SearchPestoIntent: AppIntent {
     static let title: LocalizedStringResource = "Search Pesto"
     static let description = IntentDescription(

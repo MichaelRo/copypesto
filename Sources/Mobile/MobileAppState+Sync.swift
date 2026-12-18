@@ -32,7 +32,7 @@ extension MobileAppState {
         return created
     }
 
-    /// Sync pauses while the history is locked, as on the Mac (ADR 0054).
+    /// Sync pauses while the history is locked, as on the Mac (ADR 0020).
     var syncLockCheck: @MainActor () -> Bool {
         { [weak self] in self?.isHistoryLockedNow() ?? true }
     }

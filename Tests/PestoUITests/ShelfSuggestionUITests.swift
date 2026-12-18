@@ -2,7 +2,7 @@
 import XCTest
 
 /// A clip pasted six times, a shelf armed four days ago, Accessibility granted: the shelf offers ⌃1 for it (ADR 0014),
-/// and a decline keeps the offer away until the person has pasted the clip twice as often again (ADR 0015).
+/// and a decline keeps the offer away until the person has pasted the clip twice as often again (ADR 0014).
 final class ShelfSuggestionUITests: PestoUITestCase {
     private let dwell: TimeInterval = 1.5
 
@@ -50,7 +50,7 @@ final class ShelfSuggestionUITests: PestoUITestCase {
         showOverlay()
         let returned = banner.waitUntilExists(timeout: dwell + 4)
         capture("suggestion-after-reopen")
-        XCTAssertFalse(returned, "a declined offer comes back only after the clip is pasted twice as often (ADR 0015)")
+        XCTAssertFalse(returned, "a declined offer comes back only after the clip is pasted twice as often (ADR 0014)")
     }
 
     func test_whenShortcutOfferIsAccepted_thenClipGetsPinnedWithShortcut() {

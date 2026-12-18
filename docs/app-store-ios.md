@@ -7,7 +7,7 @@ App Store and does not change (Developer ID, notarized). Signing and the develop
 ## Before the first upload
 
 - [ ] An App Store Connect record for `net.copypesto.pesto`, platform iOS (the maintainer; the bundle ID is the Mac
-      app's on purpose, ADR 0046, so the sync key can arrive through iCloud Keychain).
+      app's on purpose, ADR 0020, so the sync key can arrive through iCloud Keychain).
 - [ ] A distribution certificate and an App Store profile for the app and its four extensions
       (`.share`, `.autofill`, `.widget`, `.keyboard`), each with the app group `group.net.copypesto.pesto` and the Keychain groups
       in [ios-signing.md](ios-signing.md).
@@ -62,7 +62,7 @@ Check each line against the build being submitted: a feature that is not in it c
 > • Faster, reliable link previews for rich pages with built-in anti-CAPTCHA protection and an encrypted preview cache
 > • Adding a note under All always brings it to the top, plus keyboard search key polish, clearer AutoFill setup, and automatic Sync reset recovery
 
-Parked since ADR 0096 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
+Parked since ADR 0001 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 
 ## App Privacy (the "nutrition label")
 

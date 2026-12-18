@@ -3,8 +3,8 @@ import Foundation
 import os
 import PestoCore
 
-/// Snippets in the library (ADR 0017): a snippet that asks for values is copied from a small sheet, and a text clip
-/// can be made one in place (ADR 0075).
+/// Snippets in the library (ADR 0016): a snippet that asks for values is copied from a small sheet, and a text clip
+/// can be made one in place (ADR 0016).
 extension MobileAppState {
     private static let snippetLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileSnippets")
 
@@ -35,7 +35,7 @@ extension MobileAppState {
         return finishCopy(item, content: .text(text))
     }
 
-    /// Whether a clip offers Make Snippet… (ADR 0075): visible text or code, not a secret, not still being judged and
+    /// Whether a clip offers Make Snippet… (ADR 0016): visible text or code, not a secret, not still being judged and
     /// not a snippet already; the Mac's Clip window asks the same question.
     func canMakeSnippet(_ item: ClipboardItem) -> Bool {
         TextEditPolicy.offersMakeSnippet(
@@ -44,14 +44,14 @@ extension MobileAppState {
         ) && item.blob != nil
     }
 
-    /// The on-device model's name for a question made from `selection` (ADR 0120), nil when it is off, unavailable,
+    /// The on-device model's name for a question made from `selection` (ADR 0016), nil when it is off, unavailable,
     /// fails or is slower than `QuestionNaming.limit`: Make Question then names it by its kind.
     func nameQuestion(in text: String, selection: NSRange) async -> String? {
         guard aiAvailability().isAvailable else { return nil }
         return await QuestionNaming.name(in: text, selection: selection, using: questionNamer)
     }
 
-    /// Make Question in a clip's card (ADR 0120): the selection, or a question at the caret, becomes `{{input:…}}`,
+    /// Make Question in a clip's card (ADR 0016): the selection, or a question at the caret, becomes `{{input:…}}`,
     /// named by the model, else by its kind, else *question*. In a snippet it is an edit of the draft, returned for the
     /// card to show; a clip that is not one yet becomes a snippet in one write over `revision`, carrying what was
     /// typed before, so one Undo takes it all back. `isStillAsked` says whether the draft is still the one asked

@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// D-07, after ADR 0044: the age in the line of facts at the foot of a card is quiet text on the card's own fill, which
+/// D-07, after ADR 0015: the age in the line of facts at the foot of a card is quiet text on the card's own fill, which
 /// sits on the shelf ground of the theme. Measured from the drawn card: the pixel furthest from the fill's colour in
 /// that line is the text colour at full coverage, so the ratio is a little conservative.
 @MainActor

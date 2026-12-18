@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Draws the menu bar's jar (ADR 0101): the master jar (design/master/pesto-jar-geometry.json), hand-hinted for 1x (18
+// Draws the menu bar's jar (ADR 0013): the master jar (design/master/pesto-jar-geometry.json), hand-hinted for 1x (18
 // px)
 // and 2x (36 px). `swift design/source/menubar-icon.swift <Assets.xcassets folder> [master geometry json]` writes
 // MenuBarIcon.imageset (the standing glyph) and MenuBarIconCapture1...3.imageset (the lid lifted, for the capture

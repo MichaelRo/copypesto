@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// App Review guideline 2.5.1 (ADR 0072): an extension calls APIs as Swift declares them, never through a selector
+/// App Review guideline 2.5.1 (ADR 0022): an extension calls APIs as Swift declares them, never through a selector
 /// built from a string or a method looked up at run time, which reads as hiding a private API.
 @Suite("Extensions call APIs only as declared")
 struct ExtensionRuntimeCallTests {
@@ -25,7 +25,7 @@ struct ExtensionRuntimeCallTests {
         #expect(offenders.isEmpty, "\(offenders)")
     }
 
-    /// ADR 0073: AutoFill can open nothing, so a settings button there only shows directions; it has none.
+    /// ADR 0022: AutoFill can open nothing, so a settings button there only shows directions; it has none.
     @Test("AutoFill shows no settings button")
     func whenScanningAutoFill_thenNoSettingsButton() throws {
         var offenders: [String] = []

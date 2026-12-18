@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// The usage suggestions of ADR 0125 in the real shelf capsule: what it says, its buttons, and that an answer is final.
+/// The usage suggestions of ADR 0012 in the real shelf capsule: what it says, its buttons, and that an answer is final.
 /// The screenshots (`usage-suggestion-*`) are the visual check for the capsule's one line.
 final class UsageSuggestionUITests: PestoUITestCase {
     private var banner: XCUIElement {

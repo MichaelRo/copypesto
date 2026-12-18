@@ -1,12 +1,12 @@
 # The iPhone and iPad library: one page of Pesto cards
 
-Approved on 2026-11-14 after two design consults; built in `Sources/Mobile` (ADR 0046). The page has to look
+Approved on 2026-11-14 after two design consults; built in `Sources/Mobile` (ADR 0020). The page has to look
 and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
 
 ## The page
 - **Compact width** (an iPhone, an iPad window that is narrow) uses one stack. The All view shows the Pesto wordmark.
   Other scopes show Pinned or the collection name, in `.title3` bold on one line starting at the wordmark's leading edge and
-  ending in an ellipsis before the trailing controls (no fallback size; ADR 0094). Settings is on the leading side and the trailing
+  ending in an ellipsis before the trailing controls (no fallback size; ADR 0015). Settings is on the leading side and the trailing
   controls include the icon-only system Paste button. The chip row sits above the grid. iOS puts the search field
   in the bottom toolbar on iPhone.
 - **Regular width** (`PadLibraryView`): a two-column `NavigationSplitView`. The sidebar lists All Clips, Pinned and the
@@ -33,7 +33,7 @@ and feel like Pesto's shelf: the clip is the card, newest first, ready to use.
 - **Grid** (`CardGridLayout`): `LazyVGrid`, 12 pt gaps and 16 pt margins, columns of at least 190 pt: two on an iPhone
   in portrait, three in landscape, four or five on an iPad, one at an accessibility text size. Cards keep the Mac
   card's 10 by 9 shape and 12 pt continuous corners, a 0.75 pt hairline (0.45 under Increase Contrast), a soft shadow (4 pt, 8% in light, 24% in dark),
-  white on a light ground and, on a dark one, the theme's ground lifted one step (`AppTheme.cardHex`, ADR 0102).
+  white on a light ground and, on a dark one, the theme's ground lifted one step (`AppTheme.cardHex`, ADRs 0013, 0017).
 - **Order while looking** (`GridOrder`): a copy moves the clip to the front of the history at once, but the grid keeps
   the order it had until the app returns to the front, a pull to refresh, or a change of scope or search; a clip new to
   the grid (a capture, a sync, one that left the scope and came back) is placed by the history's order: after the
@@ -61,45 +61,45 @@ page in the browser.
 | Text | 48 characters or fewer on one line: Core's 24 or 18 pt semibold. Longer: callout, whole lines only. |
 | Code | Footnote monospaced. |
 | Link | Host semibold on one line (Core's size, shrinks to 0.7), path in caption and secondary; its stored preview picture fills the card instead when there is one. |
-| Picture, GIF | Fills the card when its shape is near the card's (0.8 to 1.35 on a 10:9 card, a GIF 0.55 to 1.85; a screen capture only when that crops a tenth or less), a very tall one (a receipt) from its top; otherwise shown whole over a blurred, darkened still copy (a transparent picture always shown whole, on the card's own ground, ADR 0088), from the top to 18 pt above the foot for a tall one, just above the facts for a wide one, at most twice its size for a small one (ADR 0041, ADR 0080). A screenshot is told by its source app or by the mark in its own file. Facts on pills; a GIF pill. A GIF plays while its card is on screen and not covered, from frames decoded off the main thread within a memory budget (`GIFFrames`); under Reduce Motion it shows its first frame. |
+| Picture, GIF | Fills the card when its shape is near the card's (0.8 to 1.35 on a 10:9 card, a GIF 0.55 to 1.85; a screen capture only when that crops a tenth or less), a very tall one (a receipt) from its top; otherwise shown whole over a blurred, darkened still copy (a transparent picture always shown whole, on the card's own ground, ADR 0015), from the top to 18 pt above the foot for a tall one, just above the facts for a wide one, at most twice its size for a small one (ADR 0015). A screenshot is told by its source app or by the mark in its own file. Facts on pills; a GIF pill. A GIF plays while its card is on screen and not covered, from frames decoded off the main thread within a memory budget (`GIFFrames`); under Reduce Motion it shows its first frame. |
 | Color | The card is the color; the text and facts in black or white by Core's `CardInk`. |
 | File | Document symbol, name and folder. |
 | Secret | The mask, a lock, the category at the foot, an eye that asks for Face ID (`SecretReveal`); after Show, the start of the text and Hide. |
-| Picture being checked | With the content filter on, the same quiet placeholder a picture shows while it loads (a faint ground and the photo symbol, no words) until its verdict; nothing of the picture is decoded meanwhile (ADR 0079). A large text being checked shows a small spinner and Checking. |
-| Covered otherwise | The eye-slash symbol and the kind, nothing else; under the screen-capture cover or Hide Clip Contents (ADR 0054) a Show button that uncovers that card until the cover returns. |
-| Locked | No card at all: the lock screen replaces the library (ADR 0054). |
+| Picture being checked | With the content filter on, the same quiet placeholder a picture shows while it loads (a faint ground and the photo symbol, no words) until its verdict; nothing of the picture is decoded meanwhile (ADR 0006). A large text being checked shows a small spinner and Checking. |
+| Covered otherwise | The eye-slash symbol and the kind, nothing else; under the screen-capture cover or Hide Clip Contents (ADR 0020) a Show button that uncovers that card until the cover returns. |
+| Locked | No card at all: the lock screen replaces the library (ADR 0020). |
 
-**The foot glow and the app's icon** (ADR 0068): a clip copied on a Mac carries its app's color, and the Mac's sync
+**The foot glow and the app's icon** (ADR 0013): a clip copied on a Mac carries its app's color, and the Mac's sync
 catalog gives its icon, so the foot line leads with the icon (16 pt) and the card's foot glows faintly in that color
 (Core's `CardGlow`; not on pictures, colors or covered cards; off under Increase Contrast). A clip made on the
 iPhone, or from an app whose icon is nearly grey, glows faintly in the theme's own color instead (muted, never
 the accent's full strength).
 
 **The foot line** (`CardFootLine`, on Core's `CardMetaLine`): the app's name, or "Another device", or for a clip made on
-this device the device's symbol and how it came in (Pasted, Note, Shared, Dropped, Shortcut; ADR 0049), or the device's
+this device the device's symbol and how it came in (Pasted, Note, Shared, Dropped, Shortcut; ADR 0002), or the device's
 name for one made before that was kept; a synced clip without a name shows only its age; a title the person gave
-is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0094). Then the age, then the color mark's dot (none where the tab and the tint both show; always, as a shape, under Differentiate Without Color; ADR 0103), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0089). No ⌘ numbers, no size.
+is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0015). Then the age, then the color mark's dot (none where the tab and the tint both show; always, as a shape, under Differentiate Without Color; ADR 0015), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0015). No ⌘ numbers, no size.
 
 ## What a person does
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
   front, flashes an accent ring, plays the success haptic, says "Copied" in a small toast and to VoiceOver. No Undo on
   a copy. Return copies the focused card.
-- **Long press** (one order, `CardMenuModel`, ADR 0097): a large preview and a top row of Copy, Share (Show on a hidden
+- **Long press** (one order, `CardMenuModel`, ADR 0015): a large preview and a top row of Copy, Share (Show on a hidden
   clip), Pin or Unpin and Delete (destructive, Undo offered), drawn as a palette of four icons (each has its VoiceOver
   label). Below it: Preview or Open, Copy As (the Mac's text transforms for text, code and links; a color's formats;
   Recognized Text, Page Title and Preview Image where a clip has them), AI Actions and Save to Photos (a picture;
   add-only Photos permission); then Add to Collection (New Collection… last, which files the clip in what it creates as
-  one Undo step; smart collections are not offered), Color (ten colors and Remove Color, ADR 0089, ADR 0095, ADR 0110), Edit Details, Edit Text…
+  one Undo step; smart collections are not offered), Color (ten colors and Remove Color, ADR 0015), Edit Details, Edit Text…
   (text and code) and Select Clips; then Privacy (Mark as Sensitive, Treat as Secret, Hide Again). Make Snippet… sits
   under a text clip's card in the detail, and a snippet's card is its editor, with Insert ▾ under it and *When you
-  copy* below (ADR 0120). A text clip is the icon row and nine rows, which fit an iPhone 17 without scrolling. A snippet that asks for values (ADR 0017) opens a small sheet before Copy: its fields, and a system Paste
+  copy* below (ADR 0016). A text clip is the icon row and nine rows, which fit an iPhone 17 without scrolling. A snippet that asks for values (ADR 0016) opens a small sheet before Copy: its fields, and a system Paste
   button for `{{clipboard}}` (never a silent read); selection and app name stay empty on iOS. The same copy actions are
   in the detail's More menu. SwiftUI gives a grid no "tap the preview" hook, so Edit Details is
   the way into the detail.
 - **Drag**: a card that nothing covers drags out as text, a URL or its picture, with its id visible to Pesto alone
   (`ClipDrag`, an exported type with `.ownProcess` visibility). A drop on a sidebar collection files the clip there; a
   drop of a card back on the grid is ignored; text, links and pictures from other apps dropped on the grid are kept.
-- **Detail** (ADR 0117): a sheet with medium and large detents on a compact width, the inspector on a regular one,
+- **Detail** (ADR 0016): a sheet with medium and large detents on a compact width, the inspector on a regular one,
   on the theme's ground, Copy, Share and More (Pin, Delete) in the toolbar. From the top: the title (`.title2` bold,
   placeholder "Title"), the clip as its Pesto card (the grid's fill, corners, hairline and shadow) with its facts once
   at the foot (`ClipDetailFoot`: the app's icon and name, when, how long), a row of chips (the collection, the color with its
@@ -109,7 +109,7 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   the card carrying its color's tab and wash as the grid card does, the note in a labeled box, then Similar Clips (`ClipDetailLayout`). Everything is edited
   where it is shown, with no mode: a text, code, link or color clip is typed into on the card (`ClipTextEditor`), its
   ring turning the accent while it has focus; leaving it (another field, Done, a swipe down, another clip) saves through
-  Core's `updateText` (ADR 0048, ADR 0111), with the Undo banner in the sheet. Opening a clip never raises the
+  Core's `updateText` (ADR 0016), with the Undo banner in the sheet. Opening a clip never raises the
   keyboard; Edit Text… in the card's menu opens it with the cursor in the card. A text over 20,000 characters shows its
   beginning and opens the editor on Edit Text. A hidden clip is typed into only after Show; a picture or a file is
   only shown. Title, note and tags save through `ClipEditor` when a field is submitted or loses focus, and only when
@@ -124,7 +124,7 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 - **VoiceOver**: a card is one element ("Link, copypesto.net, Safari, 4 minutes ago, Pinned"); activating copies (or toggles selection during multi-select);
   actions Edit Details, Pin, Share, Show (Hide once shown) and Delete. The detail's picture says its kind, its size and the start of any text read in it.
 
-### A locked collection (ADR 0081)
+### A locked collection (ADR 0003)
 - The chip's menu (and the sidebar's) has Lock Collection / Unlock Collection for a plain collection; a locked chip shows
   a lock as its icon and says Locked to VoiceOver. Until it is opened, the library shows "This collection is locked"
   and Unlock (`LockedCollectionView`); opening asks through `SecretReveal` and closes with `hideAll()` (leaving the
@@ -134,8 +134,8 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 ## Search and filters
 Search reads the history index, then adds clips that match by meaning (`SemanticSearch`, the Mac's threshold and
 order: after the text matches) when the on-device model is available. While searching the chip row also offers `When` (Today, Yesterday, Last 7/30 Days, Last 1/3/12 Hours, or a Custom Date Range sheet), `From` (source apps with clip counts), `Sensitive`, `Other Devices` (clips that arrived by sync), and `Ask` (`PadLibraryView` keeps the filter chips visible while searching even with the sidebar open). `Copy All` in `MobileSelectionBar` joins multiple selected text/code clips (`⌘C` or the action bar button) while preserving secret protection. `ClipDetailView` surfaces look-alike clips (`Similar Clips` + `Save as Snippet…`), peer device names, and source apps, while `Settings → Data → Insights` presents `MobileInsightsView`. Link previews are fetched once for a
-link card on screen (`LinkPreviewLoader`), only with Settings → Privacy → Load link previews on (off until the welcome's step two switches it on, with the switch in view, or the person does; ADR 0057) and never while locked. A GIF copied in Safari arrives as a still and its address,
-and the whole GIF is fetched under the same switch (`RemoteGIFFetcher`), only after the still's content-filter verdict, and screened itself when the still passed (ADR 0079). Settings → History has Keep clips for and Keep
+link card on screen (`LinkPreviewLoader`), only with Settings → Privacy → Load link previews on (off until the welcome's step two switches it on, with the switch in view, or the person does; ADR 0012) and never while locked. A GIF copied in Safari arrives as a still and its address,
+and the whole GIF is fetched under the same switch (`RemoteGIFFetcher`), only after the still's content-filter verdict, and screened itself when the still passed (ADR 0006). Settings → History has Keep clips for and Keep
 at most with the Mac's choices and defaults, swept at launch and, at most hourly, on return to the foreground.
 
 ## Motion
@@ -151,33 +151,33 @@ on their own: iOS confirms each change with an alert), set on every window's `ov
 (`MobileAppearanceBridge`).
 Per device: these preferences are not synced. Liquid Glass is only the system's bars, search field, sheets and menus.
 
-## The Recent Clips widget (ADR 0052)
+## The Recent Clips widget (ADR 0023)
 Pesto cards at widget scale on the theme's ground carried in the snapshot: one card fills the small widget, two sit
-side by side in the medium one, two by two in the large one and two by four in the extra large one on iPad (ADR 0067);
+side by side in the medium one, two by two in the large one and two by four in the extra large one on iPad (ADR 0023);
 medium and large page with chevrons and dots, back to the first page after a newer snapshot or ten minutes. A color fills its card, a picture fills it near a
 card's shape, a link leads with its host, short text is large, one foot line gives the source and `CardAge`. The
 widget's own setting chooses what a tap does: Copy (in place for a short text, else Pesto copies and flashes the card),
 Open in Pesto (the detail) or Open the Clip (a link in Safari); Show chooses Recent, Pinned or Collection, and then
-which collection, from those the snapshot carries (ADR 0060): "No clips in this collection yet" when it is empty,
-"Choose a collection" when none is chosen or it is gone. With the History Lock on it says "Locked" and "Open Pesto to see your clips." unless "Show clips in widgets, AutoFill and the keyboard while locked" is on (ADR 0055).
+which collection, from those the snapshot carries (ADR 0023): "No clips in this collection yet" when it is empty,
+"Choose a collection" when none is chosen or it is gone. With the History Lock on it says "Locked" and "Open Pesto to see your clips." unless "Show clips in widgets, AutoFill and the keyboard while locked" is on (ADR 0020).
 
-**Lock Screen widgets (ADR 0084):** Pesto offers circular, rectangular, and inline accessories. iOS controls
+**Lock Screen widgets (ADR 0023):** Pesto offers circular, rectangular, and inline accessories. iOS controls
 whether the widget shows clip details when the device is locked. A redacted widget has a generic label and opens no
 clip. **When Chosen** still sets whether an eligible clip is copied, opens in Pesto, or opens its detail.
 
-## The keyboard (ADR 0061)
-Optional, added in iOS Settings. No letter keys. A small shelf (ADR 0062): chips like the Mac shelf's (All, Pinned,
+## The keyboard (ADR 0022)
+Optional, added in iOS Settings. No letter keys. A small shelf (ADR 0022): chips like the Mac shelf's (All, Pinned,
 Snippets, then the collections chosen in Settings → AutoFill and keyboard → Collections), and the clips as small Pesto
 cards in a row that scrolls sideways, two rows on iPhone and one on iPad, each with the kind's glyph and a laptop when
 it came from another device; snippets shown as they would insert. Selected text adds a *Save Selection* chip at the
-front that saves it as a clip (ADR 0105); search is the search key's page. A "123" pad of numbers and punctuation; Space, Return and
+front that saves it as a clip (ADR 0022); search is the search key's page. A "123" pad of numbers and punctuation; Space, Return and
 Delete, with the globe key when iOS asks for it. A tap inserts and returns to the person's keyboard, or stays, as
 "After inserting a clip" says; a long press does the other. Without Full Access the pad and one line on Full Access;
 with no set one line on turning on Insert from Pesto; with an empty one "No text clips yet." The magnifying glass opens
-the search page (ADRs 0063, 0066): Pesto's own search field, a tray of matches whose rows follow the keyboard's size, the letters of the person's own keyboards with shift and accents (Korean composed), and Done; the page is 340 to 438 points tall on an iPhone. The shelf's bottom row is iOS's (123, globe, space, delete, return); a Pesto chip at the end of the chips opens settings inside the keyboard.
+the search page (ADR 0022): Pesto's own search field, a tray of matches whose rows follow the keyboard's size, the letters of the person's own keyboards with shift and accents (Korean composed), and Done; the page is 340 to 438 points tall on an iPhone. The shelf's bottom row is iOS's (123, globe, space, delete, return); a Pesto chip at the end of the chips opens settings inside the keyboard.
 
 ## FAQ for the release notes: Add Clipboard to Pesto
-The guide has no iPhone section until the app is released (ADR 0046), so this entry waits here and moves to
+The guide has no iPhone section until the app is released (ADR 0020), so this entry waits here and moves to
 `docs/guide/faq.md` with the rest.
 
 **How do I add what I copied without opening Pesto first?** Shortcuts lists "Add Clipboard to Pesto" (Pesto's own
@@ -191,10 +191,10 @@ Allow. A locked history (Face ID) adds nothing until you unlock.
 - **An automation**: Shortcuts → Automation → New Automation → App → Safari → Is Closed (or any app), Run Immediately →
   New Blank Automation → add "Add Clipboard to Pesto". Copy in Safari, close it, and the clip is waiting.
 
-## The welcome (ADR 0057)
-Three steps once over the library (iPhone full screen, iPad form sheet; Skip on every step; Settings → Show Welcome Again). Continue, a swipe left or right, or a tap on a dot for a step already reached moves between them (ADR 0098); VoiceOver adjusts the dots as one control, then a one-time AutoFill tip after the first pin or snippet. `-UITest` launches skip it unless `uitestShowsWelcome` / `uitestShowsAutoFillTip` is set.
+## The welcome (ADR 0012)
+Three steps once over the library (iPhone full screen, iPad form sheet; Skip on every step; Settings → Show Welcome Again). Continue, a swipe left or right, or a tap on a dot for a step already reached moves between them (ADR 0012); VoiceOver adjusts the dots as one control, then a one-time AutoFill tip after the first pin or snippet. `-UITest` launches skip it unless `uitestShowsWelcome` / `uitestShowsAutoFillTip` is set.
 
-## What pass 3 brought over (ADR 0058)
+## What pass 3 brought over (ADR 0020)
 - **Decode JWT**: in the menu of a hidden token, after the same Face ID question as Show; a sheet with the header, the payload, the times and "Not verified"; Copy Payload copies it as a secret.
 - **Copy As** leads with JSON and Markdown for a clip that qualifies (a table, a JSON document, HTML), as the Mac's does.
 - **GIF**: a GIF shared into Pesto, pasted or dropped keeps every frame; Share from a card or the detail hands over a `.gif` file.
@@ -204,7 +204,7 @@ Three steps once over the library (iPhone full screen, iPad form sheet; Skip on 
 
 ## Left out on purpose
 A tab bar, a list or a list/grid toggle, sort menus, swipe actions, a pushed detail screen, a Kinds
-section, a keyboard with typing keys (the optional keyboard has none, ADR 0061), glass on a card, reading a long text for AI a part at a time (the Mac does; the iOS answer says how much was read).
+section, a keyboard with typing keys (the optional keyboard has none, ADR 0022), glass on a card, reading a long text for AI a part at a time (the Mac does; the iOS answer says how much was read).
 
 **All Clips stays newest first, not pinned first** (assessed 2026-11-26). The keyboard and AutoFill put pinned clips
 and snippets first because they are insert pickers with room for two cards; the library is the history. Pinned first

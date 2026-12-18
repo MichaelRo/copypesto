@@ -275,7 +275,7 @@ struct AutomationURLHandlerTests {
         #expect(host.events == ["show"])
     }
 
-    @Test("a clip a collection widget showed that has since become secret only opens the shelf (ADR 0060)")
+    @Test("a clip a collection widget showed that has since become secret only opens the shelf (ADR 0023)")
     func whenACollectionClipBecameSecret_thenOnlyTheShelf() async throws {
         let id = try await ingest("Lunch at noon on Thursday")
         let context = ModelContext(container)

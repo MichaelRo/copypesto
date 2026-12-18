@@ -3,7 +3,7 @@ import Compression
 import Foundation
 import UniformTypeIdentifiers
 
-/// The `.pesto` file a collection is shared as (ADR 0045): declared in Info.plist as `public.data` (not `public.json`,
+/// The `.pesto` file a collection is shared as (ADR 0011): declared in Info.plist as `public.data` (not `public.json`,
 /// so messaging apps show a clean document tile rather than dumping raw JSON). Version 3 wraps the JSON payload in a
 /// compact `PSTO` zlib-compressed binary envelope; imports remain backward-compatible with v1/v2 plain JSON files.
 public enum CollectionFileType {

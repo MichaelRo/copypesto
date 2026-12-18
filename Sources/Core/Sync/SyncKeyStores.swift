@@ -12,7 +12,7 @@ public enum SyncKeyStoreError: Error, Equatable {
     case keychain(Int32)
 }
 
-/// The sync key in iCloud Keychain (ADR 0018): a generic password marked synchronizable, in the data protection
+/// The sync key in iCloud Keychain (ADR 0017): a generic password marked synchronizable, in the data protection
 /// keychain, readable after first unlock. A second Mac on the same Apple Account finds it with nothing to type. It
 /// needs the application-identifier entitlement, which a Developer ID provisioning profile grants.
 public struct ICloudSyncKeyStore: SyncKeyStoring {

@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// The pages widgets show, in the widget extension's own preferences (ADR 0067): a page number and two dates per
+/// The pages widgets show, in the widget extension's own preferences (ADR 0023): a page number and two dates per
 /// key, never any content.
 enum WidgetPageStore {
     static func page(

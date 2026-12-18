@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Numbers and punctuation the person types one at a time: real typed input that works without Full Access, which
-/// Apple asks of every keyboard (App Store Review Guideline 4.4.1, ADR 0061), and handy beside a clip.
+/// Apple asks of every keyboard (App Store Review Guideline 4.4.1, ADR 0022), and handy beside a clip.
 struct KeyboardPad: View {
     let insert: (String) -> Void
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// One clip in the quick-insert set (ADR 0051): its text exactly as it inserts, a line to show for it and the section
+/// One clip in the quick-insert set (ADR 0022): its text exactly as it inserts, a line to show for it and the section
 /// it is listed under. A snippet keeps its placeholders, which are filled at the moment it is inserted. A clip carried
-/// only for a chosen collection is in `collection` (ADR 0062).
+/// only for a chosen collection is in `collection` (ADR 0022).
 public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public enum Section: String, Codable, CaseIterable, Sendable {
         case pinned
@@ -25,18 +25,18 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public private(set) var date: Date
     public let source: String?
     public let sourceIsThisDevice: Bool
-    /// A picture's thumbnail written into the set itself: only a set from before ADR 0113 and the keyboard's own
+    /// A picture's thumbnail written into the set itself: only a set from before ADR 0022 and the keyboard's own
     /// additions carry one; every other picture's is a sidecar file named by `thumbnailRevision`.
     public let thumbnail: Data?
     public let thumbnailRevision: String?
     public let recognizedText: String?
     public let isAnimated: Bool
     public let fieldMemory: [String: String]?
-    /// The app it came from, a key of `QuickInsertSet.appIcons` (ADR 0074).
+    /// The app it came from, a key of `QuickInsertSet.appIcons` (ADR 0022).
     public let sourceBundleID: String?
-    /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0068).
+    /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0013).
     public let sourceColorHex: String?
-    /// A screen capture or a transparent picture is placed as in the library (ADR 0088).
+    /// A screen capture or a transparent picture is placed as in the library (ADR 0015).
     public let pictureSignals: PictureSignals?
 
     public var hasRecognizedText: Bool {

@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The prompt a snippet shows when it asks for values (ADR 0017), in light and dark. Baselines are OS-specific (see
+/// The prompt a snippet shows when it asks for values (ADR 0016), in light and dark. Baselines are OS-specific (see
 /// `ClipboardCardTests`).
 @MainActor
 final class FillInPromptTests: XCTestCase {

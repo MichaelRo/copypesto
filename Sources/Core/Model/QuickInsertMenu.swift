@@ -13,7 +13,7 @@ public struct QuickInsertMenu: Equatable, Sendable {
 
     public struct Group: Equatable, Identifiable, Sendable {
         public let section: QuickInsertEntry.Section
-        /// Set for a collection the person chose (ADR 0062), whose name titles the group.
+        /// Set for a collection the person chose (ADR 0022), whose name titles the group.
         public let collection: QuickInsertCollection?
         public let entries: [QuickInsertEntry]
 
@@ -56,7 +56,7 @@ public struct QuickInsertMenu: Equatable, Sendable {
     public let state: State
     public let accent: WidgetSnapshot.Theme?
     public let chips: [ChipLabel]
-    /// The icons of the listed clips' apps (ADR 0074); none while locked.
+    /// The icons of the listed clips' apps (ADR 0022); none while locked.
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
     private let collections: [QuickInsertCollection]

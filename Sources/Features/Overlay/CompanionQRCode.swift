@@ -2,7 +2,7 @@
 import AppKit
 import CoreGraphics
 
-/// A QR code of a link for a phone's camera, in Pesto's style (`PestoQRCode`, ADR 0106). Nothing is fetched.
+/// A QR code of a link for a phone's camera, in Pesto's style (`PestoQRCode`, ADR 0001). Nothing is fetched.
 @MainActor
 enum CompanionQRCode {
     static let pixelsPerPoint: CGFloat = 3

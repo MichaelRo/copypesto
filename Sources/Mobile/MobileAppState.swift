@@ -6,7 +6,7 @@ import PestoCoreNetworking
 import SwiftData
 import UIKit
 
-/// What the iPhone and iPad app holds for its views: the opened store and the services on it (ADR 0046).
+/// What the iPhone and iPad app holds for its views: the opened store and the services on it (ADR 0020).
 @MainActor
 @Observable
 final class MobileAppState: ClipboardShortcutHandling {
@@ -28,7 +28,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     var notice: Notice?
     /// The newest action Undo can take back, offered in a banner after a delete (ADR 0008).
     var undoOffer: UndoLabel?
-    /// Words the Undo banner says instead of the action's own (a snippet save that left no placeholder, ADR 0120).
+    /// Words the Undo banner says instead of the action's own (a snippet save that left no placeholder, ADR 0016).
     var undoOfferNote: String?
     /// The clipboard's change count offered as "Add what you copied" (`MobileAppState+ClipboardOffer.swift`).
     var clipboardOfferCount: Int?
@@ -45,7 +45,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var pendingTextEditSave: Task<Void, Never>?
     /// Sync with the person's other devices, once the history is open (`MobileAppState+Sync.swift`).
     var sync: MobileSync?
-    /// The apps a Mac's clips came from, with their icons and colors (ADR 0068), read from the sync folder.
+    /// The apps a Mac's clips came from, with their icons and colors (ADR 0017), read from the sync folder.
     let sourceApps = SourceAppCatalogStore()
     var peerDeviceNames: [String: String] {
         guard !isHistoryLocked else { return [:] }
@@ -104,7 +104,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var aiCoordinator = MobileAppState.makeAICoordinator()
     /// What the menus ask before offering an action; a test names its own.
     @ObservationIgnored var aiAvailability: @Sendable () -> AIAvailability = MobileAppState.makeAIAvailability()
-    /// Names a question made by Make Question (ADR 0120); a test names its own.
+    /// Names a question made by Make Question (ADR 0016); a test names its own.
     @ObservationIgnored var questionNamer: SnippetNaming.Completion = AIActionCoordinator.onDevice
     @ObservationIgnored var aiSupportsVision: @Sendable () -> Bool = { AppleIntelligenceClient.supportsVision }
     @ObservationIgnored var aiTask: Task<Void, Never>?

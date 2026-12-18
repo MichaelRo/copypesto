@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The rows of every search layout, copied from the keyboards iOS draws for each language (ADR 0066).
+/// The rows of every search layout, copied from the keyboards iOS draws for each language (ADR 0022).
 enum SearchKeyboardLayouts {
     /// Split on the space scalar, not on `Character`: a space before a combining mark (Thai ุ, Devanagari ि) is
     /// one grapheme with it, so a `Character` split would merge two keys.

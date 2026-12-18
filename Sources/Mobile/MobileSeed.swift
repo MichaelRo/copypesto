@@ -265,7 +265,7 @@ enum MobileSeed {
     }
 
     /// A bank card photographed: its number printed in two lines of two groups, as text recognition reads it (ADR
-    /// 0091).
+    /// 0003).
     /// `PESTO_UITEST_PICTURE_CARD=1`, with `PESTO_UITEST_READ_PICTURES=1` so the picture is read.
     private static func pictureOfCard() -> Data {
         let size = CGSize(width: 720, height: 480)

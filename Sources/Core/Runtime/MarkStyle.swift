@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-/// What a person chose for how a card shows its mark (ADR 0095).
+/// What a person chose for how a card shows its mark (ADR 0015).
 public enum MarkStyleChoice: String, CaseIterable, Sendable {
     case tab
     case tint
@@ -25,11 +25,11 @@ public enum MarkCardKind: Equatable, Sendable {
     case media
 }
 
-/// Which parts of a mark a card draws (ADR 0095): the tab at its top edge, the dot in its line of facts, and a wash of
+/// Which parts of a mark a card draws (ADR 0015): the tab at its top edge, the dot in its line of facts, and a wash of
 /// the mark's color over its fill. The tint is for a text card only, never a picture, a color or a covered card, and it
 /// steps aside when the card is selected; a card with no tint always has its tab, so a marked card is never unmarked.
 /// The dot steps aside where the tab and the tint both say the color, except under Differentiate Without Color, where
-/// its shape is the one part that does not rely on color (ADR 0103).
+/// its shape is the one part that does not rely on color (ADR 0015).
 public struct MarkStyle: Equatable, Sendable {
     public let showsTab: Bool
     public let showsDot: Bool

@@ -2,7 +2,7 @@
 import Foundation
 import PestoCore
 
-/// What the search page left on the shelf (ADRs 0112, 0116): the words typed, or what Ask found in a question. Both
+/// What the search page left on the shelf (ADR 0022): the words typed, or what Ask found in a question. Both
 /// live and die the same way, under one term chip.
 enum KeyboardShelfFilter: Equatable {
     case words(String)

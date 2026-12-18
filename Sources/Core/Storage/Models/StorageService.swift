@@ -41,7 +41,7 @@ public actor StorageService: ModelActor {
         learnedRules = environment.learnedRules
     }
 
-    /// What the person taught on this device (ADR 0090); a choice made in a view goes through `ClipEditor`.
+    /// What the person taught on this device (ADR 0003); a choice made in a view goes through `ClipEditor`.
     public nonisolated let learnedRules: LearnedRuleStore
 
     /// Read by the app for the Edit menu and the banner; written only through this service and `ClipEditor`.
@@ -367,7 +367,7 @@ public actor StorageService: ModelActor {
         lastIngestedHash = (hash, now)
         lastInsertedClip = (item.id, now)
 
-        // A browser's GIF is fetched only once the picture's verdict is in (ADR 0079): by the analysis when the
+        // A browser's GIF is fetched only once the picture's verdict is in (ADR 0006): by the analysis when the
         // picture is judged afterwards, here when its verdict is already known.
         let gifSource = clipType == .image && !hasGIFMagicHeader(capture.payload) ? capture.sourceImageURL : nil
         let finish = { self.finishIngest(

@@ -5,7 +5,7 @@ import SwiftData
 
 private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "SyncFolderService")
 
-/// Keeps this Mac's log and the other Macs' logs in step through the sync folder (ADR 0018). It writes what changed
+/// Keeps this Mac's log and the other Macs' logs in step through the sync folder (ADR 0017). It writes what changed
 /// here
 /// (a batch window after a save), reads what the others wrote (a folder watcher, with a poll as a fallback), applies it
 /// through `StorageService.applySync`, and always has a real state to show. A paste, a capture and the shelf never wait
@@ -39,11 +39,11 @@ public final class SyncFolderService {
     public private(set) var status: SyncStatus = .off
     public var onStatusChange: (@MainActor (SyncStatus) -> Void)?
     public var onPeerDevicesChange: (@MainActor ([String: String]) -> Void)?
-    /// Devices in This Sync (ADR 0122), after each pass; empty when stopped or locked.
+    /// Devices in This Sync (ADR 0017), after each pass; empty when stopped or locked.
     public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
-    /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0123).
+    /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public var onPostQuantumReadinessChange: (@MainActor (SyncPostQuantumReadiness) -> Void)?
-    /// The apps another device's clips came from (ADR 0068), each time a catalog is read.
+    /// The apps another device's clips came from (ADR 0017), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     private var group: SyncGroup?
@@ -348,7 +348,7 @@ public final class SyncFolderService {
         }
     }
 
-    /// A device announced before turn-on stamped its history (ADR 0056) never sent what it held from before. Once per
+    /// A device announced before turn-on stamped its history (ADR 0017) never sent what it held from before. Once per
     /// store (the high-water record remembers it), whatever still carries no stamp goes out. Only once: a clip copied
     /// later during Pause Sync stays on this device. A failure is logged and tried again on the next pass; it never
     /// stops the exchange.

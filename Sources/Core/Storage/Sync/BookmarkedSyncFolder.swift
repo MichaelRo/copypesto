@@ -40,7 +40,7 @@ public struct SystemBookmarks: SecurityScopedBookmarks {
     }
 }
 
-/// The folder an iPhone or iPad was given in the file picker (ADR 0046), kept as a bookmark in `Setting`. The person
+/// The folder an iPhone or iPad was given in the file picker (ADR 0020), kept as a bookmark in `Setting`. The person
 /// picks the folder that holds, or will hold, "Pesto Sync", as the Mac's default does; a folder that is already a sync
 /// folder is used as it is, which is what a Mac's Change… makes.
 @MainActor

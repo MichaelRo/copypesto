@@ -16,7 +16,7 @@ struct MobileSubmissionTests {
         "Sources/MobileCoreFramework"
     ]
 
-    /// Every bundle the iOS app ships, with the code in its own binary: the shared Core framework too (ADR 0099), whose
+    /// Every bundle the iOS app ships, with the code in its own binary: the shared Core framework too (ADR 0020), whose
     /// binary is where most preferences and file-date calls now live.
     static let bundleTargets = [
         "PestoMobile", "PestoShare", "PestoAutoFill", "PestoKeyboard", "PestoWidget", "PestoCoreFramework"

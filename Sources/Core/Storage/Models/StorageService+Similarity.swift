@@ -13,7 +13,7 @@ public extension StorageService {
     static let maxSignedBytes = 8000
 
     /// Signs a new clip after its card is on the shelf. Everything about it stays on the Mac: the signature is sealed
-    /// with the clip's metadata, and only the in-memory index reads it back (ADR 0017).
+    /// with the clip's metadata, and only the in-memory index reads it back (ADR 0016).
     func noteSignature(of item: ClipboardItem, text: String) {
         guard isSignable(item, text: text), let signature = TextSignature.make(from: text) else { return }
         item.updateMetadata { $0.signature = signature.values }

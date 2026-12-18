@@ -1,0 +1,95 @@
+# 0022. AutoFill and an optional iOS keyboard read a sealed quick-insert set with sidecar thumbnails, on-device Ask, and opt-in copy saving
+
+Status: Accepted
+
+## Context
+Inserting clips into other iOS apps requires either AutoFill's `ProvidesTextToInsert` credential provider (zero Full
+Access needed) or a custom keyboard extension (`PestoKeyboard`, one Globe tap away). Both extensions run in separate
+sandboxed processes under tight memory limits and must never open SwiftData, hold the history key, hold the inbox
+private key or make network requests (ADRs 0002, 0005, 0011, 0021).
+
+## Decision
+**Sealed quick-insert set (`quick-insert.pestoquick`) & sidecar thumbnails (`QuickInsertThumbStore`).**
+- Enabled per surface by `Setting.keyboardEnabled` and `Setting.autoFillEnabled` (migrated from legacy
+  `Setting.quickInsertEnabled`; turning both off removes the set, thumbnail/GIF sidecars, keyboard additions file and
+  key).
+- Sealed with AES-GCM-256 (`PESTOQIS`, AAD `PESTOQIS || 0x01 || pesto.quick-insert.v1`, atomic write with complete file
+  protection, **3 MB** read cap) under a dedicated random 256-bit key (`AppIdentity.quickInsertKeyAccount`) in Keychain
+  group `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert` shared only by `PestoMobile`, `PestoAutoFill` and
+  `PestoKeyboard` (this-device-only, never synchronized). **This key opens only the quick-insert set, its thumbnail and
+  GIF sidecars, and the HKDF-derived keyboard additions file.**
+- **Eligibility (`ShortcutClipSearch.isOfferedOutsidePesto`):** never secrets (including pictures whose OCR text holds
+  a secret), pending clips, content-filter-flagged clips, expiring clips, `.file` clips or locked-collection clips
+  (ADR 0003). Emptied on Clear History and History Lock (unless `Setting.showsClipsOutsideWhileLocked` is on, ADR 0020);
+  rewritten ~1 s after store saves, on leaving foreground and after background sync exchanges.
+- **Bounds (`QuickInsertPolicy`):** text-first — up to **500 recent**, **100 pinned**, **100 snippets** (including
+  fill-in snippets with bounded `safeFieldMemory` and interactive `KeyboardSnippetFillPage`, excluding only `clipboard`,
+  `app` and `selection` system-context tokens via `TemplateExpander.fillsWithoutSystemContext`), and **12 collections ×
+  60 clips** (plain/smart collection scans keep a 300-clip window), ≤ 32 KB/clip, **1 MB** text budget, **512 KB**
+  titles/sources budget, up to 120 pictures with recognized text up to 8 KB each / 512 KB total (truncated to 1 KB
+  rather than dropped), plus up to 12 app icons (≤ 48 KB) and source colors (`SourceAppLook`) so extension cards match
+  the app (`QuickInsertCardFace`, ADR 0013).
+- **Thumbnail & GIF sidecars:** each picture thumbnail (≤ 240 px, ≤ 24 KB, PNG if transparent else JPEG) lives in its
+  own sealed file `quick-insert-thumbs/<clip id>.<revision>.pestothumb` (total ≤ 4 MB, same key, clip id + revision as
+  AAD, `.completeFileProtectionUntilFirstUserAuthentication`, opened on demand when drawn); animated GIFs live in
+  `quick-insert-gifs/<clip id>.pestogif` (`QuickInsertGIFStore`, up to 8 GIFs, ≤ 6 MB each / 24 MB total, same key, AAD
+  `quick-insert-gif:<clip id>`, `.completeFileProtectionUntilFirstUserAuthentication`). Both sidecar folders are removed
+  on clear/lock/off/error.
+
+**AutoFill text insertion (`PestoAutoFill`, `net.copypesto.pesto.autofill`).**
+- `Info.plist` declares `ProvidesTextToInsert` and `ProvidesPasswords` (no passkeys or OTPs; pinned by
+  `EntitlementsTests`), while `AutoFillViewController` only serves `prepareInterfaceForUserChoosingTextToInsert` and
+  cancels every credential, password, passkey and OTP entry point.
+- Displays searchable Pinned, Snippets and Recent text cards (`QuickInsertCardFace`), with Cancel and search in the
+  toolbar and no settings button (`ExtensionRuntimeCallTests` enforces no gear/directions alert and no string-selector
+  private API calls across extensions).
+
+**Optional iOS keyboard (`PestoKeyboard`, `net.copypesto.pesto.keyboard`).**
+- **Opt-in, no network, no typing into host apps:** requires Full Access to read `QuickInsertFile` (without Full Access,
+  offers a numbers-and-punctuation pad meeting Guideline 4.4.1 without reading the set). Never opens SwiftData or holds
+  the history/inbox-private/sync keys; `ExtensionBinaryNetworkTests` verifies zero network symbols in the extension.
+- **Shelf layout, sizes & cards:** **All** is newest first; chosen collection chips, round Search key, gear chip
+  (opening Keyboard Settings, which opens Pesto via plain responder-chain `UIApplication.open` only on tap with Full
+  Access, never a string selector), and iOS bottom row. Three sizes (`Small`, **`System`** default matching iOS keyboard
+  height, `Large`; legacy `medium` decodes as `.system`).
+- **Pictures & screen capture:** tapping an animated GIF card copies its full sealed GIF from `QuickInsertGIFStore`
+  (≤ 6 MB) to `UIPasteboard.general`, falling back to its bounded thumbnail for stills (`localOnly: true`, 120 s expiry,
+  `"Copied, paste it"`). Pictures with secret-scanned OCR text offer a `text.viewfinder` badge / long-press **Insert
+  Text** / VoiceOver action inserting the text. Active `sceneCaptureState` covers the keyboard strip (ADR 0020).
+- **On-device search & Ask in Pesto's own field:** letter keys type **only** into Pesto's own search field (never into
+  the host app), keeping the shelf's exact height (`KeyboardSearchLayout`), supporting the person's active keyboard
+  languages (`SearchKeyboardLayout`, `HangulComposer`, language key `"EN"`/`"HE"` beside `123`). Pressing **Done**
+  returns to the shelf showing matches under a removable term chip until cleared or hidden.
+  - **Ask (`KeyboardAsk`, `FallbackQueryInterpreter`):** an **Ask** control leads the search page matches (Done stays
+    Done). Sends **only** the ≤ 64-char question typed in Pesto's field to Apple's on-device model (when
+    `QuickInsertSet.asksWithModel` is on and available; otherwise `RuleBasedQueryInterpreter`) and applies returned
+    `AskPestoQuery` filters locally to the quick-insert set (never sending clip content; no semantic vectors in the
+    keyboard). Cancels on edit/close/hide with generation guards.
+- **Saving copies & selected text:**
+  - **Save Selection:** when text is selected in the host app (never touching the clipboard, ≤ 2 MB), a *Save Selection*
+    chip seals it into the app-group HPKE inbox (ADR 0021). The keyboard never reads text before/after the caret.
+  - **Save copies (`Setting.keyboardCapture`):** **Off** (default) or **Automatically** (legacy `"button"` decodes as
+    `off`; no `UIPasteControl` button). In `Automatically` mode with Full Access, `KeyboardClipboardCapture` checks
+    `changeCount` every 0.5 s while visible, skips concealed/transient/disallowed remote copies (`RemoteCopyMarkers`),
+    seals new copies (text ≤ 2 MB, pictures ≤ 8 MB / 2,048 px) into the HPKE inbox (version 3 format carrying clipboard
+    and remote flags, ADR 0021). Non-secret text additions display newest-first from `keyboard-additions.pestoquick`
+    (≤ 24 clips / 1 MB, AES-GCM under `HKDF-SHA256(quickInsertKey, info: "pesto.keyboard-additions.v1")`, deleted by the
+    app on Clear History, History Lock or turning off; never read by the app). Copied pictures seal to the HPKE inbox
+    only (showing `"Saved to Pesto"`) and are never written unscreened into `keyboard-additions.pestoquick`; they appear
+    in Quick Insert once Pesto drains the inbox and runs OCR secret and content-filter screening (ADRs 0003, 0006).
+
+## Consequences
+- Compromise of AutoFill or the keyboard yields at most the non-secret quick-insert set and sidecars, never the history
+  key, secrets, locked collections or full store.
+- Turning on Full Access shows Apple's standard system alert; AutoFill remains available for users who prefer zero Full
+  Access.
+- Tests: `QuickInsertEnvelopeTests`, `QuickInsertSelectionTests`, `QuickInsertCapacityTests`,
+  `QuickInsertEncodedSizeTests`, `QuickInsertCollectionsTests`, `KeyboardMenuTests`, `KeyboardSearchTests`,
+  `KeyboardSearchMetricsTests`, `KeyboardCaptureTests`, `KeyboardAdditionsTests`, `KeyboardSelectionTests`,
+  `KeyboardSizeStoreTests`, `KeyboardRenderingTests`, `ExtensionRuntimeCallTests`, `ExtensionBinaryNetworkTests`,
+  `EntitlementsTests`.
+
+## Docs affected
+`AGENTS.md` (security invariants 1, 2; Mobile paragraph), `Sources/Mobile/CLAUDE.md`, `docs/design/ios-keyboard.md`,
+`docs/design/ios-library.md`, `docs/guide/iphone-and-ipad.md`, `docs/guide/privacy-and-security.md`, `docs/app-store-ios.md`,
+`docs/testing.md`.

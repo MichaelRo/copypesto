@@ -6,7 +6,7 @@ import XCTest
 @testable import PestoCore
 
 extension ClipboardCardTests {
-    /// ADR 0091: a photo of a card wears the secret cover (lock, mask, picture label) and draws no thumbnail, even
+    /// ADR 0003: a photo of a card wears the secret cover (lock, mask, picture label) and draws no thumbnail, even
     /// when one is already in the cache from the ingest prewarm.
     func test_sensitiveCard_creditCardPicture() throws {
         let ctx = try makeContext()

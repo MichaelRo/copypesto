@@ -7,7 +7,7 @@ import SwiftUI
 import XCTest
 @testable import Pesto
 
-/// The sync sheets and the Sync rows (ADR 0018, the board "Sync: set up, join, pair, states, reset"). Baselines are
+/// The sync sheets and the Sync rows (ADR 0017, the board "Sync: set up, join, pair, states, reset"). Baselines are
 /// OS-specific (see `ClipboardCardTests`).
 @MainActor
 final class SyncSheetsTests: XCTestCase {
@@ -74,7 +74,7 @@ final class SyncSheetsTests: XCTestCase {
         try snapshot(SyncEnterKeySheet(controller: makeController()), size: CGSize(width: 520, height: 230))
     }
 
-    // MARK: Pairing by code (ADR 0121)
+    // MARK: Pairing by code (ADR 0017)
 
     /// A fixed payload, so the drawn code is the same every run; a real one holds a random secret.
     private let codePayload = "PESTO-PAIR:1:" + String(repeating: "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_", count: 4)

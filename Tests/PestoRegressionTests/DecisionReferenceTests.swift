@@ -2,9 +2,9 @@
 import Foundation
 import Testing
 
-/// Decisions were folded twice (fifty-odd into thirty, then thirty-nine into thirteen), and comments and notes kept
-/// citing the old numbers. A citation of a decision that does not exist fails here, and so does a record that is not
-/// in the shape the README describes.
+/// Decisions were folded three times (fifty-odd into thirty, thirty-nine into thirteen, then 125 into 23), and
+/// comments and notes kept citing the old numbers. A citation of a decision that does not exist fails here, and so
+/// does a record that is not in the shape the README describes.
 @Suite("Decision references")
 struct DecisionReferenceTests {
     private static let folders = ["Sources", "Tests", "docs", "scripts", "design", ".claude"]

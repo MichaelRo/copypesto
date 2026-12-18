@@ -2,7 +2,7 @@
 import Foundation
 
 /// The clips the keyboard saved that Pesto has not taken yet, newest first, within bounds a keyboard can carry
-/// (ADR 0104).
+/// (ADR 0022).
 public struct KeyboardAdditions: Codable, Equatable, Sendable {
     public static let maxItems = 24
     public static let maxThumbnailBytes = 8 * QuickInsertPolicy.maxThumbnailBytes

@@ -22,7 +22,7 @@ public extension WidgetSnapshot.Theme {
         return (accent, ground)
     }
 
-    /// A card's opaque fill on this theme's ground (ADR 0102): white in light, the dark ground lifted one step in dark.
+    /// A card's opaque fill on this theme's ground (ADR 0013): white in light, the dark ground lifted one step in dark.
     func card(dark: Bool) -> String {
         dark ? AppTheme.cardHex(onDarkGround: ground(dark: true)) : "FFFFFF"
     }

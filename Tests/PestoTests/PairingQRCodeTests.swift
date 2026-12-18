@@ -5,7 +5,7 @@ import PestoCore
 import Testing
 @testable import Pesto
 
-@Suite("The pairing code drawn in Pesto's style: it reads back, in light and dark (ADR 0121)")
+@Suite("The pairing code drawn in Pesto's style: it reads back, in light and dark (ADR 0017)")
 @MainActor
 struct PairingQRCodeTests {
     private let payload = "PESTO-PAIR:1:" + String(repeating: "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_", count: 4)

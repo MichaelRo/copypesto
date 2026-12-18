@@ -247,7 +247,7 @@ struct KeyboardRenderingTests {
         (view is UIPasteControl ? 1 : 0) + view.subviews.reduce(0) { $0 + pasteControls(in: $1) }
     }
 
-    @Test("the chip row never shows Apple's Paste button (ADR 0119); a save's notice still shows for a moment")
+    @Test("the chip row never shows Apple's Paste button (ADR 0022); a save's notice still shows for a moment")
     func whenACopyIsSaved_thenOnlyItsNoticeShows() async throws {
         let menu = Self.menus[3].1
         var counts: [String: Int] = [:]

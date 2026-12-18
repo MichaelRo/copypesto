@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// What sets one sealed app-group file apart from another (ADR 0051, ADR 0052): its name, an eight-byte magic, a
+/// What sets one sealed app-group file apart from another (ADR 0022, ADR 0023): its name, an eight-byte magic, a
 /// version byte, the purpose string sealed in as associated data, and the most bytes a reader takes.
 public struct SealedFileFormat: Equatable, Sendable {
     public let fileName: String

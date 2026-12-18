@@ -1,7 +1,7 @@
 # Search and Return, everywhere
 
 What each surface does with search and with Return, read from the code on 2026-11-25. "Before" is `main`; "After" is
-what PR #205 (ADR 0066) changes. Use this table before touching a key handler: the same key means different things
+what PR #205 (ADR 0022) changes. Use this table before touching a key handler: the same key means different things
 on purpose in some places, and those are listed at the end.
 
 ## The Mac shelf
@@ -24,12 +24,12 @@ on purpose in some places, and those are listed at the end.
 
 | State | Key | What happens | Where |
 |---|---|---|---|
-| Results | Return | Pastes the focused result (the first is focused, ADR 0016) and saves the query to history | `GridView+Actions` |
+| Results | Return | Pastes the focused result (the first is focused, ADR 0009) and saves the query to history | `GridView+Actions` |
 | Empty query, no filters | Return | Nothing is pasted | same |
 | No results, the text reads like a question | Return | Runs Ask Pesto | `AskHeuristic` |
 | Any | ⌘Return | Runs Ask Pesto | `KeyNavCoordinator` |
 | Results | ⇧Return | Pastes the focused result as plain text | same |
-| Any | Arrows | Bare arrows move between results; with ⌘, ⌥ or ⇧ they move the caret (ADR 0016) | `KeyNavCoordinator` |
+| Any | Arrows | Bare arrows move between results; with ⌘, ⌥ or ⇧ they move the caret (ADR 0009) | `KeyNavCoordinator` |
 | Any | Tab | Moves through the filter chips; Return or Space toggles one | same |
 | Any | Esc | Releases the chip cursor, closes the date row, else closes Find and clears it; a second Esc acts on the cards | same |
 
@@ -51,8 +51,8 @@ underneath (a global monitor), noted, not changed.
 
 | State | Key | Before (`main`) | After (#205) |
 |---|---|---|---|
-| Shelf, a word typed before switching | Chips and cards | A chip with the word in quotes, and the clips that match it | Removed by ADR 0105: selected text offers *Save Selection* instead |
-| Shelf, a word with matches | Return | Types a new line | Removed by ADR 0105: Return types a new line |
+| Shelf, a word typed before switching | Chips and cards | A chip with the word in quotes, and the clips that match it | Removed by ADR 0022: selected text offers *Save Selection* instead |
+| Shelf, a word with matches | Return | Types a new line | Removed by ADR 0022: Return types a new line |
 | Shelf, no word or no match | Return | Types a new line | Types a new line |
 | Shelf | Search | A magnifier key in the bottom row | A round key beside the chips |
 | Search page | Typing, Delete | Letters (one layout) type only into Pesto's own field; Delete in the bottom row | The person's own layouts, Shift, accents; Delete in the letter rows |

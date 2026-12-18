@@ -17,7 +17,7 @@ XCODEBUILD = DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \
 	CODE_SIGNING_ALLOWED=NO \
 	CODE_SIGNING_REQUIRED=NO
 
-# The iPhone and iPad app (ADR 0046). It has its own derived data, so a Mac build and an iOS build never share one.
+# The iPhone and iPad app (ADR 0020). It has its own derived data, so a Mac build and an iOS build never share one.
 MOBILE_BUILD_DIR = .build/xcode-ios-app
 MOBILE_SIZE_DIR = .build/size
 IPHONE_SIMULATOR ?= iPhone 17
@@ -41,7 +41,7 @@ ENTITLEMENTS      = Sources/Resources/Pesto.entitlements
 SYNC_ENTITLEMENTS = Sources/Resources/PestoSync.entitlements
 SYNC_PROFILE     ?=
 # Set WIDGET_PROFILE too (the Developer ID profile of net.copypesto.pesto.controls) to ship the Mac's Recent Clips widget
-# (ADR 0059, docs/release.md "The Mac widget"): the app takes PestoSyncWidget.entitlements, the Controls extension its
+# (ADR 0023, docs/release.md "The Mac widget"): the app takes PestoSyncWidget.entitlements, the Controls extension its
 # own profile and PestoControlsWidget.entitlements, the widget is compiled into it and the extension's minimum drops from
 # macOS 26 to 15. Unset, nothing changes.
 WIDGET_PROFILE   ?=
@@ -202,7 +202,7 @@ remove-app-store-locales: ## [Release] List the App Store localizations outside 
 	node scripts/upload-app-store-metadata.mjs --remove-other-locales $(if $(filter 1 true,$(CONFIRM)),,--dry-run)
 
 .PHONY: park-locales
-park-locales: ## [Maintenance] Move non-English translations out of the String Catalogs (ADR 0096); RESTORE=1 merges them back
+park-locales: ## [Maintenance] Move non-English translations out of the String Catalogs (ADR 0001); RESTORE=1 merges them back
 	python3 scripts/park-locales.py $(if $(filter 1 true,$(RESTORE)),--restore,)
 
 .PHONY: test-scripts

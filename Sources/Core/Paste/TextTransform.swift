@@ -19,7 +19,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
     case sortLinesZA = "Sort Lines Z→A"
     case reverseLines = "Reverse Lines"
     /// Offered only when the clip is a JSON document that is not yet indented, or comma or tab separated rows (ADR
-    /// 0033).
+    /// 0009).
     case json = "JSON"
     case jsonMinify = "JSON Minify"
     case stripHTML = "Strip HTML Tags"

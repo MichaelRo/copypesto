@@ -35,7 +35,7 @@ struct ClipSummary: Equatable {
         if covered {
             let masked = item.sensitivityRaw != nil && !coveredForPrivacy
             let kind = masked ? maskedTitle(item) : coveredTitle(for: type, item: item)
-            // A name is not the secret (ADR 0094); the screen-share cover says none.
+            // A name is not the secret (ADR 0015); the screen-share cover says none.
             let named = coveredForPrivacy ? nil : CardTitles.clean(item.customTitle)
             let title = named.map { "\($0), \(kind)" } ?? kind
             return ClipSummary(
@@ -86,8 +86,8 @@ struct ClipSummary: Equatable {
         }
     }
 
-    /// A secret's mask, and for a picture its kind and what it holds, since a picture has no text to mask (ADR 0091).
-    /// What VoiceOver reads as the title: a link with its own title says the page's title too (ADR 0094).
+    /// A secret's mask, and for a picture its kind and what it holds, since a picture has no text to mask (ADR 0003).
+    /// What VoiceOver reads as the title: a link with its own title says the page's title too (ADR 0015).
     static func spokenTitle(_ summary: ClipSummary, of item: ClipboardItem) -> String {
         guard !summary.isCovered, item.type == .url, CardTitles.clean(item.customTitle) != nil,
               let page = CardTitles.clean(item.ogTitle) else { return summary.title }

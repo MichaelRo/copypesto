@@ -3,7 +3,7 @@ import Foundation
 import PestoCore
 import WidgetKit
 
-/// Where the app keeps the widget's snapshot and its key, and whether a Pesto widget is installed (ADR 0052). Only a
+/// Where the app keeps the widget's snapshot and its key, and whether a Pesto widget is installed (ADR 0023). Only a
 /// normal launch has one: a hosted test names its own folder, key storage and answer; a UI-test launch has none, so it
 /// never touches the real app group, Keychain group or widgets.
 @MainActor

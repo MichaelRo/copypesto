@@ -2,7 +2,7 @@
 #if os(macOS)
 import Foundation
 
-/// Setup's last step offers "Launch Pesto at login" already on (ADR 0024). It is turned on once, here, and the person's
+/// Setup's last step offers "Launch Pesto at login" already on (ADR 0012). It is turned on once, here, and the person's
 /// answer is theirs after that: a Mac that was offered it, has it off, or finished setup before this existed is never
 /// turned on again by this.
 public enum LoginItemSetupDefault {

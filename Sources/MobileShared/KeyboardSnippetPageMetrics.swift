@@ -3,7 +3,7 @@ import CoreGraphics
 import PestoCore
 
 /// The snippet fill page's height. It has its own field, answers and letters, so unlike the search page it is taller
-/// than the keyboard's chosen size (ADR 0114).
+/// than the keyboard's chosen size (ADR 0022).
 enum KeyboardSnippetPageMetrics {
     static func trayHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
         let card = landscapeAdjusted(

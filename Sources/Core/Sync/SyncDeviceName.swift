@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// A device's name as Pesto shows it (ADR 0121). The name is the other device's own claim, read from the untrusted
+/// A device's name as Pesto shows it (ADR 0017). The name is the other device's own claim, read from the untrusted
 /// folder, so it is shown without control, format or bidi characters (a right-to-left override can make one name read
 /// as another), on one line and capped.
 public enum SyncDeviceName {
@@ -15,7 +15,7 @@ public enum SyncDeviceName {
         "\u{201C}\u{2068}\(shown(name))\u{2069}\u{201D}"
     }
 
-    /// The shown name isolated without quotes, for a list row (ADR 0122).
+    /// The shown name isolated without quotes, for a list row (ADR 0017).
     public static func isolated(_ name: String) -> String {
         "\u{2068}\(shown(name))\u{2069}"
     }

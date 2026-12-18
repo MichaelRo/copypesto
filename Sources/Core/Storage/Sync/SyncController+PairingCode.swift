@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Pairing by a scanned one-time code (ADR 0121). Flow A: a device in the group shows a code, the device that needs the
+/// Pairing by a scanned one-time code (ADR 0017). Flow A: a device in the group shows a code, the device that needs the
 /// key scans it and writes a request tagged with the code's secret, and the shower allows it with one tap. Flow B: the
 /// device that needs the key shows a code beside an untagged request, a device in the group scans it, pins the
 /// request by the fingerprint in the code and writes a tagged grant. The secret never leaves memory.

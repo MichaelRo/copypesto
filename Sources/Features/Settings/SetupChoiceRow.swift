@@ -3,7 +3,7 @@ import PestoCore
 import SwiftUI
 
 /// One choice of Review Your Setup, with its real control. Setup's More options shows the same rows in `.compact`
-/// style, with no note (ADR 0057).
+/// style, with no note (ADR 0012).
 struct SetupChoiceRow: View {
     enum Style {
         case compact, listed, worthALook

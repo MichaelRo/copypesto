@@ -2,7 +2,7 @@
 
 The iOS app (`PestoMobile`) and its four extensions build and test on a simulator with no signing at all. A real
 iPhone or iPad needs an Apple Developer account, a few identifiers on the developer portal, and provisioning
-profiles. This page lists them once. ADR 0046 explains why the iOS app shares the Mac app's bundle identifier.
+profiles. This page lists them once. ADR 0020 explains why the iOS app shares the Mac app's bundle identifier.
 
 ## What the portal needs
 
@@ -19,8 +19,8 @@ Identifiers → App IDs (explicit, type App), each with the capabilities listed:
 Identifiers → App Groups: register `group.net.copypesto.pesto`, then tick it under App Groups on each of the five App
 IDs.
 
-The shared Keychain groups (`net.copypesto.pesto.quick-insert` for AutoFill and the keyboard, ADR 0051 and 0061;
-`net.copypesto.pesto.widget` for the widget, ADR 0052) are entitlements prefixed with the team's identifier; the
+The shared Keychain groups (`net.copypesto.pesto.quick-insert` for AutoFill and the keyboard, ADR 0022;
+`net.copypesto.pesto.widget` for the widget, ADR 0023) are entitlements prefixed with the team's identifier; the
 keyboard carries the quick-insert group alone. As far as is known they need no switch on the portal; if a profile is
 refused for them, add Keychain Sharing to that App ID. Each extension needs its own profile (Xcode makes them with
 automatic signing; an App Store build needs one per App ID).
@@ -49,15 +49,15 @@ When Xcode reports a problem:
 
 A simulator has no iCloud Keychain, no real iCloud Drive, no Face ID hardware and no real screen capture. These are hand
 checks on a device:
-- the sync key arriving through iCloud Keychain from a Mac, and the folder picker against iCloud Drive (ADR 0046);
-- Face ID for Show and the History Lock (ADR 0054), and the App Switcher cover;
+- the sync key arriving through iCloud Keychain from a Mac, and the folder picker against iCloud Drive (ADR 0020);
+- Face ID for Show and the History Lock (ADR 0020), and the App Switcher cover;
 - a screen recording, mirroring or AirPlay covering the cards;
 - AutoFill: Settings → General → AutoFill & Passwords → turn Pesto on, then insert a clip from a text field's AutoFill
-  menu; no secret is ever offered (ADR 0051);
+  menu; no secret is ever offered (ADR 0022);
 - the keyboard: Settings → General → Keyboard → Keyboards → Add New Keyboard → Pesto, with and without Full Access,
-  in another app's text field (ADR 0061; the list is in `docs/testing.md`, "The keyboard on a device");
-- the widget on the Home Screen, its Copy action, and the Locked state (ADR 0052, 0055);
-- the share sheet from Safari, Notes and Photos (ADR 0047);
+  in another app's text field (ADR 0022; the list is in `docs/testing.md`, "The keyboard on a device");
+- the widget on the Home Screen, its Copy action, and the Locked state (ADRs 0020, 0023);
+- the share sheet from Safari, Notes and Photos (ADR 0021);
 - "Add Clipboard to Pesto" from the Action Button or Back Tap, and iOS's paste prompt;
 - the checks that need Apple Intelligence or a real GIF in another app (AI actions, Ask, Describe Image, sharing a GIF in and out) are listed in `docs/testing.md`, "iPhone and iPad: what only a device can check".
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// Which page a medium or large widget shows (ADR 0067). WidgetKit cannot scroll, so a button advances a page that is
+/// Which page a medium or large widget shows (ADR 0023). WidgetKit cannot scroll, so a button advances a page that is
 /// kept in the widget extension's own preferences (`Setting.widgetPages`, never read by the app) under a key of the
 /// family and the list it shows; two widgets showing the same list in the same family page together. A page goes back
 /// to the first when a newer snapshot arrives or after `timeout`, so a widget does not stay on page three for good.

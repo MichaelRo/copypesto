@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// One row of Devices in This Sync (ADR 0122): only what this device verified, never what the folder merely holds.
+/// One row of Devices in This Sync (ADR 0017): only what this device verified, never what the folder merely holds.
 public struct SyncDeviceEntry: Equatable, Sendable, Identifiable {
     public struct Admission: Equatable, Sendable {
         public var approverName: String

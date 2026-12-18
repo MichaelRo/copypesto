@@ -41,7 +41,7 @@ final class CardMediaState {
         var linkPreviews: Bool = false
     }
 
-    /// A picture that holds a secret is decoded only while it is shown (ADR 0091); every other picture, once nothing
+    /// A picture that holds a secret is decoded only while it is shown (ADR 0003); every other picture, once nothing
     /// covers it.
     func load(
         _ item: ClipboardItem, container: ModelContainer?, isShown: Bool, isConcealed: Bool,

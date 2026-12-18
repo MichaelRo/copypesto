@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// Drawn instead of the library while the history is locked (ADR 0054), so no card is ever drawn under it. It asks
+/// Drawn instead of the library while the history is locked (ADR 0020), so no card is ever drawn under it. It asks
 /// once by itself each time Pesto comes to the front, as the Mac's lock asks when it is shown; a cancelled prompt
 /// is not repeated, and the button stays.
 struct LockScreenView: View {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// The time a pairing code has left, ticking each second (ADR 0121). VoiceOver reads the minutes and that the code
+/// The time a pairing code has left, ticking each second (ADR 0017). VoiceOver reads the minutes and that the code
 /// works once, and hears the minutes again each time a whole minute passes, without its focus moving.
 struct PairingCountdown: View {
     let expiresAt: Date

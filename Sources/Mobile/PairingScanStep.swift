@@ -3,7 +3,7 @@ import AVFoundation
 import PestoCore
 import SwiftUI
 
-/// Scanning a pairing code inside Pesto (ADR 0121), as a step of the sync sheet rather than a sheet of its own, so a
+/// Scanning a pairing code inside Pesto (ADR 0017), as a step of the sync sheet rather than a sheet of its own, so a
 /// scan that moves the flow on never has to present a second sheet over the first. The camera is explained before iOS
 /// asks, a code that cannot be used is said in place while scanning goes on, and the other ways in stay pinned at the
 /// bottom at every text size.

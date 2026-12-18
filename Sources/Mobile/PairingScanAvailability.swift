@@ -2,7 +2,7 @@
 import AVFoundation
 import Foundation
 
-/// What the pairing scanner can do with the camera right now (ADR 0121). Every state but `ready` keeps another way in:
+/// What the pairing scanner can do with the camera right now (ADR 0017). Every state but `ready` keeps another way in:
 /// showing a code instead, or the words.
 enum PairingScanAvailability: Equatable {
     /// The camera works, and Pesto may use it.

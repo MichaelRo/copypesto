@@ -42,6 +42,87 @@ extension CommandBarView {
         }
     }
 
+    /// Matching `@` filter token suggestions while the person is actively typing an `@` token in the search field.
+    var activeTokenHints: [SearchTokenHint] {
+        guard appState.isSearchActive, !appState.isHistoryLocked else { return [] }
+        return SearchTokenParser.autocompleteHints(
+            for: appState.searchText,
+            userTags: suggestionsModel.suggestions.topTags
+        )
+    }
+
+    @ViewBuilder
+    func searchPopoverContent(
+        hints: [SearchTokenHint],
+        highlightedIndex: Int,
+        history: [String],
+        onSelectHint: @escaping (SearchTokenHint) -> Void,
+        dismissRecent: @escaping () -> Void
+    )
+    -> some View {
+        if !hints.isEmpty {
+            SearchTokenSuggestionsList(
+                hints: hints,
+                highlightedIndex: highlightedIndex,
+                onSelect: onSelectHint
+            )
+        } else {
+            RecentSearchesList(queries: history) { query in
+                appState.cancelAsk()
+                appState.searchText = query
+                dismissRecent()
+            }
+        }
+    }
+
+    /// Dismissing the popover marks it closed so it stays dismissed during the current typing pass.
+    func searchPopoverChanged(_ isShowing: Bool) {
+        if !isShowing {
+            showsRecentSearches = false
+            if !activeTokenHints.isEmpty { dismissedTokenHints = true }
+        }
+    }
+
+    func refreshRecentSearches() {
+        let offered = appState.offersRecentSearches(
+            searchFocused, history: SearchHistory.entries(from: searchHistoryRaw)
+        )
+        if offered != showsRecentSearches { showsRecentSearches = offered }
+    }
+
+    func selectTokenHint(_ hint: SearchTokenHint) {
+        appState.cancelAsk()
+        appState.searchText = SearchTokenParser.applying(hint, to: appState.searchText)
+        highlightedTokenHintIndex = 0
+        SearchFieldCaret.arm()
+        searchFocused = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(40))
+            SearchFieldCaret.placeAtEnd()
+        }
+    }
+
+    func handleTokenHintKey(_ keyCode: UInt16) -> Bool {
+        let hints = activeTokenHints
+        guard searchFocused, !dismissedTokenHints, !hints.isEmpty else { return false }
+        switch keyCode {
+        case 125: // Down
+            highlightedTokenHintIndex = (highlightedTokenHintIndex + 1) % hints.count
+            return true
+        case 126: // Up
+            highlightedTokenHintIndex = (highlightedTokenHintIndex - 1 + hints.count) % hints.count
+            return true
+        case 36, 48: // Return, Tab
+            selectTokenHint(hints[min(highlightedTokenHintIndex, hints.count - 1)])
+            return true
+        case 53: // Esc
+            dismissedTokenHints = true
+            return true
+        default:
+            return false
+        }
+    }
+
     /// A mask that fades the last 12% of a strip at one edge.
     static func edgeFade(leading: Bool) -> LinearGradient {
         LinearGradient(

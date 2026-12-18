@@ -21,16 +21,73 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         let session = LanguageModelSession(
             model: .default,
             instructions: """
-            You turn a question about someone's clipboard history into search filters. Put only the words that \
-            should appear in the clip into keywords, and leave out filler, action verbs (such as copied, took, \
-            saved, or sent), and any type or date words.
+            You turn a question about someone's clipboard history into search filters. Put only exact words from the \
+            user's input that should appear in the clip into keywords; never invent synonyms or substitute words such \
+            as "Clipboard". Leave out filler, action verbs (such as copied, took, saved, or sent), and any type or \
+            date words. Only set kinds when the user explicitly asks for a clip kind.
             """
         )
         let response = try await session.respond(to: question, generating: ParsedQuestion.self)
-        return response.content.query
+        let deterministic = RuleBasedQueryInterpreter().interpret(question)
+        return Self.ground(response.content.query, against: question, deterministic: deterministic)
         #else
         throw AppleIntelligenceClient.ClientError.unavailable
         #endif
+    }
+
+    /// Guards an on-device LLM result against ungrounded hallucinations (e.g. turning `"copy"` into `"Clipboard"` or
+    /// inventing a `Text` type filter on a bare word). Drops any LLM keyword not grounded in the user's words, drops
+    /// invented type filters on single non-type words, and falls back to the literal input when no filters apply.
+    public static func ground(
+        _ llmQuery: AskPestoQuery,
+        against question: String,
+        deterministic: AskPestoQuery
+    )
+    -> AskPestoQuery {
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sourceWords = Self.normalizedWords(trimmed)
+        var grounded = llmQuery
+
+        // Never allow the model to invent a type filter for a single bare word that isn't a type word (e.g. "copy").
+        if sourceWords.count <= 1, deterministic.types.isEmpty {
+            grounded.types = []
+        }
+
+        // Keep only LLM keywords that actually appear (or share a 3+ char stem) in the user's own question.
+        let keptWords = llmQuery.keywords
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+            .filter { Self.isWordGrounded($0, in: sourceWords) }
+        grounded.keywords = keptWords.joined(separator: " ")
+
+        if deterministic.sensitiveOnly { grounded.sensitiveOnly = true }
+        if deterministic.remoteOnly { grounded.remoteOnly = true }
+
+        // If grounding removed hallucinated words/filters and left nothing, keep the user's literal input.
+        if grounded.keywords.isEmpty, !grounded.hasFilters, !trimmed.isEmpty {
+            grounded.keywords = trimmed
+        }
+        return grounded
+    }
+
+    private static func normalizedWords(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isWhitespace)
+            .map { Self.fold(String($0).trimmingCharacters(in: .punctuationCharacters)) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func isWordGrounded(_ candidate: String, in sourceWords: [String]) -> Bool {
+        let folded = Self.fold(candidate.trimmingCharacters(in: .punctuationCharacters))
+        guard !folded.isEmpty else { return false }
+        return sourceWords.contains { source in
+            source == folded
+                || (folded.count >= 3 && source.hasPrefix(folded))
+                || (source.count >= 3 && folded.hasPrefix(source))
+        }
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }
 
@@ -38,13 +95,16 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
 @available(macOS 26, iOS 26, *)
 @Generable
 private struct ParsedQuestion {
-    @Guide(description: "Words the clip itself should contain. Empty if the question names none.") var keywords: String
+    @Guide(description: "Exact words from the user's input that the clip should contain. Empty if none.")
+    var keywords: String
     @Guide(
-        description: "Kinds of clip asked for: any of text, url, image, file, color, code. Empty if unspecified."
+        description: "Kinds of clip explicitly asked for: any of text, url, image, file, color, code. Empty if none."
     ) var kinds: [String]
     @Guide(
         description: "How far back to look: all, today, yesterday, week (last 7 days) or month (last 30 days)."
     ) var range: String
+    @Guide(description: "True only if the user explicitly asked for sensitive, secret, or hidden clips.")
+    var sensitive: Bool
 
     var query: AskPestoQuery {
         let lower = range.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -64,7 +124,8 @@ private struct ParsedQuestion {
         return AskPestoQuery(
             keywords: keywords,
             types: kinds.compactMap { ClipboardType(rawValue: $0.lowercased()) },
-            range: resolvedRange
+            range: resolvedRange,
+            sensitiveOnly: sensitive
         )
     }
 }

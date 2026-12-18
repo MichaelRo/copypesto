@@ -141,17 +141,62 @@ public struct KeyboardMenu: Equatable, Sendable {
 
     /// Every clip the set carries, once, that matches `word`: those whose title starts with it first, then those
     /// whose title or text holds it, each in the set's order; case, accents, Hebrew niqqud and final forms are ignored.
-    public func entries(matching word: String) -> [QuickInsertEntry] {
-        let needle = KeyboardQuery.normalizedForSearch(word)
-        guard !needle.isEmpty else { return [] }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        let rows = searchIndex.rows
-        let leading = rows.filter { $0.label.range(of: needle, options: options.union(.anchored)) != nil }
-        let leadingIDs = Set(leading.map(\.entry.id))
-        let inside = rows.filter { row in
-            !leadingIDs.contains(row.entry.id) && row.body.contains { $0.range(of: needle, options: options) != nil }
+    /// Also understands keyboard-only `@` filter tokens (`@pinned`, `@snippets`, `@link`, `@image`, `@code`, `@today`,
+    /// `from:safari`, etc.) combined with free-text words.
+    public func entries(matching word: String, now: Date = .now, calendar: Calendar = .current) -> [QuickInsertEntry] {
+        let parsed = SearchTokenParser.parse(word)
+        guard !parsed.isEmpty else { return [] }
+        let matchedByText: [QuickInsertEntry]
+        if parsed.text.isEmpty {
+            matchedByText = entries(for: .all)
+        } else {
+            let needle = KeyboardQuery.normalizedForSearch(parsed.text)
+            guard !needle.isEmpty else { return [] }
+            let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+            let rows = searchIndex.rows
+            let leading = rows.filter { $0.label.range(of: needle, options: options.union(.anchored)) != nil }
+            let leadingIDs = Set(leading.map(\.entry.id))
+            let inside = rows.filter { row in
+                !leadingIDs.contains(row.entry.id) && row.body
+                    .contains { $0.range(of: needle, options: options) != nil }
+            }
+            matchedByText = (leading + inside).map(\.entry)
         }
-        return (leading + inside).map(\.entry)
+        guard parsed.hasStructuredFilters else { return matchedByText }
+        return filterEntries(matchedByText, by: parsed, now: now, calendar: calendar)
+    }
+
+    private func filterEntries(
+        _ items: [QuickInsertEntry],
+        by parsed: ParsedSearchQuery,
+        now: Date,
+        calendar: Calendar
+    )
+    -> [QuickInsertEntry] {
+        let interval = parsed.dateFilter.interval(now: now, calendar: calendar)
+        let endsBefore: Date? = switch parsed.dateFilter {
+        case .yesterday, .custom: interval?.end
+        case .all, .today, .week, .month, .last: nil
+        }
+        // QuickInsert never contains secrets, NSFW, marks, or tags: fail closed instead of dumping every clip.
+        if parsed.sensitiveOnly || parsed.nsfwOnly || parsed.anyMark
+            || !parsed.marks.isEmpty || !parsed.tagPrefixes.isEmpty
+        {
+            return []
+        }
+        return items.filter { entry in
+            if parsed.pinnedOnly, entry.section != .pinned { return false }
+            if parsed.snippetsOnly, !entry.expandsOnInsert { return false }
+            if parsed.remoteOnly, !entry.fromAnotherDevice { return false }
+            if !parsed.types.isEmpty, !parsed.types.contains(entry.kind) { return false }
+            if let start = interval?.start, entry.date < start { return false }
+            if let end = endsBefore, entry.date >= end { return false }
+            if !parsed.appFilters.isEmpty {
+                let bundle = entry.sourceBundleID?.lowercased() ?? ""
+                guard parsed.appFilters.allSatisfy({ bundle.contains($0) }) else { return false }
+            }
+            return true
+        }
     }
 
     /// What a question asked for (ADR 0116): the keywords as `entries(matching:)` finds them, else every clip newest

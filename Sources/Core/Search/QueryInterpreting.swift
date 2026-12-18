@@ -27,6 +27,14 @@ public struct RuleBasedQueryInterpreter: Sendable {
         "color": .color, "colors": .color, "colour": .color, "colours": .color
     ]
 
+    private static let sensitiveWords: Set<String> = [
+        "sensitive", "secret", "secrets", "nsfw"
+    ]
+
+    private static let remoteWords: Set<String> = [
+        "remote", "synced"
+    ]
+
     static let numberWords: [String: Int] = [
         "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
         "eight": 8, "nine": 9, "ten": 10, "fourteen": 14, "thirty": 30,
@@ -34,10 +42,20 @@ public struct RuleBasedQueryInterpreter: Sendable {
     ]
 
     public func interpret(_ question: String, now: Date = .now, calendar: Calendar = .current) -> AskPestoQuery {
+        interpret(question, now: now, calendar: calendar, preserveFillerOnly: true)
+    }
+
+    func interpret(
+        _ question: String, now: Date = .now, calendar: Calendar = .current, preserveFillerOnly: Bool
+    )
+    -> AskPestoQuery {
         let dates = DateRangeParser(now: now, calendar: calendar)
-        let words = question.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         var range = AskDateRange.all
         var types: [ClipboardType] = []
+        var sensitiveOnly = false
+        var remoteOnly = false
         var keywords: [String] = []
         let dashes: Set = ["-", "\u{2013}", "\u{2014}"]
         let tokens = words
@@ -62,11 +80,28 @@ public struct RuleBasedQueryInterpreter: Sendable {
                 }
             } else if let type = Self.types[lower] {
                 if !types.contains(type) { types.append(type) }
+            } else if Self.sensitiveWords.contains(lower) {
+                sensitiveOnly = true
+            } else if Self.remoteWords.contains(lower) {
+                remoteOnly = true
             } else if !Self.fillers.contains(lower), !lower.isEmpty {
                 keywords.append(word.trimmingCharacters(in: .punctuationCharacters))
             }
         }
-        return AskPestoQuery(keywords: keywords.joined(separator: " "), types: types, range: range)
+        var joinedKeywords = keywords.joined(separator: " ")
+        // Never wipe a bare filler-only word like "copy" or "paste" into an empty query when no filters matched.
+        if preserveFillerOnly, joinedKeywords.isEmpty, types.isEmpty, range == .all,
+           !sensitiveOnly, !remoteOnly, !trimmed.isEmpty
+        {
+            joinedKeywords = trimmed
+        }
+        return AskPestoQuery(
+            keywords: joinedKeywords,
+            types: types,
+            range: range,
+            sensitiveOnly: sensitiveOnly,
+            remoteOnly: remoteOnly
+        )
     }
 
     private static func matchDateRange(lower: String, next: String) -> (AskDateRange, Int)? {
@@ -138,7 +173,10 @@ public struct FallbackQueryInterpreter: Sendable {
         for type in deterministic.types where !query.types.contains(type) {
             query.types.append(type)
         }
-        let cleaned = fallback.interpret(query.keywords).keywords
+        if deterministic.sensitiveOnly { query.sensitiveOnly = true }
+        if deterministic.remoteOnly { query.remoteOnly = true }
+        let hasFilters = !query.types.isEmpty || query.range != .all || query.sensitiveOnly || query.remoteOnly
+        let cleaned = fallback.interpret(query.keywords, preserveFillerOnly: !hasFilters).keywords
         query.keywords = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
         return query
     }

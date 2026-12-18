@@ -12,7 +12,7 @@ import SwiftUI
 final class AppState {
     var isOverlayVisible = false {
         didSet {
-            historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible)
+            historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked)
             if !isOverlayVisible {
                 if oldValue { shelfClosedAt = .now }
                 if !isPinnedWindowVisible { appChipFilter = [] }
@@ -58,7 +58,7 @@ final class AppState {
     var shelfCatchUpGeneration = 0
     /// `true` while the pinned floating window is on screen.
     var isPinnedWindowVisible = false {
-        didSet { historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible) }
+        didSet { historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked) }
     }
 
     /// `true` while the system Quick Look panel is open over the shelf.
@@ -557,12 +557,7 @@ final class AppState {
             stopSimilarityWork()
             dismissUndoOffer()
             suppressShelfSuggestions()
-            PreviewTextCache.shared.clear()
-            historyStore?.dropSearchText()
-            ThumbnailService.clearAll()
-            LinkPreviewCache.shared.clear()
-            AuthenticationGrace.shared.clear()
-            QuickLookPreviewController.sweepStaleTempFiles()
+            purgeLockedHistoryCaches()
         }
     }
 

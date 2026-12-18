@@ -202,10 +202,10 @@ struct AutoBackupSheet: View {
 
     private func turnOn() async {
         guard let folder else { return }
-        if protection == .recoveryKey, existingKeyExists {
+        if protection == .recoveryKey, existingKeyExists || (try? BackupKeyStore().existingKey()) != nil {
             guard await HistoryLockPolicy.permitsSensitiveAction(
                 using: UserAuthenticator.current,
-                reason: "Show the recovery key for your Pesto backups",
+                reason: String(localized: "Show the recovery key for your Pesto backups"),
                 requireFresh: true
             ) else { return }
         }

@@ -19,6 +19,7 @@ extension AppState {
         suppressAutomaticUnlockPrompt = false
         isHistoryLocked = false
         lastBiometricUnlock = date
+        historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible)
         if wasLocked { startSimilarityWork() }
     }
 
@@ -41,9 +42,16 @@ extension AppState {
         stopSimilarityWork()
         dismissUndoOffer()
         suppressShelfSuggestions()
+        purgeLockedHistoryCaches()
+    }
+
+    /// Clears all decrypted previews, search text, thumbnails, link caches, and grace state while locked.
+    func purgeLockedHistoryCaches() {
+        historyStore?.setVisible(false)
         PreviewTextCache.shared.clear()
         historyStore?.dropSearchText()
-        ThumbnailCache.shared.clear()
+        ThumbnailService.clearAll()
+        LinkPreviewCache.shared.clear()
         BarcodeDetector.clearCache()
         AuthenticationGrace.shared.clear()
         QuickLookPreviewController.sweepStaleTempFiles()

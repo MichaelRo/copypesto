@@ -308,7 +308,7 @@ struct BackupSettings: View {
     }
 
     private func removeBackup() async {
-        guard await ProtectedAction.permitted(reason: "Turn off your Pesto backup") else { return }
+        guard await ProtectedAction.permitted(reason: String(localized: "Turn off your Pesto backup")) else { return }
         AutoBackupHolder.service?.disable()
         settings.turnOff()
         refreshState()

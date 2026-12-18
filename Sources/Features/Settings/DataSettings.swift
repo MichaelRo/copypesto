@@ -254,7 +254,9 @@ struct DataSettings: View {
             }
             do {
                 let count = try await HistoryExporter(modelContainer: container).importRecords(
-                    fromFile: url, screensExplicitLinks: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+                    fromFile: url,
+                    screensExplicitLinks: AppDefaults.store.value(for: Setting.skipSensitiveMedia),
+                    exclusionRules: ExclusionRules.fromSettings()
                 )
                 flash(.importHistory, count == 0 ? "Nothing new." : String(localized: "\(count) clips imported."))
             } catch {

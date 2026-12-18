@@ -50,8 +50,12 @@ public actor ThumbnailService {
     public nonisolated static func clearAll() {
         animatedPreviews.removeAllObjects()
         stillPreviews.removeAllObjects()
-        Task { @MainActor in
-            ThumbnailCache.shared.clear()
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { ThumbnailCache.shared.clear() }
+        } else {
+            Task { @MainActor in
+                ThumbnailCache.shared.clear()
+            }
         }
     }
 

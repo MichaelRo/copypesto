@@ -48,7 +48,7 @@ keyboard shortcuts work as you expect.
 - **Add copies when Pesto opens.** Turn it on under *History & Capture* in Settings. iOS asks each time unless you set
   *Paste from Other Apps* to **Allow** for Pesto. *Open iOS Paste Settings* takes you there. If you add copies
   with Paste on a few days, the library offers to turn it on once.
-- **The Share sheet.** Share text, links or pictures from Safari, Photos or any other app to Pesto.
+- **The Share sheet.** Share text, links, pictures, PDFs (up to 10 MB, sealed) and videos or other files (saved as lightweight file cards with video poster thumbnails) from Safari, Photos, Files or any other app to Pesto.
 - **Shortcuts, the Action Button and Control Center.** **Add Clipboard to Pesto** works from Shortcuts, the Action
   Button, Back Tap and Control Center ([Automation](automation.md)).
 - **The Pesto keyboard.** With Full Access on, it can save what you copy while it is open, and *Save Selection* saves
@@ -62,8 +62,7 @@ you turn it off. Clips from your synced devices arrive either way.
 ## Putting clips back in other apps
 
 ### AutoFill
-AutoFill inserts a text clip, a link or a snippet into a text field without leaving the app you are in. It
-never stores or fills passwords, passkeys or one-time codes.
+AutoFill inserts a text clip, a link or a snippet into a text field without leaving the app you are in. Apple groups all text-insertion providers under *AutoFill & Passwords* in iOS Settings; Pesto never stores, reads or fills passwords, passkeys or one-time codes.
 
 1. In Pesto's settings, open *Keyboard & AutoFill* and follow the setup.
 2. In any text field, touch and hold, choose **AutoFill**, then **Pesto**, and pick a clip.
@@ -76,10 +75,7 @@ Pesto and switch to another app.
 ### The Pesto keyboard
 The keyboard is off until you add it in the iOS Settings app (*General → Keyboard → Keyboards → Add New Keyboard*).
 Without Full Access it types numbers and punctuation. With Full Access it shows your recent clips (newest first),
-pinned clips, snippets and the collections you choose under *Keyboard & AutoFill*. Its search page types only into
-Pesto's own search field, never into the app behind it, and keeps the keyboard's size. Tap **Done** with a search typed to go back to the clips with
-only the matches showing; the search stays as a chip at the start of the row. Tap the chip to change the search, or
-its clear button to see all your clips again. Or type what you are looking for, such as "links from last week",
+pinned clips, snippets and the collections you choose under *Keyboard & AutoFill*. Its search page types only into Pesto's own search field, never into the app behind it, and keeps the keyboard's size. The return key shows a magnifying glass while you type (and **Done** when the field is empty); tap it to go back to the clips with only the matches showing, and the search stays as a chip at the start of the row. Tap the chip to change the search, or its clear button to see all your clips again. Or type what you are looking for, such as "links from last week",
 and tap **Ask** in front of the matches: Pesto turns the words into filters, and the chip shows what it found. Only
 what you typed goes to Apple's on-device model, and only with Pesto's Apple Intelligence switch on; otherwise simple
 built-in rules answer. It makes no network requests.

@@ -14,17 +14,16 @@ extension SyncFolderService {
     /// (either earlier in `noteDepartures` or here against its pinned keys) and whose folder is gone counts; an
     /// unsigned or forged marker never clears its high-water mark.
     func adoptClipsOfMacsThatLeft(_ current: SyncGroup) async throws {
-        let present = Set(layout.deviceIDs())
-        let candidates = Set(water.marks.keys).intersection(layout.leftDeviceIDs()).subtracting(present)
-        guard !candidates.isEmpty else { return }
+        let trackedDevices = Set(water.marks.keys)
+        guard !trackedDevices.isEmpty else { return }
         let alreadyDeparted = water.departed ?? []
-        let unverified = candidates.subtracting(alreadyDeparted)
-        let markers = unverified.isEmpty
-            ? [:]
-            : await Self.readLeftMarkersOffMain(layout: layout, deviceIDs: unverified)
-        let gone = Set(candidates.filter { device in
+        let scan = await Self.scanDeparturesOffMain(
+            layout: layout, trackedDevices: trackedDevices, alreadyDeparted: alreadyDeparted
+        )
+        guard !scan.candidates.isEmpty else { return }
+        let gone = Set(scan.candidates.filter { device in
             if alreadyDeparted.contains(device) { return true }
-            guard let marker = markers[device], let keys = water.pins?[device]?.keys else { return false }
+            guard let marker = scan.markers[device], let keys = water.pins?[device]?.keys else { return false }
             return SyncDeparture.verifies(
                 marker, vaultID: current.vault.vaultID, epoch: current.epoch, deviceID: device, keys: keys
             )
@@ -36,6 +35,28 @@ extension SyncFolderService {
             water.forget(device)
         }
         saveWater()
+    }
+
+    private struct DepartureScan {
+        let candidates: Set<String>
+        let markers: [String: Data]
+    }
+
+    @concurrent
+    private static func scanDeparturesOffMain(
+        layout: SyncFolderLayout, trackedDevices: Set<String>, alreadyDeparted: Set<String>
+    ) async
+    -> DepartureScan {
+        let present = Set(layout.deviceIDs())
+        let candidates = trackedDevices.intersection(layout.leftDeviceIDs()).subtracting(present)
+        guard !candidates.isEmpty else { return DepartureScan(candidates: [], markers: [:]) }
+        var markers: [String: Data] = [:]
+        for id in candidates.subtracting(alreadyDeparted) {
+            if let data = SyncSmallFile.read(layout.leftMarker(id)) {
+                markers[id] = data
+            }
+        }
+        return DepartureScan(candidates: candidates, markers: markers)
     }
 
     /// Reads and writes the files off the main actor, then lists on it.

@@ -147,12 +147,12 @@ public final class BookmarkedSyncFolder: SyncFolderSource {
     private func finishAsyncResolution(_ result: OffMainResolution, generation: Int) -> SyncFolderResolution {
         switch result {
         case let .ready(picked, root, scoped, renewedBookmark):
-            if let renewedBookmark {
-                defaults.set(renewedBookmark.base64EncodedString(), for: Setting.syncFolderBookmark)
-            }
             if generation != resolveGeneration {
                 if scoped { bookmarks.stopAccessing(picked) }
                 return open.map { .ready($0.root) } ?? .needsRepair(.unreachable)
+            }
+            if let renewedBookmark {
+                defaults.set(renewedBookmark.base64EncodedString(), for: Setting.syncFolderBookmark)
             }
             if let existing = open {
                 if scoped { bookmarks.stopAccessing(picked) }

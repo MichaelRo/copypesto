@@ -33,7 +33,7 @@ single-process store invariant (ADRs 0002, 0011).
 
 **iOS Shortcuts (`AddToPestoIntent`, `SearchPestoIntent`, `ClipEntity`, `PestoMobileShortcuts`).**
 - Run in the main app process. `AddToPestoIntent` ingests directly.
-- Search and entity queries filter strictly through `ShortcutClipSearch.isOffered` (taking `CollectionLock` with no
+- Search and entity queries filter strictly through `ShortcutClipSearch.isOffered` (taking `locked: Set<UUID>` with no
   default, ADR 0003): never returns secrets (neither text, mask nor id), pending clips, content-filter-covered clips,
   locked-collection clips or anything while History Lock is active.
 

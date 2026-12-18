@@ -12,8 +12,8 @@ on-device model keeps every AI feature local at the cost of platform availabilit
 **Closed network allowlist**, enforced by `Tests/PestoRegressionTests/NetworkGuardTests.swift`:
 - **Updates:** Sparkle appcast host in `Info.plist` (`copypesto.net`) and the update download host named in the appcast
   (`github.com` releases, only after the person accepts an update).
-- **Link previews & browser GIFs:** `LPMetadataProvider` plus bounded direct downloads in `URLMetadataFetcher` /
-  `BoundedDownload` (routed through the sandboxed `PestoMediaHelper.xpc` helper on macOS, ADR 0019).
+- **Link previews & animated image upgrades:** bounded direct downloads in `URLMetadataFetcher` / `BoundedDownload`
+  (routed through the sandboxed `PestoMediaHelper.xpc` helper on macOS, ADR 0019; `LPMetadataProvider` is not used).
 - **User-opened links (never fetched by Pesto):** `maps.apple.com`, UPS/USPS/FedEx/DHL tracking pages, `apps.apple.com`
   (companion iOS app link, ADR 0001), and the three fixed GitHub issue/advisory forms plus a blank support `mailto:` in
   `FeedbackLinks.swift` (carrying zero clip data, diagnostics or device info).
@@ -27,10 +27,10 @@ on-device model keeps every AI feature local at the cost of platform availabilit
 - Only addresses vetted by `LinkPreviewEligibility` are fetched: no localhost/LAN/private addresses, no credentials in
   URLs, no token/code/signature query parameters, and no reset/verify/unsubscribe paths. Under Strict filtering,
   previously flagged links never fetch previews (ADR 0003).
-- When Chrome, Arc or Edge copies an image as a PNG still with an `https` `.gif` `<img src>` in the first 100 KB of HTML
-  (`ImageSourceAddress`), Pesto waits for the still's screening verdict (ADR 0006), checks `LinkPreviewPolicy.mayFetchGIF`
-  (switch on, eligible, history unlocked), downloads up to 16 MB within 15 s (HTTP 200, GIF header), screens the GIF,
-  and replaces the still re-encrypted bound to the clip (ADR 0002).
+- When an app copies an image as a still alongside HTML carrying an `https` `.gif`, `.webp` or APNG `<img src>` in the
+  first 100 KB (`ImageSourceAddress`), Pesto waits for the still's screening verdict (ADR 0006), checks
+  `LinkPreviewPolicy.mayFetchGIF` (switch on, eligible, history unlocked), downloads up to 16 MB within 15 s (HTTP 200,
+  animated image header), screens the animation, and replaces the still re-encrypted bound to the clip (ADR 0002).
 
 **On-device AI only.**
 - Every AI feature (Summarize, Translate, Extract, Describe Image, picture screening, Ask Pesto, snippet question naming

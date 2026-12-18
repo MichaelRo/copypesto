@@ -21,7 +21,7 @@ against overwriting a good backup with a damaged or shrunken history.
   runs > 4 sequential characters (`abcde`, `54321`), fewer than 8 distinct characters, and ≥ 4 words where half or more
   repeat. Only `strong` is accepted (`isAcceptable`: 4+ words, or 20+ chars, or 14+ chars with 3 character classes);
   existing headers remain valid until changed.
-- Showing a recovery key — and starting a recovery-key-only backup on iOS once a key exists — requires fresh
+- Showing a recovery key — and re-enabling a recovery-key-only backup on Mac or iOS once a key exists — requires fresh
   authentication (`requireFresh`, ADR 0003); copying it uses protected write (concealed on Mac; `localOnly` + 120 s on
   iOS). Setup requires confirming the recovery key was saved.
 
@@ -47,10 +47,10 @@ against overwriting a good backup with a damaged or shrunken history.
   either Mac or iOS (iOS ignores Mac settings records and says so).
 
 **Mac automatic backup (`AutoBackupService`) & shrink guard (`AutoBackupGuard`).**
-- One file per Mac (`<Mac name>-<8-char device id>.pestobackup`, default folder iCloud Drive `Pesto`), kept current
-  automatically by default (5 min debounce, at most once/hour), written to `.partial` and swapped atomically after
-  manifest and guard pass, retaining `<name>.previous.pestobackup`. Changing folders writes to the new folder before
-  updating the remembered path.
+- One file per Mac (`Pesto Backup – <Mac name> (<8-char device id>).pestobackup`, default folder iCloud Drive `Pesto`),
+  kept current automatically by default (5 min debounce, at most once/hour), written to `.partial` and swapped atomically
+  after manifest and guard pass, retaining `<name>.previous.pestobackup`. Changing folders writes to the new folder
+  before updating the remembered path.
 - `AutoBackupGuard` refuses replacement if the store is in-memory, the existing file belongs to another key, any blob
   fails decryption (`BackupExportSummary.unreadableIDs`), the user kept the backup after Clear Everything, or clip count
   falls below half the high-water baseline (histories < 10 clips exempt; baseline drops only on confirmed replace or

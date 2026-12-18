@@ -67,11 +67,12 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
 **Structured Paste As / Copy As (`JSON` and `Markdown`):**
 - `StructuredPaste` gates eligibility before decryption (never hidden/secret even while shown, filtered, pending,
   covered, non-text/code, > 1 MB text or > 2 MB rich payload). Shown first in Paste As… / Copy As… only when qualifying:
-  - `JSON` (replaces JSON Pretty-Print): pretty-prints non-indented JSON preserving key order and exact numbers, or
-    converts CSV/TSV with a non-prose header into an array of string-valued objects (bounds: 1 MB in, 5 MB out, 200 cols).
-  - `Markdown`: converts rich HTML (parsed by `HTMLTree`, never WebKit/AppKit, so zero network loads; 128 KB / 96 depth /
-    150k nodes), RTFD or RTF (main-actor `NSAttributedString`, 32 KB) to GFM keeping only `http`/`https`/`mailto`/relative
-    links.
+  - `JSON` (replaces JSON Pretty-Print): pretty-prints non-indented JSON preserving key order and exact numbers,
+    converts CSV/TSV with a non-prose header into an array of string-valued objects, or converts Markdown tables and
+    structured Markdown documents to JSON (bounds: 1 MB in, 5 MB out, 200 cols).
+  - `Markdown`: converts rich HTML or plain HTML code clips (parsed by `HTMLTree`, never WebKit/AppKit, so zero network
+    loads; 128 KB / 96 depth / 150k nodes), RTFD or RTF (main-actor `NSAttributedString`, 32 KB) to GFM keeping only
+    `http`/`https`/`mailto`/relative links.
 
 ## Consequences
 - Paste latency stays ~180 ms (`make bench-latency paste`). Covered/hidden cards get zero hover card, Quick Look,

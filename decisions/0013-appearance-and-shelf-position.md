@@ -44,9 +44,9 @@ checks (`4.5:1` accents, `7:1` primary text) and never breaking code signing.
 - Text, code, link, file and masked-secret-text cards (ADR 0003) carry an OKLCH-normalized source-app color glow rising
   from the foot to 40% card height (lightness 0.64 light / 0.47 dark; max chroma 0.17, 0.09 muted; 21% opacity on light
   solid, 15% on dark solid, 15%/16% on glass; hues 40°–110° in dark capped at 0.06 chroma to prevent muddy brown; hues
-  near basil/gold muted; 0.6× when selected). Neutral/unknown/iOS-local clips use the muted theme accent hue. No glow on
-  pictures, colors, covered/NSFW/pending/secret-picture cards, or under Increase Contrast (`CardGlowTests`: ≥ 7:1 body,
-  ≥ 4.5:1 foot text).
+  near basil/gold muted with a 0.85× opacity multiplier; 0.6× when selected). Neutral/unknown/iOS-local clips use the
+  muted theme accent hue. No glow on pictures, colors, covered/NSFW/pending/secret-picture cards, or under Increase
+  Contrast (`CardGlowTests`: ≥ 7:1 body, ≥ 4.5:1 foot text).
 
 **Shelf surface (`ShelfSurface`: `solid` default, `glass` optional) & position (`ShelfPosition`).**
 - `Setting.shelfSurface` defaults to `solid` (guaranteed contrast on any wallpaper); `glass` enables `.glassEffect` on

@@ -42,8 +42,8 @@ frame bounds on every in-sandbox decode path.
   - `ImageDownsampler.pdfThumbnailPNG` enforces byte limits and finite positive `cropBox` bounds, and
     `ImageDownsampler.opensAsPDF` (called with `CollectionFilePolicy.maxPayloadBytes`) enforces byte limits, positive
     page count and `!isEncrypted`.
-  - iOS `ItemProviderCapture` routes image conversion through `ImageDownsampler.thumbnailPNG(from:maxPixel:)`, and
-    `GIFFrames.decode` caps frame count at 2,000.
+  - iOS `ItemProviderCapture` routes image conversion through the streaming file-URL overload
+    `ImageDownsampler.thumbnailPNG(contentsOf:maxPixel:)`, and `GIFFrames.decode` caps frame count at 2,000.
 
 ## Consequences
 - Compromise of `URLSession`, `ImageIO`, `CoreSVG` or `CGPDFDocument` on macOS is confined to an ephemeral App-Sandboxed

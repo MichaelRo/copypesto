@@ -22,7 +22,7 @@ predictable context menu order on Mac and iOS.
   24 pt semibold (≤ 2 lines); 25–48 chars is 18 pt semibold (≤ 3 lines). Plain links (no metadata/preview image) lead
   with their real `URLComponents` `host[:port]` (dropping user info; never trusting `ogSiteName`; never displaying query
   or fragment tokens) at 24 pt (≤ 24 chars) or 18 pt (shrinking down to 0.7× before truncating) above 11 pt path
-  (≤ 80 chars).
+  (≤ 80 chars). On iOS, links with an `ogTitle` also render host-first in `CardFace`.
 - **Colors:** the card is the color fill; hex/value sits bottom-left using `CardInk` (≥ 4.5:1 black or white ink).
 - **Titles (`CardTitles`):** a user-given title sits as a **kicker above the content** (leaving a link's page title
   intact below it, never duplicated in the foot line). Shown on hidden secrets and content-filter blurs
@@ -54,8 +54,8 @@ predictable context menu order on Mac and iOS.
 
 **Unified card menu order & bulk actions (`CardMenuModel`, `ShelfBulk`, Core).**
 - Both platforms render ordered groups from `CardMenuModel`:
-  - Mac: Use, Open (including Show `⌘E` on hidden clips), Organize, Privacy (submenu: Mark as Sensitive, Treat as
-    Secret, Not a Secret, Always Cover Clips from App, Hide Again `⌘E`), then Delete alone and last.
+  - Mac: Use, Open (including Show `⌘E` on hidden clips), Organize, Privacy (submenu: Mark as Sensitive, Always Cover
+    Clips from App, Treat as Secret, Not a Secret, Hide Again `⌘E`), then Delete alone and last.
   - iPhone: top icon row (Copy, Share or Show on hidden clip, Pin, Delete), then Open, Organize and Privacy groups.
     *Make Snippet…* lives in clip details on iPhone.
 - **New Collection…** sits last in Move/Add to Collection and triggers on drop onto `+`, creating and filing as one Undo

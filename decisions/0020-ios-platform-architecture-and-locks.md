@@ -20,7 +20,9 @@ inside the App Sandbox.
   `scripts/check-ios-size.sh`, `make check-mobile-size`).
 - **iOS 18+ compatibility:** all targets (app, four extensions, framework, tests) inherit iOS 18.0. Liquid Glass and
   Foundation Models apply where available (iOS 26+ for AI actions, iOS 27+ for Describe Image/picture screening); iOS 18
-  uses native materials and Xcode-generated fallback icons. Control Center's Open Pesto control reads no clip.
+  uses native materials and Xcode-generated fallback icons. Control Center ships `OpenPestoControl` (reads no clip) and
+  `AddClipboardControl` (`AddClipboardToPestoIntent`, opens Pesto and explicitly ingests the clipboard only when
+  unlocked).
 - **Explicit capture & platform limits:** iOS never watches the clipboard in the background; clips enter only via
   explicit user action (Paste button, new note, Share extension, drag-drop, Shortcut, opt-in add-on-open
   `Setting.addsCopiesOnOpen` from ADR 0012, or opt-in keyboard copy saving, ADRs 0021, 0022), all through
@@ -49,9 +51,13 @@ inside the App Sandbox.
   Locks at launch and after foreground absence past the timeout, replacing the library with a lock screen and clearing
   search text, `PreviewTextCache`, Undo, shown secrets, decoded JWTs and active sheets; pauses sync, inbox drain,
   Shortcuts and widget links. `resumePendingAnalysis` runs on boot after migrations.
-- **Outside surfaces while locked (`Setting.showsClipsOutsideWhileLocked`, off by default):** while History Lock is on,
-  the widget snapshot carries `isLocked = true` with zero clips ("Locked — Open Pesto to see your clips") and the
-  AutoFill/keyboard quick-insert set is emptied. Opting in writes them under their normal no-secret, no-locked-collection
+- **Outside surfaces & History Lock (`Setting.showsClipsOutsideWhileLocked`, off by default):** when locked (or when
+  `timeoutMinutes <= 0` upon leaving foreground), the widget snapshot carries `isLocked = true` with zero clips
+  ("Locked — Open Pesto to see your clips") and the AutoFill/keyboard quick-insert set is emptied. While unlocked with a
+  positive `AuthenticationGrace` timeout (`timeoutMinutes > 0`), iOS populates outside surfaces stamped with
+  `expiresAt = now + graceMinutes` so widgets and the keyboard work while switching to another app and self-lock
+  automatically at `expiresAt` (unlike macOS desktop widgets, which lock whenever `biometricLockEnabled` is on,
+  ADR 0023). Opting into `showsClipsOutsideWhileLocked` writes them under their normal no-secret, no-locked-collection
   rules (ADRs 0003, 0022, 0023).
 - **Screen-capture & App Switcher covers:** `Setting.screenSharingPrivacy` (off by default) reacts to
   `sceneCaptureState` through `ContentCover`; manual "Hide clip contents now" is non-persistent; covered iOS foot lines

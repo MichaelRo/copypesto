@@ -28,13 +28,15 @@ open:
 - the clip's content, `ClipboardBlob.encryptedData` (`blob`);
 - its preview, `previewCiphertext` (`preview`): every preview except a real color's and a secret's masked one. Text
   found in a picture (first 500 characters) is sealed too, after being scanned for secrets;
-- custom title, note, tags, linked page title and site name, text signature, pasted days, last-typed snippet fill-in
-  values (ADR 0016), first-copy timestamp `copiedAt` (ADR 0007), `alwaysCovered` and `shownByChoice` flags (ADR 0003),
-  device-local iOS `CaptureMethod` (never synced or backed up), `PictureSignals` (screen capture / photo / transparency,
-  ADR 0006), and `PictureFingerprint` (two SHA-256 digests ruling out lookalike PNGs without a full decode, never synced
-  or backed up), all inside one JSON `ItemMetadata` in `metadataCiphertext` (`metadata`);
+- custom title, note, tags, color mark (`mark`), linked page title and site name, text signature, pasted days,
+  last-typed snippet fill-in values (ADR 0016), first-copy timestamp `copiedAt` (ADR 0007), `alwaysCovered`,
+  `shownByChoice`, `isConcealedCopy` and `concealedSourceBundleID` flags (ADRs 0003, 0004), device-local iOS
+  `CaptureMethod` (never synced or backed up), `PictureSignals` (screen capture / photo / transparency, ADR 0006), and
+  `PictureFingerprint` (two SHA-256 digests ruling out lookalike PNGs without a full decode, never synced or backed up),
+  all inside one JSON `ItemMetadata` in `metadataCiphertext` (`metadata`);
 - the on-device search-by-meaning vector, `embeddingCiphertext` (`embedding`);
-- link preview images, one sealed file per item (`LinkPreviewImageStore`, AAD `<item id>`);
+- link preview images, one sealed file per item (`LinkPreviewImageStore`, AAD `<item id>`), and the persisted link
+  preview metadata cache (`LinkPreviewCache`, `link-previews/metadata-cache.sealed`, AES-GCM via `SealedFile`);
 - a picture's full recognized text up to 100,000 UTF-8 bytes in its own sealed file (`RecognizedTextStore`,
   `recognized-text/<clip id>.bin`, AAD `pesto.v2|<id>|recognized-text`, mode `0600`), written only when the text is at
   least 500 characters and never for a picture that holds a secret; deleted with the clip and wiped by Clear Everything;
@@ -69,10 +71,10 @@ leaves no orphaned ciphertext. Test and UI-test launches keep a fixed session ke
 Backups and sync use separate keys and are unaffected (ADRs 0010, 0017).
 
 ## Consequences
-**Left in the clear, on purpose** (matching the privacy guide): the source app, timestamps, size and pixel dimensions,
-kind, pin state, paste count, collection id, expiry, shortcut slot, character length, code language, color mark,
-sensitivity/filter/remote flags, the category and masked preview of a secret, real color values, a coarse 8×8
-perceptual hash of each picture, and collection names, icons and smart rules. Plus one file on Mac: `last-item.json` in
+**Left in the clear, on purpose** (matching the privacy guide): the source app and its dominant color hex
+(`sourceDominantColorHex`), timestamps, size and pixel dimensions, kind, pin state, paste count, collection id, expiry,
+shortcut slot, character length, code language, sensitivity/filter/remote flags, the category and masked preview of a
+secret, real color values, a coarse 8×8 perceptual hash of each picture, and collection names, icons and smart rules. Plus one file on Mac: `last-item.json` in
 the support folder, owner-only (`0600`), holding the preview, kind, time and source app of the latest non-secret,
 unlocked, uncovered clip for the `pesto` CLI and AppleScript (ADR 0011), cleared by the History Lock, delete and wipe.
 - Nothing can filter by title, note, tag or vector inside SQLite; search and smart collections filter in memory.

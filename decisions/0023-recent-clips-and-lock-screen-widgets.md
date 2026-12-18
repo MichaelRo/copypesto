@@ -16,9 +16,10 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
   (`AppIdentity.widgetKeyAccount`) in a dedicated Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.widget`,
   this-device-only, never synchronized). Only the main app and the widget extension hold that Keychain group; AutoFill
   and the keyboard cannot read it, and the widget cannot read theirs or the history key.
-- **Existence lifecycle:** kept **only** while at least one Pesto widget is installed (`WidgetCenter.currentConfigurations`);
-  when none is installed, both file and key are removed. Rewritten ~1 s after store saves (one write at a time) and
-  immediately on Clear History / Clear Everything / lock / cover changes.
+- **Existence lifecycle:** kept **only** while `Setting.widgetsEnabled` is on and at least one Pesto widget is installed
+  (`WidgetCenter.currentConfigurations`); when disabled (`WidgetSnapshotGate.disabled`) or no widget is installed, both
+  file and key are removed. Rewritten ~1 s after store saves (one write at a time) and immediately on Clear History /
+  Clear Everything / lock / cover changes.
 - **Contents (strictly `ShortcutClipSearch.isOfferedOutsidePesto`):** never secrets, pending clips, content-filter-flagged
   clips, expiring clips or locked-collection clips (ADR 0003). Carries:
   - newest 8 recent clips and 6 pinned clips;
@@ -28,9 +29,12 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
     (no query/fragment), color hex, source label, date, pin flag, picture signals and thumbnails ≤ 240 px / 24 KB
     (PNG for transparent pictures, JPEG otherwise; 160 KB total), plus up to 24 app icons (≤ 96 KB) and theme ground/card
     colors (ADRs 0013, 0015). Never notes, tags, user titles, file folders or full images.
-- **Lock & cover states (`WidgetSnapshotGate`):**
-  - History Lock on (and `Setting.showsClipsOutsideWhileLocked` off on iOS; Mac always locks): writes a `WidgetSnapshot.locked`
-    snapshot with zero clips ("Locked — Open Pesto to see your clips").
+- **Lock, disable & cover states (`WidgetSnapshotGate`):**
+  - `Setting.widgetsEnabled` off: `.disabled` removes the snapshot file and key.
+  - History Lock on (Mac always locks whenever `biometricLockEnabled` is on; iOS locks while locked or when
+    `timeoutMinutes <= 0` on leaving foreground, and stamps `expiresAt` during a positive unlocked `AuthenticationGrace`
+    window unless `Setting.showsClipsOutsideWhileLocked` is on, ADR 0020): writes a `WidgetSnapshot.locked` snapshot with
+    zero clips ("Locked — Open Pesto to see your clips").
   - Mac Clip Contents hidden / screen-share cover active: writes a `WidgetSnapshot.hidden` snapshot with zero clips
     ("Clip contents hidden").
 

@@ -35,7 +35,8 @@ removes unpinned kept copies at once (`StorageService.removeKeptConcealedCopies`
 **Copies from other devices (Universal Clipboard).**
 - `Setting.keepsRemoteCopies` defaults to `false` in storage; new installs turn it on once during setup
   (`OnboardingDefaults.applyOnce`, ADR 0012) without overwriting restored or existing choices.
-- A copy is remote when its types include `com.apple.is-remote-clipboard`. When disabled, `PasteboardWatcher.tick()`
+- A copy is remote when its types include `com.apple.is-remote-clipboard` or `com.apple.coredevice.dtpasteboardd.sync`
+  (`RemoteCopyMarkers`). When disabled, `PasteboardWatcher.tick()`
   drops it from the type list alone (`dropsRemoteCopy`) before reading any bytes, preventing a Universal Clipboard
   transfer, and counts it in `PrivacyStats.remoteBlocks`.
 - Remote copies ignore frontmost app exclusions (an excluded app in front does not block a phone copy, and an allowance

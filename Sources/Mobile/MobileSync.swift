@@ -145,6 +145,7 @@ final class MobileSync {
 
     func deactivate(for holder: Holder = .foreground) {
         holders.remove(holder)
+        if holder == .foreground { controller?.endPairingCode() }
         guard holders.isEmpty else { return }
         controller?.suspend()
         env.folder.relinquish()

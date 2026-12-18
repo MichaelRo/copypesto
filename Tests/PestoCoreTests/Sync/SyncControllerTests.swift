@@ -14,7 +14,7 @@ final class SyncMac {
     let controller: SyncController
     let site: SyncSite
     let lock = HistoryLockSwitch()
-    private let environment: SyncController.Environment
+    let environment: SyncController.Environment
 
     init(
         name: String, folder: URL, time: TimeBox, keyStore: SyncKeyStoring? = nil, deviceKind: SyncDeviceKind = .mac

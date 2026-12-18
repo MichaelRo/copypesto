@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import Testing
+import UIKit
 @testable import PestoCore
 @testable import PestoCoreNetworking
 @testable import PestoMobile
@@ -155,5 +156,102 @@ struct MobileLinkPreviewTests {
         #expect(calls.urls.count == 2)
         #expect(item.linkPreviewFetched)
         #expect(item.ogTitle == "Recovered")
+    }
+
+    @Test("a legacy poisoned link clip recovers once to v2 and updates ClipPreviewView.LoadKey")
+    func whenPoisonedV1ClipIsLoaded_thenUpgradesToV2AndUpdatesPreviewKey() async throws {
+        let fixture = try await fixture(enabled: true)
+        defer { try? FileManager.default.removeItem(at: fixture.folder) }
+        let item = try await fixture.library.add("https://copypesto.net")
+        item.linkPreviewFetched = true
+        #expect(item.linkPreviewVersion == 0)
+
+        let beforeKey = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: true)
+        let stored = await fixture.library.state.loadLinkPreview(for: item)
+        let afterKey = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: true)
+
+        #expect(stored)
+        #expect(fixture.calls.urls.count == 1)
+        #expect(item.ogTitle == "Basil, grown at home")
+        #expect(item.linkPreviewVersion == ClipboardItem.currentLinkPreviewVersion)
+        #expect(beforeKey != afterKey)
+    }
+
+    @Test("CardMediaState waits for scroll settle before hitting disk or network and releases media on disappear")
+    func whenScrollCancelledBeforeSettle_thenZeroDiskOrNetworkWorkRuns() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("https://copypesto.net")
+        let state = CardMediaState()
+        var diskLoads = 0
+        var fetches = 0
+
+        let task = Task { @MainActor in
+            await state.load(
+                item,
+                container: nil,
+                isShown: false,
+                isConcealed: false,
+                fetchPreview: { _ in
+                    fetches += 1
+                    return false
+                },
+                loadLinkMedia: { _ in
+                    diskLoads += 1
+                    return (nil, false)
+                },
+                waitUntilQuiet: {
+                    try? await Task.sleep(for: .seconds(5))
+                }
+            )
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        task.cancel()
+        await task.value
+
+        #expect(diskLoads == 0)
+        #expect(fetches == 0)
+
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { ctx in
+            UIColor.green.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        let populated = CardMediaState(linkPicture: image)
+        #expect(populated.linkPicture != nil)
+        populated.releaseMedia()
+        #expect(populated.linkPicture == nil)
+    }
+
+    @Test("CardMediaState.Key changes when contentHash changes for an in-place URL edit")
+    func whenURLClipEditedToSameLengthURL_thenCardMediaKeyChanges() {
+        let id = UUID()
+        let before = CardMediaState.Key(id: id, isShown: false, byteSize: 21, contentHash: "aaa", linkPreviews: true)
+        let after = CardMediaState.Key(id: id, isShown: false, byteSize: 21, contentHash: "bbb", linkPreviews: true)
+        #expect(before != after)
+    }
+
+    @Test("explicit add (New Note or duplicate paste) bumps explicitAddRevision while tap-to-copy does not")
+    func whenExplicitAddRuns_thenExplicitAddRevisionBumpsButCopyDoesNot() async throws {
+        let library = try await MobileTestLibrary()
+        let initialRev = library.state.explicitAddRevision
+        let firstAdded = await library.state.add(ClipCapture.text("https://copypesto.net"))
+        #expect(firstAdded)
+        let afterFirst = library.state.explicitAddRevision
+        #expect(afterFirst > initialRev)
+
+        let first = try #require(library.state.historyStore?.items.first)
+        // Simulates tapping a card to copy: must NOT bump explicitAddRevision so GridOrder stays frozen.
+        _ = library.state.copy(first)
+        #expect(library.state.explicitAddRevision == afterFirst)
+
+        // Simulates New Note with identical text (`keepsSameText: true`): creates a distinct clip and bumps revision.
+        let countBefore = library.state.historyStore?.items.count ?? 0
+        let added = await library.state.add(
+            ClipCapture.text("https://copypesto.net")?.with(captureMethod: .note),
+            into: nil,
+            keepsSameText: true
+        )
+        #expect(added)
+        #expect(library.state.explicitAddRevision > afterFirst)
+        #expect((library.state.historyStore?.items.count ?? 0) == countBefore + 1)
     }
 }

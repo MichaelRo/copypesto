@@ -47,6 +47,7 @@ extension MobileAppState {
         }
         defaults.set(count, for: Setting.lastSeenPasteboardChange)
         clipboardOfferCount = nil
+        explicitAddRevision &+= 1
     }
 }
 

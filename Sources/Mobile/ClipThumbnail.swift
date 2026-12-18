@@ -15,6 +15,15 @@ enum CardMedia {
         }
     }
 
+    private final class BoxedLinkStill {
+        let image: UIImage
+        let isAnimated: Bool
+        init(image: UIImage, isAnimated: Bool) {
+            self.image = image
+            self.isAnimated = isAnimated
+        }
+    }
+
     @MainActor private static let animationCache: NSCache<NSString, BoxedAnimation> = {
         let cache = NSCache<NSString, BoxedAnimation>()
         cache.countLimit = 12
@@ -22,9 +31,35 @@ enum CardMedia {
         return cache
     }()
 
+    @MainActor private static let linkStillCache: NSCache<NSString, BoxedLinkStill> = {
+        let cache = NSCache<NSString, BoxedLinkStill>()
+        cache.countLimit = 48
+        cache.totalCostLimit = 24 * 1024 * 1024
+        return cache
+    }()
+
     @MainActor
     static func clearAnimationCache() {
         animationCache.removeAllObjects()
+        linkStillCache.removeAllObjects()
+    }
+
+    @MainActor
+    static func cachedLinkMedia(for itemID: UUID, contentHash: String) -> (image: UIImage, isAnimated: Bool)? {
+        let key = "\(itemID.uuidString):\(contentHash)" as NSString
+        guard let hit = linkStillCache.object(forKey: key) else { return nil }
+        return (hit.image, hit.isAnimated)
+    }
+
+    @MainActor
+    static func cacheLinkMedia(_ image: UIImage, isAnimated: Bool, for itemID: UUID, contentHash: String) {
+        let key = "\(itemID.uuidString):\(contentHash)" as NSString
+        let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+        linkStillCache.setObject(
+            BoxedLinkStill(image: image, isAnimated: isAnimated),
+            forKey: key,
+            cost: max(1, cost)
+        )
     }
 
     static let cardPixel = 480
@@ -91,17 +126,25 @@ enum CardMedia {
     }
 
     @MainActor
-    static func linkGIFFrames(for itemID: UUID, budget: GIFFrames.Budget) async -> GIFFrames.Animation? {
-        let cacheKey = "link:\(itemID.uuidString):\(budget.maxPixel)" as NSString
+    static func linkGIFFrames(
+        for itemID: UUID, contentHash: String = "", budget: GIFFrames.Budget
+    ) async
+    -> GIFFrames.Animation? {
+        let cacheKey = "link:\(itemID.uuidString):\(contentHash):\(budget.maxPixel)" as NSString
         if let cached = animationCache.object(forKey: cacheKey) {
             return cached.animation
         }
-        guard let data = LinkPreviewImageStore().load(for: itemID), data.isGIF else { return nil }
+        guard let data = await loadLinkPreviewBytes(for: itemID), data.isGIF else { return nil }
         guard let decoded = await GIFDecodeGate.shared.run({
             await GIFFrames.decode(data, budget: budget)
         }) else { return nil }
         animationCache.setObject(BoxedAnimation(decoded), forKey: cacheKey, cost: decoded.byteCost)
         return decoded
+    }
+
+    @concurrent
+    private static func loadLinkPreviewBytes(for itemID: UUID) async -> Data? {
+        LinkPreviewImageStore().load(for: itemID)
     }
 
     @concurrent

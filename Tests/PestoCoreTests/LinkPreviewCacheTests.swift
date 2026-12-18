@@ -121,4 +121,71 @@ struct LinkPreviewCacheTests {
 
         try? FileManager.default.removeItem(at: directory)
     }
+
+    @Test("cache evicts oldest entries when byte budget is exceeded and strips oversized GIFs from disk cache")
+    func whenByteBudgetExceededOrImageTooLarge_thenStaysBounded() throws {
+        let file = tempCacheURL()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let cache = LinkPreviewCache(fileURL: file)
+
+        let hugeGIF = Data(repeating: 0x47, count: 200_000)
+        let gifURL = try #require(URL(string: "https://example.com/big.gif"))
+        cache.store(
+            LinkPreviewCache.Entry(title: "Big GIF", siteName: "Example", faviconData: nil, ogImageData: hugeGIF),
+            for: gifURL
+        )
+        let retrieved = try #require(cache.entry(for: gifURL))
+        #expect(retrieved.title == "Big GIF")
+        #expect(retrieved.ogImageData == nil)
+
+        let thumb = Data(repeating: 0xAA, count: 48_000)
+        for idx in 0..<120 {
+            let url = try #require(URL(string: "https://example.com/page/\(idx)"))
+            cache.store(
+                LinkPreviewCache.Entry(title: "Page \(idx)", siteName: "Example", faviconData: nil, ogImageData: thumb),
+                for: url
+            )
+        }
+        #expect(cache.totalCachedBytes <= LinkPreviewCache.maxTotalBytes)
+    }
+
+    @Test("debounced clear never allows an in-flight write to resurrect the deleted file")
+    func whenDebouncedCacheClearedWhileWritePending_thenDiskFileStaysDeleted() async throws {
+        let file = tempCacheURL()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let cache = LinkPreviewCache(fileURL: file, persistDebounce: .milliseconds(80))
+        let url = try #require(URL(string: "https://example.com/debounced"))
+        cache.store(
+            LinkPreviewCache.Entry(title: "Temp", siteName: nil, faviconData: nil, ogImageData: nil),
+            for: url
+        )
+        cache.clear()
+        try await Task.sleep(for: .milliseconds(160))
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("upgrading from legacy v1 negative cache discards poisoned entries while keeping positive entries")
+    func whenLegacyV1NegativeEntryExists_thenDiscardedOnV2Lookup() throws {
+        let file = tempCacheURL()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let cache = LinkPreviewCache(fileURL: file)
+        let poisonedURL = try #require(URL(string: "https://copypesto.net"))
+        let goodURL = try #require(URL(string: "https://swift.org"))
+        cache.store(
+            LinkPreviewCache.Entry(
+                title: nil, siteName: nil, faviconData: nil, ogImageData: nil,
+                isNegative: true, schemaVersion: 1
+            ),
+            for: poisonedURL
+        )
+        cache.store(
+            LinkPreviewCache.Entry(
+                title: "Swift.org", siteName: "Swift", faviconData: nil, ogImageData: nil,
+                isNegative: false, schemaVersion: 1
+            ),
+            for: goodURL
+        )
+        #expect(cache.entry(for: poisonedURL) == nil)
+        #expect(cache.entry(for: goodURL)?.title == "Swift.org")
+    }
 }

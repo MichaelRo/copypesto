@@ -411,7 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watcherTask?.cancel()
         retentionTimer?.invalidate()
         appState.hotkeyController.unregister()
-        appState.storageService?.learnedRules.waitForWrites()
+        flushPendingShutdownWrites()
     }
 
     func toggleCapture() async {

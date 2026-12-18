@@ -30,7 +30,7 @@ public enum SearchEnginePreviewSynthesizer {
 
     private static func synthesizeGoogleServices(host: String, components: URLComponents) -> Preview? {
         let path = components.path.lowercased()
-        if host.hasPrefix("maps.") || path.contains("/maps") {
+        if host.hasPrefix("maps.") || host == "maps.app.goo.gl" || host == "g.page" || path.contains("/maps") {
             return Preview(title: "Google Maps", siteName: "Google Maps")
         }
         if host.hasPrefix("images.") || path.contains("/imghp") || path.contains("/imgres") {
@@ -48,6 +48,15 @@ public enum SearchEnginePreviewSynthesizer {
         if host.hasPrefix("mail.") || path.contains("/mail") {
             return Preview(title: "Gmail", siteName: "Google")
         }
+        if host == "photos.app.goo.gl" || host.hasPrefix("photos.") {
+            return Preview(title: "Google Photos", siteName: "Google Photos")
+        }
+        if host == "forms.gle" {
+            return Preview(title: "Google Forms", siteName: "Google Forms")
+        }
+        if host == "share.google" || host == "search.app" {
+            return Preview(title: "Google Search", siteName: "Google")
+        }
         return Preview(title: "Google", siteName: "Google")
     }
 
@@ -57,15 +66,26 @@ public enum SearchEnginePreviewSynthesizer {
             let title = if let query { "\(query) — Google Search" } else { "Google Search" }
             return Preview(title: title, siteName: "Google")
         }
-        if host == "bing.com" || host.hasSuffix(".bing.com"), components.path == "/search" {
+        if host == "bing.com" || host.hasSuffix(".bing.com") {
             let query = cleanQuery(components.queryItems?.first(where: { $0.name == "q" })?.value)
-            let title = if let query { "\(query) — Bing Search" } else { "Bing Search" }
+            let title = if let query {
+                "\(query) — Bing Search"
+            } else if components.path == "/search" {
+                "Bing Search"
+            } else {
+                "Bing"
+            }
             return Preview(title: title, siteName: "Bing")
         }
         if host == "duckduckgo.com" || host.hasSuffix(".duckduckgo.com") {
             let query = cleanQuery(components.queryItems?.first(where: { $0.name == "q" })?.value)
             let title = if let query { "\(query) — DuckDuckGo" } else { "DuckDuckGo" }
             return Preview(title: title, siteName: "DuckDuckGo")
+        }
+        if host == "search.yahoo.com" {
+            let query = cleanQuery(components.queryItems?.first(where: { $0.name == "p" })?.value)
+            let title = if let query { "\(query) — Yahoo Search" } else { "Yahoo Search" }
+            return Preview(title: title, siteName: "Yahoo")
         }
         return nil
     }
@@ -98,16 +118,7 @@ public enum SearchEnginePreviewSynthesizer {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static let googleHostRegex = try? NSRegularExpression(
-        pattern: #"^(?:[a-z0-9-]+\.)*google\.(?:com|[a-z]{2,3}(?:\.[a-z]{2})?)$"#,
-        options: [.caseInsensitive]
-    )
-
     private static func isGoogleDomain(_ host: String) -> Bool {
-        guard let regex = googleHostRegex else {
-            return host == "google.com" || host.hasSuffix(".google.com")
-        }
-        let range = NSRange(host.startIndex..., in: host)
-        return regex.firstMatch(in: host, range: range) != nil
+        SearchEngineHosts.isGoogleHost(host)
     }
 }

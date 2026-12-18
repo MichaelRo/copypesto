@@ -572,13 +572,12 @@ final class AppState {
         return isHistoryLocked
     }
 
-    /// Locks an unlocked history whose idle timeout has passed. Surfaces that stay on screen (the floating window,
-    /// Settings) never ask on their own, so a timer calls this.
-    /// `canAuthenticate()` is a synchronous call to the Local Authentication daemon (about 15 ms, unbounded if the
-    /// daemon is busy), so the main thread never makes it after launch.
-    func refreshAuthenticationAvailability(using authenticator: any UserAuthenticating = UserAuthenticator
-        .current) async
-    {
+    /// Locks an unlocked history whose idle timeout has passed. Surfaces that stay on screen (floating window,
+    /// Settings) never ask on their own, so a timer calls this. `canAuthenticate()` is synchronous (~15 ms), so
+    /// it runs off the main thread after launch.
+    func refreshAuthenticationAvailability(
+        using authenticator: any UserAuthenticating = UserAuthenticator.current
+    ) async {
         let current = await Task.detached(priority: .utility) { authenticator.availability }.value
         if current != authenticationAvailability { authenticationAvailability = current }
     }

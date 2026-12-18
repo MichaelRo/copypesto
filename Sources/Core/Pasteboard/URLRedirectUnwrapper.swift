@@ -7,7 +7,7 @@ public enum URLRedirectUnwrapper {
               let host = components.host?.lowercased() else { return url }
 
         // Google search redirect wrapper: google.*/url?q=... or ?url=...
-        if isGoogleDomain(host), components.path == "/url" {
+        if SearchEngineHosts.isGoogleHost(host), components.path == "/url" {
             if let targetString = components.queryItems?.first(where: { $0.name == "q" || $0.name == "url" })?.value,
                let targetURL = URL(string: targetString),
                let scheme = targetURL.scheme?.lowercased(),
@@ -29,11 +29,5 @@ public enum URLRedirectUnwrapper {
         }
 
         return url
-    }
-
-    private static func isGoogleDomain(_ host: String) -> Bool {
-        host
-            .range(of: #"^(www\.)?google\.(com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$"#, options: .regularExpression) !=
-            nil
     }
 }

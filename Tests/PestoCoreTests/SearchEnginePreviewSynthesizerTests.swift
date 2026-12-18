@@ -94,4 +94,27 @@ struct SearchEnginePreviewSynthesizerTests {
         let spoof3 = try #require(URL(string: "https://fake-google.com/search?q=test"))
         #expect(SearchEnginePreviewSynthesizer.synthesize(spoof3) == nil)
     }
+
+    @Test(
+        "synthesizes share.google, search.app, g.co, goo.gl, g.page, forms.gle, and .google brand TLD without network"
+    )
+    func whenGoogleShortenersOrBrandTLD_thenSynthesizesLocally() throws {
+        let cases: [(String, String)] = [
+            ("https://share.google/abc123", "Google"),
+            ("https://search.app/xyz789", "Google"),
+            ("https://g.co/kgs/123", "Google"),
+            ("https://maps.app.goo.gl/abc", "Google Maps"),
+            ("https://photos.app.goo.gl/abc", "Google Photos"),
+            ("https://g.page/r/abc", "Google Maps"),
+            ("https://forms.gle/abc", "Google Forms"),
+            ("https://ai.google/discover", "Google"),
+            ("https://www.bing.com/images/search?q=pesto", "Bing")
+        ]
+        for (raw, expectedSite) in cases {
+            let url = try #require(URL(string: raw))
+            let preview = try #require(SearchEnginePreviewSynthesizer.synthesize(url), "Missing synth for \(raw)")
+            #expect(preview.siteName == expectedSite)
+            #expect(SearchEngineHosts.forbidsAutomatedNetworkFetch(url))
+        }
+    }
 }

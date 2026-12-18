@@ -403,6 +403,7 @@ extension ClipboardCard {
         thumbnailIsAnimated = false
         thumbnailByteSize = 0
         urlOGImage = nil
+        urlOGImageIsAnimated = false
         urlFavicon = nil
     }
 

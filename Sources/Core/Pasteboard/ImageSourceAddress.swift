@@ -42,7 +42,8 @@ public enum ImageSourceAddress {
             guard let rawAddress else { continue }
             let address = decodeHTMLEntities(rawAddress)
             guard let url = URL(string: address), url.scheme?.lowercased() == "https",
-                  LinkPreviewEligibility.isEligible(url) else { continue }
+                  LinkPreviewEligibility.isEligible(url),
+                  !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { continue }
             urls.append(url)
         }
         return urls

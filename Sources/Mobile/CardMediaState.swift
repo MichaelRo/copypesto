@@ -16,6 +16,7 @@ final class CardMediaState {
     private(set) var linkIsAnimated = false
     private(set) var revealedText: String?
     private var loadedByteSize: Int?
+    private var loadedLinkContentHash: String?
 
     var isAnimated: Bool {
         picture?.isAnimated == true
@@ -34,6 +35,7 @@ final class CardMediaState {
         let id: UUID
         let isShown: Bool
         var byteSize: Int = 0
+        var contentHash: String = ""
         var isConcealed: Bool = false
         var isPending: Bool = false
         var linkPreviews: Bool = false
@@ -43,8 +45,10 @@ final class CardMediaState {
     /// covers it.
     func load(
         _ item: ClipboardItem, container: ModelContainer?, isShown: Bool, isConcealed: Bool,
-        fetchPreview: () async -> Bool = { false },
-        loadPicture: ((UUID, Int) async -> CardMedia.Picture?)? = nil
+        fetchPreview: (Bool) async -> Bool = { _ in false },
+        loadPicture: ((UUID, Int) async -> CardMedia.Picture?)? = nil,
+        loadLinkMedia: ((UUID) async -> (image: UIImage?, isAnimated: Bool))? = nil,
+        waitUntilQuiet: () async -> Void = { await ActivityGate.shared.waitUntilQuiet() }
     ) async {
         if isShown, item.type != .image {
             if let container, let data = await ClipContent.payload(itemID: item.id, container: container) {
@@ -74,38 +78,82 @@ final class CardMediaState {
             picture = loaded
             loadedByteSize = byteSize
         case .url where item.sensitivityRaw == nil:
-            await loadLinkMedia(for: item.id, fetchPreview: fetchPreview)
+            await loadLinkMediaIfNeeded(
+                for: item.id,
+                contentHash: item.contentHash,
+                fetchPreview: fetchPreview,
+                loadLinkMedia: loadLinkMedia,
+                waitUntilQuiet: waitUntilQuiet
+            )
         default:
             break
         }
     }
 
-    private func loadLinkMedia(for itemID: UUID, fetchPreview: () async -> Bool) async {
+    private func loadLinkMediaIfNeeded(
+        for itemID: UUID,
+        contentHash: String,
+        fetchPreview: (Bool) async -> Bool,
+        loadLinkMedia: ((UUID) async -> (image: UIImage?, isAnimated: Bool))?,
+        waitUntilQuiet: () async -> Void
+    ) async {
         guard LinkPreviewPolicy.isEnabled() else {
             clearLinkMedia()
             return
         }
-        if linkPicture == nil {
-            let loaded = await CardMedia.linkMedia(for: itemID)
-            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
-                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
-                return
-            }
-            linkPicture = loaded.image
-            linkIsAnimated = loaded.isAnimated
+        if loadedLinkContentHash != nil, loadedLinkContentHash != contentHash {
+            clearLinkMedia()
         }
-        if await fetchPreview(), linkPicture == nil {
-            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
-                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
-                return
-            }
-            let loaded = await CardMedia.linkMedia(for: itemID)
-            guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
-                if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
-                return
-            }
-            linkPicture = loaded.image
-            linkIsAnimated = loaded.isAnimated
+        if linkPicture == nil, loadLinkMedia == nil,
+           let cached = CardMedia.cachedLinkMedia(for: itemID, contentHash: contentHash)
+        {
+            applyLoadedLinkMedia(cached, itemID: itemID, contentHash: contentHash, caches: false)
+        }
+        // Wait for scrolling to settle before decrypting off-disk link previews or starting network requests.
+        if linkPicture == nil {
+            await waitUntilQuiet()
+            guard await loadStoredLinkMedia(
+                for: itemID, contentHash: contentHash, loadLinkMedia: loadLinkMedia
+            ) else { return }
+        }
+        guard await fetchPreview(linkPicture != nil), linkPicture == nil else { return }
+        _ = await loadStoredLinkMedia(for: itemID, contentHash: contentHash, loadLinkMedia: loadLinkMedia)
+    }
+
+    private func loadStoredLinkMedia(
+        for itemID: UUID,
+        contentHash: String,
+        loadLinkMedia: ((UUID) async -> (image: UIImage?, isAnimated: Bool))?
+    ) async
+    -> Bool {
+        guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+            if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+            return false
+        }
+        let loaded = if let loadLinkMedia {
+            await loadLinkMedia(itemID)
+        } else {
+            await CardMedia.linkMedia(for: itemID)
+        }
+        guard !Task.isCancelled, LinkPreviewPolicy.isEnabled() else {
+            if !LinkPreviewPolicy.isEnabled() { clearLinkMedia() }
+            return false
+        }
+        applyLoadedLinkMedia(loaded, itemID: itemID, contentHash: contentHash, caches: loadLinkMedia == nil)
+        return true
+    }
+
+    private func applyLoadedLinkMedia(
+        _ loaded: (image: UIImage?, isAnimated: Bool),
+        itemID: UUID,
+        contentHash: String,
+        caches: Bool
+    ) {
+        linkPicture = loaded.image
+        linkIsAnimated = loaded.isAnimated
+        loadedLinkContentHash = contentHash
+        if caches, let image = loaded.image {
+            CardMedia.cacheLinkMedia(image, isAnimated: loaded.isAnimated, for: itemID, contentHash: contentHash)
         }
     }
 
@@ -113,6 +161,7 @@ final class CardMediaState {
         if linkPicture != nil { linkPicture = nil }
         if linkAnimation != nil { linkAnimation = nil }
         if linkIsAnimated { linkIsAnimated = false }
+        loadedLinkContentHash = nil
     }
 
     func load(
@@ -136,15 +185,15 @@ final class CardMediaState {
         }
     }
 
-    /// A covered card holds no pixels of its clip: a picture waiting for its verdict, or one the content filter
-    /// blurred, is not decoded until the cover lifts, and what was held goes (ADR 0079). The task key carries the
-    /// cover, so lifting it loads the picture at its current size, a GIF fetched meanwhile included.
-    private func releaseMedia() {
+    /// A covered or off-screen card holds no decoded pixels of its clip: a picture waiting for its verdict, blurred, or
+    /// scrolled off screen drops its decoded bitmaps (backstopped by `ThumbnailCache` and `CardMedia.linkStillCache`).
+    func releaseMedia() {
         if picture != nil { picture = nil }
         if linkPicture != nil { linkPicture = nil }
         if linkAnimation != nil { linkAnimation = nil }
         if linkIsAnimated { linkIsAnimated = false }
         loadedByteSize = nil
+        loadedLinkContentHash = nil
     }
 
     /// Plays a GIF only for a card that stayed on screen (`GIFPlayback.settleDelay`): a card scrolled past while the

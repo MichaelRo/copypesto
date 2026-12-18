@@ -110,6 +110,16 @@ struct MediaHelperXPCTests {
         } catch {
             // Expected fail-closed error
         }
+
+        let shareGoogle = try #require(URL(string: "https://share.google/abc123"))
+        do {
+            _ = try await client.fetchLinkPreview(url: shareGoogle)
+            Issue.record("Expected Google host preview to be refused by PestoMediaHelper")
+        } catch let fetchError as URLMetadataFetcher.FetchError {
+            #expect(fetchError == .blocked)
+        }
+        let gstatic = try #require(URL(string: "https://encrypted-tbn0.gstatic.com/images?q=tbn:123"))
+        #expect(await client.downloadPicture(from: gstatic, accept: "image/*") == nil)
     }
 
     @Test("XPC client recovers cleanly after connection invalidation")

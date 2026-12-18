@@ -284,7 +284,7 @@ struct DirectGIFLinkTests {
                 )
             }
         )
-        await #expect(throws: URLError.self) {
+        await #expect(throws: URLMetadataFetcher.FetchError.self) {
             try await fetcher.fetch(url: directGIFURL)
         }
         #expect(!loaderCalled.withLock { $0 })
@@ -456,7 +456,7 @@ struct URLMetadataFetcherCacheTests {
         #expect(result.title == "Cached Title")
     }
 
-    @Test("Failed fetch records negative cache and prevents repeated loader calls")
+    @Test("Permanent failed fetch records negative cache and prevents repeated loader calls")
     func whenFetchFails_thenNegativeCacheStoresAndPreventsRetry() async throws {
         let (cache, tempURL) = makeTempCache()
         defer { try? FileManager.default.removeItem(at: tempURL.deletingLastPathComponent()) }
@@ -464,7 +464,7 @@ struct URLMetadataFetcherCacheTests {
         let callCount = Mutex(0)
         let fetcher = URLMetadataFetcher(isEnabled: { true }, linkPreviewCache: cache, loader: { _ in
             callCount.withLock { $0 += 1 }
-            throw URLError(.cannotConnectToHost)
+            throw URLError(.badServerResponse)
         })
 
         let targetURL = try #require(URL(string: "https://failing-domain.org/broken"))

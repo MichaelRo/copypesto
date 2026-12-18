@@ -35,6 +35,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     var hasSupportedPasteboardContent = false
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).
     var textEdits = 0
+    /// Counts explicit user/shortcut/inbox additions so `LibraryGrid` resorts and scrolls duplicates to the top without
+    /// breaking `GridOrder`'s tap-to-copy freeze.
+    var explicitAddRevision = 0
     /// The save of a draft left by closing its editor, chained so two closes save in order.
     @ObservationIgnored var pendingTextEditSave: Task<Void, Never>?
     /// Sync with the person's other devices, once the history is open (`MobileAppState+Sync.swift`).
@@ -220,6 +223,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         startQuickInsert(container: container)
         startWidget(container: container)
         launchWork = Task(priority: .utility) {
+            _ = LinkPreviewCache.shared
             await LaunchMigrator.run(LaunchMigration.standard(service: service))
             // A clip saved before it was judged, when Pesto was last stopped, is judged now, as the Mac does at launch.
             await service.resumePendingAnalysis()

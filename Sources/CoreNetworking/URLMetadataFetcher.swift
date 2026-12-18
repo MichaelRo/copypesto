@@ -297,12 +297,13 @@ public final class URLMetadataFetcher {
         ) else {
             return nil
         }
-        return animatedGIFData(from: data)
+        return await animatedGIFData(from: data)
     }
 
-    private nonisolated static func animatedGIFData(from data: Data) -> Data? {
-        if data.isGIF { return data }
-        return ImageDownsampler.animatedGIF(from: data, maxPixel: 480, maxFrames: 60)
+    private nonisolated static func animatedGIFData(from data: Data) async -> Data? {
+        guard let small = await MediaDecoding.current.animatedGIF(from: data, maxPixel: 480, maxFrames: 60),
+              small.count <= maxAnimatedGIFBytes else { return nil }
+        return small
     }
 
     public nonisolated static func ephemeralConfiguration(
@@ -393,7 +394,9 @@ public final class URLMetadataFetcher {
         case let .failure(failure):
             throw mapDownloadFailure(failure)
         }
-        if let gif = animatedGIFData(from: data), let card = processOGImageData(gif) {
+        if let card = await MediaDecoding.current.animatedGIF(from: data, maxPixel: 600, maxFrames: 60),
+           card.count <= maxAnimatedGIFBytes
+        {
             return URLPreviewResult(
                 title: url.lastPathComponent, ogImageData: card, faviconData: nil, siteName: url.host
             )
@@ -533,7 +536,7 @@ extension URLMetadataFetcher {
         ) else {
             return ScrapedPageHead(title: title, siteName: siteName, ogImageData: nil)
         }
-        return ScrapedPageHead(title: title, siteName: siteName, ogImageData: processOGImageData(imgData))
+        return await ScrapedPageHead(title: title, siteName: siteName, ogImageData: processOGImageData(imgData))
     }
 
     nonisolated static func scrapeOGImage(from url: URL, session: URLSession = .shared) async -> Data? {

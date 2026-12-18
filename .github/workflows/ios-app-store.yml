@@ -299,8 +299,12 @@ jobs:
 
   upload-screenshots:
     name: Upload framed screenshots to ASC
-    needs: [frame-screenshots]
-    if: inputs.upload_screenshots
+    needs: [frame-screenshots, upload-metadata]
+    if: >-
+      ${{ always() && !cancelled()
+      && inputs.upload_screenshots
+      && needs.frame-screenshots.result == 'success'
+      && (needs.upload-metadata.result == 'success' || needs.upload-metadata.result == 'skipped') }}
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 15

@@ -367,6 +367,10 @@ struct ReleasePipelineTests {
             "upload-app-store-screenshots.mjs must use pure Node so upload-screenshots runs on Linux"
         )
         #expect(
+            workflow.contains("needs: [frame-screenshots, upload-metadata]"),
+            "upload-screenshots must wait for upload-metadata so a newly created ASC version exists first"
+        )
+        #expect(
             screenshotUploader.contains("is in non-editable state"),
             "upload-app-store-screenshots.mjs must validate editableStates even when --version is specified"
         )

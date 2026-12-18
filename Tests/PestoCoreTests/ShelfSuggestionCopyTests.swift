@@ -49,17 +49,13 @@ struct ShelfSuggestionCopyTests {
         #expect(!pinned.contains("Pin it"))
     }
 
-    @Test("when a clip title is provided, the banner quotes that title")
-    func whenClipTitleProvided_thenQuotedInBanner() {
-        let titled = ShelfSuggestionCopy.shortcutOfferTitle(
-            pasteCount: 4, keyString: "⌃1", isPinned: false, clipTitle: "Meeting link"
-        )
-        #expect(titled.contains("Meeting link"))
-        #expect(!titled.contains("this clip"))
+    @Test("shortcut offer and reminder always refer to this clip without quoting content")
+    func whenOfferOrReminderFormatted_thenSaysThisClip() {
+        let offer = ShelfSuggestionCopy.shortcutOfferTitle(pasteCount: 4, keyString: "⌃1", isPinned: false)
+        #expect(offer.contains("this clip"))
 
-        let reminded = ShelfSuggestionCopy.reminderTitle(
-            shelfPastes: 5, keyString: "⌃2", clipTitle: "Deploy command"
-        )
-        #expect(reminded.contains("Deploy command"))
+        let reminded = ShelfSuggestionCopy.reminderTitle(shelfPastes: 7, keyString: "⌃2")
+        #expect(reminded.contains("this clip"))
+        #expect(reminded.contains("7 times"))
     }
 }

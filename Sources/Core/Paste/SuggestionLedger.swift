@@ -125,20 +125,31 @@ public struct SuggestionLedger: Equatable, Sendable {
         return pastes < declinedAt * 2 || now < declinedOn.addingTimeInterval(backOff)
     }
 
-    public mutating func noteShown(_ kind: ShelfSuggestionKind, _ clip: UUID, pastes: Int, now: Date) {
+    /// Records that a suggestion was shown without an explicit answer. Returns `true` when this show reached the
+    /// ignored-shows threshold and converted into a soft decline.
+    @discardableResult
+    public mutating func noteShown(_ kind: ShelfSuggestionKind, _ clip: UUID, pastes: Int, now: Date) -> Bool {
+        var muted = false
         if let idx = entries.lastIndex(where: { $0.kind == kind && $0.clipID == clip }) {
             entries[idx].shows += 1
-            if entries[idx].outcome == nil,
+            let canSoftDecline: Bool = switch entries[idx].outcome {
+            case nil, .declined: entries[idx].declines < SuggestionLedger.declinesBeforeFinal
+            case .accepted, .acknowledged, .keep: false
+            }
+            if canSoftDecline,
                entries[idx].shows >= ShelfSuggestionPolicy.Thresholds.ignoredShowsBeforeMute
             {
                 entries[idx].outcome = .declined(atPasteCount: pastes)
                 entries[idx].declinedOn = now
-                entries[idx].declines = 1
+                entries[idx].declines += 1
+                entries[idx].shows = 0
+                muted = true
             }
         } else {
             entries.append(Entry(kind: kind, clipID: clip, shows: 1, outcome: nil))
         }
         trim()
+        return muted
     }
 
     public mutating func resolve(_ kind: ShelfSuggestionKind, _ clip: UUID, as outcome: Outcome, now: Date = Date()) {
@@ -148,9 +159,10 @@ public struct SuggestionLedger: Equatable, Sendable {
             entries[idx].outcome = outcome
             entries[idx].declinedOn = declinedOn
             entries[idx].declines = declinedOn == nil ? 0 : entries[idx].declines + 1
+            if declinedOn != nil { entries[idx].shows = 0 }
         } else {
             entries.append(Entry(
-                kind: kind, clipID: clip, shows: 1, outcome: outcome,
+                kind: kind, clipID: clip, shows: declinedOn == nil ? 1 : 0, outcome: outcome,
                 declinedOn: declinedOn, declines: declinedOn == nil ? 0 : 1
             ))
         }

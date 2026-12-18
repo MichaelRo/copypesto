@@ -4,10 +4,7 @@ import SwiftUI
 
 // MARK: - Glass card background modifier
 
-/// On macOS 26+: standard cards get `.glassEffect()` (glass provides both fill and border).
-/// Image cards keep a thin manual border — glass on a full-bleed thumbnail degrades readability.
-/// On macOS 15: falls back to the classic `.ultraThinMaterial` + stroke approach.
-/// Cards are content, not chrome: a plain material with an adaptive border. Liquid Glass is reserved for the shelf.
+/// Cards are content, not chrome: a plain surface with an adaptive border. Liquid Glass is reserved for the shelf.
 struct GlassCardModifier: ViewModifier {
     @Environment(\.pestoAccent) var accent
     let isSelected: Bool

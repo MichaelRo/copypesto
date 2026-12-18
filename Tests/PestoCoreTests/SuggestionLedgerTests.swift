@@ -163,4 +163,24 @@ struct SuggestionLedgerTests {
         ledger.resolve(.syncPostQuantumUpgrade, sysID, as: .declined(atPasteCount: 0), now: t1)
         #expect(ledger.isBlocked(.syncPostQuantumUpgrade, sysID, pastes: 0, now: t1.addingTimeInterval(365 * 86_400)))
     }
+
+    @Test("ignoring a re-offered suggestion a second time escalates to a permanent block")
+    func whenReofferedSuggestionIgnoredAgain_thenBlockedPermanently() {
+        var ledger = SuggestionLedger(serialized: "")
+        let id = UUID()
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+        for index in 0..<ShelfSuggestionPolicy.Thresholds.ignoredShowsBeforeMute {
+            let muted = ledger.noteShown(.shortcutOffer, id, pastes: 6, now: t0)
+            #expect(muted == (index == ShelfSuggestionPolicy.Thresholds.ignoredShowsBeforeMute - 1))
+        }
+        let t1 = t0.addingTimeInterval(31 * 86_400)
+        #expect(!ledger.isBlocked(.shortcutOffer, id, pastes: 12, now: t1))
+
+        for index in 0..<ShelfSuggestionPolicy.Thresholds.ignoredShowsBeforeMute {
+            let muted = ledger.noteShown(.shortcutOffer, id, pastes: 12, now: t1)
+            #expect(muted == (index == ShelfSuggestionPolicy.Thresholds.ignoredShowsBeforeMute - 1))
+        }
+        #expect(ledger.isBlocked(.shortcutOffer, id, pastes: 1000, now: t1.addingTimeInterval(365 * 86_400)))
+    }
 }

@@ -84,4 +84,27 @@ struct ShelfSuggestionFactsStorageTests {
         let found = try await service.existingClipIDs(among: [kept.id, UUID()])
         #expect(found == [kept.id])
     }
+
+    @Test("clips inside a locked collection are excluded from suggestion candidates while preserving assigned slots")
+    func whenCollectionIsLocked_thenItsClipsStayOutOfSuggestions() async throws {
+        let service = await service()
+        let context = ModelContext(container)
+        let lockedCollectionID = UUID()
+        let lockedClip = ClipboardItem(
+            type: .text, previewText: "private note", contentHash: "hash-locked", byteSize: 12,
+            deviceID: "dev", sequenceNumber: 1, isPinned: true
+        )
+        lockedClip.collectionID = lockedCollectionID
+        lockedClip.pasteCount = 20
+        lockedClip.pinnedHotkeyIndex = 2
+        context.insert(lockedClip)
+        try context.save()
+
+        let facts = try await service.shelfSuggestionFacts(
+            unavailableSlots: [],
+            lockedCollections: [lockedCollectionID]
+        )
+        #expect(!facts.clips.contains { $0.id == lockedClip.id })
+        #expect(facts.assignedSlots.contains(2))
+    }
 }

@@ -30,6 +30,8 @@ struct AboutView: View {
         ("Privacy", URL(string: "https://copypesto.net/privacy/"))
     ]
 
+    private static let sponsorURL = URL(string: "https://github.com/sponsors/MichaelRo")
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -100,12 +102,18 @@ struct AboutView: View {
             .buttonStyle(.pestoLink)
             .padding(.top, 8)
 
-            if let showWelcome = shelfActions.showWelcome {
-                Button("Show Welcome Screen", action: showWelcome)
-                    .buttonStyle(.pestoLink)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier(AccessibilityID.showWelcomeButton)
+            HStack(spacing: 14) {
+                if let showWelcome = shelfActions.showWelcome {
+                    Button("Show Welcome Screen", action: showWelcome)
+                        .accessibilityIdentifier(AccessibilityID.showWelcomeButton)
+                }
+                if let sponsorURL = Self.sponsorURL {
+                    Link("Support Pesto", destination: sponsorURL)
+                        .help("Voluntary support on GitHub Sponsors.")
+                }
             }
+            .buttonStyle(.pestoLink)
+            .padding(.top, 8)
 
             Spacer(minLength: 12)
 

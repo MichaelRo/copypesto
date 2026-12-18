@@ -218,5 +218,22 @@ extension HostedGlobals {
             #expect(state.pendingSettingsSection == SettingsSection.snippets.rawValue)
             #expect(settingsOpened == 1)
         }
+
+        @Test("ignoring a clip suggestion into a soft decline counts toward the auto-disable streak")
+        func whenIgnoredIntoSoftDecline_thenDeclineStreakIncrements() {
+            defer { resetSettings() }
+            let state = makeState()
+            let clipID = UUID()
+            AppDefaults.store.set(3, for: Setting.shelfSuggestionDeclines)
+            for _ in 0..<ShelfSuggestionPolicy.Thresholds.ignoredShowsBeforeMute {
+                state.shelfSuggestion = ShelfSuggestionPresentation(
+                    suggestion: .shortcutOffer(clip: clipID, slot: 1, pasteCount: 6, isPinned: false),
+                    isNotice: false
+                )
+                state.shelfDidClose()
+            }
+            #expect(AppDefaults.store.value(for: Setting.shelfSuggestionDeclines) == 4)
+            #expect(AppDefaults.store.value(for: Setting.shelfSuggestionsEnabled) == false)
+        }
     }
 }

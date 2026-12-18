@@ -66,6 +66,8 @@ extension MobileAppState {
             }
         } catch let refusal as ClipSizePolicy.TooLarge {
             tell(refusal.message, isProblem: true)
+        } catch let refusal as MediaAdmissionError {
+            tell(refusal.localizedDescription, isProblem: true)
         } catch {
             Self.editLogger.error("Editing a clip failed: \(error.localizedDescription, privacy: .public)")
             tell(String(localized: "Couldn\u{2019}t save the change."), isProblem: true)

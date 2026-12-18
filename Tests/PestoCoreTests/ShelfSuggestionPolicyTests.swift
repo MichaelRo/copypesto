@@ -447,3 +447,16 @@ struct ShelfSuggestionPolicyTests {
         #expect(res == .shortcutOffer(clip: clip.id, slot: 1, pasteCount: 6, isPinned: false))
     }
 }
+
+extension ShelfSuggestionPolicyTests {
+    @Test("snippet suggestions fire even without Accessibility or live global hotkeys")
+    func whenNoAccessibilityOrHotkeys_thenSnippetStillSuggested() {
+        let representative = UUID()
+        let clip = makeClip(pasteDays: 0, familySize: 3, familyDays: 2, representative: representative)
+        let facts = ShelfSuggestionFacts(clips: [clip], assignedSlots: [], unavailableSlots: [])
+        let ctx = context(hotkeysLive: false, hasAccessibility: false)
+
+        let res = ShelfSuggestionPolicy.next(context: ctx, facts: facts, ledger: SuggestionLedger(serialized: ""))
+        #expect(res == .snippet(clip: representative, familySize: 3))
+    }
+}

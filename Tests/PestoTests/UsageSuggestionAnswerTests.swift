@@ -21,7 +21,7 @@ extension HostedGlobals {
         }
 
         private func show(_ suggestion: ShelfSuggestion, on state: AppState) {
-            state.shelfSuggestion = ShelfSuggestionPresentation(suggestion: suggestion, clipTitle: nil)
+            state.shelfSuggestion = ShelfSuggestionPresentation(suggestion: suggestion)
         }
 
         private var ledger: SuggestionLedger {

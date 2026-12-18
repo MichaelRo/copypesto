@@ -58,14 +58,19 @@ struct AppearancePreviewTests {
             }
         }
 
+        let gapPixel = try #require(
+            rep.colorAt(x: Int((27.5 * scale).rounded()), y: Int((23.0 * scale).rounded()))?.usingColorSpace(.sRGB)
+        )
+        let gapLuminance = 0.2126 * gapPixel.redComponent + 0.7152 * gapPixel.greenComponent + 0.0722 * gapPixel
+            .blueComponent
         let card0Pixel = try #require(
             rep.colorAt(x: Int((13.0 * scale).rounded()), y: Int((23.0 * scale).rounded()))?.usingColorSpace(.sRGB)
         )
         let card0Luminance = 0.2126 * card0Pixel.redComponent + 0.7152 * card0Pixel.greenComponent + 0.0722 * card0Pixel
             .blueComponent
         #expect(
-            card0Luminance < 0.93,
-            "Expected card 0 fill at (13, 23) with compact horizontal padding, got luminance \(card0Luminance)"
+            card0Luminance > gapLuminance,
+            "Expected white card 0 fill (\(card0Luminance)) brighter than light ground (\(gapLuminance))"
         )
     }
 

@@ -23,6 +23,12 @@ struct NetworkGuardTests {
         "https://github.com/MichaelRo/copypesto/security/advisories/new"
     ]
 
+    /// Mac About-only voluntary support link (ADR 0001). Never exposed on iOS.
+    private static let aboutFile = "Sources/Features/Settings/AboutView.swift"
+    private static let aboutURLs: Set<String> = [
+        "https://github.com/sponsors/MichaelRo"
+    ]
+
     /// The only files that may open a connection themselves. A new network-capable file needs an edit here and a
     /// reason.
     private static let networkCallSites: Set<String> = [
@@ -68,6 +74,8 @@ struct NetworkGuardTests {
                     if Self.allowedLiteralHosts.contains(host) { continue }
                     if path == Self.feedbackFile, let range = Range(match.range, in: line),
                        Self.feedbackURLs.contains(String(line[range].dropFirst())) { continue }
+                    if path == Self.aboutFile, let range = Range(match.range, in: line),
+                       Self.aboutURLs.contains(String(line[range].dropFirst())) { continue }
                     offenders.append("\(path):\(number): \(host)")
                 }
             }

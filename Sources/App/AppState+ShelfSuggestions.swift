@@ -49,6 +49,7 @@ extension AppState {
             guard !Task.isCancelled, let self else { return }
             await self.refreshShelfSuggestionFacts()
             guard !Task.isCancelled else { return }
+            self.shelfSuggestionDwellTask = nil
             self.evaluateShelfSuggestion()
         }
     }
@@ -63,8 +64,15 @@ extension AppState {
             let pastes = suggestion.clipID.flatMap { id in
                 shelfSuggestionFacts?.clips.first(where: { $0.id == id })?.pasteCount
             } ?? 0
-            ledger.noteShown(suggestion.kind, suggestion.ledgerID, pastes: pastes, now: Date())
+            let muted = ledger.noteShown(suggestion.kind, suggestion.ledgerID, pastes: pastes, now: Date())
             AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+            if muted, suggestion.kind.countsTowardAutoDisable {
+                let declines = AppDefaults.store.value(for: Setting.shelfSuggestionDeclines) + 1
+                AppDefaults.store.set(declines, for: Setting.shelfSuggestionDeclines)
+                if declines >= ShelfSuggestionPolicy.Thresholds.declinesBeforeOff {
+                    AppDefaults.store.set(false, for: Setting.shelfSuggestionsEnabled)
+                }
+            }
         }
         shelfSuggestion = nil
 
@@ -119,23 +127,29 @@ extension AppState {
             AppDefaults.store.set(Int(Date.now.timeIntervalSince1970), for: Setting.usageSuggestionLastShownAt)
         }
 
+        let reminderPastes: Int? = if case let .shortcutReminder(clip, _) = suggestion {
+            facts.clips.first(where: { $0.id == clip })?.shelfPastesThisRun
+        } else {
+            nil
+        }
         shelfSuggestion = ShelfSuggestionPresentation(
             suggestion: suggestion,
-            clipTitle: suggestion.clipID.flatMap { suggestionClipTitle(for: $0) }
+            shelfPastes: reminderPastes
         )
         announceSuggestion(suggestion)
     }
 
     func focusedClipChanged(_ id: UUID?) {
         focusedClipID = id
+        shelfSuggestionDwellTask?.cancel()
+        shelfSuggestionDwellTask = nil
         guard id != nil,
               isOverlayVisible,
               !isHistoryLocked,
               !isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)),
               !isSearching,
               !otherBannerVisible,
-              shelfSuggestion == nil,
-              shelfSuggestionDwellTask == nil else { return }
+              shelfSuggestion == nil else { return }
 
         shelfSuggestionDwellTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
@@ -147,30 +161,6 @@ extension AppState {
             self.shelfSuggestionDwellTask = nil
             self.evaluateShelfSuggestion()
         }
-    }
-
-    private func suggestionClipTitle(for clipID: UUID) -> String? {
-        guard let item = historyStore?.item(for: clipID), item.sensitivityRaw == nil else { return nil }
-        let raw: String? = if let custom = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-                              !custom.isEmpty
-        {
-            custom
-        } else if item.type == .url,
-                  let page = item.ogTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !page.isEmpty
-        {
-            page
-        } else {
-            CardPreviewText.display(item.displayPreviewText)
-                .split(whereSeparator: \.isNewline)
-                .lazy
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .first { !$0.isEmpty }
-        }
-        guard let raw else { return nil }
-        let limit = 28
-        guard raw.count > limit else { return raw }
-        return String(raw.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "\u{2026}"
     }
 
     private func makeShelfSuggestionContext() -> ShelfSuggestionContext {

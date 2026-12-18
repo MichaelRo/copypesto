@@ -82,9 +82,7 @@ public enum ShelfSuggestionPolicy {
             }
         }
 
-        if context.hotkeysLive, context.hasAccessibility,
-           let clipSuggestion = nextClipSuggestion(context: context, facts: facts, ledger: ledger)
-        {
+        if let clipSuggestion = nextClipSuggestion(context: context, facts: facts, ledger: ledger) {
             return clipSuggestion
         }
         guard let usage = context.usage else { return nil }
@@ -105,32 +103,34 @@ public enum ShelfSuggestionPolicy {
             isEligibleForShortcut(clip)
         }
 
-        if let suggestion = nextShortcutOffer(
-            eligible: eligible,
-            facts: facts,
-            context: context,
-            ledger: ledger,
-            calendar: calendar
-        ) {
-            return suggestion
-        }
+        if context.hotkeysLive, context.hasAccessibility {
+            if let suggestion = nextShortcutOffer(
+                eligible: eligible,
+                facts: facts,
+                context: context,
+                ledger: ledger,
+                calendar: calendar
+            ) {
+                return suggestion
+            }
 
-        if let suggestion = nextShortcutReminder(
-            eligible: eligible,
-            context: context,
-            ledger: ledger,
-            calendar: calendar
-        ) {
-            return suggestion
-        }
+            if let suggestion = nextShortcutReminder(
+                eligible: eligible,
+                context: context,
+                ledger: ledger,
+                calendar: calendar
+            ) {
+                return suggestion
+            }
 
-        if let suggestion = nextShortcutRelease(
-            eligible: eligible,
-            context: context,
-            ledger: ledger,
-            calendar: calendar
-        ) {
-            return suggestion
+            if let suggestion = nextShortcutRelease(
+                eligible: eligible,
+                context: context,
+                ledger: ledger,
+                calendar: calendar
+            ) {
+                return suggestion
+            }
         }
 
         return nextSnippet(

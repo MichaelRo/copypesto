@@ -162,8 +162,8 @@ extension MobileAppState {
         container: ModelContainer, request: WidgetSnapshotRequest
     ) async throws
     -> WidgetSnapshot {
-        try WidgetSnapshotSelection.snapshot(
-            in: ModelContext(container), now: request.now, theme: request.theme, previous: request.previous,
+        try await WidgetSnapshotSelection.snapshotAsync(
+            in: container, now: request.now, theme: request.theme, previous: request.previous,
             sourceApp: { sourceAppLook(of: $0, catalogColors: request.catalogColors) },
             lockedCollections: LockedCollections.current(),
             source: {

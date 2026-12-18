@@ -98,6 +98,23 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         )
     }
 
+    /// Returns the same snapshot with freshly decoded thumbnails attached by clip id.
+    public func attachingThumbnails(_ thumbnails: [UUID: Data]) -> WidgetSnapshot {
+        guard !thumbnails.isEmpty else { return self }
+        let apply: ([WidgetClip]) -> [WidgetClip] = { list in
+            list.map { clip in
+                guard clip.thumbnail == nil, let data = thumbnails[clip.id] else { return clip }
+                return clip.withThumbnail(data)
+            }
+        }
+        return WidgetSnapshot(
+            createdAt: createdAt, theme: theme, clips: apply(clips), pinned: apply(pinned),
+            collections: collections, collectionClipIDs: collectionClipIDs,
+            collectionClips: apply(collectionClips), isLocked: isLocked, isHidden: isHidden,
+            expiresAt: expiresAt, appIcons: appIcons
+        )
+    }
+
     /// The same snapshot with the icons of the apps it shows, as `icon` gives them (read where the app's icons live:
     /// the Mac's icon cache, the iPhone's catalog).
     public func attachingAppIcons(_ icon: (String) -> Data?) -> WidgetSnapshot {

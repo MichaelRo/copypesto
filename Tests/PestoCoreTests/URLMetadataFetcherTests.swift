@@ -10,14 +10,10 @@ import UniformTypeIdentifiers
 /// Unit tests for `URLMetadataFetcher.processOGImageData`.
 ///
 /// Pesto's grid renders animated GIFs via `AnimatedImageView` (an `NSImageView`
-/// wrapper with `animates = true`). For url-typed items the OG image is fetched
-/// via `LPMetadataProvider`; previously every payload was funneled through
-/// `CGImageSourceCreateThumbnailAtIndex(_, 0, _)` which extracts a single frame
-/// and re-encodes it as JPEG, silently turning every GIF into a still image.
-///
-/// `processOGImageData` short-circuits that path: a GIF whose payload is at
-/// or under `maxAnimatedGIFBytes` is returned untouched so AnimatedImageView
-/// can play it. Anything else still goes through the thumbnail pipeline.
+/// wrapper with `animates = true`). Every remote image payload is freshly re-encoded
+/// through `MediaDecoding.current`: animated images stay animated up to
+/// `maxAnimatedGIFBytes`, and anything else falls back to a sanitized JPEG thumbnail.
+/// Raw untrusted remote bytes are never returned unmodified.
 @Suite("URLMetadataFetcher OG image policy")
 struct URLMetadataFetcherTests {
     /// Smallest viable GIF89a payload: 1×1 transparent pixel.
@@ -32,31 +28,43 @@ struct URLMetadataFetcherTests {
         0x02, 0x02, 0x44, 0x01, 0x00, 0x3B // LZW + trailer
     ])
 
-    @Test("GIF bytes under the size cap are returned byte-for-byte")
-    func tinyGIF_preservedUnchanged() {
-        let processed = URLMetadataFetcher.processOGImageData(Self.tinyGIF)
-        #expect(processed == Self.tinyGIF)
+    @Test("Valid GIF bytes under the size cap are freshly re-encoded as a sanitized GIF")
+    func tinyGIF_reencodedAsSanitizedGIF() async {
+        let processed = await URLMetadataFetcher.processOGImageData(
+            Self.tinyGIF,
+            decoder: InProcessMediaDecodeBackend()
+        )
+        #expect(processed != nil)
+        #expect(processed?.isGIF == true)
+        #expect((processed?.count ?? 0) <= URLMetadataFetcher.maxAnimatedGIFBytes)
+    }
+
+    @Test("Malformed bytes carrying a GIF header fail closed and are never passed through raw")
+    func malformedGIFWithValidHeader_failsClosed() async {
+        let bogusGIF = Data("GIF89a".utf8) + Data(repeating: 0xFF, count: 64)
+        let processed = await URLMetadataFetcher.processOGImageData(bogusGIF, decoder: InProcessMediaDecodeBackend())
+        #expect(processed == nil)
     }
 
     @Test("GIF bytes above the size cap fall through to JPEG thumbnail (no animation)")
-    func oversizedGIF_fallsBackToThumbnail() {
+    func oversizedGIF_fallsBackToThumbnail() async {
         // Build a payload that LOOKS like a GIF header but is too big to preserve.
         // The thumbnail path returns nil for non-decodable bytes; that's fine for the
         // purpose of this test: we only care that the GIF passthrough is skipped.
         var bigGIF = Self.tinyGIF
         bigGIF.append(Data(repeating: 0xAB, count: URLMetadataFetcher.maxAnimatedGIFBytes + 1))
-        let processed = URLMetadataFetcher.processOGImageData(bigGIF)
+        let processed = await URLMetadataFetcher.processOGImageData(bigGIF, decoder: InProcessMediaDecodeBackend())
         // Either nil (decoder rejects the padded bytes) or non-equal to the raw input —
         // never the raw input itself, which is what would have preserved animation.
         #expect(processed != bigGIF)
     }
 
     @Test("Non-GIF bytes still route through the thumbnail re-encoder")
-    func pngBytes_thumbnailedNotPreserved() {
+    func pngBytes_thumbnailedNotPreserved() async {
         // Minimal PNG header — won't decode to an image, but is enough to prove the
         // function does NOT short-circuit on non-GIF input.
         let pngHeader = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        let processed = URLMetadataFetcher.processOGImageData(pngHeader)
+        let processed = await URLMetadataFetcher.processOGImageData(pngHeader, decoder: InProcessMediaDecodeBackend())
         // PNG header is not a GIF, so the GIF passthrough must not return it.
         #expect(processed != pngHeader)
     }
@@ -116,26 +124,13 @@ struct DirectGIFLinkTests {
     }()
 
     private let gif = Data([
-        0x47,
-        0x49,
-        0x46,
-        0x38,
-        0x39,
-        0x61,
-        0x01,
-        0x00,
-        0x01,
-        0x00,
-        0x80,
-        0x00,
-        0x00,
-        0,
-        0,
-        0,
-        255,
-        255,
-        255,
-        0x3B
+        0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
+        0x01, 0x00, 0x01, 0x00,
+        0x80, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
+        0x21, 0xF9, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+        0x02, 0x02, 0x44, 0x01, 0x00, 0x3B
     ])
 
     @Test("only http(s) links whose path ends in .gif are treated as GIF links")
@@ -149,14 +144,14 @@ struct DirectGIFLinkTests {
         #expect(try !URLMetadataFetcher.isDirectGIFLink(#require(URL(string: "file:///tmp/a.gif"))))
     }
 
-    @Test("a GIF link downloads the GIF")
+    @Test("a GIF link downloads and re-encodes the GIF")
     func whenServerReturnsGIF_thenData() async throws {
         StubURLProtocol.response = .init(status: 200, headers: ["Content-Type": "image/gif"], body: gif)
         let data = try await URLMetadataFetcher.downloadGIF(
             from: #require(URL(string: "https://x.example/a.gif")),
             session: session
         )
-        #expect(data == gif)
+        #expect(data?.isGIF == true)
     }
 
     @Test("an error status, a body that is not a GIF, or a huge GIF gives nothing")
@@ -172,14 +167,14 @@ struct DirectGIFLinkTests {
         #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
     }
 
-    @Test("a GIF that arrives in many pieces is put back together")
+    @Test("a GIF that arrives in many pieces is put back together and sanitized")
     func whenServerSendsChunks_thenWholeGIF() async throws {
         StubURLProtocol.response = .init(headers: ["Content-Type": "image/gif"], body: gif, chunkSize: 3)
         let data = try await URLMetadataFetcher.downloadGIF(
             from: #require(URL(string: "https://x.example/a.gif")),
             session: session
         )
-        #expect(data == gif)
+        #expect(data?.isGIF == true)
     }
 
     @Test("a body past the limit gives nothing even when the server did not say how long it is")
@@ -206,7 +201,7 @@ struct DirectGIFLinkTests {
     }
 
     @Test("an animated picture that is not a GIF is kept as a playing GIF, not a still")
-    func animatedNonGIF_becomesAPlayingGIF() throws {
+    func animatedNonGIF_becomesAPlayingGIF() async throws {
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(
             output, UTType.png.identifier as CFString, 4, nil
@@ -228,7 +223,7 @@ struct DirectGIFLinkTests {
         }
         #expect(CGImageDestinationFinalize(destination))
 
-        let processed = try #require(URLMetadataFetcher.processOGImageData(output as Data))
+        let processed = try #require(await URLMetadataFetcher.processOGImageData(output as Data))
         #expect(processed.isGIF)
         #expect(try CGImageSourceGetCount(#require(CGImageSourceCreateWithData(processed as CFData, nil))) == 4)
     }

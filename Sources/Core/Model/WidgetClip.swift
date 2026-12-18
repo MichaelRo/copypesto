@@ -49,4 +49,12 @@ public struct WidgetClip: Codable, Equatable, Identifiable, Sendable {
         self.sourceColorHex = sourceColorHex
         self.pictureSignals = pictureSignals
     }
+
+    public func withThumbnail(_ thumbnail: Data?) -> WidgetClip {
+        WidgetClip(
+            id: id, kind: kind, text: text, fullText: fullText, linkHost: linkHost, linkPath: linkPath,
+            colorHex: colorHex, source: source, date: date, isPinned: isPinned, thumbnail: thumbnail,
+            sourceBundleID: sourceBundleID, sourceColorHex: sourceColorHex, pictureSignals: pictureSignals
+        )
+    }
 }

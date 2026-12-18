@@ -128,5 +128,13 @@ struct StorageServiceStrictLinkTests {
         await #expect(throws: MediaAdmissionError.unavailable) {
             try await service.ingest(emptyCapture)
         }
+
+        let nilReturningContainer = try ModelContainerSetup.makeInMemory()
+        let nilReturningService = StorageService(modelContainer: nilReturningContainer, environment: .testing {
+            $0.skipSensitiveMedia = { true }
+            $0.remoteGIFFetcher = { _ in nil }
+        })
+        try await nilReturningService.ingest(stillCapture)
+        #expect(try ModelContext(nilReturningContainer).fetch(FetchDescriptor<ClipboardItem>()).count == 1)
     }
 }

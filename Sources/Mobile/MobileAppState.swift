@@ -223,11 +223,21 @@ final class MobileAppState: ClipboardShortcutHandling {
         let env = pendingBootEnvironment
         pendingBootEnvironment = nil
         finishBoot(container: container, environment: env)
+        isActivated = false
+        if LaunchMode.current.usesSystemIntegrations {
+            Task { await activate() }
+        }
     }
 
     func startEmptyAfterKeyLoss() throws {
-        guard let container = historyContainer, keyRecoveryState != nil else { return }
+        guard let container = historyContainer,
+              keyRecoveryState == .keyMissingWithExistingData || keyRecoveryState == .keyDoesNotOpenHistory else
+        {
+            return
+        }
         try UnreadableHistory.discard(in: ModelContext(container))
+        PreviewTextCache.shared.clear()
+        ThumbnailCache.shared.clear()
         LinkPreviewImageStore().deleteAll()
         RecognizedTextStore().deleteAll()
         emptyQuickInsert()
@@ -237,6 +247,10 @@ final class MobileAppState: ClipboardShortcutHandling {
         let env = pendingBootEnvironment
         pendingBootEnvironment = nil
         finishBoot(container: container, environment: env)
+        isActivated = false
+        if LaunchMode.current.usesSystemIntegrations {
+            Task { await activate() }
+        }
     }
 
     private func evaluateKeyStartup(
@@ -257,7 +271,10 @@ final class MobileAppState: ClipboardShortcutHandling {
     }
 
     private static func keyOpensSomeHistory(in context: ModelContext) -> Bool? {
-        var descriptor = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.byteSize)])
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.blob != nil },
+            sortBy: [SortDescriptor(\.byteSize)]
+        )
         descriptor.fetchLimit = 5
         guard let items = try? context.fetch(descriptor) else { return nil }
         let blobs = items.compactMap(\.blob)

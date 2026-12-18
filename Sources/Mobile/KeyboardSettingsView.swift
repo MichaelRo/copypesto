@@ -171,7 +171,7 @@ struct KeyboardSettingsView: View {
                 Text(
                     "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow, " +
                         "or iOS asks each time. Passwords and anything an app marks private are never saved. " +
-                        "Captured pictures appear in the keyboard after Pesto opens and checks them."
+                        "Copied pictures appear in the keyboard after Pesto opens and checks them."
                 )
             } else {
                 Text(

@@ -70,50 +70,71 @@ struct KeyRecoveryScreenView: View {
     @Environment(\.pestoSurface) private var ground
     @Environment(\.pestoAccent) private var accent
     @State private var confirmsDiscard = false
+    @State private var errorMessage: String?
 
     var body: some View {
         ZStack {
             ground.ignoresSafeArea()
-            VStack(spacing: 18) {
-                Image(systemName: decision == .keychainUnavailable ? "key.slash" : "exclamationmark.lock")
-                    .font(.system(.largeTitle))
-                    .foregroundStyle(accent)
-                    .accessibilityHidden(true)
-                Text(
-                    decision == .keychainUnavailable
-                        ? "Pesto can\u{2019}t reach your Keychain"
-                        : "Pesto can\u{2019}t unlock your history"
-                )
-                .font(.title2.weight(.semibold))
-                .multilineTextAlignment(.center)
-                Text(message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 18) {
+                    Image(systemName: decision == .keychainUnavailable ? "key.slash" : "exclamationmark.lock")
+                        .font(.system(.largeTitle))
+                        .foregroundStyle(accent)
+                        .accessibilityHidden(true)
+                    Text(
+                        decision == .keychainUnavailable
+                            ? "Pesto can\u{2019}t reach your Keychain"
+                            : "Pesto can\u{2019}t unlock your history"
+                    )
+                    .font(.title2.weight(.semibold))
                     .multilineTextAlignment(.center)
-                if decision == .keychainUnavailable {
-                    Button("Try Again") { appState.retryKeyRecovery() }
-                        .buttonStyle(.pestoProminent)
-                } else {
-                    Button("Try Again") { appState.retryKeyRecovery() }
-                        .buttonStyle(.pestoProminent)
-                    Button("Start With Empty History", role: .destructive) { confirmsDiscard = true }
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(Color.statusBad)
+                            .multilineTextAlignment(.center)
+                    }
+                    if decision == .keychainUnavailable {
+                        Button("Try Again") { appState.retryKeyRecovery() }
+                            .buttonStyle(.pestoProminent)
+                    } else {
+                        Button("Try Again") { appState.retryKeyRecovery() }
+                            .buttonStyle(.pestoProminent)
+                        Button("Start With Empty History", role: .destructive) { confirmsDiscard = true }
+                            .confirmationDialog(
+                                "Start with an empty history?", isPresented: $confirmsDiscard, titleVisibility: .visible
+                            ) {
+                                Button("Start With Empty History", role: .destructive) {
+                                    do {
+                                        try appState.startEmptyAfterKeyLoss()
+                                    } catch {
+                                        errorMessage =
+                                            String(localized: "Couldn\u{2019}t clear the unreadable history.")
+                                    }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text(
+                                    "Unreadable clips on this device will be removed. " +
+                                        "You can restore a backup afterwards in Settings."
+                                )
+                            }
+                    }
                 }
+                .padding(32)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(.separator.opacity(0.35), lineWidth: 0.5)
+                )
+                .padding(24)
+                .frame(maxWidth: .infinity)
             }
-            .padding(32)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(.separator.opacity(0.35), lineWidth: 0.5)
-            )
-            .padding(24)
-        }
-        .confirmationDialog("Start with an empty history?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
-            Button("Start With Empty History", role: .destructive) {
-                try? appState.startEmptyAfterKeyLoss()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Unreadable clips on this device will be removed. You can restore a backup afterwards in Settings.")
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

@@ -155,7 +155,13 @@ struct MobileAppStateTests {
         state.quickInsert = nil
         state.widget = nil
 
-        state.boot(openers: diskOpeners(in: directory), keyStartupCheck: { _ in .keyMissingWithExistingData })
+        state.boot(openers: diskOpeners(in: directory), keyStartupCheck: { _ in .keychainUnavailable })
+        #expect(state.keyRecoveryState == .keychainUnavailable)
+        #expect(throws: MobileAppState.ShortcutFailure.notReady) { try state.searchForShortcut("anything") }
+        try state.startEmptyAfterKeyLoss()
+        #expect(state.keyRecoveryState == .keychainUnavailable, "transient Keychain unavailability must never discard")
+
+        state.retryKeyRecovery(keyStartupCheck: { _ in .keyMissingWithExistingData })
         #expect(state.keyRecoveryState == .keyMissingWithExistingData)
         #expect(state.historyStore == nil)
         #expect(state.storageService == nil)

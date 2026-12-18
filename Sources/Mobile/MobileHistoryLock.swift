@@ -46,7 +46,7 @@ final class MobileHistoryLock {
     }
 
     var locksImmediatelyOnBackground: Bool {
-        isEnabled && !showsClipsOutsideNow() && timeoutMinutes() <= 0
+        isEnabled && timeoutMinutes() <= 0
     }
 
     func outsideExpiresAt(at now: Date) -> Date? {

@@ -68,7 +68,8 @@ extension StorageService {
         return PasteboardCapture(
             typeIdentifier: type, payload: payload, frontmostBundleID: capture.frontmostBundleID,
             timestamp: capture.timestamp, contentHash: payload.sha256Hex, isRemote: capture.isRemote,
-            isConcealed: capture.isConcealed, concealedUntil: capture.concealedUntil
+            isConcealed: capture.isConcealed, concealedUntil: capture.concealedUntil,
+            concealedSourceBundleID: capture.concealedSourceBundleID
         ).with(captureMethod: capture.captureMethod)
     }
 

@@ -91,7 +91,7 @@ struct BrowserGIFDumpTests {
         }
     }
 
-    @Test("HTTPS GIF download succeeds via URLProtocol stub")
+    @Test("HTTPS GIF download succeeds via URLProtocol stub and re-encodes through MediaDecoding")
     func whenHTTPSGIF_thenDownloaded() async throws {
         BrowserGIFStubURLProtocol.response = .init(
             status: 200,
@@ -100,7 +100,7 @@ struct BrowserGIFDumpTests {
         )
         let url = try #require(URL(string: "https://media.giphy.com/media/abc123/giphy.gif"))
         let data = await URLMetadataFetcher.downloadGIF(from: url, session: session)
-        #expect(data == Self.tinyGIF)
+        #expect(data?.isGIF == true)
     }
 
     @Test("loopback and non-HTTPS URLs are rejected by LinkPreviewEligibility and ImageSourceAddress")

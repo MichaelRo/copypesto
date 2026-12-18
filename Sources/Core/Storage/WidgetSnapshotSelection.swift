@@ -80,7 +80,10 @@ public enum WidgetSnapshotSelection {
         var remaining = plan.remainingThumbnailBudget
         var decoded: [UUID: Data] = [:]
         for id in plan.uncachedImageIDs where remaining > 0 {
-            guard let payload = fetchImagePayload(id: id, in: container) else { continue }
+            if Task.isCancelled { break }
+            guard let payload = fetchImagePayload(id: id, in: container, lockedCollections: lockedCollections) else {
+                continue
+            }
             guard let thumb = await mediaDecoder.snapshotThumbnail(
                 from: payload.data,
                 maxPixel: WidgetSnapshotPolicy.thumbnailMaxPixel,
@@ -153,13 +156,15 @@ public enum WidgetSnapshotSelection {
 
     private static func fetchImagePayload(
         id: UUID,
-        in container: ModelContainer
+        in container: ModelContainer,
+        lockedCollections: Set<UUID>
     )
     -> (data: Data, keepsTransparency: Bool)? {
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let item = (try? context.fetch(descriptor))?.first,
+              isEligible(item, locked: lockedCollections),
               let data = item.blob?.decryptedData() else { return nil }
         return (data, item.metadata.pictureSignals?.hasTransparency == true)
     }

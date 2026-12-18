@@ -394,9 +394,7 @@ public final class URLMetadataFetcher {
         case let .failure(failure):
             throw mapDownloadFailure(failure)
         }
-        if let card = await MediaDecoding.current.animatedGIF(from: data, maxPixel: 600, maxFrames: 60),
-           card.count <= maxAnimatedGIFBytes
-        {
+        if let card = await processOGImageData(data) {
             return URLPreviewResult(
                 title: url.lastPathComponent, ogImageData: card, faviconData: nil, siteName: url.host
             )

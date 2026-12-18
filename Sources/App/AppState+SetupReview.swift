@@ -15,7 +15,7 @@ extension AppState {
         facts.keepsRemoteCopies = defaults.value(for: Setting.keepsRemoteCopies)
         facts.backupIsSetUp = backup.isEnabled
         facts.backupProblem = backup.isEnabled && backup.problem != nil
-        facts.contentIsHidden = isHistoryLocked
+        facts.contentIsHidden = isHistoryLockedNow()
             || isContentCovered(screenSharingPrivacy: defaults.value(for: Setting.screenSharingPrivacy))
         if !facts.contentIsHidden, let counts = try? await storageService?.setupReviewCounts() {
             facts.pinnedAndSnippets = counts.pinned

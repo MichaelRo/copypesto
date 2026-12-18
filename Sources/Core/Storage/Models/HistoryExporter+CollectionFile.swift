@@ -111,7 +111,7 @@ extension HistoryExporter {
     }
 
     private func exportOutcome(for item: ClipboardItem) -> ExportOutcome {
-        if item.sensitivityRaw != nil || item.analysisPending { return .sensitive }
+        if item.sensitivityRaw != nil || item.analysisPending || item.isNSFW { return .sensitive }
         if item.type == .file { return .fileReference }
         if item.byteSize > CollectionFilePolicy.maxPayloadBytes { return .tooLarge }
         let isTextual = Self.isTextual(item.typeRaw)
@@ -138,6 +138,7 @@ extension HistoryExporter {
     private func previewOnlyOutcome(for item: ClipboardItem, isTextual: Bool) -> ExportOutcome {
         let preview = item.displayPreviewText
         guard isTextual, !preview.isEmpty else { return .unreadable }
+        if SensitiveContentDetector.detectAnywhere(in: preview) != nil { return .sensitive }
         return .record(record(for: item, preview: preview, payload: nil, payloadType: nil))
     }
 

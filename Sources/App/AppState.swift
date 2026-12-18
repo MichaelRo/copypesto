@@ -559,7 +559,7 @@ final class AppState {
             suppressShelfSuggestions()
             PreviewTextCache.shared.clear()
             historyStore?.dropSearchText()
-            ThumbnailCache.shared.clear()
+            ThumbnailService.clearAll()
             LinkPreviewCache.shared.clear()
             AuthenticationGrace.shared.clear()
             QuickLookPreviewController.sweepStaleTempFiles()

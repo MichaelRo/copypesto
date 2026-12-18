@@ -8,7 +8,8 @@ public enum SecretChoice: Sendable, Equatable {
     case notASecret
 
     public static func offered(for item: ClipboardItem) -> SecretChoice? {
-        offered(type: item.type, sensitivityRaw: item.sensitivityRaw, analysisPending: item.analysisPending)
+        guard !item.isKeptConcealedCopy else { return nil }
+        return offered(type: item.type, sensitivityRaw: item.sensitivityRaw, analysisPending: item.analysisPending)
     }
 
     public static func offered(type: ClipboardType, sensitivityRaw: String?, analysisPending: Bool) -> SecretChoice? {

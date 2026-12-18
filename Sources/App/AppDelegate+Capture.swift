@@ -24,7 +24,10 @@ extension AppDelegate {
             appState.commandBarSuggestions = { try? await service.commandBarSuggestions() }
             appState.clearEverything = { [weak self] in
                 ThumbnailCache.shared.clear()
+                ThumbnailService.clearAll()
                 LinkPreviewCache.shared.clear()
+                self?.appState.historyStore?.dropSearchText()
+                self?.appState.dismissUndoOffer()
                 QuickLookPreviewController.sweepStaleTempFiles()
                 self?.appState.clearShelfSuggestions()
                 let removed = try await service.clearEverything()

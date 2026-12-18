@@ -98,6 +98,12 @@ public extension ClipboardItem {
         isNSFW && metadata.alwaysCovered == true
     }
 
+    /// Admitted as a concealed copy from an allowed built-in password manager (ADR 0004), even when its text matched a
+    /// more specific secret category. Never synced, backed up, or unmasked via Not a Secret.
+    var isKeptConcealedCopy: Bool {
+        sensitivity == .credential || metadata.isConcealedCopy == true
+    }
+
     /// Whether the content filter's cover is drawn over this clip in `mode` (Show draws it only for a clip the person
     /// covered themselves, ADR 0093). The metadata is opened only when the clip is flagged and the mode would not
     /// cover it anyway.

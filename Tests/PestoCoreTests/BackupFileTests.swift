@@ -340,4 +340,11 @@ struct BackupFileTests {
 
         #expect(throws: BackupError.self) { try BackupFile.StreamingWriter(url: url, key: key, header: header) }
     }
+
+    @Test("makeHeader rejects an empty passphrase")
+    func whenPassphraseIsEmpty_thenMakeHeaderThrows() {
+        #expect(throws: BackupError.wrongCredential) {
+            try BackupFile.makeHeader(key: key, passphrase: "", iterations: 1000)
+        }
+    }
 }

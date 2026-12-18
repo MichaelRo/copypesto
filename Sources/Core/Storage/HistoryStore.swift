@@ -161,6 +161,9 @@ public final class HistoryStore {
             pendingTouchesPinboard = false
             refreshPinboards()
             return true
+        } else if build == nil, index?.hasSearchText == false {
+            startIndexBuild()
+            return true
         }
         return false
     }

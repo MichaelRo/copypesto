@@ -132,17 +132,21 @@ public final class AutoBackupService {
     /// looks broken (see `AutoBackupGuard`), and keeps the file it replaces as the previous generation.
     @discardableResult
     public func backUpNow(allowShrink: Bool = false) async -> Outcome {
+        await runBackup(allowShrink: allowShrink, to: nil, recordsProblem: true)
+    }
+
+    private func runBackup(allowShrink: Bool, to targetFolder: URL?, recordsProblem: Bool) async -> Outcome {
         // The timer and Back Up Now can both ask while a run is still streaming; both write the same partial file, so
         // each run waits for the one before it.
         let previous = inFlight
         let run = Task { [self] in
             _ = await previous?.value
-            return await writeBackup(allowShrink: allowShrink)
+            return await writeBackup(allowShrink: allowShrink, to: targetFolder)
         }
         inFlight = run
         let outcome = await run.value
         if inFlight == run { inFlight = nil }
-        rememberProblem(of: outcome)
+        if recordsProblem { rememberProblem(of: outcome) }
         return outcome
     }
 
@@ -158,8 +162,8 @@ public final class AutoBackupService {
         }
     }
 
-    private func writeBackup(allowShrink: Bool) async -> Outcome {
-        guard settings.isEnabled, let folder = settings.folder else { return .needsSetup }
+    private func writeBackup(allowShrink: Bool, to targetFolder: URL? = nil) async -> Outcome {
+        guard settings.isEnabled, let folder = targetFolder ?? settings.folder else { return .needsSetup }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
               isDirectory.boolValue else
@@ -358,6 +362,7 @@ public final class AutoBackupService {
         iterations: Int = BackupKeyDerivation.defaultIterations
     ) async throws
     -> (recoveryKey: String?, outcome: Outcome) {
+        if let passphrase, passphrase.isEmpty { throw BackupError.wrongCredential }
         if try keyStore.existingKey() == nil, backupExists(in: folder) { throw AutoBackupError.backupAlreadyInFolder }
         let (key, isNew) = try keyStore.keyCreatingIfNeeded()
         cachedKey = key
@@ -383,12 +388,13 @@ public final class AutoBackupService {
     public func changeFolder(to folder: URL) async -> Outcome {
         guard settings.isEnabled, let previous = settings.folder else { return .needsSetup }
         guard folder != previous else { return await backUpNow() }
-        let problemBefore = settings.problem
-        settings.folder = folder
-        let outcome = await backUpNow()
-        if case .written = outcome { return outcome }
-        settings.folder = previous
-        settings.problem = problemBefore
+        // Write to the new folder before mutating `settings.folder` so a crash or failure leaves the previous folder
+        // intact.
+        let outcome = await runBackup(allowShrink: false, to: folder, recordsProblem: false)
+        if case .written = outcome {
+            settings.folder = folder
+            rememberProblem(of: outcome)
+        }
         return outcome
     }
 

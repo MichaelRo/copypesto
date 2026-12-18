@@ -268,7 +268,7 @@ public actor PasteboardWatcher {
             recordDrop(reason)
             return
         }
-        let concealedUntil = exclusionRules.concealedKeepEnd(typeIdentifiers: typeIdentifiers, sources: sources)
+        let concealedAllowance = exclusionRules.concealedAllowance(typeIdentifiers: typeIdentifiers, sources: sources)
 
         guard let resolvedSelection = await flattenSelectionIfNeeded(selection) else { return }
         let hash = (
@@ -280,10 +280,12 @@ public actor PasteboardWatcher {
             typeIdentifier: resolvedSelection.type.rawValue,
             payload: resolvedSelection.payload,
             payloadString: resolvedSelection.string,
-            frontmostBundleID: bundleID,
+            frontmostBundleID: concealedAllowance?.bundleID ?? bundleID,
             contentHash: hash,
             isRemote: isRemote,
-            isConcealed: concealedUntil != nil, concealedUntil: concealedUntil,
+            isConcealed: concealedAllowance != nil,
+            concealedUntil: concealedAllowance?.end,
+            concealedSourceBundleID: concealedAllowance?.bundleID,
             sourceImageURL: resolvedSelection.sourceImageURL,
             richPayload: resolvedSelection.richPayload
         )

@@ -50,6 +50,12 @@ public struct SyncPendingJoin: Equatable, Sendable {
     }
 }
 
+public enum SyncFailureAction: Equatable, Sendable {
+    case turnOn
+    case reset
+    case none
+}
+
 /// Everything the Settings UI asks of sync, in one place that can be tested without a window: turning it on, joining
 /// a group, asking another Mac for the key, allowing a Mac, Reset Sync and Leave Sync. It owns the folder service while
 /// sync is on. The UI only reads its state and calls these.
@@ -88,22 +94,29 @@ public final class SyncController {
         }
     }
 
-    public private(set) var status: SyncStatus = .off
+    public internal(set) var status: SyncStatus = .off
     public internal(set) var flow: SyncFlow = .idle
     public internal(set) var isEnabled: Bool
-    public private(set) var keepsHere = 0
+    public internal(set) var isTurningOn = false
+    public internal(set) var isResetting = false
+    public internal(set) var isSurveyingGroup = false
+    public internal(set) var lastFailureRetryAction: SyncFailureAction = .turnOn
+    public internal(set) var lastFailureCanReset = false
+    public internal(set) var keepsHere = 0
     public internal(set) var pendingJoin: SyncPendingJoin?
-    public private(set) var peerDeviceNames: [String: String] = [:]
+    public internal(set) var peerDeviceNames: [String: String] = [:]
     /// Devices in This Sync (ADR 0122): this device first, then every device it verified in this epoch.
-    public private(set) var devices: [SyncDeviceEntry] = []
+    public internal(set) var devices: [SyncDeviceEntry] = []
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0123).
-    public private(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
+    public internal(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
     /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0068).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     var env: Environment
-    private let baseDeviceID: String
-    private(set) var service: SyncFolderService?
+    var turnOnGeneration = 0
+    @ObservationIgnored var inFlightWork: Task<Void, Never>?
+    let baseDeviceID: String
+    var service: SyncFolderService?
     var identity: SyncIdentity?
     var approverID: String?
     var expectedApproverKeys: SyncDevicePublicKeys?
@@ -166,7 +179,7 @@ public final class SyncController {
 
     /// A Mac that leaves and joins again is a new device to the others: the log it wrote before is gone, and its new
     /// sequence numbers would otherwise fall below the marks they hold for the old one.
-    private static func syncDeviceID(base: String, serial: Int) -> String {
+    static func syncDeviceID(base: String, serial: Int) -> String {
         serial == 0 ? base : "\(base)-\(serial)"
     }
 
@@ -180,10 +193,27 @@ public final class SyncController {
         flow = .enterRecoveryKey
     }
 
+    func cancelInFlightTurnOn() {
+        turnOnGeneration &+= 1
+        inFlightWork?.cancel()
+        inFlightWork = nil
+        isTurningOn = false
+        isSurveyingGroup = false
+    }
+
     public func cancelFlow() {
+        cancelInFlightTurnOn()
         cancelPairingCode()
         flow = .idle
         approverID = nil
+    }
+
+    public func retryLastFailure() async {
+        switch lastFailureRetryAction {
+        case .turnOn: await turnOn()
+        case .reset: await reset()
+        case .none: cancelFlow()
+        }
     }
 
     public func chooseFolder(_ url: URL) {
@@ -201,33 +231,83 @@ public final class SyncController {
         flow = .setUp
     }
 
-    /// Looks at the folder: makes a new group when it is empty, offers to join one that is there, or says why the key
-    /// is
-    /// not available. Nothing is written for a group that exists until the person confirms.
+    /// Looks at the folder off the main actor: makes a new group when it is empty, transitions immediately to the join
+    /// offer while synced clip counts load in the background, or says why the key is not available. Nothing is written
+    /// for a group that exists until the person confirms.
     public func turnOn() async {
+        guard !isTurningOn, !isResetting else { return }
+        cancelInFlightTurnOn()
+        let generation = turnOnGeneration
+        isTurningOn = true
+        defer {
+            if generation == turnOnGeneration { isTurningOn = false }
+        }
         do {
             let me = try loadIdentity()
-            let layout = SyncFolderLayout(root: env.folder)
-            switch try openGroup() {
-            case .empty:
-                let made = try SyncGroupManager.create(
-                    layout: layout,
-                    identity: me,
-                    keyStore: env.keyStore,
-                    now: env.now()
+            let folder = env.folder
+            let keyStore = env.keyStore
+            let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
+            let openTask = Task.detached(priority: .userInitiated) {
+                try SyncGroupManager.open(
+                    layout: SyncFolderLayout(root: folder), keyStore: keyStore, preferring: joined
                 )
-                flow = .recoveryKey(made.recoveryKey)
-                enable()
-                await sendHistoryOfFirstDevice(me)
-            case let .ready(group):
-                let mine = (try? env.container.mainContext.fetchCount(FetchDescriptor<ClipboardItem>())) ?? 0
-                let theirs = SyncGroupSurvey.clipCount(layout: layout, group: group, excluding: me.deviceID)
-                flow = .joinOffer(thisMac: mine, group: theirs)
-            case .needsKey:
-                flow = env.keyStore.mode == .iCloudKeychain ? .iCloudKeychainOff : .needsKey
             }
+            inFlightWork = Task { _ = try? await openTask.value }
+            let opening = try await openTask.value
+            guard generation == turnOnGeneration, !Task.isCancelled else { return }
+            try await completeTurnOn(
+                opening: opening, me: me, layout: SyncFolderLayout(root: folder),
+                keyStore: keyStore, generation: generation
+            )
+        } catch is CancellationError {
+            return
         } catch {
+            guard generation == turnOnGeneration else { return }
+            inFlightWork = nil
+            isSurveyingGroup = false
+            lastFailureRetryAction = .turnOn
+            lastFailureCanReset = !SyncFolderLayout(root: env.folder).vaultFiles().isEmpty
             flow = .failed(Self.describe(error, device: env.deviceKind))
+        }
+    }
+
+    private func completeTurnOn(
+        opening: SyncGroupOpening, me: SyncIdentity, layout: SyncFolderLayout,
+        keyStore: any SyncKeyStoring, generation: Int
+    ) async throws {
+        switch opening {
+        case .empty:
+            let now = env.now()
+            let createTask = Task.detached(priority: .userInitiated) {
+                try Task.checkCancellation()
+                return try SyncGroupManager.create(layout: layout, identity: me, keyStore: keyStore, now: now)
+            }
+            inFlightWork = Task { _ = try? await createTask.value }
+            let made = try await createTask.value
+            guard generation == turnOnGeneration, !Task.isCancelled else { return }
+            inFlightWork = nil
+            isTurningOn = false
+            flow = .recoveryKey(made.recoveryKey)
+            enable()
+            await sendHistoryOfFirstDevice(me)
+        case let .ready(group):
+            let mine = (try? env.container.mainContext.fetchCount(FetchDescriptor<ClipboardItem>())) ?? 0
+            inFlightWork = nil
+            isTurningOn = false
+            isSurveyingGroup = true
+            flow = .joinOffer(thisMac: mine, group: 0)
+            let myDeviceID = me.deviceID
+            let theirs = await Task.detached(priority: .userInitiated) {
+                SyncGroupSurvey.clipCount(layout: layout, group: group, excluding: myDeviceID)
+            }.value
+            guard generation == turnOnGeneration, !Task.isCancelled else { return }
+            isSurveyingGroup = false
+            if case .joinOffer = flow {
+                flow = .joinOffer(thisMac: mine, group: theirs)
+            }
+        case .needsKey:
+            inFlightWork = nil
+            flow = env.keyStore.mode == .iCloudKeychain ? .iCloudKeychainOff : .needsKey
         }
     }
 
@@ -243,6 +323,7 @@ public final class SyncController {
     }
 
     public func confirmJoin() {
+        cancelInFlightTurnOn()
         if let me = identity ?? (try? loadIdentity()) {
             try? FileManager.default.removeItem(at: SyncFolderLayout(root: env.folder).joinRequest(me.deviceID))
         }
@@ -279,7 +360,7 @@ public final class SyncController {
         return me
     }
 
-    private func enable() {
+    func enable() {
         guard let me = identity else { return }
         try? ensurePublishedIdentity(me, in: SyncFolderLayout(root: env.folder))
         env.defaults.set(true, for: Setting.syncEnabled)
@@ -445,154 +526,7 @@ public final class SyncController {
         if let key = showRecoveryKey() { flow = .recoveryKey(key) }
     }
 
-    /// Turns sync off and leaves the group: this Mac's own files go from the folder and its marks are forgotten. The
-    /// other Macs keep everything, and clips already on this Mac stay.
-    public func leave() {
-        cancelPairingCode()
-        if let me = identity ?? (try? loadIdentity()) {
-            if let message = removeThisMacFromFolder(me.deviceID) {
-                flow = .failed(message)
-                return
-            }
-        }
-        service?.stop()
-        service = nil
-        peerDeviceNames = [:]
-        devices = []
-        postQuantumReadiness = .notApplicable
-        SyncJournal.disable(for: env.container)
-        env.highWater.save(SyncHighWater())
-        pairingWords.removeAll()
-        let serial: Int = env.defaults.value(for: Setting.syncDeviceSerial) + 1
-        env.defaults.set(serial, for: Setting.syncDeviceSerial)
-        env.deviceID = Self.syncDeviceID(base: baseDeviceID, serial: serial)
-        identity = nil
-        env.defaults.set(false, for: Setting.syncEnabled)
-        isEnabled = false
-        status = .off
-        flow = .idle
-    }
-
-    /// Says in the folder that this Mac left (so the others take over its clips), then removes its folder. Returns what
-    /// went wrong, in words, or nil.
-    private func removeThisMacFromFolder(_ deviceID: String) -> String? {
-        let layout = SyncFolderLayout(root: env.folder)
-        let folder = layout.device(deviceID)
-        do {
-            let marker = layout.leftMarker(deviceID)
-            try FileManager.default.createDirectory(
-                at: marker.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            // Signed when this device still holds the key; an unsigned marker only lets others adopt its clips.
-            var signature = Data()
-            if let me = identity ?? (try? loadIdentity()), case let .ready(group) = try? openGroup() {
-                signature = try SyncDeparture.signed(
-                    vaultID: group.vault.vaultID, epoch: group.epoch, deviceID: deviceID, by: me.keys
-                )
-            }
-            try SyncFolderService.defaultWriteData(signature, to: marker)
-            if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-            return nil
-        } catch {
-            return SyncCopy.couldNotLeave(env.deviceKind) + error.localizedDescription
-        }
-    }
-
-    /// Stops reading and writing while the app is away (an iPhone app in the background) without turning sync off:
-    /// the journal keeps stamping, and `resumeIfEnabled` starts again from where it was.
-    public func suspend() {
-        cancelPairingCode()
-        service?.stop()
-        service = nil
-        peerDeviceNames = [:]
-        devices = []
-        postQuantumReadiness = .notApplicable
-    }
-
     public var deviceKind: SyncDeviceKind {
         env.deviceKind
-    }
-
-    /// Stops reading and writing now and leaves the folder alone.
-    public func pause() {
-        cancelPairingCode()
-        service?.stop()
-        service = nil
-        peerDeviceNames = [:]
-        devices = []
-        postQuantumReadiness = .notApplicable
-        SyncJournal.disable(for: env.container)
-        env.defaults.set(false, for: Setting.syncEnabled)
-        isEnabled = false
-        status = .off
-    }
-}
-
-extension SyncController {
-    func openGroup() throws -> SyncGroupOpening {
-        let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
-        return try SyncGroupManager.open(
-            layout: SyncFolderLayout(root: env.folder), keyStore: env.keyStore, preferring: joined
-        )
-    }
-
-    private func refreshHeldCount() {
-        let secrets = includesSecrets
-        let context = ModelContext(env.container)
-        let big = AutoBackupSettings.largestClipBytes
-        let descriptor = secrets
-            ?
-            FetchDescriptor<ClipboardItem>(predicate: #Predicate {
-                $0.sensitivityRaw == "credential" || $0.byteSize > big
-            })
-            : FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.sensitivityRaw != nil || $0.byteSize > big })
-        keepsHere = (try? context.fetchCount(descriptor)) ?? 0
-    }
-}
-
-extension SyncController {
-    public func reset() async {
-        cancelPairingCode()
-        do {
-            let me = try loadIdentity()
-            let layout = SyncFolderLayout(root: env.folder)
-            let next: (group: SyncGroup, recoveryKey: String)
-            switch try openGroup() {
-            case let .ready(group):
-                next = try SyncGroupManager.reset(
-                    layout: layout, from: group, identity: me, keyStore: env.keyStore, now: env.now()
-                )
-            case let .needsKey(vault):
-                next = try SyncGroupManager.forceResetWithoutKey(
-                    layout: layout, from: vault, identity: me, keyStore: env.keyStore, now: env.now()
-                )
-            case .empty:
-                return
-            }
-            flow = .recoveryKey(next.recoveryKey)
-            try? FileManager.default.removeItem(at: layout.joinRequest(me.deviceID))
-            if !isEnabled || service == nil {
-                enable()
-            }
-            await syncNow()
-        } catch {
-            flow = .failed(Self.describe(error, device: env.deviceKind))
-        }
-    }
-
-    static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
-        layout.deviceIDs().compactMap { id in
-            SyncSmallFile.read(layout.identity(id)).flatMap { try? SyncPublicIdentity.parse($0) }
-        }
-    }
-
-    static func describe(_ error: any Error, device: SyncDeviceKind = .mac) -> String {
-        switch error {
-        case SyncKeyStoreError.entitlementMissing: "This build cannot use iCloud Keychain. Use a recovery key instead."
-        case SyncKeyStoreError.locked: SyncCopy.keychainLocked(device)
-        case SyncKeyStoreError.conflict: "A different key is already stored for this sync."
-        default: "Sync could not continue: \(error.localizedDescription)"
-        }
     }
 }

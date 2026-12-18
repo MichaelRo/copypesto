@@ -49,6 +49,30 @@ final class MobileSync {
         controller?.flow ?? .idle
     }
 
+    var isTurningOn: Bool {
+        controller?.isTurningOn ?? false
+    }
+
+    var isResetting: Bool {
+        controller?.isResetting ?? false
+    }
+
+    var isSurveyingGroup: Bool {
+        controller?.isSurveyingGroup ?? false
+    }
+
+    var lastFailureRetryAction: SyncFailureAction {
+        controller?.lastFailureRetryAction ?? .turnOn
+    }
+
+    var lastFailureCanReset: Bool {
+        controller?.lastFailureCanReset ?? false
+    }
+
+    func retryLastFailure() async {
+        await controller?.retryLastFailure()
+    }
+
     var pendingJoin: SyncPendingJoin? {
         controller?.pendingJoin
     }

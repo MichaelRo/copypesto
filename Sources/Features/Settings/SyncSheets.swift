@@ -22,10 +22,22 @@ struct SyncSetUpSheet: View {
                 .accessibilityIdentifier(AccessibilityID.syncSecretsToggle)
         } actions: {
             Button("Cancel", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)
-            Button("Turn On Sync") { Task { await controller.turnOn() } }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.pestoProminent)
-                .accessibilityIdentifier(AccessibilityID.syncTurnOnButton)
+            Button {
+                Task { await controller.turnOn() }
+            } label: {
+                if controller.isTurningOn {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Checking\u{2026}")
+                    }
+                } else {
+                    Text("Turn On Sync")
+                }
+            }
+            .disabled(controller.isTurningOn)
+            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.pestoProminent)
+            .accessibilityIdentifier(AccessibilityID.syncTurnOnButton)
         }
     }
 
@@ -65,7 +77,11 @@ struct SyncJoinSheet: View {
             Text("Pesto found sync from your other devices in \(controller.folderDisplayName).")
             HStack(spacing: 12) {
                 count(thisMac, "clips on this Mac")
-                count(group, "clips already synced")
+                if controller.isSurveyingGroup {
+                    loadingCount("clips already synced")
+                } else {
+                    count(group, "clips already synced")
+                }
             }
             Text("Nothing is deleted. Clips are merged both ways, and the shelf stays usable while it runs.")
                 .pestoCaption()
@@ -87,18 +103,67 @@ struct SyncJoinSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
     }
+
+    private func loadingCount(_ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Loading\u{2026}").font(.title3.weight(.semibold)).pestoQuiet()
+            }
+            .frame(minHeight: 28, alignment: .leading)
+            Text(label).pestoCaption()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .accessibilityElement(children: .combine)
+    }
 }
 
 struct SyncFailedSheet: View {
     let controller: SyncController
     let message: String
 
+    private var isRetrying: Bool {
+        controller.isTurningOn || controller.isResetting
+    }
+
     var body: some View {
-        SyncSheetFrame(title: "Sync Could Not Continue") {
-            Text(message)
+        SyncSheetFrame(title: "Sync Needs Attention") {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.title2)
+                    .foregroundStyle(Color.statusWarning)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(message)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Your clips on this Mac are untouched.")
+                        .pestoCaption()
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
         } actions: {
-            Button("Close") { controller.cancelFlow() }.keyboardShortcut(.defaultAction)
+            Button("Close", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)
+            if controller.lastFailureRetryAction != .none {
+                Button {
+                    Task { await controller.retryLastFailure() }
+                } label: {
+                    if isRetrying {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Trying Again\u{2026}")
+                        }
+                    } else {
+                        Text("Try Again")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
                 .buttonStyle(.pestoProminent)
+                .disabled(isRetrying)
+            }
         }
     }
 }

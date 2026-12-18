@@ -45,6 +45,8 @@ enum InboxItemReader {
     }
 
     static func read(from providers: [NSItemProvider], budget: Budget = .share) async throws -> ReadResult? {
+        guard !providers.flatMap(\.registeredTypeIdentifiers)
+            .contains(where: ExclusionRules.concealedTypeMarkers.contains) else { return nil }
         for provider in providers {
             let types = provider.registeredTypeIdentifiers
             guard let choice = SharedContentChoice.choose(

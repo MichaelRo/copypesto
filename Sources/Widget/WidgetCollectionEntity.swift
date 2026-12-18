@@ -39,6 +39,9 @@ struct WidgetCollectionQuery: EntityQuery {
     }
 
     private static func carried() -> [WidgetCollectionEntity] {
-        (WidgetSnapshotReader.read()?.collections ?? []).map(WidgetCollectionEntity.init)
+        guard let snapshot = WidgetSnapshotReader.read(), !snapshot.isLockedAt(.now), !snapshot.isHidden else {
+            return []
+        }
+        return snapshot.collections.map(WidgetCollectionEntity.init)
     }
 }

@@ -45,7 +45,8 @@ extension SyncController {
                 at: marker.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            // Signed when this device still holds the key; an unsigned marker only lets others adopt its clips.
+            // Signed when this device still holds the key; peers ignore unsigned markers so a folder provider cannot
+            // erase rollback protection by planting an empty file.
             var signature = Data()
             if let me = identity ?? (try? loadIdentity()), case let .ready(group) = try? openGroup() {
                 signature = try SyncDeparture.signed(
@@ -64,6 +65,7 @@ extension SyncController {
     /// the journal keeps stamping, and `resumeIfEnabled` starts again from where it was.
     public func suspend() {
         cancelInFlightTurnOn()
+        endPairingCode()
         cancelPairingCode()
         service?.stop()
         service = nil

@@ -12,6 +12,7 @@ extension MobileAppState {
             return
         }
         HangDiagnostics.measure("boot") { boot() }
+        guard keyRecoveryState == nil else { return }
         isActivated = true
         activationCount += 1
         lockDidBecomeActive()

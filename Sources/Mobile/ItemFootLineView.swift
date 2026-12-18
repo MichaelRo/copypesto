@@ -37,8 +37,8 @@ struct ItemFootLineView: View {
             inCollection: !covered && (revision.map(\.collectionID) ?? item.collectionID) != nil,
             onPicture: onPicture,
             ink: ink,
-            showsGIF: showsGIF,
-            trailingMark: trailingMark,
+            showsGIF: !covered && showsGIF,
+            trailingMark: covered ? nil : trailingMark,
             appIcon: sourceApp.flatMap(Self.icon),
             mark: !showsMarkDot ? nil : CardMarkDisplay(
                 mark: item.mark,

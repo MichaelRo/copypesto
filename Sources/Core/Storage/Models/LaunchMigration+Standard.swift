@@ -14,7 +14,7 @@ public extension LaunchMigration {
                 let migrated = try await service.giveSnippetsABlob() + service.encryptLegacyPreviews()
                 return .done("\(migrated) items")
             },
-            LaunchMigration(name: "Ciphertext binding", version: Setting.ciphertextBindingVersion, currentVersion: 1) {
+            LaunchMigration(name: "Ciphertext binding", version: Setting.ciphertextBindingVersion, currentVersion: 2) {
                 let result = try await service.bindCiphertextToItems()
                 let summary = "\(result.converted) converted, \(result.failed) kept"
                 return result.failed == 0 ? .done(summary) : .incomplete(summary)

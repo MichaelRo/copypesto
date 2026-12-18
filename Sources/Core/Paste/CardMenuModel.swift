@@ -78,9 +78,9 @@ public enum CardMenuModel {
         let readable = !facts.isConcealed
         if facts.reveal == .canShow { open.append(.show) }
         if readable, !facts.isHiddenSecret, !facts.isPending { open.append(.quickLook) }
-        if facts.type == .url, facts.hasOpenableLink { open.append(.openLink) }
+        if facts.type == .url, facts.hasOpenableLink, readable { open.append(.openLink) }
         if facts.type == .file, facts.hasRevealableFile, readable { open.append(.showInFinder) }
-        if facts.hasEntityActions, facts.type == .text || facts.type == .code { open.append(.openWith) }
+        if facts.hasEntityActions, facts.type == .text || facts.type == .code, readable { open.append(.openWith) }
         if facts.type == .image, readable { open.append(.saveImage) }
         if facts.type == .image, readable, !facts.isHiddenSecret, !facts.isPending { open.append(.barcode) }
         if facts.isHiddenSecret { open.append(.decodeJWT) }
@@ -143,9 +143,11 @@ public enum CardMenuModel {
 
     // MARK: Rules shared by both
 
-    /// Edit Text belongs to text and code only, and only when the host's policy allows it for this clip.
+    /// Edit Text belongs to every text-backed clip kind (`TextEditOutcome.isEditable`), and only when the host's
+    /// policy allows it for this clip.
     static func textEditable(_ facts: CardMenuFacts) -> Bool {
-        (facts.type == .text || facts.type == .code) && facts.canEditText && !facts.isConcealed
+        TextEditOutcome.isEditable(type: facts.type, analysisPending: facts.isPending)
+            && facts.canEditText && !facts.isConcealed
     }
 
     /// Mark as Sensitive and Mark as Not Sensitive cover a clip in every filter mode (ADR 0003). A covered clip and a

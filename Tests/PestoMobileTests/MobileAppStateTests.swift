@@ -143,4 +143,33 @@ struct MobileAppStateTests {
         #expect(StorageEnvironment.lastItemStore(for: .normal) is NoLastItemFile)
         #expect(StorageEnvironment.lastItemStore(for: .uiTest) is NoLastItemFile)
     }
+
+    @Test("missing encryption key with existing data halts boot, locks minting, and recovers when user starts empty")
+    func whenEncryptionKeyIsMissingAtBoot_thenBootHaltsUntilRecovered() async throws {
+        let directory = try temporaryDirectory()
+        defer {
+            BlobEncryption.setMintingLocked(false)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let state = MobileAppState()
+        state.quickInsert = nil
+        state.widget = nil
+
+        state.boot(openers: diskOpeners(in: directory), keyStartupCheck: { _ in .keychainUnavailable })
+        #expect(state.keyRecoveryState == .keychainUnavailable)
+        #expect(throws: MobileAppState.ShortcutFailure.notReady) { try state.searchForShortcut("anything") }
+        try state.startEmptyAfterKeyLoss()
+        #expect(state.keyRecoveryState == .keychainUnavailable, "transient Keychain unavailability must never discard")
+
+        state.retryKeyRecovery(keyStartupCheck: { _ in .keyMissingWithExistingData })
+        #expect(state.keyRecoveryState == .keyMissingWithExistingData)
+        #expect(state.historyStore == nil)
+        #expect(state.storageService == nil)
+
+        try state.startEmptyAfterKeyLoss()
+        await state.launchWork?.value
+        #expect(state.keyRecoveryState == nil)
+        #expect(state.historyStore != nil)
+        #expect(state.storageService != nil)
+    }
 }

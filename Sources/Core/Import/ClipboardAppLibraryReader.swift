@@ -53,7 +53,9 @@ public enum ClipboardAppLibraryReader {
         }
         guard size <= maxDatabaseBytes else { throw ReadError.tooLarge }
         let folder = fileManager.temporaryDirectory.appendingPathComponent("pesto-import-\(UUID().uuidString)")
-        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fileManager.createDirectory(
+            at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
+        )
         defer { try? fileManager.removeItem(at: folder) }
         let copy = folder.appendingPathComponent(name)
         do {

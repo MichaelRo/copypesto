@@ -58,6 +58,8 @@ public final class BookmarkedSyncFolder: SyncFolderSource {
     }
 
     private var open: OpenFolder?
+    private var inFlightResolve: Task<SyncFolderResolution, Never>?
+    private var resolveGeneration = 0
 
     public init(defaults: UserDefaults, bookmarks: any SecurityScopedBookmarks = SystemBookmarks()) {
         self.defaults = defaults
@@ -122,14 +124,39 @@ public final class BookmarkedSyncFolder: SyncFolderSource {
 
     public func resolveAsync() async -> SyncFolderResolution {
         if let open { return .ready(open.root) }
+        if let inFlightResolve { return await inFlightResolve.value }
         let stored: String = defaults.value(for: Setting.syncFolderBookmark)
         guard !stored.isEmpty else { return .notChosen }
         guard let data = Data(base64Encoded: stored) else { return .needsRepair(.unresolvable) }
-        let result = await Self.resolveOffMainActor(data, bookmarks: bookmarks)
+        let generation = resolveGeneration
+        let bookmarks = self.bookmarks
+        let task = Task { [weak self] () -> SyncFolderResolution in
+            let result = await Self.resolveOffMainActor(data, bookmarks: bookmarks)
+            guard let self else {
+                if case let .ready(picked, _, true, _) = result { bookmarks.stopAccessing(picked) }
+                return .needsRepair(.unreachable)
+            }
+            return finishAsyncResolution(result, generation: generation)
+        }
+        inFlightResolve = task
+        let resolution = await task.value
+        if generation == resolveGeneration { inFlightResolve = nil }
+        return resolution
+    }
+
+    private func finishAsyncResolution(_ result: OffMainResolution, generation: Int) -> SyncFolderResolution {
         switch result {
         case let .ready(picked, root, scoped, renewedBookmark):
+            if generation != resolveGeneration {
+                if scoped { bookmarks.stopAccessing(picked) }
+                return open.map { .ready($0.root) } ?? .needsRepair(.unreachable)
+            }
             if let renewedBookmark {
                 defaults.set(renewedBookmark.base64EncodedString(), for: Setting.syncFolderBookmark)
+            }
+            if let existing = open {
+                if scoped { bookmarks.stopAccessing(picked) }
+                return .ready(existing.root)
             }
             open = OpenFolder(picked: picked, root: root, scoped: scoped)
             return .ready(root)
@@ -192,6 +219,8 @@ public final class BookmarkedSyncFolder: SyncFolderSource {
     }
 
     public func relinquish() {
+        resolveGeneration += 1
+        inFlightResolve = nil
         guard let open else { return }
         if open.scoped { bookmarks.stopAccessing(open.picked) }
         self.open = nil

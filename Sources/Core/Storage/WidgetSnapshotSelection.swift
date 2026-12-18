@@ -58,6 +58,117 @@ public enum WidgetSnapshotSelection {
 
     private static let copyableKinds: Set<ClipboardType> = [.text, .code, .url, .color]
 
+    /// Async entry point that routes uncached picture thumbnails through `MediaDecoding.current` (sandboxed
+    /// `PestoImageDecoder.xpc` on macOS) one image at a time without holding a `ModelContext` across awaits.
+    public static func snapshotAsync(
+        in container: ModelContainer, now: Date, theme: WidgetSnapshot.Theme, previous: WidgetSnapshot? = nil,
+        recognizedTexts: RecognizedTextStore = RecognizedTextStore(),
+        sourceApp: @escaping @Sendable (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
+        lockedCollections: Set<UUID>,
+        decoder: (any MediaDecodeBackend)? = nil,
+        source: @escaping @Sendable (ClipboardItem) -> String?
+    ) async throws
+        -> WidgetSnapshot
+    {
+        let inputs = AsyncSnapshotInputs(
+            now: now, theme: theme, previous: previous, recognizedTexts: recognizedTexts,
+            sourceApp: sourceApp, lockedCollections: lockedCollections, source: source
+        )
+        let plan = try prepareAsyncSnapshot(in: container, inputs: inputs)
+        guard !plan.uncachedImageIDs.isEmpty, plan.remainingThumbnailBudget > 0 else { return plan.snapshot }
+        let mediaDecoder = decoder ?? MediaDecoding.current
+        var remaining = plan.remainingThumbnailBudget
+        var decoded: [UUID: Data] = [:]
+        for id in plan.uncachedImageIDs where remaining > 0 {
+            if Task.isCancelled { break }
+            guard let payload = fetchImagePayload(id: id, in: container, lockedCollections: lockedCollections) else {
+                continue
+            }
+            guard let thumb = await mediaDecoder.snapshotThumbnail(
+                from: payload.data,
+                maxPixel: WidgetSnapshotPolicy.thumbnailMaxPixel,
+                maxBytes: WidgetSnapshotPolicy.maxThumbnailBytes,
+                keepsTransparency: payload.keepsTransparency
+            ), thumb.count <= WidgetSnapshotPolicy.maxThumbnailBytes, thumb.count <= remaining else { continue }
+            decoded[id] = thumb
+            remaining -= thumb.count
+        }
+        return plan.snapshot.attachingThumbnails(decoded)
+    }
+
+    private struct AsyncSnapshotInputs {
+        let now: Date
+        let theme: WidgetSnapshot.Theme
+        let previous: WidgetSnapshot?
+        let recognizedTexts: RecognizedTextStore
+        let sourceApp: (ClipboardItem) -> SourceAppLook
+        let lockedCollections: Set<UUID>
+        let source: (ClipboardItem) -> String?
+    }
+
+    private struct AsyncSnapshotPlan {
+        let snapshot: WidgetSnapshot
+        let uncachedImageIDs: [UUID]
+        let remainingThumbnailBudget: Int
+    }
+
+    private static func prepareAsyncSnapshot(
+        in container: ModelContainer, inputs: AsyncSnapshotInputs
+    ) throws
+        -> AsyncSnapshotPlan
+    {
+        let context = ModelContext(container)
+        let earlier = (inputs.previous?.allClips ?? []).compactMap { clip in clip.thumbnail.map { (clip.id, $0) } }
+        let kept = Dictionary(earlier) { first, _ in first }
+        var uncached: [UUID] = []
+        var seenUncached: Set<UUID> = []
+        let reader = Reader(
+            source: inputs.source,
+            thumbnail: { item in
+                if let cached = kept[item.id] { return cached }
+                if seenUncached.insert(item.id).inserted { uncached.append(item.id) }
+                return nil
+            },
+            fullText: { item in
+                item.byteSize <= WidgetSnapshotPolicy.maxFullTextBytes ? item.blob?.decryptedText() : nil
+            },
+            recognizedText: { item in
+                item.type == .image && inputs.recognizedTexts.exists(for: item.id)
+                    ? inputs.recognizedTexts.load(for: item.id)
+                    : nil
+            },
+            sourceApp: inputs.sourceApp
+        )
+        let base = try snapshot(
+            in: context,
+            now: inputs.now,
+            theme: inputs.theme,
+            reader: reader,
+            lockedCollections: inputs.lockedCollections
+        )
+        let usedBytes = base.allClips.compactMap { $0.thumbnail?.count }.reduce(0, +)
+        return AsyncSnapshotPlan(
+            snapshot: base,
+            uncachedImageIDs: uncached,
+            remainingThumbnailBudget: max(0, WidgetSnapshotPolicy.maxThumbnailTotalBytes - usedBytes)
+        )
+    }
+
+    private static func fetchImagePayload(
+        id: UUID,
+        in container: ModelContainer,
+        lockedCollections: Set<UUID>
+    )
+    -> (data: Data, keepsTransparency: Bool)? {
+        let context = ModelContext(container)
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let item = (try? context.fetch(descriptor))?.first,
+              isEligible(item, locked: lockedCollections),
+              let data = item.blob?.decryptedData() else { return nil }
+        return (data, item.metadata.pictureSignals?.hasTransparency == true)
+    }
+
     /// `previous` lends its thumbnails to the same clips, so a rewrite decodes only pictures that are new to it. Reads
     /// with the given context, so it runs wherever that context belongs.
     public static func snapshot(

@@ -2,6 +2,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftData
 import Testing
 import UniformTypeIdentifiers
 @testable import PestoCore
@@ -135,6 +136,84 @@ struct UntrustedDecodeHardeningTests {
         let sample = try Self.solidPNG(width: 16, height: 16)
         #expect(await OCRService().recognize(imageData: sample) == nil)
         #expect(await BarcodeDetector.detect(in: sample).isEmpty)
+    }
+
+    @Test(
+        "processOGImageData and WidgetSnapshotSelection.snapshotAsync route through MediaDecodeBackend and fail closed"
+    )
+    func whenDecodeBackendFails_thenOGImageAndWidgetThumbnailsFailClosed() async throws {
+        struct FailingDecodeBackend: MediaDecodeBackend {
+            func thumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func thumbnailJPEG(from _: Data, maxPixel _: Int, maxBytes _: Int) async -> Data? {
+                nil
+            }
+
+            func snapshotThumbnail(
+                from _: Data, maxPixel _: Int, maxBytes _: Int, keepsTransparency _: Bool
+            ) async
+            -> Data? {
+                nil
+            }
+
+            func animatedGIF(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> Data? {
+                nil
+            }
+
+            func svgThumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func pixelDimensions(of _: Data) async -> (width: Int, height: Int)? {
+                nil
+            }
+
+            func opensAsPDF(_: Data, maxBytes _: Int) async -> Bool {
+                false
+            }
+
+            func boundedPNG(from _: Data, maxPixel _: Int) async -> Data? {
+                nil
+            }
+
+            func pictureSignals(from _: Data) async -> PictureSignals? {
+                nil
+            }
+
+            func screeningFrames(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> [Data]? {
+                nil
+            }
+
+            func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
+                nil
+            }
+        }
+
+        let failing = FailingDecodeBackend()
+        let sample = try Self.solidPNG(width: 16, height: 16)
+        #expect(await URLMetadataFetcher.processOGImageData(sample, decoder: failing) == nil)
+
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let sealed = try BlobEncryption().encrypt(sample)
+        let blob = ClipboardBlob(encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: "public.png")
+        let item = ClipboardItem(
+            type: .image, previewText: "pic.png", contentHash: "h-\(UUID().uuidString)", byteSize: sample.count,
+            deviceID: "t", sequenceNumber: 1
+        )
+        item.blob = blob
+        context.insert(item)
+        try context.save()
+        let theme = WidgetSnapshot.Theme(
+            lightGround: "FFFFFF", darkGround: "1C211E", lightAccent: "2F8B4C", darkAccent: "2F8B4C"
+        )
+        let snapshot = try await WidgetSnapshotSelection.snapshotAsync(
+            in: container, now: .now, theme: theme, lockedCollections: [], decoder: failing, source: { _ in "Notes" }
+        )
+        #expect(snapshot.clips.count == 1)
+        #expect(snapshot.clips.first?.thumbnail == nil)
     }
 
     @Test("LinkPreviewEligibility and BoundedDownload reject private peer IPv4/IPv6 addresses")

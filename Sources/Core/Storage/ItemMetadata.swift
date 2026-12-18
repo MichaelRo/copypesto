@@ -45,6 +45,12 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// Other devices' clip IDs folded into this clip during sync (exact-hash twins or perceptual lookalikes). Never
     /// synced or backed up; used so deleting this clip tombstones its folded peer IDs too.
     public var foldedSyncIDs: [UUID]?
+    /// True when this clip was admitted as a concealed copy under a timed password-manager allowance (ADR 0004).
+    /// Local to this device, never synced or backed up, even when the text matched a more specific secret category.
+    public var isConcealedCopy: Bool?
+    /// The allowed built-in app bundle ID that admitted this concealed copy, preserved even when focus switched within
+    /// `PasteboardWatcher.recentSourceWindow` (ADR 0004). Local to this device, never synced or backed up.
+    public var concealedSourceBundleID: String?
 
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
@@ -54,7 +60,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         signature: [UInt32]? = nil,
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
-        foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil
+        foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil,
+        isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil
     ) {
         self.customTitle = customTitle
         self.userNote = userNote
@@ -76,6 +83,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.foldedSyncIDs = foldedSyncIDs
         self.alwaysCovered = alwaysCovered
         self.shownByChoice = shownByChoice
+        self.isConcealedCopy = isConcealedCopy
+        self.concealedSourceBundleID = concealedSourceBundleID
     }
 
     public var isEmpty: Bool {
@@ -86,6 +95,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil
             && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
+            && isConcealedCopy != true && concealedSourceBundleID == nil
     }
 
     public static let pasteDayWindow = 30

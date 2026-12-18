@@ -124,7 +124,7 @@ public extension StorageService {
     private func applySnippetText(_ text: String, payload: Data, to item: ClipboardItem) throws {
         let classified = ContentClassifier.classify(text: text)
         let contentHash = ContentHash.stored(payload.sha256Hex, key: try? encryption.loadOrCreateKey())
-        let keepsHidden = item.sensitivityRaw == SensitivityCategory.credential.rawValue
+        let keepsHidden = item.isKeptConcealedCopy
             || item.sensitivityRaw == SensitivityCategory.markedSecret.rawValue
         item.typeRaw = (classified.type == .code ? ClipboardType.code : .text).rawValue
         item.detectedLanguage = classified.type == .code || classified.type == .text ? classified.detectedLanguage : nil

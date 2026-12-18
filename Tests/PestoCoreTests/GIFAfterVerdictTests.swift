@@ -102,15 +102,15 @@ struct GIFAfterVerdictTests {
         #expect(!item.analysisPending)
     }
 
-    @Test("a flagged still still gets its GIF, unscreened, so Show plays it")
-    func whenStillIsFlagged_thenTheGIFIsFetchedAndTheClipStaysFlagged() async throws {
+    @Test("a flagged still does not fetch its remote GIF and stays flagged")
+    func whenStillIsFlagged_thenTheGIFIsNotFetchedAndTheClipStaysFlagged() async throws {
         let service = service(flags: { _ in true })
         try await service.ingest(capture())
         await service.waitForBackgroundWork()
 
-        #expect(log.events == ["screened still", "fetched"])
+        #expect(log.events == ["screened still"])
         let item = try onlyItem()
-        #expect(item.blob?.mimeType == "com.compuserve.gif")
+        #expect(item.blob?.mimeType != "com.compuserve.gif")
         #expect(item.isNSFW)
     }
 }

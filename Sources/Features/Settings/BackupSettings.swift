@@ -92,7 +92,7 @@ struct BackupSettings: View {
         .confirmationDialog(
             "Turn off backup on this Mac?", isPresented: $confirmsTurningOff, titleVisibility: .visible
         ) {
-            Button("Turn Off Backup", role: .destructive, action: removeBackup)
+            Button("Turn Off Backup", role: .destructive) { Task { await removeBackup() } }
         } message: {
             Text(
                 "The file stays in its folder; delete it in Finder if you no longer want it. " +
@@ -307,7 +307,8 @@ struct BackupSettings: View {
         sheet = .recoveryKey(key.recoveryKey)
     }
 
-    private func removeBackup() {
+    private func removeBackup() async {
+        guard await ProtectedAction.permitted(reason: String(localized: "Turn off your Pesto backup")) else { return }
         AutoBackupHolder.service?.disable()
         settings.turnOff()
         refreshState()

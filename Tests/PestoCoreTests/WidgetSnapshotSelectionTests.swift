@@ -495,4 +495,36 @@ extension WidgetSnapshotSelectionTests {
 
         #expect(try texts(clips.snapshot(), in: links) == ["https://copypesto.net/old"])
     }
+
+    @Test("async snapshot decodes uncached picture thumbnails and reuses cached thumbnails on refresh")
+    func whenSnapshotAsyncRuns_thenThumbnailsAreDecodedAndCached() async throws {
+        let clips = try Clips()
+        let sample = try #require(ImageDownsampler.thumbnailPNG(
+            from: Data([
+                0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00,
+                0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x21,
+                0xF9, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00,
+                0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44,
+                0x01, 0x00, 0x3B
+            ]),
+            maxPixel: 16
+        ))
+        let item = clips.add("pic.png", type: .image)
+        let sealed = try BlobEncryption().encrypt(sample)
+        item.blob = ClipboardBlob(encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: "public.png")
+        try clips.context.save()
+
+        let theme = WidgetSnapshot.Theme(
+            lightGround: "FFFFFF", darkGround: "1C211E", lightAccent: "2F8B4C", darkAccent: "2F8B4C"
+        )
+        let first = try await WidgetSnapshotSelection.snapshotAsync(
+            in: clips.context.container, now: .now, theme: theme, lockedCollections: [], source: { _ in "Notes" }
+        )
+        let firstThumb = try #require(first.clips.first?.thumbnail)
+        let second = try await WidgetSnapshotSelection.snapshotAsync(
+            in: clips.context.container, now: .now, theme: theme, previous: first, lockedCollections: [],
+            source: { _ in "Notes" }
+        )
+        #expect(second.clips.first?.thumbnail == firstThumb)
+    }
 }

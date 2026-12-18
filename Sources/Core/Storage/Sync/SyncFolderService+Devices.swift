@@ -9,6 +9,56 @@ private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Sync
 /// files cannot hide it from the list, only make it "vanished". Kind and "added by" come only from details files that
 /// open under the keys of a verified record.
 extension SyncFolderService {
+    /// A Mac that used Leave Sync takes its folder, and so its log, with it, but its clips are still here: this Mac
+    /// takes them over so that the Macs that join later get them. Only a Mac whose signed `left` marker verified
+    /// (either earlier in `noteDepartures` or here against its pinned keys) and whose folder is gone counts; an
+    /// unsigned or forged marker never clears its high-water mark.
+    func adoptClipsOfMacsThatLeft(_ current: SyncGroup) async throws {
+        let trackedDevices = Set(water.marks.keys)
+        guard !trackedDevices.isEmpty else { return }
+        let alreadyDeparted = water.departed ?? []
+        let scan = await Self.scanDeparturesOffMain(
+            layout: layout, trackedDevices: trackedDevices, alreadyDeparted: alreadyDeparted
+        )
+        guard !scan.candidates.isEmpty else { return }
+        let gone = Set(scan.candidates.filter { device in
+            if alreadyDeparted.contains(device) { return true }
+            guard let marker = scan.markers[device], let keys = water.pins?[device]?.keys else { return false }
+            return SyncDeparture.verifies(
+                marker, vaultID: current.vault.vaultID, epoch: current.epoch, deviceID: device, keys: keys
+            )
+        })
+        guard !gone.isEmpty else { return }
+        try await storage.adoptClips(fromDevices: gone)
+        for device in gone {
+            water.depart(device)
+            water.forget(device)
+        }
+        saveWater()
+    }
+
+    private struct DepartureScan {
+        let candidates: Set<String>
+        let markers: [String: Data]
+    }
+
+    @concurrent
+    private static func scanDeparturesOffMain(
+        layout: SyncFolderLayout, trackedDevices: Set<String>, alreadyDeparted: Set<String>
+    ) async
+    -> DepartureScan {
+        let present = Set(layout.deviceIDs())
+        let candidates = trackedDevices.intersection(layout.leftDeviceIDs()).subtracting(present)
+        guard !candidates.isEmpty else { return DepartureScan(candidates: [], markers: [:]) }
+        var markers: [String: Data] = [:]
+        for id in candidates.subtracting(alreadyDeparted) {
+            if let data = SyncSmallFile.read(layout.leftMarker(id)) {
+                markers[id] = data
+            }
+        }
+        return DepartureScan(candidates: candidates, markers: markers)
+    }
+
     /// Reads and writes the files off the main actor, then lists on it.
     func listDevices(_ current: SyncGroup) async {
         let files = await Self.exchangeDeviceFiles(

@@ -20,9 +20,13 @@ public struct ShortcutClip: Equatable, Sendable {
 public enum ShortcutClipSearch {
     public static let scanLimit = 500
 
-    /// The Mac's Copy from Pesto rule: no secret, and the preview contains the query.
-    public static func matches(_ item: ClipboardItem, query: String, locked: Set<UUID>) -> Bool {
-        item.sensitivityRaw == nil && !isInLockedCollection(item, locked: locked)
+    /// The Mac's Copy from Pesto rule: offered under current content-filter and lock rules, and preview matches query.
+    public static func matches(
+        _ item: ClipboardItem, query: String, locked: Set<UUID>,
+        nsfwMode: NSFWMode = NSFWMode.current(), now: Date = .now
+    )
+    -> Bool {
+        isOffered(item, nsfwMode: nsfwMode, locked: locked, now: now)
             && item.displayPreviewText.localizedCaseInsensitiveContains(query)
     }
 

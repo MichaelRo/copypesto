@@ -83,7 +83,8 @@ struct CoveredCardFace: View {
             if appState.secretReveal.isCoveredForPrivacy(item.id) {
                 VStack(spacing: 6) {
                     Image(systemName: "eye.slash.fill").font(.title2)
-                    Text(item.type.presentation.label).font(.caption.weight(.medium))
+                    Text(CoverFacts(item: item, number: nil, inCollection: false, now: .now).kind)
+                        .font(.caption.weight(.medium))
                     Button("Show") { appState.secretReveal.showUnderCover(item.id) }
                         .font(.caption.weight(.semibold))
                         .buttonStyle(CoverShowStyle())

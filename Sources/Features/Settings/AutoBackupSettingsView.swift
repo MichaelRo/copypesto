@@ -102,8 +102,11 @@ struct AutoBackupSheet: View {
                 Text(strengthText).pestoCaption()
             } else {
                 Text(
-                    "Pesto makes a long random recovery key and shows it next. Keep it in your password manager: it " +
-                        "is the only thing that opens the file, and you can show it again here later."
+                    (existingKeyExists
+                        ? "Pesto shows your recovery key next. "
+                        : "Pesto makes a long random recovery key and shows it next. ") +
+                        "Keep it in your password manager: it is the only thing that opens the file, " +
+                        "and you can show it again here later."
                 )
                 .pestoCaption()
             }
@@ -193,8 +196,19 @@ struct AutoBackupSheet: View {
         if panel.runModal() == .OK { otherFolder = panel.url }
     }
 
+    private var existingKeyExists: Bool {
+        AutoBackupSettings().isEnabled || AppDefaults.store.integer(forKey: BackupCoordinator.sequenceKey) > 0
+    }
+
     private func turnOn() async {
         guard let folder else { return }
+        if protection == .recoveryKey, existingKeyExists || (try? BackupKeyStore().existingKey()) != nil {
+            guard await HistoryLockPolicy.permitsSensitiveAction(
+                using: UserAuthenticator.current,
+                reason: String(localized: "Show the recovery key for your Pesto backups"),
+                requireFresh: true
+            ) else { return }
+        }
         working = true
         defer { working = false }
         do {

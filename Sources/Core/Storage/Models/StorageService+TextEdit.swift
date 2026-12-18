@@ -138,7 +138,7 @@ extension StorageService {
     private func applyEditedText(
         _ text: String, classified: ContentClassifier.Result, contentHash: String, to item: ClipboardItem
     ) throws {
-        let keepsHidden = item.sensitivityRaw == SensitivityCategory.credential.rawValue
+        let keepsHidden = item.isKeptConcealedCopy
             || item.sensitivityRaw == SensitivityCategory.markedSecret.rawValue
         let learned = learnedRules.applied()
         item.typeRaw = classified.type.rawValue

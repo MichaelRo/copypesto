@@ -100,13 +100,15 @@ public final class AutomationURLHandler {
 
     private static func summaryTask(_ id: UUID, _ host: some AutomationHost) -> Task<Void, Never> {
         Task { [weak host] in
-            withItem(id: id, in: host?.historyContainer) { item in
+            guard let host, !host.isContentCovered else { return }
+            withItem(id: id, in: host.historyContainer) { item in
                 let preview = item.displayPreviewText
-                guard item.sensitivityRaw == nil, preview.count > 8 else { return }
-                host?.showShelf()
+                guard ShortcutClipSearch.isOfferedOutsidePesto(item, locked: LockedCollections.current()),
+                      preview.count > 8 else { return }
+                host.showShelf()
                 // Summarizing stays a deliberate click on the card's Summarize button: a link must not send clip text
                 // to a provider.
-                host?.search(for: String(preview.prefix(40)))
+                host.search(for: String(preview.prefix(40)))
             }
         }
     }

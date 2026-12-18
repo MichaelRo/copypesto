@@ -15,8 +15,14 @@ public struct KeyboardAddition: Codable, Equatable, Sendable {
 
 public extension QuickInsertSet {
     /// Adds pending copies and advances the date of the newest stored clip with matching bytes.
-    func showing(_ additions: [KeyboardAddition]) -> QuickInsertSet {
-        guard !isLocked, !additions.isEmpty else { return self }
+    func showing(_ additions: [KeyboardAddition], at now: Date = .now) -> QuickInsertSet {
+        if isLockedAt(now) {
+            return QuickInsertSet.locked(
+                accent: accent, keyboardSize: keyboardSize,
+                keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled
+            ).withCapture(capture)
+        }
+        guard !additions.isEmpty else { return self }
         var newestByText: [Data: Int] = [:]
         for (index, entry) in entries.enumerated() where entry.kind != .image {
             let key = Data(entry.text.utf8)

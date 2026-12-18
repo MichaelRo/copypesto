@@ -354,6 +354,10 @@ public actor StorageService: ModelActor {
         if readings.describesPicture { item.updateMetadata(readings.store) }
         if capture.isConcealed {
             item.expiresAt = Self.concealedExpiry(timestamp: capture.timestamp, allowanceEnd: capture.concealedUntil)
+            item.updateMetadata {
+                $0.isConcealedCopy = true
+                $0.concealedSourceBundleID = capture.concealedSourceBundleID ?? capture.sourceBundleID
+            }
         }
         stages.next("save")
         modelContext.insert(item)

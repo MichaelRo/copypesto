@@ -74,6 +74,7 @@ public extension StorageService {
         try saveOrRollback()
         ids.forEach { similarity.remove($0) }
         PreviewTextCache.shared.clear()
+        ThumbnailService.clearAll()
         linkPreviews.delete(ids: ids)
         recognizedTexts.delete(ids: ids)
         linkPreviewCache.clear()
@@ -98,14 +99,29 @@ public extension StorageService {
             ))
         }
         var doomed = candidates.filter { item in
-            item.sensitivity == .credential || item.expiresAt.map { $0 != .distantPast } ?? false
+            item.isKeptConcealedCopy || item.expiresAt.map { $0 != .distantPast } ?? false
+        }
+        // Also inspect the small set of unpinned expiring clips so copies whose frontmost app changed within the
+        // recent-source window (stored via `metadata.concealedSourceBundleID`) or that matched a specific secret
+        // category are removed on Stop and at launch.
+        let expiring = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { !$0.isPinned && $0.expiresAt != nil }
+        ))
+        var known = Set(doomed.map(\.id))
+        for item in expiring where !known.contains(item.id) && item.isKeptConcealedCopy {
+            let matchesApp = apps == nil
+                || item.sourceBundleID.map { apps?.contains($0) == true } == true
+                || item.metadata.concealedSourceBundleID.map { apps?.contains($0) == true } == true
+            if matchesApp {
+                doomed.append(item)
+                known.insert(item.id)
+            }
         }
         if apps == nil {
             let credential = SensitivityCategory.credential.rawValue
             let credentials = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
                 predicate: #Predicate { !$0.isPinned && $0.sensitivityRaw == credential }
             ))
-            let known = Set(doomed.map(\.id))
             doomed += credentials.filter { !known.contains($0.id) }
         }
         guard !doomed.isEmpty else { return 0 }

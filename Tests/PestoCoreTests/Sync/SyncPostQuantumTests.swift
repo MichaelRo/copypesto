@@ -172,6 +172,7 @@ struct SyncPostQuantumTests {
         // 4. SyncGrant signature downgrade
         var grant = try SyncGrant.seal(key: syncKey, vaultID: vaultID, epoch: 1, to: joinReq, approver: signer)
         grant.pqSignature = nil
+        #expect(!grant.verifySignature(against: trust, deviceID: "dev1"))
         #expect(throws: SyncError.downgradeRefused) {
             _ = try grant.open(device: signer, deviceID: "dev1", vaultID: vaultID, expectedApprover: signer.publicKeys)
         }

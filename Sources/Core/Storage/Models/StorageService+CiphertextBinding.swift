@@ -22,15 +22,44 @@ extension StorageService {
                     failed += 1
                 }
             }
-            if let blob = item.blob, !blob.aadBound {
+            if let blob = item.blob {
                 let context = BlobEncryption.associatedData(itemID: item.id, field: .blob)
-                if let sealed = rebind(ciphertext: blob.encryptedData, nonce: blob.nonceData, context: context) {
-                    blob.encryptedData = sealed.ciphertext
-                    blob.nonceData = sealed.nonce
-                    blob.aadBound = true
-                    converted += 1
-                } else {
-                    failed += 1
+                if !blob.aadBound {
+                    let sealedMain = rebind(ciphertext: blob.encryptedData, nonce: blob.nonceData, context: context)
+                    let sealedRich: BlobEncryption.EncryptedEnvelope?
+                    let richOK: Bool
+                    if let richCipher = blob.encryptedRichData, let richNonce = blob.richNonceData {
+                        sealedRich = rebind(ciphertext: richCipher, nonce: richNonce, context: context)
+                        richOK = sealedRich != nil
+                    } else {
+                        sealedRich = nil
+                        richOK = true
+                    }
+                    if let sealedMain, richOK {
+                        blob.encryptedData = sealedMain.ciphertext
+                        blob.nonceData = sealedMain.nonce
+                        if let sealedRich {
+                            blob.encryptedRichData = sealedRich.ciphertext
+                            blob.richNonceData = sealedRich.nonce
+                        }
+                        blob.aadBound = true
+                        converted += 1
+                    } else {
+                        failed += 1
+                    }
+                } else if let richCipher = blob.encryptedRichData, let richNonce = blob.richNonceData,
+                          (try? encryption.decrypt(
+                              .init(ciphertext: richCipher, nonce: richNonce), associatedData: context
+                          )) == nil
+                {
+                    // Repair rich payloads on rows whose main blob was bound by v1 without rebinding rich data.
+                    if let sealedRich = rebind(ciphertext: richCipher, nonce: richNonce, context: context) {
+                        blob.encryptedRichData = sealedRich.ciphertext
+                        blob.richNonceData = sealedRich.nonce
+                        converted += 1
+                    } else {
+                        failed += 1
+                    }
                 }
             }
         }

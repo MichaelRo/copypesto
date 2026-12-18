@@ -220,8 +220,8 @@ public final class WidgetSnapshotKeeper {
         source: @escaping @Sendable (ClipboardItem) -> String?
     ) async throws
     -> WidgetSnapshot {
-        try WidgetSnapshotSelection.snapshot(
-            in: ModelContext(container), now: now, theme: theme, previous: previous,
+        try await WidgetSnapshotSelection.snapshotAsync(
+            in: container, now: now, theme: theme, previous: previous,
             lockedCollections: LockedCollections.current(), source: source
         )
     }

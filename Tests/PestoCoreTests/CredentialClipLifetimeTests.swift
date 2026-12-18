@@ -176,4 +176,29 @@ struct CredentialClipLifetimeStoreTests {
         #expect(removed == 0)
         #expect(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).count == 1)
     }
+
+    @Test("a kept password-manager copy matching a secret category never syncs and never offers Not a Secret")
+    func whenKeptCopyMatchesSecretCategory_thenSyncAndNotASecretAreRefused() async throws {
+        let (service, container) = try await makeService()
+        let key = "sk-ant-api03-fakekey1234567890fakekey1234567890"
+        try await keep(key, from: manager, in: service, until: .distantFuture, at: .now)
+        let item = try #require(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
+
+        #expect(item.sensitivity != .credential)
+        #expect(item.isKeptConcealedCopy)
+        #expect(SyncEligibility.verdict(for: item, includeSensitive: true) == .staysHere(.credential))
+        #expect(SecretChoice.offered(for: item) == nil)
+    }
+
+    @Test("concealedAllowance attributes a recent-source copy to the allowed password manager")
+    func whenFrontmostSwitchedWithinWindow_thenConcealedAllowanceMatchesManager() {
+        let now = Date()
+        let rules = ExclusionRules(temporaryAllowances: [manager: now.addingTimeInterval(600)])
+        let allowance = rules.concealedAllowance(
+            typeIdentifiers: ["org.nspasteboard.ConcealedType"],
+            sources: ["com.apple.Safari", manager],
+            now: now
+        )
+        #expect(allowance?.bundleID == manager)
+    }
 }

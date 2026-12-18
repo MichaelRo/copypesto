@@ -232,6 +232,7 @@ public enum BackupFile {
         iterations: Int = BackupKeyDerivation.defaultIterations
     )
     throws -> Data {
+        guard !passphrase.isEmpty else { throw BackupError.wrongCredential }
         let salt = Data((0..<saltLength).map { _ in UInt8.random(in: .min ... .max) })
         var header = Data()
         header.append(magic)

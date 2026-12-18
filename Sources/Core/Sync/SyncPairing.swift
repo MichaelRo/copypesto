@@ -195,7 +195,9 @@ public struct SyncGrant: Codable, Equatable, Sendable {
     /// Checks that this grant carries a valid signature from `deviceID` in `trust` (without needing to open the sealed
     /// sync key).
     public func verifySignature(
-        against trust: SyncTrust, deviceID: String, enforcePostQuantum: Bool = false
+        against trust: SyncTrust,
+        deviceID: String,
+        enforcePostQuantum: Bool = PostQuantumSupport.isAvailable
     )
     -> Bool {
         guard let sig = Data(base64Encoded: signature) else { return false }

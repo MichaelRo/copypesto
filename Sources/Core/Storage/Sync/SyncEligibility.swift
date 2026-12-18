@@ -19,7 +19,7 @@ public enum SyncEligibility {
 
     public static func verdict(for item: ClipboardItem, includeSensitive: Bool) -> Verdict {
         if item.analysisPending { return .waitForJudgment }
-        if item.sensitivityRaw == SensitivityCategory.credential.rawValue { return .staysHere(.credential) }
+        if item.isKeptConcealedCopy { return .staysHere(.credential) }
         if item.byteSize > AutoBackupSettings.largestClipBytes { return .staysHere(.tooLarge) }
         if item.sensitivityRaw != nil, !includeSensitive { return .staysHere(.sensitive) }
         return .send

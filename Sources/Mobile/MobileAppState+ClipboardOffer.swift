@@ -94,10 +94,11 @@ extension MobileAppState {
 
     func takeClipboardOffer(_ providers: [NSItemProvider], defaults: UserDefaults = AppDefaults.store) async {
         clipboardOfferCount = nil
+        let types = AppPasteboard.general.types(forItemSet: nil)?.flatMap(\.self) ?? AppPasteboard.general.types
         await add(
             from: providers,
             method: .paste,
-            pasteboardTypes: AppPasteboard.general.types,
+            pasteboardTypes: types,
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
             assignCollectionOnlyIfUnfiled: true
         )

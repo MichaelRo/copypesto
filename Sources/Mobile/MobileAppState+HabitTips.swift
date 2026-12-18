@@ -8,7 +8,7 @@ import PestoCore
 extension MobileAppState {
     /// Review Your Setup shows no evidence while the history is locked or its contents are covered (ADR 0012).
     var hidesSetupEvidence: Bool {
-        historyLock.isLocked || secretReveal.isContentCovered
+        isHistoryLockedNow() || secretReveal.isContentCovered
     }
 
     func noteCopyAddedByHand(

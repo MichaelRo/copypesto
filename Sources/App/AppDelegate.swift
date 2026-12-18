@@ -475,7 +475,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         appState.resetShelfContextIfStale(restingCollectionID: workspacePinboardID(for: frontmost?.bundleIdentifier))
-        if appState.historyStore?.catchUpIfNeeded() == true {
+        if !appState.isHistoryLocked, appState.historyStore?.catchUpIfNeeded() == true {
             appState.shelfCatchUpGeneration &+= 1
         }
         appState.isOverlayVisible = true

@@ -56,4 +56,21 @@ struct SyncControllerSuspendTests {
 
         #expect(phone.controller.flow == .failed(SyncCopy.noOtherDevice(.iPhone)))
     }
+
+    @Test("suspending while a pairing code is shown moves flow to codeExpired instead of leaving a dead QR code")
+    func whenSuspendedWhileShowingCode_thenFlowTransitionsToCodeExpired() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let mac = try SyncMac(name: "mac-a", folder: folder, time: time)
+        await mac.controller.turnOn()
+        mac.controller.cancelFlow()
+        mac.controller.showPairingCode()
+        guard case .showingCode = mac.controller.flow else {
+            Issue.record("expected showingCode, got \(mac.controller.flow)")
+            return
+        }
+
+        mac.controller.suspend()
+
+        #expect(mac.controller.flow == .codeExpired)
+    }
 }

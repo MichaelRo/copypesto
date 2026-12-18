@@ -14,8 +14,7 @@ extension AppState {
 
     /// A paste from the shelf or the quick menu counts, and moves the clip to the front of the history.
     func notePasted(_ item: ClipboardItem, in context: ModelContext) {
-        item.pasteCount += 1
-        item.bringToFront(at: Date())
+        item.notePasted(at: Date())
         attempt("Couldn’t save the change") { try context.saveOrRollback() }
     }
 
@@ -111,7 +110,9 @@ extension AppState {
     /// replaced by the preview.
     @discardableResult
     func copyRecognizedText(of item: ClipboardItem, store: RecognizedTextStore = RecognizedTextStore()) -> Bool {
-        guard !isHistoryLockedNow(), let text = RecognizedText.text(of: item, store: store) else {
+        guard !isHistoryLockedNow(), !isWithheldByCollectionLock(item),
+              let text = RecognizedText.text(of: item, store: store) else
+        {
             showUserMessage("Couldn’t read the text in this picture.")
             return false
         }
@@ -199,7 +200,8 @@ extension AppState {
     /// histories, and fails closed when stored bytes cannot be read.
     @discardableResult
     func writeAsFile(_ item: ClipboardItem) -> PasteCoordinator.PayloadKind? {
-        guard !isHistoryLockedNow(), item.sensitivityRaw == nil, item.type != .file else { return nil }
+        guard !isHistoryLockedNow(), !isWithheldByCollectionLock(item),
+              item.sensitivityRaw == nil, item.type != .file else { return nil }
         let plaintext = item.blob.map { $0.decryptedData() }
         if let readable = plaintext, readable == nil {
             attempt("Couldn\u{2019}t prepare this clip as a file.") { throw UnreadableClip() }

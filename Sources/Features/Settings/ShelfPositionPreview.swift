@@ -28,12 +28,18 @@ struct ShelfPositionPreview: View {
             .overlay(alignment: .top) { menuBar }
             .overlay(alignment: .bottom) { dock }
             .overlay(alignment: position == .bottom ? .bottom : .top) {
-                shelf
-                    .padding(.horizontal, Self.shelfInset)
-                    .padding(
-                        position == .bottom ? .bottom : .top,
-                        position == .bottom ? Self.dockClearance : Self.menuBarHeight
-                    )
+                PositionShelfStrip(
+                    shape: shelfShape,
+                    height: Self.shelfHeight,
+                    accent: accent,
+                    themeRaw: themeRaw,
+                    darkThemeRaw: darkThemeRaw
+                )
+                .padding(.horizontal, Self.shelfInset)
+                .padding(
+                    position == .bottom ? .bottom : .top,
+                    position == .bottom ? Self.dockClearance : Self.menuBarHeight
+                )
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .shelfSurfaceEnvironment()
@@ -60,26 +66,44 @@ struct ShelfPositionPreview: View {
             .frame(width: 48, height: 6)
             .padding(.bottom, 3)
     }
+}
 
-    private var shelf: some View {
+private struct PositionShelfStrip: View {
+    @Environment(\.shelfDrawsGlass) private var drawsGlass
+    @Environment(\.colorScheme) private var scheme
+    let shape: UnevenRoundedRectangle
+    let height: CGFloat
+    let accent: Color
+    let themeRaw: String
+    let darkThemeRaw: String
+
+    private var cardFill: Color {
+        if drawsGlass ?? true { return Color.primary.opacity(0.10) }
+        let dark = scheme == .dark
+        let theme = AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: dark)
+        return Color(hex: theme.cardHex(dark: dark)) ?? (dark ? Color.primary.opacity(0.10) : .white)
+    }
+
+    var body: some View {
         HStack(spacing: 3) {
             ForEach(0..<3, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Color.primary.opacity(0.10))
+                    .fill(cardFill)
                     .overlay(alignment: .bottomLeading) {
                         Circle().fill(accent).frame(width: 3, height: 3).padding(2)
                     }
                     .overlay {
-                        if index == 1 {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(accent, lineWidth: 1)
-                        }
+                        let focused = index == 1
+                        RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(
+                            focused ? accent : Color.primary.opacity(0.14), lineWidth: focused ? 1 : 0.5
+                        )
                     }
             }
         }
         .padding(4)
-        .frame(height: Self.shelfHeight)
-        .background(PreviewShelfFill(shape: shelfShape, themeRaw: themeRaw, darkThemeRaw: darkThemeRaw))
-        .overlay(shelfShape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+        .frame(height: height)
+        .background(PreviewShelfFill(shape: shape, themeRaw: themeRaw, darkThemeRaw: darkThemeRaw))
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
         .shadow(color: accent.opacity(0.35), radius: 5)
     }
 }

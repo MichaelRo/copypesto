@@ -23,8 +23,9 @@ extension MobileAppState {
         let count = pasteboard.changeCount
         let capture: PasteboardCapture?
         do {
+            let allTypes = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
             capture = try await ItemProviderCapture.capture(
-                from: pasteboard.itemProviders, pasteboardTypes: pasteboard.types
+                from: pasteboard.itemProviders, pasteboardTypes: allTypes
             )
         } catch {
             Self.addClipboardLogger

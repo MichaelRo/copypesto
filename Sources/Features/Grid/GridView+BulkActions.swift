@@ -28,7 +28,10 @@ extension GridView {
             .map(CollectionTargets.accepts) != true { return }
         let items = clips(ids).filter { $0.collectionID != collectionID }
         guard !items.isEmpty else { return }
-        clipEditor.edit(items) { $0.collectionID = collectionID }
+        clipEditor.edit(items) {
+            $0.collectionID = collectionID
+            $0.collectionOrder = nil
+        }
     }
 
     func moveClips(ofCard id: UUID, to collectionID: UUID?) {

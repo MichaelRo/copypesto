@@ -139,4 +139,26 @@ struct CiphertextBindingTests {
         #expect(after.last?.blob?.encryptedData == bytes)
         #expect(after.first?.blob?.decryptedText() == "good clip")
     }
+
+    @Test("binding rebinds rich payloads atomically and repairs rows already bound by v1")
+    func whenRichPayloadWasUnbound_thenBindCiphertextRebindsAndRepairsIt() async throws {
+        let rich = RichTextPayload(rtf: Data("{\\rtf1 hello}".utf8), rtfd: nil, html: nil)
+        let encodedRich = try JSONEncoder().encode(rich)
+        try await ingest("rich clip")
+        let context = ModelContext(container)
+        let item = try #require(try context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        let blob = try #require(item.blob)
+        // Simulate a v1-migrated row: main blob is aadBound, rich payload is still encrypted with no AAD.
+        let unboundRich = try BlobEncryption().encrypt(encodedRich)
+        blob.encryptedRichData = unboundRich.ciphertext
+        blob.richNonceData = unboundRich.nonce
+        blob.aadBound = true
+        try context.save()
+        #expect(blob.decryptedRichPayload() == nil, "unbound rich payload should fail strict AAD read before repair")
+
+        let result = try await service.bindCiphertextToItems()
+        #expect(result.converted == 1 && result.failed == 0)
+        let repaired = try #require(try items().first?.blob)
+        #expect(repaired.decryptedRichPayload() == rich)
+    }
 }

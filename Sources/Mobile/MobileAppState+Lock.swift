@@ -22,6 +22,16 @@ extension MobileAppState {
         historyLock.didBecomeActive()
     }
 
+    func deviceDidLock() {
+        historyLock.deviceDidLock()
+        secretReveal.hideAll()
+        decodedJWT = nil
+        if historyLock.isLocked {
+            CardMedia.clearAnimationCache()
+            forgetUnlockedState()
+        }
+    }
+
     func lockHistory() {
         CardMedia.clearAnimationCache()
         guard historyLock.isEnabled else { return }
@@ -86,6 +96,7 @@ extension MobileAppState {
         historyStore?.dropSearchText()
         stopSimilarityWork()
         PreviewTextCache.shared.clear()
+        ThumbnailCache.shared.clear()
         emptyOutsideSurfaces()
     }
 

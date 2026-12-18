@@ -12,7 +12,7 @@ import SwiftUI
 final class AppState {
     var isOverlayVisible = false {
         didSet {
-            historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible)
+            historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked)
             if !isOverlayVisible {
                 if oldValue { shelfClosedAt = .now }
                 if !isPinnedWindowVisible { appChipFilter = [] }
@@ -58,7 +58,7 @@ final class AppState {
     var shelfCatchUpGeneration = 0
     /// `true` while the pinned floating window is on screen.
     var isPinnedWindowVisible = false {
-        didSet { historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible) }
+        didSet { historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked) }
     }
 
     /// `true` while the system Quick Look panel is open over the shelf.
@@ -272,10 +272,10 @@ final class AppState {
     @ObservationIgnored var shelfPasteTally: [UUID: Int] = [:]
     @ObservationIgnored var shelfFactsProvider: (@Sendable () async -> ShelfSuggestionFacts?)?
     @ObservationIgnored var shelfSuggestionDwellTask: Task<Void, Never>?
+    @ObservationIgnored var isShelfOpenDwellPending = false
     @ObservationIgnored var focusedClipID: UUID?
     @ObservationIgnored var clipboardAppDetector: any ClipboardAppDetecting = ClipboardAppDetection.forThisLaunch()
-    /// Reads and sets whether Sparkle checks for updates by itself. Set when the updater runs (a normal launch), so
-    /// Settings offers the switch only where it does something.
+    /// Whether Sparkle checks for updates automatically (set only when the updater runs).
     @ObservationIgnored var automaticUpdateChecks: (get: () -> Bool, set: (Bool) -> Void)?
     /// Reads and sets whether Sparkle installs a found update by itself (on quit) instead of asking.
     @ObservationIgnored var automaticUpdateInstalls: (get: () -> Bool, set: (Bool) -> Void)?
@@ -557,12 +557,7 @@ final class AppState {
             stopSimilarityWork()
             dismissUndoOffer()
             suppressShelfSuggestions()
-            PreviewTextCache.shared.clear()
-            historyStore?.dropSearchText()
-            ThumbnailCache.shared.clear()
-            LinkPreviewCache.shared.clear()
-            AuthenticationGrace.shared.clear()
-            QuickLookPreviewController.sweepStaleTempFiles()
+            purgeLockedHistoryCaches()
         }
     }
 

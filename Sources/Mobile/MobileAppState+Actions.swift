@@ -172,7 +172,7 @@ extension MobileAppState {
     }
 
     func undo() async {
-        guard let service = storageService else { return }
+        guard !isHistoryLockedNow(), let service = storageService else { return }
         dismissUndoOffer()
         // A clip whose text or secrecy the undo puts back is redrawn once the change reaches this context.
         let replaced = service.undoHistory.undoReplacedClipIDs.compactMap { historyStore?.item(for: $0) }
@@ -462,6 +462,7 @@ extension MobileAppState {
         stopSimilarityWork()
         await reportAsync("Couldn\u{2019}t clear the history.") {
             let ids = try await service.clearNonPinned(in: .all)
+            historyStore?.dropSearchText()
             await service.dropSimilarityIndex()
             emptyQuickInsert()
             lastWidgetSnapshot = nil
@@ -485,6 +486,9 @@ extension MobileAppState {
         lastClipCopyAt = nil
         cancelPendingCollectionImport()
         historyLock.didLeaveForeground(at: clock())
+        if historyLock.locksImmediatelyOnBackground {
+            lockHistory()
+        }
         closeAI()
         stopSimilarityWork()
         secretReveal.hideAll()

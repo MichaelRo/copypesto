@@ -2,7 +2,6 @@
 import os
 import PestoCore
 import UIKit
-import UniformTypeIdentifiers
 
 /// The keyboard's one reader of the clipboard (ADR 0022). While the keyboard is open with Full Access it looks at the
 /// change count and the types of a new copy, which iOS gives without asking, and lets `KeyboardCapture` decide: save
@@ -49,7 +48,7 @@ final class KeyboardClipboardCapture {
         let board = AppPasteboard.general
         let count = board.changeCount
         guard count != handledChange else { return }
-        let types = board.types
+        let types = board.types(forItemSet: nil)?.flatMap(\.self) ?? board.types
         let action = KeyboardCapture.decide(
             settings: settings, types: types, changeCount: count, handledChangeCount: handledChange
         )
@@ -58,7 +57,9 @@ final class KeyboardClipboardCapture {
         guard action == .save else { return }
         let providers = board.itemProviders
         // Denied at iOS's prompt, the read gives nothing, and the copy is left alone.
-        guard !providers.isEmpty else { return }
+        guard board.changeCount == count, !providers.isEmpty,
+              !providers.flatMap(\.registeredTypeIdentifiers)
+                  .contains(where: ExclusionRules.concealedTypeMarkers.contains) else { return }
         enqueue { await self.save(providers, isRemote: isRemote) }
     }
 
@@ -122,25 +123,15 @@ final class KeyboardClipboardCapture {
         }
     }
 
-    /// The card the keyboard shows until Pesto has the clip: the text, or a thumbnail as the set carries one.
+    /// The card the keyboard shows until Pesto has the clip: non-secret text only. Copied pictures seal to the HPKE
+    /// inbox and appear in Quick Insert once Pesto opens and runs OCR secret and content-filter screening (ADR 0022).
     private nonisolated static func addition(
         for item: InboxItem,
         isRemote: Bool,
         inboxFile: String
     )
     -> KeyboardAddition? {
-        if let text = item.text {
-            return KeyboardAddition.text(text, isRemote: isRemote, date: item.createdAt, inboxFile: inboxFile)
-        }
-        let thumbnail = ImageDownsampler.snapshotThumbnail(
-            from: item.payload, maxPixel: QuickInsertPolicy.thumbnailMaxPixel,
-            maxBytes: QuickInsertPolicy.maxThumbnailBytes, keepsTransparency: false
-        )
-        return thumbnail.flatMap {
-            KeyboardAddition.picture(
-                thumbnail: $0, isRemote: isRemote, date: item.createdAt, inboxFile: inboxFile,
-                isAnimated: item.typeIdentifier == UTType.gif.identifier
-            )
-        }
+        guard let text = item.text else { return nil }
+        return KeyboardAddition.text(text, isRemote: isRemote, date: item.createdAt, inboxFile: inboxFile)
     }
 }

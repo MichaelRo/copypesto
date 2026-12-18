@@ -14,7 +14,8 @@ final class ListCollectionsCommand: NSScriptCommand {
             let context = ModelContext(container)
             let descriptor = FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)])
             guard let boards = try? context.fetch(descriptor) else { return [] }
-            return boards.map(\.name)
+            let locked = LockedCollections.current()
+            return boards.filter { !locked.contains($0.id) }.map(\.name)
         }
         return result
     }

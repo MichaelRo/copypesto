@@ -270,4 +270,21 @@ struct HistoryExporterPrivacyTests {
             try await HistoryExporter(modelContainer: destination).importRecords(fromFile: file)
         }
     }
+
+    @Test("payload-less import masks embedded multi-line secrets and skips excluded apps")
+    func import_payloadLess_appliesDetectAnywhereAndExclusionRules() async throws {
+        let destination = try ModelContainerSetup.makeInMemory()
+        let multiLine = "notes line\n\(cardNumber)"
+        let excludedRecord = HistoryExporter.HistoryRecord(
+            id: UUID(), timestamp: .now, type: "text", previewText: "from password manager",
+            sourceApp: "1Password", sourceBundleID: "com.1password.1password",
+            customTitle: nil, userNote: nil, tags: [], isPinned: false
+        )
+        let payload = try encode([record(preview: multiLine), excludedRecord])
+
+        let count = try await HistoryExporter(modelContainer: destination).importRecords(from: payload)
+        #expect(count == 1)
+        let item = try #require(try ModelContext(destination).fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(item.sensitivityRaw == SensitivityCategory.creditCard.rawValue)
+    }
 }

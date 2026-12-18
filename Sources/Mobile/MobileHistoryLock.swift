@@ -45,9 +45,14 @@ final class MobileHistoryLock {
         isLocked && !showsClipsOutsideNow()
     }
 
+    var locksImmediatelyOnBackground: Bool {
+        isEnabled && timeoutMinutes() <= 0
+    }
+
     func outsideExpiresAt(at now: Date) -> Date? {
         guard isEnabled, !isLocked, !showsClipsOutsideNow() else { return nil }
-        let minutes = max(1, timeoutMinutes())
+        let minutes = timeoutMinutes()
+        guard minutes > 0 else { return nil }
         return now.addingTimeInterval(TimeInterval(minutes * 60))
     }
 
@@ -79,6 +84,11 @@ final class MobileHistoryLock {
 
     func didBecomeActive() {
         leftForegroundAt = nil
+    }
+
+    func deviceDidLock() {
+        grace.clear()
+        if isEnabled { lock() }
     }
 
     func lock() {

@@ -18,6 +18,8 @@ public struct PasteboardCapture: Sendable {
     public let isConcealed: Bool
     /// When the allowance that let a concealed copy in ends (`distantFuture` for "until Pesto quits"); nil otherwise.
     public let concealedUntil: Date?
+    /// The allowed built-in app bundle ID that admitted a concealed copy (preserved across brief app switches).
+    public let concealedSourceBundleID: String?
     /// For a still picture a browser copied: the address of the GIF it came from, read from the HTML flavour. The
     /// browser puts only the first frame on the pasteboard; this is where the whole GIF can be fetched (ADR 0005).
     public private(set) var sourceImageURL: URL?
@@ -56,10 +58,12 @@ public struct PasteboardCapture: Sendable {
         isRemote: Bool = false,
         isConcealed: Bool = false,
         concealedUntil: Date? = nil,
+        concealedSourceBundleID: String? = nil,
         sourceImageURL: URL? = nil,
         richPayload: RichTextPayload? = nil
     ) {
         self.concealedUntil = concealedUntil
+        self.concealedSourceBundleID = concealedSourceBundleID
         self.sourceImageURL = sourceImageURL
         self.richPayload = richPayload
         self.typeIdentifier = typeIdentifier
@@ -95,6 +99,7 @@ public struct PasteboardCapture: Sendable {
             isRemote: isRemote,
             isConcealed: isConcealed,
             concealedUntil: concealedUntil,
+            concealedSourceBundleID: concealedSourceBundleID,
             sourceImageURL: sourceImageURL,
             richPayload: richPayload
         )
@@ -113,6 +118,7 @@ public struct PasteboardCapture: Sendable {
             isRemote: remote,
             isConcealed: isConcealed,
             concealedUntil: concealedUntil,
+            concealedSourceBundleID: concealedSourceBundleID,
             sourceImageURL: sourceImageURL,
             richPayload: richPayload
         )

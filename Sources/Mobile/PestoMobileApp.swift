@@ -37,6 +37,12 @@ struct PestoMobileApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.removedNotification)) { _ in
                     refreshClipboard()
                 }
+                .onReceive(
+                    NotificationCenter.default
+                        .publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)
+                ) { _ in
+                    appState.deviceDidLock()
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

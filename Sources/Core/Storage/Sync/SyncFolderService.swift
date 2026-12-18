@@ -220,10 +220,10 @@ public final class SyncFolderService {
         do {
             try Task.checkCancellation()
             guard let opened = try await openGroup() else { return nil }
-            try await switchEpochIfNeeded(opened)
-            let current = group ?? opened
+            try await switchEpochIfNeeded(opened.group, epochAdvanced: opened.epochAdvanced)
+            let current = group ?? opened.group
             reached = current
-            try await adoptClipsOfMacsThatLeft()
+            try await adoptClipsOfMacsThatLeft(current)
             guard try await recoverOwnLogIfNeeded(current) else {
                 set(.waitingForFolder)
                 return reached
@@ -249,7 +249,7 @@ public final class SyncFolderService {
         return reached
     }
 
-    private func openGroup() async throws -> SyncGroup? {
+    private func openGroup() async throws -> (group: SyncGroup, epochAdvanced: Bool)? {
         let joined = water.vaultFloor.flatMap { Data(hexString: $0.vaultID) }
         switch try await Self.openGroupOffMain(layout: layout, keyStore: keyStore, preferring: joined) {
         case .empty:
@@ -262,9 +262,11 @@ public final class SyncFolderService {
             onPostQuantumReadinessChange?(.notApplicable)
             return nil
         case let .ready(found):
+            let priorEpoch = water.vaultFloor?.epoch
             try water.admit(vaultID: found.vault.vaultID, epoch: found.epoch)
             saveWater()
-            return found
+            let epochAdvanced = priorEpoch.map { $0 != found.epoch } ?? false
+            return (found, epochAdvanced)
         }
     }
 
@@ -273,17 +275,18 @@ public final class SyncFolderService {
     /// under the key, and write the whole history under it, because the others read only what is written under their
     /// key. A Mac that is already announced writes nothing again, so a restart never re-stamps (and so never overrides)
     /// an edit another Mac made meanwhile.
-    private func switchEpochIfNeeded(_ found: SyncGroup) async throws {
+    private func switchEpochIfNeeded(_ found: SyncGroup, epochAdvanced: Bool) async throws {
         let ownRecord = found.devices.first { $0.deviceID == identity.deviceID }
         let announced = ownRecord != nil
-        let epochChanged = group.map { $0.epoch != found.epoch } ?? false
+        let hasStaleMarks = water.marks.values.contains { $0.epoch != found.epoch }
+        let epochChanged = epochAdvanced || hasStaleMarks || (group.map { $0.epoch != found.epoch } ?? false)
         if announced, !epochChanged {
             if let ownRecord, ownRecord.keys != identity.keys.publicKeys {
                 // Device upgraded from OS 15/18 to OS 26+: re-publish PQ public keys without re-stamping history.
                 try SyncGroupManager.writeDeviceRecord(
                     layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
                 )
-                group = try SyncGroupManager.openGroup(layout: layout, keyStore: keyStore) ?? found
+                group = try await reloadGroupOffMain(preferring: found.vault.vaultID) ?? found
             } else {
                 group = found
             }
@@ -305,9 +308,18 @@ public final class SyncFolderService {
         if !announced || epochChanged { _ = try await storage.restampForSync(.notFrom(deviceID: identity.deviceID)) }
         water.sentUnstampedHistory = true
         saveWater()
-        let updated = try SyncGroupManager.openGroup(layout: layout, keyStore: keyStore) ?? found
+        let updated = try await reloadGroupOffMain(preferring: found.vault.vaultID) ?? found
         group = updated
         publishPeerDevices(updated)
+    }
+
+    private func reloadGroupOffMain(preferring joined: Data) async throws -> SyncGroup? {
+        if case let .ready(reloaded) = try await Self.openGroupOffMain(
+            layout: layout, keyStore: keyStore, preferring: joined
+        ) {
+            return reloaded
+        }
+        return nil
     }
 
     var pinnedKeys: [String: SyncDevicePublicKeys] {
@@ -351,21 +363,6 @@ public final class SyncFolderService {
         } catch {
             logger.error("The unsent history could not be marked: \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    /// A Mac that used Leave Sync takes its folder, and so its log, with it, but its clips are still here: this Mac
-    /// takes them over so that the Macs that join later get them. Only a Mac that says it left counts (its `left`
-    /// marker) and whose folder is gone: a folder that has not finished downloading says nothing. The mark kept for
-    /// that Mac goes, so one that comes back starts afresh.
-    private func adoptClipsOfMacsThatLeft() async throws {
-        let present = Set(layout.deviceIDs())
-        let gone = Set(water.marks.keys).intersection(layout.leftDeviceIDs()).subtracting(present)
-        guard !gone.isEmpty else { return }
-        try await storage.adoptClips(fromDevices: gone)
-        for device in gone {
-            water.forget(device)
-        }
-        saveWater()
     }
 
     // MARK: Writing

@@ -54,10 +54,31 @@ struct KeyboardAdditionsTests {
     @Test("a secret, a blank copy and a picture with no thumbnail are never added")
     func whenACopyMayNotBeShown_thenNoAddition() {
         #expect(text("4111 1111 1111 1111") == nil)
+        #expect(text("receipt note\ncard: 4111 1111 1111 1111") == nil)
         #expect(text("  \n") == nil)
         #expect(text(String(repeating: "a", count: QuickInsertPolicy.maxEntryBytes + 1)) == nil)
         #expect(picture(bytes: 0) == nil)
         #expect(picture(bytes: QuickInsertPolicy.maxThumbnailBytes + 1) == nil)
+    }
+
+    @Test("an expired grace window locks the set and hides pending keyboard additions")
+    func whenQuickInsertGraceExpires_thenSetIsLockedAndAdditionsAreWithheld() throws {
+        let link = try #require(text("https://example.com/menu", at: 2))
+        let set = QuickInsertSet(
+            createdAt: now.addingTimeInterval(-60),
+            entries: [
+                QuickInsertEntry(
+                    id: UUID(), section: .recent, kind: .text, title: "lunch", text: "lunch at noon",
+                    expandsOnInsert: false, date: now.addingTimeInterval(-60)
+                )
+            ],
+            expiresAt: now.addingTimeInterval(60)
+        )
+        #expect(!set.isLockedAt(now))
+        #expect(set.showing([link], at: now).entries.count == 2)
+        let afterExpiry = now.addingTimeInterval(60)
+        #expect(set.isLockedAt(afterExpiry))
+        #expect(set.showing([link], at: afterExpiry).entries.isEmpty)
     }
 
     @Test("additions show first among the recent clips and promote a matching clip, while the lock hides both")

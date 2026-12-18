@@ -12,6 +12,7 @@ final class FakeBookmarks: SecurityScopedBookmarks, @unchecked Sendable {
     var isStale = false
     var grantsScope = true
     var refusesBookmark = false
+    var resolveDelayMicros: useconds_t = 0
 
     func bookmark(for url: URL) throws -> Data {
         try lock.withLock {
@@ -27,6 +28,8 @@ final class FakeBookmarks: SecurityScopedBookmarks, @unchecked Sendable {
     }
 
     func resolve(_ data: Data) throws -> (url: URL, isStale: Bool) {
+        let delay = lock.withLock { resolveDelayMicros }
+        if delay > 0 { usleep(delay) }
         guard let path = String(data: data, encoding: .utf8), path.hasPrefix("/") else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -248,5 +251,29 @@ struct SyncFolderBookmarkTests {
 
         let resolved = BookmarkedSyncFolder.syncRoot(forPicked: picked)
         #expect(resolved.resolvingSymlinksInPath().path == nested.resolvingSymlinksInPath().path)
+    }
+
+    @Test("concurrent resolveAsync calls share one resolution and never leak a security-scoped handle")
+    func whenResolveAsyncRacesConcurrently_thenSecurityScopeIsStartedOnce() async throws {
+        defer { try? FileManager.default.removeItem(at: picked) }
+        let bookmarks = FakeBookmarks()
+        let source = BookmarkedSyncFolder(defaults: defaults, bookmarks: bookmarks)
+        _ = try source.choose(picked)
+        source.relinquish()
+        let startsBefore = bookmarks.startCount
+        bookmarks.resolveDelayMicros = 30_000
+
+        async let first = source.resolveAsync()
+        async let second = source.resolveAsync()
+        let (r1, r2) = await (first, second)
+
+        guard case .ready = r1, case .ready = r2 else {
+            Issue.record("expected both resolutions to succeed: \(r1), \(r2)")
+            return
+        }
+        #expect(bookmarks.startCount == startsBefore + 1)
+        #expect(bookmarks.held == 1)
+        source.relinquish()
+        #expect(bookmarks.held == 0)
     }
 }

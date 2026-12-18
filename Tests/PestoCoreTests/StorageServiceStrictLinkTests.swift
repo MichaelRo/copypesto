@@ -103,10 +103,21 @@ struct StorageServiceStrictLinkTests {
         #expect(try context.fetch(FetchDescriptor<ClipboardItem>()).map(\.displayPreviewText) == [ordinary])
     }
 
+    private struct PermittedScreener: ImageSensitivityScreening {
+        func isSensitive(imageData _: Data) async -> Bool {
+            false
+        }
+
+        func verdict(imageData _: Data) async -> ImageScreeningVerdict {
+            .permitted
+        }
+    }
+
     @Test("Strict with no remote GIF fetcher admits a verified local still and strips sourceImageURL")
     func whenStrictHasNoRemoteFetcher_thenVerifiedStillIsAdmittedWithoutUpgradeURL() async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let service = StorageService(modelContainer: container, environment: .testing {
+            $0.imageScreener = PermittedScreener()
             $0.skipSensitiveMedia = { true }
             $0.remoteGIFFetcher = nil
         })
@@ -131,6 +142,7 @@ struct StorageServiceStrictLinkTests {
 
         let nilReturningContainer = try ModelContainerSetup.makeInMemory()
         let nilReturningService = StorageService(modelContainer: nilReturningContainer, environment: .testing {
+            $0.imageScreener = PermittedScreener()
             $0.skipSensitiveMedia = { true }
             $0.remoteGIFFetcher = { _ in nil }
         })

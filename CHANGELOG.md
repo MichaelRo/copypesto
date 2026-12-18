@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.12.0] - 2026-12-18
+### Added
+- **Smart `@filter` tokens and search autocomplete**: type `@` in search to filter by kind, date, sensitivity, pins, snippets, colors, or source app (`@sensitive`, `@pinned`, `@snippets`, `@today`, `@yesterday`, `@week`, `@month`, `@link`, `@image`, `@code`, `@file`, `@color`, `@text`, `@remote`, `@marked`, `@app:` or `from:`). Mac shows a keyboard-navigable autocomplete list, and iPhone and iPad parse the same tokens.
+- **PDF, video, and file sharing on iPhone and iPad**: the Share sheet now saves PDFs up to 10 MB sealed in Pesto. Videos and other files save as lightweight file cards with video poster thumbnails inside a compact confirmation sheet.
+- **Reveal and edit secrets in Clip Details**: click **Show** inside the Mac Clip window to reveal a masked secret (after Touch ID or your password) or a blurred sensitive clip. You can then edit its text in place.
+
+### Changed
+- **Compact `.pesto` v3 collection exports**: exported `.pesto` files now use a compact compressed binary format with rich share sheet previews. Earlier `.pesto` and `.json` collection files still import as before.
+- **Safe drag and drop for secrets and sensitive clips**: drag masked secrets and sensitive clips inside Pesto on Mac, iPhone, and iPad to reorder or file them without exposing plaintext. Dragging one to another Mac app transfers it in memory with no temporary file on disk, and stays blocked during screen sharing.
+- **Menu bar updates and iOS keyboard polish**: **Restart to Update** replaces *Check for Updates…* in the Mac menu bar while a downloaded update waits. On iPhone and iPad, the keyboard return key shows a magnifying glass while typing (and **Done** when empty), Keyboard settings show a horizontal size preview, a tap inserts a clip directly, and AutoFill setup explains why iOS lists Pesto under *AutoFill & Passwords*.
+
+### Fixed
+- **Link previews, anti-CAPTCHA guards, and preview cache**: HTML preview downloads now stop once `</head>` arrives (up to 256 KB), so rich pages like `copypesto.net` load their title and image on Mac, iPhone, and iPad. Pesto skips network fetches for search-engine links, redirects, and CAPTCHA pages (including `share.google`, `g.co`, `goo.gl`, `search.app`, and Google CDN hosts). Per-host circuit breakers, canonical URL deduplication, and an encrypted bounded preview cache also cut CPU and memory use while scrolling.
+- **iOS New Note ordering**: adding a note under *All* on iPhone and iPad now always creates the clip or moves it to the top of the library instead of silently deduplicating out of sight.
+- **Ask Pesto grounding and sync reset recovery**: on-device Ask Pesto now checks its filters against your query so it stops adding unrequested filters. **Reset Sync** recovers automatically from epoch conflicts, join surveys run off the main actor, and sync errors appear in clear sheets on Mac, iPhone, and iPad.
+
 ## [1.11.0] - 2026-12-17
 ### Added
 - **Review Your Setup**: inspect your recent usage and get tailored suggestions for keyboard shortcuts, AutoFill, backup, and sync across Mac, iPhone, and iPad, with 90-day default history on new Macs. ([ADR 0125](decisions/0125-review-your-setup.md))

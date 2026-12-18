@@ -199,8 +199,7 @@ Then press **⇧⌘V**. Pesto asks for **Accessibility** access once, so it can 
 double ⌘C (the optional append shortcut). Everything else works without it.
 
 [Getting started](docs/guide/getting-started.md) walks through it.
-On iPhone and iPad, the Pesto keyboard’s **System** size uses the space iOS provides and grows when needed. It can also
-save what you copy while it is open, with Apple’s paste icon (*Save*) or automatically, and shows it right away.
+On iPhone and iPad, the Pesto keyboard’s **System** size uses the space iOS provides and grows when needed. With Full Access on, it can save copies automatically while open or save selected text with *Save Selection*, and shows what it saved right away.
 
 ## Read more
 

@@ -55,11 +55,12 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **What's New (4000):**
 
-> • Pair a new device in seconds by scanning a one-time sync code, and inspect verified devices in Settings
-> • Ask Pesto in the keyboard using on-device Apple Intelligence on supported devices
-> • Review Your Setup with tailored suggestions for the keyboard, AutoFill, backup, and sync
-> • Edit snippets and fill-in questions directly in the clip view, manage Snippets settings, and see live sync status
-> • Keeps your library at the top when new clips arrive, plus fixes across sync, RTL search, extensions, and iPad multitasking
+> • Share PDFs (up to 10 MB, sealed), videos, and other files from any app in a compact Share sheet
+> • Type `@` in search for smart filter tokens like `@sensitive`, `@pinned`, `@today`, `@link`, `@image`, `@code`, and `from:`
+> • Drag masked secrets and sensitive clips into collections or reorder them safely without exposing their text
+> • Export `.pesto` collections in a compact binary format with rich share previews (still compatible with older exports)
+> • Faster, reliable link previews for rich pages with built-in anti-CAPTCHA protection and an encrypted preview cache
+> • Adding a note under All always brings it to the top, plus keyboard search key polish, clearer AutoFill setup, and automatic Sync reset recovery
 
 Parked since ADR 0096 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 

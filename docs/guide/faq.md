@@ -22,7 +22,7 @@ When the build carries Apple's iCloud Keychain entitlement, the key travels in i
 
 ## I lost a device or want to start over. What do I do?
 
-There is no list of devices to manage. *Reset Sync* gives every device a new key: a device you no longer have stops receiving clips, and your other devices join again with the new key, through iCloud Keychain or with the new recovery key. *Leave Sync* stops sync on one device and removes only its own files from the folder; its clips stay.
+*Devices in This Sync* is read-only. To remove a device or start over, choose *Reset Sync*: it gives every device a new key, so a device you no longer have stops receiving clips, and your other devices join again with the new key, through iCloud Keychain or with the new recovery key. *Leave Sync* stops sync on one device and removes only its own files from the folder; its clips stay.
 
 ## Can I hide Pesto's icon from the menu bar?
 

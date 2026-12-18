@@ -21,8 +21,9 @@ refusing silent downgrades between OS 26+ devices.
   - On macOS 26 and iOS/iPadOS 26, each device generates a companion **X-Wing (`ML-KEM-768 + X25519`)** key pair for
     sync pairing and (on iOS) for the shared inbox.
   - `SyncGrant` v2 and `InboxEnvelope` v2 (`PESTOINB` version `2`) seal with
-    `HPKE.Ciphersuite.XWingMLKEM768X25519_SHA256_AES_GCM_256` using distinct domain-separated `info`/AAD contexts
-    (`pesto.sync.grant.v2`, `pesto.inbox.v2`).
+    `HPKE.Ciphersuite.XWingMLKEM768X25519_SHA256_AES_GCM_256` using distinct domain-separated HPKE `info` contexts
+    (`"pesto.sync.grant.v2" || vaultID || epoch || deviceID` as both `info` and AAD for `SyncGrant`; `"pesto.inbox.v2"`
+    as `info` with the full wire header `PESTOINB || 0x02 || keyID || encapsulatedKey` as AAD for `InboxEnvelope`).
   - Devices running macOS 15 or iOS/iPadOS 18 fall back to v1 (`Curve25519_SHA256_ChachaPoly`).
 - **Hybrid Ed25519 + ML-DSA-65 Sync Signatures:**
   - On macOS 26 and iOS/iPadOS 26, each device generates a companion **ML-DSA-65** signing key (NIST Level 3, matching
@@ -41,10 +42,11 @@ refusing silent downgrades between OS 26+ devices.
   - `SyncHighWater.pins` enforces a monotone ratchet per epoch: once a peer is seen with post-quantum keys, a
     replacement record for that peer in the same epoch cannot drop them.
 - **Pairing Commitment:**
-  - When post-quantum public keys are present on either side, the 8-word pairing code (`SyncPairingCode`), the QR
-    pairing fingerprint (`SyncPairingTag.fingerprint`), and QR HMAC transcripts (`requestTranscript`, `grantTranscript`)
-    commit to both classical and post-quantum public keys under a `v2` domain tag. Classical-only pairs preserve exact
-    `v1` bytes.
+  - When post-quantum public keys are present on either side, the 8-word pairing code (`SyncPairingCode`, via
+    `pairingKeyMaterial` under `pesto.pair.keys.v2`) and the QR pairing fingerprint (`SyncPairingTag.fingerprint` under
+    `pesto.sync.pair-code.keys.v2`) commit to both classical and post-quantum public keys under `v2` domain tags, while
+    QR HMAC transcripts (`requestTranscript`, `grantTranscript`) keep their `"req"`/`"grant"` prefixes and append
+    length-prefixed PQ keys inline. Classical-only pairs preserve exact `v1` bytes.
 - **Companion Keychain Storage & Rotation:**
   - Post-quantum private keys live in separate this-device-only Keychain items (`net.copypesto.pesto.syncDevicePQKeys`,
     `net.copypesto.pesto.inboxPQKey`) using `integrityCheckedRepresentation`, leaving classical items untouched.

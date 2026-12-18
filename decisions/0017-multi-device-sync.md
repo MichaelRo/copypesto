@@ -11,19 +11,20 @@ exposing an attackable device-management surface.
 
 ## Decision
 **One-writer folder layout (`Pesto Sync/`, `Core/Sync` with zero networking APIs, `SyncNetworkScanTests`).**
-- `vault.pestosync` (`vault-<epoch>.pestosync` on Reset Sync): written once by the group creator (magic, version, 16-byte
-  vault id, `HMAC(syncKey, "pesto.sync.check.v1" | vault id | epoch)`, signed).
-- `devices/<device id>/` (random device id, strictly `[A-Za-z0-9_-]`, ≤ 64 bytes, never a path traversal):
-  - `device.pestodev`: sealed under sync key, signed (name, Ed25519 + ML-DSA-65 signing keys, X25519 + X-Wing agreement
-    keys, enrolled-by/at; ADR 0018).
+- `vault-<epoch>.pestosync` (starting at `vault-1.pestosync`, incrementing on Reset Sync): written once per epoch by
+  the creator (magic, version, 16-byte vault id, `HMAC(syncKey, "pesto.sync.check.v1" | vault id | epoch)`, signed).
+- `left/<device id>`: root-level signed departure marker written on Leave Sync.
+- `devices/<device id>/` (random device id, strictly `[A-Za-z0-9][A-Za-z0-9_-]*`, ≤ 64 bytes, never a path traversal):
+  - `device.pestodev`: sealed under sync key, signed (device id, name, Ed25519 + ML-DSA-65 signing keys, X25519 + X-Wing
+    agreement keys, epoch, `createdAt`; ADR 0018).
   - `about.pestoinfo`: sealed under epoch sync key (AAD: group, epoch, device id), signed over exact bytes (device kind,
     who this device allowed and when).
   - `log/<first seq>-<last seq>.pestolog`: immutable segments written `.partial` → renamed; compacted past 100 segments
-    into `snapshot-<seq>.pestosnap`.
+    into a new `.pestolog` segment whose signed manifest sets `snapshot: true`.
   - `blobs/<HMAC(HKDF(syncKey, "pesto.sync.blobname.v1"), plain SHA-256)>.pestoblob`: immutable payloads > 256 KB.
   - `apps.pestoapps` (`SyncAppCatalog`, written by Macs only, up to 128 newest apps, ≤ 8 KB PNG icons, sealed and signed;
     read into `SourceAppCatalogStore` on iOS, max 256 apps, cleared by Clear History; ADR 0013).
-  - `head.pestohead` and signed departure marker on Leave Sync.
+  - `head.pestohead`: signed cursor file for this device.
 - Foreign files and provider conflict copies are ignored. Undownloaded cloud placeholders (`SF_DATALESS` on any
   provider, `SyncFileAvailability`) are requested in background and skipped until hydrated.
 
@@ -40,7 +41,10 @@ exposing an attackable device-management surface.
 - **Separate sync key & opt-in per device (`Setting.syncEnabled`, default `false`):** never auto-enabled; history key
   never syncs. Uses iCloud Keychain (`kSecAttrSynchronizable`, account `sync-key.<vault id>.<epoch>`) when profile-signed
   (`make release SYNC_PROFILE=…`, `scripts/check-sync-signing.sh`), or a this-device Keychain item joined manually.
-  Turning off stops I/O; Leave Sync removes this device's folder, writes a signed departure marker and deletes its key.
+  Turning off stops I/O; Leave Sync writes the signed `left/<device id>` departure marker, removes `devices/<device id>`,
+  disables the journal, clears `SyncHighWater` and rotates `syncDeviceSerial`, without deleting keys (deleting a
+  synchronizable iCloud Keychain sync key would remove it from other devices on the same Apple Account; only Reset Sync
+  rotates the epoch key).
   On iOS, folder access is reference-counted per holder (foreground + background refresh), cancellation is checked
   between segments/records, and stale bookmarks renew automatically when resolvable.
 - **Merge through `StorageService.ingest`:** hybrid logical clock `(wall ms, counter, device id)`. Matches by id first

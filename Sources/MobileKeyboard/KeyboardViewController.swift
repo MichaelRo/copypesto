@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Pesto's optional keyboard (ADR 0022-0063). It types numbers and punctuation into the app, and with Full Access
+/// Pesto's optional keyboard (ADR 0022). It types numbers and punctuation into the app, and with Full Access
 /// inserts the clips of the sealed quick-insert set that AutoFill reads too; its search page's letters type only into
 /// its own field. It never opens the store, the history key or the inbox's private key and makes no network request.
 /// Only `KeyboardClipboardCapture` reads the general pasteboard, and only what the person chose to save (ADR 0022).
@@ -262,7 +262,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         updateHeightIfNeeded()
         // Selected text is offered to save, read from the field each time; nothing of it is kept unless saved (ADR
-        // 0105).
+        // 0022).
         let selection = KeyboardSelection.saveable(textDocumentProxy.selectedText)
         if selection != savedSelection { savedSelection = nil }
         let offered = selection == savedSelection ? nil : selection

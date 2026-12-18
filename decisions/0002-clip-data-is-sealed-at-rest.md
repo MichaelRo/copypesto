@@ -34,12 +34,13 @@ open:
   ADR 0006), and `PictureFingerprint` (two SHA-256 digests ruling out lookalike PNGs without a full decode, never synced
   or backed up), all inside one JSON `ItemMetadata` in `metadataCiphertext` (`metadata`);
 - the on-device search-by-meaning vector, `embeddingCiphertext` (`embedding`);
-- link preview images, one sealed file per item (`LinkPreviewImageStore`);
+- link preview images, one sealed file per item (`LinkPreviewImageStore`, AAD `<item id>`);
 - a picture's full recognized text up to 100,000 UTF-8 bytes in its own sealed file (`RecognizedTextStore`,
   `recognized-text/<clip id>.bin`, AAD `pesto.v2|<id>|recognized-text`, mode `0600`), written only when the text is at
   least 500 characters and never for a picture that holds a secret; deleted with the clip and wiped by Clear Everything;
-- learned sensitivity rules in `learned-sensitivity.sealed` (AES-GCM under the history key, filename as AAD, mode `0600`,
-  per device, never synced, backed up or put in the app group; ADR 0003);
+- learned sensitivity rules in `learned-sensitivity.sealed` (AES-GCM under the history key via `SealedFile`, AAD
+  `pesto.sealed-file:learned-sensitivity.sealed`, mode `0600`, per device, never synced, backed up or put in the app
+  group; ADR 0003);
 - the duplicate fingerprint is an HMAC under a key derived from the install key (`ContentHash`), not a bare hash.
 
 Opened previews, metadata and vectors are cached in memory in `PreviewTextCache` and dropped when the history locks or

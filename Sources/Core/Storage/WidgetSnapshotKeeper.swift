@@ -38,7 +38,7 @@ public final class WidgetSnapshotKeeper {
         /// The source line a clip's card shows (its app, or Another device), read off the main actor.
         public var source: @Sendable (ClipboardItem) -> String?
         public var now: @MainActor () -> Date
-        /// An app's icon as a PNG, read on the main actor once the clips are chosen (ADR 0022).
+        /// An app's icon as a PNG, read on the main actor once the clips are chosen (ADR 0023).
         public var appIcon: @MainActor (String) -> Data?
 
         public init(

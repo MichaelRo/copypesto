@@ -309,7 +309,7 @@ prompt or a macOS permission dialog (screen recording after a screenshot) makes 
 - `TopShelfUndoUITests` verifies the banner fits inside the top shelf and is reachable after deleting a clip or collection.
   It uses ⌘Z to verify both items return. `make bench-undo` measures timing.
 
-**Cards, cover, No Results and the click hint (ADRs 0015, 0016)**
+**Cards, cover, No Results and the click hint (ADRs 0003, 0009, 0015)**
 - Content-first cards visual spot-check on physical display (`test_coveredCard_showsNumberKindAndAge`, `CardConcealmentTests`, `CoveredMenuWiringTests`, `FilterMenuLabelTests` cover automated checks).
 
 The November hand-check audit retains physical checks for actual host keyboard height, swift scroll reversals, the
@@ -458,7 +458,7 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
   Large preview fits without clipping the header; the ↗ button opens Pesto at Keyboard & AutoFill. Pesto's own
   Keyboard & AutoFill page shows the same preview framed as the keyboard and follows the size picker. The AutoFill
   picker has no gear (ADR 0022).
-- **Cards like the app's** (ADR 0022): with sync on and clips from the Mac, keyboard, AutoFill and widget cards lead
+- **Cards like the app's** (ADRs 0022, 0023): with sync on and clips from the Mac, keyboard, AutoFill and widget cards lead
   their foot line with the app's icon and glow faintly in its color, light and dark; Increase Contrast turns the glow
   off; a tinted or clear Home Screen and the Mac's desktop widget show no glow or icon.
 - **Language key** (ADR 0022): with English and Hebrew keyboards, the search page shows EN beside 123; a tap shows HE

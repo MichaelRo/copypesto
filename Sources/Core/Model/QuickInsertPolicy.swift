@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The bounds of the quick-insert set (ADR 0022, widened by ADR 0022): a list an AutoFill extension or the keyboard
+/// The bounds of the quick-insert set (ADR 0022): a list an AutoFill extension or the keyboard
 /// opens and draws well inside its memory limit. The set carries text; thumbnails sit beside it in sealed sidecar files
 /// (`QuickInsertThumbStore`), so a picture never takes a clip's room.
 public enum QuickInsertPolicy {

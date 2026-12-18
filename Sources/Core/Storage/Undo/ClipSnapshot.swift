@@ -77,7 +77,7 @@ public struct ClipSnapshot: Sendable {
     let blob: Blob?
     /// The link preview image file as it is on disk (sealed), restored beside the clip.
     let linkPreviewFile: Data?
-    /// The sealed file holding a picture's whole recognized text (ADR 0009), restored beside the clip.
+    /// The sealed file holding a picture's whole recognized text (ADR 0002), restored beside the clip.
     let recognizedTextFile: Data?
     /// The clips that held the same text and stayed when this one was deleted (ADR 0016), so an undo tells them apart
     /// from a copy of that text made after the delete.

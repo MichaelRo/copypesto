@@ -10,13 +10,13 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
 
 ## Decision
 **Sealed quick-insert set (`quick-insert.pestoquick`) & sidecar thumbnails (`QuickInsertThumbStore`).**
-- Enabled by `Setting.quickInsertEnabled` (*Insert from Pesto in other apps*, off by default; turning off removes the
-  set, thumbnail/GIF sidecars, keyboard additions file and key).
-- Sealed with AES-GCM-256 (`PESTOQIS`, AAD `pesto.quick-insert.v1`, atomic write with complete file protection, **3 MB**
-  read cap) under a dedicated random 256-bit key (`AppIdentity.quickInsertKeyAccount`) in Keychain group
-  `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert` shared only by `PestoMobile`, `PestoAutoFill` and
-  `PestoKeyboard` (this-device-only, never synchronized). **This key opens only the quick-insert set, its sidecars and
-  the HKDF-derived keyboard additions file.**
+- Enabled by `Setting.quickInsertEnabled` (*Insert from Pesto in other apps*, default `true` in `Setting.swift`; turning
+  it off removes the set, thumbnail/GIF sidecars, keyboard additions file and key).
+- Sealed with AES-GCM-256 (`PESTOQIS`, AAD `PESTOQIS || 0x01 || pesto.quick-insert.v1`, atomic write with complete file
+  protection, **3 MB** read cap) under a dedicated random 256-bit key (`AppIdentity.quickInsertKeyAccount`) in Keychain
+  group `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert` shared only by `PestoMobile`, `PestoAutoFill` and
+  `PestoKeyboard` (this-device-only, never synchronized). **This key opens only the quick-insert set, its thumbnail and
+  GIF sidecars, and the HKDF-derived keyboard additions file.**
 - **Eligibility (`ShortcutClipSearch.isOfferedOutsidePesto`):** never secrets (including pictures whose OCR text holds
   a secret), pending clips, content-filter-flagged clips, expiring clips, `.file` clips or locked-collection clips
   (ADR 0003). Emptied on Clear History and History Lock (unless `Setting.showsClipsOutsideWhileLocked` is on, ADR 0020);
@@ -26,12 +26,17 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   a 300-clip window), ≤ 32 KB/clip, **1 MB** text budget, **512 KB** titles/sources budget, up to 120 pictures with
   recognized text up to 8 KB each / 512 KB total (truncated to 1 KB rather than dropped), plus up to 12 app icons
   (≤ 48 KB) and source colors (`SourceAppLook`) so extension cards match the app (`QuickInsertCardFace`, ADR 0013).
-- **Thumbnail sidecars:** each picture thumbnail (≤ 240 px, ≤ 24 KB, PNG if transparent else JPEG) lives in its own
-  sealed file `quick-insert-thumbs/<clip id>.<revision>.pestothumb` (total ≤ 4 MB, same key, clip id + revision as AAD,
-  opened on demand when drawn; removed on clear/lock/off/error).
+- **Thumbnail & GIF sidecars:** each picture thumbnail (≤ 240 px, ≤ 24 KB, PNG if transparent else JPEG) lives in its
+  own sealed file `quick-insert-thumbs/<clip id>.<revision>.pestothumb` (total ≤ 4 MB, same key, clip id + revision as
+  AAD, `.completeFileProtectionUntilFirstUserAuthentication`, opened on demand when drawn); animated GIFs live in
+  `quick-insert-gifs/<clip id>.pestogif` (`QuickInsertGIFStore`, up to 8 GIFs, ≤ 6 MB each / 24 MB total, same key, AAD
+  `quick-insert-gif:<clip id>`, `.completeFileProtectionUntilFirstUserAuthentication`). Both sidecar folders are removed
+  on clear/lock/off/error.
 
 **AutoFill text insertion (`PestoAutoFill`, `net.copypesto.pesto.autofill`).**
-- Declares `ProvidesTextToInsert` only (never passwords, passkeys or OTPs; every other entry point cancels).
+- `Info.plist` declares `ProvidesTextToInsert` and `ProvidesPasswords` (no passkeys or OTPs; pinned by
+  `EntitlementsTests`), while `AutoFillViewController` only serves `prepareInterfaceForUserChoosingTextToInsert` and
+  cancels every credential, password, passkey and OTP entry point.
 - Displays searchable Pinned, Snippets and Recent text cards (`QuickInsertCardFace`), with Cancel and search in the
   toolbar and no settings button (`ExtensionRuntimeCallTests` enforces no gear/directions alert and no string-selector
   private API calls across extensions).

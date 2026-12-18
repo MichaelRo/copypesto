@@ -13,7 +13,7 @@ struct WidgetCardTile: View {
     var copied = false
     var isWholeWidget = false
     var isRoomy = false
-    /// The app's icon from the snapshot (ADR 0022).
+    /// The app's icon from the snapshot (ADR 0023).
     var appIcon: Data?
 
     @Environment(\.widgetRenderingMode) private var renderingMode

@@ -56,7 +56,7 @@ checks on a device:
   menu; no secret is ever offered (ADR 0022);
 - the keyboard: Settings → General → Keyboard → Keyboards → Add New Keyboard → Pesto, with and without Full Access,
   in another app's text field (ADR 0022; the list is in `docs/testing.md`, "The keyboard on a device");
-- the widget on the Home Screen, its Copy action, and the Locked state (ADR 0023, 0020);
+- the widget on the Home Screen, its Copy action, and the Locked state (ADRs 0020, 0023);
 - the share sheet from Safari, Notes and Photos (ADR 0021);
 - "Add Clipboard to Pesto" from the Action Button or Back Tap, and iOS's paste prompt;
 - the checks that need Apple Intelligence or a real GIF in another app (AI actions, Ask, Describe Image, sharing a GIF in and out) are listed in `docs/testing.md`, "iPhone and iPad: what only a device can check".

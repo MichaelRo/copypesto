@@ -4,7 +4,7 @@ import SwiftData
 
 extension StorageService {
     /// The apps the newest synced clips came from, newest first, each with the name, icon and color this Mac
-    /// resolves for it (ADR 0013). Apps it cannot draw an icon for are left out; an iPhone resolves none, so it
+    /// resolves for it (ADR 0017). Apps it cannot draw an icon for are left out; an iPhone resolves none, so it
     /// writes no catalog.
     func syncAppCatalogEntries(scanning limit: Int = 2000) async throws -> [SyncAppCatalog.Entry] {
         // A device that cannot resolve an app (an iPhone) writes nothing, so it need not read a page of clips.

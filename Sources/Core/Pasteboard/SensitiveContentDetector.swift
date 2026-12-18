@@ -134,7 +134,8 @@ public enum SensitiveContentDetector {
 
     /// The longest text `detectAnywhere` reads line by line and word by word: the whole text a picture's recognized
     /// text
-    /// can hold (`RecognizedText.maxBytes`, ADR 0009), so a key deep in a long screenshot is found like one at the top.
+    /// can hold (`RecognizedText.maxBytes`, ADRs 0002, 0003), so a key deep in a long screenshot is found like one at
+    /// the top.
     static let maxLineScanBytes = 100_000
 
     /// Like `detect`, but for text that merely *contains* a secret, such as OCR of a screenshot: tries the whole

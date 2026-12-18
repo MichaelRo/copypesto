@@ -48,7 +48,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// When History Lock grace expires on iOS (if `showsClipsOutsideWhileLocked` is off): once reached, the widget
     /// switches to Locked even while Pesto is suspended in the background.
     public let expiresAt: Date?
-    /// Each shown app's icon once, by bundle ID (ADR 0022): a PNG of at most `SourceAppIcons.maxIconBytes`.
+    /// Each shown app's icon once, by bundle ID (ADR 0023): a PNG of at most `SourceAppIcons.maxIconBytes`.
     public let appIcons: [String: Data]
 
     public init(

@@ -21,11 +21,11 @@ public struct WidgetClip: Codable, Equatable, Identifiable, Sendable {
     public let isPinned: Bool
     /// A JPEG at most `WidgetSnapshotPolicy.thumbnailMaxPixel` on its longer side, or a PNG for a transparent picture.
     public let thumbnail: Data?
-    /// The app it came from, a key of `WidgetSnapshot.appIcons` (ADR 0022).
+    /// The app it came from, a key of `WidgetSnapshot.appIcons` (ADR 0023).
     public let sourceBundleID: String?
     /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0013).
     public let sourceColorHex: String?
-    /// A screen capture or a transparent picture is placed as on the Mac and in the library (ADR 0006).
+    /// A screen capture or a transparent picture is placed as on the Mac and in the library (ADR 0015).
     public let pictureSignals: PictureSignals?
 
     public init(

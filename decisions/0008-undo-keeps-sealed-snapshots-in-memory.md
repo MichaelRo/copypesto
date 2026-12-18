@@ -33,7 +33,9 @@ latency and memory budgets (< 100 ms open, < 150 MB steady-state).
    (ADR 0003).
 6. **Excluded from Undo (`UndoPolicy`):** self-expiring clips (burn after paste, kept password-manager credentials,
    ADR 0004), credentials, pending-analysis clips, clips over `maxClipBytes` (4 MB, checked via plain `byteSize`), and
-   batches over `maxClipsPerEntry` (200 clips). Any batch containing an excluded clip is non-undoable as a whole.
+   batches over `maxClipsPerEntry` (200 clips). Deleting a mixed batch of ≤ 200 clips keeps Undo snapshots for the
+   holdable subset (`UndoPolicy.holdable`), and `ShelfDeleteConfirmation` reports how many clips can be undone; only
+   batches over 200 clips or with zero holdable clips are non-undoable as a whole.
 7. **Not undoable by design:** Clear History, Clear Everything, retention and clear-on-quit sweeps, backup restores,
    double-⌘C appends, pastes, and automatic background analysis (screening, link previews, vectors).
 8. **Wipe invariant:** every path that wipes or locks history (`clearHistory`, `clearEverything`, key recovery, History

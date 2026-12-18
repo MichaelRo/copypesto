@@ -16,7 +16,7 @@ of pictures (`detectAnywhere`, up to 100,000 bytes for OCR and up to `ClipSizePo
 50,000-byte whole-line windows, splitting oversized lines into 10,000-character pieces). For pictures, `detectAnywhere`
 also joins consecutive all-digit tokens across line breaks matching printed card groupings (`4-4-4-4`, `4-6-4`,
 `4-6-5`, `4-4-4-4-3`) with 13–19 digits, Luhn and issuer prefix checks. Categories (`SensitivityCategory`): `credit_card`,
-`ssn`, `jwt`, `api_key`, `oauth_token`, `private_key`, `password`, `markedSecret` and `credential` (kept allowance copy,
+`ssn`, `jwt`, `api_key`, `oauth_token`, `private_key`, `password`, `marked_secret` and `credential` (kept allowance copy,
 ADR 0004). No separate Password clip type exists; passwords are text masked with Treat as Secret. A hit stores the
 category and `sensitivityMaskedPreview` while the real payload stays sealed (ADR 0002); a picture holding a secret
 keeps no recognized-text file and uses the secret cover (lock, mask, "Picture", category badge), never the
@@ -43,8 +43,10 @@ with zero cleartext temp files (`offersFileRepresentation == false` for secrets)
 **One authentication window (`AuthenticationGrace`).** One setting ("Ask for Touch ID again after": 1, 5, 15 or 60
 minutes, default 5) governs both the grace window and the History Lock idle timeout. Held in memory; cleared on lock,
 sleep or wake.
-- Uses grace window: History Lock unlock, Show, Decode JWT, opening a locked collection, Show on a learned text rule,
-  and Allow for a built-in excluded app (ADR 0004).
+- Always authenticates when active: unlocking an active History Lock (`HistoryLockPolicy.unlock`, which starts a new
+  grace window; the setting also governs the idle lock timeout).
+- Uses grace window: Show, Decode JWT, opening a locked collection, Show on a learned text rule, and Allow for a
+  built-in excluded app (ADR 0004).
 - `ProtectedAction` (backup, restore, export, import) asks only while History Lock is on.
 - Always asks fresh (`requireFresh`): turning History Lock off, showing recovery keys (ADRs 0010, 0017), Clear Everything.
 - On Mac, authentication draws inside the shelf (`LAAuthenticationView`, `BiometricLockOverlay`) so the shelf stays open.
@@ -56,11 +58,12 @@ sleep or wake.
 `BrowserShareSignature` via `CGWindowListCopyWindowInfo` (owner, layer, bounds; never titles). **Hide Clip Contents**
 covers manually (menu, Shortcuts, Focus filter, optional global shortcut; not persisted). `ContentCover` is the one rule.
 - `CoverFacts` (Core) is the sole input to `CoveredCardFace` and VoiceOver on covered cards: only the ⌘ number (1–9),
-  kind as one plain word (`Text`, `Link`, `Image`, `File`, `Color`, `Code`; any secret reads `Text`) and relative age.
+  kind as one plain word (`Text`, `Link`, `Image`, `File`, `Color`, `Code`; any secret reads `Text`), relative age, and
+  optional user color mark (`mark: ClipMark?`).
   Never app name/tile, sensitivity category, size, title, file name, link host, color hex/tint or thumbnail. On iOS,
   `ItemFootLineView(covered:)` shows age only.
-- Screen-share covered context menus offer only `CardMenuItem.coveredAllowed` (Paste, Paste as Plain Text, Copy, Delete,
-  Show; verified by `CoveredMenuWiringTests`). Content-filter blurs keep full management menus.
+- Screen-share covered context menus offer only `CardMenuItem.coveredAllowed` (Paste, Paste as Plain Text, Copy, Delete;
+  verified by `CoveredMenuWiringTests`) plus Show wired separately. Content-filter blurs keep full management menus.
 
 **Locked collections (per device).** `Setting.lockedCollections` stores locked plain-collection ids on this device only
 (never synced or backed up; smart collections cannot be locked). `CollectionLock` enforces:
@@ -90,11 +93,11 @@ on-device admission with hiding previously flagged clips (leaving existing histo
   Add Rule (`LearnedRuleTeachersTests`), never inferred, runs after admission (never drops copies), and covers local
   copies from that app in every filter mode.
 - When "Learn from my choices" is on (default), choices teach up to 500 rules in `learned-sensitivity.sealed` (ADR 0002):
-  site rules (`coverSite`, `showSite` — never overriding the built-in blocklist), text rules keyed only by keyed
+  site rules (`coverHost`, `showHost` — never overriding the built-in blocklist), text rules keyed only by keyed
   `contentHash` (never storing clip text; Settings → Show uses `LearnedRulePeek` after authentication to peek from live
   history up to 500 chars, ignoring locked collections), and `coverApp`. Only user actions teach (never sync, restore,
-  Undo, Shortcuts or AppleScript); undoing a choice forgets the rule it taught. Past 500 rules, show-rules evict before
-  hide-rules.
+  Undo, Shortcuts or AppleScript); undoing a choice forgets the rule it taught. Past 500 rules, show-rules evict first,
+  then hide-rules, with `coverApp` rules evicted last.
 - **Sync tighten-only invariant (ADR 0017):** a clip's `SyncCuration.sensitivity` travels when secrets sync (never
   `credential`; receiver adopts stricter category and maps unknown categories to `markedSecret`). Local
   `ItemMetadata.shownByChoice` outlasts remote updates only for heuristic categories. Sync never uncovers a clip the

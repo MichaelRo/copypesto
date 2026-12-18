@@ -22,9 +22,10 @@ single-process store invariant (ADRs 0002, 0011).
   never hold the history key and never hold the inbox private key. Without a published public key, saving is refused
   ("Open Pesto once first").
 - **Format & bounds (`InboxPolicy`):** header `PESTOINB`, version byte (`1` or `2`), 16-byte key id and encapsulated
-  key bound as AAD; payload carries version, timestamp, type identifier and data. Only UTF-8 text/links and supported
-  raster image formats are accepted (checked on seal and on open). Text up to `ClipSizePolicy.maxTextBytes` (10 MB);
-  pictures up to 20 MB (else ImageIO-downsampled to 2,560 px PNG or refused); capped at 50 pending files and 200 MB.
+  key bound as AAD; payload carries version, timestamp, type identifier and data. Accepted types (checked on seal and
+  open): UTF-8 text/links (`≤ 10 MB`), supported raster image formats (`≤ 20 MB`, else ImageIO-downsampled to 2,560 px
+  PNG or refused), PDFs (`com.adobe.pdf`, `≤ 10 MB`) and file URLs (`public.file-url`, `≤ 10 MB`); capped at 50 pending
+  files and 200 MB.
 - **Drain on activation (`InboxDrain`):** when the main app becomes active (and history is unlocked), each `.pestoinbox`
   file opens under the app's private key and routes through `StorageService.ingest` (applying size bounds, secret scan,
   masking, sealing and sync), then deletes the file. Corrupt, wrong-key, truncated or refused files are deleted and

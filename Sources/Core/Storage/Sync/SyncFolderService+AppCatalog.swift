@@ -4,9 +4,9 @@ import os
 
 private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "SyncFolderService")
 
-/// The app catalog each device writes and the others read (ADR 0013), kept off an idle pass.
+/// The app catalog each device writes and the others read (ADR 0017), kept off an idle pass.
 extension SyncFolderService {
-    /// Writes this device's app catalog when its list changed (ADR 0013). A failure is logged and tried again on the
+    /// Writes this device's app catalog when its list changed (ADR 0017). A failure is logged and tried again on the
     /// next pass; it never stops the exchange.
     func writeAppCatalogIfChanged(_ found: SyncGroup) async {
         let sequence = ownLast.sequence

@@ -36,7 +36,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public let sourceBundleID: String?
     /// The app's color as `#RRGGBB`, for the card's foot glow (ADR 0013).
     public let sourceColorHex: String?
-    /// A screen capture or a transparent picture is placed as in the library (ADR 0006).
+    /// A screen capture or a transparent picture is placed as in the library (ADR 0015).
     public let pictureSignals: PictureSignals?
 
     public var hasRecognizedText: Bool {

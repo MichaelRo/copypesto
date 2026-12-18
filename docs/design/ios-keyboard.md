@@ -1,6 +1,6 @@
 # Optional iOS Keyboard Extension (`PestoKeyboard`) — Research & Design Spec
 
-Status: Shipped (`PestoKeyboard` is implemented per accepted ADR 0022; extensions beyond those are proposed in ADR 0022).
+Status: Shipped (`PestoKeyboard` is implemented per accepted ADR 0022).
 Builds on ADR 0022 (sealed quick-insert set for AutoFill) and ADR 0020 (History Lock and `showsClipsOutsideWhileLocked`).
 Amends ADR 0020 ("No keyboard extension"): the keyboard stays strictly **optional** while AutoFill (`PestoAutoFill`) remains the zero-Full-Access default.
 
@@ -36,7 +36,7 @@ Everything required to produce, seal, filter, and clear the insertable clip set 
 | `QuickInsertKeyStore` | `Sources/Core/Crypto/QuickInsert/QuickInsertKeyStore.swift` | Stores/loads the AES-256 key (`AppIdentity.quickInsertKeyAccount`) via `SharedKeychainSecretStore` in `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert`. |
 | `QuickInsertThumbStore` | `Sources/Core/Crypto/QuickInsert/QuickInsertThumbStore.swift` | Per-picture sealed thumbnail files (`quick-insert-thumbs/<id>.<revision>.pestothumb`, AES-GCM under the quick-insert key with id and revision as associated data; 24 KB each, 4 MB in all). The app rewrites only the ones whose revision changed; the keyboard opens one per visible card and falls back to an inline thumbnail for an older set. |
 | `QuickInsertTarget` & `MobileAppState+QuickInsert.swift` | `Sources/Mobile/` | Rewrites `quick-insert.pestoquick` 1 s after store saves and on leaving foreground; empties on Clear History or when `historyLock.holdsOutsideSurfaces`; removes file + key when disabled. |
-| `Setting.quickInsertEnabled` | `Sources/Core/Runtime/Setting.swift` | Boolean (`false` by default) controlling whether the app writes `quick-insert.pestoquick`. |
+| `Setting.quickInsertEnabled` | `Sources/Core/Runtime/Setting.swift` | Boolean (`true` by default) controlling whether the app writes `quick-insert.pestoquick`. |
 | `Setting.showsClipsOutsideWhileLocked` | `Sources/Core/Runtime/Setting.swift` | Boolean (`false` by default; ADR 0020). When History Lock is on and this is off, `MobileAppState+QuickInsert` writes `QuickInsertSet.empty`. |
 | `AutoFillViewController` & `InsertPickerView` | `Sources/MobileAutoFill/` | Reference consumer: opens `QuickInsertFile.current` with `QuickInsertKeyStore`, builds `QuickInsertMenu`, handles `.unavailable` / `.empty` / `.ready`, shares `Sources/MobileShare/BrandAccent.swift`. |
 
@@ -249,7 +249,7 @@ Model the view state cleanly in a testable pure struct (similar to `QuickInsertM
 5. Update `SettingsView.swift` copy (and `ADR 0020` amendment ADR).
 
 ## 8. The keyboard after ADR 0022 (2026-11-25)
-Sections 5.1–5.3 describe the first version; ADR 0022 supersede them where they differ, and ADR 0022 removes the word search and Return's Insert: selected text offers *Save Selection*, and All is newest first.
+Sections 5.1–5.3 describe the first version; ADR 0022 supersedes them where they differ and removes the word search and Return's Insert: selected text offers *Save Selection*, and All is newest first.
 - **Shelf:** the library's chips with a round search key beside them; a gear chip at the end of the row (no word,
   ADR 0022) opens settings inside the keyboard (`KeyboardSettingsPanel`: back to Clips, Keyboard Settings, an Open
   Pesto button; the size, with the person's own cards previewed at it in as many rows as the keyboard will show,

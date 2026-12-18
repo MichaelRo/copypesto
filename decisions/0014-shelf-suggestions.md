@@ -18,8 +18,12 @@ local paste counts. UI copy uses "suggestion" (never "magic" or "smart slot").
      shortcut went unused for ≥ 14 days ("Got It" button only; not counted as a decline).
    - **Dormant shortcut release:** pinned shortcut unused for ≥ 60 days (`shortcutLastUsedAt` or arming date). Accepting
      frees the slot while keeping the clip pinned.
-   - **Snippet suggestion:** triggered by repeated look-alike clips (`TemplateInferrer`, ADR 0016) or eligible unpinned
-     repeated text; accepting opens the clip/snippet flow pre-filled with inferred placeholders.
+   - **Snippet suggestion:** triggered by a near-twin family of ≥ 3 unpinned look-alike clips spanning ≥ 2 days
+     (`TemplateInferrer`, ADR 0016; pasted at least once this run); accepting opens the clip/snippet flow pre-filled
+     with inferred placeholders.
+   - **Sync post-quantum upgrade prompt:** `ShelfSuggestionPolicy.next` also evaluates
+     `ShelfSuggestion.syncPostQuantumUpgrade(epoch:)` ahead of clip suggestions (without requiring hotkeys or
+     Accessibility) to prompt pre-PQ sync groups to rotate keys (ADR 0018).
 2. **Non-intrusive presentation:**
    - Draws inside the bottom `ShelfBannerCapsule` slot (shared with Undo, ADR 0009), never moving cards or toolbar,
      never stealing focus, and never quoting clip text ("this clip").

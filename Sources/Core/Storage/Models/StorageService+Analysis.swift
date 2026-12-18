@@ -39,7 +39,7 @@ struct IngestAnalysisInput {
 struct IngestAnalysis {
     /// The first `CardPreviewText.previewLength` characters of the picture's text: its preview.
     var ocrText: String?
-    /// The whole text, up to `RecognizedText.maxBytes` (ADR 0009). Kept in a file only when it is longer than the
+    /// The whole text, up to `RecognizedText.maxBytes` (ADR 0002). Kept in a file only when it is longer than the
     /// preview and nothing in it is a secret.
     var recognizedText: String?
     var isNSFW = false
@@ -299,7 +299,7 @@ extension StorageService {
         startEmbedding(for: item, text: input.text)
     }
 
-    /// The whole text of a picture is kept in its own sealed file when the preview cut it (ADR 0009), after the clip is
+    /// The whole text of a picture is kept in its own sealed file when the preview cut it (ADR 0002), after the clip is
     /// saved, so a failed save leaves no file. A secret keeps none: only the mask is stored for it.
     private func keepRecognizedText(_ text: String?, for item: ClipboardItem) {
         guard item.type == .image, item.sensitivityRaw == nil, let text, RecognizedText.needsFile(text) else { return }

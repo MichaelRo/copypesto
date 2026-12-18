@@ -39,8 +39,9 @@ frame bounds on every in-sandbox decode path.
 - **Core & iOS Decode Hardening:**
   - `PerceptualHasher.pixelDigest` checks header dimensions with `multipliedReportingOverflow` before decoding pixels.
   - `ImageDownsampler.boundedImage` fails closed (`nil`) when header dimensions are missing or non-positive.
-  - `ImageDownsampler.pdfThumbnailPNG` and `CollectionFilePolicy.opensAsPDF` enforce byte limits and finite positive
-    `cropBox` bounds.
+  - `ImageDownsampler.pdfThumbnailPNG` enforces byte limits and finite positive `cropBox` bounds, and
+    `ImageDownsampler.opensAsPDF` (called with `CollectionFilePolicy.maxPayloadBytes`) enforces byte limits, positive
+    page count and `!isEncrypted`.
   - iOS `ItemProviderCapture` routes image conversion through `ImageDownsampler.thumbnailPNG(from:maxPixel:)`, and
     `GIFFrames.decode` caps frame count at 2,000.
 

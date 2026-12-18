@@ -110,7 +110,7 @@ To bring a language back:
 1. Have a native speaker review it, every string and the App Store copy in `docs/app-store-localizations.md`. Machine-quality translations are why they were parked.
 2. `make park-locales RESTORE=1` (`python3 scripts/park-locales.py --restore`) merges the parked translations into the live catalogs. Keys that no longer exist are reported and dropped.
 3. Update `LocalizationRoutingTests`, add the language to `ASC_LOCALES` for the App Store upload, and add its slug to `PUBLISHED_LOCALE_SLUGS` in the website repository, the web equivalent of this list.
-4. Write an ADR that supersedes 0096.
+4. Write an ADR that supersedes 0001.
 
 `make park-locales` parks again, and is safe to repeat. `make test-scripts` runs the script tests. `make remove-app-store-locales` lists the App Store Connect localizations outside `ASC_LOCALES` and deletes them only with `CONFIRM=1`.
 

@@ -42,7 +42,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var pendingTextEditSave: Task<Void, Never>?
     /// Sync with the person's other devices, once the history is open (`MobileAppState+Sync.swift`).
     var sync: MobileSync?
-    /// The apps a Mac's clips came from, with their icons and colors (ADR 0013), read from the sync folder.
+    /// The apps a Mac's clips came from, with their icons and colors (ADR 0017), read from the sync folder.
     let sourceApps = SourceAppCatalogStore()
     var peerDeviceNames: [String: String] {
         guard !isHistoryLocked else { return [:] }

@@ -17,7 +17,7 @@ hover card, menu transform or stack panel.
 
 `FocusRestoration.waitForKeyboardFocus` polls `SystemKeyboardFocusProbe` every 5 ms (500 ms ceiling; 200 ms on
 activation notification) until the target holds keyboard focus; the shelf hides in `PanelMotion.hideDuration` (0.12 s).
-Every paste runs through `PasteTaskTracker` (cancelled on sleep/wake/lock) and `OwnWriteGate` (`AppState.writeToPasteboard`)
+Every paste runs through `PasteTaskTracker` (canceled on sleep/wake/lock) and `OwnWriteGate` (`AppState.writeToPasteboard`)
 so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState.beginWrite(protected: true)`
 (`.currentHostOnly`, concealed, cleared after `secretClearDelay` 30 s).
 
@@ -35,8 +35,8 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
   field with Ask and Cancel in the middle, one-click filter chips right (including a Date chip for custom ranges beyond
   Today/Yesterday). Chosen filters appear as removable tokens inside the field.
 - **Search key handling (`KeyNavCoordinator.handleSearchMode`):** bare `←`, `→`, `↑`, `↓` move between result cards;
-  Return pastes (⇧Return plain text; in the floating window Return copies); modifier arrows (`⌥`/`⌘`/`⇧`/`⌃`), Home and
-  End edit the query caret.
+  Return pastes (⇧Return plain text; in the floating window Return pastes in place by default, or copies when
+  `pinnedWindowAutoPaste` is off); modifier arrows (`⌥`/`⌘`/`⇧`/`⌃`), Home and End edit the query caret.
 - **`NoResultsAdvice`:** names active filters and offers **Clear Filters** (keeping query text), or offers **Clear
   Search** when no filter is active, reachable via Tab/Shift-Tab.
 - **Offer capsules (`ShelfBannerCapsule` / `ShelfCapsuleChrome`):** Suggestion, Undo and import offers share one 30 pt

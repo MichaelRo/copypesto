@@ -15,7 +15,7 @@ plain clips and snippets without Save/Cancel friction or lost edits.
   tokens. Duplicate labels ask once; unknown tokens paste as typed; only pinned snippets expand. Raycast and
   TextExpander imports convert their fill-in tokens into this syntax (ADR 0011).
 - **Prompt panel (Mac):** borderless `.nonactivatingPanel` hosting `SafeHostingView` that becomes key for typing without
-  activating Pesto; Return pastes (⌘Return in multiline), Esc cancels. Owned by `runPasteTask` (cancelled on sleep,
+  activating Pesto; Return pastes (⌘Return in multiline), Esc cancels. Owned by `runPasteTask` (canceled on sleep,
   lock or newer paste; works from `⌃1`–`⌃9` hotkeys too). Stacks prompt for all snippet fields up front.
 - **Remembered values:** last-typed non-sensitive values save inside the snippet's sealed `ItemMetadata` (ADR 0002),
   wiped with history/clear/delete and toggleable in Settings → Snippets. Anything `SensitiveContentDetector` flags is
@@ -68,7 +68,7 @@ plain clips and snippets without Save/Cancel friction or lost edits.
 - One consistent editing model for clips and snippets across Mac and iOS, with zero duplicate rows on sync when
   converting a clip to a snippet.
 - Esc keeps edits (Undo backs them out); removing the last placeholder cleanly converts a snippet back to a pinned clip.
-- Tests: `FillInParserTests`, `TemplateExpanderTests`, `SimilarityPerformanceTests`, `ClipTextEditTests`,
+- Tests: `FillInSnippetTests`, `TemplateExpanderTests`, `SimilarityPerformanceTests`, `ClipTextEditTests`,
   `DuplicateTextTests`, `TextEditPolicyTests`, `TextEditModelTests`, `SnippetStorageTests`, `SnippetConversionTests`,
   `ClipDetailEditingTests`, `ClipPropertyChipsTests`, `MobileTextEditTests`, `ClipInspectorSnapshotTests`,
   `ClipWindowUITests`, `SnippetsPaneOrderTests`.

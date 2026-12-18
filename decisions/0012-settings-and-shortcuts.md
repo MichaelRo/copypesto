@@ -13,8 +13,8 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   not system blue): **General, Appearance, Privacy, Shortcuts, Collections, Snippets, Data**.
 - Each pane is a single grouped `Form` starting with pinned `SettingsPaneHeader`. **Data** starts with **History**
   (stat strip: Clips, On disk, Oldest clip — no Backup stat tile), followed by adjacent **Backup** and **Sync** cards
-  (each with a switch that opens its setup sheet, honest consequence copy — "Deleting a clip on one Mac deletes it on
-  all; sync is not a backup", red warning only when sync is on with no backup — and folder/secrets rows), then "What
+  (each with a switch that opens its setup sheet, honest consequence copy — "Deleting a clip on one device deletes it on
+  all. Sync is not a backup.", red warning only when sync is on with no backup — and folder/secrets rows), then "What
   goes where", Import, Maintenance, Insights and Start Over.
 - **Row-level search:** `SettingsIndex` (Core) lists every searchable row; views tag `.settingsRow("<title>")` inside
   `.settingsRowScrolling()` (`SettingsIndexDriftTests` enforces parity). Matching opens the pane, scrolls to the row

@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import os
 
-/// The apps other devices named in their sync catalogs (ADR 0013), kept on a device that cannot look an app up by
+/// The apps other devices named in their sync catalogs (ADR 0017), kept on a device that cannot look an app up by
 /// its bundle ID (an iPhone), so a card can show the app's icon and glow in its color. It holds what the history's
 /// own plain columns already say (a bundle ID and a name) plus an icon and a color; no clip and no clip's text. One
 /// owner-only file in the support folder; Clear Everything and Leave Sync empty it.

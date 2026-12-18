@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 /// The proof that an artifact in the folder was written by the device that scanned (or showed) a pairing code (ADR
-/// 0121). One tag per direction: the joiner tags its request when it scanned the approver's code, and the approver
+/// 0017). One tag per direction: the joiner tags its request when it scanned the approver's code, and the approver
 /// tags its grant when it scanned the joiner's code. The key comes from the offer's secret and is bound to that one
 /// offer; the transcript binds the vault, the joiner's device id and both devices' public keys, so a provider that
 /// swaps a key, moves a file or replays an older tag fails the check.

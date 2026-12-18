@@ -22,8 +22,9 @@ inside the App Sandbox.
   Foundation Models apply where available (iOS 26+ for AI actions, iOS 27+ for Describe Image/picture screening); iOS 18
   uses native materials and Xcode-generated fallback icons. Control Center's Open Pesto control reads no clip.
 - **Explicit capture & platform limits:** iOS never watches the clipboard in the background; clips enter only via
-  explicit user action (Paste button, new note, Share extension, drag-drop, Shortcut, or opt-in keyboard copy saving,
-  ADRs 0021, 0022), all through `StorageService.ingest`, with device-local `CaptureMethod` sealed in `ItemMetadata`
+  explicit user action (Paste button, new note, Share extension, drag-drop, Shortcut, opt-in add-on-open
+  `Setting.addsCopiesOnOpen` from ADR 0012, or opt-in keyboard copy saving, ADRs 0021, 0022), all through
+  `StorageService.ingest`, with device-local `CaptureMethod` sealed in `ItemMetadata`
   (ADR 0002). The app's single clipboard writer is `MobileClipboard.write` (secrets `localOnly` + 120 s expiry).
   Mac-only features omitted on iOS: background watcher, global hotkeys, direct paste into other apps, Mac app importers,
   RTF snippet expansion, SVG rasterization and chunked AI summaries.
@@ -54,8 +55,9 @@ inside the App Sandbox.
   rules (ADRs 0003, 0022, 0023).
 - **Screen-capture & App Switcher covers:** `Setting.screenSharingPrivacy` (off by default) reacts to
   `sceneCaptureState` through `ContentCover`; manual "Hide clip contents now" is non-persistent; covered iOS foot lines
-  obey `CoverFacts` (age only, no app/title; ADR 0003). An inactive scene is covered by a plain window so the App
-  Switcher snapshot never exposes cards.
+  obey `CoverFacts` (age only, no app/title; ADR 0003). When an unlocked scene enters `.background`, `PrivacyCoverHost`
+  covers it with a window above sheets so the App Switcher snapshot never exposes cards, while `.inactive` system
+  prompts such as Face ID stay unobstructed.
 - `EntitlementsTests` pins every iOS target's exact entitlement keys.
 
 ## Consequences

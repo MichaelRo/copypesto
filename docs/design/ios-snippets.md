@@ -1,6 +1,6 @@
 # Snippets on iPhone and iPad: Create and Edit with Fill-Ins
 
-Extends ADR 0016 (snippets and fill-in questions), ADR 0020 (iOS app), ADR 0016 (text edit and sealing), ADR 0022 (AutoFill quick-insert), and `docs/design/ios-library.md`.
+Extends ADR 0016 (snippets, fill-in questions, text editing, and sealing), ADR 0020 (iOS app), ADR 0022 (AutoFill quick-insert), and `docs/design/ios-library.md`.
 
 A snippet on iPhone and iPad uses the exact same model as the Mac (`docs/design/snippets-and-suggestions.md`): a pinned clip whose text contains a `{{placeholder}}`, automatically filed in the smart `Snippets` collection (`PredicateRuleSet.snippetsCollectionID`) and synced across devices without any schema change.
 

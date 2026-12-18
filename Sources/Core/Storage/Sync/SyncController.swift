@@ -109,7 +109,7 @@ public final class SyncController {
     public internal(set) var devices: [SyncDeviceEntry] = []
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public internal(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
-    /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0013).
+    /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0017).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     var env: Environment

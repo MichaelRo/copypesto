@@ -20,8 +20,8 @@ predictable context menu order on Mac and iOS.
   snippet braces or `⌃` shortcuts.
 - **Short text & plain links (two steps, `CardTreatment`, `LinkDisplay`):** single-line non-code text up to 24 chars is
   24 pt semibold (≤ 2 lines); 25–48 chars is 18 pt semibold (≤ 3 lines). Plain links (no metadata/preview image) lead
-  with their real `URLComponents` host (dropping user info; never trusting `ogSiteName`; never displaying query or
-  fragment tokens) at 24 pt (≤ 24 chars) or 18 pt (shrinking down to 0.7× before truncating) above 11 pt port/path
+  with their real `URLComponents` `host[:port]` (dropping user info; never trusting `ogSiteName`; never displaying query
+  or fragment tokens) at 24 pt (≤ 24 chars) or 18 pt (shrinking down to 0.7× before truncating) above 11 pt path
   (≤ 80 chars).
 - **Colors:** the card is the color fill; hex/value sits bottom-left using `CardInk` (≥ 4.5:1 black or white ink).
 - **Titles (`CardTitles`):** a user-given title sits as a **kicker above the content** (leaving a link's page title
@@ -32,7 +32,7 @@ predictable context menu order on Mac and iOS.
     darkened backdrop (blur 14, 35% black on Mac/iOS).
   - Screen captures (by source app `ScreenCaptureApps` or `{Exif}UserComment == "Screenshot"` in `PictureSignals`,
     ADR 0006) fill only if cropping ≤ 10%; otherwise shown whole.
-  - Transparent pictures (`PictureSignals.isTransparent`, ADR 0006) are always shown whole on the card's own ground
+  - Transparent pictures (`PictureSignals.hasTransparency`, ADR 0006) are always shown whole on the card's own ground
     (`PictureBackdrop`, never over a blurred smear; PNG thumbnails in snapshots).
   - Very tall pictures (< 0.4 reference aspect, e.g. receipts) fill from the top; small icons/pictures smaller than the
     card are never stretched past 2× pixel size (≤ 64 px drawn crisp).
@@ -54,8 +54,8 @@ predictable context menu order on Mac and iOS.
 
 **Unified card menu order & bulk actions (`CardMenuModel`, `ShelfBulk`, Core).**
 - Both platforms render ordered groups from `CardMenuModel`:
-  - Mac: Use, Open, Organize, Privacy (submenu: Mark as Sensitive, Treat as Secret, Not a Secret, Always Cover Clips
-    from App, Show/Hide Again `⌘E`), then Delete alone and last.
+  - Mac: Use, Open (including Show `⌘E` on hidden clips), Organize, Privacy (submenu: Mark as Sensitive, Treat as
+    Secret, Not a Secret, Always Cover Clips from App, Hide Again `⌘E`), then Delete alone and last.
   - iPhone: top icon row (Copy, Share or Show on hidden clip, Pin, Delete), then Open, Organize and Privacy groups.
     *Make Snippet…* lives in clip details on iPhone.
 - **New Collection…** sits last in Move/Add to Collection and triggers on drop onto `+`, creating and filing as one Undo

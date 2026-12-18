@@ -11,8 +11,8 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
 
 ## Decision
 **Sealed widget snapshot (`widget-snapshot.pestowidget`, `SealedGroupFile`, `WidgetSnapshotSelection`).**
-- Stored in `group.net.copypesto.pesto`, encrypted with AES-GCM-256 (`PESTOWGT`, AAD `pesto.widget-snapshot.v1`, atomic
-  write with complete file protection, **1.5 MB** read cap) under a dedicated random 256-bit key
+- Stored in `group.net.copypesto.pesto`, encrypted with AES-GCM-256 (`PESTOWGT`, AAD `PESTOWGT || 0x01 || pesto.widget-snapshot.v1`,
+  atomic write with complete file protection, **1.5 MB** read cap) under a dedicated random 256-bit key
   (`AppIdentity.widgetKeyAccount`) in a dedicated Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.widget`,
   this-device-only, never synchronized). Only the main app and the widget extension hold that Keychain group; AutoFill
   and the keyboard cannot read it, and the widget cannot read theirs or the history key.

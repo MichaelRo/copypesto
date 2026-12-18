@@ -15,10 +15,10 @@ runloop `Timer`, which stalls under modal panels). With `start(adaptive: true)`,
 polls at 60 ms for 3 s after the last keyboard/pointer event (`CGEventSource.secondsSinceLastEventType`, no permission
 needed), 200 ms up to 30 s, and 500 ms thereafter. Overlapping ticks return immediately so copies stay ordered.
 
-**Card-first ingest and verdict-gated display.** Pictures and text over 100 KB (`StorageService.backgroundTextBytes`)
-save immediately with `ClipboardItem.analysisPending = true`, then run `startAnalysis` (at most two concurrent
-`analysisSlots`) and finalize in `finishAnalysis`. Shorter text, links, colors and files are judged synchronously before
-save.
+**Card-first ingest and verdict-gated display.** Pictures and text over 100,000 bytes
+(`IngestAnalysisInput.backgroundTextBytes`) save immediately with `ClipboardItem.analysisPending = true`, then run
+`startAnalysis` (at most two concurrent `analysisSlots`) and finalize in `finishAnalysis`. Shorter text, links, colors
+and files are judged synchronously before save.
 - While pending, no preview, OCR text, search vector, backup entry, sync record or `last-item.json` entry is written.
   `CardConcealment.waitsForVerdict` covers pending text with an opaque "Checking" face and covers pending pictures with
   a quiet `photo` placeholder (no words, no spinner) while either the content filter screens pictures or OCR secret
@@ -57,7 +57,7 @@ save.
   ground across all surfaces (ADR 0015).
 - Tests: `PollPolicyTests`, `WatcherPerformanceTests`, `CardFirstIngestTests`, `IngestConcurrencyTests`,
   `CopyLatencyPerformanceTests`, `ClipSizePolicyTests`, `ImageDownsamplerTests`, `LargePictureMemoryTests`,
-  `LookalikeDedupeTests`, `PictureFingerprintTests`, `PictureSignalReaderTests`, `OCRLargePictureAccuracyTests`.
+  `LookalikeDedupeTests`, `PictureFingerprintTests`, `PictureSignalsTests`, `OCRLargePictureAccuracyTests`.
 
 ## Docs affected
 `Sources/Core/Pasteboard/CLAUDE.md`, `Sources/Core/Storage/CLAUDE.md`, `docs/perf/budgets-2026-10.md`,

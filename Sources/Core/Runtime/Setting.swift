@@ -16,7 +16,7 @@ public enum Setting {
     /// The theme for dark appearance; empty means the same one as `appTheme`.
     public static let appThemeDark = SettingKey("appThemeDark", default: "")
     public static let appIcon = SettingKey("appIcon", default: AppIconChoice.basil.rawValue)
-    /// The app icon follows the theme (`AppIconMatching`): on for the Mac, off for iPhone and iPad (ADR 0023).
+    /// The app icon follows the theme (`AppIconMatching`): on for the Mac, off for iPhone and iPad (ADR 0013).
     public static let matchesAppIcon = SettingKey("matchesAppIcon", default: AppIconMatching.isOnByDefault)
     public static let cardSize = SettingKey("cardSize", default: "large")
     public static let cardWidth = SettingKey("cardWidth", default: 0)
@@ -72,7 +72,7 @@ public enum Setting {
     public static let keyboardEnabled = SettingKey("keyboardEnabled", default: true)
     public static let autoFillEnabled = SettingKey("autoFillEnabled", default: true)
     public static let widgetsEnabled = SettingKey("widgetsEnabled", default: true)
-    /// Off by default (ADR 0020, restored by ADR 0003): with the History Lock on, widgets, AutoFill and the keyboard
+    /// Off by default (ADRs 0003, 0020): with the History Lock on, widgets, AutoFill and the keyboard
     /// are
     /// empty unless the person turns this on.
     public static let showsClipsOutsideWhileLocked = SettingKey("showsClipsOutsideWhileLocked", default: false)

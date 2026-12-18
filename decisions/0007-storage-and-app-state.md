@@ -42,8 +42,9 @@ Lock or clear (`HistoryStore.dropSearchText`).
 **One-way `PestoCore` directory graph.** Enforced by `CoreDirectoryCycleTests` (`allowedEdges` may shrink and never
 grow): `Model` imports nothing; `Runtime`, `Imaging` and `Predicate` sit on `Model`; `Crypto` and `Backup` on `Runtime`;
 `AI` on `Imaging` and `Runtime`; `Sync` on `Crypto` and `Runtime`; `Pasteboard` on `Imaging` and `Runtime`; `Search` on
-`AI`; `Intelligence` on `Predicate`; `Storage` above all of those; `Paste`, `Security` and `Import` on `Storage`;
-`Seeding` on `Pasteboard` and `Runtime`. `Core/` never imports `SwiftUI`, `Features/` never flows back to `Core/`, and
+`AI`; `Intelligence` on `Predicate`; `Storage` above all of those except `Intelligence`; `Paste` on `Storage`,
+`Pasteboard` and `Runtime`; `Security` on `Storage` and `Runtime`; `Import` on `Storage`, `Paste`, `Pasteboard`,
+`Crypto` and `Runtime`; `Seeding` on `Pasteboard` and `Runtime`. `Core/` never imports `SwiftUI`, `Features/` never flows back to `Core/`, and
 `Shared/` imports neither (`ModuleBoundaryTests`).
 
 ## Consequences

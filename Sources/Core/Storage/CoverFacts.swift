@@ -6,7 +6,7 @@ import Foundation
 /// what the clip holds, and the one way to tell covered cards apart along a row). Everything else identifies the
 /// content or where it came from (the app, the secret's category, a length or size, a title, a file name, a link's
 /// domain, a color, a picture) and never gets here, because the cover's view and its VoiceOver text are built from this
-/// value alone (ADR 0003, which keeps ADR 0003).
+/// value alone (ADR 0003).
 public struct CoverFacts: Equatable, Sendable {
     public let number: Int?
     public let kind: String

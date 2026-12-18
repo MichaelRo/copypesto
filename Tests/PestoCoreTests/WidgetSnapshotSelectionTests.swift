@@ -408,7 +408,7 @@ struct WidgetSnapshotSelectionTests {
             let start = index * WidgetSnapshotPolicy.maxClips
             return (collection.id, others[start..<start + WidgetSnapshotPolicy.maxClips].map(\.id))
         }
-        // Every app's icon at its largest, as many as the icons' cap lets in (ADR 0022).
+        // Every app's icon at its largest, as many as the icons' cap lets in (ADR 0023).
         let largestIcon = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
             + Data(repeating: 0xFF, count: SourceAppIcons.maxIconBytes - 8)
         let snapshot = WidgetSnapshot(

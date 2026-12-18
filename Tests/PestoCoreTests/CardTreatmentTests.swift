@@ -75,7 +75,7 @@ struct CardTreatmentTests {
         #expect(CardTreatment.decide(input(.image, picture: onKeyboard)) == .fullBleedPicture(.fit, isAnimated: false))
     }
 
-    @Test("a transparent picture is shown whole over the card's own ground, whatever its shape (ADR 0006)")
+    @Test("a transparent picture is shown whole over the card's own ground, whatever its shape (ADR 0015)")
     func whenTransparent_thenFitOverTheCardsGround() {
         let logo = CardTreatmentInput.Picture(aspectRatio: 1, isAnimated: false, hasTransparency: true)
         let tall = CardTreatmentInput.Picture(aspectRatio: 0.3, isAnimated: false, hasTransparency: true)

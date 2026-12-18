@@ -46,7 +46,7 @@ struct WidgetFootLine: View {
 }
 
 /// A picture as its card draws it: filling the tile when its shape is near a card's (ADR 0015), otherwise whole over a
-/// blurred, darkened copy of itself, or over the tile's own ground when it is transparent (ADR 0006); the picture
+/// blurred, darkened copy of itself, or over the tile's own ground when it is transparent (ADR 0015); the picture
 /// symbol when the snapshot has no thumbnail.
 struct WidgetPicture: View {
     let data: Data?

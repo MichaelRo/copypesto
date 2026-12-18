@@ -17,7 +17,7 @@ public enum WidgetSnapshotPolicy {
     public static let thumbnailMaxPixel = 240
     public static let maxThumbnailBytes = 24 * 1024
     public static let maxThumbnailTotalBytes = 160 * 1024
-    /// The apps' icons (ADR 0022), on top of the thumbnails' budget so an icon never pushes a clip out.
+    /// The apps' icons (ADR 0023), on top of the thumbnails' budget so an icon never pushes a clip out.
     public static let maxAppIcons = 24
     public static let maxAppIconBytes = 96 * 1024
     /// JSON escapes a control character as six bytes and base64 grows a thumbnail by a third: the fullest snapshot the
@@ -34,7 +34,7 @@ public enum WidgetSnapshotPolicy {
     public static let smartScanLimit = 300
     /// How many of a plain collection's newest members (by last use) are put in its order, so a rewrite never opens
     /// the sealed metadata of a whole large collection: a clip placed by hand but older than these is not on the
-    /// widget, while Pesto and its keyboard still show it (ADR 0023, lowered from 300 by ADR 0023).
+    /// widget, while Pesto and its keyboard still show it (ADR 0023, lowered from 300).
     public static let collectionScanLimit = 60
     /// How long the app waits after a change to the history before it writes the snapshot again.
     public static let rewriteDelay: Duration = .seconds(1)

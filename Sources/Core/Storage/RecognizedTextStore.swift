@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-/// The whole text Vision read in a picture, one sealed file per clip (ADR 0009). The clip's own preview keeps only the
+/// The whole text Vision read in a picture, one sealed file per clip (ADR 0002). The clip's own preview keeps only the
 /// first 500 characters, and the text is too big for a column: every `@Query` loads every column of every clip.
 public struct RecognizedTextStore: Sendable {
     private let directory: URL

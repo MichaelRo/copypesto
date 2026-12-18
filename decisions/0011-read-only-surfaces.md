@@ -11,8 +11,8 @@ through `StorageService.ingest`, and every external read surface must have an ex
 
 ## Decision
 **Importers read copies read-only with strict bounds, then route through `PasteMigrator` → `StorageService.ingest`.**
-- **Entry & consent:** Settings → Data → Import (`ImportSource`: Paste, Maccy, Alfred, CleanClip, PasteNow, CopyClip,
-  PastePal, Pastebot, Clipy, Flycut, Unclutter, Other File, Snippets File). Choosing a file in the open panel is
+- **Entry & consent:** Settings → Data → Import (the 11 `ImportSource` apps: Paste, Maccy, Alfred, CleanClip, PasteNow,
+  CopyClip, PastePal, Pastebot, Clipy, Flycut, Unclutter, plus Other File and Snippets File). Choosing a file in the open panel is
   consent (app discovery uses LaunchServices only, never reading app data); `ProtectedAction` gates import when History
   Lock is on (ADR 0003). Never write clips around `StorageService.ingest`.
 - **SQLite isolation & bounds:** readers copy the database and `-wal`/`-shm` into a `0700` temp directory, open with
@@ -28,11 +28,13 @@ through `StorageService.ingest`, and every external read surface must have an ex
 - **Snippet files (`SnippetPackReader`):** 5 MB, 1,000 entries, 20,000 chars each; converts `{name}` placeholders.
   **Other File (`GenericFileReader`):** CSV/TSV/JSON/text up to 20 MB, 20,000 rows, 1M chars/clip, confirmed mapping.
 
-**Shareable `.pesto` collection files (`net.copypesto.pesto.collection`, version 2 JSON).**
-- Plaintext by choice (save panel is consent; privacy guide states it). Round-trips whole text/code/links/colors and
-  supported raster/PDF pictures (PNG, TIFF, JPEG, HEIC, GIF, WebP, PDF validated via `CGPDFDocument`; **SVG excluded**
-  due to external-reference risk in system SVG renderers). **File clips are never exported or imported** (paths leak
-  local folders and point nowhere).
+**Shareable `.pesto` collection files (`net.copypesto.pesto.collection`, `public.data`).**
+- Unencrypted by choice (save panel is consent; privacy guide states it): exports the version 2 JSON payload wrapped in
+  a version 3 `PSTO` zlib-compressed binary envelope (`CollectionFileType.pack`/`unpack`, bounded streaming
+  decompression up to 64 MB), while remaining backward-compatible with legacy v1/v2 plain JSON `.pesto`/`.json` files.
+  Round-trips whole text/code/links/colors and supported raster/PDF pictures (PNG, TIFF, JPEG, HEIC, GIF, WebP, PDF
+  validated via `CGPDFDocument`; **SVG excluded** due to external-reference risk in system SVG renderers). **File clips
+  are never exported or imported** (paths leak local folders and point nowhere).
 - **Secrets never exported:** clips with any sensitivity category, `credential`, `analysisPending`, or newly detected
   secrets are skipped and counted — never written even as masked previews.
 - **Caps:** ≤ 1,000 clips, ≤ 4 MB per clip (`UndoPolicy.maxClipBytes`), ≤ 64 MB file, ≤ 50 MP per picture header.
@@ -60,8 +62,8 @@ through `StorageService.ingest`, and every external read surface must have an ex
 - Re-importing is idempotent; no importer writes back to another app or bypasses encryption/masking.
 - Scripts and CLI never bypass History Lock, locked collections or secret masking.
 - Tests: `PasteLibraryReaderTests`, `PasteImportPlanTests`, `PasteImportStreamingTests`, `PasteMigratorTests`,
-  `ClipboardAppReadersTests`, `GenericFileReaderTests`, `CollectionFileTests`, `LastItemStoreTests`, `CLIInstallTests`,
-  `DelegateCastTests`.
+  `ClipboardAppReadersTests`, `GenericFileReaderTests`, `CollectionFileV2Tests`, `CollectionFileSafetyTests`,
+  `CollectionFileTypeTests`, `LastItemStoreTests`, `CLIInstallTests`, `DelegateCastTests`.
 
 ## Docs affected
 `docs/guide/moving-from.md`, `docs/guide/automation.md`, `docs/guide/privacy-and-security.md`, `docs/guide/using-pesto.md`,

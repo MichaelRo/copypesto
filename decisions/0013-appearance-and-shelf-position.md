@@ -14,7 +14,7 @@ checks (`4.5:1` accents, `7:1` primary text) and never breaking code signing.
   iOS toolbar/sidebar, 32 pt About).
 - `design/source/make-master.swift` writes `design/master/pesto-jar.svg` and `pesto-jar-geometry.json`; `brand-art.py`,
   `icon-layers.swift` and `menubar-icon.swift` consume the JSON. No font file is committed or bundled at runtime (Nunito
-  SIL OFL 1.1 notice in `THIRD-PARTY-NOTICES.md`). `BrandMasterTests` guards parity.
+  SIL OFL 1.1 notice in `THIRD-PARTY-NOTICES.md`). `BrandOutlinesTests` guards parity.
 - **Menu bar icon:** the jar with its lowercase `p`, hand-hinted on the pixel grid for **18 × 18 pt** (`StatusItemGlyph`,
   36 px @2x, never stretched), template black+alpha with Locked/Hidden/Paused badges (`menubar-glyphs.swift`).
   On a stored capture (`CapturePipeline.didStore`), the lid lifts 1 pt and settles via three pre-drawn frames
@@ -22,6 +22,8 @@ checks (`4.5:1` accents, `7:1` primary text) and never breaking code signing.
   skipped under Reduce Motion, Lock, Hidden, Paused, open menu or off-screen). Menu bar *state* changes stay instant.
 - **Icons (`AppIconChoice`):** `basil`, `parmesan`, `pineNut`, `mortar` (matching theme order; legacy `gold`/`garlic`
   aliases accepted). Basil is the bundle icon (`Pesto.icon`); others apply via `NSApp.applicationIconImage` on Mac.
+  *Match App Icon* (`Setting.matchesAppIcon`, `AppIconMatching.isOnByDefault`) starts on on Mac and **off on iOS** (iOS
+  shows an unsuppressible system alert on `setAlternateIconName`).
   **Never call `NSWorkspace.setIcon` on the bundle** (breaks `codesign --verify --strict`).
 
 **Themes, dark grounds, accents & contrast (`AppTheme`, `AppThemeTests`).**
@@ -59,8 +61,8 @@ checks (`4.5:1` accents, `7:1` primary text) and never breaking code signing.
 
 ## Consequences
 - Contrast and brand identity stay mechanically verified across macOS, iOS, widgets, extensions and website assets.
-- Any theme or palette change must pass `AppThemeTests`, `CardGlowTests` and `BrandMasterTests` and retake pictures.
-- Tests: `AppThemeTests`, `CardGlowTests`, `BrandMasterTests`, `MenuBarIconAssetsTests`, `AccentUsageTests`,
+- Any theme or palette change must pass `AppThemeTests`, `CardGlowTests` and `BrandOutlinesTests` and retake pictures.
+- Tests: `AppThemeTests`, `CardGlowTests`, `BrandOutlinesTests`, `MenuBarIconAssetsTests`, `AccentUsageTests`,
   `AccentLabelTests`, `MenuBarAppearanceTests`, `MotionRoutingTests`, `MotionFamilyTests`, `TypographyTests`.
 
 ## Docs affected

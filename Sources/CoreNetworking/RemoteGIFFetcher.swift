@@ -18,7 +18,9 @@ public enum RemoteGIFFetcher {
                 let locked = await isHistoryLocked()
                 return LinkPreviewPolicy.mayFetchGIF(isEnabled: isEnabled(), isEligible: true, isHistoryLocked: locked)
             }
-            guard LinkPreviewEligibility.isEligible(address), await mayFetch(), !Task.isCancelled else { return nil }
+            guard LinkPreviewEligibility.isEligible(address),
+                  !SearchEngineHosts.forbidsAutomatedNetworkFetch(address),
+                  await mayFetch(), !Task.isCancelled else { return nil }
             let budget: URLMetadataFetcher = if let requestBudget {
                 requestBudget
             } else {

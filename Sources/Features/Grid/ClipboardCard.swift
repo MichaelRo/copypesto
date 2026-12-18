@@ -90,6 +90,7 @@ struct ClipboardCard: View {
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
+    @AppStorage(Setting.linkPreviews) var linkPreviews: Bool
     @Environment(\.modelContext) var modelContext
     @Environment(\.clipEditor) var clipEditor: ClipEditor?
 

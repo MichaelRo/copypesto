@@ -14,6 +14,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     public var ogTitle: String?
     public var ogSiteName: String?
     public var linkPreviewFetched: Bool?
+    /// Version of the link preview pipeline that produced `linkPreviewFetched`. Clips stamped before v2 with no title,
+    /// site name, or image (e.g. poisoned by the legacy 64 KB HTML cap) automatically recover once.
+    public var linkPreviewVersion: Int?
     /// What the person last typed into each fill-in of a snippet, sealed with the rest (ADR 0017).
     public var fieldMemory: [String: String]?
     /// The clip's `TextSignature`, for noticing clips that look alike (ADR 0017). Derived data, sealed with the rest.
@@ -46,7 +49,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
         customSymbolName: String? = nil, mark: ClipMark? = nil, collectionOrder: Int? = nil, ogTitle: String? = nil,
-        ogSiteName: String? = nil, linkPreviewFetched: Bool? = nil, fieldMemory: [String: String]? = nil,
+        ogSiteName: String? = nil, linkPreviewFetched: Bool? = nil, linkPreviewVersion: Int? = nil,
+        fieldMemory: [String: String]? = nil,
         signature: [UInt32]? = nil,
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
@@ -61,6 +65,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.ogTitle = ogTitle
         self.ogSiteName = ogSiteName
         self.linkPreviewFetched = linkPreviewFetched
+        self.linkPreviewVersion = linkPreviewVersion
         self.fieldMemory = fieldMemory
         self.signature = signature
         self.pasteDays = pasteDays
@@ -76,6 +81,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     public var isEmpty: Bool {
         customTitle == nil && userNote == nil && tags.isEmpty && customSymbolName == nil && mark == nil
             && collectionOrder == nil && ogTitle == nil && ogSiteName == nil && linkPreviewFetched != true
+            && linkPreviewVersion == nil
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
             && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil
             && pictureSignals == nil

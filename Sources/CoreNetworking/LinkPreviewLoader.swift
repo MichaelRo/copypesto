@@ -43,34 +43,37 @@ public struct LinkPreviewLoader {
     }
 
     /// The address to fetch for this clip now, or nil: not a link, the switch off, the history locked, a secret, an
-    /// address that is not a public web page, or one already fetched.
-    public static func address(for item: ClipboardItem, isEnabled: Bool, isHistoryLocked: Bool) -> URL? {
+    /// address that is not a public web page, or one already fetched on the current pipeline version.
+    public static func address(
+        for item: ClipboardItem,
+        isEnabled: Bool,
+        isHistoryLocked: Bool,
+        hasStoredImage: Bool = false
+    )
+    -> URL? {
         guard item.type == .url, isEnabled, !isHistoryLocked, item.sensitivityRaw == nil,
-              !item.linkPreviewFetched, !item.analysisPending,
+              item.needsLinkPreviewFetch(hasStoredImage: hasStoredImage), !item.analysisPending,
               let link = URL(string: item.displayPreviewText),
               LinkPreviewEligibility.isEligible(link) else { return nil }
         return link
     }
 
-    private static func isTransient(_ error: any Error) -> Bool {
-        if error is CancellationError { return true }
-        guard let urlError = error as? URLError else { return false }
-        switch urlError.code {
-        case .cancelled, .timedOut, .networkConnectionLost, .notConnectedToInternet,
-             .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
-            return true
-        default:
-            return false
-        }
+    public static func isTransient(_ error: any Error) -> Bool {
+        URLMetadataFetcher.isTransientError(error)
     }
 
     /// Fetches and stores the preview. Returns whether a picture was stored, so a card can load it.
     @discardableResult
     public func load(
-        _ item: ClipboardItem, isHistoryLocked: @escaping @MainActor @Sendable () -> Bool, editor: ClipEditor
+        _ item: ClipboardItem,
+        hasStoredImage: Bool = false,
+        isHistoryLocked: @escaping @MainActor @Sendable () -> Bool,
+        editor: ClipEditor
     ) async
     -> Bool {
-        guard let link = Self.address(for: item, isEnabled: isEnabled(), isHistoryLocked: isHistoryLocked()) else {
+        guard let link = Self.address(
+            for: item, isEnabled: isEnabled(), isHistoryLocked: isHistoryLocked(), hasStoredImage: hasStoredImage
+        ) else {
             return false
         }
         let id = item.id
@@ -81,6 +84,7 @@ public struct LinkPreviewLoader {
             if !Task.isCancelled, !isHistoryLocked(), !Self.isTransient(error) {
                 editor.applyDerived(to: item, changesFilter: false, reportsFailure: false) {
                     $0.linkPreviewFetched = true
+                    $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
                 }
             }
             return false
@@ -100,20 +104,30 @@ public struct LinkPreviewLoader {
         guard !Task.isCancelled, !isHistoryLocked(), !item.isDeleted else { return false }
         var storedPicture = false
         if let data = result.ogImageData {
-            do {
-                try images.save(data, for: id)
-                storedPicture = true
-            } catch {
-                Self.logger
-                    .error("A link preview picture was not saved: \(error.localizedDescription, privacy: .public)")
-            }
+            storedPicture = await saveImageOffMain(data, for: id)
         }
+        guard !Task.isCancelled, !isHistoryLocked(), !item.isDeleted else { return false }
         editor.applyDerived(to: item, changesFilter: explicit, reportsFailure: explicit) {
             if $0.ogTitle != result.title { $0.ogTitle = result.title }
             if $0.ogSiteName != result.siteName { $0.ogSiteName = result.siteName }
             $0.linkPreviewFetched = true
+            $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
             if explicit { $0.isNSFW = true }
         }
         return storedPicture
+    }
+
+    private func saveImageOffMain(_ data: Data, for id: UUID) async -> Bool {
+        let store = images
+        do {
+            try await Task.detached(priority: .utility) {
+                try store.save(data, for: id)
+            }.value
+            return true
+        } catch {
+            Self.logger
+                .error("A link preview picture was not saved: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
     }
 }

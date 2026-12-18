@@ -14,7 +14,9 @@ struct CardLoadKey: Hashable {
     let id: UUID
     let isPending: Bool
     let byteSize: Int
+    let contentHash: String
     let previewsAllowed: Bool
+    let linkPreviews: Bool
     /// A picture that holds a secret is decoded only while it is shown (ADR 0091).
     var secretPictureShown = false
 }
@@ -29,7 +31,9 @@ extension ClipboardCard {
             id: item.id,
             isPending: item.analysisPending,
             byteSize: item.byteSize,
+            contentHash: item.contentHash,
             previewsAllowed: previewsAllowed,
+            linkPreviews: linkPreviews,
             secretPictureShown: revealedSecret == .picture
         )
     }
@@ -90,47 +94,47 @@ extension ClipboardCard {
         _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, imageData: { data })
     }
 
-    func storeFetched(_ result: URLPreviewResult, storedImage: Data?, itemID: UUID) {
+    func storeFetchedMetadata(_ result: URLPreviewResult) {
         if item.ogTitle != result.title { item.ogTitle = result.title }
         if item.ogSiteName != result.siteName { item.ogSiteName = result.siteName }
         if item.ogImageThumbnail != nil { item.ogImageThumbnail = nil }
-        if let data = result.ogImageData, data != storedImage {
-            Task.detached(priority: .utility) {
-                do {
-                    try LinkPreviewImageStore().save(data, for: itemID)
-                } catch {
-                    cardLoadingLogger
-                        .error("A link preview picture was not saved: \(error.localizedDescription, privacy: .public)")
-                }
-            }
-        }
     }
 
     func loadURLMetadataIfNeeded() async {
         guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, item.sensitivityRaw == nil,
-              let link = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(link),
-              allowsLinkPreview(for: link) else { return }
+              let url = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(url),
+              allowsLinkPreview(for: url) else
+        {
+            if item.type == .url, !LinkPreviewPolicy.isEnabled() {
+                urlOGImage = nil
+                urlOGImageIsAnimated = false
+                urlFavicon = nil
+            }
+            return
+        }
         // Decode the stored OG image (persisted from a previous fetch). Rows saved before the image store
         // existed still carry it inline until the launch-time migration moves it.
         let itemID = item.id
         let stored = await Task.detached(priority: .utility) { LinkPreviewImageStore().load(for: itemID) }.value
+        guard !Task.isCancelled else { return }
         if let data = item.ogImageThumbnail ?? stored {
             urlOGImage = await PreparedImage.image(from: data, animated: data.isGIF)
             urlOGImageIsAnimated = data.isGIF
+        } else {
+            urlOGImage = nil
+            urlOGImageIsAnimated = false
         }
-        // Populate favicon from cache or from stored OG image metadata.
-        guard let url = URL(string: item.displayPreviewText) else { return }
-        if urlFavicon == nil, let cachedEntry = LinkPreviewCache.shared.entry(for: url),
-           let data = cachedEntry.faviconData
-        {
-            urlFavicon = await PreparedImage.image(from: data)
+        let hasStoredImage = (item.ogImageThumbnail ?? stored) != nil
+        if !item.linkPreviewFetched, item.ogTitle != nil || item.ogSiteName != nil || hasStoredImage {
+            derive {
+                $0.linkPreviewFetched = true
+                $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
+            }
+            return
         }
-        if !item.linkPreviewFetched, item.ogTitle != nil || item.ogSiteName != nil || stored != nil {
-            derive { $0.linkPreviewFetched = true }
-        }
-        guard !item.linkPreviewFetched else { return }
+        guard item.needsLinkPreviewFetch(hasStoredImage: hasStoredImage) else { return }
 
-        // Fetch metadata if we don't have anything yet (first time this item is seen).
+        // Fetch metadata if we don't have anything yet (first time this item is seen, or legacy poisoned v1 row).
         // The fetch ends in a save and a rebuild of the history index; it starts when the shelf is still, not
         // mid-scroll.
         await ActivityGate.shared.waitUntilQuiet()
@@ -147,9 +151,12 @@ extension ClipboardCard {
         switch fetchResult {
         case let .success(result):
             await applyFetchedPreview(result, stored: stored, itemID: itemID)
-        case let .failure(error) where !(error is CancellationError):
+        case let .failure(error) where !LinkPreviewLoader.isTransient(error):
             let saving = PerfSignposts.shelf.begin("metadataSave")
-            derive { $0.linkPreviewFetched = true }
+            derive {
+                $0.linkPreviewFetched = true
+                $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
+            }
             saving.end()
         case .failure:
             break
@@ -179,10 +186,24 @@ extension ClipboardCard {
             explicit = await OnDeviceImageScreener().isSensitive(imageData: data)
         }
         guard !Task.isCancelled, mayFetchPreview() else { return }
+        // Persist the image file off-main BEFORE writing metadata so a card recreated on `metadataNonce` change
+        // always finds the image on disk.
+        if let data = result.ogImageData, data != stored {
+            await Task.detached(priority: .utility) {
+                do {
+                    try LinkPreviewImageStore().save(data, for: itemID)
+                } catch {
+                    cardLoadingLogger
+                        .error("A link preview picture was not saved: \(error.localizedDescription, privacy: .public)")
+                }
+            }.value
+        }
+        guard !Task.isCancelled, mayFetchPreview() else { return }
         let saving = PerfSignposts.shelf.begin("metadataSave")
         derive(flagsContent: explicit) {
-            storeFetched(result, storedImage: stored, itemID: itemID)
+            storeFetchedMetadata(result)
             $0.linkPreviewFetched = true
+            $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
             if explicit { $0.isNSFW = true }
         }
         saving.end()

@@ -176,4 +176,9 @@ extension AppDelegate {
     func makeRemoteGIFFetcher() -> @Sendable (URL) async -> Data? {
         RemoteGIFFetcher.make(isHistoryLocked: { [appState] in await MainActor.run { appState.isHistoryLockedNow() } })
     }
+
+    func flushPendingShutdownWrites() {
+        appState.storageService?.learnedRules.waitForWrites()
+        LinkPreviewCache.shared.flush()
+    }
 }

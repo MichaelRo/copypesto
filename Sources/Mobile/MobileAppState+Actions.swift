@@ -85,6 +85,7 @@ extension MobileAppState {
                 capture, bumpsExistingDuplicate: bumpsExistingDuplicate, keepsSameText: keepsSameText,
                 collectionID: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
             )
+            explicitAddRevision &+= 1
             return true
         } catch let refusal as MediaAdmissionError {
             if reportEmpty { tell(refusal.localizedDescription, isProblem: true) }
@@ -491,6 +492,9 @@ extension MobileAppState {
         writeQuickInsert()
         let hold = backgroundWork.hold("Widget snapshot")
         Task {
+            await Task.detached(priority: .utility) {
+                LinkPreviewCache.shared.flush()
+            }.value
             await refreshWidgetPresence()
             hold.finish()
         }

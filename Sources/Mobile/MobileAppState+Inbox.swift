@@ -42,6 +42,9 @@ extension MobileAppState {
             return nil
         }
         let report = await drain.run(into: service)
+        if report.added > 0 {
+            explicitAddRevision &+= 1
+        }
         if report.problems > 0 {
             tell(String(localized: "\(report.problems) shared clips couldn\u{2019}t be added."), isProblem: true)
         }

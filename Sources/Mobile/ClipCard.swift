@@ -115,6 +115,7 @@ struct ClipCard: View {
                 id: item.id,
                 isShown: appState.secretReveal.isShown(item.id),
                 byteSize: item.byteSize,
+                contentHash: item.contentHash,
                 isConcealed: concealment.isConcealed,
                 isPending: item.analysisPending,
                 linkPreviews: linkPreviews
@@ -122,7 +123,9 @@ struct ClipCard: View {
                 await media.load(
                     item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item.id),
                     isConcealed: concealment.isConcealed,
-                    fetchPreview: { await appState.loadLinkPreview(for: item) }
+                    fetchPreview: { hasImage in
+                        await appState.loadLinkPreview(for: item, hasStoredImage: hasImage)
+                    }
                 )
             }
             .task(id: AnimationKey(
@@ -134,6 +137,7 @@ struct ClipCard: View {
                 guard isOnScreen, !Motion.reduceMotion, !concealment.isConcealed else { return }
                 let id = item.id
                 let byteSize = item.byteSize
+                let contentHash = item.contentHash
                 let container = appState.historyContainer
                 await media.animate(
                     decode: {
@@ -142,7 +146,7 @@ struct ClipCard: View {
                         )
                     },
                     linkDecode: {
-                        await CardMedia.linkGIFFrames(for: id, budget: .card)
+                        await CardMedia.linkGIFFrames(for: id, contentHash: contentHash, budget: .card)
                     }
                 )
             }
@@ -151,6 +155,9 @@ struct ClipCard: View {
                 if !visible {
                     media.dropAnimation()
                 }
+            }
+            .onDisappear {
+                media.releaseMedia()
             }
             .modifier(CardAccessibility(card: self))
             .accessibilityIdentifier(MobileAccessibilityID.clipCard)

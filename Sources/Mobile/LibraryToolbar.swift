@@ -163,7 +163,12 @@ struct LibraryToolbar: ToolbarContent {
             } label: {
                 Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")
             } primaryAction: {
-                if createsSnippet { library.beginNewSnippet() } else { library.isComposing = true }
+                if createsSnippet {
+                    library.beginNewSnippet()
+                } else {
+                    library.noteSavesToAll = false
+                    library.isComposing = true
+                }
             }
             .accessibilityIdentifier(MobileAccessibilityID.newNoteButton)
         }

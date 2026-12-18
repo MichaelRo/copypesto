@@ -81,6 +81,22 @@ public enum LinkPreviewEligibility {
         return octets.count == 4 ? octets : nil
     }
 
+    private static let dnsQueue = DispatchQueue(
+        label: "net.copypesto.dns",
+        qos: .utility,
+        attributes: .concurrent
+    )
+
+    /// Resolves `host` off the Swift cooperative thread pool and rejects any private/loopback/link-local/CGNAT address.
+    public static func hasOnlyPublicResolvedAddressesAsync(_ host: String) async -> Bool {
+        guard !host.isEmpty else { return false }
+        return await withCheckedContinuation { continuation in
+            dnsQueue.async {
+                continuation.resume(returning: hasOnlyPublicResolvedAddresses(host))
+            }
+        }
+    }
+
     /// Resolves `host` via DNS and rejects any loopback, private, link-local, CGNAT, ULA, or unspecified address.
     /// Offline / unresolvable hosts (e.g. unit-test mocks) return `true` so `URLSession` handles them normally.
     public static func hasOnlyPublicResolvedAddresses(_ host: String) -> Bool {

@@ -66,6 +66,11 @@ struct LibraryGrid: View {
                 }
                 .softBottomScrollEdge()
                 .scrollPosition(id: $position, anchor: .top)
+                .onScrollGeometryChange(
+                    for: Double.self,
+                    of: { Double($0.contentOffset.y) },
+                    action: { _, _ in ActivityGate.shared.noteActivity() }
+                )
                 .onChange(of: position) { _, first in if hasRestoredPosition { library.scrollAnchor = first } }
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: listedScope) { oldScope, newScope in
@@ -95,6 +100,10 @@ struct LibraryGrid: View {
         }
         .background(ground.ignoresSafeArea())
         .onChange(of: listingKey, initial: true) { _, key in relist(key) }
+        .onChange(of: appState.explicitAddRevision) { _, _ in
+            library.resort()
+            scrollToTopToken &+= 1
+        }
         .libraryBanners()
         .sensoryFeedback(.success, trigger: library.copyCount)
         .task {

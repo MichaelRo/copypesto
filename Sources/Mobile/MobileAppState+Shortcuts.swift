@@ -39,6 +39,7 @@ extension MobileAppState {
         }
         do {
             try await service.ingest(capture.with(captureMethod: .shortcut))
+            explicitAddRevision &+= 1
         } catch let refusal as ClipSizePolicy.TooLarge {
             throw ShortcutFailure.refused(refusal.message)
         } catch {

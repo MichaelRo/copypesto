@@ -170,6 +170,7 @@ extension StorageService {
             $0.ogTitle = nil
             $0.ogSiteName = nil
             $0.linkPreviewFetched = nil
+            $0.linkPreviewVersion = nil
         }
     }
 

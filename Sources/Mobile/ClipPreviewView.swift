@@ -101,6 +101,7 @@ struct ClipPreviewView: View {
         let allowed: Bool
         let linkPreviews: Bool
         let fetched: Bool
+        let previewVersion: Int
 
         init(item: ClipboardItem, allowed: Bool, linkPreviews: Bool) {
             id = item.id
@@ -108,6 +109,7 @@ struct ClipPreviewView: View {
             self.allowed = allowed
             self.linkPreviews = linkPreviews
             fetched = item.linkPreviewFetched
+            previewVersion = item.linkPreviewVersion
         }
     }
 

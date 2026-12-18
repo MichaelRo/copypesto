@@ -134,9 +134,29 @@ public extension ClipboardItem {
         set { if metadata.tags != newValue { updateMetadata { $0.tags = newValue } } }
     }
 
+    static let currentLinkPreviewVersion = 2
+
     var linkPreviewFetched: Bool {
         get { metadata.linkPreviewFetched ?? false }
         set { if metadata.linkPreviewFetched != newValue { updateMetadata { $0.linkPreviewFetched = newValue } } }
+    }
+
+    var linkPreviewVersion: Int {
+        get { metadata.linkPreviewVersion ?? 0 }
+        set {
+            let stored: Int? = newValue > 0 ? newValue : nil
+            if metadata.linkPreviewVersion != stored { updateMetadata { $0.linkPreviewVersion = stored } }
+        }
+    }
+
+    /// Whether this link clip still needs a preview fetch: never fetched, or stamped by a pre-v2 pipeline with no
+    /// title, site name, or stored picture (so links poisoned by the old 64 KB cap self-heal once).
+    func needsLinkPreviewFetch(hasStoredImage: Bool) -> Bool {
+        if !linkPreviewFetched { return true }
+        return linkPreviewVersion < Self.currentLinkPreviewVersion
+            && ogTitle == nil
+            && ogSiteName == nil
+            && !hasStoredImage
     }
 
     /// How the clip was made on this iPhone or iPad; nil for a Mac copy, a synced clip and one made before it was kept.

@@ -216,6 +216,68 @@ run_logged() {
   fi
 }
 
+# Run a command in its own process group and terminate the group if it stalls past `$1` seconds (default 45 min).
+# Prevents a wedged CoreSimulator / xcodebuild launch from hanging overnight runs indefinitely.
+run_with_timeout() {
+  local seconds="$1"; shift
+  python3 - "$seconds" "$@" <<'PY'
+import os, signal, subprocess, sys
+
+timeout = int(sys.argv[1])
+cmd = sys.argv[2:]
+proc = subprocess.Popen(cmd, start_new_session=True)
+
+def forward(signum, _frame):
+    try:
+        os.killpg(proc.pid, signum)
+    except ProcessLookupError:
+        pass
+
+signal.signal(signal.SIGTERM, forward)
+signal.signal(signal.SIGINT, forward)
+
+try:
+    sys.exit(proc.wait(timeout=timeout))
+except subprocess.TimeoutExpired:
+    sys.stderr.write(f"xcodebuild: error: timed out after {timeout}s\n")
+    sys.stderr.flush()
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+    sys.exit(124)
+PY
+}
+
+# Shut down every available simulator whose exact display name matches `$1` so no stale/wedged device or prior
+# simulator stays booted across stages.
+shutdown_simulator() {
+  local device_name="$1"
+  local udids
+  udids="$(xcrun simctl list devices available 2>/dev/null | python3 - "$device_name" <<'PY'
+import re, sys
+prefix = "    " + sys.argv[1] + " ("
+for line in sys.stdin:
+    if line.startswith(prefix):
+        m = re.search(r"\(([0-9A-Fa-f-]{36})\)", line)
+        if m:
+            print(m.group(1))
+PY
+)"
+  local udid
+  for udid in $udids; do
+    xcrun simctl shutdown "$udid" 2>/dev/null || true
+  done
+}
+
 step_lint() {
   if make lint >"$LOGS/lint.log" 2>&1; then
     record "lint" "PASS" "$(grep -E 'Found [0-9]+ violations' "$LOGS/lint.log" | tail -1 | sed 's/^Done linting! //')"
@@ -420,13 +482,18 @@ step_mobile() {
       )
     fi
     printf '==> [%s] mobile (%s, %s)\n' "$(date '+%H:%M:%S')" "${device%:*}" "$action"
+    # Pre-boot reset: shut down any lingering instance of this simulator before launching xcodebuild so a stale
+    # CoreSimulator state never wedges the next stage, and shut it back down afterwards so only one runs at a time.
+    shutdown_simulator "${device%:*}"
     # The test process sees only TEST_RUNNER_* variables: PESTO_CI tells hardware budgets they run on a shared runner.
     local mcode=0
-    run_logged "$LOGS/mobile-$name.log" env ${mobile_env[@]+"${mobile_env[@]}"} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
+    local mobile_timeout="${VERIFY_MOBILE_TIMEOUT_SECONDS:-2700}"
+    run_logged "$LOGS/mobile-$name.log" run_with_timeout "$mobile_timeout" env ${mobile_env[@]+"${mobile_env[@]}"} xcodebuild -project Pesto.xcodeproj -scheme "$scheme" -configuration Debug \
       -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,name=${device%:*}" \
       ${target_flags[@]+"${target_flags[@]}"} \
       -retry-tests-on-failure -test-iterations 2 \
       -resultBundlePath "$LOGS/mobile-$name.xcresult" "$action" || { mcode=$?; failed=1; }
+    shutdown_simulator "${device%:*}"
     xcrun xcresulttool get test-results tests --path "$LOGS/mobile-$name.xcresult" --compact \
       >"$LOGS/mobile-$name.json" 2>/dev/null || echo '{}' >"$LOGS/mobile-$name.json"
     local parsed_mobile
@@ -504,7 +571,8 @@ step_hosted_and_ui() {
       sleep 5
     done ) &
   local sampler=$!
-  env ${ci_flag[@]+"${ci_flag[@]}"} TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/$SHOTS" xcodebuild \
+  local hosted_timeout="${VERIFY_HOSTED_TIMEOUT_SECONDS:-2700}"
+  run_with_timeout "$hosted_timeout" env ${ci_flag[@]+"${ci_flag[@]}"} TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/$SHOTS" xcodebuild \
     -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
     -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
     ${TEST_SIGN_ARGS[@]+"${TEST_SIGN_ARGS[@]}"} \

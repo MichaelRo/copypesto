@@ -12,6 +12,26 @@ final class SnippetFillUITests: MobileUITestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
     }
 
+    private func waitForKeyboardFocus(on field: XCUIElement, timeout: TimeInterval) -> Bool {
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        return XCTWaiter.wait(
+            for: [XCTNSPredicateExpectation(predicate: focused, object: field)],
+            timeout: timeout
+        ) == .completed
+    }
+
+    private func focusTextField(_ field: XCUIElement, in app: XCUIApplication) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        if !waitForKeyboardFocus(on: field, timeout: 2) {
+            field.tap()
+            XCTAssertTrue(
+                waitForKeyboardFocus(on: field, timeout: timeout),
+                "expected the field itself to hold keyboard focus before typing"
+            )
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
+    }
+
     func test_whenMadeSnippetIsFilledAndReturnIsPressed_thenTheSheetCopiesAndCloses() {
         arrangePadInspectorSideBySideIfNeeded()
         let app = launch()
@@ -57,6 +77,7 @@ final class SnippetFillUITests: MobileUITestCase {
     func test_whenDoneIsTappedWhileAQuestionIsBeingRenamed_thenTheNameIsKept() {
         arrangePadInspectorSideBySideIfNeeded()
         let app = launch()
+        waitForSeededClips(in: app)
         let target = card(containing: "Packing list", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
         openDetail(of: target, in: app)
@@ -65,11 +86,7 @@ final class SnippetFillUITests: MobileUITestCase {
         makeSnippet.tap()
         let name = element(MobileAccessibilityID.snippetQuestions, in: app).textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: timeout))
-        name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
-            name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: timeout))
-        }
+        focusTextField(name, in: app)
         name.typeText("zzz")
         if UIDevice.current.userInterfaceIdiom == .phone {
             element(MobileAccessibilityID.clipDetailDone, in: app).tap()

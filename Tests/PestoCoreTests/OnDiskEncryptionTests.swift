@@ -45,22 +45,35 @@ struct OnDiskEncryptionTests {
         return files.contains { $0.data.range(of: bytes) != nil }
     }
 
-    @Test("clip text, URLs and image bytes never appear in the files the store writes")
-    func store_holdsOnlyCiphertext() async throws {
+    @MainActor
+    private func scanStoreBytes(
+        prefix: String,
+        populate: @MainActor (ModelContainer, StorageService) async throws -> Void
+    ) async throws
+    -> [(name: String, data: Data)] {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pesto-ondisk-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-
-        let container = try ModelContainer(
-            for: ClipboardItem.self, ClipboardBlob.self, DeletedItemTombstone.self, Pinboard.self,
-            configurations: ModelConfiguration(
-                "clips",
-                url: directory.appendingPathComponent("clips.store"),
-                cloudKitDatabase: .none
+        let files: [(name: String, data: Data)]
+        do {
+            let container = try ModelContainer(
+                for: ClipboardItem.self, ClipboardBlob.self, DeletedItemTombstone.self, Pinboard.self,
+                configurations: ModelConfiguration(
+                    "clips", url: directory.appendingPathComponent("clips.store"), cloudKitDatabase: .none
+                )
             )
-        )
-        let service = StorageService(modelContainer: container)
+            let service = StorageService(modelContainer: container, environment: .testing())
+            try await populate(container, service)
+            await service.waitForBackgroundWork()
+            // A save is not a checkpoint: the bytes may still be in the write-ahead log, which is scanned too.
+            files = try allBytes(under: directory)
+        }
+        return files
+    }
+
+    @Test("clip text, URLs and image bytes never appear in the files the store writes")
+    func store_holdsOnlyCiphertext() async throws {
         let text = "quarterly notes \(UUID().uuidString)"
         let link = "https://example.com/reset?token=\(UUID().uuidString)"
         let imageMarker = "IMAGE-BYTES-\(UUID().uuidString)"
@@ -71,26 +84,27 @@ struct OnDiskEncryptionTests {
         let pageTitle = "page-\(UUID().uuidString)"
         let vectorMarker = Data("VECTOR-BYTES-\(UUID().uuidString)".utf8)
 
-        try await service.ingest(textCapture(text, bundleID: controlBundleID))
-        try await service.ingest(textCapture(link))
-        _ = try await service.addSnippet(snippet)
-        try await service.ingest(PasteboardCapture(
-            typeIdentifier: "public.png",
-            payload: Data(imageMarker.utf8),
-            payloadString: nil,
-            contentHash: sha(imageMarker)
-        ))
-        let context = ModelContext(container)
-        let annotated = try #require(context.fetch(FetchDescriptor<ClipboardItem>())
-            .first { $0.sourceBundleID == controlBundleID })
-        annotated.customTitle = title
-        annotated.userNote = note
-        annotated.tags = [tag]
-        annotated.ogTitle = pageTitle
-        annotated.embeddingData = vectorMarker
-        try context.save()
-        // A save is not a checkpoint: the bytes may still be in the write-ahead log, which is scanned too.
-        let files = try allBytes(under: directory)
+        let files = try await scanStoreBytes(prefix: "pesto-ondisk") { container, service in
+            try await service.ingest(textCapture(text, bundleID: controlBundleID))
+            try await service.ingest(textCapture(link))
+            _ = try await service.addSnippet(snippet)
+            try await service.ingest(PasteboardCapture(
+                typeIdentifier: "public.png",
+                payload: Data(imageMarker.utf8),
+                payloadString: nil,
+                contentHash: sha(imageMarker)
+            ))
+            await service.waitForBackgroundWork()
+            let context = ModelContext(container)
+            let annotated = try #require(context.fetch(FetchDescriptor<ClipboardItem>())
+                .first { $0.sourceBundleID == controlBundleID })
+            annotated.customTitle = title
+            annotated.userNote = note
+            annotated.tags = [tag]
+            annotated.ogTitle = pageTitle
+            annotated.embeddingData = vectorMarker
+            try context.save()
+        }
 
         #expect(
             contains(controlBundleID, in: files),
@@ -117,22 +131,12 @@ struct OnDiskEncryptionTests {
 
     @Test("a clip big enough to be written to its own external file leaves only ciphertext there too")
     func store_externalFilesHoldOnlyCiphertext() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pesto-ondisk-large-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let container = try ModelContainer(
-            for: ClipboardItem.self, ClipboardBlob.self, DeletedItemTombstone.self, Pinboard.self,
-            configurations: ModelConfiguration(
-                "clips", url: directory.appendingPathComponent("clips.store"), cloudKitDatabase: .none
-            )
-        )
-        let service = StorageService(modelContainer: container)
         let marker = "LARGE-CLIP-\(UUID().uuidString)"
         let large = String(repeating: marker + " ", count: 20_000)
 
-        try await service.ingest(textCapture(large))
-        let files = try allBytes(under: directory)
+        let files = try await scanStoreBytes(prefix: "pesto-ondisk-large") { _, service in
+            try await service.ingest(textCapture(large))
+        }
 
         let databaseFiles = ["clips.store", "clips.store-wal", "clips.store-shm"]
         #expect(
@@ -144,30 +148,20 @@ struct OnDiskEncryptionTests {
 
     @Test("text wrapped as rgb(...) or hsl(...) is not a colour and never lands in the store in the clear (R-01)")
     func store_wrappedSecretIsNotKeptAsAColour() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pesto-ondisk-colour-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let container = try ModelContainer(
-            for: ClipboardItem.self, ClipboardBlob.self, DeletedItemTombstone.self, Pinboard.self,
-            configurations: ModelConfiguration(
-                "clips", url: directory.appendingPathComponent("clips.store"), cloudKitDatabase: .none
-            )
-        )
-        let service = StorageService(modelContainer: container)
         let first = "password=hunter2-\(UUID().uuidString)"
         let second = "AKIAIOSFODNN7EXAMPLE secret \(UUID().uuidString)"
         let third = "token-oklch-\(UUID().uuidString)"
         let fourth = "secret-p3-\(UUID().uuidString)"
         let colour = "rgb(12, 34, 56)"
 
-        try await service.ingest(textCapture("rgb(\(first))"))
-        try await service.ingest(textCapture("hsl(\(second))"))
-        try await service.ingest(textCapture("oklch(\(third))"))
-        try await service.ingest(textCapture("color(display-p3 \(fourth))"))
-        try await service.ingest(textCapture("cmyk(1, 2, 3, 4) \(first)"))
-        try await service.ingest(textCapture(colour))
-        let files = try allBytes(under: directory)
+        let files = try await scanStoreBytes(prefix: "pesto-ondisk-colour") { _, service in
+            try await service.ingest(textCapture("rgb(\(first))"))
+            try await service.ingest(textCapture("hsl(\(second))"))
+            try await service.ingest(textCapture("oklch(\(third))"))
+            try await service.ingest(textCapture("color(display-p3 \(fourth))"))
+            try await service.ingest(textCapture("cmyk(1, 2, 3, 4) \(first)"))
+            try await service.ingest(textCapture(colour))
+        }
 
         #expect(contains(colour, in: files), "control: a real colour is the one preview kept in the clear")
         #expect(!contains(first, in: files), "a wrapped password is on disk in plaintext")
@@ -179,10 +173,6 @@ struct OnDiskEncryptionTests {
     @MainActor
     @Test("a picture and a long text brought in from a collection file are ciphertext on disk")
     func store_importedCollectionPayloadsAreSealed() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pesto-ondisk-collection-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
         let rep = try #require(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 40, pixelsHigh: 30, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
@@ -226,19 +216,17 @@ struct OnDiskEncryptionTests {
                 ]
             ]
         ] as [String: Any])
-        let container = try ModelContainer(
-            for: ClipboardItem.self, ClipboardBlob.self, DeletedItemTombstone.self, Pinboard.self,
-            configurations: ModelConfiguration(
-                "clips", url: directory.appendingPathComponent("clips.store"), cloudKitDatabase: .none
+
+        var importedCount = 0
+        let files = try await scanStoreBytes(prefix: "pesto-ondisk-collection") { container, service in
+            let result = try await HistoryExporter(modelContainer: container).importCollection(
+                from: file,
+                storage: service
             )
-        )
-        let service = StorageService(modelContainer: container, environment: .testing())
+            importedCount = result.itemsImported
+        }
 
-        let result = try await HistoryExporter(modelContainer: container).importCollection(from: file, storage: service)
-        await service.waitForBackgroundWork()
-        let files = try allBytes(under: directory)
-
-        #expect(result.itemsImported == 2)
+        #expect(importedCount == 2)
         #expect(!files.contains { $0.data.range(of: png) != nil }, "an imported picture is on disk in plaintext")
         #expect(!contains(text, in: files), "an imported text is on disk in plaintext")
     }

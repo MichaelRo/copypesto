@@ -67,21 +67,24 @@ struct MobileTextEditTests {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-edit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let library = try await MobileTestLibrary(storeURL: folder.appendingPathComponent("clips.store"))
-        let item = try await library.add("before the edit")
-        _ = item.gridPreview
-        let drawn = ClipCard.Revision(item)
+        do {
+            let library = try await MobileTestLibrary(storeURL: folder.appendingPathComponent("clips.store"))
+            let item = try await library.add("before the edit")
+            _ = item.gridPreview
+            let drawn = ClipCard.Revision(item)
 
-        #expect(await library.state.editText(of: item, to: "after the edit"))
+            #expect(await library.state.editText(of: item, to: "after the edit"))
 
-        let deadline = ContinuousClock.now + .seconds(3)
-        while library.store.item(for: item.id)?.gridPreview != "after the edit", ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            let deadline = ContinuousClock.now + .seconds(3)
+            while library.store.item(for: item.id)?.gridPreview != "after the edit", ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            let shown = try #require(library.store.item(for: item.id))
+            #expect(shown.gridPreview == "after the edit")
+            #expect(ClipCard.Revision(shown) != drawn)
+            #expect(library.store.items.contains { $0.id == item.id && $0.gridPreview == "after the edit" })
+            await library.service.waitForBackgroundWork()
         }
-        let shown = try #require(library.store.item(for: item.id))
-        #expect(shown.gridPreview == "after the edit")
-        #expect(ClipCard.Revision(shown) != drawn)
-        #expect(library.store.items.contains { $0.id == item.id && $0.gridPreview == "after the edit" })
     }
 
     @Test("closing the detail with a changed draft saves it and offers Undo, with no Save button")

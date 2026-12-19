@@ -113,7 +113,7 @@ extension AppDelegate {
         storageService?.undoHistory.clear()
         appState.dismissUndoOffer()
         appState.historyStore?.dropSearchText()
-        ThumbnailService.clearAll()
+        LockCachePurge.clearAll()
         // The file the CLI reads holds the latest clip's preview: an emptied history must not leave it behind.
         FileLastItemStore().clear()
         // Sealed under the lost key, so unreadable, but not left on the disk for good (ADR 0002).
@@ -151,7 +151,10 @@ extension AppDelegate {
     /// pictures
     /// of 100 MB would be read and decrypted before the shelf could open.
     static func keyOpensSomeHistory(in context: ModelContext) -> Bool? {
-        var descriptor = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.byteSize)])
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.blob != nil },
+            sortBy: [SortDescriptor(\.byteSize)]
+        )
         descriptor.fetchLimit = 5
         guard let items = try? context.fetch(descriptor) else { return nil }
         let blobs = items.compactMap(\.blob)

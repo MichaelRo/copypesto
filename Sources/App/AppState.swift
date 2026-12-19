@@ -74,7 +74,7 @@ final class AppState {
     /// when Settings opens, so a view never calls LocalAuthentication itself.
     private(set) var authenticationAvailability = AuthenticationAvailability.available
     @ObservationIgnored var lastBiometricUnlock: Date?
-    @ObservationIgnored private var lockWatchdog: Task<Void, Never>?
+    @ObservationIgnored var lockWatchdog: Task<Void, Never>?
     @ObservationIgnored var similarityTask: Task<Void, Never>?
     @ObservationIgnored static let similarityLogger = Logger(
         subsystem: AppIdentity.logSubsystem,
@@ -527,69 +527,11 @@ final class AppState {
         if trusted != hasAccessibilityPermission { hasAccessibilityPermission = trusted }
     }
 
-    // MARK: - Biometric lock
-
-    /// Whether the lock's interval has passed, without applying it: a save the person did not ask for (focus moving
-    /// on, the window losing key) waits rather than raising Touch ID (ADR 0016).
-    var historyLockIsDue: Bool {
-        HistoryLockPolicy.isLocked(
-            enabled: AppDefaults.store.value(for: Setting.biometricLockEnabled),
-            timeoutMinutes: AuthenticationGrace.minutes(),
-            lastUnlock: HistoryLockPolicy.effectiveLastUnlock(
-                lastBiometricUnlock,
-                switchedOnAt: AppDefaults.store.value(for: Setting.historyLockSwitchedOnAt)
-            ),
-            now: .now
-        )
-    }
-
-    /// Locks the history if the lock is enabled and the idle timeout has elapsed.
-    /// Call when the overlay or floating window is shown.
-    func checkAndApplyBiometricLock(closesTextEditor: Bool = true) {
-        isHistoryLocked = historyLockIsDue
-        // Decrypted previews must not outlive the lock, and neither may what could be undone.
-        if isHistoryLocked {
-            cancelAsk()
-            openedLockedCollections = []
-            if closesTextEditor { closeTextEditor?() }
-            clipboardBeforeLastItemWrite = ""
-            storageService?.undoHistory.clear()
-            stopSimilarityWork()
-            dismissUndoOffer()
-            suppressShelfSuggestions()
-            purgeLockedHistoryCaches()
-        }
-    }
-
-    /// Refreshes the lock and reports it. Every entry point that reveals or pastes history asks this first.
-    func isHistoryLockedNow() -> Bool {
-        checkAndApplyBiometricLock()
-        return isHistoryLocked
-    }
-
-    /// Locks an unlocked history whose idle timeout has passed. Surfaces that stay on screen (floating window,
-    /// Settings) never ask on their own, so a timer calls this. `canAuthenticate()` is synchronous (~15 ms), so
-    /// it runs off the main thread after launch.
+    /// Refreshes biometric availability off the main thread (`canAuthenticate()` is synchronous, ~15 ms).
     func refreshAuthenticationAvailability(
         using authenticator: any UserAuthenticating = UserAuthenticator.current
     ) async {
         let current = await Task.detached(priority: .utility) { authenticator.availability }.value
         if current != authenticationAvailability { authenticationAvailability = current }
-    }
-
-    func relockIfIdle() {
-        guard !isHistoryLocked, AppDefaults.store.value(for: Setting.biometricLockEnabled) else { return }
-        checkAndApplyBiometricLock()
-    }
-
-    func startLockWatchdog() {
-        guard lockWatchdog == nil, LaunchMode.current.usesSystemIntegrations else { return }
-        lockWatchdog = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
-                await self?.refreshAuthenticationAvailability()
-                self?.relockIfIdle()
-            }
-        }
     }
 }

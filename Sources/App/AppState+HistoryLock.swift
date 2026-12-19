@@ -45,15 +45,68 @@ extension AppState {
         purgeLockedHistoryCaches()
     }
 
-    /// Clears all decrypted previews, search text, thumbnails, link caches, and grace state while locked.
+    /// Whether the lock's interval has passed, without applying it: a save the person did not ask for (focus moving
+    /// on, the window losing key) waits rather than raising Touch ID (ADR 0016).
+    var historyLockIsDue: Bool {
+        HistoryLockPolicy.isLocked(
+            enabled: AppDefaults.store.value(for: Setting.biometricLockEnabled),
+            timeoutMinutes: AuthenticationGrace.minutes(),
+            lastUnlock: HistoryLockPolicy.effectiveLastUnlock(
+                lastBiometricUnlock,
+                switchedOnAt: AppDefaults.store.value(for: Setting.historyLockSwitchedOnAt)
+            ),
+            now: .now
+        )
+    }
+
+    /// Locks the history if the lock is enabled and the idle timeout has elapsed.
+    /// Call when the overlay or floating window is shown.
+    func checkAndApplyBiometricLock(closesTextEditor: Bool = true) {
+        isHistoryLocked = historyLockIsDue
+        // Decrypted previews must not outlive the lock, and neither may what could be undone.
+        if isHistoryLocked {
+            cancelAsk()
+            openedLockedCollections = []
+            if closesTextEditor { closeTextEditor?() }
+            clipboardBeforeLastItemWrite = ""
+            storageService?.undoHistory.clear()
+            stopSimilarityWork()
+            dismissUndoOffer()
+            suppressShelfSuggestions()
+            purgeLockedHistoryCaches()
+        }
+    }
+
+    /// Refreshes the lock and reports it. Every entry point that reveals or pastes history asks this first.
+    func isHistoryLockedNow() -> Bool {
+        checkAndApplyBiometricLock()
+        return isHistoryLocked
+    }
+
+    /// Locks an unlocked history whose idle timeout has passed. Surfaces that stay on screen (floating window,
+    /// Settings) never ask on their own, so a timer calls this.
+    func relockIfIdle() {
+        guard !isHistoryLocked, AppDefaults.store.value(for: Setting.biometricLockEnabled) else { return }
+        checkAndApplyBiometricLock()
+    }
+
+    func startLockWatchdog() {
+        guard lockWatchdog == nil, LaunchMode.current.usesSystemIntegrations else { return }
+        lockWatchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                await self?.refreshAuthenticationAvailability()
+                self?.relockIfIdle()
+            }
+        }
+    }
+
+    /// Clears all decrypted previews, search text, thumbnails, link caches, barcode results, and grace state while
+    /// locked.
     func purgeLockedHistoryCaches() {
         historyStore?.setVisible(false)
-        PreviewTextCache.shared.clear()
         historyStore?.dropSearchText()
-        ThumbnailService.clearAll()
-        LinkPreviewCache.shared.clear()
-        BarcodeDetector.clearCache()
-        AuthenticationGrace.shared.clear()
+        LockCachePurge.clearAll()
         QuickLookPreviewController.sweepStaleTempFiles()
     }
 }

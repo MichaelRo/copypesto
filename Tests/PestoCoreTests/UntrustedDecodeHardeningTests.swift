@@ -212,8 +212,8 @@ struct UntrustedDecodeHardeningTests {
         let snapshot = try await WidgetSnapshotSelection.snapshotAsync(
             in: container, now: .now, theme: theme, lockedCollections: [], decoder: failing, source: { _ in "Notes" }
         )
-        #expect(snapshot.clips.count == 1)
-        #expect(snapshot.clips.first?.thumbnail == nil)
+        #expect(snapshot.clips.count == 1 && snapshot.thumbnails.isEmpty)
+        #expect(snapshot.clips.first.flatMap { snapshot.thumbnail(for: $0) } == nil)
     }
 
     @Test("LinkPreviewEligibility and BoundedDownload reject private peer IPv4/IPv6 addresses")
@@ -247,22 +247,27 @@ struct UntrustedDecodeHardeningTests {
         ]))
         #expect(!BoundedDownload.shouldBlock(transactions: [(.unknown, nil)]))
     }
+}
 
-    @Test("BarcodeDetector invalidate and clearCache evict cached entries")
-    func whenBarcodeCacheInvalidated_thenCachedEntriesRemoved() async {
-        let id1 = UUID()
-        let id2 = UUID()
-        let data = Data("not-an-image".utf8)
-        _ = await BarcodeDetector.detect(id: id1, contentHash: "h1", imageData: { data })
-        _ = await BarcodeDetector.detect(id: id2, contentHash: "h2", imageData: { data })
-        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") != nil)
-        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+extension CoreGlobals {
+    @Suite("BarcodeDetector cache eviction")
+    struct BarcodeDetectorCacheTests {
+        @Test("BarcodeDetector invalidate and clearCache evict cached entries")
+        func whenBarcodeCacheInvalidated_thenCachedEntriesRemoved() async {
+            let id1 = UUID()
+            let id2 = UUID()
+            let data = Data("not-an-image".utf8)
+            _ = await BarcodeDetector.detect(id: id1, contentHash: "h1", imageData: { data })
+            _ = await BarcodeDetector.detect(id: id2, contentHash: "h2", imageData: { data })
+            #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") != nil)
+            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
 
-        BarcodeDetector.invalidate(id: id1)
-        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
-        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+            BarcodeDetector.invalidate(id: id1)
+            #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
+            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
 
-        BarcodeDetector.clearCache()
-        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
+            BarcodeDetector.clearCache()
+            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
+        }
     }
 }

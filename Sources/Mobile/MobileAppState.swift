@@ -236,9 +236,7 @@ final class MobileAppState: ClipboardShortcutHandling {
             return
         }
         try UnreadableHistory.discard(in: ModelContext(container))
-        PreviewTextCache.shared.clear()
-        ThumbnailService.clearAll()
-        LinkPreviewCache.shared.clear()
+        LockCachePurge.clearAll()
         LinkPreviewImageStore().deleteAll()
         RecognizedTextStore().deleteAll()
         emptyQuickInsert()

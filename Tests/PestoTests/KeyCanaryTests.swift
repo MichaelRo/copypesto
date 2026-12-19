@@ -37,5 +37,25 @@ extension HostedGlobals {
 
             #expect(AppDelegate.keyOpensSomeHistory(in: ModelContext(container)) == true)
         }
+
+        @Test("rows without blobs do not crowd out encrypted blobs from the canary check")
+        @MainActor
+        func whenSmallestItemsLackBlobs_thenCanaryStillChecksEncryptedBlobs() async throws {
+            let container = try await store(["real encrypted clip"])
+            let context = ModelContext(container)
+            for index in 0..<6 {
+                context.insert(ClipboardItem(
+                    type: .text,
+                    previewText: "",
+                    contentHash: "empty-\(index)",
+                    byteSize: 0,
+                    deviceID: "test",
+                    sequenceNumber: Int64(index)
+                ))
+            }
+            try context.save()
+
+            #expect(AppDelegate.keyOpensSomeHistory(in: ModelContext(container)) == true)
+        }
     }
 }

@@ -87,20 +87,30 @@ struct HistoryLockTests {
 
     @Test("unlocking succeeds only when the user authenticates")
     func unlock_requiresAuthentication() async {
-        #expect(await HistoryLockPolicy.unlock(using: StubUserAuthenticator(available: true, grants: true)))
-        #expect(await !HistoryLockPolicy.unlock(using: StubUserAuthenticator(available: true, grants: false)))
+        #expect(await HistoryLockPolicy.unlock(
+            using: StubUserAuthenticator(available: true, grants: true), grace: AuthenticationGrace()
+        ))
+        #expect(await !HistoryLockPolicy.unlock(
+            using: StubUserAuthenticator(available: true, grants: false), grace: AuthenticationGrace()
+        ))
     }
 
     @Test("with nothing able to authenticate, history stays locked instead of unlocking itself")
     func unlock_failsClosedWhenNothingCanAuthenticate() async {
-        #expect(await !HistoryLockPolicy.unlock(using: StubUserAuthenticator(available: false, grants: true)))
+        #expect(await !HistoryLockPolicy.unlock(
+            using: StubUserAuthenticator(available: false, grants: true), grace: AuthenticationGrace()
+        ))
     }
 
     @Test("under UI test the system authenticator is replaced, so no Touch ID prompt appears")
     func makeAuthenticator_underUITest_isAStub() async {
         let config = RuntimeConfiguration(mode: .uiTest, session: "s", seed: .basic, accessibility: .trusted)
-        #expect(await !HistoryLockPolicy.unlock(using: UserAuthenticator.make(for: config, grants: false)))
-        #expect(await HistoryLockPolicy.unlock(using: UserAuthenticator.make(for: config, grants: true)))
+        #expect(await !HistoryLockPolicy.unlock(
+            using: UserAuthenticator.make(for: config, grants: false), grace: AuthenticationGrace()
+        ))
+        #expect(await HistoryLockPolicy.unlock(
+            using: UserAuthenticator.make(for: config, grants: true), grace: AuthenticationGrace()
+        ))
     }
 }
 

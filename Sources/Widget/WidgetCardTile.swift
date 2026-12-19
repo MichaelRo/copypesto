@@ -15,6 +15,8 @@ struct WidgetCardTile: View {
     var isRoomy = false
     /// The app's icon from the snapshot (ADR 0023).
     var appIcon: Data?
+    /// The picture's thumbnail from `WidgetSnapshot.thumbnails` (falls back to legacy `clip.thumbnail`).
+    var thumbnail: Data?
 
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.colorSchemeContrast) private var contrast
@@ -85,7 +87,7 @@ struct WidgetCardTile: View {
             color
         } else if clip.kind == .image {
             WidgetPicture(
-                data: clip.thumbnail, sourceBundleID: clip.sourceBundleID, signals: clip.pictureSignals
+                data: thumbnail ?? clip.thumbnail, sourceBundleID: clip.sourceBundleID, signals: clip.pictureSignals
             )
             .privacySensitive()
         } else {

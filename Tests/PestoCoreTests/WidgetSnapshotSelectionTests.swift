@@ -520,11 +520,49 @@ extension WidgetSnapshotSelectionTests {
         let first = try await WidgetSnapshotSelection.snapshotAsync(
             in: clips.context.container, now: .now, theme: theme, lockedCollections: [], source: { _ in "Notes" }
         )
-        let firstThumb = try #require(first.clips.first?.thumbnail)
+        let firstClip = try #require(first.clips.first)
+        let firstThumb = try #require(first.thumbnail(for: firstClip))
+        #expect(firstClip.thumbnail == nil, "thumbnails live once on the snapshot, not duplicated on each clip")
         let second = try await WidgetSnapshotSelection.snapshotAsync(
             in: clips.context.container, now: .now, theme: theme, previous: first, lockedCollections: [],
             source: { _ in "Notes" }
         )
-        #expect(second.clips.first?.thumbnail == firstThumb)
+        let secondClip = try #require(second.clips.first)
+        #expect(second.thumbnail(for: secondClip) == firstThumb)
+    }
+
+    @Test("a pinned image clip in both recent and pinned stores its thumbnail once and legacy snapshots still decode")
+    func whenImageClipIsRecentAndPinned_thenThumbnailIsStoredOnce() throws {
+        let clips = try Clips()
+        let item = clips.add("pinned.png", type: .image, pinned: true)
+        let thumb = Data(repeating: 0xAB, count: 4096)
+        let theme = WidgetSnapshot.Theme(
+            lightGround: "FFFFFF", darkGround: "1C211E", lightAccent: "2F8B4C", darkAccent: "2F8B4C"
+        )
+        let snapshot = try WidgetSnapshotSelection.snapshot(
+            in: clips.context, now: .now, theme: theme,
+            reader: .init(source: { _ in "Photos" }, thumbnail: { $0.id == item.id ? thumb : nil }),
+            lockedCollections: []
+        )
+
+        #expect(snapshot.clips.count == 1)
+        #expect(snapshot.pinned.count == 1)
+        #expect(snapshot.thumbnails.count == 1)
+        #expect(snapshot.clips[0].thumbnail == nil)
+        #expect(snapshot.pinned[0].thumbnail == nil)
+        #expect(snapshot.thumbnail(for: snapshot.clips[0]) == thumb)
+        #expect(snapshot.thumbnail(for: snapshot.pinned[0]) == thumb)
+
+        let encoded = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: encoded)
+        #expect(decoded.thumbnail(for: decoded.pinned[0]) == thumb)
+        // Base64 of one 4 KB thumbnail is ~5.5 KB; two copies would exceed 11 KB.
+        #expect(encoded.count < 8500, "thumbnail bytes must not be serialized twice across clips and pinned")
+
+        let legacyClip = snapshot.clips[0].withThumbnail(thumb)
+        let legacy = WidgetSnapshot(createdAt: .now, theme: theme, clips: [legacyClip], pinned: [legacyClip])
+        let decodedLegacy = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(legacy))
+        #expect(decodedLegacy.thumbnail(for: decodedLegacy.clips[0]) == thumb)
+        #expect(decodedLegacy.allThumbnails[item.id] == thumb)
     }
 }

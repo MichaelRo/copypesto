@@ -85,7 +85,13 @@ struct WidgetRenderingTests {
         let view = RecentClipsView(entry: entry, size: size)
             .padding(16)
             .frame(width: frame.width, height: frame.height)
-            .background { RecentClipsView.ground(single: single, palette: palette) }
+            .background {
+                RecentClipsView.ground(
+                    single: single,
+                    thumbnail: single.flatMap { entry.snapshot?.thumbnail(for: $0) },
+                    palette: palette
+                )
+            }
             .clipShape(.rect(cornerRadius: 22, style: .continuous))
             .padding(12)
             .background(dark ? Color.black : Color(white: 0.85))

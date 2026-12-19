@@ -50,12 +50,15 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public let expiresAt: Date?
     /// Each shown app's icon once, by bundle ID (ADR 0023): a PNG of at most `SourceAppIcons.maxIconBytes`.
     public let appIcons: [String: Data]
+    /// Each shown picture's thumbnail once, by clip ID (ADR 0023), so a clip listed in both recent and pinned
+    /// (or a collection) never duplicates thumbnail bytes in the sealed payload.
+    public let thumbnails: [UUID: Data]
 
     public init(
         createdAt: Date, theme: Theme, clips: [WidgetClip], pinned: [WidgetClip] = [],
         collections: [WidgetCollection] = [], collectionClipIDs: [UUID: [UUID]] = [:],
         collectionClips: [WidgetClip] = [], isLocked: Bool = false, isHidden: Bool = false,
-        expiresAt: Date? = nil, appIcons: [String: Data] = [:]
+        expiresAt: Date? = nil, appIcons: [String: Data] = [:], thumbnails: [UUID: Data] = [:]
     ) {
         self.createdAt = createdAt
         self.theme = theme
@@ -68,6 +71,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.isHidden = isHidden
         self.expiresAt = expiresAt
         self.appIcons = appIcons
+        self.thumbnails = thumbnails
     }
 
     public init(from decoder: any Decoder) throws {
@@ -83,6 +87,21 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         isHidden = try values.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
         expiresAt = try values.decodeIfPresent(Date.self, forKey: .expiresAt)
         appIcons = try values.decodeIfPresent([String: Data].self, forKey: .appIcons) ?? [:]
+        thumbnails = try values.decodeIfPresent([UUID: Data].self, forKey: .thumbnails) ?? [:]
+    }
+
+    /// Resolves a clip's thumbnail from the snapshot-level map, falling back to any legacy per-clip thumbnail.
+    public func thumbnail(for clip: WidgetClip) -> Data? {
+        thumbnails[clip.id] ?? clip.thumbnail
+    }
+
+    /// Every thumbnail carried by this snapshot (deduplicated map plus any legacy per-clip thumbnails).
+    public var allThumbnails: [UUID: Data] {
+        var result = thumbnails
+        for clip in allClips where result[clip.id] == nil {
+            if let legacy = clip.thumbnail { result[clip.id] = legacy }
+        }
+        return result
     }
 
     public func isLockedAt(_ now: Date) -> Bool {
@@ -94,24 +113,22 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
             createdAt: createdAt, theme: theme, clips: clips, pinned: pinned,
             collections: collections, collectionClipIDs: collectionClipIDs,
             collectionClips: collectionClips, isLocked: isLocked, isHidden: isHidden,
-            expiresAt: date, appIcons: appIcons
+            expiresAt: date, appIcons: appIcons, thumbnails: thumbnails
         )
     }
 
-    /// Returns the same snapshot with freshly decoded thumbnails attached by clip id.
-    public func attachingThumbnails(_ thumbnails: [UUID: Data]) -> WidgetSnapshot {
-        guard !thumbnails.isEmpty else { return self }
-        let apply: ([WidgetClip]) -> [WidgetClip] = { list in
-            list.map { clip in
-                guard clip.thumbnail == nil, let data = thumbnails[clip.id] else { return clip }
-                return clip.withThumbnail(data)
-            }
+    /// Returns the same snapshot with freshly decoded thumbnails merged once by clip id.
+    public func attachingThumbnails(_ newThumbnails: [UUID: Data]) -> WidgetSnapshot {
+        guard !newThumbnails.isEmpty else { return self }
+        var merged = thumbnails
+        for (id, data) in newThumbnails where merged[id] == nil {
+            merged[id] = data
         }
         return WidgetSnapshot(
-            createdAt: createdAt, theme: theme, clips: apply(clips), pinned: apply(pinned),
+            createdAt: createdAt, theme: theme, clips: clips, pinned: pinned,
             collections: collections, collectionClipIDs: collectionClipIDs,
-            collectionClips: apply(collectionClips), isLocked: isLocked, isHidden: isHidden,
-            expiresAt: expiresAt, appIcons: appIcons
+            collectionClips: collectionClips, isLocked: isLocked, isHidden: isHidden,
+            expiresAt: expiresAt, appIcons: appIcons, thumbnails: merged
         )
     }
 
@@ -127,7 +144,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
                 for: (clips + pinned + collectionClips).map(\.sourceBundleID),
                 maxApps: WidgetSnapshotPolicy.maxAppIcons, maxBytes: WidgetSnapshotPolicy.maxAppIconBytes,
                 icon: icon
-            )
+            ),
+            thumbnails: thumbnails
         )
     }
 

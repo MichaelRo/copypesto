@@ -49,11 +49,13 @@ public enum WidgetSnapshotSelection {
         public let collections: [WidgetCollection]
         public let collectionClipIDs: [UUID: [UUID]]
         public let collectionClips: [WidgetClip]
+        public let thumbnails: [UUID: Data]
     }
 
     private struct Budget {
         var thumbnails = WidgetSnapshotPolicy.maxThumbnailTotalBytes
         var fullTexts = WidgetSnapshotPolicy.maxFullTextTotalBytes
+        var thumbnailData: [UUID: Data] = [:]
     }
 
     private static let copyableKinds: Set<ClipboardType> = [.text, .code, .url, .color]
@@ -118,8 +120,7 @@ public enum WidgetSnapshotSelection {
         -> AsyncSnapshotPlan
     {
         let context = ModelContext(container)
-        let earlier = (inputs.previous?.allClips ?? []).compactMap { clip in clip.thumbnail.map { (clip.id, $0) } }
-        let kept = Dictionary(earlier) { first, _ in first }
+        let kept = inputs.previous?.allThumbnails ?? [:]
         var uncached: [UUID] = []
         var seenUncached: Set<UUID> = []
         let reader = Reader(
@@ -146,7 +147,7 @@ public enum WidgetSnapshotSelection {
             reader: reader,
             lockedCollections: inputs.lockedCollections
         )
-        let usedBytes = base.allClips.compactMap { $0.thumbnail?.count }.reduce(0, +)
+        let usedBytes = base.thumbnails.values.reduce(0) { $0 + $1.count }
         return AsyncSnapshotPlan(
             snapshot: base,
             uncachedImageIDs: uncached,
@@ -180,8 +181,7 @@ public enum WidgetSnapshotSelection {
     ) throws
         -> WidgetSnapshot
     {
-        let earlier = (previous?.allClips ?? []).compactMap { clip in clip.thumbnail.map { (clip.id, $0) } }
-        let kept = Dictionary(earlier) { first, _ in first }
+        let kept = previous?.allThumbnails ?? [:]
         let reader = Reader(
             source: source,
             thumbnail: { item in
@@ -227,7 +227,8 @@ public enum WidgetSnapshotSelection {
         )
         return WidgetSnapshot(
             createdAt: now, theme: theme, clips: lists.clips, pinned: lists.pinned, collections: lists.collections,
-            collectionClipIDs: lists.collectionClipIDs, collectionClips: lists.collectionClips
+            collectionClipIDs: lists.collectionClipIDs, collectionClips: lists.collectionClips,
+            thumbnails: lists.thumbnails
         )
     }
 
@@ -311,13 +312,17 @@ public enum WidgetSnapshotSelection {
         }
         return Lists(
             clips: clips, pinned: pins, collections: collections.prefix(WidgetSnapshotPolicy.maxCollections)
-                .map(\.collection), collectionClipIDs: ids, collectionClips: extra
+                .map(\.collection), collectionClipIDs: ids, collectionClips: extra, thumbnails: budget.thumbnailData
         )
     }
 
-    /// The newest clips only, as `lists` chooses them.
+    /// The newest clips only, as `lists` chooses them (with thumbnails attached on each clip for callers without a
+    /// `WidgetSnapshot` wrapper).
     public static func clips(from newest: [ClipboardItem], reader: Reader) -> [WidgetClip] {
-        lists(newest: newest, pinned: [], reader: reader).clips
+        let result = lists(newest: newest, pinned: [], reader: reader)
+        return result.clips.map { clip in
+            result.thumbnails[clip.id].map { clip.withThumbnail($0) } ?? clip
+        }
     }
 
     public static func isEligible(_ item: ClipboardItem, locked: Set<UUID>) -> Bool {
@@ -368,11 +373,11 @@ public enum WidgetSnapshotSelection {
     }
 
     private static func clip(for item: ClipboardItem, reader: Reader, budget: inout Budget) -> WidgetClip {
-        var picture: Data?
-        if item.type == .image, budget.thumbnails > 0, let made = reader.thumbnail(item),
+        if item.type == .image, budget.thumbnails > 0, budget.thumbnailData[item.id] == nil,
+           let made = reader.thumbnail(item),
            made.count <= WidgetSnapshotPolicy.maxThumbnailBytes, made.count <= budget.thumbnails
         {
-            picture = made
+            budget.thumbnailData[item.id] = made
             budget.thumbnails -= made.count
         }
         var whole: String?
@@ -394,7 +399,7 @@ public enum WidgetSnapshotSelection {
             colorHex: colorHex(of: item, preview: preview),
             source: reader.source(item)
                 .flatMap { $0.isEmpty ? nil : cut($0, WidgetSnapshotPolicy.maxSourceCharacters) },
-            date: item.timestamp, isPinned: item.isPinned, thumbnail: picture,
+            date: item.timestamp, isPinned: item.isPinned, thumbnail: nil,
             sourceBundleID: look.bundleID, sourceColorHex: look.colorHex,
             pictureSignals: item.type == .image ? item.metadata.pictureSignals : nil
         )

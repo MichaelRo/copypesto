@@ -95,9 +95,7 @@ extension MobileAppState {
         historyStore?.setVisible(false)
         historyStore?.dropSearchText()
         stopSimilarityWork()
-        PreviewTextCache.shared.clear()
-        ThumbnailService.clearAll()
-        LinkPreviewCache.shared.clear()
+        LockCachePurge.clearAll(clearGrace: false)
         emptyOutsideSurfaces()
     }
 

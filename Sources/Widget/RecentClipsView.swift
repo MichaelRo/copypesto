@@ -63,7 +63,7 @@ struct RecentClipsView: View {
                     WidgetTapArea(tap: tap(for: single), isWholeWidget: true) {
                         WidgetCardTile(
                             clip: single, now: entry.date, palette: palette, copied: entry.copiedID == single.id,
-                            isWholeWidget: true, appIcon: appIcon(for: single)
+                            isWholeWidget: true, appIcon: appIcon(for: single), thumbnail: thumbnail(for: single)
                         )
                         .accessibilityHint(WidgetClipSpeech.hint(tap(for: single), kind: single.kind))
                     }
@@ -73,7 +73,9 @@ struct RecentClipsView: View {
             }
         }
         .tint(palette.accent)
-        .containerBackground(for: .widget) { Self.ground(single: single, palette: palette) }
+        .containerBackground(for: .widget) {
+            Self.ground(single: single, thumbnail: single.flatMap(thumbnail(for:)), palette: palette)
+        }
     }
 
     @ViewBuilder
@@ -112,7 +114,8 @@ struct RecentClipsView: View {
                         WidgetTapArea(tap: tap(for: clip), isWholeWidget: false) {
                             WidgetCardTile(
                                 clip: clip, now: entry.date, palette: palette, copied: entry.copiedID == clip.id,
-                                isRoomy: resolvedSize != .medium && columns > 1, appIcon: appIcon(for: clip)
+                                isRoomy: resolvedSize != .medium && columns > 1, appIcon: appIcon(for: clip),
+                                thumbnail: thumbnail(for: clip)
                             )
                             .accessibilityHint(WidgetClipSpeech.hint(tap(for: clip), kind: clip.kind))
                         }
@@ -128,6 +131,10 @@ struct RecentClipsView: View {
 
     private func appIcon(for clip: WidgetClip) -> Data? {
         clip.sourceBundleID.flatMap { entry.snapshot?.appIcons[$0] }
+    }
+
+    private func thumbnail(for clip: WidgetClip) -> Data? {
+        entry.snapshot?.thumbnail(for: clip) ?? clip.thumbnail
     }
 
     private func emptyMessage(_ collection: WidgetCollection?) -> WidgetMessage {
@@ -165,13 +172,15 @@ struct RecentClipsView: View {
     /// What the widget stands on: the theme's ground, or for a small widget its one card (the color, the picture or
     /// the card's white).
     @ViewBuilder
-    static func ground(single: WidgetClip?, palette: WidgetPalette) -> some View {
+    static func ground(single: WidgetClip?, thumbnail: Data? = nil, palette: WidgetPalette) -> some View {
         if let single, let hex = single.colorHex, let color = WidgetPalette.color(hex) {
             color
         } else if let single, single.kind == .image {
             ZStack {
                 WidgetPicture(
-                    data: single.thumbnail, sourceBundleID: single.sourceBundleID, signals: single.pictureSignals
+                    data: thumbnail ?? single.thumbnail,
+                    sourceBundleID: single.sourceBundleID,
+                    signals: single.pictureSignals
                 )
                 .privacySensitive()
                 WidgetCardTile.scrim

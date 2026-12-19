@@ -9,7 +9,7 @@ public enum LockCachePurge {
     /// grace. Pass `clearGrace: false` when the caller manages its own `AuthenticationGrace` instance (for example
     /// `MobileHistoryLock`).
     public static func clearAll(clearGrace: Bool = true) {
-        DecodedCaches.clearAll()
+        StorageCachePurge.clearAll()
         if clearGrace { AuthenticationGrace.shared.clear() }
     }
 }

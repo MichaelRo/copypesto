@@ -18,6 +18,10 @@ export const ARTWORK_UPLOAD_SPECS = ARTWORK_SPECS.map((spec) => ({
   height: spec.height,
 }));
 
+// Exclude "search" by default so iOS App Store Search displays the 3 framed portrait iPhone screenshots
+// cleanly rather than a cropped 3:2 card. Pass `--only search` to upload it explicitly if ever needed.
+export const DEFAULT_UPLOAD_ARTWORK_IDS = new Set(["universal", "header"]);
+
 export function parseUploadArgs(argv) {
   let artworkDir = defaultArtworkDir;
   let bundleId = process.env.ASC_BUNDLE_ID || "net.copypesto.pesto";
@@ -61,7 +65,10 @@ export function parseUploadArgs(argv) {
 }
 
 export function collectValidatedArtwork(artworkDir, only = new Set()) {
-  const specs = only.size > 0 ? ARTWORK_UPLOAD_SPECS.filter((s) => only.has(s.id)) : ARTWORK_UPLOAD_SPECS;
+  const specs =
+    only.size > 0
+      ? ARTWORK_UPLOAD_SPECS.filter((s) => only.has(s.id))
+      : ARTWORK_UPLOAD_SPECS.filter((s) => DEFAULT_UPLOAD_ARTWORK_IDS.has(s.id));
   if (specs.length === 0) {
     throw new Error(`No matching artwork specs for --only=${[...only].join(",")}`);
   }

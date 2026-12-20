@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pesto Hand Checks</title>
+  <link rel="icon" href="/brand-icon.png" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8f6f0;
+      --card: #fffdfa;
+      --card-elev: #ffffff;
+      --border: rgb(43 47 42 / 0.10);
+      --input-border: rgb(43 47 42 / 0.18);
+      --divider: rgb(43 47 42 / 0.07);
+      --fg: #262a25;
+      --muted: #5b6058;
+      --secondary: rgb(43 47 42 / 0.045);
+      --primary: #2f7a49;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(47, 122, 73, 0.11);
+      --focus-ring: rgba(47, 122, 73, 0.13);
+      --focus-border: rgba(47, 122, 73, 0.42);
+      --success: #1f7a37;
+      --success-bg: rgba(31, 122, 55, 0.11);
+      --issue: #7a5f00;
+      --issue-bg: rgba(201, 162, 39, 0.15);
+      --error: #a82838;
+      --error-text: #a82838;
+      --error-bg: rgba(193, 58, 74, 0.10);
+      --idea-text: #236339;
+      --idea-bg: rgba(47, 122, 73, 0.10);
+      --skip: #5d635a;
+      --skip-bg: rgba(93, 99, 90, 0.12);
+      --link: #2a6c40;
+      --code-bg: rgb(43 47 42 / 0.06);
+      --radius: 12px;
+      --shadow: 0 1px 2px rgb(43 47 42 / 0.035);
+      --ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1e1b;
+        --card: #212622;
+        --card-elev: #262c27;
+        --border: rgb(246 239 217 / 0.09);
+        --input-border: rgb(246 239 217 / 0.16);
+        --divider: rgb(246 239 217 / 0.07);
+        --fg: #eeeadc;
+        --muted: #b0ab9b;
+        --secondary: rgb(246 239 217 / 0.06);
+        --primary: #6dbe85;
+        --primary-fg: #181e19;
+        --primary-soft: rgba(109, 190, 133, 0.14);
+        --focus-ring: rgba(109, 190, 133, 0.18);
+        --focus-border: rgba(109, 190, 133, 0.45);
+        --success: #79cb91;
+        --success-bg: rgba(109, 190, 133, 0.15);
+        --issue: #e5be46;
+        --issue-bg: rgba(229, 190, 70, 0.15);
+        --error: #f08a94;
+        --error-text: #f08a94;
+        --error-bg: rgba(227, 106, 118, 0.15);
+        --idea-text: #8ad6a2;
+        --idea-bg: rgba(109, 190, 133, 0.14);
+        --skip: #b4b0a1;
+        --skip-bg: rgba(180, 176, 161, 0.13);
+        --link: #85cfa0;
+        --code-bg: rgb(246 239 217 / 0.08);
+        --shadow: 0 1px 2px rgb(0 0 0 / 0.22);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+    * { box-sizing: border-box; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--fg);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button:focus-visible, .tab:focus-visible, summary:focus-visible, .att-link:focus-visible {
+      outline: 2px solid var(--focus-border);
+      outline-offset: 2px;
+    }
+    input[type="search"]:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--focus-border);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 18px;
+      box-shadow: var(--shadow);
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: block;
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: var(--code-bg);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    code.copy-cmd {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      transition: background 0.12s ease;
+    }
+    code.copy-cmd:hover {
+      background: var(--secondary);
+      text-decoration: underline;
+    }
+    .save-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--fg);
+      white-space: nowrap;
+    }
+    .save-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+    .save-pill.saving .save-dot { background: var(--issue); }
+    .save-pill.error .save-dot { background: var(--error); }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    button {
+      font: inherit;
+      font-size: 12px;
+      font-weight: 540;
+      border-radius: 8px;
+      padding: 6px 11px;
+      border: 1px solid var(--border);
+      background: var(--card-elev);
+      color: var(--fg);
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+    button:hover { background: var(--secondary); opacity: 1; }
+    button:active { opacity: 0.8; }
+    button:disabled { opacity: 0.42; cursor: default; }
+    button.primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: var(--primary); opacity: 0.9; }
+    button.toggle-on {
+      background: var(--primary-soft);
+      color: var(--link);
+      border-color: var(--focus-border);
+    }
+    .progress-meta {
+      margin-top: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .counts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .c-pass { color: var(--success); font-weight: 600; }
+    .c-issue { color: var(--issue); font-weight: 600; }
+    .c-fail { color: var(--error-text); font-weight: 600; }
+    .c-skip { color: var(--skip); font-weight: 550; }
+    .c-todo { color: var(--muted); }
+    .bar {
+      margin-top: 8px;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--secondary);
+      overflow: hidden;
+      display: flex;
+    }
+    .bar > div { height: 100%; transition: width 0.22s var(--ease-pop); }
+    #bar-pass { background: var(--success); }
+    #bar-issue { background: var(--issue); }
+    #bar-fail { background: var(--error); }
+    #bar-skip { background: var(--skip); }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--secondary);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 540;
+    }
+    .tab:hover { color: var(--fg); background: var(--card); border-color: var(--border); }
+    .tab.active {
+      background: var(--card-elev);
+      color: var(--fg);
+      border-color: var(--input-border);
+      box-shadow: var(--shadow);
+      font-weight: 600;
+    }
+    .tab.notes-tab { border-color: var(--border); background: transparent; }
+    .tab.notes-tab.active { background: var(--card-elev); border-color: var(--input-border); }
+    .tab .tab-count { opacity: 0.85; font-variant-numeric: tabular-nums; }
+    .tab.active .tab-count { opacity: 0.96; }
+    .tab .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .tab .dot.fail { background: var(--error); }
+    .tab .dot.issue { background: var(--issue); }
+    .tab .done-mark { color: var(--success); font-weight: 700; }
+    .tab.active .done-mark { color: var(--primary-fg); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .batch-title { margin: 0; font-size: 14px; font-weight: 680; }
+    .batch-desc { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    input[type="search"], textarea, select {
+      font: inherit;
+      font-size: 12.5px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-elev);
+      color: var(--fg);
+      padding: 6px 10px;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    input[type="search"] { width: 185px; }
+    textarea.note-input {
+      width: 100%;
+      min-height: 54px;
+      resize: none;
+      overflow-y: hidden;
+      line-height: 1.5;
+      background: var(--bg);
+      border-color: var(--border);
+    }
+    textarea.note-input:hover { border-color: var(--input-border); }
+    textarea.note-input:focus { background: var(--card-elev); }
+    .note-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .attach-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .attach-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .card.drag-over {
+      outline: 2px dashed var(--primary);
+      outline-offset: -3px;
+    }
+    .card.kbd-selected {
+      box-shadow: 0 0 0 2px var(--primary), var(--shadow);
+    }
+    .att-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .att-thumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 9px;
+      padding: 4px 8px 4px 4px;
+      max-width: 265px;
+    }
+    .att-thumb img {
+      width: 50px;
+      height: 50px;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+    .att-file { padding: 5px 8px; }
+    .att-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .att-link {
+      font-size: 12px;
+      color: var(--link);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 170px;
+    }
+    .att-link:hover { text-decoration: underline; }
+    .att-size { font-size: 11px; color: var(--muted); }
+    .att-del {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 6px;
+      font-size: 15px;
+      line-height: 1;
+    }
+    .att-del:hover { color: var(--error-text); }
+
+    .batch-nav {
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .match-hint {
+      font-size: 12px;
+      color: var(--link);
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--idea-bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .kbd-legend {
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .kbd-legend kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      border-radius: var(--radius);
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow);
+      transition: border-left-color 0.15s ease, opacity 0.15s ease;
+    }
+    .card.status-pass { border-left-color: var(--success); }
+    .card.status-issue { border-left-color: var(--issue); }
+    .card.status-fail { border-left-color: var(--error); }
+    .card.status-skip { border-left-color: var(--skip); opacity: 0.78; }
+    .card.kbd-selected {
+      box-shadow: 0 0 0 1px var(--focus-border), var(--shadow);
+    }
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-info { flex: 1 1 220px; min-width: 0; }
+    .card-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .card-title { margin: 0; font-size: 14px; font-weight: 620; line-height: 1.35; }
+    .card.status-pass .card-title { text-decoration: line-through; opacity: 0.72; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--secondary);
+      color: var(--muted);
+    }
+    .badge.id-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+    }
+    .badge.high { background: var(--error-bg); color: var(--error-text); font-weight: 600; }
+    .badge.med { background: var(--issue-bg); color: var(--issue); font-weight: 600; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+    .status-group { display: flex; gap: 5px; flex-shrink: 0; flex-wrap: wrap; }
+    .s-btn { padding: 5px 10px; font-size: 12px; border-radius: 7px; color: var(--muted); }
+    .s-btn:hover { color: var(--fg); }
+    .s-btn.active-pass { background: var(--success-bg); border-color: transparent; color: var(--success); font-weight: 640; }
+    .s-btn.active-issue { background: var(--issue-bg); border-color: transparent; color: var(--issue); font-weight: 640; }
+    .s-btn.active-fail { background: var(--error-bg); border-color: transparent; color: var(--error-text); font-weight: 640; }
+    .s-btn.active-skip { background: var(--skip-bg); border-color: transparent; color: var(--skip); font-weight: 640; }
+
+    details { font-size: 12.5px; }
+    summary {
+      cursor: pointer;
+      color: var(--link);
+      user-select: none;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 560;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary .chev { display: inline-block; transition: transform 0.12s ease; }
+    details[open] summary .chev { transform: rotate(90deg); }
+    .details-body {
+      margin-top: 8px;
+      padding-left: 12px;
+      border-left: 2px solid var(--divider);
+      color: var(--muted);
+      line-height: 1.52;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .details-body strong { color: var(--fg); }
+    .details-body p { margin: 0; }
+
+    .composer-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .note-meta { font-size: 11.5px; color: var(--muted); }
+    .empty-panel {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .error-banner {
+      background: var(--error-bg);
+      border: 1px solid var(--error);
+      color: var(--error-text);
+      border-radius: var(--radius);
+      padding: 12px 15px;
+      font-size: 13px;
+      display: none;
+    }
+    .error-banner.show { display: block; }
+    .hidden { display: none !important; }
+    .footer-path {
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+      word-break: break-all;
+    }
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--card-elev);
+      color: var(--fg);
+      border: 1px solid var(--input-border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      box-shadow: var(--shadow);
+      display: none;
+      z-index: 50;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 560px) {
+      .wrap { padding: 14px 12px 44px; }
+      .panel { padding: 13px 14px; }
+      input[type="search"] { width: 100%; flex: 1 1 150px; }
+      .filters { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="error-banner" class="error-banner" role="alert"></div>
+
+    <header class="panel">
+      <div class="header-top">
+        <div class="brand-row">
+          <img src="/brand-icon.png" alt="Pesto" class="brand-icon" id="brand-icon" />
+          <div>
+            <h1>Pesto Hand Checks</h1>
+            <p class="subtitle">
+              Saved straight to disk (<code>state.json</code> + <code>results.md</code>). Every click, note &amp; screenshot persists.
+            </p>
+          </div>
+        </div>
+        <div class="actions">
+          <span id="save-pill" class="save-pill" role="status" aria-live="polite"><span class="save-dot"></span><span id="save-text">Loading…</span></span>
+          <button id="btn-export-fixes" type="button" title="Copy only Fail, Issue, and General Notes">Copy Fixes</button>
+          <button id="btn-export" class="primary" type="button">Copy All</button>
+          <button id="btn-reset-all" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="progress-meta">
+        <span id="progress-label">0 of 0 checked</span>
+        <div class="counts">
+          <span class="c-pass" id="count-pass">0 pass</span>
+          <span class="c-issue" id="count-issue">0 issue</span>
+          <span class="c-fail" id="count-fail">0 fail</span>
+          <span class="c-skip" id="count-skip">0 skip</span>
+          <span class="c-todo" id="count-todo">0 left</span>
+        </div>
+      </div>
+      <div class="bar" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+        <div id="bar-pass" style="width:0%"></div>
+        <div id="bar-issue" style="width:0%"></div>
+        <div id="bar-fail" style="width:0%"></div>
+        <div id="bar-skip" style="width:0%"></div>
+      </div>
+    </header>
+
+    <nav class="tabs" id="batch-tabs" aria-label="Batches and notes"></nav>
+
+    <section class="panel" id="toolbar-panel">
+      <div class="toolbar">
+        <div>
+          <h2 id="batch-title" class="batch-title">All Batches</h2>
+          <p id="batch-desc" class="batch-desc"></p>
+        </div>
+        <div class="filters">
+          <input id="search-input" type="search" placeholder="Filter… (/)" aria-label="Filter checks or notes" />
+          <select id="status-filter" aria-label="Filter by status">
+            <option value="all">All statuses</option>
+          </select>
+          <select id="note-tag-filter" class="hidden" aria-label="Filter general notes by tag">
+            <option value="all">All tags</option>
+            <option value="Issue">Issue</option>
+            <option value="Polish">Polish</option>
+            <option value="Idea">Idea</option>
+            <option value="Question">Question</option>
+          </select>
+          <button id="btn-hide-passed" type="button" aria-pressed="false">Hide passed</button>
+          <button id="btn-toggle-details" type="button">Collapse steps</button>
+        </div>
+      </div>
+      <div id="batch-nav" class="batch-nav hidden">
+        <span id="batch-count-label"></span>
+        <div class="actions">
+          <button id="btn-prev-batch" type="button">← Prev ([)</button>
+          <button id="btn-next-batch" type="button">Next (]) →</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="match-hint" class="match-hint hidden"></div>
+    <main id="check-list" class="list"></main>
+
+    <p class="kbd-legend">
+      Shortcuts: <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>p</kbd> pass · <kbd>i</kbd> issue · <kbd>f</kbd> fail · <kbd>s</kbd> skip · <kbd>n</kbd> note · <kbd>/</kbd> search · <kbd>[</kbd>/<kbd>]</kbd> batch
+    </p>
+    <p class="footer-path" id="footer-path"></p>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const BATCHES = [
+      { id: "b1", label: "1. Mac: Paste & Drag", desc: "Quickest checks on your Mac with a few everyday apps open." },
+      { id: "b2", label: "2. Mac: Privacy & Touch ID", desc: "1Password, Touch ID, card photos, screen sharing, and History Lock." },
+      { id: "b3", label: "3. Mac: UI & VoiceOver", desc: "Themes, menu bar, typography, displays, trackpad scroll, and VoiceOver." },
+      { id: "b4", label: "4. Mac: Widget, Release & Benches", desc: "Widget-signed build, DMG/Sparkle, key-loss recovery, backups, and perf scripts." },
+      { id: "b5", label: "5. iPhone: App & Privacy", desc: "Real iPhone library, Face ID, AI/JWT, share sheet, AutoFill, and backups." },
+      { id: "b6", label: "6. Keyboard (iPhone & iPad)", desc: "All device-only keyboard checks, Ask, layouts, and snippet editor." },
+      { id: "b7", label: "7. iPad & Widgets", desc: "iPad layout/hardware keyboard plus Home Screen & Lock Screen widgets." },
+      { id: "b8", label: "8. Sync, QR & Universal", desc: "Real QR pairing, 2-Mac sync, iCloud Drive latency, and Universal Clipboard." }
+    ];
+
+    const CHECKS = [
+      // Batch 1 — Mac: Paste & Drag
+      {
+        id: "m-ocr", batch: "b1", prio: "med",
+        title: "Copy Recognized Text on hover",
+        sources: ["testing.md"],
+        steps: "Screenshot a page of text, a receipt, and a plain image (⇧⌃⌘4 to clipboard). Wait for loading, then check Copy Recognized Text and Copy Text on hover (test a real first click in a never-key window).",
+        pass: "Pasting gives all text; plain/secret pictures have no entry; Copied shows 2 s; shelf underneath still takes clicks; Reduce Motion has no animation; screen share / Hide Clip Contents hides both."
+      },
+      {
+        id: "m-coll-switch", batch: "b1", prio: "low",
+        title: "⌘[ and ⌘] rapid collection switching",
+        sources: ["testing.md"],
+        steps: "With a 5,000-clip history and 3 collections, hold ⌘] across all of them and back.",
+        pass: "Each collection's clips appear in one step with no flash or stutter."
+      },
+      {
+        id: "m-third-party-paste", batch: "b1", prio: "med",
+        title: "⇧⌘V, Return, and double-click paste in Slack & Terminal",
+        sources: ["testing.md"],
+        steps: "Open Slack and Terminal (and any app you care about) and paste via ⇧⌘V, Return, and double-click.",
+        pass: "Every paste lands cleanly in the target app."
+      },
+      {
+        id: "m-drag-out", batch: "b1", prio: "med",
+        title: "Drag cards out onto real app windows",
+        sources: ["testing.md"],
+        steps: "Drag clips onto Claude desktop input, Notes, Safari address bar, Desktop, and Finder.",
+        pass: "Shelf goes click-through outside the panel, drops land as expected, holding > 3 s mid-drag keeps the shelf open, Esc cancels cleanly."
+      },
+      {
+        id: "m-gif", batch: "b1", prio: "med",
+        title: "Animated GIF from live Chrome, Arc, Edge & GIPHY link",
+        sources: ["testing.md", "Historical Backlog"],
+        steps: "Use Copy Image on a GIF in live Chrome, Arc, and Edge, and also paste a GIPHY link.",
+        pass: "Both play animated on the card. Note if either shows as a still."
+      },
+      {
+        id: "m-stack-289", batch: "b1", prio: "med",
+        title: "#289 Split to a stack with advance key",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Copy 3 lines and a 2×3 Numbers range. Use Paste Lines One by One into a Safari form (Then: Tab) and Paste Cells One by One into Numbers (Then: Return). Also try a secret split.",
+        pass: "Then menu opens without taking focus; each ⌘V fills the next field; no key fires after the last clip; holding ⌘ 2 s after ⌘V presses nothing (never ⌘Tab); secret split shows only dots."
+      },
+      {
+        id: "m-fillin", batch: "b1", prio: "med",
+        title: "Fill-in snippet prompt in Mail, Notes, browser & Terminal",
+        sources: ["testing.md"],
+        steps: "Paste a fill-in snippet from the shelf, ⌃N, and Paste the Previous Clip (including Paste One by One with a fill-in). Try ⌃⌘Q lock screen while open.",
+        pass: "Prompt opens without stealing Dock/menu bar; Return pastes within ~300 ms; Esc pastes nothing; ⌃⌘Q keeps the prompt open."
+      },
+      {
+        id: "m-app-chip-hover", batch: "b1", prio: "low",
+        title: "App filter chip hover feel",
+        sources: ["testing.md"],
+        steps: "Sweep the pointer across the app filter chips on a real history.",
+        pass: "Hover expansion feels steady with no flicker or jump."
+      },
+      {
+        id: "m-hover-popover", batch: "b1", prio: "low",
+        title: "Hover popover aligns to top edge of shelf",
+        sources: ["Historical Backlog"],
+        steps: "Hover over every card type (text, code, link, image, color, file, secret).",
+        pass: "Popover rests cleanly on the top edge of the shelf for each type."
+      },
+      {
+        id: "m-snippet-360", batch: "b1", prio: "med",
+        title: "Mac snippet editor (#360) & question rename",
+        sources: ["Pesto.md"],
+        steps: "Open a clip in Clip Details → Edit Snippet, select a word, and press ⌥⌘/ (the shortcut for 'Make Question' — turns selection into a {{input:…}} fill-in). Also test Esc-keeps-edits feel, window frame on 2 displays, Treat as Secret / Not a Secret from the window, quitting with typed text, and renaming a question just before ⌘W.",
+        pass: "⌥⌘/ converts selection to a fill-in question cleanly, edits/renames are kept, secret toggling works from the window."
+      },
+      {
+        id: "m-ai-paste", batch: "b1", prio: "low",
+        title: "AI result Paste & Long Summarize (Apple Intelligence)",
+        sources: ["testing.md"],
+        steps: "Run Summarize or Key Points on a short clip and a very long text. Wait > 20 s on the result panel, then press Return. Also try Copy Result.",
+        pass: "Full-text answer lands in target app; Copy Result files it in history; Paste does not; source clip moves to the front."
+      },
+      {
+        id: "m-ql-long-snippet", batch: "b1", prio: "low",
+        title: "Quick Look temp cleanup & >500-char snippet (automated spot-check)",
+        sources: ["Historical Backlog"],
+        steps: "Automated in PrivacyCleanupTests + LongSnippetBackupTests. Optional live spot-check: Quick Look a clip, close it, check `ls $TMPDIR | grep pesto-ql`, and paste a >500-char snippet after backup + restore.",
+        pass: "No leftover pesto-ql temp files; >500-char snippet pastes whole and survives restore."
+      },
+
+      // Batch 2 — Mac: Privacy & Touch ID
+      {
+        id: "m-1pass-excluded", batch: "b2", prio: "high",
+        title: "1Password & Apple Passwords live copy exclusion",
+        sources: ["testing.md", "Historical Backlog"],
+        steps: "Copy a password from 1Password and from Apple Passwords. Also copy from 1Password and ⌘Tab away immediately, and try ⌃⌥⌘V after copying a password.",
+        pass: "Not captured in Pesto; ⌘Tab away is still dropped; ⌃⌥⌘V does not reach iPhone or another clipboard manager."
+      },
+      {
+        id: "m-1pass-allow", batch: "b2", prio: "med",
+        title: "1Password timed allowance (For 1 hour)",
+        sources: ["Historical Backlog"],
+        steps: "Settings → Privacy → Allow… on 1Password (For 1 hour). Copy a username and password. Click Show, then click Stop and copy again.",
+        pass: "Appear as hidden Credential clips with 1Password icon; Show reads them; after Stop, next copy is dropped; kept clip removes after 1 day."
+      },
+      {
+        id: "m-touchid-291", batch: "b2", prio: "med",
+        title: "Real Touch ID prompt, password fallback & hard-matcher Not a Secret override (#291)",
+        sources: ["Pesto.md", "testing.md", "Historical Backlog"],
+        steps: "Open shelf, click eye/Show on a hidden clip, test Touch ID and password fallback. Show a second clip within the grace window. Try Treat as Secret on text and picture clips, and try Not a Secret on a bcrypt hash (confirming the warning + Touch ID override stays scoped to that clip only).",
+        pass: "Touch ID stays inside shelf (shelf stays open), text reveals for 10 s, grace window shared on second clip, bcrypt Not a Secret asks confirmation + Touch ID and unmasks only that clip without teaching global rules."
+      },
+      {
+        id: "m-learned-291", batch: "b2", prio: "med",
+        title: "Learned from your choices (#291) & Privacy VoiceOver",
+        sources: ["Pesto.md"],
+        steps: "Check a learned site under Blur / Hide / Strict modes in Settings → Privacy. Test VoiceOver and Forget All confirmation.",
+        pass: "Rule applies cleanly, VoiceOver reads clearly, Forget All asks for confirmation."
+      },
+      {
+        id: "m-card-photo", batch: "b2", prio: "med",
+        title: "Real card photo & card number screenshot",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "AirDrop a photo of a real card and copy a screenshot of a card number (content filter on, set to Show).",
+        pass: "Both are covered before any thumbnail appears (lock, 'Picture', dots, Card badge); Show asks Touch ID then draws; Hide re-covers; paste still writes the picture."
+      },
+      {
+        id: "m-screenshare", batch: "b2", prio: "med",
+        title: "Live Google Meet screen share cover (Chrome)",
+        sources: ["testing.md", "Historical Backlog"],
+        steps: "Share whole screen and then a single window in Google Meet (Screen sharing privacy on). While covered, hover, check menu, and try dragging a card.",
+        pass: "Cards cover within 3 s; no hover popover, no Quick Look, no AI actions, no drag out; all return when sharing stops (or after Show for sensitive)."
+      },
+      {
+        id: "m-history-lock", batch: "b2", prio: "med",
+        title: "History Lock: pinned window, Settings & Spotlight",
+        sources: ["Historical Backlog"],
+        steps: "Turn History Lock on (1 min timeout). Leave pinned window open past timeout. Open Settings → Data and Collections. With Spotlight indexing on, search a clip while locked, copy while locked, then unlock.",
+        pass: "Pinned window locks within ~15 s; Data & Collections show 'History is locked' + Unlock; Spotlight finds nothing while locked and restores older clips after unlock."
+      },
+      {
+        id: "m-secret-clear", batch: "b2", prio: "low",
+        title: "Secret pasteboard clear (30 s), Clear Everything & ⌃N conflict",
+        sources: ["Historical Backlog"],
+        steps: "Paste a secret and wait 30 s. Test Clear Everything with backup configured (once keep, once delete). Bind a pinned clip's ⌃N to a shortcut another app holds.",
+        pass: "Secret cleared from pasteboard after 30 s; both Clear Everything choices behave as promised; ⌃N conflict shows a banner."
+      },
+
+      // Batch 3 — Mac: UI & VoiceOver
+      {
+        id: "m-menubar-290", batch: "b3", prio: "med",
+        title: "Menu bar icon & themes across wallpapers, Spaces & wake",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Check M1 light/dark 1×/2×, lid lift/wake, Reduce Motion, Glass/Solid, Reduce Transparency, Increase Contrast across real wallpapers and Spaces. (Optional: 5-second test of jar glyph, 15 people/variant, <10% trash/delete.)",
+        pass: "Icon matches system menu-bar items; shelf and cards stay readable in every mode."
+      },
+      {
+        id: "m-typography-290", batch: "b3", prio: "med",
+        title: "Card typography, Mark dots, compact tab & 4-theme tint (#290)",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Spot-check Option B card typography, 5,000-clip live scroll feel, Mark menu dots light/dark, Compact card tab, and tint on real shelf across all 4 themes.",
+        pass: "No stutter scrolling; dots and tint look balanced in light and dark."
+      },
+      {
+        id: "m-chip-drag", batch: "b3", prio: "low",
+        title: "Collection chips drag reorder & drop clip onto chip",
+        sources: ["testing.md"],
+        steps: "Drag a collection chip along the row and drop a clip onto a chip.",
+        pass: "Cursor never shows not-allowed; dragged chip leaves an empty slot; chips slide without jitter; dropping keeps order."
+      },
+      {
+        id: "m-onboarding-strip", batch: "b3", prio: "low",
+        title: "Onboarding card strip scroll & first-run copy",
+        sources: ["testing.md", "Historical Backlog"],
+        steps: "Run `PESTO_DEV_RESET=1 make reset-onboarding` (also check `FirstRunSamples.swift`). Scroll the onboarding card strip with a trackpad and let go.",
+        pass: "Rests ~1 s, drifts on smoothly, pauses with pointer resting on it; copy reads clean."
+      },
+      {
+        id: "m-settings-displays", batch: "b3", prio: "low",
+        title: "Settings on two physical displays & Data/Sync cards",
+        sources: ["testing.md"],
+        steps: "Open Settings on both displays. Inspect Settings → Data Backup and Sync cards signed-in vs signed-out and offline. Click Cancel on sync.",
+        pass: "Opens on active display at saved size; narrow Settings reads cleanly; Cancel leaves switches off."
+      },
+      {
+        id: "m-voiceover", batch: "b3", prio: "med",
+        title: "Live Mac VoiceOver sweep & largest text size",
+        sources: ["testing.md", "Historical Backlog"],
+        steps: "Turn on VoiceOver. Open shelf (locked & unlocked). Walk Settings (PopUpMenuButton, 'Options for…', Privacy disclosure, filter/search cleared, lost-key restore window). Also check largest text size.",
+        pass: "Shelf says 'Clipboard history, N clips' once (silent when locked); announcements and focus feel right."
+      },
+      {
+        id: "m-review-setup", batch: "b3", prio: "low",
+        title: "Review Your Setup on Mac (ADR 0012)",
+        sources: ["Pesto.md"],
+        steps: "Observe the shelf usage capsule in daily use and open Setup's More options on a small display.",
+        pass: "Capsule isn't noisy; More options fits cleanly on a small display."
+      },
+      {
+        id: "m-launch-pinned", batch: "b3", prio: "low",
+        title: "Launch at Login after reboot & close/reopen pinned window",
+        sources: ["Historical Backlog"],
+        steps: "Reboot Mac with Launch at Login enabled. Close the pinned window with the red button and reopen from the status menu.",
+        pass: "Launches cleanly after reboot; pinned window reopens properly."
+      },
+
+      // Batch 4 — Mac: Widget, Release & Benches
+      {
+        id: "m-dmg-verify", batch: "b4", prio: "med",
+        title: "Release DMG verify & installer move prompt",
+        sources: ["testing.md", "Historical Backlog"],
+        steps: "Run `make verify-download DMG=~/Downloads/Pesto-<version>.dmg --check-live <version>`. Also `make dmg-preview`, drag to Applications, and open once straight from DMG.",
+        pass: "Prints 'all checks passed' (hash matches live/release); move prompt appears when opened from DMG."
+      },
+      {
+        id: "m-tart-vm", batch: "b4", prio: "med",
+        title: "H3: Smoke-test release DMG on macOS 15 Sequoia Tart VM",
+        sources: ["Pesto.md"],
+        steps: "Boot `pesto-macos15-golden`, install the release DMG, and verify launch, paste, and shelf.",
+        pass: "No crashes, signing issues, or broken layout on macOS 15."
+      },
+      {
+        id: "m-sparkle", batch: "b4", prio: "med",
+        title: "Sparkle update against real feed & Finder icon refresh",
+        sources: ["Pesto.md", "testing.md", "Historical Backlog"],
+        steps: "Update from an older signed build via `copypesto.net/appcast.xml` (or `scripts/vm/vm-sparkle-update.sh` after Sparkle bump).",
+        pass: "Updates cleanly with no Keychain prompt, keeps Accessibility working, Finder icon refreshes."
+      },
+      {
+        id: "m-devid-keychain", batch: "b4", prio: "low",
+        title: "Developer ID Keychain prompt & App Thinning report (release build)",
+        sources: ["Pesto.md", "Historical Backlog"],
+        steps: "Install two consecutive Developer ID-signed release builds on the same Mac and confirm macOS Keychain prompts 'Always Allow' at most once (not on every update). In Xcode Organizer, inspect the App Thinning size report for the iOS archive.",
+        pass: "Single Keychain prompt across Developer ID updates; App Thinning sizes stay within budget."
+      },
+      {
+        id: "m-mac-widget", batch: "b4", prio: "med",
+        title: "Mac Widget (release signed with SYNC_PROFILE + WIDGET_PROFILE)",
+        sources: ["testing.md"],
+        steps: "Run `scripts/check-widget-signing.sh`, check Console for AMFI/profile errors. Add S/M/L Recent Clips. Check `widget-snapshot.pestowidget` (`PESTOWGT`). Test Copy/Show/Open, History Lock, Hidden, secret exclusion, existing sync key, dimmed desktop.",
+        pass: "Passes signing check; no AMFI errors; file created/removed cleanly; sync key still opens without recovery key; readable when dimmed."
+      },
+      {
+        id: "m-keyloss", batch: "b4", prio: "low",
+        title: "Key loss & restore on scratch macOS account",
+        sources: ["Historical Backlog"],
+        steps: "1) Lock login Keychain & launch. 2) Remove Pesto key & launch (test Quit, Start Empty, Start Empty & Restore…). 3) Clear on Quit on + Quit from alert. 4) Make `clips.store` unreadable.",
+        pass: "Try Again dialog (no wipe); Restore opens Settings → Data with sheet; Clear on Quit keeps history; in-memory banner shows."
+      },
+      {
+        id: "m-backup-hand", batch: "b4", prio: "low",
+        title: "Mac Backup by hand (full lifecycle)",
+        sources: ["Historical Backlog"],
+        steps: "Settings → Data → Set Up Backup… (iCloud Drive default, test Recovery key vs Passphrase, auto on). Back Up Now → Show Recovery Key… → check 'Next backup around' → auto off → Back Up Now → Restore from Backup… → Remove Backup….",
+        pass: "Every step succeeds without errors and restored history matches."
+      },
+      {
+        id: "m-benches", batch: "b4", prio: "low",
+        title: "Release benchmarks & memory soak (quiet Mac, Pesto quit)",
+        sources: ["testing.md"],
+        steps: "Note: bench-first-open and bench-shelf already run inside scripts/verify.sh. For release prep on a quiet unlocked Mac with Pesto quit, run `make bench-latency open 7` (3×), `make bench-latency all 7`, `make bench-scroll`, `make bench-undo`, `make bench-sync`, and `scripts/soak-memory.sh`.",
+        pass: "All within budget; steady-state footprint under 150 MB."
+      },
+
+      // Batch 5 — iPhone: App & Privacy
+      {
+        id: "i-lib-paste", batch: "b5", prio: "high",
+        title: "#333 Empty Paste bubble & iOS 26 toolbar PasteButton",
+        sources: ["Pesto.md"],
+        steps: "On a physical iOS 26 iPhone, check the toolbar PasteButton (no empty glass circle regression from #351). Watch for intermittent empty Paste bubble and record clipboard source / whether app just became active.",
+        pass: "PasteButton renders properly; empty Paste bubble does not occur."
+      },
+      {
+        id: "i-dark-310", batch: "b5", prio: "med",
+        title: "iPhone library dark, App Library → Notes dark switch & Share Sheet Save button (#310–#317)",
+        sources: ["Pesto.md"],
+        steps: "Check Pesto's iPhone library in dark mode, switch App Library → Notes in dark mode, and share a note/link into Pesto to check Pesto's own 'Save' button inside the Share Extension sheet.",
+        pass: "No white flashes; Pesto's Share Extension Save button is crisp, legible, and never clipped."
+      },
+      {
+        id: "i-review-setup", batch: "b5", prio: "low",
+        title: "iOS Review Your Setup banners & sync stays at top (#427)",
+        sources: ["Pesto.md"],
+        steps: "Check iOS Review Your Setup banners on real iPhone. Keep library at top while a real sync arrives.",
+        pass: "Banners fit cleanly; library stays scrolled at top when sync arrives."
+      },
+      {
+        id: "i-faceid-362", batch: "b5", prio: "med",
+        title: "#362 Face ID Not a Secret, Mark Not Sensitive & accessibility",
+        sources: ["Pesto.md"],
+        steps: "On a main build on real iPhone & iPad: Not a Secret from chip (Face ID), Mark as Not Sensitive & blurred card, Increase Contrast, Differentiate Without Color, large text.",
+        pass: "Face ID gates correctly; contrast/blur/large text all legible."
+      },
+      {
+        id: "i-learned-291", batch: "b5", prio: "med",
+        title: "#291 Face ID & swipe-to-forget in Learned from your choices",
+        sources: ["Pesto.md"],
+        steps: "Settings → Privacy → Learned from your choices on real iPhone.",
+        pass: "Face ID unlocks and swipe-to-forget removes the rule."
+      },
+      {
+        id: "i-capture-cover", batch: "b5", prio: "med",
+        title: "App Switcher cover, real screen recording & AirPlay mirror",
+        sources: ["testing.md"],
+        steps: "Enable History Lock / screen-sharing cover. Open App Switcher. Start a real screen recording or AirPlay mirror.",
+        pass: "App Switcher and recording/mirror show cover with no leaked clip contents."
+      },
+      {
+        id: "i-ai-jwt", batch: "b5", prio: "med",
+        title: "Pass 3 on device: Apple Intelligence, Ask & Decode JWT",
+        sources: ["testing.md"],
+        steps: "AI action on long note (check how much was read), Describe Image, greyed out with AI off (iOS Settings + Pesto switch). Ask 'pictures from last week' (on & off). Decode JWT with Face ID refusal.",
+        pass: "Long note reports amount read; disabled reasons show; Ask falls back to rules; refused Face ID opens nothing."
+      },
+      {
+        id: "i-share-gif", batch: "b5", prio: "med",
+        title: "Share GIF in/out, transparent logo & Messages screenshot EXIF",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Share animated GIF from Safari, Photos, and Messages into Pesto, then back out to Messages & Files. Check a transparent logo in widget/keyboard (#290) and a real iPhone screenshot via Messages (EXIF kept?).",
+        pass: "GIF animates both ways; transparent logo renders cleanly; note EXIF behavior."
+      },
+      {
+        id: "i-autofill-310", batch: "b5", prio: "med",
+        title: "AutoFill end-to-end insertion & 1Password/Passwords marker spike",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Enable Pesto in AutoFill & Passwords on signed device and insert into a real form. Also spike 1Password / Apple Passwords concealed marker (#310–#317).",
+        pass: "Insertion works end-to-end; record concealed marker findings."
+      },
+      {
+        id: "i-backup-hand", batch: "b5", prio: "low",
+        title: "iOS Backup by hand (iCloud Drive & Mac restore)",
+        sources: ["testing.md"],
+        steps: "Save backup to iCloud Drive. Restore from an undownloaded file. Restore a Mac backup with passphrase and with recovery key. Background app during a large restore.",
+        pass: "Coordinated read downloads file; both restores succeed; backgrounding doesn't corrupt."
+      },
+      {
+        id: "i-shortcuts-bg", batch: "b5", prio: "low",
+        title: "Action Button / Back Tap shortcut & BGAppRefreshTask",
+        sources: ["testing.md"],
+        steps: "Bind Pesto shortcut to Action Button or Back Tap. Leave app backgrounded to observe OS-scheduled sync refresh.",
+        pass: "Shortcut triggers reliably; background refresh syncs when woken by iOS."
+      },
+      {
+        id: "i-qr-dtpaste", batch: "b5", prio: "low",
+        title: "Mac ios-launch QR scan & dtpasteboardd remote marker spike",
+        sources: ["Pesto.md"],
+        steps: "Scan the Mac's `ios-launch` QR popover from iPhone. Check Xcode `com.apple.coredevice.dtpasteboardd.sync` remote marker.",
+        pass: "QR opens cleanly; record marker behavior."
+      },
+
+      // Batch 6 — Keyboard (iPhone & iPad)
+      {
+        id: "k-setup-187", batch: "b6", prio: "med",
+        title: "#187/#192/#193 Setup, Full Access states, Globe list & memory gauge",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Add New Keyboard → Pesto (Full Access off: numbers pad only). Enable Full Access (read alert). Check Insert from Pesto off/on, Globe long-press list, Xcode memory gauge (stays under limit, drops when hidden).",
+        pass: "Each state matches spec; memory stays well within extension limit."
+      },
+      {
+        id: "k-insert-fresh", batch: "b6", prio: "med",
+        title: "Tap/hold insert, freshness, Stay in Pesto & no paste prompt",
+        sources: ["testing.md"],
+        steps: "With 3+ keyboards, tap inserts & returns (note which keyboard), long-press inserts & stays w/ checkmark (reversed under Stay in Pesto). Pin a new clip in Pesto, switch back. Verify no secrets appear, no iOS paste prompt, Clear History empties.",
+        pass: "All work without restarting anything; zero paste prompts."
+      },
+      {
+        id: "k-323", batch: "b6", prio: "high",
+        title: "#323 Apple vs Pesto keyboard in Notes & Obsidian",
+        sources: ["Pesto.md"],
+        steps: "Compare cold open, warm reopen, live theme change, and rapid Pesto → Apple → Pesto switches with Reduce Transparency both on and off.",
+        pass: "No lag, flash, clipping, or broken height/theme mismatch."
+      },
+      {
+        id: "k-331", batch: "b6", prio: "high",
+        title: "#331 Paste PNG/JPEG from keyboard into WhatsApp draft twice",
+        sources: ["Pesto.md"],
+        steps: "Paste a synthetic PNG/JPEG from Pesto Keyboard into a WhatsApp draft twice.",
+        pass: "History count is accurate and original GIF (if present) is unchanged."
+      },
+      {
+        id: "k-353-sizes", batch: "b6", prio: "med",
+        title: "#353/#356/#357 iPhone keyboard sizes & pills",
+        sources: ["Pesto.md"],
+        steps: "Check Small's 25 pt keys, pills beside the field on System, cards on Large, and confirm an install that had Medium opens at System.",
+        pass: "Key sizes, pills, and Medium → System migration all match."
+      },
+      {
+        id: "k-chips-glow", batch: "b6", prio: "low",
+        title: "Keyboard collections chips, laptop icon & card glow",
+        sources: ["testing.md"],
+        steps: "Add & reorder 2 collections in Pesto Settings → AutoFill & keyboard. Check Mac clip shows laptop icon and app icon + faint glow (light & dark). Toggle Increase Contrast.",
+        pass: "Chips follow order; Increase Contrast turns glow off; tinted/clear widget has none."
+      },
+      {
+        id: "k-word-search", batch: "b6", prio: "med",
+        title: "Word search & replace (Notes + Safari web field)",
+        sources: ["testing.md"],
+        steps: "Type `basil` → switch to Pesto → pick match (replaces word). Repeat in Safari web field (1 char/Delete). Type `zzq` (dims). Tap × (drops). Put caret inside word (no chip). With Stay in Pesto, tap 2nd match.",
+        pass: "Clean replacement in both apps; 2nd match leaves 1st clip untouched."
+      },
+      {
+        id: "k-search-page", batch: "b6", prio: "med",
+        title: "Keyboard Search page & EN/HE language key",
+        sources: ["testing.md"],
+        steps: "Tap magnifying glass: type `bas` (narrows w/o typing in app field), `123` digits, pick inserts & closes, Done cancels. With English + Hebrew added, check EN beside 123 (tap toggles HE; hidden with 1 keyboard).",
+        pass: "Search isolates input cleanly; language toggle works; holding space still switches."
+      },
+      {
+        id: "k-ask", batch: "b6", prio: "med",
+        title: "Keyboard Ask (iPad, cancel-on-type, AI off, iOS 18)",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "iPhone ALREADY measured 2026-12-13 (2.76 s cold, 1.11 s warm, 44.4→46.6→46.9 MB). Remaining: iPad cold/warm at largest set (`os_signpost` `Ask` + memory gauge), cancel-on-type drops answer, Apple Intelligence off → rules, iOS 18 fallback, VoiceOver reads filters.",
+        pass: "Spinner + word matches stay visible; typing cancels; rules answer with AI off / iOS 18; memory stays in limit."
+      },
+      {
+        id: "k-layouts", batch: "b6", prio: "med",
+        title: "Layouts, keys, Save Selection & in-keyboard Settings gear",
+        sources: ["testing.md"],
+        steps: "English/Hebrew (hold space, Delete top right), callout & `e`→`é`, Shift/Caps double-tap, Korean (`ㅎㅏㄴ`→`한`, Delete→`하`), Japanese message. Bottom row repeat (Space/Delete), `123`, globe. Save Selection chip. Gear chip + Keyboard & AutoFill preview (AutoFill has no gear).",
+        pass: "All layouts behave properly; Large preview doesn't clip header; AutoFill has no gear."
+      },
+      {
+        id: "k-scroll-row", batch: "b6", prio: "med",
+        title: "Scrolling card row (20+ clips with images)",
+        sources: ["testing.md"],
+        steps: "Fling cards left, fling back mid-glide; slow drag on card; edge drag. With Stay in Pesto, insert a clip.",
+        pass: "Follows finger at once; no accidental insert during drag; tap/hold still work; Stay in Pesto keeps scroll position."
+      },
+      {
+        id: "k-snippet-editor", batch: "b6", prio: "med",
+        title: "iPhone/iPad snippet editor hand checks",
+        sources: ["Pesto.md"],
+        steps: "Test edit-menu item, tinting with composing keyboard, AX text sizes, iOS 26, and on-device question naming.",
+        pass: "Edit menu, tinting, AX sizing, and naming all look and work cleanly."
+      },
+      {
+        id: "k-history-lock", batch: "b6", prio: "low",
+        title: "Keyboard History Lock behavior",
+        sources: ["testing.md"],
+        steps: "Enable History Lock and let it lock. Check keyboard message, then toggle 'Show clips in widgets, AutoFill and the keyboard while locked'.",
+        pass: "Shows 'No text clips yet.' when hidden; clips return when toggle is on."
+      },
+
+      // Batch 7 — iPad & Widgets
+      {
+        id: "p-ipad-325", batch: "b7", prio: "high",
+        title: "#325 iPad collection name, filters & legacy Split View",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Verify collection name, long-press full name, Files & When filters, and legacy Split View in a resized iPad window. Check 3-column grid.",
+        pass: "Long names readable on long-press; Split View resize survives cleanly."
+      },
+      {
+        id: "p-ipad-hw-kb", batch: "b7", prio: "med",
+        title: "iPad hardware keyboard, Review Your Setup & foldable check",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "With hardware keyboard: `Space` opens detail, `⌘F` from grid, open Review Your Setup page. Check foldable fold/unfold layout if available.",
+        pass: "Shortcuts act reliably; Review Your Setup navigates cleanly with keyboard."
+      },
+      {
+        id: "p-widget-180", batch: "b7", prio: "med",
+        title: "#180 WidgetKit Collection picker & Home Screen sizes",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Test Collection picker on Home Screen + Mac desktop, deleted collection, editing while History Lock is on. Add Medium (2 side-by-side), Large (2×2), iPad XL (2×4, no page buttons).",
+        pass: "Sizes match card aspect; deleted collection & locked state handled cleanly."
+      },
+      {
+        id: "p-widget-pages", batch: "b7", prio: "med",
+        title: "Widget paging, reload budget & Tinted/Clear modes",
+        sources: ["testing.md"],
+        steps: "Tap chevrons (turns < 1 s, dots follow, wraps). Press ~12× in a minute. Copy something new (resets to page 1). Leave on page 2 for 10 min (resets). Check Tinted & Clear modes.",
+        pass: "Note if reload budget ever stops paging; tinted/clear controls stay legible."
+      },
+      {
+        id: "p-lock-widgets", batch: "b7", prio: "med",
+        title: "Lock Screen widgets (circular, rectangular, inline) & AOD redaction",
+        sources: ["Pesto.md", "testing.md"],
+        steps: "Upgrade widgets with both old toggle values. Test locked & unlocked with iOS Lock Screen Widgets on/off. Check History Lock, content cover, and expiry separately.",
+        pass: "Source/tap choices persist; redacted widget leaks no clip text, collection name, source, VoiceOver detail, or clip-specific action."
+      },
+
+      // Batch 8 — Sync, QR & Universal
+      {
+        id: "s-qr-377", batch: "b8", prio: "med",
+        title: "QR pairing on real iPhone (#377, #378)",
+        sources: ["Pesto.md"],
+        steps: "Scan the Mac's code, scan a Mac that needs the key, try an expired code, test camera denied, and inspect Devices in This Sync on both.",
+        pass: "Each path gives clear feedback; Devices in This Sync lists both devices accurately."
+      },
+      {
+        id: "s-h1-h5", batch: "b8", prio: "med",
+        title: "H1/H5: 2-Mac folder sync, copiedAt order & mark sync",
+        sources: ["Pesto.md"],
+        steps: "Run 2-Mac folder sync & pairing on release builds. Verify `copiedAt` collection order and mark sync Mac ↔ iPhone (#290).",
+        pass: "Order and marks stay consistent across devices."
+      },
+      {
+        id: "s-icloud-latency", batch: "b8", prio: "med",
+        title: "2-Mac real iCloud Drive latency & status banners",
+        sources: ["testing.md"],
+        steps: "Run `scripts/sync-latency/run-remote.sh` for small & 5 MB arrival (awake, after sleep, Low Power Mode, Optimize Mac Storage). Check iCloud Keychain auto-join, secrets toggle, and banners (Receiving, Waiting, Folder Missing, Keychain Off, Refused).",
+        pass: "Idle CPU < 0.5%, memory < 150 MB, no unexpected network connections in System Settings → Network."
+      },
+      {
+        id: "s-universal", batch: "b8", prio: "med",
+        title: "Universal Clipboard & Paste the Previous Clip (real iPhone → Mac)",
+        sources: ["testing.md"],
+        steps: "Copy a photo or PDF on the iPhone. On Mac, paste a file clip whose file you deleted.",
+        pass: "Nothing from the phone is kept; 'Left out of your history' counts it in Settings → Privacy; ⌘V still pastes it; toast warns for deleted file."
+      },
+      {
+        id: "s-extra-202", batch: "b8", prio: "low",
+        title: "Nov 20–30 misc checks (#202–#238, #270–#276)",
+        sources: ["Pesto.md"],
+        steps: "Spot-check inline S/M/L resizing, custom accent color in extensions, `.pesto` AirDrop/Files import & JSON export, drag-and-drop chips, QR/Wi-Fi secret, iCloud Drive restore, and Match App Icon.",
+        pass: "No regressions on any of these older batch items."
+      }
+    ];
+
+    const META = {
+      batches: BATCHES,
+      checks: CHECKS.map(({ id, batch, title, sources, prio }) => ({ id, batch, title, sources, prio }))
+    };
+    const VALID_NOTE_TAGS = ["Issue", "Polish", "Idea", "Question"];
+    const STATUS_LABELS = { pass: "Pass", issue: "Issue", fail: "Fail", skip: "Skip" };
+
+    let state = { version: 2, activeBatch: "b1", items: {}, generalNotes: [] };
+    let activeBatch = "b1";
+    let selectedCheckId = null;
+    let inFlightCount = 0;
+    let lastSavedAt = null;
+    let saveError = false;
+    let hidePassed = false;
+    let composerDraft = { tag: "Issue", text: "", files: [], isSubmitting: false };
+
+    const noteTimers = {};
+    const pendingNotes = {};
+    const itemRevs = {};
+    const genTimers = {};
+    const pendingGen = {};
+    const noteRevs = {};
+
+    document.getElementById("brand-icon").addEventListener("error", e => {
+      e.target.classList.add("hidden");
+    });
+
+    function refreshSavePill() {
+      const pill = document.getElementById("save-pill");
+      const text = document.getElementById("save-text");
+      if (saveError) {
+        pill.className = "save-pill error";
+        text.textContent = "Save error!";
+        return;
+      }
+      if (inFlightCount > 0 || Object.keys(pendingNotes).length > 0 || Object.keys(pendingGen).length > 0) {
+        pill.className = "save-pill saving";
+        text.textContent = "Saving…";
+        return;
+      }
+      pill.className = "save-pill";
+      text.textContent = lastSavedAt ? fmtTime(lastSavedAt) : "Ready (auto-save on)";
+    }
+
+    function showErrorBanner(msg) {
+      const el = document.getElementById("error-banner");
+      if (!msg) {
+        el.classList.remove("show");
+        el.textContent = "";
+        return;
+      }
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "Ready";
+      const d = new Date(iso);
+      if (isNaN(d)) return "Saved";
+      return "Saved " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function safeAttachmentUrl(url) {
+      const s = String(url || "");
+      return s.startsWith("/attachments/") ? escapeHtml(s) : "#";
+    }
+
+    function formatStepsHtml(text) {
+      const parts = String(text || "").split(/(`[^`]+`)/g);
+      return parts.map(part => {
+        if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+          const cmd = part.slice(1, -1);
+          return `<code class="copy-cmd" data-copy="${escapeHtml(cmd)}" title="Click to copy command">${escapeHtml(cmd)}</code>`;
+        }
+        return escapeHtml(part);
+      }).join("");
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes && bytes !== 0) return "";
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function autoGrow(el) {
+      if (!el) return;
+      el.style.height = "auto";
+      const extra = (el.offsetHeight - el.clientHeight) || 2;
+      el.style.height = Math.max(54, el.scrollHeight + extra) + "px";
+    }
+
+    function autoGrowAll() {
+      document.querySelectorAll("textarea.note-input").forEach(autoGrow);
+    }
+
+    window.addEventListener("resize", autoGrowAll);
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error("Read failed"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function apiPost(url, payload) {
+      inFlightCount++;
+      refreshSavePill();
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        saveError = false;
+        if (data.updatedAt) lastSavedAt = data.updatedAt;
+        return data;
+      } catch (err) {
+        saveError = true;
+        throw err;
+      } finally {
+        inFlightCount = Math.max(0, inFlightCount - 1);
+        refreshSavePill();
+      }
+    }
+
+    async function registerMeta() {
+      try {
+        await fetch("/api/meta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ meta: META })
+        });
+      } catch (_) {}
+    }
+
+    async function loadFromDisk() {
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (data.corrupt) {
+            showErrorBanner(`state.json appears corrupted and was NOT overwritten. Inspect it on disk before making edits. (${data.error})`);
+          }
+          throw new Error(data.error || "Load failed");
+        }
+        showErrorBanner("");
+        state = data.state || { version: 2, activeBatch: "b1", items: {}, generalNotes: [] };
+        state.items = state.items || {};
+        state.generalNotes = state.generalNotes || [];
+        activeBatch = state.activeBatch || "b1";
+        lastSavedAt = state.updatedAt || null;
+        for (const [id, it] of Object.entries(state.items)) {
+          if (typeof it.rev === "number") itemRevs[id] = it.rev;
+        }
+        for (const n of state.generalNotes) {
+          if (typeof n.rev === "number") noteRevs[n.id] = n.rev;
+        }
+        document.getElementById("footer-path").textContent = `Saved on disk: ${data.statePath}  ·  Markdown mirror: ${data.resultsPath}`;
+        registerMeta();
+      } catch (err) {
+        saveError = true;
+        showToast("Could not load state from local server.");
+      }
+      refreshSavePill();
+      render();
+    }
+
+    function nextItemRev(id) {
+      itemRevs[id] = (itemRevs[id] || 0) + 1;
+      return itemRevs[id];
+    }
+
+    function nextNoteRev(id) {
+      noteRevs[id] = (noteRevs[id] || 0) + 1;
+      return noteRevs[id];
+    }
+
+    function getItemState(id) {
+      const cur = state.items[id];
+      if (!cur) return { status: "todo", note: "", attachments: [] };
+      cur.attachments = cur.attachments || [];
+      return cur;
+    }
+
+    async function persistItem(id, patch) {
+      try {
+        const rev = nextItemRev(id);
+        await apiPost("/api/item", { id, patch, rev, activeBatch });
+      } catch (_) {
+        showToast("Save failed — is the local server still running?");
+      }
+    }
+
+    async function persistBatch(batchId) {
+      try {
+        await apiPost("/api/batch", { activeBatch: batchId });
+      } catch (_) {}
+    }
+
+    function queueNoteSave(id, note) {
+      const cur = getItemState(id);
+      state.items[id] = { ...cur, note };
+      pendingNotes[id] = note;
+      refreshSavePill();
+      clearTimeout(noteTimers[id]);
+      noteTimers[id] = setTimeout(() => { flushNote(id); }, 250);
+    }
+
+    async function flushNote(id) {
+      clearTimeout(noteTimers[id]);
+      if (!(id in pendingNotes)) return;
+      const note = pendingNotes[id];
+      delete pendingNotes[id];
+      await persistItem(id, { note });
+    }
+
+    function queueGenNoteSave(id, text) {
+      const n = (state.generalNotes || []).find(x => x.id === id);
+      if (n) n.text = text;
+      pendingGen[id] = text;
+      refreshSavePill();
+      clearTimeout(genTimers[id]);
+      genTimers[id] = setTimeout(() => { flushGenNote(id); }, 250);
+    }
+
+    async function flushGenNote(id) {
+      clearTimeout(genTimers[id]);
+      if (!(id in pendingGen)) return;
+      const text = pendingGen[id];
+      delete pendingGen[id];
+      try {
+        const rev = nextNoteRev(id);
+        await apiPost("/api/notes/update", { id, patch: { text }, rev });
+      } catch (_) {
+        showToast("Note save failed!");
+      }
+    }
+
+    async function flushAllPending() {
+      const itemIds = Object.keys(pendingNotes);
+      const genIds = Object.keys(pendingGen);
+      await Promise.all([
+        ...itemIds.map(id => flushNote(id)),
+        ...genIds.map(id => flushGenNote(id))
+      ]);
+    }
+
+    window.addEventListener("beforeunload", () => {
+      for (const [id, note] of Object.entries(pendingNotes)) {
+        const rev = nextItemRev(id);
+        const payload = JSON.stringify({ id, patch: { note }, rev });
+        navigator.sendBeacon("/api/item", new Blob([payload], { type: "application/json" }));
+      }
+      for (const [id, text] of Object.entries(pendingGen)) {
+        const rev = nextNoteRev(id);
+        const payload = JSON.stringify({ id, patch: { text }, rev });
+        navigator.sendBeacon("/api/notes/update", new Blob([payload], { type: "application/json" }));
+      }
+    });
+
+    function insertBulletAtCursor(el, prefix) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const val = el.value;
+      const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+      const line = val.slice(lineStart, end);
+      let nextVal, nextPos;
+      if (line.startsWith(prefix)) {
+        nextVal = val.slice(0, lineStart) + line.slice(prefix.length) + val.slice(end);
+        nextPos = Math.max(lineStart, start - prefix.length);
+      } else {
+        nextVal = val.slice(0, lineStart) + prefix + val.slice(lineStart);
+        nextPos = start + prefix.length;
+      }
+      el.value = nextVal;
+      el.selectionStart = el.selectionEnd = nextPos;
+      el.focus();
+      autoGrow(el);
+      return nextVal;
+    }
+
+    function handleNoteKeydown(e, onChange) {
+      const el = e.target;
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        const val = el.value;
+        el.value = val.slice(0, start) + "  " + val.slice(end);
+        el.selectionStart = el.selectionEnd = start + 2;
+        autoGrow(el);
+        if (onChange) onChange(el.value);
+        return;
+      }
+      if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.isComposing) {
+        const start = el.selectionStart;
+        const val = el.value;
+        const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+        const lineBefore = val.slice(lineStart, start);
+        const bulletMatch = lineBefore.match(/^(\s*)([-*•])\s(.*)$/);
+        const numMatch = lineBefore.match(/^(\s*)(\d+)\.\s(.*)$/);
+        if (bulletMatch) {
+          e.preventDefault();
+          const [, indent, marker, rest] = bulletMatch;
+          if (!rest.trim()) {
+            el.value = val.slice(0, lineStart) + val.slice(el.selectionEnd);
+            el.selectionStart = el.selectionEnd = lineStart;
+          } else {
+            const insert = `\n${indent}${marker} `;
+            el.value = val.slice(0, start) + insert + val.slice(el.selectionEnd);
+            el.selectionStart = el.selectionEnd = start + insert.length;
+          }
+          autoGrow(el);
+          if (onChange) onChange(el.value);
+          return;
+        }
+        if (numMatch) {
+          e.preventDefault();
+          const [, indent, numStr, rest] = numMatch;
+          if (!rest.trim()) {
+            el.value = val.slice(0, lineStart) + val.slice(el.selectionEnd);
+            el.selectionStart = el.selectionEnd = lineStart;
+          } else {
+            const insert = `\n${indent}${parseInt(numStr, 10) + 1}. `;
+            el.value = val.slice(0, start) + insert + val.slice(el.selectionEnd);
+            el.selectionStart = el.selectionEnd = start + insert.length;
+          }
+          autoGrow(el);
+          if (onChange) onChange(el.value);
+        }
+      }
+    }
+
+    function renderAttachmentsHtml(atts, ownerType, ownerId) {
+      if (!atts || !atts.length) return "";
+      const items = atts.map(att => {
+        const isImg = (att.type || "").startsWith("image/") && !String(att.name || "").toLowerCase().endsWith(".svg");
+        const href = safeAttachmentUrl(att.url);
+        const name = escapeHtml(att.name || "attachment");
+        const idAttr = escapeHtml(att.id || "");
+        const ownerAttr = escapeHtml(ownerId);
+        return `
+          <div class="att-thumb${isImg ? "" : " att-file"}">
+            ${isImg ? `<a href="${href}" target="_blank" rel="noopener"><img src="${href}" alt="${name}" /></a>` : ``}
+            <div class="att-meta">
+              <a class="att-link" href="${href}" target="_blank" rel="noopener" title="${name}">${name}</a>
+              <span class="att-size">${formatBytes(att.size)}</span>
+            </div>
+            <button type="button" class="att-del" data-del-owner="${ownerType}" data-del-id="${ownerAttr}" data-del-att="${idAttr}" aria-label="Remove attachment ${name}" title="Remove attachment">×</button>
+          </div>
+        `;
+      }).join("");
+      return `<div class="att-list">${items}</div>`;
+    }
+
+    function bindAttachmentDeletes(container) {
+      container.querySelectorAll("button[data-del-att]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.delOwner === "note") {
+            deleteGeneralAttachment(btn.dataset.delId, btn.dataset.delAtt);
+          } else {
+            deleteAttachment(btn.dataset.delId, btn.dataset.delAtt);
+          }
+        });
+      });
+    }
+
+    function updateCardAttachmentsDOM(container, atts, ownerType, ownerId) {
+      const slot = container.querySelector(".att-slot");
+      if (!slot) return;
+      slot.innerHTML = renderAttachmentsHtml(atts, ownerType, ownerId);
+      bindAttachmentDeletes(slot);
+    }
+
+    async function uploadFiles(id, fileList, cardEl) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      await flushNote(id);
+      for (const file of files) {
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          const name = file.name && file.name !== "image.png"
+            ? file.name
+            : `screenshot-${new Date().toISOString().replace(/[:.]/g, "-")}.${(file.type.split("/")[1] || "png").split("+")[0]}`;
+          const data = await apiPost("/api/upload", { id, name, type: file.type, dataUrl });
+          const cur = getItemState(id);
+          cur.attachments = data.item.attachments || [];
+          state.items[id] = cur;
+          if (cardEl) updateCardAttachmentsDOM(cardEl, cur.attachments, "item", id);
+          showToast(`Attached ${data.attachment.name}`);
+        } catch (err) {
+          showToast(`Failed to attach ${file.name}: ${err.message}`);
+        }
+      }
+    }
+
+    async function deleteAttachment(id, attId) {
+      await flushNote(id);
+      try {
+        const data = await apiPost("/api/attachment/delete", { id, attId });
+        const cur = getItemState(id);
+        cur.attachments = data.item.attachments || [];
+        state.items[id] = cur;
+        const cardEl = document.querySelector(`[data-card-id="${CSS.escape(id)}"]`);
+        if (cardEl) updateCardAttachmentsDOM(cardEl, cur.attachments, "item", id);
+        showToast("Attachment moved to .trash");
+      } catch (err) {
+        showToast(`Remove failed: ${err.message}`);
+      }
+    }
+
+    async function uploadGeneralFiles(noteId, fileList, cardEl) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      await flushGenNote(noteId);
+      for (const file of files) {
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          const name = file.name && file.name !== "image.png"
+            ? file.name
+            : `screenshot-${new Date().toISOString().replace(/[:.]/g, "-")}.${(file.type.split("/")[1] || "png").split("+")[0]}`;
+          const data = await apiPost("/api/notes/upload", { id: noteId, name, type: file.type, dataUrl });
+          const n = (state.generalNotes || []).find(x => x.id === noteId);
+          if (n && data.note) {
+            n.attachments = data.note.attachments || [];
+            if (cardEl) updateCardAttachmentsDOM(cardEl, n.attachments, "note", noteId);
+          }
+          showToast(`Attached ${data.attachment.name}`);
+        } catch (err) {
+          showToast(`Failed to attach ${file.name}: ${err.message}`);
+        }
+      }
+    }
+
+    async function deleteGeneralAttachment(noteId, attId) {
+      await flushGenNote(noteId);
+      try {
+        const data = await apiPost("/api/notes/attachment/delete", { id: noteId, attId });
+        const n = (state.generalNotes || []).find(x => x.id === noteId);
+        if (n && data.note) {
+          n.attachments = data.note.attachments || [];
+          const cardEl = document.querySelector(`[data-gnote-card="${CSS.escape(noteId)}"]`);
+          if (cardEl) updateCardAttachmentsDOM(cardEl, n.attachments, "note", noteId);
+        }
+        showToast("Attachment moved to .trash");
+      } catch (err) {
+        showToast(`Remove failed: ${err.message}`);
+      }
+    }
+
+    async function deleteGeneralNote(noteId) {
+      if (!confirm("Remove this note? (Attachments move to .trash)")) return;
+      clearTimeout(genTimers[noteId]);
+      delete pendingGen[noteId];
+      try {
+        await apiPost("/api/notes/delete", { id: noteId });
+        state.generalNotes = (state.generalNotes || []).filter(x => x.id !== noteId);
+        showToast("Note removed");
+        render();
+      } catch (err) {
+        showToast(`Failed to remove note: ${err.message}`);
+      }
+    }
+
+    async function createGeneralNote(tag, text, files) {
+      const data = await apiPost("/api/notes/create", { tag, text });
+      state.generalNotes = state.generalNotes || [];
+      state.generalNotes.unshift(data.note);
+      if (files && files.length) {
+        await uploadGeneralFiles(data.note.id, files, null);
+      }
+      return data.note;
+    }
+
+    function setItemStatus(id, status, { focusNote = false } = {}) {
+      const cur = getItemState(id);
+      const next = cur.status === status ? "todo" : status;
+      state.items[id] = { ...cur, status: next };
+      selectedCheckId = id;
+
+      const card = document.querySelector(`[data-card-id="${CSS.escape(id)}"]`);
+      const filterVal = document.getElementById("status-filter").value;
+      const shouldFilterOut = (hidePassed && next === "pass") || (filterVal !== "all" && !(
+        (filterVal === "fix" && (next === "fail" || next === "issue")) || filterVal === next
+      ));
+
+      renderProgress();
+      renderTabs();
+      updateStatusFilterCounts();
+      updateBatchNavLabel();
+
+      if (card && !shouldFilterOut) {
+        card.className = "card" + (next !== "todo" ? ` status-${next}` : "") + (selectedCheckId === id ? " kbd-selected" : "");
+        card.querySelectorAll("button[data-action]").forEach(btn => {
+          const isAct = btn.dataset.action === next;
+          btn.className = "s-btn" + (isAct ? ` active-${btn.dataset.action}` : "");
+          btn.setAttribute("aria-pressed", String(isAct));
+        });
+        const det = card.querySelector("details");
+        if (det) {
+          det.open = (next === "todo" || next === "issue" || next === "fail");
+        }
+        if (focusNote && (next === "issue" || next === "fail")) {
+          const ta = card.querySelector("textarea.note-input");
+          if (ta) ta.focus();
+        }
+      } else {
+        renderList();
+      }
+
+      persistItem(id, { status: next });
+
+      const bObj = BATCHES.find(b => b.id === activeBatch);
+      if (bObj && next !== "todo") {
+        const bItems = CHECKS.filter(c => c.batch === bObj.id);
+        if (bItems.every(c => getItemState(c.id).status !== "todo")) {
+          showToast(`${bObj.label} complete! Press ] for next batch.`);
+        }
+      }
+    }
+
+    function countStatuses(list = CHECKS) {
+      let pass = 0, issue = 0, fail = 0, skip = 0;
+      for (const c of list) {
+        const s = getItemState(c.id).status;
+        if (s === "pass") pass++;
+        else if (s === "issue") issue++;
+        else if (s === "fail") fail++;
+        else if (s === "skip") skip++;
+      }
+      return { pass, issue, fail, skip, todo: list.length - pass - issue - fail - skip, done: pass + issue + fail + skip };
+    }
+
+    function renderProgress() {
+      const total = CHECKS.length;
+      const { pass, issue, fail, skip, todo, done } = countStatuses();
+      document.getElementById("progress-label").textContent = `${done} of ${total} checked`;
+      document.getElementById("count-pass").textContent = `${pass} pass`;
+      document.getElementById("count-issue").textContent = `${issue} issue`;
+      document.getElementById("count-fail").textContent = `${fail} fail`;
+      document.getElementById("count-skip").textContent = `${skip} skip`;
+      document.getElementById("count-todo").textContent = `${todo} left`;
+      document.getElementById("bar-pass").style.width = `${(pass / total) * 100}%`;
+      document.getElementById("bar-issue").style.width = `${(issue / total) * 100}%`;
+      document.getElementById("bar-fail").style.width = `${(fail / total) * 100}%`;
+      document.getElementById("bar-skip").style.width = `${(skip / total) * 100}%`;
+      document.getElementById("progress-bar").setAttribute("aria-valuenow", String(Math.round((done / total) * 100)));
+    }
+
+    function updateStatusFilterCounts() {
+      const sel = document.getElementById("status-filter");
+      const curVal = sel.value;
+      const scoped = activeBatch === "all" ? CHECKS : CHECKS.filter(c => c.batch === activeBatch);
+      const { pass, issue, fail, skip, todo } = countStatuses(scoped);
+      const opts = [
+        ["all", `All (${scoped.length})`],
+        ["todo", `Remaining (${todo})`],
+        ["fix", `Fail + Issue (${fail + issue})`],
+        ["issue", `Issues (${issue})`],
+        ["fail", `Failed (${fail})`],
+        ["pass", `Passed (${pass})`],
+        ["skip", `Skipped (${skip})`]
+      ];
+      sel.innerHTML = opts.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+      sel.value = curVal;
+    }
+
+    function updateBatchNavLabel() {
+      const bObj = BATCHES.find(b => b.id === activeBatch);
+      if (!bObj) return;
+      const bItems = CHECKS.filter(c => c.batch === bObj.id);
+      const { done } = countStatuses(bItems);
+      document.getElementById("batch-count-label").textContent = `${done} of ${bItems.length} in this batch checked`;
+    }
+
+    function switchBatch(id) {
+      flushAllPending();
+      activeBatch = id;
+      selectedCheckId = null;
+      persistBatch(id);
+      render();
+    }
+
+    function makeTab(id, label, items) {
+      const { done, fail, issue } = countStatuses(items);
+      const isComplete = items.length > 0 && done === items.length;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab" + (activeBatch === id ? " active" : "");
+      if (activeBatch === id) btn.setAttribute("aria-current", "page");
+      let statusHtml = "";
+      if (fail > 0) statusHtml = `<span class="dot fail" title="${fail} failed"></span><span class="sr-only">${fail} failed</span>`;
+      else if (issue > 0) statusHtml = `<span class="dot issue" title="${issue} with issues"></span><span class="sr-only">${issue} with issues</span>`;
+      else if (isComplete) statusHtml = `<span class="done-mark" aria-hidden="true">✓</span><span class="sr-only">complete</span>`;
+      btn.innerHTML = `<span>${escapeHtml(label)}</span><span class="tab-count">${done}/${items.length}</span>${statusHtml}`;
+      btn.addEventListener("click", () => switchBatch(id));
+      return btn;
+    }
+
+    function renderTabs() {
+      const nav = document.getElementById("batch-tabs");
+      nav.innerHTML = "";
+      nav.appendChild(makeTab("all", "All", CHECKS));
+      for (const b of BATCHES) {
+        nav.appendChild(makeTab(b.id, b.label, CHECKS.filter(c => c.batch === b.id)));
+      }
+      const notesBtn = document.createElement("button");
+      notesBtn.type = "button";
+      notesBtn.className = "tab notes-tab" + (activeBatch === "notes" ? " active" : "");
+      if (activeBatch === "notes") notesBtn.setAttribute("aria-current", "page");
+      const noteCount = (state.generalNotes || []).length;
+      notesBtn.innerHTML = `<span>+ General Notes</span><span class="tab-count">${noteCount}</span>`;
+      notesBtn.addEventListener("click", () => switchBatch("notes"));
+      nav.appendChild(notesBtn);
+    }
+
+    function renderComposerQueuedFiles(container) {
+      const slot = container.querySelector("#composer-files-slot");
+      const countEl = container.querySelector("#new-note-file-count");
+      if (!composerDraft.files.length) {
+        slot.innerHTML = "";
+        countEl.textContent = "or drag & drop / paste image · ⌘Enter to add";
+        return;
+      }
+      countEl.textContent = `${composerDraft.files.length} file${composerDraft.files.length > 1 ? "s" : ""} queued`;
+      slot.innerHTML = `<div class="att-list">` + composerDraft.files.map((f, idx) =>
+        `<div class="att-thumb att-file"><div class="att-meta"><span class="att-link" style="color:var(--fg)">${escapeHtml(f.name)}</span><span class="att-size">${formatBytes(f.size)}</span></div><button type="button" class="att-del" data-qrm="${idx}" aria-label="Remove ${escapeHtml(f.name)}">×</button></div>`
+      ).join("") + `</div>`;
+      slot.querySelectorAll("button[data-qrm]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          composerDraft.files.splice(Number(btn.dataset.qrm), 1);
+          renderComposerQueuedFiles(container);
+        });
+      });
+    }
+
+    function renderGeneralNotes() {
+      const list = document.getElementById("check-list");
+      list.innerHTML = "";
+
+      const composer = document.createElement("div");
+      composer.className = "card";
+      composer.innerHTML = `
+        <div class="composer-head">
+          <strong style="font-size:13px;">Add a note not tied to a hand check</strong>
+          <div class="actions">
+            <select id="new-note-tag" aria-label="Note category">
+              ${VALID_NOTE_TAGS.map(t => `<option value="${t}"${composerDraft.tag === t ? " selected" : ""}>${t}</option>`).join("")}
+            </select>
+            <button type="button" class="primary" id="btn-add-note"${composerDraft.isSubmitting ? " disabled" : ""}>${composerDraft.isSubmitting ? "Saving…" : "Add Note"}</button>
+          </div>
+        </div>
+        <textarea class="note-input" id="new-note-text" rows="3" aria-label="New general note"
+          placeholder="Bugs, ideas, or observations found while testing (reviewed alongside December 18 Pesto issues)…">${escapeHtml(composerDraft.text)}</textarea>
+        <div class="attach-bar">
+          <button type="button" id="btn-new-note-bullet">• Bullet</button>
+          <input type="file" multiple id="new-note-files" class="hidden" />
+          <button type="button" id="btn-new-note-attach">+ Attach screenshot / file</button>
+          <span class="attach-hint" id="new-note-file-count"></span>
+        </div>
+        <div id="composer-files-slot"></div>
+      `;
+      const newText = composer.querySelector("#new-note-text");
+      const newTag = composer.querySelector("#new-note-tag");
+      const newFiles = composer.querySelector("#new-note-files");
+      const addBtn = composer.querySelector("#btn-add-note");
+
+      autoGrow(newText);
+      renderComposerQueuedFiles(composer);
+
+      newTag.addEventListener("change", () => { composerDraft.tag = newTag.value; });
+      newText.addEventListener("input", () => {
+        composerDraft.text = newText.value;
+        autoGrow(newText);
+      });
+      composer.querySelector("#btn-new-note-bullet").addEventListener("click", () => {
+        composerDraft.text = insertBulletAtCursor(newText, "- ");
+      });
+      composer.querySelector("#btn-new-note-attach").addEventListener("click", () => newFiles.click());
+      newFiles.addEventListener("change", () => {
+        composerDraft.files.push(...Array.from(newFiles.files || []));
+        newFiles.value = "";
+        renderComposerQueuedFiles(composer);
+      });
+      newText.addEventListener("keydown", e => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+          e.preventDefault();
+          addBtn.click();
+          return;
+        }
+        handleNoteKeydown(e, val => { composerDraft.text = val; });
+      });
+      composer.addEventListener("paste", e => {
+        const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+        const files = items.filter(it => it.kind === "file").map(it => it.getAsFile()).filter(Boolean);
+        if (files.length) {
+          e.preventDefault();
+          composerDraft.files.push(...files);
+          renderComposerQueuedFiles(composer);
+          showToast(`Queued ${files.length} image${files.length > 1 ? "s" : ""}`);
+        }
+      });
+      composer.addEventListener("dragover", e => { e.preventDefault(); composer.classList.add("drag-over"); });
+      composer.addEventListener("dragleave", () => composer.classList.remove("drag-over"));
+      composer.addEventListener("drop", e => {
+        e.preventDefault();
+        composer.classList.remove("drag-over");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          composerDraft.files.push(...Array.from(e.dataTransfer.files));
+          renderComposerQueuedFiles(composer);
+        }
+      });
+      addBtn.addEventListener("click", async () => {
+        if (composerDraft.isSubmitting) return;
+        const text = newText.value.trim();
+        if (!text && !composerDraft.files.length) {
+          showToast("Write a note or attach a file first");
+          return;
+        }
+        composerDraft.isSubmitting = true;
+        addBtn.disabled = true;
+        addBtn.textContent = "Saving…";
+        try {
+          await createGeneralNote(newTag.value, text, composerDraft.files);
+          composerDraft = { tag: newTag.value, text: "", files: [], isSubmitting: false };
+          showToast("Note added");
+          render();
+        } catch (err) {
+          composerDraft.isSubmitting = false;
+          addBtn.disabled = false;
+          addBtn.textContent = "Add Note";
+          showToast(`Failed to add note: ${err.message}`);
+        }
+      });
+      list.appendChild(composer);
+
+      const query = document.getElementById("search-input").value.trim().toLowerCase();
+      const tagFilter = document.getElementById("note-tag-filter").value;
+      const notes = (state.generalNotes || []).filter(n => {
+        if (tagFilter !== "all" && n.tag !== tagFilter) return false;
+        if (query && !`${n.text || ""} ${n.tag || ""} ${n.id || ""}`.toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      if (!notes.length) {
+        const empty = document.createElement("div");
+        empty.className = "panel empty-panel";
+        empty.textContent = (state.generalNotes || []).length
+          ? "No general notes match this filter."
+          : "No general notes yet. Anything unrelated to a specific hand check goes here.";
+        list.appendChild(empty);
+        return;
+      }
+
+      for (const n of notes) {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.dataset.gnoteCard = n.id;
+        const created = (n.createdAt || "").replace("T", " ").slice(0, 16);
+
+        card.innerHTML = `
+          <div class="composer-head">
+            <div class="actions">
+              <select data-gtag-select="${escapeHtml(n.id)}" aria-label="Category for note ${escapeHtml(n.id)}">
+                ${VALID_NOTE_TAGS.map(t => `<option value="${t}"${n.tag === t ? " selected" : ""}>${t}</option>`).join("")}
+              </select>
+              <span class="note-meta">${escapeHtml(created)}</span>
+              <span class="badge id-badge">${escapeHtml(n.id)}</span>
+            </div>
+            <button type="button" data-gdel-id="${escapeHtml(n.id)}">Remove</button>
+          </div>
+          <div class="note-row">
+            <textarea class="note-input" rows="2" aria-label="Note text for ${escapeHtml(n.id)}">${escapeHtml(n.text || "")}</textarea>
+            <div class="attach-bar">
+              <button type="button" class="btn-bullet">• Bullet</button>
+              <input type="file" multiple class="file-input hidden" />
+              <button type="button" class="btn-attach">+ Attach screenshot / file</button>
+              <span class="attach-hint">auto-saved · paste or drop files</span>
+            </div>
+            <div class="att-slot">${renderAttachmentsHtml(n.attachments || [], "note", n.id)}</div>
+          </div>
+        `;
+        const ta = card.querySelector("textarea.note-input");
+        autoGrow(ta);
+        ta.addEventListener("input", e => { autoGrow(e.target); queueGenNoteSave(n.id, e.target.value); });
+        ta.addEventListener("blur", () => { flushGenNote(n.id); });
+        ta.addEventListener("keydown", e => handleNoteKeydown(e, val => queueGenNoteSave(n.id, val)));
+
+        card.querySelector("select").addEventListener("change", async e => {
+          const newVal = e.target.value;
+          n.tag = newVal;
+          try {
+            await apiPost("/api/notes/update", { id: n.id, patch: { tag: newVal }, rev: nextNoteRev(n.id) });
+            showToast(`Tag set to ${newVal}`);
+          } catch (_) {
+            showToast("Failed to update tag");
+          }
+        });
+        card.querySelector(".btn-bullet").addEventListener("click", () => {
+          queueGenNoteSave(n.id, insertBulletAtCursor(ta, "- "));
+        });
+        const fi = card.querySelector(".file-input");
+        card.querySelector(".btn-attach").addEventListener("click", () => fi.click());
+        fi.addEventListener("change", () => {
+          if (fi.files && fi.files.length) uploadGeneralFiles(n.id, fi.files, card);
+          fi.value = "";
+        });
+        card.addEventListener("paste", e => {
+          const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+          const files = items.filter(it => it.kind === "file").map(it => it.getAsFile()).filter(Boolean);
+          if (files.length) {
+            e.preventDefault();
+            uploadGeneralFiles(n.id, files, card);
+          }
+        });
+        card.addEventListener("dragover", e => { e.preventDefault(); card.classList.add("drag-over"); });
+        card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+        card.addEventListener("drop", e => {
+          e.preventDefault();
+          card.classList.remove("drag-over");
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            uploadGeneralFiles(n.id, e.dataTransfer.files, card);
+          }
+        });
+        bindAttachmentDeletes(card);
+        card.querySelector("button[data-gdel-id]").addEventListener("click", () => deleteGeneralNote(n.id));
+        list.appendChild(card);
+      }
+    }
+
+    function matchesQuery(c, query) {
+      if (!query) return true;
+      const st = getItemState(c.id);
+      return `${c.id} ${c.title} ${c.steps} ${c.pass} ${c.sources.join(" ")} ${st.note || ""}`.toLowerCase().includes(query);
+    }
+
+    function renderList() {
+      const statusSel = document.getElementById("status-filter");
+      const tagSel = document.getElementById("note-tag-filter");
+      const hideBtn = document.getElementById("btn-hide-passed");
+      const toggleDetBtn = document.getElementById("btn-toggle-details");
+      const nav = document.getElementById("batch-nav");
+      const matchHint = document.getElementById("match-hint");
+
+      if (activeBatch === "notes") {
+        document.getElementById("batch-title").textContent = "General Notes";
+        document.getElementById("batch-desc").textContent = "Standalone bugs, ideas, and observations not tied to a single hand check (reviewed alongside December 18 Pesto issues).";
+        statusSel.classList.add("hidden");
+        hideBtn.classList.add("hidden");
+        toggleDetBtn.classList.add("hidden");
+        tagSel.classList.remove("hidden");
+        nav.classList.add("hidden");
+        matchHint.classList.add("hidden");
+        renderGeneralNotes();
+        return;
+      }
+
+      statusSel.classList.remove("hidden");
+      hideBtn.classList.remove("hidden");
+      toggleDetBtn.classList.remove("hidden");
+      tagSel.classList.add("hidden");
+      updateStatusFilterCounts();
+
+      const query = document.getElementById("search-input").value.trim().toLowerCase();
+      const statusFilter = statusSel.value;
+      const batchObj = BATCHES.find(b => b.id === activeBatch);
+
+      document.getElementById("batch-title").textContent = batchObj ? batchObj.label : "All Batches";
+      document.getElementById("batch-desc").textContent = batchObj
+        ? batchObj.desc
+        : "Every manual hand check across Mac, iPhone, iPad, Widgets, and 2-Mac Sync.";
+
+      if (batchObj) {
+        const idx = BATCHES.findIndex(b => b.id === batchObj.id);
+        nav.classList.remove("hidden");
+        updateBatchNavLabel();
+        document.getElementById("btn-prev-batch").disabled = idx === 0;
+        document.getElementById("btn-next-batch").disabled = idx === BATCHES.length - 1;
+      } else {
+        nav.classList.add("hidden");
+      }
+
+      const filtered = CHECKS.filter(c => {
+        if (activeBatch !== "all" && c.batch !== activeBatch) return false;
+        const s = getItemState(c.id).status;
+        if (hidePassed && s === "pass") return false;
+        if (statusFilter === "fix") {
+          if (s !== "fail" && s !== "issue") return false;
+        } else if (statusFilter !== "all" && s !== statusFilter) {
+          return false;
+        }
+        return matchesQuery(c, query);
+      });
+
+      if (query && activeBatch !== "all") {
+        const allMatches = CHECKS.filter(c => matchesQuery(c, query)).length;
+        const extra = allMatches - CHECKS.filter(c => c.batch === activeBatch && matchesQuery(c, query)).length;
+        if (extra > 0) {
+          matchHint.classList.remove("hidden");
+          matchHint.innerHTML = `<span>${extra} more match${extra > 1 ? "es" : ""} in other batches.</span><button type="button" id="btn-search-all">Show all (${allMatches})</button>`;
+          matchHint.querySelector("#btn-search-all").addEventListener("click", () => switchBatch("all"));
+        } else {
+          matchHint.classList.add("hidden");
+        }
+      } else {
+        matchHint.classList.add("hidden");
+      }
+
+      const list = document.getElementById("check-list");
+      list.innerHTML = "";
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="panel empty-panel">No checks match this filter.</div>`;
+        return;
+      }
+
+      for (const c of filtered) {
+        const st = getItemState(c.id);
+        const card = document.createElement("article");
+        card.className = "card" + (st.status !== "todo" ? ` status-${st.status}` : "") + (selectedCheckId === c.id ? " kbd-selected" : "");
+        card.dataset.cardId = c.id;
+        card.tabIndex = -1;
+
+        const prioBadge = c.prio === "high"
+          ? `<span class="badge high">High</span>`
+          : c.prio === "med"
+          ? `<span class="badge med">Med</span>`
+          : "";
+        const sourceBadges = c.sources.map(s => `<span class="badge">${escapeHtml(s)}</span>`).join("");
+        const openByDefault = st.status === "todo" || st.status === "issue" || st.status === "fail";
+
+        const buttonsHtml = Object.entries(STATUS_LABELS).map(([key, label]) => {
+          const active = st.status === key;
+          const title = key === "issue" ? ' title="Passed, but found an issue to fix"' : "";
+          return `<button type="button" data-action="${key}" aria-pressed="${active}" class="s-btn${active ? ` active-${key}` : ""}"${title}>${label}</button>`;
+        }).join("");
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div class="card-info">
+              <div class="card-title-row">
+                <h3 class="card-title">${escapeHtml(c.title)}</h3>
+                ${prioBadge}
+              </div>
+              <div class="badges"><span class="badge id-badge">${escapeHtml(c.id)}</span>${sourceBadges}</div>
+            </div>
+            <div class="status-group" role="group" aria-label="Status for ${escapeHtml(c.title)}">${buttonsHtml}</div>
+          </div>
+          <details${openByDefault ? " open" : ""}>
+            <summary><span class="chev">›</span> Steps &amp; pass criteria</summary>
+            <div class="details-body">
+              <p><strong>Steps:</strong> ${formatStepsHtml(c.steps)}</p>
+              <p><strong>Pass:</strong> ${formatStepsHtml(c.pass)}</p>
+            </div>
+          </details>
+          <div class="note-row">
+            <textarea class="note-input" rows="2" aria-label="Notes for ${escapeHtml(c.title)}"
+              placeholder="Notes (Enter for new line · '- ' for bullets · ⌘V to paste screenshot · drop files onto card)…">${escapeHtml(st.note || "")}</textarea>
+            <div class="attach-bar">
+              <button type="button" class="btn-bullet" title="Toggle bullet on current line">• Bullet</button>
+              <input type="file" multiple class="file-input hidden" />
+              <button type="button" class="btn-attach">+ Attach screenshot / file</button>
+              <span class="attach-hint">or drag &amp; drop / paste image</span>
+            </div>
+            <div class="att-slot">${renderAttachmentsHtml(st.attachments || [], "item", c.id)}</div>
+          </div>
+        `;
+
+        card.addEventListener("pointerdown", () => {
+          if (selectedCheckId === c.id) return;
+          document.querySelectorAll(".card.kbd-selected").forEach(el => el.classList.remove("kbd-selected"));
+          selectedCheckId = c.id;
+          card.classList.add("kbd-selected");
+        });
+        card.querySelectorAll("button[data-action]").forEach(btn => {
+          btn.addEventListener("click", () => setItemStatus(c.id, btn.dataset.action, { focusNote: true }));
+        });
+        card.querySelectorAll("code.copy-cmd").forEach(el => {
+          el.addEventListener("click", () => {
+            navigator.clipboard.writeText(el.dataset.copy).then(() => showToast("Copied command"));
+          });
+        });
+        const input = card.querySelector("textarea.note-input");
+        autoGrow(input);
+        input.addEventListener("input", e => { autoGrow(e.target); queueNoteSave(c.id, e.target.value); });
+        input.addEventListener("keydown", e => handleNoteKeydown(e, val => queueNoteSave(c.id, val)));
+        input.addEventListener("blur", () => { flushNote(c.id); });
+        card.querySelector(".btn-bullet").addEventListener("click", () => {
+          queueNoteSave(c.id, insertBulletAtCursor(input, "- "));
+        });
+        const fi = card.querySelector(".file-input");
+        card.querySelector(".btn-attach").addEventListener("click", () => fi.click());
+        fi.addEventListener("change", () => {
+          if (fi.files && fi.files.length) uploadFiles(c.id, fi.files, card);
+          fi.value = "";
+        });
+        card.addEventListener("paste", e => {
+          const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+          const files = items.filter(it => it.kind === "file").map(it => it.getAsFile()).filter(Boolean);
+          if (files.length) {
+            e.preventDefault();
+            uploadFiles(c.id, files, card);
+          }
+        });
+        card.addEventListener("dragover", e => { e.preventDefault(); card.classList.add("drag-over"); });
+        card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+        card.addEventListener("drop", e => {
+          e.preventDefault();
+          card.classList.remove("drag-over");
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            uploadFiles(c.id, e.dataTransfer.files, card);
+          }
+        });
+        bindAttachmentDeletes(card);
+        list.appendChild(card);
+      }
+    }
+
+    async function exportMarkdown(fixesOnly = false) {
+      await flushAllPending();
+      const { pass, issue, fail, skip, todo } = countStatuses();
+      const lines = [
+        fixesOnly ? "# Pesto Hand-Check Fixes (Fail, Issue & General Notes)" : "# Pesto Hand-Check Results",
+        "",
+        `**Summary:** ${pass} pass · ${issue} issue · ${fail} fail · ${skip} skip · ${todo} left`,
+        ""
+      ];
+      let any = false;
+      for (const b of BATCHES) {
+        const items = CHECKS.filter(c => {
+          const st = getItemState(c.id);
+          if (c.batch !== b.id) return false;
+          if (fixesOnly) return st.status === "fail" || st.status === "issue";
+          return st.status !== "todo" || (st.note || "").trim() || (st.attachments || []).length;
+        });
+        if (!items.length) continue;
+        any = true;
+        lines.push(`## ${b.label}`);
+        for (const c of items) {
+          const st = getItemState(c.id);
+          const tag = st.status === "pass" ? "[x] PASS" : st.status === "issue" ? "[~] ISSUE" : st.status === "fail" ? "[ ] FAIL" : st.status === "skip" ? "[-] SKIP" : "[ ] TODO";
+          const prio = (c.prio === "high" || c.prio === "med") ? ` [${c.prio.toUpperCase()}]` : "";
+          lines.push(`- ${tag} \`${c.id}\`${prio}: ${c.title} (${c.sources.join(", ")})`);
+          if ((st.note || "").trim()) {
+            for (const ln of st.note.trim().split("\n")) lines.push(`  > ${ln}`);
+          }
+          for (const att of (st.attachments || [])) {
+            lines.push(`  - Attachment: ${att.name} (\`${att.path}\`)`);
+          }
+        }
+        lines.push("");
+      }
+      const gnotes = state.generalNotes || [];
+      if (gnotes.length) {
+        any = true;
+        lines.push("## General Notes");
+        for (const n of gnotes) {
+          const created = (n.createdAt || "").replace("T", " ").slice(0, 16);
+          lines.push(`- **[${n.tag || "Note"}]** \`${n.id}\`${created ? ` _${created}_` : ""}`);
+          if ((n.text || "").trim()) {
+            for (const ln of n.text.trim().split("\n")) lines.push(`  > ${ln}`);
+          }
+          for (const att of (n.attachments || [])) {
+            lines.push(`  - Attachment: ${att.name} (\`${att.path}\`)`);
+          }
+        }
+        lines.push("");
+      }
+      if (!any) {
+        showToast(fixesOnly ? "No issues or failures yet" : "Nothing checked yet");
+        return;
+      }
+      const text = lines.join("\n").trim();
+      navigator.clipboard.writeText(text).then(
+        () => showToast(fixesOnly ? "Copied fixes to clipboard" : "Copied Markdown results"),
+        () => window.prompt("Copy results:", text)
+      );
+    }
+
+    document.getElementById("search-input").addEventListener("input", renderList);
+    document.getElementById("status-filter").addEventListener("change", renderList);
+    document.getElementById("note-tag-filter").addEventListener("change", renderList);
+    document.getElementById("btn-hide-passed").addEventListener("click", e => {
+      hidePassed = !hidePassed;
+      e.target.classList.toggle("toggle-on", hidePassed);
+      e.target.setAttribute("aria-pressed", String(hidePassed));
+      renderList();
+    });
+    document.getElementById("btn-toggle-details").addEventListener("click", e => {
+      const details = Array.from(document.querySelectorAll("#check-list details"));
+      const anyOpen = details.some(d => d.open);
+      details.forEach(d => { d.open = !anyOpen; });
+      e.target.textContent = anyOpen ? "Expand steps" : "Collapse steps";
+    });
+    document.getElementById("btn-export").addEventListener("click", () => exportMarkdown(false));
+    document.getElementById("btn-export-fixes").addEventListener("click", () => exportMarkdown(true));
+    document.getElementById("btn-prev-batch").addEventListener("click", () => {
+      const idx = BATCHES.findIndex(b => b.id === activeBatch);
+      if (idx > 0) switchBatch(BATCHES[idx - 1].id);
+    });
+    document.getElementById("btn-next-batch").addEventListener("click", () => {
+      const idx = BATCHES.findIndex(b => b.id === activeBatch);
+      if (idx >= 0 && idx < BATCHES.length - 1) switchBatch(BATCHES[idx + 1].id);
+    });
+    document.getElementById("btn-reset-all").addEventListener("click", async () => {
+      const check = window.prompt("This backs up state.json and clears all statuses, notes, and general notes.\nType RESET to confirm:");
+      if (check !== "RESET") return;
+      Object.keys(noteTimers).forEach(k => { clearTimeout(noteTimers[k]); delete noteTimers[k]; });
+      Object.keys(pendingNotes).forEach(k => delete pendingNotes[k]);
+      Object.keys(genTimers).forEach(k => { clearTimeout(genTimers[k]); delete genTimers[k]; });
+      Object.keys(pendingGen).forEach(k => delete pendingGen[k]);
+      try {
+        const data = await apiPost("/api/reset", {});
+        state = data.state;
+        state.generalNotes = state.generalNotes || [];
+        activeBatch = "b1";
+        selectedCheckId = null;
+        composerDraft = { tag: "Issue", text: "", files: [], isSubmitting: false };
+        render();
+        showToast("Reset complete (backup saved on disk)");
+      } catch (err) {
+        showToast(`Reset failed: ${err.message}`);
+      }
+    });
+
+    document.addEventListener("keydown", e => {
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        document.getElementById("search-input").focus();
+        return;
+      }
+      if (e.key === "[") {
+        const idx = BATCHES.findIndex(b => b.id === activeBatch);
+        if (idx > 0) switchBatch(BATCHES[idx - 1].id);
+        return;
+      }
+      if (e.key === "]") {
+        const idx = BATCHES.findIndex(b => b.id === activeBatch);
+        if (idx >= 0 && idx < BATCHES.length - 1) switchBatch(BATCHES[idx + 1].id);
+        return;
+      }
+      if (activeBatch === "notes") return;
+
+      const cards = Array.from(document.querySelectorAll("#check-list article[data-card-id]"));
+      if (!cards.length) return;
+      let idx = cards.findIndex(el => el.dataset.cardId === selectedCheckId);
+
+      if (e.key === "j" || e.key === "ArrowDown") {
+        e.preventDefault();
+        idx = Math.min(cards.length - 1, idx + 1);
+        selectCardEl(cards[idx]);
+        return;
+      }
+      if (e.key === "k" || e.key === "ArrowUp") {
+        e.preventDefault();
+        idx = idx <= 0 ? 0 : idx - 1;
+        selectCardEl(cards[idx]);
+        return;
+      }
+      if (idx < 0) return;
+      const cid = cards[idx].dataset.cardId;
+      if (e.key === "p") { e.preventDefault(); setItemStatus(cid, "pass"); }
+      else if (e.key === "i") { e.preventDefault(); setItemStatus(cid, "issue", { focusNote: true }); }
+      else if (e.key === "f") { e.preventDefault(); setItemStatus(cid, "fail", { focusNote: true }); }
+      else if (e.key === "s") { e.preventDefault(); setItemStatus(cid, "skip"); }
+      else if (e.key === "n") {
+        e.preventDefault();
+        const ta = cards[idx].querySelector("textarea.note-input");
+        if (ta) ta.focus();
+      }
+    });
+
+    function selectCardEl(el) {
+      document.querySelectorAll(".card.kbd-selected").forEach(c => c.classList.remove("kbd-selected"));
+      selectedCheckId = el.dataset.cardId;
+      el.classList.add("kbd-selected");
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function render() {
+      renderProgress();
+      renderTabs();
+      renderList();
+      requestAnimationFrame(autoGrowAll);
+    }
+
+    loadFromDisk();
+  </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import zlib from "node:zlib";
 
 import {
   ARTWORK_UPLOAD_SPECS,
+  DEFAULT_UPLOAD_ARTWORK_IDS,
   buildCreateImagePayload,
   collectValidatedArtwork,
   parseUploadArgs,
@@ -107,7 +108,11 @@ test("collectValidatedArtwork validates dimensions and rejects missing or malfor
     fs.writeFileSync(path.join(tmpDir, "search.png"), makeOpaquePng(3840, 2560));
 
     const items = collectValidatedArtwork(tmpDir);
-    assert.equal(items.length, 3);
+    assert.deepEqual(
+      items.map((x) => x.id),
+      ["universal", "header"]
+    );
+    assert.equal(DEFAULT_UPLOAD_ARTWORK_IDS.has("search"), false);
     assert.equal(items[1].fileName, "header.png");
     assert.ok(items[1].fileSize > 0);
 

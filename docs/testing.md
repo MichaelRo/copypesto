@@ -259,10 +259,16 @@ both before you commit them: nothing but Pesto may be in them.
 ## Before a release: what a person has to check
 
 The runner has no real Accessibility grant, no other apps to paste into, no Touch ID and no way to press the system
-hotkey. Run this one checklist by hand on a `make install` build, except where a line says it needs the DMG. Each check
+hotkey. Run this one checklist by hand on a `make install` build (or interactively with `make handchecks`, which stores
+notes and attachments outside git in `~/.local/share/pesto-handchecks/`), except where a line says it needs the DMG. Each check
 ends with **Pass:**, what a pass looks like. Nothing may be on screen from the system first: a leftover Keychain access
 prompt or a macOS permission dialog (screen recording after a screenshot) makes the key-loss UI tests time out; restart
 `SecurityAgent` to clear a stale Keychain prompt.
+
+Newly automated regressions covered by `swift test` / `make test-mobile`: `PrivacyCleanupTests` + `LongSnippetBackupTests`
+(Quick Look temp cleanup and >500-char fill-in snippet backup/restore), `SyncMarkAndOrderTests` (`ClipMark` & `copiedAt`
+multi-device sync), `OCRColumnAndEXIFTests`, `GIFAfterVerdictTests`, `HardSecretOverrideTests`, `MarkStyleTests`, and
+`InboxDrainTests` (`.pesto` collection share routing).
 
 **Install, signing and updates (releases are Developer ID signed and notarized, `docs/release.md`)**
 - Download check: `make verify-download DMG=~/Downloads/Pesto-<version>.dmg` (`scripts/verify-download.sh`; its failure

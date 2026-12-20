@@ -299,6 +299,10 @@ reset-fresh-install: require-dev-reset ## [Maintenance] A first run with an empt
 test-core: ## [Test] Run Core/ unit tests via SPM — fast, no Xcode project needed
 	DEVELOPER_DIR=$(DEVELOPER_DIR) swift test
 
+.PHONY: handchecks
+handchecks: ## [Test] Run the local file-backed hand-checks board on http://127.0.0.1:8787
+	python3 scripts/handchecks/server.py
+
 .PHONY: build-mobile
 build-mobile: generate ## [Develop] Build the iPhone and iPad app for the simulator
 	$(XCODEBUILD_MOBILE) -destination 'generic/platform=iOS Simulator' build

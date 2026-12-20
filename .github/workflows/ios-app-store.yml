@@ -18,7 +18,7 @@ on:
         required: false
         default: false
       upload_artwork:
-        description: "Upload Creative Assets (Header/Search/Universal) to ASC Asset Library"
+        description: "Upload Creative Assets (Header/Universal) to ASC Asset Library"
         type: boolean
         required: false
         default: false

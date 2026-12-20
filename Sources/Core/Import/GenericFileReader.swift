@@ -21,9 +21,9 @@ public enum GenericFileReader {
         let data: Data
         do {
             data = try CollectionFileReader.read(url, maxBytes: maxBytes)
-        } catch HistoryExporter.ImportError.fileTooLarge {
+        } catch CollectionFileReader.ReadError.fileTooLarge {
             throw ReadError.tooLarge
-        } catch HistoryExporter.ImportError.notARegularFile {
+        } catch CollectionFileReader.ReadError.notARegularFile {
             throw ReadError.notRecognized
         }
         return try read(data, fileExtension: url.pathExtension, maxBytes: maxBytes)

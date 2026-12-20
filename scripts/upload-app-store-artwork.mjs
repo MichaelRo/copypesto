@@ -290,7 +290,7 @@ async function main() {
   const { artworkDir, bundleId, dryRun, help, only, replace, suffix } = parseUploadArgs(process.argv.slice(2));
   if (help) {
     console.log(
-      "Usage: node scripts/upload-app-store-artwork.mjs [--dir <path>] [--bundle-id <id>] [--only universal,header,search] [--replace] [--suffix <tag>] [--dry-run]"
+      "Usage: node scripts/upload-app-store-artwork.mjs [--dir <path>] [--bundle-id <id>] [--only universal,header] [--replace] [--suffix <tag>] [--dry-run]  (default: universal,header; pass --only search to opt in)"
     );
     return;
   }

@@ -265,10 +265,10 @@ ends with **Pass:**, what a pass looks like. Nothing may be on screen from the s
 prompt or a macOS permission dialog (screen recording after a screenshot) makes the key-loss UI tests time out; restart
 `SecurityAgent` to clear a stale Keychain prompt.
 
-Newly automated regressions covered by `swift test` / `make test-mobile`: `PrivacyCleanupTests` + `LongSnippetBackupTests`
-(Quick Look temp cleanup and >500-char fill-in snippet backup/restore), `SyncMarkAndOrderTests` (`ClipMark` & `copiedAt`
-multi-device sync), `OCRColumnAndEXIFTests`, `GIFAfterVerdictTests`, `HardSecretOverrideTests`, `MarkStyleTests`, and
-`InboxDrainTests` (`.pesto` collection share routing).
+Newly automated regressions covered by `swift test` (plus `PrivacyCleanupTests` in `make test-app`): `LongSnippetBackupTests`
+(>500-char fill-in snippet backup/restore), `SyncMarkAndOrderTests` (`ClipMark` & `copiedAt` multi-device sync),
+`OCRServiceTests`, `ImageDownsamplerTests`, `SecretChoiceTests`, `MarkStyleTests`, and `InboxDrainTests` (`.pesto` collection
+share routing).
 
 **Install, signing and updates (releases are Developer ID signed and notarized, `docs/release.md`)**
 - Download check: `make verify-download DMG=~/Downloads/Pesto-<version>.dmg` (`scripts/verify-download.sh`; its failure

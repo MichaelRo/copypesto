@@ -102,10 +102,19 @@ def load_state() -> dict:
         raise StateCorruptError(f"state.json is unreadable: {exc}") from exc
 
 
+def ensure_private_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(path, 0o700)
+    except OSError:
+        pass
+
+
 def atomic_write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir(path.parent)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     try:
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(content)
             f.flush()
@@ -274,7 +283,7 @@ def store_upload(folder_name: str, orig_name: str, content_type: str, data_url: 
     safe_name = sanitize_segment(orig_name, "attachment")
     stored_name = f"{stamp}-{uniq}-{safe_name}"
     dest_dir = ATTACH_DIR / folder_name
-    dest_dir.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir(dest_dir)
     dest = dest_dir / stored_name
     fd = os.open(str(dest), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
@@ -308,7 +317,7 @@ def trash_attachment(prefix: str, att: dict) -> None:
     trash_root = TRASH_DIR.resolve()
     src = (DATA_DIR / rel).resolve()
     if src.is_relative_to(root) and not src.is_relative_to(trash_root) and src.is_file():
-        TRASH_DIR.mkdir(parents=True, exist_ok=True)
+        ensure_private_dir(TRASH_DIR)
         dest = TRASH_DIR / f"{prefix}-{src.name}"
         if dest.exists():
             dest = TRASH_DIR / f"{prefix}-{uuid.uuid4().hex[:6]}-{src.name}"
@@ -331,6 +340,9 @@ class Handler(BaseHTTPRequestHandler):
         return host in ALLOWED_HOSTS
 
     def _check_origin(self) -> bool:
+        fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if fetch_site and fetch_site not in ("same-origin", "none"):
+            return False
         origin = (self.headers.get("Origin") or "").strip().lower()
         if not origin:
             return True  # non-browser local CLI tools
@@ -376,6 +388,12 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if path.startswith(("/api/", "/attachments/")):
+            fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if fetch_site and fetch_site not in ("same-origin", "none"):
+                self._send_json(403, {"ok": False, "error": "Forbidden cross-site request"})
+                return
+
         if path in ("/", "/index.html"):
             body = HTML_PATH.read_bytes()
             self.send_response(200)
@@ -417,9 +435,16 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.startswith("/attachments/"):
             rel = urllib.parse.unquote(path[len("/attachments/"):])
+            if "\x00" in rel:
+                self._send_json(404, {"ok": False, "error": "Attachment not found"})
+                return
             root = ATTACH_DIR.resolve()
             trash_root = TRASH_DIR.resolve()
-            target = (ATTACH_DIR / rel).resolve()
+            try:
+                target = (ATTACH_DIR / rel).resolve()
+            except ValueError:
+                self._send_json(404, {"ok": False, "error": "Attachment not found"})
+                return
             if not target.is_relative_to(root) or target.is_relative_to(trash_root) or not target.is_file():
                 self._send_json(404, {"ok": False, "error": "Attachment not found"})
                 return
@@ -647,10 +672,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/reset":
                 with LOCK:
                     if STATE_PATH.exists():
+                        ensure_private_dir(DATA_DIR)
                         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
                         uniq = uuid.uuid4().hex[:6]
                         backup = DATA_DIR / f"state-backup-{stamp}-{uniq}.json"
-                        backup.write_bytes(STATE_PATH.read_bytes())
+                        fd = os.open(str(backup), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                        with os.fdopen(fd, "wb") as f:
+                            f.write(STATE_PATH.read_bytes())
+                            f.flush()
+                            os.fsync(f.fileno())
                     state = save_state(default_state(), meta)
                 self._send_json(200, {"ok": True, "updatedAt": state["updatedAt"], "state": state})
                 return
@@ -666,7 +696,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def create_server(host: str = HOST, port: int = PORT) -> ThreadingHTTPServer:
     global ALLOWED_HOSTS, ALLOWED_ORIGINS
-    ATTACH_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir(DATA_DIR)
+    ensure_private_dir(ATTACH_DIR)
     server = ThreadingHTTPServer((host, port), Handler)
     actual_port = server.server_address[1]
     ALLOWED_HOSTS = {f"127.0.0.1:{actual_port}", f"localhost:{actual_port}"}

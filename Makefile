@@ -209,6 +209,7 @@ park-locales: ## [Maintenance] Move non-English translations out of the String C
 test-scripts: ## [Test] Run every script test: scripts/**/test_*.py and scripts/*.test.mjs
 	python3 -m unittest discover -s scripts
 	python3 -m unittest discover -s scripts/profile-scroll
+	python3 -m unittest discover -s scripts/handchecks
 	node --test scripts/*.test.mjs
 
 .PHONY: teaser-frames

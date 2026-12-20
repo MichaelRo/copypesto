@@ -77,6 +77,32 @@ class HandChecksServerTests(unittest.TestCase):
         )
         self.assertEqual(code, 403)
 
+        # Cross-site fetch metadata must also be blocked on both GET and POST.
+        code, _, _ = self._request("/api/state", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(code, 403)
+        code, _, _ = self._request(
+            "/api/item",
+            method="POST",
+            payload={"id": "m-ocr", "patch": {"status": "pass"}, "rev": 1},
+            headers={"Sec-Fetch-Site": "cross-site"},
+        )
+        self.assertEqual(code, 403)
+
+    def test_nul_byte_attachment_and_reset_backup_mode(self) -> None:
+        code, _, _ = self._request("/attachments/foo%00bar.png")
+        self.assertEqual(code, 404)
+
+        self._request(
+            "/api/item",
+            method="POST",
+            payload={"id": "m-ocr", "patch": {"status": "pass"}, "rev": 1},
+        )
+        code, _, _ = self._request("/api/reset", method="POST", payload={})
+        self.assertEqual(code, 200)
+        backups = list(self.data_dir.glob("state-backup-*.json"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].stat().st_mode & 0o777, 0o600)
+
     def test_atomic_item_persistence_and_markdown_export(self) -> None:
         code, _, body = self._request(
             "/api/item",

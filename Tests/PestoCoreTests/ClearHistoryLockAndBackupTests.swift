@@ -238,15 +238,13 @@ struct ClearHistoryLockAndBackupTests {
 
     @Test("Recent searches are sealed on disk, never written to preferences, and cleared by Clear History")
     func whenSearchRecorded_thenSealedOnDiskNotInDefaultsAndClearedByClearNonPinned() async throws {
-        let suiteName = "net.copypesto.tests.sec010.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        nonisolated(unsafe) let defaults = ThrowawayDefaults.make()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-sec010-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let fileURL = dir.appendingPathComponent(SearchHistoryStore.fileName)
         let store = SearchHistoryStore(fileURL: fileURL) {
-            UserDefaults(suiteName: suiteName)?.removeObject(forKey: SearchHistory.defaultsKey)
+            defaults.removeObject(forKey: SearchHistory.defaultsKey)
         }
 
         // Legacy plaintext preference is deleted rather than migrated forward.

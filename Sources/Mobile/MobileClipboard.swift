@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 enum MobileClipboard {
     static let secretLifetime: TimeInterval = 120
     @MainActor private static var lastWrite: (board: UIPasteboard.Name, type: String)?
+    /// Notified after every write so `MobileAppState` hides the toolbar PasteButton across all copy paths.
+    @MainActor static var onWrite: ((UIPasteboard, UserDefaults) -> Void)?
 
     static func options(protected: Bool, now: Date = .now) -> [UIPasteboard.OptionsKey: Any] {
         guard protected else { return [:] }
@@ -37,6 +39,7 @@ enum MobileClipboard {
         let tagged = items(for: content).map { $0.merging([type: Data([0])]) { original, _ in original } }
         pasteboard.setItems(tagged, options: options(protected: protected, now: now))
         defaults.set(pasteboard.changeCount, for: Setting.lastSeenPasteboardChange)
+        onWrite?(pasteboard, defaults)
     }
 
     @MainActor

@@ -15,6 +15,7 @@ struct ClipCard: View {
     var inCollection = false
     var isSelected = false
     var isFlashed = false
+    var nsfwMode: NSFWMode = .blur
     /// A change saved by the storage actor (a pin, a sync) reaches this context's objects without telling the card,
     /// so the grid hands the fields the card draws from as a value; a new value redraws it.
     var revision: Revision?
@@ -40,7 +41,7 @@ struct ClipCard: View {
     }
 
     var concealment: CardConcealment {
-        appState.secretReveal.concealment(for: item)
+        appState.secretReveal.concealment(for: item, nsfwMode: nsfwMode)
     }
 
     var isCoveredForPrivacy: Bool {
@@ -52,7 +53,8 @@ struct ClipCard: View {
     }
 
     func cardFace(width: CGFloat, height: CGFloat? = nil) -> CardFace {
-        CardFace.decide(.init(
+        let pictureSignals = item.metadata.pictureSignals
+        return CardFace.decide(.init(
             type: item.type,
             text: item.type == .text || item.type == .url || item.type == .color ? item.gridPreview : "",
             isConcealed: concealment.isConcealed,
@@ -60,9 +62,9 @@ struct ClipCard: View {
             pictureAspect: pictureAspect,
             isAnimated: media.picture?.isAnimated ?? false,
             isScreenCapture: ScreenCaptureApps.isCapture(
-                sourceBundleID: item.sourceBundleID, signals: item.metadata.pictureSignals
+                sourceBundleID: item.sourceBundleID, signals: pictureSignals
             ),
-            hasTransparency: item.metadata.pictureSignals?.hasTransparency == true,
+            hasTransparency: pictureSignals?.hasTransparency == true,
             pixelSize: item.pixelSize,
             cardSize: CGSize(width: width, height: height ?? CardGridLayout.cardHeight(forWidth: width)),
             hasLinkPicture: media.linkPicture != nil,
@@ -189,7 +191,10 @@ struct ClipCard: View {
             }
             .clipShape(shape)
             .background {
+                // Keep the shadow directly on the opaque rounded rect (before overlays) so CoreAnimation uses an
+                // analytical shadow path instead of rasterizing an offscreen Metal blur pass per card while scrolling.
                 shape.fill(cardFill)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 4, y: 2)
                     .overlay {
                         if let tint = markTint(face: face) { shape.fill(tint) }
                     }
@@ -198,7 +203,6 @@ struct ClipCard: View {
                             CardGlowLayer(glow: glow).clipShape(shape)
                         }
                     }
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 4, y: 2)
             }
             // A picture or a color fills the card to its edges: a line of the card's ground keeps the tab apart there.
             .overlay(alignment: .topLeading) {
@@ -360,7 +364,8 @@ struct ClipCard: View {
         let isNSFW: Bool
         let content: String
         let byteSize: Int
-        let metadata: Data?
+        let detectedLanguage: String?
+        let metadataNonce: Data?
 
         init(_ item: ClipboardItem) {
             isPinned = item.isPinned
@@ -370,7 +375,34 @@ struct ClipCard: View {
             isNSFW = item.isNSFW
             content = TextArrival.drawnKey(of: item)
             byteSize = item.byteSize
-            metadata = item.metadataCiphertext
+            detectedLanguage = item.detectedLanguage
+            metadataNonce = item.metadataNonce
         }
+    }
+}
+
+extension ClipCard: Equatable {
+    nonisolated static func == (lhs: ClipCard, rhs: ClipCard) -> Bool {
+        MainActor.assumeIsolated { sameInputs(lhs, rhs) }
+    }
+
+    private static func sameInputs(_ lhs: ClipCard, _ rhs: ClipCard) -> Bool {
+        lhs.item === rhs.item
+            && lhs.width == rhs.width
+            && lhs.height == rhs.height
+            && lhs.isFocused == rhs.isFocused
+            && lhs.inCollection == rhs.inCollection
+            && lhs.isSelected == rhs.isSelected
+            && lhs.isFlashed == rhs.isFlashed
+            && lhs.nsfwMode == rhs.nsfwMode
+            && lhs.revision == rhs.revision
+            && lhs.collections.count == rhs.collections.count
+            && zip(lhs.collections, rhs.collections).allSatisfy { left, right in
+                left === right
+                    || (left.id == right.id
+                        && left.name == right.name
+                        && left.symbolName == right.symbolName
+                        && left.colorHex == right.colorHex)
+            }
     }
 }

@@ -60,11 +60,12 @@ extension MobilePasteboardGlobals {
 
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
             #expect(library.state.clipboardOfferCount == nil)
-            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(!library.state.hasSupportedPasteboardContent)
 
             board.string = "next external copy"
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
             #expect(library.state.clipboardOfferCount == board.changeCount)
+            #expect(library.state.hasSupportedPasteboardContent)
         }
 
         @Test("an empty or unsupported clipboard removes the offer and hides the toolbar paste action")
@@ -151,7 +152,7 @@ extension MobilePasteboardGlobals {
 
             board.string = "during another interruption"
             await library.state.activate(pasteboard: board, defaults: defaults)
-            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(!library.state.hasSupportedPasteboardContent)
             #expect(library.state.clipboardOfferCount == nil)
             #expect(library.state.activationCount == 1)
             try await library.refreshed()
@@ -341,12 +342,25 @@ extension MobilePasteboardGlobals {
 
             AutomaticCaptureStatus.blocked(now).save(to: defaults)
             library.state.automaticCaptureStatus = .blocked(now)
+            board.string = "fresh paste"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
+
             await library.state.pasteFromToolbar(
                 [NSItemProvider(object: "fresh paste" as NSString)],
                 into: nil, assignCollectionOnlyIfUnfiled: true, pasteboard: board, defaults: defaults
             )
+            #expect(!library.state.hasSupportedPasteboardContent)
             #expect(library.state.automaticCaptureStatus == .notTried)
             #expect(AutomaticCaptureStatus.load(from: defaults) == .notTried)
+
+            // Returning with the same already-pasted clipboard keeps Paste hidden until a fresh external copy arrives.
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(!library.state.hasSupportedPasteboardContent)
+
+            board.string = "another external copy"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
         }
 
         @Test("only permission denials count as blocked, never generic format errors")
@@ -401,6 +415,114 @@ extension MobilePasteboardGlobals {
             let manual = await library.state.add(nil)
             #expect(!manual)
             #expect(library.state.notice?.text == "There was nothing Pesto can keep.")
+        }
+    }
+
+    @Suite("ClipCard Equatable, MobileClipboard.write, and importInbox deep link", .serialized)
+    @MainActor
+    struct MobileScrollAndHandoffTests {
+        @Test("ClipCard.Equatable detects analysisPending, byteSize, isPinned, nsfwMode, selection, and language")
+        func whenCardInputsChange_thenEquatableDetectsEveryRelevantMutation() {
+            let item = ClipboardItem(
+                type: .text,
+                previewText: "Hello",
+                contentHash: "eq-1",
+                byteSize: 5,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+            let base = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            let same = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base == same)
+
+            let selected = ClipCard(
+                item: item, width: 170, collections: [], isSelected: true, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base != selected)
+
+            let shownNSFW = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .show,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base != shownNSFW)
+
+            item.analysisPending = true
+            let pending = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base != pending)
+            item.analysisPending = false
+
+            item.byteSize = 42
+            let resized = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base != resized)
+            item.byteSize = 5
+
+            item.isPinned = true
+            let pinned = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base != pinned)
+            item.isPinned = false
+
+            item.detectedLanguage = "swift"
+            let tagged = ClipCard(
+                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(base != tagged)
+        }
+
+        @Test("MobileClipboard.write from any call site hides PasteButton and persists consumed change across relaunch")
+        func whenMobileClipboardWrites_thenPasteButtonHidesAcrossColdRelaunch() async throws {
+            let defaults = ThrowawayDefaults.make()
+            let library = try await MobileTestLibrary()
+            let board = try #require(UIPasteboard(
+                name: UIPasteboard.Name("test.pesto.write.\(UUID().uuidString)"),
+                create: true
+            ))
+            board.string = "external copy"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
+
+            MobileClipboard.write(.text("copied from helper"), protected: false, to: board, defaults: defaults)
+            #expect(!library.state.hasSupportedPasteboardContent)
+
+            // Cold relaunch (fresh MobileAppState with same persisted defaults) still knows this changeCount was
+            // consumed.
+            let relaunched = try await MobileTestLibrary()
+            await relaunched.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(!relaunched.state.hasSupportedPasteboardContent)
+        }
+
+        @Test("AppLink.importInbox opens when unlocked and holds the link when history is locked")
+        func whenImportInboxLinkArrives_thenOpensUnlockedOrHoldsWhileLocked() async throws {
+            let url = AppLink.url(for: .importInbox)
+            let unlocked = try await MobileTestLibrary()
+            #expect(unlocked.state.open(url) == .shown)
+            #expect(unlocked.state.heldLink == nil)
+
+            let lock = MobileHistoryLock(
+                authenticator: StubUserAuthenticator(available: true, grants: false),
+                grace: AuthenticationGrace(),
+                isEnabled: { true }
+            )
+            let locked = try await MobileTestLibrary(lock: lock)
+            locked.state.lockHistory()
+            #expect(locked.state.open(url) == .ignored)
+            #expect(locked.state.heldLink == url)
         }
     }
 }

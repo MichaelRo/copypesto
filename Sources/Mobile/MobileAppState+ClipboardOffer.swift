@@ -22,12 +22,19 @@ extension MobileAppState {
         let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
         let hasContent = ItemProviderCapture.choose(typeIdentifiers: pasteboard.types) != nil
         let isConcealed = types.contains(where: ExclusionRules.concealedTypeMarkers.contains)
-        hasSupportedPasteboardContent = hasContent && !isConcealed
         if hasContent, MobileClipboard.isOwnWrite(on: pasteboard) {
             if count != lastSeen { defaults.set(count, for: Setting.lastSeenPasteboardChange) }
+            markPasteboardConsumed(count, defaults: defaults)
+            return
+        }
+        let persistedConsumed = defaults.value(for: Setting.lastConsumedPasteboardChange)
+        if consumedPasteboardChange == count || (count > 0 && persistedConsumed == count) {
+            consumedPasteboardChange = count
+            hasSupportedPasteboardContent = false
             clipboardOfferCount = nil
             return
         }
+        hasSupportedPasteboardContent = hasContent && !isConcealed
         if !hasContent || clipboardOfferCount != count {
             clipboardOfferCount = nil
         }
@@ -64,7 +71,10 @@ extension MobileAppState {
         defaults.set(count, for: Setting.lastSeenPasteboardChange)
         clipboardOfferCount = nil
         let providers = pasteboard.itemProviders
-        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else { return }
+        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: types) else {
+            markPasteboardConsumed(count, defaults: defaults)
+            return
+        }
         guard !providers.isEmpty else {
             recordAutomaticCapture(.blocked(clock()), defaults: defaults)
             return
@@ -78,7 +88,14 @@ extension MobileAppState {
             }
             return
         }
-        guard let capture else { return }
+        guard !isHistoryLockedNow() else {
+            hasSupportedPasteboardContent = false
+            return
+        }
+        guard let capture else {
+            markPasteboardConsumed(count, defaults: defaults)
+            return
+        }
         _ = await add(
             capture.with(captureMethod: .paste).with(isRemote: isRemote),
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
@@ -86,6 +103,7 @@ extension MobileAppState {
             reportEmpty: false,
             bumpsExistingDuplicate: !isRemote
         )
+        markPasteboardConsumed(count, defaults: defaults)
         recordAutomaticCapture(.working(clock()), defaults: defaults)
     }
 
@@ -94,9 +112,15 @@ extension MobileAppState {
         status.save(to: defaults)
     }
 
-    func takeClipboardOffer(_ providers: [NSItemProvider], defaults: UserDefaults = AppDefaults.store) async {
+    func takeClipboardOffer(
+        _ providers: [NSItemProvider],
+        pasteboard: UIPasteboard = AppPasteboard.general,
+        defaults: UserDefaults = AppDefaults.store
+    ) async {
+        guard !isHistoryLockedNow() else { return }
         clipboardOfferCount = nil
-        let types = AppPasteboard.general.types(forItemSet: nil)?.flatMap(\.self) ?? AppPasteboard.general.types
+        let count = pasteboard.changeCount
+        let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
         let added = await add(
             from: providers,
             method: .paste,
@@ -104,13 +128,15 @@ extension MobileAppState {
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
             assignCollectionOnlyIfUnfiled: true
         )
+        markPasteboardConsumed(count, defaults: defaults)
+        defaults.set(count, for: Setting.lastSeenPasteboardChange)
         if added, case .blocked = automaticCaptureStatus {
             recordAutomaticCapture(.notTried, defaults: defaults)
         }
     }
 
-    /// Handles the library toolbar's `PasteButton`: hides the button when the clipboard holds nothing keepable, and
-    /// clears any stale `.blocked` status once a paste succeeds.
+    /// Handles the library toolbar's `PasteButton`: hides the button after consuming the current clipboard change
+    /// (whether added, bumped as a duplicate, or empty), and clears any stale `.blocked` status once a paste succeeds.
     func pasteFromToolbar(
         _ providers: [NSItemProvider],
         into destination: UUID?,
@@ -118,6 +144,8 @@ extension MobileAppState {
         pasteboard: UIPasteboard = AppPasteboard.general,
         defaults: UserDefaults = AppDefaults.store
     ) async {
+        guard !isHistoryLockedNow() else { return }
+        let count = pasteboard.changeCount
         let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
         let added = await add(
             from: providers,
@@ -126,18 +154,30 @@ extension MobileAppState {
             into: destination,
             assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
         )
-        if added {
-            if case .blocked = automaticCaptureStatus {
-                recordAutomaticCapture(.notTried, defaults: defaults)
-            }
-        } else {
-            hasSupportedPasteboardContent = false
-            clipboardOfferCount = nil
-            defaults.set(pasteboard.changeCount, for: Setting.lastSeenPasteboardChange)
+        markPasteboardConsumed(count, defaults: defaults)
+        defaults.set(count, for: Setting.lastSeenPasteboardChange)
+        if added, case .blocked = automaticCaptureStatus {
+            recordAutomaticCapture(.notTried, defaults: defaults)
         }
     }
 
     func dismissClipboardOffer() {
+        clipboardOfferCount = nil
+    }
+
+    func noteOwnClipboardWrite(
+        pasteboard: UIPasteboard = AppPasteboard.general,
+        defaults: UserDefaults = AppDefaults.store
+    ) {
+        markPasteboardConsumed(pasteboard.changeCount, defaults: defaults)
+    }
+
+    private func markPasteboardConsumed(_ count: Int, defaults: UserDefaults) {
+        consumedPasteboardChange = count
+        if count > 0 {
+            defaults.set(count, for: Setting.lastConsumedPasteboardChange)
+        }
+        hasSupportedPasteboardContent = false
         clipboardOfferCount = nil
     }
 }

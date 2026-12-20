@@ -24,19 +24,33 @@ final class ShareModel {
         let detail: String?
         let pictureData: Data?
         let previewImage: UIImage?
+        let opensAppOnSave: Bool
 
-        init(kind: PreviewKind, title: String, detail: String?, pictureData: Data?) {
+        init(
+            kind: PreviewKind,
+            title: String,
+            detail: String?,
+            pictureData: Data?,
+            opensAppOnSave: Bool = false
+        ) {
             self.kind = kind
             self.title = title
             self.detail = detail
             self.pictureData = pictureData
             previewImage = pictureData.flatMap(UIImage.init(data:))
+            self.opensAppOnSave = opensAppOnSave
         }
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.kind == rhs.kind && lhs.title == rhs.title
                 && lhs.detail == rhs.detail && lhs.pictureData == rhs.pictureData
+                && lhs.opensAppOnSave == rhs.opensAppOnSave
         }
+    }
+
+    enum Completion: Equatable {
+        case cancelled
+        case saved(openURL: URL?)
     }
 
     enum Phase: Equatable {
@@ -49,10 +63,10 @@ final class ShareModel {
     private(set) var phase: Phase = .reading
     @ObservationIgnored private var item: InboxItem?
     @ObservationIgnored private let inbox: SharedInbox?
-    @ObservationIgnored private let finish: @MainActor (Bool) -> Void
+    @ObservationIgnored private let finish: @MainActor (Completion) -> Void
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Share")
 
-    init(inbox: SharedInbox? = SharedInbox.current, finish: @escaping @MainActor (Bool) -> Void) {
+    init(inbox: SharedInbox? = SharedInbox.current, finish: @escaping @MainActor (Completion) -> Void) {
         self.inbox = inbox
         self.finish = finish
     }
@@ -90,14 +104,18 @@ final class ShareModel {
     }
 
     func save() async {
-        guard case .ready = phase, let inbox, let pending = item else { return }
+        guard case let .ready(preview) = phase, let inbox, let pending = item else { return }
         item = nil
         do {
             try inbox.deposit(pending)
             phase = .saved
-            UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved to Pesto"))
-            try? await Task.sleep(for: .milliseconds(550))
-            finish(true)
+            let announcement = preview.opensAppOnSave
+                ? String(localized: "Opening Pesto to import")
+                : String(localized: "Saved to Pesto")
+            UIAccessibility.post(notification: .announcement, argument: announcement)
+            let targetURL = preview.opensAppOnSave ? AppLink.url(for: .importInbox) : nil
+            try? await Task.sleep(for: .milliseconds(targetURL == nil ? 550 : 150))
+            finish(.saved(openURL: targetURL))
         } catch let error as InboxError {
             refuse(error)
         } catch {
@@ -110,7 +128,7 @@ final class ShareModel {
 
     func cancel() {
         guard phase != .saved else { return }
-        finish(false)
+        finish(.cancelled)
     }
 
     private func refuse(_ error: InboxError) {
@@ -161,12 +179,13 @@ final class ShareModel {
             )
         }
         if item.typeIdentifier == InboxPolicy.collectionFileTypeIdentifier {
-            let parts = [String(localized: "Open Pesto to import"), formattedSize].compactMap(\.self)
+            let parts = [String(localized: "Opens Pesto to import"), formattedSize].compactMap(\.self)
             return Preview(
                 kind: .file(symbolName: "tray.and.arrow.down"),
                 title: String(localized: "Pesto Collection"),
                 detail: parts.joined(separator: " \u{00B7} "),
-                pictureData: nil
+                pictureData: nil,
+                opensAppOnSave: true
             )
         }
         if item.typeIdentifier == InboxPolicy.pdfTypeIdentifier {

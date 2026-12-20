@@ -61,6 +61,8 @@ enum MobileSeed {
         if let copied = ProcessInfo.processInfo.environment["PESTO_UITEST_CLIPBOARD"] {
             MobileClipboard.simulateExternalCopy(copied)
             AppDefaults.store.set(-1, for: Setting.lastSeenPasteboardChange)
+            AppDefaults.store.set(-1, for: Setting.lastConsumedPasteboardChange)
+            state.consumedPasteboardChange = nil
             await state.clipboardDidBecomeActive()
         }
     }

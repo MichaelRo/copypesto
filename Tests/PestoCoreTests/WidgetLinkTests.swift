@@ -54,9 +54,15 @@ struct WidgetLinkTests {
         #expect(AppLink.target(in: AppLink.url(for: .settings)) == .settings)
         #expect(AppLink.target(in: AppLink.url(for: .keyboardSettings)) == .keyboardSettings)
         #expect(AppLink.target(in: AppLink.url(for: .quickInsertSetup)) == .quickInsertSetup)
+        #expect(AppLink.target(in: AppLink.url(for: .unlock)) == .unlock)
+        #expect(AppLink.target(in: AppLink.url(for: .importInbox)) == .importInbox)
         let extra = try #require(URL(string: "pesto://settings/unknown"))
         #expect(AppLink.target(in: extra) == nil)
         let withQuery = try #require(URL(string: "pesto://settings/keyboard?foo=1"))
         #expect(AppLink.target(in: withQuery) == nil)
+        for malformed in ["pesto://settings/", "pesto://settings/import/", "pesto://settings///import/"] {
+            let url = try #require(URL(string: malformed))
+            #expect(AppLink.target(in: url) == nil, "\(malformed) was accepted")
+        }
     }
 }

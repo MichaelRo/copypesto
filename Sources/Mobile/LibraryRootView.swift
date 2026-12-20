@@ -101,7 +101,7 @@ struct LibraryRootView: View {
                     library.showsSettings = true
                 case .quickInsertSetup:
                     library.showsQuickInsertSetup = true
-                case .unlock:
+                case .unlock, .importInbox:
                     break
                 }
                 appState.linkedSettings = nil

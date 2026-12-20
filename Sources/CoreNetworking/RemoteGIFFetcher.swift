@@ -9,7 +9,7 @@ public enum RemoteGIFFetcher {
         isHistoryLocked: @escaping @Sendable () async -> Bool,
         isEnabled: @escaping @Sendable () -> Bool = { LinkPreviewPolicy.isEnabled() },
         requestBudget: URLMetadataFetcher? = nil,
-        download: @escaping @Sendable (URL) async -> Data? = { await URLMetadataFetcher.downloadPicture(from: $0) }
+        download: (@Sendable (URL) async -> Data?)? = nil
     )
         -> @Sendable (URL) async -> Data?
     {
@@ -26,7 +26,12 @@ public enum RemoteGIFFetcher {
             } else {
                 await URLMetadataFetcher.shared
             }
-            return await budget.fetchRemotePicture(from: address, mayFetch: mayFetch, download: download)
+            if let download {
+                return await budget.fetchRemotePicture(from: address, mayFetch: mayFetch, download: download)
+            }
+            return await budget.fetchRemotePictureOutcome(from: address, mayFetch: mayFetch) {
+                await URLMetadataFetcher.downloadPictureOutcome(from: $0)
+            }
         }
     }
 }

@@ -78,11 +78,13 @@ public enum DetailPopoverContent {
         public let pixelWidth: Int?
         public let pixelHeight: Int?
         public let pasteCount: Int
+        public let mediaFormat: String?
 
         public init(
             type: ClipboardType, secretKind: String?, isRemote: Bool, copiedAt: Date, byteSize: Int,
             characterCount: Int, shownText: String, wasCut: Bool, language: String?, fileCount: Int, rgb: RGB?,
-            collectionName: String?, pixelWidth: Int? = nil, pixelHeight: Int? = nil, pasteCount: Int = 0
+            collectionName: String?, pixelWidth: Int? = nil, pixelHeight: Int? = nil, pasteCount: Int = 0,
+            mediaFormat: String? = nil
         ) {
             self.type = type
             self.secretKind = secretKind
@@ -99,6 +101,25 @@ public enum DetailPopoverContent {
             self.pixelWidth = pixelWidth
             self.pixelHeight = pixelHeight
             self.pasteCount = pasteCount
+            self.mediaFormat = mediaFormat
+        }
+    }
+
+    /// The short format label shown in hover and detail footers for specialized clip subtypes (GIF, PDF, SVG, Snippet).
+    public static func mediaFormat(
+        type: ClipboardType, mimeType: String?, isAnimated: Bool = false, isTemplate: Bool = false
+    )
+    -> String? {
+        switch type {
+        case .image:
+            if isAnimated || mimeType == "com.compuserve.gif" || mimeType == "public.gif" { return "GIF" }
+            if mimeType == "com.adobe.pdf" { return "PDF" }
+            if mimeType == "public.svg-image" { return "SVG" }
+            return nil
+        case .text, .code:
+            return isTemplate ? "Snippet" : nil
+        default:
+            return nil
         }
     }
 
@@ -121,9 +142,13 @@ public enum DetailPopoverContent {
     private static func measure(of input: FactsInput) -> [DetailFact] {
         switch input.type {
         case .text:
-            return [lengthFact(input)]
+            var facts: [DetailFact] = []
+            if let format = input.mediaFormat, !format.isEmpty { facts.append(.format(format)) }
+            facts.append(lengthFact(input))
+            return facts
         case .code:
             var facts: [DetailFact] = []
+            if let format = input.mediaFormat, !format.isEmpty { facts.append(.format(format)) }
             if let language = input.language, !language.isEmpty { facts.append(.language(language)) }
             facts.append(input.wasCut ? lengthFact(input) : .lines(TextLines.count(in: input.shownText)))
             return facts
@@ -131,6 +156,7 @@ public enum DetailPopoverContent {
             return []
         case .image:
             var facts: [DetailFact] = []
+            if let format = input.mediaFormat, !format.isEmpty { facts.append(.format(format)) }
             if let width = input.pixelWidth, let height = input.pixelHeight, width > 0, height > 0 {
                 facts.append(.dimensions(width: width, height: height))
             }

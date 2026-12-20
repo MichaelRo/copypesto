@@ -126,6 +126,14 @@ public final class URLMetadataFetcher {
         cache.removeAll()
         cacheOrder.removeAll()
         cachedBytes = 0
+        remoteOutcomes.removeAll()
+        remoteExpiryTask?.cancel()
+        remoteExpiryTask = nil
+        for request in remoteInFlight.values {
+            request.task.cancel()
+        }
+        remoteInFlight.removeAll()
+        lastHostFetchTime.removeAll()
     }
 
     private func installMemoryPressureObserver() {
@@ -320,35 +328,6 @@ public final class URLMetadataFetcher {
         return configuration
     }
 
-    public nonisolated static func downloadPicture(
-        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
-    ) async
-    -> Data? {
-        guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return nil }
-        if session === URLSession.shared, let backend = MediaFetching.current {
-            return await backend.downloadPicture(from: url, accept: accept)
-        }
-        return await downloadPictureDirectly(from: url, accept: accept, session: session)
-    }
-
-    public nonisolated static func downloadPictureDirectly(
-        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
-    ) async
-    -> Data? {
-        guard LinkPreviewEligibility.isEligible(url),
-              !SearchEngineHosts.forbidsAutomatedNetworkFetch(url),
-              await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 15)
-        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(accept, forHTTPHeaderField: "Accept")
-        switch await BoundedDownload.run(
-            request: request, limit: maxDownloadBytes, mode: .rejectOverLimit, timeoutForResource: 15, session: session
-        ) {
-        case let .success(data, _): return data
-        case .failure: return nil
-        }
-    }
-
     public nonisolated static func fetchPreviewDirectly(
         url: URL,
         authorize: (@Sendable (URL) async -> Bool)? = nil
@@ -489,7 +468,7 @@ extension URLMetadataFetcher {
         }
     }
 
-    private nonisolated static func mapDownloadFailure(_ failure: BoundedDownload.Failure) -> any Error {
+    nonisolated static func mapDownloadFailure(_ failure: BoundedDownload.Failure) -> any Error {
         switch failure {
         case let .httpStatus(code, retryAfter) where code == 429 || code == 503:
             FetchError.rateLimited(statusCode: code, retryAfter: retryAfter)
@@ -539,5 +518,64 @@ extension URLMetadataFetcher {
 
     nonisolated static func scrapeOGImage(from url: URL, session: URLSession = .shared) async -> Data? {
         await scrapePageHead(from: url, session: session).ogImageData
+    }
+}
+
+public extension URLMetadataFetcher {
+    nonisolated static func downloadPicture(
+        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
+    ) async
+    -> Data? {
+        if case let .success(data) = await downloadPictureOutcome(from: url, accept: accept, session: session) {
+            return data
+        }
+        return nil
+    }
+
+    nonisolated static func downloadPictureOutcome(
+        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
+    ) async
+    -> Result<Data?, FetchError> {
+        guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return .failure(.blocked) }
+        if session === URLSession.shared, let backend = MediaFetching.current {
+            return await .success(backend.downloadPicture(from: url, accept: accept))
+        }
+        guard LinkPreviewEligibility.isEligible(url),
+              await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else
+        {
+            return .failure(.blocked)
+        }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        switch await BoundedDownload.run(
+            request: request, limit: maxDownloadBytes, mode: .rejectOverLimit, timeoutForResource: 15, session: session
+        ) {
+        case let .success(data, _):
+            return .success(data)
+        case let .failure(failure):
+            if let mapped = mapDownloadFailure(failure) as? FetchError {
+                return .failure(mapped)
+            }
+            return .success(nil)
+        }
+    }
+
+    nonisolated static func downloadPictureDirectly(
+        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
+    ) async
+    -> Data? {
+        guard LinkPreviewEligibility.isEligible(url),
+              !SearchEngineHosts.forbidsAutomatedNetworkFetch(url),
+              await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        switch await BoundedDownload.run(
+            request: request, limit: maxDownloadBytes, mode: .rejectOverLimit, timeoutForResource: 15, session: session
+        ) {
+        case let .success(data, _): return data
+        case .failure: return nil
+        }
     }
 }

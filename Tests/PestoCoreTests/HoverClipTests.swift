@@ -26,4 +26,40 @@ struct HoverClipTests {
         #expect(detail.text == text)
         #expect(try await service.hoverClip(id: id) == nil)
     }
+
+    @Test("hover clip carries full recognized text (> 500 chars) and template/mime flags")
+    func whenPictureHasLongRecognizedText_thenHoverClipCarriesFullText() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("hover-ocr-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let ocrStore = RecognizedTextStore(directory: tempDir)
+        let longReceipt = (1...30).map { "ITEM \($0)    $\($0).00" }.joined(separator: "\n")
+        #expect(longReceipt.count > CardPreviewText.previewLength)
+
+        struct FixedRecognizer: TextRecognizing {
+            let text: String
+            func recognize(imageData _: Data) async -> String? {
+                text
+            }
+        }
+
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = FixedRecognizer(text: longReceipt)
+            $0.recognizedTexts = ocrStore
+        })
+        let gif = SeedFixtures.animatedGIFData(side: 16)
+        let id = UUID()
+        try await service.ingest(
+            PasteboardCapture(
+                typeIdentifier: "com.compuserve.gif", payload: gif, timestamp: .now, contentHash: gif.sha256Hex
+            ),
+            preferredItemID: id
+        )
+        await service.waitForBackgroundWork()
+
+        let detail = try #require(try await service.hoverClip(id: id))
+        #expect(detail.recognizedText == longReceipt)
+        #expect(detail.mimeType == "com.compuserve.gif")
+        #expect(detail.canCopyRecognizedText)
+    }
 }

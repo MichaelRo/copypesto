@@ -54,6 +54,8 @@ final class SecretReveal {
 
     /// Told when the content cover goes up, so what was opened in a sheet from a hidden clip closes with it.
     @ObservationIgnored var coverWasRaised: (@MainActor () -> Void)?
+    /// Told when the person explicitly reveals a blurred sensitive clip, so a deferred GIF can upgrade on demand.
+    @ObservationIgnored var onShowNSFW: (@MainActor (UUID) -> Void)?
 
     private func forgetShowsUnlessCovered() {
         if isContentCovered { coverWasRaised?() }
@@ -107,6 +109,7 @@ final class SecretReveal {
 
     func showNSFW(_ id: UUID) {
         shownNSFW.insert(id)
+        onShowNSFW?(id)
     }
 
     func hideNSFW(_ id: UUID) {

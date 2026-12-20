@@ -102,6 +102,7 @@ struct CoveredMenuWiringTests {
             "ClipboardCard+ContextMenuRows.swift", "ClipboardCard.swift", "ClipboardCard+HoverCard.swift",
             "CardMoreActions.swift",
             "CardDetailPopover.swift",
+            "ClipInspectorPreview.swift",
             "HoverCardCopyButton.swift", "HoverCardDetail.swift"
         ]
         for file in files where !allowed.contains(file.lastPathComponent) {
@@ -152,6 +153,18 @@ struct CoveredMenuWiringTests {
         #expect(
             !copyBody.contains("writeToPasteboard"),
             "off the write gate, so the watcher records the text as a clip"
+        )
+        let inspector = try String(
+            contentsOf: SourceTree.sources.appendingPathComponent("Features/TextEdit/ClipInspectorPreview.swift"),
+            encoding: .utf8
+        )
+        #expect(
+            inspector.contains("appState.copyRecognizedText(of: item)"),
+            "Clip Details copies recognized text through AppState, matching the hover card and menu"
+        )
+        #expect(
+            inspector.contains("!appState.isHistoryLockedNow(), item.sensitivityRaw == nil"),
+            "Clip Details checks lock and sensitivity before loading recognized text"
         )
     }
 }

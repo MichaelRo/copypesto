@@ -304,6 +304,9 @@ final class MobileAppState: ClipboardShortcutHandling {
         #endif
         let service = StorageService(modelContainer: container, environment: storageEnvironment)
         storageService = service
+        secretReveal.onShowNSFW = { [weak self] id in
+            Task { await self?.storageService?.upgradePendingGIFIfNeeded(id: id) }
+        }
         service.learnedRules.warmUp()
         if LaunchMode.current != .hostedTests {
             ShareFile.removeAll()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import PestoCore
+import PestoCoreNetworking
 
 /// What the History Lock does to the app (ADR 0020), as the Mac's `AppState.lockHistory` does: nothing decrypted
 /// stays in memory, Undo forgets, Shortcuts find nothing, sync pauses, and what was shared or tapped on a widget
@@ -98,6 +99,7 @@ extension MobileAppState {
         historyStore?.dropSearchText()
         stopSimilarityWork()
         LockCachePurge.clearAll(clearGrace: false)
+        URLMetadataFetcher.shared.purgeMemoryCache()
         emptyOutsideSurfaces()
     }
 

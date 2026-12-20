@@ -158,6 +158,36 @@ struct ImageDownsamplerTests {
     func whenNotAnImage_thenNil() {
         #expect(ImageDownsampler.thumbnailPNG(from: Data("nope".utf8), maxPixel: 100) == nil)
     }
+
+    @Test(
+        "a portrait photo stored sideways with EXIF orientation 6 is decoded upright by boundedPNG and pixelDimensions"
+    )
+    func whenRotatedImageUnderPixelCap_thenBoundedPNGAndDimensionsApplyEXIFOrientation() throws {
+        let context = try #require(CGContext(
+            data: nil, width: 120, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.8, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 60))
+        let rawImage = try #require(context.makeImage())
+        let output = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(
+            output, UTType.jpeg.identifier as CFString, 1, nil
+        ))
+        // EXIF 6 = 90° clockwise rotation: stored 120×60 landscape, displayed 60×120 portrait.
+        CGImageDestinationAddImage(destination, rawImage, [kCGImagePropertyOrientation: 6] as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+        let rotatedJPEG = output as Data
+
+        let dims = try #require(ImageDownsampler.pixelDimensions(of: rotatedJPEG))
+        #expect(dims.width == 60)
+        #expect(dims.height == 120)
+
+        let bounded = try #require(ImageDownsampler.boundedPNG(from: rotatedJPEG))
+        let decodedSize = try size(of: bounded)
+        #expect(decodedSize.width == 60)
+        #expect(decodedSize.height == 120)
+    }
 }
 
 @Suite("Animated GIF downsizing")

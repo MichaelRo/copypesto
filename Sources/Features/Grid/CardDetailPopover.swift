@@ -22,12 +22,17 @@ struct CardDetailPopover: View {
     var linkImageIsAnimated = false
     @State private var textSize: CGSize?
     @State private var scrollEnds = ScrollEnds()
+    @State private var ocrTextSize: CGSize?
+    @State private var ocrScrollEnds = ScrollEnds()
+    @ScaledMetric(relativeTo: .caption) private var snippetTokenFontSize: CGFloat = 11.5
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.pestoAccent) private var accent
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
 
     /// Text and code scroll past this, so a long clip cannot make the card cover the screen.
     private static let previewMaxHeight: CGFloat = 180
+    private static let recognizedTextMaxHeight: CGFloat = 140
     static let width: CGFloat = 320
     private static let contentWidth: CGFloat = width - 32
     private static let cornerRadius: CGFloat = 16
@@ -76,9 +81,15 @@ struct CardDetailPopover: View {
     private var content: some View {
         switch bodyKind {
         case .text:
-            scrolling { Text(shownText.text).scaledFont(size: 12) }
+            if clip.isTemplate {
+                scrolling { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
+            } else {
+                scrolling { Text(shownText.text).scaledFont(size: 12) }
+            }
         case .markdown:
-            if let attributed = renderedMarkdown {
+            if clip.isTemplate {
+                scrolling { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
+            } else if let attributed = renderedMarkdown {
                 scrolling { Text(attributed).scaledFont(size: 12).lineSpacing(3) }
             } else {
                 scrolling { Text(shownText.text).scaledFont(size: 12) }
@@ -208,9 +219,14 @@ struct CardDetailPopover: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
-            let inPicture = clip.mediaPreview.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawRecognized = (clip.recognizedText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let shownRecognized = DetailPopoverContent.shown(rawRecognized)
+            let inPicture = shownRecognized.text
             if !inPicture.isEmpty {
-                VStack(alignment: .leading, spacing: 2) {
+                let ocrWidth = Self.contentWidth - 20
+                let measured = ocrTextSize ?? CGSize(width: ocrWidth, height: Self.recognizedTextMaxHeight)
+                let scrollsDown = measured.height > Self.recognizedTextMaxHeight + 0.5
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .center, spacing: 8) {
                         Text("Text in the picture").scaledFont(size: 11, weight: .semibold).foregroundStyle(factsStyle)
                         Spacer(minLength: 0)
@@ -218,7 +234,23 @@ struct CardDetailPopover: View {
                             HoverCardCopyButton(quiet: factsStyle, copy: copy)
                         }
                     }
-                    Text(String(inPicture.prefix(300))).scaledFont(size: 12).lineLimit(3)
+                    ScrollView(.vertical) {
+                        Text(inPicture)
+                            .scaledFont(size: 12)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minWidth: ocrWidth, alignment: .leading)
+                            .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { size in
+                                ocrTextSize = size
+                                onScrollsChange?(size.height > Self.recognizedTextMaxHeight + 0.5)
+                            })
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onScrollGeometryChange(
+                        for: ScrollEnds.self, of: { ScrollEnds($0) }, action: { _, ends in ocrScrollEnds = ends }
+                    )
+                    .frame(height: min(measured.height, Self.recognizedTextMaxHeight))
+                    .mask(alignment: .bottom) { fade(.vertical, active: scrollsDown && !ocrScrollEnds.atBottom) }
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
@@ -267,6 +299,38 @@ struct CardDetailPopover: View {
             markdown: shownText.text,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         )
+    }
+
+    /// Formats a snippet's placeholders cleanly using `SnippetPreview.pieces` so the hover card shows readable field
+    /// pills instead of raw `{{input:...}}` syntax.
+    private var snippetAttributedText: AttributedString {
+        var result = AttributedString()
+        for piece in SnippetPreview.pieces(from: shownText.text, clipboardProvider: { "" }) {
+            switch piece {
+            case let .text(string):
+                result.append(AttributedString(string))
+            case let .field(label, _, kind):
+                let name = label.isEmpty ? String(localized: "question") : label
+                var token = AttributedString(" \(name) ")
+                token.font = .system(size: snippetTokenFontSize, weight: .semibold)
+                token.foregroundColor = kind == .context ? factsStyle : accent
+                token.backgroundColor = kind == .context ? Color.primary.opacity(0.08) : accent.opacity(0.14)
+                result.append(token)
+            case let .optionalStart(label):
+                var marker = AttributedString("[\(label): ")
+                marker.foregroundColor = factsStyle
+                result.append(marker)
+            case .optionalEnd:
+                var marker = AttributedString("]")
+                marker.foregroundColor = factsStyle
+                result.append(marker)
+            case .caret:
+                var bar = AttributedString("|")
+                bar.foregroundColor = accent
+                result.append(bar)
+            }
+        }
+        return result
     }
 
     // MARK: - Title, note and footer

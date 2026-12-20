@@ -112,5 +112,56 @@ struct GIFAfterVerdictTests {
         let item = try onlyItem()
         #expect(item.blob?.mimeType != "com.compuserve.gif")
         #expect(item.isNSFW)
+        #expect(item.metadata.pendingGIFSourceURL == address?.absoluteString)
+    }
+
+    @Test("showing a flagged still fetches its pending GIF on demand and keeps it flagged")
+    func whenFlaggedStillShown_thenPendingGIFFetchedOnDemand() async throws {
+        let service = service(flags: { _ in true })
+        try await service.ingest(capture())
+        await service.waitForBackgroundWork()
+
+        let item = try onlyItem()
+        #expect(log.events == ["screened still"])
+        #expect(item.metadata.pendingGIFSourceURL == address?.absoluteString)
+
+        await service.upgradePendingGIFIfNeeded(id: item.id)
+        await service.waitForBackgroundWork()
+
+        let upgraded = try onlyItem()
+        #expect(log.events == ["screened still", "fetched"])
+        #expect(upgraded.blob?.mimeType == "com.compuserve.gif")
+        #expect(upgraded.isNSFW)
+        #expect(upgraded.metadata.pendingGIFSourceURL == nil)
+    }
+
+    @Test("strict skip-sensitive-media never fetches a pending GIF even when asked")
+    func whenSkipSensitiveMediaEnabled_thenUpgradePendingGIFDoesNotFetch() async throws {
+        let log = log
+        let gif = SeedFixtures.animatedGIFData(side: 32)
+        final class Toggle: @unchecked Sendable {
+            var enabled = false
+        }
+        let strict = Toggle()
+        let strictService = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = SlowRecognizer()
+            $0.imageScreener = LoggingScreener(log: log, flags: { _ in true })
+            $0.nsfwMode = { .blur }
+            $0.skipSensitiveMedia = { strict.enabled }
+            $0.remoteGIFFetcher = { _ in
+                log.add("fetched")
+                return gif
+            }
+        })
+        try await strictService.ingest(capture())
+        await strictService.waitForBackgroundWork()
+
+        strict.enabled = true
+        let item = try onlyItem()
+        await strictService.upgradePendingGIFIfNeeded(id: item.id)
+        await strictService.waitForBackgroundWork()
+
+        #expect(log.events == ["screened still"])
+        #expect(try onlyItem().blob?.mimeType != "com.compuserve.gif")
     }
 }

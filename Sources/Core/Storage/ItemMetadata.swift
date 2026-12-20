@@ -51,6 +51,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// The allowed built-in app bundle ID that admitted this concealed copy, preserved even when focus switched within
     /// `PasteboardWatcher.recentSourceWindow` (ADR 0004). Local to this device, never synced or backed up.
     public var concealedSourceBundleID: String?
+    /// A remote GIF address deferred because the still picture was flagged by the content filter: fetched only when
+    /// the person explicitly clicks Show (ADR 0006). Local to this device, never synced or backed up.
+    public var pendingGIFSourceURL: String?
 
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
@@ -61,7 +64,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
         foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil,
-        isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil
+        isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil,
+        pendingGIFSourceURL: String? = nil
     ) {
         self.customTitle = customTitle
         self.userNote = userNote
@@ -85,6 +89,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.shownByChoice = shownByChoice
         self.isConcealedCopy = isConcealedCopy
         self.concealedSourceBundleID = concealedSourceBundleID
+        self.pendingGIFSourceURL = pendingGIFSourceURL
     }
 
     public var isEmpty: Bool {
@@ -95,7 +100,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil
             && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
-            && isConcealedCopy != true && concealedSourceBundleID == nil
+            && isConcealedCopy != true && concealedSourceBundleID == nil && pendingGIFSourceURL == nil
     }
 
     public static let pasteDayWindow = 30

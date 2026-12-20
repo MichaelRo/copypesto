@@ -170,21 +170,49 @@ extension GridView {
     }
 
     /// Paste Lines / Cells One by One (ADR 0009): one clip's parts become a stack, started like Paste One by One. A
-    /// secret's parts stay protected and are pasted without being shown.
+    /// secret's parts stay protected and are pasted without being shown. Snippets expand their fill-ins once up front
+    /// before splitting into lines or cells.
     func pasteSplitOneByOne(_ item: ClipboardItem, by split: StackSplit) {
         guard !appState.isHistoryLockedNow(), !appState.isWithheldByCollectionLock(item) else { return }
         guard let text = StackSplit.wholeText(of: item) else {
             appState.showUserMessage("Couldn\u{2019}t paste this clip. Its saved data will not open.")
             return
         }
-        let (chosen, leftOut) = PasteStack.Item.parts(of: text, by: split, isProtected: item.sensitivityRaw != nil)
+        let isProtected = item.sensitivityRaw != nil
+        if item.isTemplate {
+            let source = StackSnippetSource(
+                id: item.id, isSnippet: true, remembered: item.metadata.fieldMemory ?? [:]
+            )
+            let templateItem = PasteStack.Item(
+                previewText: item.gridPreview, payloadKind: .text(text), isProtected: isProtected
+            )
+            Task {
+                if !appState.isOverlayVisible {
+                    appState.pasteCoordinator.focusRestoration.capture()
+                }
+                guard let ready = await appState.expandedStackItems([templateItem], sources: [source]),
+                      let expanded = ready.first else { return }
+                guard !appState.isHistoryLockedNow(), !appState.isWithheldByCollectionLock(item) else { return }
+                let resolvedText: String = switch expanded.payloadKind {
+                case let .text(str), let .richText(str): str
+                case .nonText: text
+                }
+                startSplitStack(from: resolvedText, by: split, isProtected: isProtected, captureFocus: false)
+            }
+            return
+        }
+        startSplitStack(from: text, by: split, isProtected: isProtected, captureFocus: true)
+    }
+
+    private func startSplitStack(from text: String, by split: StackSplit, isProtected: Bool, captureFocus: Bool) {
+        let (chosen, leftOut) = PasteStack.Item.parts(of: text, by: split, isProtected: isProtected)
         guard chosen.count > 1 else { return }
         if leftOut > 0 {
             appState.showUserMessage(
                 "Paste One by One takes \(CountText.clips(PasteStack.maxItems)) or 50 MB. The first ones are in it."
             )
         }
-        if !appState.isOverlayVisible {
+        if captureFocus, !appState.isOverlayVisible {
             appState.pasteCoordinator.focusRestoration.capture()
         }
         selection.clear()

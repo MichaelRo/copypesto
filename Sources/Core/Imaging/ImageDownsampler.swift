@@ -15,7 +15,8 @@ public enum ImageDownsampler {
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int,
             width > 0, height > 0 else { return nil }
-        return (width, height)
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        return (5...8).contains(orientation) ? (height, width) : (width, height)
     }
 
     /// The most pixels anything decodes at full size: a full 6K screen (6016 x 3384). A decoded picture costs 4 bytes
@@ -23,7 +24,8 @@ public enum ImageDownsampler {
     /// decode near 300 MB; a flat 400-megapixel PNG is 7 MB on disk and took 3.9 GB. See ADR 0006.
     static let maxDecodedPixels = 24 * 1_048_576
 
-    /// The first image of `source`, decoded at full size, or scaled down to `maxDecodedPixels` when it is larger.
+    /// The first image of `source`, decoded upright (honoring EXIF orientation) at full size, or scaled down to
+    /// `maxDecodedPixels` when it is larger.
     static func boundedImage(from source: CGImageSource) -> CGImage? {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(
             source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
@@ -31,16 +33,22 @@ public enum ImageDownsampler {
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int,
             width > 0, height > 0 else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
         let (pixelCount, overflow) = width.multipliedReportingOverflow(by: height)
-        guard overflow || pixelCount > maxDecodedPixels else {
+        let fitsPixelCap = !overflow && pixelCount <= maxDecodedPixels
+        if fitsPixelCap, orientation == 1 {
             return CGImageSourceCreateImageAtIndex(source, 0, nil)
         }
-        let scale = (Double(maxDecodedPixels) / (Double(width) * Double(height))).squareRoot()
+        let maxSide: Int = if fitsPixelCap {
+            max(width, height)
+        } else {
+            Int(Double(max(width, height)) * (Double(maxDecodedPixels) / (Double(width) * Double(height))).squareRoot())
+        }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: Int(Double(max(width, height)) * scale)
+            kCGImageSourceThumbnailMaxPixelSize: max(1, maxSide)
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
@@ -283,6 +291,7 @@ public enum ImageDownsampler {
         guard (1...maxFrames).contains(count) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixel
         ]
         var frames: [Data] = []

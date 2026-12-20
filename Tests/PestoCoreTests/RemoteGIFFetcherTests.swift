@@ -225,4 +225,25 @@ struct RemoteGIFFetcherTests {
         #expect(await second.value != nil)
         #expect(await downloads.value == 2)
     }
+
+    @MainActor
+    @Test("remote picture outcomes stay cached for at least 10 minutes to avoid repeated host hits")
+    func whenRemoteOutcomeTTLChecked_thenAtLeastTenMinutes() {
+        #expect(URLMetadataFetcher.remoteOutcomeTTL >= .seconds(600))
+    }
+
+    @MainActor
+    @Test("a rate-limited or blocked remote picture puts the host into cooldown")
+    func whenRemotePictureRateLimited_thenHostEntersCooldown() async throws {
+        let budget = URLMetadataFetcher(linkPreviewCache: nil)
+        let address = try #require(URL(string: "https://ratelimited-\(UUID()).example.com/clip.gif"))
+        let host = try #require(address.host?.lowercased())
+        let data = await budget.fetchRemotePictureOutcome(
+            from: address,
+            mayFetch: { true },
+            download: { _ in .failure(.rateLimited(statusCode: 429, retryAfter: 120)) }
+        )
+        #expect(data == nil)
+        #expect(budget.isHostInCooldown(host))
+    }
 }

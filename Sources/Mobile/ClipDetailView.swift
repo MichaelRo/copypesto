@@ -18,6 +18,9 @@ struct ClipDetailView: View {
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var content: ClipContent?
     @State private var revealedText: String?
+    @State private var recognizedText: String?
+    @State private var copiedRecognizedText = false
+    @State private var copyResetTask: Task<Void, Never>?
     @State var similarIDs: [UUID] = []
     @State var familyProposal: String?
     @State private var loadedID: UUID?
@@ -75,7 +78,14 @@ struct ClipDetailView: View {
             .accessibilityIdentifier(MobileAccessibilityID.clipDetail)
             .navigationTitle(item.type.presentation.label)
             .toolbar { toolbar(item, concealment: concealment) }
-            .task(id: TaskKey(id: item.id, covered: concealment.isConcealed, content: item.contentHash)) {
+            .task(id: TaskKey(
+                id: item.id,
+                covered: concealment.isConcealed,
+                content: item.contentHash,
+                byteSize: item.byteSize,
+                analysisPending: item.analysisPending,
+                sensitivityRaw: item.sensitivityRaw
+            )) {
                 await reloadDetail(for: item, concealment: concealment)
             }
             .onChange(of: appState.secretReveal.isShown(item.id)) { _, shown in
@@ -111,6 +121,9 @@ struct ClipDetailView: View {
                            !appState.secretReveal.isCoveredForPrivacy(item.id)
                         {
                             revealControl(item, concealment: concealment)
+                        }
+                        if !concealment.isConcealed, let recognized = recognizedText, !recognized.isEmpty {
+                            recognizedTextCard(recognized, item: item)
                         }
                         snippetAccessory(item, stored: content?.plainText, concealment: concealment)
                     }
@@ -169,6 +182,10 @@ struct ClipDetailView: View {
         familyProposal = nil
         content = nil
         revealedText = nil
+        recognizedText = nil
+        copyResetTask?.cancel()
+        copyResetTask = nil
+        copiedRecognizedText = false
     }
 
     private func reloadDetail(for item: ClipboardItem, concealment: CardConcealment) async {
@@ -189,10 +206,55 @@ struct ClipDetailView: View {
         guard !Task.isCancelled else { return }
         content = loaded
         loadedID = id
+        if item.type == .image, let service = appState.storageService {
+            let lock = appState.secretReveal.collectionLock(
+                locked: AppDefaults.store.value(for: Setting.lockedCollections)
+            )
+            let fetchedOCR = try? await service.hoverRecognizedText(
+                id: id, collectionLock: lock, scope: library.collectionIDForReordering
+            )
+            guard !Task.isCancelled else { return }
+            recognizedText = fetchedOCR
+        } else {
+            recognizedText = nil
+        }
         revealedText = await revealed(
             id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
         )
         await loadSimilarClips(for: item)
+    }
+
+    private func recognizedTextCard(_ text: String, item: ClipboardItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("Text in the picture")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Button(
+                    copiedRecognizedText ? "Copied" : "Copy Text",
+                    systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
+                ) {
+                    copyResetTask?.cancel()
+                    copyResetTask = Task {
+                        if await appState.copyRecognizedText(of: item) {
+                            copiedRecognizedText = true
+                            try? await Task.sleep(for: .seconds(1.5))
+                            guard !Task.isCancelled else { return }
+                            copiedRecognizedText = false
+                        }
+                    }
+                }
+                .font(.caption.weight(.medium))
+            }
+            Text(text)
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func revealed(_ id: UUID, type: ClipboardType, isShown: Bool, container: ModelContainer) async -> String? {
@@ -207,6 +269,9 @@ struct ClipDetailView: View {
         let id: UUID
         let covered: Bool
         let content: String
+        let byteSize: Int
+        let analysisPending: Bool
+        let sensitivityRaw: String?
     }
 
     @ViewBuilder
@@ -228,7 +293,11 @@ struct ClipDetailView: View {
             if !concealment.isNSFWBlurred, appState.secretReveal.isNSFWShown(item.id) {
                 Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hideNSFW(item.id) }
             } else {
-                Button("Show", systemImage: "eye") { appState.secretReveal.showNSFW(item.id) }
+                Button("Show", systemImage: "eye") {
+                    appState.secretReveal.showNSFW(item.id)
+                    let id = item.id
+                    Task { await appState.storageService?.upgradePendingGIFIfNeeded(id: id) }
+                }
             }
         }
     }

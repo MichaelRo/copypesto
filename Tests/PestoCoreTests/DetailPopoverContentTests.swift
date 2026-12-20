@@ -166,4 +166,21 @@ struct DetailPopoverContentTests {
     func facts_emptyCollectionName() {
         #expect(facts(.text, characters: 1, collection: "") == [copied, .characters(1)])
     }
+
+    @Test("GIF, PDF, SVG and Snippet clips carry their format fact")
+    func whenClipHasFormat_thenFormatFactIncluded() {
+        let gifInput = DetailPopoverContent.FactsInput(
+            type: .image, secretKind: nil, isRemote: false, copiedAt: Date(timeIntervalSince1970: 0),
+            byteSize: 40_000, characterCount: 0, shownText: "", wasCut: false, language: nil,
+            fileCount: 0, rgb: nil, collectionName: nil, pixelWidth: 320, pixelHeight: 240, pasteCount: 0,
+            mediaFormat: DetailPopoverContent.mediaFormat(type: .image, mimeType: "com.compuserve.gif")
+        )
+        #expect(DetailPopoverContent.facts(gifInput) == [
+            copied, .format("GIF"), .dimensions(width: 320, height: 240), .bytes(40_000)
+        ])
+        #expect(DetailPopoverContent.mediaFormat(type: .image, mimeType: "com.adobe.pdf") == "PDF")
+        #expect(DetailPopoverContent.mediaFormat(type: .image, mimeType: "public.svg-image") == "SVG")
+        #expect(DetailPopoverContent.mediaFormat(type: .text, mimeType: nil, isTemplate: true) == "Snippet")
+        #expect(DetailPopoverContent.mediaFormat(type: .image, mimeType: "public.png") == nil)
+    }
 }

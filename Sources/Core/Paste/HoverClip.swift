@@ -19,6 +19,9 @@ public struct HoverClip: Sendable {
     public let ogSiteName: String?
     public let pinnedHotkeyIndex: Int?
     public let canCopyRecognizedText: Bool
+    public let recognizedText: String?
+    public let isTemplate: Bool
+    public let mimeType: String?
     public let media: Data?
     public let mediaIsAnimated: Bool
 
@@ -31,7 +34,8 @@ public struct HoverClip: Sendable {
 
     public init(
         item: ClipboardItem, text: String? = nil, media: Data? = nil,
-        mediaIsAnimated: Bool = false, canCopyRecognizedText: Bool = false
+        mediaIsAnimated: Bool = false, canCopyRecognizedText: Bool = false,
+        recognizedText: String? = nil
     ) {
         id = item.id
         collectionID = item.collectionID
@@ -49,6 +53,9 @@ public struct HoverClip: Sendable {
         ogSiteName = item.ogSiteName
         pinnedHotkeyIndex = item.pinnedHotkeyIndex
         self.canCopyRecognizedText = canCopyRecognizedText
+        self.recognizedText = recognizedText
+        isTemplate = item.isTemplate
+        mimeType = item.mimeType
         self.media = media
         self.mediaIsAnimated = mediaIsAnimated
         isRemote = item.isRemote
@@ -90,9 +97,12 @@ public extension StorageService {
                 media = item.ogImageThumbnail ?? linkPreviews.load(for: id)
             }
         }
+        let offersRecognizedText = RecognizedText.isOffered(for: item, store: recognizedTexts)
+        let fullRecognized = offersRecognizedText ? RecognizedText.text(of: item, store: recognizedTexts) : nil
         return HoverClip(
             item: item, text: text, media: media, mediaIsAnimated: animated || media?.isGIF == true,
-            canCopyRecognizedText: RecognizedText.isOffered(for: item, store: recognizedTexts)
+            canCopyRecognizedText: RecognizedText.isOffered(for: item, store: recognizedTexts),
+            recognizedText: fullRecognized
         )
     }
 

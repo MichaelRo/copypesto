@@ -154,3 +154,33 @@ struct OCRThreadingTests {
         #expect(finishedWhenOtherWorkRan < readers.count, "other work ran only after every picture was read")
     }
 }
+
+@Suite("OCR line grouping")
+struct OCRLineGroupingTests {
+    @Test("two receipt columns on the same baseline stay on one line, separated from the row below")
+    func whenTwoColumnsShareBaseline_thenJoinedOnSameLine() {
+        let observations: [(text: String, boundingBox: CGRect)] = [
+            ("$100.00", CGRect(x: 0.72, y: 0.70, width: 0.22, height: 0.05)),
+            ("CASH PAYMENT", CGRect(x: 0.06, y: 0.705, width: 0.38, height: 0.05)),
+            ("TOTAL", CGRect(x: 0.06, y: 0.50, width: 0.20, height: 0.05)),
+            ("$100.00", CGRect(x: 0.72, y: 0.495, width: 0.22, height: 0.05))
+        ]
+
+        let joined = OCRService.joinObservations(observations)
+        #expect(joined == "CASH PAYMENT $100.00\nTOTAL $100.00")
+    }
+
+    @Test("four credit card digit groups on one baseline join into a detectable card number")
+    func whenFourCardDigitGroupsShareBaseline_thenJoinedSoSecretDetectorFindsCard() {
+        let observations: [(text: String, boundingBox: CGRect)] = [
+            ("4532", CGRect(x: 0.10, y: 0.42, width: 0.16, height: 0.06)),
+            ("0151", CGRect(x: 0.30, y: 0.422, width: 0.16, height: 0.06)),
+            ("1283", CGRect(x: 0.50, y: 0.418, width: 0.16, height: 0.06)),
+            ("0366", CGRect(x: 0.70, y: 0.421, width: 0.16, height: 0.06))
+        ]
+
+        let joined = OCRService.joinObservations(observations)
+        #expect(joined == "4532 0151 1283 0366")
+        #expect(SensitiveContentDetector.detectAnywhere(in: joined)?.category == .creditCard)
+    }
+}

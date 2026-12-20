@@ -151,9 +151,12 @@ extension StorageService {
                     await finishNSFWCheck(of: itemID, isNSFW: sensitive)
                 }
             }
-            if let gifSource, !Task.isCancelled, !(input.screensContent && precomputedNSFW == true) {
-                await startGIFUpgrade(
-                    of: itemID, from: gifSource, screens: input.screensContent
+            if let gifSource, !Task.isCancelled {
+                await handleGIFSource(
+                    gifSource,
+                    for: itemID,
+                    screensContent: input.screensContent,
+                    isNSFW: precomputedNSFW
                 )
             }
             await acquireAnalysisSlot()
@@ -180,22 +183,29 @@ extension StorageService {
                 judging.end()
             }
             await releaseAnalysisSlot()
-            if !Task.isCancelled,
-               RuntimeConfiguration.current.mode != .uiTest,
-               input.clipType == .image,
-               let completedAnalysis,
-               completedAnalysis.sensitivity == nil,
-               !completedAnalysis.isNSFW,
-               let imageData = input.image,
-               let contentHash = input.contentHash
-            {
-                _ = await BarcodeDetector.detect(
-                    id: itemID, contentHash: contentHash, imageData: { imageData }
-                )
-            }
+            await Self.detectBarcodesIfEligible(itemID: itemID, input: input, analysis: completedAnalysis)
             await endAnalysis(taskID, for: itemID)
         }
         trackBackgroundTask(taskID, for: itemID, in: &pendingAnalyses, task: task)
+    }
+
+    private nonisolated static func detectBarcodesIfEligible(
+        itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis?
+    ) async {
+        guard !Task.isCancelled, RuntimeConfiguration.current.mode != .uiTest,
+              input.clipType == .image, let analysis, analysis.sensitivity == nil, !analysis.isNSFW,
+              let imageData = input.image, let contentHash = input.contentHash else { return }
+        _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, imageData: { imageData })
+    }
+
+    private func handleGIFSource(
+        _ gifSource: URL, for itemID: UUID, screensContent: Bool, isNSFW: Bool?
+    ) {
+        if screensContent, isNSFW == true {
+            storePendingGIFSource(gifSource, for: itemID)
+        } else {
+            startGIFUpgrade(of: itemID, from: gifSource, screens: screensContent)
+        }
     }
 
     /// Two clips are judged at a time: restoring a backup of a thousand pictures must not start a thousand readings
@@ -351,8 +361,13 @@ extension StorageService {
         item: ClipboardItem, payloadString: String, gifSource: URL?,
         judgedLater: Bool, analysisInput: IngestAnalysisInput
     ) {
-        if let gifSource, !judgedLater, !(analysisInput.screensContent && item.isNSFW) {
-            startGIFUpgrade(of: item.id, from: gifSource, screens: analysisInput.screensContent)
+        if let gifSource, !judgedLater {
+            if analysisInput.screensContent, item.isNSFW {
+                item.updateMetadata { $0.pendingGIFSourceURL = gifSource.absoluteString }
+                try? saveOrRollback()
+            } else {
+                startGIFUpgrade(of: item.id, from: gifSource, screens: analysisInput.screensContent)
+            }
         }
         if judgedLater {
             startAnalysis(of: item.id, input: analysisInput, gifSource: gifSource)

@@ -2,6 +2,7 @@
 import Foundation
 import os
 import PestoCore
+import PestoCoreNetworking
 import SwiftData
 
 /// What the library does to clips. Every change goes through Core's one path for it, so it is saved with a rollback,
@@ -469,6 +470,7 @@ extension MobileAppState {
             await emptyWidget()
             ThumbnailCache.shared.clear()
             CardMedia.clearAnimationCache()
+            URLMetadataFetcher.shared.purgeMemoryCache()
             sourceApps.clear()
             tell(String(localized: "Cleared \(ids.count) clips."))
         }

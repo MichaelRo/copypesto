@@ -45,6 +45,18 @@ enum AutomaticCaptureStatus: Equatable {
     func save(to store: UserDefaults = AppDefaults.store) {
         store.set(rawValue, for: Setting.automaticCaptureStatus)
     }
+
+    /// True only when an error reflects iOS pasteboard permission denial rather than a format or coercion failure.
+    static func isPermissionDenial(_ error: any Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain,
+           nsError.code == NSFileReadNoPermissionError || nsError.code == NSUserCancelledError
+        {
+            return true
+        }
+        let message = nsError.localizedDescription.lowercased()
+        return message.contains("not allowed") || message.contains("permission") || message.contains("denied")
+    }
 }
 
 struct AutomaticCaptureStatusRow: View {

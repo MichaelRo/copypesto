@@ -17,6 +17,8 @@ public struct InboxDrain: Sendable {
         public var discarded = 0
         /// The store failed to save; kept for next time.
         public var kept = 0
+        /// Exported `.pesto` collection files shared to Pesto, routed to the Collection Importer instead of ingest.
+        public var collectionFiles: [Data] = []
 
         public init() {}
 
@@ -68,6 +70,11 @@ public struct InboxDrain: Sendable {
             Self.logger.error("Removed an inbox file that did not open: \(String(describing: error), privacy: .public)")
             inbox.remove(url)
             report.discarded += 1
+            return
+        }
+        if item.typeIdentifier == InboxPolicy.collectionFileTypeIdentifier {
+            report.collectionFiles.append(item.payload)
+            inbox.remove(url)
             return
         }
         do {

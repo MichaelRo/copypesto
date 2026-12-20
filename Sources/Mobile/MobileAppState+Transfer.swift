@@ -154,6 +154,36 @@ extension MobileAppState {
         return true
     }
 
+    func prepareCollectionImport(fromData data: Data, name: String) async {
+        guard !isHistoryLockedNow(), let container = historyContainer else { return }
+        var tempURL: URL?
+        do {
+            let staged = try Self.stageImportFile(data, name: name)
+            tempURL = staged
+            let preview = try await HistoryExporter(modelContainer: container).importPreview(
+                fromFile: staged, policy: retentionPolicy()
+            )
+            guard !Task.isCancelled, !isHistoryLockedNow() else {
+                Self.removeImportStagedFile(staged)
+                return
+            }
+            if let existing = pendingCollectionImport {
+                pendingCollectionImport = nil
+                if let existingCleanup = existing.cleanupURL {
+                    Self.removeImportStagedFile(existingCleanup)
+                }
+            }
+            pendingCollectionImport = PendingCollectionImport(url: staged, preview: preview, cleanupURL: staged)
+        } catch is CancellationError {
+            if let tempURL { Self.removeImportStagedFile(tempURL) }
+        } catch {
+            if let tempURL { Self.removeImportStagedFile(tempURL) }
+            guard !isHistoryLockedNow() else { return }
+            Self.transferLogger.error("Shared collection unreadable: \(error.localizedDescription, privacy: .public)")
+            tell(CollectionTransferText.unreadable(error), isProblem: true)
+        }
+    }
+
     func prepareCollectionImport(from url: URL, alreadyScoped: Bool = false) async {
         guard !isHistoryLockedNow(), let container = historyContainer else { return }
         let localScoped = alreadyScoped ? false : url.startAccessingSecurityScopedResource()

@@ -73,7 +73,9 @@ extension MobileAppState {
         do {
             capture = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: types)
         } catch {
-            recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+            if AutomaticCaptureStatus.isPermissionDenial(error) {
+                recordAutomaticCapture(.blocked(clock()), defaults: defaults)
+            }
             return
         }
         guard let capture else { return }
@@ -95,13 +97,44 @@ extension MobileAppState {
     func takeClipboardOffer(_ providers: [NSItemProvider], defaults: UserDefaults = AppDefaults.store) async {
         clipboardOfferCount = nil
         let types = AppPasteboard.general.types(forItemSet: nil)?.flatMap(\.self) ?? AppPasteboard.general.types
-        await add(
+        let added = await add(
             from: providers,
             method: .paste,
             pasteboardTypes: types,
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
             assignCollectionOnlyIfUnfiled: true
         )
+        if added, case .blocked = automaticCaptureStatus {
+            recordAutomaticCapture(.notTried, defaults: defaults)
+        }
+    }
+
+    /// Handles the library toolbar's `PasteButton`: hides the button when the clipboard holds nothing keepable, and
+    /// clears any stale `.blocked` status once a paste succeeds.
+    func pasteFromToolbar(
+        _ providers: [NSItemProvider],
+        into destination: UUID?,
+        assignCollectionOnlyIfUnfiled: Bool,
+        pasteboard: UIPasteboard = AppPasteboard.general,
+        defaults: UserDefaults = AppDefaults.store
+    ) async {
+        let types = pasteboard.types(forItemSet: nil)?.flatMap(\.self) ?? pasteboard.types
+        let added = await add(
+            from: providers,
+            method: .paste,
+            pasteboardTypes: types,
+            into: destination,
+            assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
+        )
+        if added {
+            if case .blocked = automaticCaptureStatus {
+                recordAutomaticCapture(.notTried, defaults: defaults)
+            }
+        } else {
+            hasSupportedPasteboardContent = false
+            clipboardOfferCount = nil
+            defaults.set(pasteboard.changeCount, for: Setting.lastSeenPasteboardChange)
+        }
     }
 
     func dismissClipboardOffer() {

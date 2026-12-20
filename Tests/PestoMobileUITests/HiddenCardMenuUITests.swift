@@ -13,7 +13,7 @@ final class HiddenCardMenuUITests: MobileUITestCase {
         XCTAssertTrue(secret.waitForExistence(timeout: timeout), "the seeded secret is on a card")
         pressForContextMenu(secret, in: app)
 
-        XCTAssertTrue(app.buttons["Edit Details"].waitForExistence(timeout: 10), "the card's menu opened")
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10), "the card's menu opened")
         XCTAssertEqual(app.state, .runningForeground)
     }
 }

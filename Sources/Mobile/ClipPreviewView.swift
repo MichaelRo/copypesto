@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// Focused quick-look preview for a clip on iPhone and iPad, symmetric with Quick Look on macOS.
-/// Never displays concealed, secret, or locked content, and offers a direct jump to Edit Details.
+/// Never displays concealed, secret, or locked content, and offers a direct jump to Edit.
 struct ClipPreviewView: View {
     let store: HistoryStore
     let itemID: UUID
@@ -12,6 +12,7 @@ struct ClipPreviewView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoSurface) private var ground
+    @Environment(\.pestoAccent) private var accent
     @State private var loaded: Loaded?
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
 
@@ -156,9 +157,14 @@ struct ClipPreviewView: View {
             ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         ToolbarItem(placement: .primaryAction) {
-            Button("Edit Details", systemImage: "info.circle") {
+            Button {
                 library.openFromPreview(item.id)
+            } label: {
+                Label("Edit", systemImage: "pencil")
+                    .labelStyle(.titleAndIcon)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(accent)
         }
     }
 }

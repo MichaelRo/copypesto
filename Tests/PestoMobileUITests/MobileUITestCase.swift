@@ -165,7 +165,7 @@ class MobileUITestCase: XCTestCase {
     func openDetail(
         of target: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
-        chooseContextMenuItem("Edit Details", on: target, in: app, file: file, line: line)
+        chooseContextMenuItem("Edit", on: target, in: app, file: file, line: line)
         XCTAssertTrue(
             element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout),
             "expected clip detail to open", file: file, line: line

@@ -43,8 +43,47 @@ final class FileActivityItemSource: NSObject, UIActivityItemSource, @unchecked S
         metadata.url = url
         if let icon = UIImage(named: "WelcomeJar") {
             metadata.iconProvider = NSItemProvider(object: icon)
+            if url.pathExtension.lowercased() == CollectionFileType.fileExtension {
+                metadata.imageProvider = NSItemProvider(object: Self.collectionShareCard(title: title, icon: icon))
+            }
         }
         return metadata
+    }
+
+    /// Renders a clean branded card for `.pesto` collection files so messaging apps show a rich Pesto preview tile.
+    private static func collectionShareCard(title: String, icon: UIImage) -> UIImage {
+        let size = CGSize(width: 600, height: 314)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { context in
+            let colors = [
+                UIColor(red: 0.243, green: 0.569, blue: 0.376, alpha: 1).cgColor,
+                UIColor(red: 0.122, green: 0.353, blue: 0.212, alpha: 1).cgColor
+            ]
+            if let gradient = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]
+            ) {
+                context.cgContext.drawLinearGradient(
+                    gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: []
+                )
+            }
+            let iconRect = CGRect(x: 48, y: (size.height - 120) / 2, width: 120, height: 120)
+            icon.draw(in: iconRect)
+            let titleAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 34, weight: .bold),
+                .foregroundColor: UIColor.white
+            ]
+            let subAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 22, weight: .medium),
+                .foregroundColor: UIColor.white.withAlphaComponent(0.84)
+            ]
+            let cleanTitle = (title as NSString).deletingPathExtension
+            (cleanTitle as NSString).draw(
+                in: CGRect(x: 196, y: 102, width: size.width - 236, height: 52), withAttributes: titleAttrs
+            )
+            (String(localized: "Pesto Collection") as NSString).draw(
+                in: CGRect(x: 196, y: 158, width: size.width - 236, height: 36), withAttributes: subAttrs
+            )
+        }
     }
 }
 

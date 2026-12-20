@@ -117,6 +117,21 @@ struct InboxDrainTests {
         #expect(!item.gridPreview.contains(secret))
     }
 
+    @Test("a shared .pesto collection file drains into collectionFiles instead of creating a file clip")
+    func whenCollectionFileIsShared_thenRoutedToCollectionFilesNotIngested() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let sample = Data(#"{"version":1,"collection":{"name":"Travel"}}"#.utf8)
+        try fixture.inbox.deposit(#require(InboxItem.collectionFile(sample)))
+
+        let report = await fixture.drain.run(into: fixture.service)
+
+        #expect(report.collectionFiles == [sample])
+        #expect(report.added == 0)
+        #expect(try fixture.items().isEmpty)
+        #expect(fixture.inbox.pendingFiles().isEmpty)
+    }
+
     @Test("a file for another key, a truncated file and an oversized file are removed and counted, never ingested")
     func whenFilesDoNotOpen_thenTheyAreRemovedAndCounted() async throws {
         let fixture = try Fixture()

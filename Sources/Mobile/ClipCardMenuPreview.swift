@@ -21,24 +21,48 @@ struct ClipCardMenuPreview: View {
         return .init(id: card.item.id, isShown: false, byteSize: card.item.byteSize)
     }
 
+    private var previewWidth: CGFloat {
+        300
+    }
+
+    /// Shows the full picture without cropping when long-pressing an image card, keeping natural proportions within a
+    /// comfortable preview height range.
+    private var previewFaceAndHeight: (face: CardFace, height: CGFloat?) {
+        let base = card.cardFace(width: previewWidth)
+        guard case let .picture(_, isAnimated) = base else { return (base, nil) }
+        let pixelSize = card.item.pixelSize
+        let aspect: CGFloat = if let size = pixelSize, size.width > 0, size.height > 0 {
+            size.width / size.height
+        } else if let img = card.media.picture?.image, img.size.width > 0, img.size.height > 0 {
+            img.size.width / img.size.height
+        } else {
+            CardGridLayout.aspectRatio
+        }
+        let naturalHeight = previewWidth / max(0.35, aspect)
+        let clamped = min(max(naturalHeight, 180), 420)
+        return (.picture(.fit, isAnimated: isAnimated), clamped)
+    }
+
     var body: some View {
         let key = playbackKey
         let usesPlayback = key != nil && (playback.picture != nil || playback.linkPicture != nil)
+        let layout = previewFaceAndHeight
         Group {
             if card.appState.isHistoryLocked {
                 ContentUnavailableView("History Locked", systemImage: "lock")
             } else if isAvailable {
                 card.card(
-                    face: card.cardFace(width: 300),
-                    width: 300,
+                    face: layout.face,
+                    width: previewWidth,
+                    height: layout.height,
                     menuMedia: usesPlayback ? playback : nil,
-                    isMenuPreview: key != nil
+                    isMenuPreview: true
                 )
             } else {
                 ContentUnavailableView("Clip Deleted", systemImage: "trash")
             }
         }
-        .frame(width: 300)
+        .frame(width: previewWidth)
         .task(id: key) {
             guard let key, !card.appState.isHistoryLockedNow(), isAvailable else {
                 playback = CardMediaState()

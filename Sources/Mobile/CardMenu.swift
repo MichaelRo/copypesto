@@ -151,7 +151,7 @@ struct CardMenu: View {
         case .mark:
             MarkMenu(item: item)
         case .showDetails:
-            Button("Edit Details", systemImage: "info.circle") { card.library.open(item.id) }
+            Button("Edit", systemImage: "pencil") { card.library.open(item.id) }
         case .editText:
             Button("Edit Text\u{2026}", systemImage: "pencil") { beginTextEdit() }
         case .setExpiry:

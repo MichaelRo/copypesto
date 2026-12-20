@@ -26,10 +26,10 @@ public enum MarkCardKind: Equatable, Sendable {
 }
 
 /// Which parts of a mark a card draws (ADR 0015): the tab at its top edge, the dot in its line of facts, and a wash of
-/// the mark's color over its fill. The tint is for a text card only, never a picture, a color or a covered card, and it
-/// steps aside when the card is selected; a card with no tint always has its tab, so a marked card is never unmarked.
-/// The dot steps aside where the tab and the tint both say the color, except under Differentiate Without Color, where
-/// its shape is the one part that does not rely on color (ADR 0015).
+/// the mark's color over its fill. The tint is for a text card only, never a picture, a color or a covered card, and
+/// stays on selected cards (which already use an accent border and checkmark); a card with no tint always has its tab,
+/// so a marked card is never unmarked. The dot steps aside where the tab and the tint both show, except under
+/// Differentiate Without Color, where its shape is the one part that does not rely on color (ADR 0015).
 public struct MarkStyle: Equatable, Sendable {
     public let showsTab: Bool
     public let showsDot: Bool
@@ -53,10 +53,10 @@ public struct MarkStyle: Equatable, Sendable {
     }
 
     public static func decide(
-        choice: MarkStyleChoice, kind: MarkCardKind, isSelected: Bool, isCovered: Bool, accessibility: Accessibility
+        choice: MarkStyleChoice, kind: MarkCardKind, isSelected _: Bool, isCovered: Bool, accessibility: Accessibility
     )
     -> MarkStyle {
-        let tintable = kind == .textLike && !isSelected && !isCovered
+        let tintable = kind == .textLike && !isCovered
         let tint = tintable && choice != .tab
         let tab = !tint || choice != .tint || accessibility.increaseContrast
         let dot = accessibility.differentiateWithoutColor || !(tab && tint)

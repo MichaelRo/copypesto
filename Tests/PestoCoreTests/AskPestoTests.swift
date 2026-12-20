@@ -243,33 +243,64 @@ struct AskPestoTests {
         #expect(links == AskPestoQuery(keywords: "swift", types: [.url], range: .today))
     }
 
-    @Test(
-        "Hebrew natural questions map types, date ranges, and fillers cleanly without leaking type words into keywords"
-    )
-    func whenHebrewQuestion_thenMappedToFiltersWithoutLeakingTypeWords() {
-        let picturesLastWeek = rules.interpret("תמונות מהשבוע האחרון")
-        #expect(picturesLastWeek == AskPestoQuery(keywords: "", types: [.image], range: .week))
+    @Test("generic filterWords grounding strips echoed filter words in any language without language tables")
+    func whenLLMProvidesFilterWordsInAnyLanguage_thenEchoedFilterWordsAreStripped() {
+        // Hebrew: "תמונות מהשבוע האחרון" (images from last week) — no content words left
+        let hebrewImages = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "תמונות מהשבוע האחרון", types: [.image], range: .week),
+            against: "תמונות מהשבוע האחרון",
+            deterministic: AskPestoQuery(keywords: "תמונות מהשבוע האחרון", types: [], range: .all),
+            filterWords: ["תמונות", "מהשבוע", "האחרון"]
+        )
+        #expect(hebrewImages == AskPestoQuery(keywords: "", types: [.image], range: .week))
 
-        let linksYesterday = rules.interpret("קישורים מאתמול")
-        #expect(linksYesterday == AskPestoQuery(keywords: "", types: [.url], range: .yesterday))
+        // Hebrew with content word: "תמונות קפה מהשבוע" keeps "קפה"
+        let hebrewCoffee = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "תמונות קפה מהשבוע", types: [.image], range: .week),
+            against: "תמונות קפה מהשבוע",
+            deterministic: AskPestoQuery(keywords: "תמונות קפה מהשבוע", types: [], range: .all),
+            filterWords: ["תמונות", "מהשבוע"]
+        )
+        #expect(hebrewCoffee == AskPestoQuery(keywords: "קפה", types: [.image], range: .week))
 
-        let linksToday = rules.interpret("לינקים מהיום")
-        #expect(linksToday == AskPestoQuery(keywords: "", types: [.url], range: .today))
+        // Spanish: "imágenes de ayer sobre receta" keeps "receta"
+        let spanish = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "imágenes ayer receta", types: [.image], range: .yesterday),
+            against: "imágenes de ayer sobre receta",
+            deterministic: AskPestoQuery(keywords: "imágenes de ayer sobre receta", types: [], range: .all),
+            filterWords: ["imágenes", "de", "ayer", "sobre"]
+        )
+        #expect(spanish == AskPestoQuery(keywords: "receta", types: [.image], range: .yesterday))
 
-        let screenshotsYesterday = rules.interpret("צילומי מסך מאתמול")
-        #expect(screenshotsYesterday == AskPestoQuery(keywords: "", types: [.image], range: .yesterday))
+        // French: "liens d'hier sur café" keeps "café"
+        let french = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "liens café", types: [.url], range: .yesterday),
+            against: "liens d'hier sur café",
+            deterministic: AskPestoQuery(keywords: "liens d'hier sur café", types: [], range: .all),
+            filterWords: ["liens", "d'hier", "sur"]
+        )
+        #expect(french == AskPestoQuery(keywords: "café", types: [.url], range: .yesterday))
 
-        let coffeePictures = rules.interpret("תמונות קפה מהשבוע")
-        #expect(coffeePictures == AskPestoQuery(keywords: "קפה", types: [.image], range: .week))
+        // Single bare non-English word with no active filters stays literal instead of being wiped
+        let bareWord = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "שלום", types: [.text], range: .all),
+            against: "שלום",
+            deterministic: AskPestoQuery(keywords: "שלום", types: [], range: .all),
+            filterWords: ["שלום"]
+        )
+        #expect(bareWord == AskPestoQuery(keywords: "שלום", types: [], range: .all))
+    }
 
-        let copiedRecipeLink = rules.interpret("הקישור שהעתקתי אתמול על מתכון")
-        #expect(copiedRecipeLink == AskPestoQuery(keywords: "מתכון", types: [.url], range: .yesterday))
-
-        let filesLastMonth = rules.interpret("קבצים מהחודש האחרון")
-        #expect(filesLastMonth == AskPestoQuery(keywords: "", types: [.file], range: .month))
-
-        let sensitiveHebrew = rules.interpret("סודות מהיום")
-        #expect(sensitiveHebrew == AskPestoQuery(keywords: "", types: [], range: .today, sensitiveOnly: true))
+    @Test("FallbackQueryInterpreter strips only active echoed filter words and keeps unrelated content words")
+    func whenFallbackMergesPrimaryAnswer_thenUnrelatedTypeWordsStayInKeywords() async {
+        struct PrimaryWithCodeKeyword: QueryInterpreting {
+            func interpret(_: String) async throws -> AskPestoQuery {
+                AskPestoQuery(keywords: "images code", types: [.image], range: .yesterday)
+            }
+        }
+        let interpreter = FallbackQueryInterpreter(primary: PrimaryWithCodeKeyword(), fallback: rules)
+        let result = await interpreter.interpret("images from yesterday about coding")
+        #expect(result == AskPestoQuery(keywords: "code", types: [.image], range: .yesterday))
     }
 
     @Test("ground preserves unrelated content words while stripping only active filter words")

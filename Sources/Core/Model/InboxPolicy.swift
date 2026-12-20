@@ -9,7 +9,7 @@ public enum InboxPolicy {
     public static let textTypeIdentifier = UTType.utf8PlainText.identifier
     public static let pdfTypeIdentifier = UTType.pdf.identifier
     public static let fileURLTypeIdentifier = UTType.fileURL.identifier
-    public static let collectionFileTypeIdentifier = CollectionFileType.identifier
+    public static let collectionFileTypeIdentifier = "net.copypesto.pesto.collection"
 
     /// Picture formats ingest stores as they are; anything else is converted to PNG first.
     public static let storedPictureTypes: Set<String> = [

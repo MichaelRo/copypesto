@@ -276,6 +276,7 @@ struct InboxDrainTests {
 
         let payloads = Set(firstReport.collectionFiles + secondReport.collectionFiles)
         #expect(payloads == [Data("first-pesto-archive".utf8), Data("second-pesto-archive".utf8)])
+        #expect(InboxPolicy.collectionFileTypeIdentifier == CollectionFileType.identifier)
     }
 
     /// A planted file over the text limit, which `seal` itself refuses to make.

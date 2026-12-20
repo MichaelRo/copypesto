@@ -163,7 +163,7 @@ extension ClipboardCard {
     }
 
     private var hasStateMarks: Bool {
-        item.expiresAt != nil || item.isPinned || item.pinnedHotkeyIndex != nil || suggestedHotkeySlot != nil
+        item.expiresAt != nil || item.isPinned || item.pinnedHotkeyIndex != nil
     }
 
     private var stateMarks: some View {
@@ -171,10 +171,6 @@ extension ClipboardCard {
             stateBadges
             if let slot = item.pinnedHotkeyIndex {
                 Keycap(symbol: "\u{2303}\(slot)", size: .compact).accessibilityHidden(true)
-            } else if let slot = suggestedHotkeySlot {
-                Keycap(symbol: "\u{2303}\(slot)", size: .compact, style: .ghost)
-                    .accessibilityHidden(true)
-                    .animation(Motion.animation(.pestoPop), value: slot)
             }
             if showsPin {
                 Image(systemName: "pin.fill")

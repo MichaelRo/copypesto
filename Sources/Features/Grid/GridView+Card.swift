@@ -303,33 +303,39 @@ extension GridView {
         let showsFirstCopy = cachedIsStaticCollectionSelected
         let blurred = isPrivacyBlurred
         let indexByID = displayedIndexByID
-        return LazyHStack(spacing: 8) {
-            ForEach(displayedItems, id: \.id) { item in
-                let idx = indexByID[item.id] ?? 0
-                cardView(
-                    for: item,
-                    at: idx,
-                    collections: collections,
-                    showsFirstCopyTime: showsFirstCopy,
-                    isBlurred: blurred
-                )
-                // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
-                .id(TextArrival.drawnKey(of: item))
-                    .id(item.id)
-                    .transition(cardTransition)
-            }
-            if cachedFilteredItems.count > displayedItems.count {
-                Color.clear
-                    .frame(width: 1, height: 1)
-                    .accessibilityHidden(true)
-                    .onAppear {
-                        let nextLimit = ShelfPagination.nextLimit(
-                            after: displayLimit,
-                            total: cachedFilteredItems.count
-                        )
-                        guard nextLimit > displayLimit else { return }
-                        setDisplayLimit(nextLimit)
-                    }
+        return HStack(spacing: 0) {
+            Color.clear
+                .frame(width: 0, height: 1)
+                .id(ShelfScrollTrigger.leadingAnchorID)
+                .accessibilityHidden(true)
+            LazyHStack(spacing: 8) {
+                ForEach(displayedItems, id: \.id) { item in
+                    let idx = indexByID[item.id] ?? 0
+                    cardView(
+                        for: item,
+                        at: idx,
+                        collections: collections,
+                        showsFirstCopyTime: showsFirstCopy,
+                        isBlurred: blurred
+                    )
+                    // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
+                    .id(TextArrival.drawnKey(of: item))
+                        .id(item.id)
+                        .transition(cardTransition)
+                }
+                if cachedFilteredItems.count > displayedItems.count {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .accessibilityHidden(true)
+                        .onAppear {
+                            let nextLimit = ShelfPagination.nextLimit(
+                                after: displayLimit,
+                                total: cachedFilteredItems.count
+                            )
+                            guard nextLimit > displayLimit else { return }
+                            setDisplayLimit(nextLimit)
+                        }
+                }
             }
         }
         .accessibilityElement(children: .contain)

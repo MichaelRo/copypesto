@@ -48,25 +48,40 @@ struct ShelfDragClearanceTests {
         #expect(step.phase == .cleared)
     }
 
-    @Test("after clearing, coming back over the chip strip makes the shelf live again")
-    func whenLeftAndReturnedToChips_thenLive() {
-        let steps = run([onCards, above, onChips])
+    @Test("after clearing, coming back over the chip strip re-engages insidePanel so returning to cards stays live")
+    func whenLeftAndReturnedToChips_thenLiveAndReentersInsidePanel() {
+        let steps = run([onCards, above, onChips, onCards])
         #expect(steps[2].isLive)
-        #expect(steps[2].phase == .cleared)
+        #expect(steps[2].phase == .insidePanel)
+        #expect(steps[3].isLive)
+        #expect(steps[3].phase == .insidePanel)
     }
 
-    @Test("after clearing, coming back over the cards stays click-through")
+    @Test("after re-engaging via chips, leaving the panel again clears the shelf")
+    func whenReenteredViaChipsAndLeftAgain_thenClearedAgain() {
+        let steps = run([onCards, above, onChips, onCards, above, onCards])
+        #expect(!steps[4].isLive)
+        #expect(steps[4].phase == .cleared)
+        #expect(!steps[5].isLive)
+        #expect(steps[5].phase == .cleared)
+    }
+
+    @Test("after clearing, coming back directly over the cards stays click-through")
     func whenLeftAndReturnedToCards_thenStaysCleared() {
         let steps = run([onCards, above, onCards])
         #expect(!steps[2].isLive)
         #expect(steps[2].phase == .cleared)
     }
 
-    @Test("a drag that starts outside the panel clears at once")
-    func whenPointerStartsOutside_thenCleared() {
-        let step = run([above])[0]
-        #expect(!step.isLive)
-        #expect(step.phase == .cleared)
+    @Test("a drag that starts outside the panel clears at once, then chip entry wakes it")
+    func whenPointerStartsOutside_thenClearedUntilChipReentry() {
+        let steps = run([above, onCards, onChips, onCards])
+        #expect(!steps[0].isLive)
+        #expect(steps[0].phase == .cleared)
+        #expect(!steps[1].isLive)
+        #expect(steps[2].isLive)
+        #expect(steps[2].phase == .insidePanel)
+        #expect(steps[3].isLive)
     }
 }
 

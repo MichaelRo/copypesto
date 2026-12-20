@@ -109,6 +109,7 @@ def main() -> int:
         for rel in [
             "src/pages/index.astro",
             "src/pages/features.astro",
+            "src/pages/compare.astro",
             "src/pages/iphone-and-ipad.astro",
             "src/pages/privacy.astro",
             "src/pages/security.astro",

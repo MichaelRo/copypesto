@@ -244,6 +244,8 @@ extension MobileAppState {
     }
 
     func acceptPendingCollectionImport(_ pending: PendingCollectionImport) {
+        collectionImportCleanupTask?.cancel()
+        collectionImportCleanupTask = nil
         if pendingCollectionImport?.id == pending.id {
             pendingCollectionImport = nil
         }
@@ -254,6 +256,8 @@ extension MobileAppState {
     }
 
     private func performCollectionImport(_ pending: PendingCollectionImport) async {
+        collectionImportCleanupTask?.cancel()
+        collectionImportCleanupTask = nil
         if pendingCollectionImport?.id == pending.id {
             pendingCollectionImport = nil
         }
@@ -261,6 +265,7 @@ extension MobileAppState {
             if let cleanup = pending.cleanupURL {
                 Self.removeImportStagedFile(cleanup)
             }
+            inboxDidBecomeActive()
         }
         guard !Task.isCancelled, !isHistoryLockedNow(),
               let container = historyContainer, let storage = storageService else { return }
@@ -297,11 +302,18 @@ extension MobileAppState {
 
     func dismissPendingCollectionImport(_ pending: PendingCollectionImport?) {
         guard let pending, pendingCollectionImport?.id == pending.id else { return }
-        if let cleanup = pending.cleanupURL {
-            Self.removeImportStagedFile(cleanup)
-        }
         pendingCollectionImport = nil
-        inboxDidBecomeActive()
+        // SwiftUI fires confirmationDialog dismissal before the Import button action; defer staged-file cleanup by a
+        // turn so acceptPendingCollectionImport can cancel it and still read the staged archive.
+        collectionImportCleanupTask?.cancel()
+        collectionImportCleanupTask = Task { [weak self] in
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            if let cleanup = pending.cleanupURL {
+                Self.removeImportStagedFile(cleanup)
+            }
+            self?.inboxDidBecomeActive()
+        }
     }
 
     func cancelPendingCollectionImport() {
@@ -309,10 +321,13 @@ extension MobileAppState {
         collectionImportPreparationTask = nil
         collectionImportTask?.cancel()
         collectionImportTask = nil
+        collectionImportCleanupTask?.cancel()
+        collectionImportCleanupTask = nil
         if let cleanup = pendingCollectionImport?.cleanupURL {
             Self.removeImportStagedFile(cleanup)
         }
         pendingCollectionImport = nil
+        inboxDidBecomeActive()
     }
 
     private nonisolated static func readCoordinatedContents(of url: URL) throws -> Data {

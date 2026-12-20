@@ -22,6 +22,9 @@ struct AskHeuristicTests {
         #expect(AskHeuristic.looksLikeQuestion("images today"))
         #expect(AskHeuristic.looksLikeQuestion("slack links"))
         #expect(AskHeuristic.looksLikeQuestion("yesterday meeting"))
+        #expect(AskHeuristic.looksLikeQuestion("תמונות היום"))
+        #expect(AskHeuristic.looksLikeQuestion("תמונות מהיום"))
+        #expect(AskHeuristic.looksLikeQuestion("קישורים מאתמול"))
     }
 
     @Test("three words or more read as a sentence")

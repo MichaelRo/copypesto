@@ -74,12 +74,13 @@ struct KeyboardLetters: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: KeyboardSearchMetrics.keyGap(isRegular: isRegular)) {
                         if index == rows.count - 1, showsShift { shiftKey(width: unit * 1.4, height: keyHeight) }
-                        ForEach(row, id: \.self) { key in
+                        ForEach(Array(row.enumerated()), id: \.element) { keyIndex, key in
                             KeyboardLetterKey(
                                 label: label(for: key),
                                 variants: letterLayout?.variants(for: key, shifted: shift != .off) ?? [],
                                 size: CGSize(width: unit, height: keyHeight),
                                 showsCallout: !isRegular,
+                                edgeBias: edgeBias(for: keyIndex, inRow: index, count: row.count),
                                 type: { typed in type(typed) }
                             )
                         }
@@ -99,6 +100,17 @@ struct KeyboardLetters: View {
         // Keycap rows follow physical keyboard order even when the interface direction is RTL.
         .environment(\.layoutDirection, .leftToRight)
         .onChange(of: layout) { _, _ in shift = .off }
+    }
+
+    private func edgeBias(for keyIndex: Int, inRow rowIndex: Int, count: Int) -> HorizontalAlignment {
+        guard count >= 9 else { return .center }
+        let hasLeadingFunction = rowIndex == rows.count - 1 && showsShift
+        let hasTrailingFunction = rowIndex == deleteRow
+            || (rowIndex == rows.count - 1 && isRegular && showsShift)
+            || (rowIndex == 1 && isRegular && done != nil)
+        if keyIndex == 0, !hasLeadingFunction { return .leading }
+        if keyIndex == count - 1, !hasTrailingFunction { return .trailing }
+        return .center
     }
 
     private func label(for key: String) -> String {
@@ -137,6 +149,7 @@ struct KeyboardLetters: View {
 
     private func shiftKey(width: CGFloat, height: CGFloat) -> some View {
         Button {
+            UIDevice.current.playInputClick()
             let now = Date()
             if let last = lastShiftTap, now.timeIntervalSince(last) < 0.35 {
                 shift = .locked
@@ -154,7 +167,10 @@ struct KeyboardLetters: View {
     }
 
     private func deleteKey(width: CGFloat, height: CGFloat) -> some View {
-        Button { model.deleteInSearch(decomposingHangul: letterLayout?.composesHangul ?? false) } label: {
+        Button {
+            UIDevice.current.playInputClick()
+            model.deleteInSearch(decomposingHangul: letterLayout?.composesHangul ?? false)
+        } label: {
             Image(systemName: "delete.left").frame(width: width, height: height)
         }
         .buttonStyle(KeyboardKeyStyle(isFunction: true))
@@ -163,7 +179,10 @@ struct KeyboardLetters: View {
     }
 
     private func doneKey(_ action: @escaping () -> Void, width: CGFloat, height: CGFloat) -> some View {
-        Button(action: action) {
+        Button {
+            UIDevice.current.playInputClick()
+            action()
+        } label: {
             Group {
                 if showsSearchIcon {
                     Image(systemName: "magnifyingglass").fontWeight(.semibold)

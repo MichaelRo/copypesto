@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
+import UIKit
 
-/// One letter on the search page (ADR 0022), drawn and pressed like iOS's: a callout over the key while it is held,
+/// One letter on the search page (ADR 0022), drawn and pressed like iOS's: a callout over the key while it is held
+/// (with brief release linger and edge clamping so fast taps register visually without clipping), slide-off cancel,
 /// and after a moment the accents, chosen by sliding along them and typed on release. It types through `type`, which
 /// the letters view routes to Pesto's own query only.
 struct KeyboardLetterKey: View {
@@ -9,12 +11,15 @@ struct KeyboardLetterKey: View {
     let variants: [String]
     let size: CGSize
     let showsCallout: Bool
+    var edgeBias: HorizontalAlignment = .center
     let type: (String) -> Void
 
     @State private var isPressed = false
+    @State private var showsCalloutPreview = false
     @State private var showsVariants = false
     @State private var chosen = 0
     @State private var holdTask: Task<Void, Never>?
+    @State private var lingerTask: Task<Void, Never>?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.pestoAccent) private var accent
@@ -26,6 +31,14 @@ struct KeyboardLetterKey: View {
 
     private var keyFont: Font {
         size.height >= 40 ? .title2 : .title3
+    }
+
+    private var overlayAlignment: Alignment {
+        switch edgeBias {
+        case .leading: .bottomLeading
+        case .trailing: .bottomTrailing
+        default: .bottom
+        }
     }
 
     var body: some View {
@@ -43,7 +56,7 @@ struct KeyboardLetterKey: View {
                     ))
                     .shadow(color: .black.opacity(colorScheme == .dark ? 0.6 : 0.35), radius: 0, x: 0, y: 1)
             }
-            .overlay(alignment: .bottom) { pressedOverlay }
+            .overlay(alignment: overlayAlignment) { pressedOverlay }
             .contentShape(.rect(cornerRadius: radius))
             .gesture(press)
             .accessibilityElement()
@@ -55,7 +68,7 @@ struct KeyboardLetterKey: View {
                     Button { type(variant) } label: { Text(verbatim: variant) }
                 }
             }
-            .zIndex(isPressed ? 1 : 0)
+            .zIndex((isPressed || showsCalloutPreview) ? 1 : 0)
     }
 
     @ViewBuilder
@@ -77,10 +90,10 @@ struct KeyboardLetterKey: View {
             .background(calloutFill, in: RoundedRectangle(cornerRadius: radius + 3, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 3, x: 0, y: 1)
             .fixedSize()
-            .frame(width: size.width, alignment: .leading)
+            .frame(width: size.width, alignment: edgeBias == .trailing ? .trailing : .leading)
             .offset(y: -size.height - 6)
             .accessibilityHidden(true)
-        } else if isPressed, showsCallout {
+        } else if showsCalloutPreview, showsCallout {
             Text(verbatim: label)
                 .font(.largeTitle)
                 .foregroundStyle(Color.primary)
@@ -97,11 +110,24 @@ struct KeyboardLetterKey: View {
         colorScheme == .dark ? Color(white: 0.42) : .white
     }
 
+    private func isInsideHitRegion(_ location: CGPoint) -> Bool {
+        let horizontalSlack = max(size.width * 0.65, 16)
+        let verticalSlack = max(size.height * 0.65, 18)
+        return location.x >= -horizontalSlack
+            && location.x <= size.width + horizontalSlack
+            && location.y >= -verticalSlack
+            && location.y <= size.height + verticalSlack
+    }
+
     private var press: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 if !isPressed {
+                    lingerTask?.cancel()
+                    lingerTask = nil
                     isPressed = true
+                    showsCalloutPreview = showsCallout
+                    UIDevice.current.playInputClick()
                     guard !variants.isEmpty else { return }
                     holdTask = Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(420))
@@ -111,17 +137,37 @@ struct KeyboardLetterKey: View {
                     }
                 }
                 if showsVariants {
-                    let step = Int(((value.translation.width + size.width / 2) / size.width).rounded(.down))
-                    chosen = min(max(step, 0), variants.count - 1)
+                    let delta = edgeBias == .trailing ? -value.translation.width : value.translation.width
+                    let step = Int(((delta + size.width / 2) / size.width).rounded(.down))
+                    let rawIndex = min(max(step, 0), variants.count - 1)
+                    chosen = edgeBias == .trailing ? (variants.count - 1 - rawIndex) : rawIndex
+                } else {
+                    let inside = isInsideHitRegion(value.location)
+                    if showsCalloutPreview != (showsCallout && inside) {
+                        showsCalloutPreview = showsCallout && inside
+                    }
                 }
             }
-            .onEnded { _ in
+            .onEnded { value in
                 holdTask?.cancel()
                 holdTask = nil
+                let shouldType = showsVariants || isInsideHitRegion(value.location)
                 let typed = showsVariants ? variants[chosen] : label
+                let pickedVariant = showsVariants
                 isPressed = false
                 showsVariants = false
-                type(typed)
+                if shouldType {
+                    type(typed)
+                }
+                if showsCallout, shouldType, !pickedVariant {
+                    lingerTask = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(65))
+                        guard !Task.isCancelled, !isPressed else { return }
+                        showsCalloutPreview = false
+                    }
+                } else {
+                    showsCalloutPreview = false
+                }
             }
     }
 }

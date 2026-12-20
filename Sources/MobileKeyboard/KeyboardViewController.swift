@@ -33,6 +33,12 @@ final class KeyboardViewController: UIInputViewController {
     /// all since the keyboard appeared.
     private var openedStamp: Date??
 
+    override func loadView() {
+        let keyboardView = KeyboardInputView(frame: .zero, inputViewStyle: .keyboard)
+        keyboardView.allowsSelfSizing = true
+        inputView = keyboardView
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         let keys = KeyboardKeys(

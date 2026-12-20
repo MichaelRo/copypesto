@@ -103,7 +103,7 @@ public struct QuickInsertMenu: Equatable, Sendable {
             + availableSections + availableCollections
     }
 
-    /// Pinned clips first, then all remaining clips newest-first in a single flat group; or a single chip's group.
+    /// All clips newest-first in a single flat group (matching Keyboard All and Library); or a single chip's group.
     public func groups(matching query: String, chip: Chip = .all) -> [Group] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         func matches(_ entry: QuickInsertEntry) -> Bool {
@@ -115,17 +115,18 @@ public struct QuickInsertMenu: Equatable, Sendable {
         let byID = Dictionary(entries.map { ($0.id, $0) }) { first, _ in first }
         switch chip {
         case .all:
+            // Newest first, matching KeyboardMenu.entries(for: .all): pinned clips keep their pin badge, not head.
             var seen = Set<UUID>()
-            let pinnedFirst = found.filter {
-                ($0.section == .pinned || $0.section == .snippets) && seen.insert($0.id).inserted
-            }
             let collectionEntries = collections.flatMap { collection in
                 collection.entryIDs.compactMap { byID[$0] }.filter(matches)
             }
-            let remaining = (found + collectionEntries)
+            let ordered = (found + collectionEntries)
                 .filter { seen.insert($0.id).inserted }
-                .sorted { $0.date > $1.date }
-            let ordered = pinnedFirst + remaining
+                .enumerated()
+                .sorted {
+                    $0.element.date != $1.element.date ? $0.element.date > $1.element.date : $0.offset < $1.offset
+                }
+                .map(\.element)
             return ordered.isEmpty ? [] : [Group(section: .pinned, entries: ordered)]
         case .pinned, .snippets:
             guard let section = Self.section(of: chip) else { return [] }

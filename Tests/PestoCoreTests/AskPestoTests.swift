@@ -242,4 +242,33 @@ struct AskPestoTests {
         let links = rules.interpret("Links I saved today about swift")
         #expect(links == AskPestoQuery(keywords: "swift", types: [.url], range: .today))
     }
+
+    @Test(
+        "Hebrew natural questions map types, date ranges, and fillers cleanly without leaking type words into keywords"
+    )
+    func whenHebrewQuestion_thenMappedToFiltersWithoutLeakingTypeWords() {
+        let picturesLastWeek = rules.interpret("תמונות מהשבוע האחרון")
+        #expect(picturesLastWeek == AskPestoQuery(keywords: "", types: [.image], range: .week))
+
+        let linksYesterday = rules.interpret("קישורים מאתמול")
+        #expect(linksYesterday == AskPestoQuery(keywords: "", types: [.url], range: .yesterday))
+
+        let linksToday = rules.interpret("לינקים מהיום")
+        #expect(linksToday == AskPestoQuery(keywords: "", types: [.url], range: .today))
+
+        let screenshotsYesterday = rules.interpret("צילומי מסך מאתמול")
+        #expect(screenshotsYesterday == AskPestoQuery(keywords: "", types: [.image], range: .yesterday))
+
+        let coffeePictures = rules.interpret("תמונות קפה מהשבוע")
+        #expect(coffeePictures == AskPestoQuery(keywords: "קפה", types: [.image], range: .week))
+
+        let copiedRecipeLink = rules.interpret("הקישור שהעתקתי אתמול על מתכון")
+        #expect(copiedRecipeLink == AskPestoQuery(keywords: "מתכון", types: [.url], range: .yesterday))
+
+        let filesLastMonth = rules.interpret("קבצים מהחודש האחרון")
+        #expect(filesLastMonth == AskPestoQuery(keywords: "", types: [.file], range: .month))
+
+        let sensitiveHebrew = rules.interpret("סודות מהיום")
+        #expect(sensitiveHebrew == AskPestoQuery(keywords: "", types: [], range: .today, sensitiveOnly: true))
+    }
 }

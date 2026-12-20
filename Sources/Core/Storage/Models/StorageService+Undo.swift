@@ -320,17 +320,30 @@ extension StorageService {
         }
         try saveOrRollback()
         for (item, target) in applied {
-            if let file = target.linkPreviewFile { try? linkPreviews.restoreSealedFile(file, for: item.id) }
-            guard kind == .text else { continue }
-            if target.linkPreviewFile == nil { linkPreviews.delete(ids: [item.id]) }
-            similarity.remove(item.id)
-            if let text = item.blob?.decryptedText(), item.metadata.signature != nil,
-               let signature = TextSignature.make(from: text)
-            {
-                similarity.insert(signature, for: item.id)
-            }
+            refreshReplacementSidecars(for: item, target: target, kind: kind)
         }
         return true
+    }
+
+    private func refreshReplacementSidecars(
+        for item: ClipboardItem, target: ClipSnapshot, kind: ReplacementKind
+    ) {
+        if item.sensitivityRaw != nil {
+            recognizedTexts.delete(ids: [item.id])
+            ThumbnailService.invalidate(id: item.id)
+            BarcodeDetector.invalidate(id: item.id)
+        } else if item.type == .image {
+            ThumbnailService.invalidate(id: item.id)
+        }
+        if let file = target.linkPreviewFile { try? linkPreviews.restoreSealedFile(file, for: item.id) }
+        guard kind == .text else { return }
+        if target.linkPreviewFile == nil { linkPreviews.delete(ids: [item.id]) }
+        similarity.remove(item.id)
+        if let text = item.blob?.decryptedText(), item.metadata.signature != nil,
+           let signature = TextSignature.make(from: text)
+        {
+            similarity.insert(signature, for: item.id)
+        }
     }
 
     // MARK: Edits

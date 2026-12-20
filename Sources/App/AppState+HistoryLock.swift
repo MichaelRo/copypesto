@@ -67,6 +67,8 @@ extension AppState {
         if isHistoryLocked {
             cancelAsk()
             openedLockedCollections = []
+            revealedCoverIDs = []
+            revealedSecretIDs = []
             if closesTextEditor { closeTextEditor?() }
             clipboardBeforeLastItemWrite = ""
             storageService?.undoHistory.clear()

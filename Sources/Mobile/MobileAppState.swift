@@ -113,6 +113,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     var pendingFill: SnippetFillRequest?
     /// A `.pesto` collection file waiting for confirmation before importing (`MobileAppState+Transfer.swift`).
     var pendingCollectionImport: PendingCollectionImport?
+    /// A hard-matcher secret clip waiting for explicit user warning confirmation before Face ID / passcode unmasking.
+    var pendingHardSecretOverrideID: UUID?
     @ObservationIgnored var collectionImportPreparationTask: Task<Void, Never>?
     @ObservationIgnored var collectionImportTask: Task<Void, Never>?
     @ObservationIgnored var heldSecurityScopedURL: URL?

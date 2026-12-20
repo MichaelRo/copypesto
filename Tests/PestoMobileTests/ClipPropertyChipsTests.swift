@@ -62,13 +62,17 @@ struct ClipPropertyChipsTests {
         #expect(secret.privacy == .init(kind: .secret, reversal: .notASecret))
     }
 
-    @Test("a card number, a device with no passcode or a shared screen leaves the Secret chip with no way back")
+    @Test(
+        "credentials, no-passcode devices, and shared screens omit Not a Secret; hard matches offer confirmed override"
+    )
     func whenNotASecretIsNotOffered_thenTheSecretChipHasNoReversal() {
+        let credential = chips(sensitivityRaw: SensitivityCategory.credential.rawValue, isConcealed: true)
         let card = chips(sensitivityRaw: SensitivityCategory.creditCard.rawValue, isConcealed: true)
         let noPasscode = chips(sensitivityRaw: "password", isConcealed: true, canAuthenticate: false)
         let shared = chips(sensitivityRaw: "password", isConcealed: true, isCoveredForPrivacy: true)
 
-        #expect(card.privacy == .init(kind: .secret, reversal: nil))
+        #expect(credential.privacy == .init(kind: .secret, reversal: nil))
+        #expect(card.privacy == .init(kind: .secret, reversal: .notASecret))
         #expect(noPasscode.privacy == .init(kind: .secret, reversal: nil))
         #expect(shared.privacy == .init(kind: .secret, reversal: nil))
     }

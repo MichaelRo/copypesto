@@ -79,13 +79,22 @@ struct ClipInspectorView: View {
             }
         }
         .onChange(of: coveredByScreenShare) { _, covered in
-            guard covered, let item, item.sensitivityRaw != nil else { return }
+            guard covered, let item else { return }
             appState.revealedSecretIDs.remove(item.id)
-            Task { await model.conceal() }
+            appState.revealedCoverIDs.remove(item.id)
+            if item.sensitivityRaw != nil {
+                Task { await model.conceal() }
+            }
         }
         .onChange(of: isSecretShown) { _, shown in
             guard let item, item.sensitivityRaw != nil else { return }
-            Task { await syncSecretState(for: item, shown: shown) }
+            let nsfwAllowed = !item.isCoveredByContentFilter(in: nsfwMode) || isNSFWShown
+            Task { await syncSecretState(for: item, shown: shown && nsfwAllowed) }
+        }
+        .onChange(of: isNSFWShown) { _, shown in
+            guard let item, item.isCoveredByContentFilter(in: nsfwMode) else { return }
+            let secretAllowed = item.sensitivityRaw == nil || isSecretShown
+            Task { await syncSecretState(for: item, shown: shown && secretAllowed) }
         }
         .frame(minWidth: 480, minHeight: 400)
         .background(Color(hex: theme.groundHex(dark: colorScheme == .dark)) ?? .clear)

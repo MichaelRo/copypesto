@@ -288,6 +288,20 @@ struct ClipDetailView: View {
                         appState.toggleSensitive(item)
                     }
                 }
+                if !appState.secretReveal.isCoveredForPrivacy(item.id), let choice = SecretChoice.offered(for: item) {
+                    switch choice {
+                    case .treatAsSecret:
+                        Button("Treat as Secret", systemImage: "lock") {
+                            Task { await appState.treatAsSecret(item) }
+                        }
+                    case .notASecret:
+                        if appState.secretReveal.canAuthenticate {
+                            Button("Not a Secret", systemImage: "lock.open") {
+                                Task { await appState.showAsNotSecret(item) }
+                            }
+                        }
+                    }
+                }
                 Divider()
                 Button("Delete", systemImage: "trash", role: .destructive) {
                     let id = item.id

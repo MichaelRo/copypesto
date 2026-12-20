@@ -224,6 +224,93 @@ struct SecretChoiceTests {
         #expect(service.undoHistory.recordedCount == 0)
     }
 
+    @Test(
+        "confirmed Not a Secret unmasks a hard match for that clip only without weakening global matchers",
+        arguments: [
+            "4242 4242 4242 4242", "$2b$12$abcdefghijklmnopqrstuvwxyz0123456789ABCDEF",
+            "ghp_abcdefghijklmnopqrstuvwxyz123456"
+        ]
+    )
+    func whenHardSecretConfirmed_thenUnmasksOnlyThatClipWithoutRelaxingGlobalMatchers(text: String) async throws {
+        let (service, container) = try make()
+        let clip = try await copied(text, into: service, container)
+        let originalCategory = clip.sensitivity
+
+        #expect(try await service.notASecretPolicy(id: clip.id) == .confirmHardMatch)
+        #expect(try await service.showAsNotSecret(id: clip.id, confirmedHardMatch: true) == .saved)
+
+        let shown = try fresh(clip.id, container)
+        #expect(shown.sensitivityRaw == nil)
+        #expect(shown.metadata.shownByChoice == true)
+        #expect(shown.displayPreviewText == text)
+        #expect(service.learnedRules.all().isEmpty)
+
+        // Undo re-masks the clip cleanly.
+        try await service.undo()
+        #expect(try fresh(clip.id, container).sensitivity == originalCategory)
+        #expect(service.learnedRules.all().isEmpty)
+    }
+
+    @Test("temporary password-manager credential clips stay excluded even when confirmed")
+    func whenCredentialClip_thenEvenConfirmedNotASecretIsRefused() async throws {
+        let (service, container) = try make()
+        let clip = try await copied("some-regular-looking-value", into: service, container)
+        let context = ModelContext(container)
+        let stored = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        stored.sensitivityRaw = SensitivityCategory.credential.rawValue
+        stored.updateMetadata { $0.isConcealedCopy = true }
+        try context.saveOrRollback()
+
+        #expect(try await service.notASecretPolicy(id: clip.id) == .refuse(.stillSecret))
+        #expect(try await service.showAsNotSecret(id: clip.id, confirmedHardMatch: true) == .stillSecret)
+    }
+
+    @Test("Treat as Secret and Not a Secret work on pictures and purge recognized text files")
+    func whenPictureMarkedAsSecret_thenMaskedAndRecognizedTextPurged() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let ocrDir = FileManager.default.temporaryDirectory.appendingPathComponent("secret-ocr-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: ocrDir) }
+        let ocrStore = RecognizedTextStore(directory: ocrDir)
+        let longText = String(repeating: "Confidential board notes ", count: 30)
+
+        struct FixedOCR: TextRecognizing {
+            let text: String
+            func recognize(imageData _: Data) async -> String? {
+                text
+            }
+        }
+
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = FixedOCR(text: longText)
+            $0.recognizedTexts = ocrStore
+        })
+        let gif = SeedFixtures.animatedGIFData(side: 16)
+        let id = UUID()
+        try await service.ingest(
+            PasteboardCapture(
+                typeIdentifier: "com.compuserve.gif", payload: gif, timestamp: .now, contentHash: gif.sha256Hex
+            ),
+            preferredItemID: id
+        )
+        await service.waitForBackgroundWork()
+
+        let before = try fresh(id, container)
+        #expect(before.sensitivityRaw == nil)
+        #expect(ocrStore.exists(for: id))
+        #expect(SecretChoice.offered(for: before) == .treatAsSecret)
+
+        #expect(try await service.treatAsSecret(id: id) == .saved)
+        let hidden = try fresh(id, container)
+        #expect(hidden.sensitivity == .markedSecret)
+        #expect(!ocrStore.exists(for: id))
+        #expect(SecretChoice.offered(for: hidden) == .notASecret)
+
+        #expect(try await service.showAsNotSecret(id: id) == .saved)
+        let shown = try fresh(id, container)
+        #expect(shown.sensitivityRaw == nil)
+        #expect(shown.metadata.shownByChoice == true)
+    }
+
     @Test("Not a Secret on a text the person hid forgets the rule and teaches nothing new")
     func whenAHiddenTextIsShown_thenOnlyItsRuleGoes() async throws {
         let (service, container) = try make()
@@ -264,13 +351,15 @@ struct SecretChoiceTests {
     @Test("a clip offers the choice that fits it", arguments: [
         (ClipboardType.text, nil as String?, false, SecretChoice.treatAsSecret as SecretChoice?),
         (.code, nil, false, .treatAsSecret),
+        (.image, nil, false, .treatAsSecret),
         (.text, "api_key", false, .notASecret),
         (.text, "marked_secret", false, .notASecret),
-        (.text, "credit_card", false, nil),
+        (.text, "credit_card", false, .notASecret),
+        (.image, "marked_secret", false, .notASecret),
+        (.image, "credit_card", false, .notASecret),
         (.text, "credential", false, nil),
         (.text, nil, true, nil),
-        (.url, nil, false, nil),
-        (.image, nil, false, nil)
+        (.url, nil, false, nil)
     ])
     func whenAClip_thenItOffersTheFittingChoice(
         type: ClipboardType, raw: String?, pending: Bool, expected: SecretChoice?

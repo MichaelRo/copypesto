@@ -66,8 +66,12 @@ extension AppDelegate {
     /// passes) puts the focus in the text (ADR 0016).
     func requestTextEdit(of item: ClipboardItem, secretShown: Bool) {
         guard !appState.isHistoryLockedNow() else { return }
+        let nsfwMode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+        let isNSFWAllowed = !item.isCoveredByContentFilter(in: nsfwMode)
+            || appState.revealedCoverIDs.contains(item.id)
         let isSecretRevealed = secretShown || appState.revealedSecretIDs.contains(item.id)
-        let editable = (item.sensitivityRaw == nil || isSecretRevealed)
+        let editable = isNSFWAllowed
+            && (item.sensitivityRaw == nil || isSecretRevealed)
             && TextEditOutcome.isEditable(type: item.type, analysisPending: item.analysisPending)
             && item.byteSize <= TextEditPolicy.maxEditableBytes
         let text = editable ? item.blob?.decryptedText() : nil

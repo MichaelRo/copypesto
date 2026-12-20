@@ -1,8 +1,8 @@
 name: Release
 
 # Builds, signs (Developer ID), notarizes, staples, and publishes the macOS release DMG on a protected
-# `release` GitHub Environment (Required Reviewer = MichaelRo, `main` / tags only). It runs only when the maintainer
-# dispatches it or pushes a v* tag, and then waits for his approval.
+# `release` GitHub Environment (Required Reviewer = MichaelRo, `main` only). It runs only when the maintainer
+# dispatches it from `main`, and then waits for his approval.
 #
 # Two jobs:
 #   verify-gate  the gate, unless skipped by hand; no secrets
@@ -29,9 +29,6 @@ on:
         description: "Build, sign, notarize, and Sparkle-sign DMG without publishing a GitHub Release"
         type: boolean
         default: false
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: read
@@ -58,6 +55,8 @@ jobs:
         run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
       - name: The released commit passed the full gate
         run: scripts/check-verify-receipt.sh
+      - name: Release version matches across targets and exceeds live appcast
+        run: scripts/check-release-version.sh --platform macos
       - name: Select the newest Xcode
         run: scripts/select-xcode.sh
       - name: Install pinned tools (SwiftFormat, SwiftLint, XcodeGen; checksummed)
@@ -93,6 +92,10 @@ jobs:
 
       - name: Fetch the full gate's receipt, which make archive checks
         run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
+
+      - name: Release version matches across targets and exceeds live appcast
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: scripts/check-release-version.sh --platform macos
 
       - name: Configure ephemeral credential paths
         run: |
@@ -264,12 +267,17 @@ jobs:
       - name: Sign DMG with Sparkle EdDSA key
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          IS_DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run == true) && 'true' || 'false' }}
         run: |
           set -euo pipefail
           DMG=".build/xcode/export/Pesto-${VERSION}.dmg"
           if [[ -z "${SPARKLE_PRIVATE_KEY:-}" ]]; then
-            echo "SPARKLE_PRIVATE_KEY secret not set; skipping Sparkle EdDSA signature."
-            exit 0
+            if [[ "$IS_DRY_RUN" == "true" ]]; then
+              echo "SPARKLE_PRIVATE_KEY secret not set; skipping Sparkle EdDSA signature in dry run."
+              exit 0
+            fi
+            echo "::error::SPARKLE_PRIVATE_KEY secret is required for a live release"
+            exit 1
           fi
           SIGN_UPDATE="${RUNNER_TEMP}/release-app/sign_update"
           if [[ ! -f "$SIGN_UPDATE" ]]; then
@@ -285,6 +293,7 @@ jobs:
             echo "::error::Unexpected Sparkle sign_update output format"
             exit 1
           fi
+          printf '%s\n' "$SPARKLE_SIG" > ".build/xcode/export/Pesto-${VERSION}.dmg.sparkle"
           echo "SPARKLE_SIG=$SPARKLE_SIG" >> "$GITHUB_ENV"
           echo "$SPARKLE_SIG"
 
@@ -297,6 +306,7 @@ jobs:
           TAG="v${VERSION}"
           DMG=".build/xcode/export/Pesto-${VERSION}.dmg"
           SHA=".build/xcode/export/Pesto-${VERSION}.dmg.sha256"
+          SPARKLE=".build/xcode/export/Pesto-${VERSION}.dmg.sparkle"
           SHA_VAL="$(awk '{print $1}' "$SHA")"
           if assets="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null)"; then
             # An earlier attempt made the release. Keep it only with this run's DMG: add what it lacks, and stop on a
@@ -311,6 +321,7 @@ jobs:
             missing=()
             grep -qx "Pesto-${VERSION}.dmg" <<<"$assets" || missing+=("$DMG")
             grep -qx "Pesto-${VERSION}.dmg.sha256" <<<"$assets" || missing+=("$SHA")
+            grep -qx "Pesto-${VERSION}.dmg.sparkle" <<<"$assets" || missing+=("$SPARKLE")
             if (( ${#missing[@]} > 0 )); then gh release upload "$TAG" "${missing[@]}"; fi
             echo "Release $TAG already exists with this run's DMG; keeping it."
             exit 0
@@ -322,22 +333,26 @@ jobs:
           ${SPARKLE_SIG:+Sparkle: \`${SPARKLE_SIG}\`}
           EOF
           )
-          gh release create "$TAG" "$DMG" "$SHA" \
+          gh release create "$TAG" "$DMG" "$SHA" "$SPARKLE" \
             --title "Pesto ${VERSION}" \
             --notes "$NOTES" \
             --target "${{ github.sha }}"
 
-      - name: Trigger downstream website & Homebrew tap updates (optional)
+      - name: Trigger downstream website docs update (optional)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_DISPATCH_TOKEN }}
         run: |
+          set -euo pipefail
           if [[ -z "${GH_TOKEN:-}" ]]; then
             echo "RELEASE_DISPATCH_TOKEN secret not set; skipping downstream dispatch."
             exit 0
           fi
-          gh api repos/MichaelRo/copypesto-website/dispatches -f event_type=app-docs-updated || true
-          gh workflow run bump.yml -R MichaelRo/homebrew-copypesto || true
+          # Homebrew cask bump runs manually after /appcast.xml is live (scripts/bump-cask.sh).
+          gh api repos/MichaelRo/copypesto-website/dispatches \
+            -f event_type=app-docs-updated \
+            -f "client_payload[tag]=v${VERSION}" \
+            -f "client_payload[sha]=${GITHUB_SHA}"
 
       - name: Summarize dry run
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}

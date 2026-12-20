@@ -172,8 +172,23 @@ xcrun stapler validate Pesto-<version>.dmg
 curl -sI https://copypesto.net/appcast.xml | head -1   # 200
 ```
 
-`.github/workflows/release.yml` can build the release on a runner instead of your Mac. It starts when you dispatch it or push a `v*` tag, and then waits for your approval in the protected `release` environment. Two jobs run: `verify-gate` (no secrets), then `release`, which holds every secret behind that one approval (`ReleaseJobGraphTests`).
+`.github/workflows/release.yml` can build the release on a runner instead of your Mac. It starts when you dispatch it from `main`, and then waits for your approval in the protected `release` environment. Two jobs run: `verify-gate` (no secrets), then `release`, which holds every secret behind that one approval (`ReleaseJobGraphTests`).
+
+Live CI releases require `SPARKLE_PRIVATE_KEY` in the `release` environment (only `dry_run=true` may skip it). The workflow signs the DMG with Sparkle, writes `Pesto-<version>.dmg.sparkle`, and attaches the `.dmg`, `.sha256`, and `.sparkle` files to the GitHub Release. It also dispatches `app-docs-updated` to `copypesto-website` with the released tag (`v<version>`) and commit SHA; Homebrew's cask bump stays manual (`scripts/bump-cask.sh`) after `/appcast.xml` is deployed.
 
 A runner cannot run the UI tests, so the proof that the full gate passed comes from your Mac: `scripts/verify.sh` writes its receipt as a git note on the commit it ran on. Push it before you release with `git push origin refs/notes/verify`. Both jobs fetch it, and `verify-gate` checks it before anything else, so a missing receipt fails in seconds instead of after the hour-long gate. When the gate ran on a branch that was then squash-merged, copy its note to the release commit with `git notes --ref=verify copy <gated commit> <release commit>`; the check accepts it only when nothing under the receipt's code paths changed in between. Dispatching with `skip_verify` skips the gate and the receipt together.
 
 The `release` job archives and exports the signed app, notarizes and staples it, packages, signs, notarizes and staples the DMG, signs it for Sparkle and creates the GitHub release. Apple's notary service failing once is retried in place (`scripts/retry.sh`). The job saves the signed app and then the notarized DMG as artifacts of the run. A re-run ("Re-run failed jobs") asks for your approval again, then resumes from the last saved step without rebuilding or notarizing again, and keeps a GitHub release an earlier attempt made. `WorkflowSafetyTests` keeps signing and tag triggers out of every other workflow.
+
+## When a release goes wrong
+
+Each step leaves a clean boundary, so recovery depends on how far the run got (see `copypesto-website/docs/deploying.md` for the website side):
+
+1. **Notarization succeeded, but GitHub Release creation or asset upload failed.**
+   Click **Re-run failed jobs** on the workflow run and approve the `release` environment. The job downloads the saved `release-dmg` artifact, checks its SHA-256, skips rebuilding and notarizing, and finishes uploading any missing `.dmg`, `.sha256`, or `.sparkle` asset. If a release with that tag already holds a different DMG checksum, the job stops rather than mixing builds.
+2. **The GitHub Release is published, but `/appcast.xml` is not deployed yet.**
+   Existing installs stay on the prior version until `/appcast.xml` updates. Add `src/content/releases/<version>.md` in `copypesto-website`, verify it with `npm run verify-release -- <version>`, merge the PR, deploy (`npm run deploy`), and check live headers (`npm run check-live -- https://copypesto.net`). Only then run `scripts/bump-cask.sh`.
+3. **`/appcast.xml` went live with a bad signature, byte length, or DMG URL.**
+   Sparkle checks the EdDSA signature and byte length before installing, so it refuses the broken update safely. Fix the release entry in `copypesto-website`, run `npm run verify-release -- <version>` and `npm run verify`, and redeploy from clean `main`.
+4. **A broken build shipped after `/appcast.xml` went live.**
+   Never reuse a published `MARKETING_VERSION` or `CURRENT_PROJECT_VERSION`. Revert the new release entry in `copypesto-website` and redeploy right away to pause further auto-updates. Then fix the defect on `main`, bump to the next patch version and higher `CURRENT_PROJECT_VERSION` in `Pesto.yml`, run the full gate, and ship the patch release.

@@ -150,7 +150,7 @@ extension AppDelegate {
         ) else {
             return (payload, nil)
         }
-        let isProtected = AppState.isProtected(AppPasteboard.general)
+        let isProtected = item.sensitivityRaw != nil
         if wasRichText, item.type != .code,
            let rich = item.blob?.decryptedRichPayload(),
            let expandedRich = TemplateExpander.expandRichPayload(
@@ -213,7 +213,7 @@ extension AppDelegate {
                 Self.pasteLogger.notice("[end] source=quick-paste-last outcome=no-prior-item")
                 return nil
             }
-            guard let rawPayload = delegate.writeItemToPasteboard(item) else { return nil }
+            guard let rawPayload = delegate.writeItemForPaste(item) else { return nil }
             delegate.appState.pasteCoordinator.focusRestoration.capture()
             guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: rawPayload, of: item) else {
                 return nil
@@ -299,6 +299,11 @@ extension AppDelegate {
         appState.writeItem(item)
     }
 
+    @discardableResult
+    func writeItemForPaste(_ item: ClipboardItem) -> PasteCoordinator.PayloadKind? {
+        appState.writeItem(item, deferTemplatePlaceholders: true)
+    }
+
     /// Direct paste path for AppleScript and URL-scheme triggers.
     ///
     /// Bypasses the overlay state machine entirely — no `isOverlayVisible` assignment, no
@@ -307,7 +312,7 @@ extension AppDelegate {
     func executePasteItem(_ item: ClipboardItem) {
         appState.pasteCoordinator.focusRestoration.capture()
         runPasteTask(.scriptOrURLScheme(itemID: item.id)) { delegate in
-            guard let rawPayload = delegate.writeItemToPasteboard(item) else { return nil }
+            guard let rawPayload = delegate.writeItemForPaste(item) else { return nil }
             guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: rawPayload, of: item) else {
                 return nil
             }

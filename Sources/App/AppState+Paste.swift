@@ -165,7 +165,7 @@ extension AppState {
     /// clip's saved data will not open (the person is told): the preview stands in only for a clip that never had
     /// data, such as a colour.
     @discardableResult
-    func writeItem(_ item: ClipboardItem) -> PasteCoordinator.PayloadKind? {
+    func writeItem(_ item: ClipboardItem, deferTemplatePlaceholders: Bool = false) -> PasteCoordinator.PayloadKind? {
         // Every route that puts a clip on the board ends here, so the lock is checked here as well as by the callers:
         // copy-only taps, number shortcuts and the context menu would otherwise skip it.
         guard !isHistoryLockedNow(), !isWithheldByCollectionLock(item) else { return nil }
@@ -183,12 +183,19 @@ extension AppState {
             return nil
         }
         let richPayload = item.blob?.decryptedRichPayload()
+        let data = plaintext.flatMap(\.self)
         clipboardBeforeLastItemWrite = ""
-        if Self.needsLiveClipboard(item, data: plaintext.flatMap(\.self)) {
+        if Self.needsLiveClipboard(item, data: data) {
             clipboardBeforeLastItemWrite = AppPasteboard.general.string(forType: .string) ?? ""
         }
+        if deferTemplatePlaceholders,
+           let deferred = ClipPasteboardWriter.deferredTemplatePayload(
+               for: item, fileURLs: fileURLs, data: data, richPayload: richPayload
+           )
+        {
+            return deferred
+        }
         defer { if item.sensitivityRaw != nil { scheduleSecretClear() } }
-        let data = plaintext.flatMap(\.self)
         return writeToPasteboard { pb in
             Self.beginWrite(on: pb, protected: item.sensitivityRaw != nil)
             return ClipPasteboardWriter.fill(pb, with: item, fileURLs: fileURLs, data: data, richPayload: richPayload)
@@ -253,7 +260,7 @@ extension AppState {
 
     var asShelfActions: ShelfActionDispatcher {
         ShelfActionDispatcher(
-            writeItem: { [weak self] item in self?.writeItem(item) },
+            writeItem: { [weak self] item in self?.writeItem(item, deferTemplatePlaceholders: true) },
             writeText: { [weak self] text, protected in self?.writeText(text, protected: protected) },
             authenticateInShelf: { [weak self] reason, auth, embedded, grace in
                 guard let self else { return false }

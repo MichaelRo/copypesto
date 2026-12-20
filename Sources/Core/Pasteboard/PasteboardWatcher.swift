@@ -253,14 +253,11 @@ public actor PasteboardWatcher {
         if isRemote, dropsRemoteCopy(typeIdentifiers: typeIdentifiers) { return }
         guard let selection = readSelection(for: types, isRemote: isRemote) else { return }
         let bundleID = await frontmostProvider.frontmostBundleID()
-        let recentSources = await frontmostProvider.recentBundleIDs(
-            within: Self.recentSourceWindow, currentChangeCount: current
-        )
+        let sources = await exclusionSources(bundleID: bundleID, isRemote: isRemote, changeCount: current)
         guard pasteboard.changeCount == current else {
             Self.logger.debug("Dropped pasteboard event (pasteboard changed while reading; the next tick re-reads)")
             return
         }
-        let sources: [String?] = isRemote ? [] : [bundleID] + recentSources.map(Optional.some)
         if let reason = exclusionRules.blockReason(
             typeIdentifiers: typeIdentifiers, sources: sources, isRemote: isRemote
         ) {
@@ -310,6 +307,17 @@ public actor PasteboardWatcher {
     private func recordDrop(_ reason: ExclusionRules.BlockReason) {
         boardHoldsUnrecordedCopy = true
         blockedHandler?(reason)
+    }
+
+    private func exclusionSources(bundleID: String?, isRemote: Bool, changeCount: Int) async -> [String?] {
+        guard !isRemote else { return [] }
+        let recent = await frontmostProvider.recentBundleIDs(
+            within: Self.recentSourceWindow, currentChangeCount: changeCount
+        )
+        let recentlyLeftExcluded = await frontmostProvider.recentBundleIDs(
+            within: Self.recentSourceWindow, currentChangeCount: nil
+        ).filter { exclusionRules.isExcluded($0) }
+        return [bundleID] + recent.map(Optional.some) + recentlyLeftExcluded.map(Optional.some)
     }
 
     /// A remote copy is judged by its markers alone, so a dropped one is never read: reading a Universal Clipboard
@@ -456,16 +464,17 @@ public actor PasteboardWatcher {
         for types: [NSPasteboard.PasteboardType], on pasteboard: any PasteboardReading
     )
     -> Selection? {
-        guard types.contains(.html) else { return nil }
-        if let html = pasteboard.string(forType: .html),
-           let imageURL = ImageSourceAddress.imageURL(inHTML: html)
+        guard types.contains(.html), let data = boundedRichData(for: .html, on: pasteboard) else { return nil }
+        let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+        if let html,
+           let imageURL = ImageSourceAddress.imageURL(inHTML: html),
+           HTMLText.plainText(from: data).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         {
             let imageType = imageURL.pathExtension.lowercased() == "gif"
                 ? NSPasteboard.PasteboardType("com.compuserve.gif")
                 : .png
             return Selection(type: imageType, payload: Data(), string: nil, sourceImageURL: imageURL)
         }
-        guard let data = boundedRichData(for: .html, on: pasteboard) else { return nil }
         return Selection(
             type: .string,
             payload: Data(),
@@ -486,7 +495,12 @@ public actor PasteboardWatcher {
 
     /// The GIF a browser's Copy Image came from, named in the HTML flavour next to the still picture.
     private static func gifAddress(on pasteboard: any PasteboardReading, types: [NSPasteboard.PasteboardType]) -> URL? {
-        guard types.contains(.html), let html = pasteboard.string(forType: .html) else { return nil }
+        guard types.contains(.html),
+              let data = boundedRichData(for: .html, on: pasteboard),
+              let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else
+        {
+            return nil
+        }
         return ImageSourceAddress.animatedPictureURL(inHTML: html)
     }
 

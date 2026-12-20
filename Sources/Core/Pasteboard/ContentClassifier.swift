@@ -42,17 +42,17 @@ public enum ContentClassifier {
         ("go", #"^package\s+\w+\s*$"#), // Go package decl
         ("go", #"\bfunc\s+\(\w+\s+\*?\w+\)\s+\w+\("#), // receiver func
         ("html", #"<!DOCTYPE\s+html"#),
-        ("html", #"<(html|body|head|script|style)\b[^>]*>"#),
+        ("html", #"<(html|body|head|script|style)\b[^>]{0,200}>"#),
         ("python", #"\bdef\s+\w+\s*\("#), // def foo(
         ("python", #"\bif\s+__name__\s*==\s*['\"]__main__"#),
         ("rust", #"\bpub\s+(fn|struct|enum)\b"#),
-        ("rust", #"\bfn\s+\w+\s*(<[^>]+>)?\s*\("#), // fn foo(
+        ("rust", #"\bfn\s+\w+\s*(<[^>]{1,200}>)?\s*\("#), // fn foo(
         ("javascript", #"\bfunction\s+\w+\s*\("#), // function foo(
-        ("javascript", #"\bconst\s+\w+\s*=\s*(\([^)]*\)\s*=>|async\s)"#),
+        ("javascript", #"\bconst\s+\w+\s*=\s*(\([^)]{0,200}\)\s*=>|async\s)"#),
         ("javascript", #"\b(require|module\.exports)\s*\("#),
         ("swift", #"\b@MainActor\b"#), // attribute
         ("swift", #"\bimport\s+(Foundation|SwiftUI|UIKit|AppKit|Combine|SwiftData)\b"#),
-        ("swift", #"\bfunc\s+\w+\s*(<[^>]+>)?\s*\("#), // func foo(
+        ("swift", #"\bfunc\s+\w+\s*(<[^>]{1,200}>)?\s*\("#), // func foo(
         ("ruby", #"\bclass\s+[A-Z]\w*(\s*<\s*[A-Z]\w*)?\s*$"#),
         ("sql", #"\b(SELECT\s+[\w*,\s]{1,200}?\s+FROM|INSERT\s+INTO\s+\w+|CREATE\s+TABLE)\b"#),
         ("markdown-fence", "```[a-zA-Z0-9_+-]*\\n") // ```lang\n

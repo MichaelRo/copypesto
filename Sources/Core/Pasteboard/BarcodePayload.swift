@@ -46,14 +46,28 @@ public struct BarcodePayload: Equatable, Hashable, Sendable {
         content = Self.parse(trimmed)
     }
 
+    public var isOTPAuth: Bool {
+        let lower = rawValue.lowercased()
+        return lower.hasPrefix("otpauth://") || lower.hasPrefix("otpauth-migration://")
+    }
+
     /// What a UI label can safely display: Wi-Fi passwords and raw secret values are never exposed directly in menus.
     public var displaySummary: String {
+        if isOTPAuth {
+            return String(localized: "Two-Factor Setup Code")
+        }
         switch content {
         case let .url(url):
+            if copiesAsSecret {
+                return String(localized: "Hidden \(kind.label)")
+            }
             return url.host ?? url.absoluteString
         case let .wifi(ssid, _, _, _):
             return String(localized: "Wi-Fi: \(ssid)")
         case let .text(value):
+            if copiesAsSecret {
+                return String(localized: "Hidden \(kind.label)")
+            }
             let singleLine = value
                 .components(separatedBy: .newlines)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -103,7 +117,8 @@ public struct BarcodePayload: Equatable, Hashable, Sendable {
 
     public var copiesAsSecret: Bool {
         if case .wifi(_, .some, _, _) = content { return true }
-        return false
+        if isOTPAuth { return true }
+        return SensitiveContentDetector.detectAnywhere(in: copyableValue) != nil
     }
 
     private static func parse(_ trimmed: String) -> Content {

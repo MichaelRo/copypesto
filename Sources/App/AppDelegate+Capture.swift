@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import os
 import PestoCore
 import PestoCoreNetworking
 
@@ -71,6 +72,7 @@ extension AppDelegate {
         } else if !wanted, let monitor = doubleCopyMonitor {
             NSEvent.removeMonitor(monitor)
             doubleCopyMonitor = nil
+            removeDoubleCopyLayoutObserver()
         }
     }
 
@@ -112,17 +114,40 @@ extension AppDelegate {
     }
 
     private func installDoubleCopyMonitor() {
-        // kVK_ANSI_C = 8. We listen globally (requires Accessibility permission already granted)
-        // so we can detect ⌘C pressed twice in quick succession while the user is in another app.
-        // The global monitor callback fires on an arbitrary thread; the coordinator is an actor, so it is called
-        // from a task.
+        // Look up C in the active keyboard layout (QWERTY = 8, Dvorak = 31, etc.), refreshing when the layout
+        // changes. The global monitor callback fires on an arbitrary thread; the coordinator is an actor.
         let coordinator = appendCoordinator
+        let copyKeyCode = OSAllocatedUnfairLock(initialState: Self.currentCopyKeyCode())
         doubleCopyMonitorWasTrusted = AccessibilityAccess.isTrusted
         doubleCopyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
-            let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            guard event.keyCode == 8, modifiers == .command else { return }
+            let expected = copyKeyCode.withLock { $0 }
+            guard DoubleCopyPolicy.isCopyKeystroke(
+                keyCode: event.keyCode, modifiers: event.modifierFlags, copyKeyCode: expected
+            ) else { return }
             Task { await coordinator.markCopy() }
         }
+        removeDoubleCopyLayoutObserver()
+        doubleCopyLayoutObserver = NotificationCenter.default.addObserver(
+            forName: NSTextInputContext.keyboardSelectionDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            Task { @MainActor in
+                let updated = Self.currentCopyKeyCode()
+                copyKeyCode.withLock { $0 = updated }
+            }
+        }
+    }
+
+    private func removeDoubleCopyLayoutObserver() {
+        if let observer = doubleCopyLayoutObserver {
+            NotificationCenter.default.removeObserver(observer)
+            doubleCopyLayoutObserver = nil
+        }
+    }
+
+    private static func currentCopyKeyCode() -> UInt16 {
+        UInt16(KeyboardLayoutKeyCode.current(for: "c") ?? CGKeyCode(DoubleCopyPolicy.ansiKeyCodeForC))
     }
 }
 

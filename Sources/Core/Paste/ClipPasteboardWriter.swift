@@ -44,5 +44,33 @@ public enum ClipPasteboardWriter {
         pasteboard.setString(fallback, forType: .string)
         return isText ? .text(fallback) : .nonText
     }
+
+    /// Returns the unexpanded template payload without writing to the pasteboard when `item` is a snippet whose
+    /// placeholders will be resolved before pasting, so cancelling a fill-in prompt leaves the clipboard untouched.
+    @MainActor
+    public static func deferredTemplatePayload(
+        for item: ClipboardItem,
+        fileURLs: [URL],
+        data: Data?,
+        richPayload: RichTextPayload?
+    )
+    -> PasteCoordinator.PayloadKind? {
+        guard fileURLs.isEmpty, item.isTemplate, item.type == .text || item.type == .code else { return nil }
+        let text: String
+        let hasRichFlavor: Bool
+        if let blob = item.blob, let data {
+            let plainFlavour = PasteFlavors.plainText(forStoredType: blob.mimeType, data: data)
+            text = plainFlavour ?? String(data: data, encoding: .utf8) ?? item.displayPreviewText
+            hasRichFlavor = richPayload != nil
+                || blob.mimeType == NSPasteboard.PasteboardType.rtf.rawValue
+                || blob.mimeType == NSPasteboard.PasteboardType.rtfd.rawValue
+                || blob.mimeType == NSPasteboard.PasteboardType.html.rawValue
+        } else {
+            text = item.displayPreviewText
+            hasRichFlavor = false
+        }
+        guard TemplateExpander.containsPlaceholders(text) else { return nil }
+        return hasRichFlavor ? .richText(text) : .text(text)
+    }
 }
 #endif

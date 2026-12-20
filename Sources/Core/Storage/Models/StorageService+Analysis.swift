@@ -45,6 +45,8 @@ struct IngestAnalysis {
     var isNSFW = false
     var sensitivity: SensitiveContentDetector.Result?
     var perceptualHash: String?
+    /// Bounded PNG produced once during OCR so barcode detection reuses it without a second XPC re-encode.
+    var predecodedBoundedPNG: Data?
 }
 
 extension StorageService {
@@ -78,7 +80,17 @@ extension StorageService {
                 analysis.perceptualHash = PerceptualHasher.hash(imageData: image)
             }
             if input.readsImages {
-                if let read = await recognizer.recognize(imageData: image) {
+                let read: String?
+                if let ocr = recognizer as? OCRService,
+                   !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment),
+                   let bounded = await MediaDecoding.current.boundedPNG(from: image, maxPixel: 0)
+                {
+                    analysis.predecodedBoundedPNG = bounded
+                    read = await ocr.recognize(boundedPNG: bounded)
+                } else {
+                    read = await recognizer.recognize(imageData: image)
+                }
+                if let read {
                     let whole = RecognizedText.capped(read)
                     analysis.recognizedText = whole
                     analysis.ocrText = String(whole.prefix(CardPreviewText.previewLength))
@@ -195,7 +207,11 @@ extension StorageService {
         guard !Task.isCancelled, RuntimeConfiguration.current.mode != .uiTest,
               input.clipType == .image, let analysis, analysis.sensitivity == nil, !analysis.isNSFW,
               let imageData = input.image, let contentHash = input.contentHash else { return }
-        _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, imageData: { imageData })
+        if let boundedPNG = analysis.predecodedBoundedPNG {
+            _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, boundedPNG: boundedPNG)
+        } else {
+            _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, imageData: { imageData })
+        }
     }
 
     private func handleGIFSource(

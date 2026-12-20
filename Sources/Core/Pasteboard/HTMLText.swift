@@ -110,14 +110,24 @@ public enum HTMLText {
             return nil
         }
 
-        /// The index just after the `>` of the end tag of `name`, matched without regard to case.
+        /// The index just after the `>` of the end tag of `name`, matched without regard to case in one forward pass.
         private func findClosing(_ name: String, from start: Int) -> Int? {
             let pattern = Array("</\(name)".utf8)
             var cursor = start
             while cursor + pattern.count <= bytes.count {
-                if bytes[cursor] == UInt8(ascii: "<"), matchesIgnoringCase(pattern, at: cursor),
-                   let end = endOfTag(from: cursor + pattern.count)
-                {
+                if bytes[cursor] == UInt8(ascii: "<"), matchesIgnoringCase(pattern, at: cursor) {
+                    let afterName = cursor + pattern.count
+                    if afterName == bytes.count { return nil }
+                    let boundary = bytes[afterName]
+                    guard boundary == UInt8(ascii: ">") || boundary == UInt8(ascii: "/")
+                        || boundary == UInt8(ascii: " ") || boundary == UInt8(ascii: "\t")
+                        || boundary == UInt8(ascii: "\n") || boundary == UInt8(ascii: "\r")
+                        || boundary == 0x0C else
+                    {
+                        cursor = afterName
+                        continue
+                    }
+                    guard let end = endOfTag(from: afterName) else { return nil }
                     return end + 1
                 }
                 cursor += 1

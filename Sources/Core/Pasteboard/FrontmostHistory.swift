@@ -24,26 +24,31 @@ public final class FrontmostHistory: Sendable {
     }
 
     /// Every app that was frontmost at some moment in the last `interval` seconds.
-    /// If `currentChangeCount` is provided, an app that lost focus before a subsequent copy occurred
-    /// is not considered the source of that copy.
+    /// If `currentChangeCount` is provided, a non-excluded app that lost focus before a subsequent copy occurred
+    /// is not considered the source of that copy; excluded apps (such as password managers) remain eligible across the
+    /// window so a copy written right after their panel closes is still blocked.
     public func bundleIDs(
         within interval: TimeInterval,
         of now: Date = .now,
-        currentChangeCount: Int? = nil
+        currentChangeCount: Int? = nil,
+        alwaysInclude: (String) -> Bool = { ExclusionRules.defaultExcludedBundleIDs.contains($0) }
     )
-    -> [String] {
+        -> [String]
+    {
         entries.withLock { entries in
             entries.indices.compactMap { index in
+                let bundleID = entries[index].bundleID
                 let leftAt = entries.indices.contains(index + 1) ? entries[index + 1].at : nil
-                guard let leftAt else { return entries[index].bundleID }
+                guard let leftAt else { return bundleID }
                 guard now.timeIntervalSince(leftAt) <= interval else { return nil }
-                if let currentChangeCount,
+                if !alwaysInclude(bundleID),
+                   let currentChangeCount,
                    let nextChangeCount = entries[index + 1].changeCount,
                    currentChangeCount > nextChangeCount
                 {
                     return nil
                 }
-                return entries[index].bundleID
+                return bundleID
             }
         }
     }

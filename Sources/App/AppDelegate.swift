@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let appendCoordinator = AppendModeCoordinator()
     var doubleCopyMonitor: Any?
     var doubleCopyMonitorWasTrusted = false
+    var doubleCopyLayoutObserver: (any NSObjectProtocol)?
+    var launchFinished = false
+    var pendingOpenURLs: [URL] = []
     var settingsWindowObserver: Any?
     var sleepWakeObservers: [any NSObjectProtocol] = []
     /// Cancellable safety timer used in openSettingsWindow(). Cancelled when the window
@@ -137,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyAppIcon()
         setupStatusItem()
         if mode == .uiTest { startUITestHarness() }
+        drainPendingOpenURLs()
     }
 
     /// Single consolidated UserDefaults observer: one run after a burst of writes ends (`DefaultsChangeObserver`),
@@ -414,18 +418,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         flushPendingShutdownWrites()
     }
 
-    func toggleCapture() async {
-        guard let watcher = appState.pasteboardWatcher else { return }
-        await watcher.togglePause()
-        appState.isCapturingPaused = await watcher.isPaused
-    }
-
-    func application(_: NSApplication, open urls: [URL]) {
-        urls.filter { $0.scheme == "pesto" }.forEach(urlSchemeHandler.handle)
-        if urls.contains(where: { $0.scheme == "pesto" }) { refreshWidgetPresence() }
-        urls.filter(\.isFileURL).forEach(openCollectionFile)
-    }
-
     func togglePinnedWindow() {
         pinnedWindowController.toggle()
     }
@@ -506,6 +498,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    func drainPendingOpenURLs() {
+        launchFinished = true
+        let queued = pendingOpenURLs
+        pendingOpenURLs.removeAll()
+        guard !queued.isEmpty else { return }
+        queued.forEach(urlSchemeHandler.handle)
+        refreshWidgetPresence()
+    }
+
+    func toggleCapture() async {
+        guard let watcher = appState.pasteboardWatcher else { return }
+        await watcher.togglePause()
+        appState.isCapturingPaused = await watcher.isPaused
+    }
+
+    func application(_: NSApplication, open urls: [URL]) {
+        let pestoURLs = urls.filter { $0.scheme == "pesto" }
+        if !pestoURLs.isEmpty {
+            if launchFinished {
+                pestoURLs.forEach(urlSchemeHandler.handle)
+                refreshWidgetPresence()
+            } else {
+                pendingOpenURLs.append(contentsOf: pestoURLs)
+                if pendingOpenURLs.count > 8 {
+                    pendingOpenURLs = Array(pendingOpenURLs.suffix(8))
+                }
+            }
+        }
+        urls.filter(\.isFileURL).forEach(openCollectionFile)
+    }
+
     func installSleepWakeObservers() {
         removeSleepWakeObservers()
         for name in [

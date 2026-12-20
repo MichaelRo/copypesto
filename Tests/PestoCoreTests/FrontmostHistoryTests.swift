@@ -48,16 +48,39 @@ struct FrontmostHistoryTests {
         #expect(history.bundleIDs(within: 60, of: t0 + 1).count <= 64)
     }
 
-    @Test("an app that lost focus is excluded if a subsequent copy occurred after the switch")
+    @Test("a non-excluded app that lost focus is excluded if a subsequent copy occurred after the switch")
     func whenCopyHappenedAfterSwitch_thenFormerAppNotReturned() {
         let history = FrontmostHistory()
-        history.record("com.1password.1password", at: t0, changeCount: 10)
+        history.record("com.apple.Notes", at: t0, changeCount: 10)
         history.record("com.apple.Safari", at: t0 + 0.3, changeCount: 10)
 
         let recentAfterCopy = history.bundleIDs(within: 1, of: t0 + 0.5, currentChangeCount: 11)
         #expect(recentAfterCopy == ["com.apple.Safari"])
 
         let recentBeforeCopy = history.bundleIDs(within: 1, of: t0 + 0.5, currentChangeCount: 10)
-        #expect(Set(recentBeforeCopy) == ["com.1password.1password", "com.apple.Safari"])
+        #expect(Set(recentBeforeCopy) == ["com.apple.Notes", "com.apple.Safari"])
+    }
+
+    @Test("an excluded app that just lost focus stays in the grace window even after the pasteboard changes")
+    func whenExcludedAppLostFocusBeforeCopy_thenStillReturnedWithinWindow() {
+        let history = FrontmostHistory()
+        history.record("com.1password.1password", at: t0, changeCount: 10)
+        history.record("com.apple.Safari", at: t0 + 0.3, changeCount: 10)
+
+        let recentAfterCopy = history.bundleIDs(
+            within: 0.75,
+            of: t0 + 0.5,
+            currentChangeCount: 11,
+            alwaysInclude: { $0 == "com.1password.1password" }
+        )
+        #expect(Set(recentAfterCopy) == ["com.1password.1password", "com.apple.Safari"])
+
+        let afterWindow = history.bundleIDs(
+            within: 0.75,
+            of: t0 + 1.2,
+            currentChangeCount: 11,
+            alwaysInclude: { $0 == "com.1password.1password" }
+        )
+        #expect(afterWindow == ["com.apple.Safari"])
     }
 }

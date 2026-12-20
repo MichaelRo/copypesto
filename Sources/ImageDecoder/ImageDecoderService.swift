@@ -13,44 +13,59 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         return true
     }
 
+    private static let interactiveQueue = DispatchQueue.global(qos: .userInitiated)
+    private static let heavyQueue = DispatchQueue.global(qos: .utility)
+
     func thumbnailPNG(data: Data, maxPixel: Int, reply: @escaping (Data?) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096 else {
-            reply(nil)
+            sendReply(nil)
             return
         }
-        reply(ImageDownsampler.thumbnailPNG(from: data, maxPixel: maxPixel))
+        Self.interactiveQueue.async {
+            sendReply(ImageDownsampler.thumbnailPNG(from: data, maxPixel: maxPixel))
+        }
     }
 
     func thumbnailJPEG(data: Data, maxPixel: Int, maxBytes: Int, reply: @escaping (Data?) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096,
               maxBytes > 0, maxBytes <= Self.maxInputBytes else
         {
-            reply(nil)
+            sendReply(nil)
             return
         }
-        reply(ImageDownsampler.thumbnailJPEG(from: data, maxPixel: maxPixel, maxBytes: maxBytes))
+        Self.interactiveQueue.async {
+            sendReply(ImageDownsampler.thumbnailJPEG(from: data, maxPixel: maxPixel, maxBytes: maxBytes))
+        }
     }
 
     func snapshotThumbnail(
         data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool, reply: @escaping (Data?) -> Void
     ) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096,
               maxBytes > 0, maxBytes <= Self.maxInputBytes else
         {
-            reply(nil)
+            sendReply(nil)
             return
         }
-        reply(ImageDownsampler.snapshotThumbnail(
-            from: data, maxPixel: maxPixel, maxBytes: maxBytes, keepsTransparency: keepsTransparency
-        ))
+        Self.interactiveQueue.async {
+            sendReply(ImageDownsampler.snapshotThumbnail(
+                from: data, maxPixel: maxPixel, maxBytes: maxBytes, keepsTransparency: keepsTransparency
+            ))
+        }
     }
 
     func animatedGIF(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping (Data?) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 4096, maxFrames > 0, maxFrames <= 200 else {
-            reply(nil)
+            sendReply(nil)
             return
         }
-        reply(ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames))
+        Self.heavyQueue.async {
+            sendReply(ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames))
+        }
     }
 
     func svgThumbnailPNG(data: Data, maxPixel: Int, reply: @escaping (Data?) -> Void) {
@@ -69,67 +84,94 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
     }
 
     func pixelDimensions(data: Data, reply: @escaping (Int, Int, Bool) -> Void) {
-        guard data.count <= Self.maxInputBytes,
-              let dims = ImageDownsampler.pixelDimensions(of: data) else
-        {
-            reply(0, 0, false)
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Int, Int, Bool) -> Void).self)
+        guard data.count <= Self.maxInputBytes else {
+            sendReply(0, 0, false)
             return
         }
-        reply(dims.width, dims.height, true)
+        Self.interactiveQueue.async {
+            guard let dims = ImageDownsampler.pixelDimensions(of: data) else {
+                sendReply(0, 0, false)
+                return
+            }
+            sendReply(dims.width, dims.height, true)
+        }
     }
 
     func opensAsPDF(data: Data, maxBytes: Int, reply: @escaping (Bool) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Bool) -> Void).self)
         let limit = min(max(0, maxBytes), ImageDownsampler.maxPDFBytes)
         guard data.count <= limit else {
-            reply(false)
+            sendReply(false)
             return
         }
-        reply(ImageDownsampler.opensAsPDF(data, maxBytes: limit))
+        Self.interactiveQueue.async {
+            sendReply(ImageDownsampler.opensAsPDF(data, maxBytes: limit))
+        }
     }
 
     func boundedPNG(data: Data, maxPixel: Int, reply: @escaping (Data?) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes, maxPixel >= 0, maxPixel <= 8192 else {
-            reply(nil)
+            sendReply(nil)
             return
         }
-        reply(ImageDownsampler.boundedPNG(from: data, maxPixel: maxPixel))
+        // Run off the serial XPC connection queue so a large re-encode never stalls thumbnails or probes.
+        Self.heavyQueue.async {
+            sendReply(ImageDownsampler.boundedPNG(from: data, maxPixel: maxPixel))
+        }
     }
 
     func pictureSignals(data: Data, reply: @escaping (Bool, String?, Bool) -> Void) {
-        guard data.count <= Self.maxInputBytes,
-              let signals = PictureSignalReader.read(imageData: data) else
-        {
-            reply(false, nil, false)
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Bool, String?, Bool) -> Void).self)
+        guard data.count <= Self.maxInputBytes else {
+            sendReply(false, nil, false)
             return
         }
-        reply(true, signals.kind?.rawValue, signals.hasTransparency)
+        Self.interactiveQueue.async {
+            guard let signals = PictureSignalReader.read(imageData: data) else {
+                sendReply(false, nil, false)
+                return
+            }
+            sendReply(true, signals.kind?.rawValue, signals.hasTransparency)
+        }
     }
 
     func screeningFrames(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping (Data?) -> Void) {
-        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 2048, maxFrames > 0, maxFrames <= 60,
-              let frames = ImageDownsampler.screeningFrames(from: data, maxPixel: maxPixel, maxFrames: maxFrames) else
-        {
-            reply(nil)
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
+        guard data.count <= Self.maxInputBytes, maxPixel > 0, maxPixel <= 2048, maxFrames > 0, maxFrames <= 60 else {
+            sendReply(nil)
             return
         }
-        var packed = Data()
-        var count = UInt32(frames.count).bigEndian
-        packed.append(Data(bytes: &count, count: 4))
-        for frame in frames {
-            var length = UInt32(frame.count).bigEndian
-            packed.append(Data(bytes: &length, count: 4))
-            packed.append(frame)
+        Self.heavyQueue.async {
+            guard let frames = ImageDownsampler.screeningFrames(
+                from: data, maxPixel: maxPixel, maxFrames: maxFrames
+            ) else {
+                sendReply(nil)
+                return
+            }
+            var packed = Data()
+            var count = UInt32(frames.count).bigEndian
+            packed.append(Data(bytes: &count, count: 4))
+            for frame in frames {
+                var length = UInt32(frame.count).bigEndian
+                packed.append(Data(bytes: &length, count: 4))
+                packed.append(frame)
+            }
+            sendReply(packed.count <= Self.maxInputBytes ? packed : nil)
         }
-        reply(packed.count <= Self.maxInputBytes ? packed : nil)
     }
 
     func ingestProbe(data: Data, readingSignals: Bool, reply: @escaping (Data?) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes else {
-            reply(nil)
+            sendReply(nil)
             return
         }
-        let probe = PictureFingerprint.ingestProbeInProcess(from: data, readingSignals: readingSignals)
-        reply(try? JSONEncoder().encode(probe))
+        Self.interactiveQueue.async {
+            let probe = PictureFingerprint.ingestProbeInProcess(from: data, readingSignals: readingSignals)
+            sendReply(try? JSONEncoder().encode(probe))
+        }
     }
 
     #if DEBUG

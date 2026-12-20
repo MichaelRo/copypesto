@@ -32,11 +32,14 @@ struct AskHeuristicTests {
         #expect(AskHeuristic.looksLikeQuestion("imágenes de ayer"))
     }
 
-    @Test("a sentence that has no results is asked when Return finds nothing")
+    @Test("a multi-word query in any language that has no results is asked when Return finds nothing")
     func whenNoResults_thenReturnAsks() {
         #expect(AskHeuristic.returnAsks(text: "links from slack last week", resultCount: 0))
+        #expect(AskHeuristic.returnAsks(text: "תמונות היום", resultCount: 0))
+        #expect(AskHeuristic.returnAsks(text: "imágenes ayer", resultCount: 0))
         #expect(!AskHeuristic.returnAsks(text: "links from slack last week", resultCount: 4))
         #expect(!AskHeuristic.returnAsks(text: "xyz", resultCount: 0))
+        #expect(!AskHeuristic.returnAsks(text: "@code today", resultCount: 0))
     }
 
     @Test("Ask is offered for any typed text, and put away once it has applied what the field holds")

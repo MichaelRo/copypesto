@@ -134,23 +134,49 @@ struct SearchTokenParserTests {
         #expect(groundedMac == AskPestoQuery(keywords: "copy", types: [], range: .all))
     }
 
-    @Test("OnDeviceQueryInterpreter.ground strips Hebrew type and date words echoed by the LLM when filters matched")
-    func whenLLMReturnsHebrewTypeWordAsKeyword_thenGroundingStripsIt() {
+    @Test("OnDeviceQueryInterpreter.ground strips filterWords in any language and keeps single-word types")
+    func whenLLMReturnsFilterWordsInAnyLanguage_thenGroundingStripsThemAndKeepsNonTextSingleWordType() {
         let rules = RuleBasedQueryInterpreter()
         let question = "תמונות מהשבוע האחרון"
         let deterministic = rules.interpret(question)
         let llmEcho = AskPestoQuery(keywords: "תמונות", types: [.image], range: .week)
 
-        let grounded = OnDeviceQueryInterpreter.ground(llmEcho, against: question, deterministic: deterministic)
+        let grounded = OnDeviceQueryInterpreter.ground(
+            llmEcho,
+            against: question,
+            deterministic: deterministic,
+            filterWords: ["תמונות", "מהשבוע", "האחרון"]
+        )
         #expect(grounded == AskPestoQuery(keywords: "", types: [.image], range: .week))
 
-        let llmWithRealKeyword = AskPestoQuery(keywords: "תמונות קפה", types: [.image], range: .week)
+        // Lemma/prefix stem matching in filterWords strips inflected tokens like "מהשבוע" or French "d'hier".
+        let llmWithRealKeyword = AskPestoQuery(keywords: "תמונות מהשבוע קפה", types: [.image], range: .week)
         let groundedCoffee = OnDeviceQueryInterpreter.ground(
             llmWithRealKeyword,
             against: "תמונות קפה מהשבוע האחרון",
-            deterministic: rules.interpret("תמונות קפה מהשבוע האחרון")
+            deterministic: rules.interpret("תמונות קפה מהשבוע האחרון"),
+            filterWords: ["תמונות", "שבוע", "האחרון"]
         )
         #expect(groundedCoffee == AskPestoQuery(keywords: "קפה", types: [.image], range: .week))
+
+        let frenchEcho = AskPestoQuery(keywords: "photos d'hier facture", types: [.image], range: .yesterday)
+        let groundedFrench = OnDeviceQueryInterpreter.ground(
+            frenchEcho,
+            against: "photos d'hier facture",
+            deterministic: rules.interpret("photos d'hier facture"),
+            filterWords: ["photos", "hier"]
+        )
+        #expect(groundedFrench == AskPestoQuery(keywords: "facture", types: [.image], range: .yesterday))
+
+        // Single-word non-English type query keeps its non-.text clip kind (unlike hallucinated `.text` on "copy").
+        let singleWordImage = AskPestoQuery(keywords: "", types: [.image], range: .all)
+        let groundedSingle = OnDeviceQueryInterpreter.ground(
+            singleWordImage,
+            against: "תמונות",
+            deterministic: rules.interpret("תמונות"),
+            filterWords: ["תמונות"]
+        )
+        #expect(groundedSingle == AskPestoQuery(keywords: "", types: [.image], range: .all))
     }
 
     @Test("Ask Pesto understands sensitive and remote filters and does not hijack @token syntax")

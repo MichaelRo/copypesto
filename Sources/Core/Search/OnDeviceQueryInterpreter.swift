@@ -59,13 +59,14 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         let sourceWords = Self.normalizedWords(trimmed)
         var grounded = llmQuery
 
-        // Never allow the model to invent a type filter for a single bare word that isn't a type word (e.g. "copy").
-        if sourceWords.count <= 1, deterministic.types.isEmpty {
+        // Never allow the model to invent a `.text` type filter for a single bare word that isn't a type word (e.g.
+        // "copy" -> `.text`). Non-`.text` single-word types (e.g. "תמונות" or "imágenes" -> `.image`) stay intact.
+        if sourceWords.count <= 1, deterministic.types.isEmpty, grounded.types == [.text] {
             grounded.types = []
         }
 
         // Keep only LLM keywords that actually appear (or share a 3+ char stem) in the user's own question.
-        let keptWords = llmQuery.keywords
+        let keptWords = RuleBasedQueryInterpreter.boundedQuestion(llmQuery.keywords)
             .split(whereSeparator: \.isWhitespace)
             .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
             .map(String.init)
@@ -87,10 +88,7 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
                 .split(whereSeparator: \.isWhitespace)
                 .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
                 .map(String.init)
-                .filter { word in
-                    let token = Self.fold(word.trimmingCharacters(in: .punctuationCharacters))
-                    return !token.isEmpty && !echoed.contains(token)
-                }
+                .filter { !Self.isEchoedFilterWord($0, in: echoed) }
                 .joined(separator: " ")
             grounded.keywords = RuleBasedQueryInterpreter()
                 .stripEchoedFilterWords(from: withoutModelEchoes, matching: grounded)
@@ -106,14 +104,45 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
 
     private static func foldedTokens(in phrases: [String]) -> Set<String> {
         var result: Set<String> = []
+        var inspected = 0
         for phrase in phrases.prefix(RuleBasedQueryInterpreter.maxQuestionTokens) {
-            for word in phrase.split(whereSeparator: \.isWhitespace) {
-                let token = Self.fold(String(word).trimmingCharacters(in: .punctuationCharacters))
-                if !token.isEmpty { result.insert(token) }
-                if result.count >= RuleBasedQueryInterpreter.maxQuestionTokens { return result }
+            let bounded = RuleBasedQueryInterpreter.boundedQuestion(phrase)
+            for word in bounded.split(whereSeparator: \.isWhitespace) {
+                for piece in Self.splitSubtokens(String(word)) {
+                    inspected += 1
+                    result.insert(piece)
+                    if inspected >= RuleBasedQueryInterpreter.maxQuestionTokens
+                        || result.count >= RuleBasedQueryInterpreter.maxQuestionTokens
+                    {
+                        return result
+                    }
+                }
             }
         }
         return result
+    }
+
+    private static func splitSubtokens(_ raw: String) -> [String] {
+        raw.split { $0 == "'" || $0 == "\u{2019}" }
+            .map { Self.fold(String($0).trimmingCharacters(in: .punctuationCharacters)) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func isEchoedFilterWord(_ word: String, in echoed: Set<String>) -> Bool {
+        let whole = Self.fold(word.trimmingCharacters(in: .punctuationCharacters))
+        guard !whole.isEmpty else { return true }
+        guard !echoed.isEmpty else { return false }
+        if echoed.contains(whole) { return true }
+        let pieces = Self.splitSubtokens(word)
+        let significant = pieces.filter { $0.count >= 2 }
+        let targets = significant.isEmpty ? pieces : significant
+        return !targets.isEmpty && targets.allSatisfy { piece in
+            echoed.contains { filter in
+                piece == filter
+                    || (filter.count >= 3 && (piece.hasPrefix(filter) || piece.hasSuffix(filter)))
+                    || (piece.count >= 3 && (filter.hasPrefix(piece) || filter.hasSuffix(piece)))
+            }
+        }
     }
 
     private static func normalizedWords(_ text: String) -> [String] {
@@ -174,9 +203,14 @@ private struct ParsedQuestion {
         } else {
             .all
         }
+        var seenTypes: Set<ClipboardType> = []
+        let dedupedTypes = kinds
+            .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
+            .compactMap { ClipboardType(rawValue: $0.lowercased()) }
+            .filter { seenTypes.insert($0).inserted }
         return AskPestoQuery(
-            keywords: keywords,
-            types: kinds.compactMap { ClipboardType(rawValue: $0.lowercased()) },
+            keywords: RuleBasedQueryInterpreter.boundedQuestion(keywords),
+            types: dedupedTypes,
             range: resolvedRange,
             sensitiveOnly: sensitive
         )

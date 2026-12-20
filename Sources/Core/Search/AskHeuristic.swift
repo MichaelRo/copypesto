@@ -31,7 +31,17 @@ public enum AskHeuristic {
         return trimmed != (lastAppliedKeywords ?? "")
     }
 
+    /// Return asks when literal search found nothing and the query is a question or at least two non-`@` words in
+    /// any language (so short non-English queries like "תמונות היום" or "imágenes ayer" work on Return without
+    /// per-language word tables).
     public static func returnAsks(text: String, resultCount: Int) -> Bool {
-        resultCount == 0 && looksLikeQuestion(text)
+        guard resultCount == 0 else { return false }
+        if looksLikeQuestion(text) { return true }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("@") else { return false }
+        let words = trimmed.split(whereSeparator: \.isWhitespace)
+            .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+            .filter { !$0.isEmpty }
+        return words.count >= 2
     }
 }

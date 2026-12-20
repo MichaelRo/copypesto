@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import os
 import PestoCore
+
+private let shelfSuggestionsLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "ShelfSuggestions")
 
 extension AppState {
     func refreshShelfSuggestionFacts() async {
@@ -281,42 +284,57 @@ extension AppState {
         }
 
         let beforeUndoCount = storageService?.undoHistory.recordedCount ?? 0
-
         Task { [weak self] in
-            guard let self else { return }
-            switch suggestion {
-            case let .shortcutOffer(clip, slot, _, _):
-                let result = if let service = self.storageService {
-                    try? await service.assignFreeHotkeySlot(slot, to: clip)
+            await self?.applyShortcutSuggestion(suggestion, beforeUndoCount: beforeUndoCount)
+        }
+    }
+
+    private func applyShortcutSuggestion(_ suggestion: ShelfSuggestion, beforeUndoCount: Int) async {
+        switch suggestion {
+        case let .shortcutOffer(clip, slot, _, _):
+            do {
+                let result = if let service = storageService {
+                    try await service.assignFreeHotkeySlot(slot, to: clip)
                 } else {
                     AssignFreeSlotResult.assigned
                 }
                 if result == .assigned {
-                    var updatedLedger = SuggestionLedger(serialized: AppDefaults.store
-                        .value(for: Setting.shelfSuggestionLedger))
-                    updatedLedger.resolve(.shortcutOffer, clip, as: .accepted)
-                    AppDefaults.store.set(updatedLedger.serialized, for: Setting.shelfSuggestionLedger)
-                    AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
+                    markSuggestionAccepted(.shortcutOffer, id: clip)
                     Announcer.announce("Control \(slot) set. The clip is pinned.")
-                    self.offerUndo(since: beforeUndoCount)
+                    offerUndo(since: beforeUndoCount)
                 } else if result == .slotTaken {
-                    self.showUserMessage(String(localized: "That shortcut was just taken."))
+                    showUserMessage(String(localized: "That shortcut was just taken."))
                 }
-            case let .shortcutRelease(clip, slot, _):
-                _ = try? await self.storageService?.assignHotkeySlot(nil, to: clip)
-                var updatedLedger = SuggestionLedger(serialized: AppDefaults.store
-                    .value(for: Setting.shelfSuggestionLedger))
-                updatedLedger.resolve(.shortcutRelease, clip, as: .accepted)
-                AppDefaults.store.set(updatedLedger.serialized, for: Setting.shelfSuggestionLedger)
-                AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
-                Announcer.announce("Control \(slot) is free.")
-                self.offerUndo(since: beforeUndoCount)
-            case .shortcutReminder, .snippet, .syncPostQuantumUpgrade,
-                 .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
-                 .plainTextShortcut, .pasteOneByOne:
-                break
+            } catch {
+                shelfSuggestionsLogger.error(
+                    "Shortcut offer failed: \(error.localizedDescription, privacy: .public)"
+                )
+                showUserMessage(String(localized: "Couldn\u{2019}t assign that shortcut."))
             }
+        case let .shortcutRelease(clip, slot, _):
+            do {
+                _ = try await storageService?.assignHotkeySlot(nil, to: clip)
+                markSuggestionAccepted(.shortcutRelease, id: clip)
+                Announcer.announce("Control \(slot) is free.")
+                offerUndo(since: beforeUndoCount)
+            } catch {
+                shelfSuggestionsLogger.error(
+                    "Shortcut release failed: \(error.localizedDescription, privacy: .public)"
+                )
+                showUserMessage(String(localized: "Couldn\u{2019}t remove that shortcut."))
+            }
+        case .shortcutReminder, .snippet, .syncPostQuantumUpgrade,
+             .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
+             .plainTextShortcut, .pasteOneByOne:
+            break
         }
+    }
+
+    private func markSuggestionAccepted(_ kind: ShelfSuggestionKind, id: UUID) {
+        var updatedLedger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
+        updatedLedger.resolve(kind, id, as: .accepted)
+        AppDefaults.store.set(updatedLedger.serialized, for: Setting.shelfSuggestionLedger)
+        AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
     }
 
     func declineShelfSuggestion() {

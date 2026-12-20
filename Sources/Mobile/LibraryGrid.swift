@@ -304,9 +304,7 @@ struct LibraryGrid: View {
     }
 
     private var smartRule: ((UUID) -> Bool)? {
-        guard let board = smartBoard, let data = board.smartPredicateData,
-              let rules = try? SmartCollectionPredicate.decodeRuleSet(data),
-              SmartCollectionPredicate.canCompileRuleSet(rules) else { return nil }
+        guard let rules = smartBoard?.compiledRuleSet else { return nil }
         let store = store
         return { id in store.item(for: id).map(rules.matches) ?? false }
     }

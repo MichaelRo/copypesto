@@ -25,6 +25,20 @@ public final class OwnWriteGate: Sendable {
         _ body: (Board) throws -> Result
     ) rethrows
     -> Result {
+        #if os(macOS)
+        return try AppPasteboard.withBoardLock {
+            try performWrite(to: pasteboard, body)
+        }
+        #else
+        return try performWrite(to: pasteboard, body)
+        #endif
+    }
+
+    private func performWrite<Board: ChangeCounting, Result>(
+        to pasteboard: Board,
+        _ body: (Board) throws -> Result
+    ) rethrows
+    -> Result {
         state.withLock { $0.openWrites += 1 }
         defer {
             state.withLock {

@@ -6,7 +6,7 @@ import SwiftData
 public extension StorageService {
     private static let privacyLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "Privacy")
 
-    func privacySnapshot() throws -> PrivacySnapshot {
+    func privacySnapshot() async throws -> PrivacySnapshot {
         let clips = try modelContext.fetchCount(FetchDescriptor<ClipboardItem>())
         let pinned = try modelContext.fetchCount(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.isPinned }))
         let masked = try modelContext.fetchCount(
@@ -15,7 +15,13 @@ public extension StorageService {
         var oldestQuery = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp)])
         oldestQuery.fetchLimit = 1
         let oldest = try modelContext.fetch(oldestQuery).first?.timestamp
-        return PrivacySnapshot(clipCount: clips, pinnedCount: pinned, maskedSecretCount: masked, oldest: oldest)
+        var totalBytes = 0
+        try await forEachClip(saves: false) { item in
+            totalBytes += item.byteSize
+        }
+        return PrivacySnapshot(
+            clipCount: clips, pinnedCount: pinned, maskedSecretCount: masked, oldest: oldest, totalBytes: totalBytes
+        )
     }
 
     /// The panic button: every clip, pinned ones included, and every collection, with the copies kept elsewhere (link

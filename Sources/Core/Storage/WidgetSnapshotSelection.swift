@@ -346,8 +346,7 @@ public enum WidgetSnapshotSelection {
         of board: Pinboard, in window: [ClipboardItem], limit: Int, locked: Set<UUID>
     )
     -> [ClipboardItem] {
-        guard let data = board.smartPredicateData, let rules = try? SmartCollectionPredicate.decodeRuleSet(data),
-              SmartCollectionPredicate.canCompileRuleSet(rules) else { return [] }
+        guard let rules = board.compiledRuleSet else { return [] }
         var matches: [ClipboardItem] = []
         for item in window where matches.count < limit && isEligible(item, locked: locked) {
             if rules.matches(item) { matches.append(item) }

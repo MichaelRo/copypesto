@@ -415,7 +415,9 @@ private extension DataSettings {
         Task {
             defer { isRebuildingIndex = false }
             do {
-                let count = try await StorageService(modelContainer: container).rebuildSemanticIndex()
+                let count = try await StorageWork.offMain {
+                    try await StorageService(modelContainer: container).rebuildSemanticIndex()
+                }
                 let elapsed = Int(Date().timeIntervalSince(start) * 1000)
                 flash(
                     .rebuildIndex,

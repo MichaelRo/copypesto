@@ -18,12 +18,12 @@ struct PasteFromPestoIntent: AppIntent {
     @Parameter(title: "Search", description: "Text to search for in clipboard history.") var search: String
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let (container, ownWrites): (ModelContainer, OwnWriteGate) = try await MainActor.run {
+        let container: ModelContainer = try await MainActor.run {
             guard
                 let appState = ScriptingContext.appState,
                 let c = appState.historyContainer else { throw PasteFromPestoError.notReady }
             guard ScriptingContext.historyIsAccessible else { throw PasteFromPestoError.locked }
-            return (c, appState.ownWrites)
+            return c
         }
 
         let ctx = ModelContext(container)
@@ -42,50 +42,34 @@ struct PasteFromPestoIntent: AppIntent {
             throw PasteFromPestoError.noMatch(query)
         }
 
-        // Extract Sendable values from model objects before crossing actor boundaries.
-        let preview = match.displayPreviewText
-        let itemType = match.type
-        struct BlobSnapshot: Sendable {
-            let encryptedData: Data
-            let nonceData: Data
-            let mimeType: String
-            let associatedData: Data?
-        }
-        let blobSnapshot: BlobSnapshot? = match.blob.map {
-            BlobSnapshot(
-                encryptedData: $0.encryptedData, nonceData: $0.nonceData, mimeType: $0.mimeType,
-                associatedData: $0.associatedData
-            )
-        }
-
-        let plain: Data? = blobSnapshot.flatMap {
-            try? BlobEncryption().decrypt(
-                BlobEncryption.EncryptedEnvelope(ciphertext: $0.encryptedData, nonce: $0.nonceData),
-                associatedData: $0.associatedData
-            )
-        }
-
-        await MainActor.run {
-            ownWrites.write(to: AppPasteboard.general) { pb in
-                pb.clearContents()
-                if let p = plain, let snap = blobSnapshot {
-                    pb.setData(p, forType: NSPasteboard.PasteboardType(snap.mimeType))
-                } else {
-                    pb.setString(preview, forType: .string)
-                }
+        let matchID = match.id
+        let returnValue: String = try await MainActor.run {
+            guard let appState = ScriptingContext.appState,
+                  let liveContainer = appState.historyContainer else { throw PasteFromPestoError.notReady }
+            guard ScriptingContext.historyIsAccessible else { throw PasteFromPestoError.locked }
+            let mainContext = liveContainer.mainContext
+            var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == matchID })
+            byID.fetchLimit = 1
+            guard let liveItem = (try? mainContext.fetch(byID))?.first else {
+                throw PasteFromPestoError.noMatch(query)
             }
+            guard appState.writeItem(liveItem) != nil else {
+                throw PasteFromPestoError.unreadable
+            }
+            if liveItem.type == .text || liveItem.type == .code, let fullText = liveItem.blob?.decryptedText() {
+                return fullText
+            }
+            return liveItem.displayPreviewText
         }
 
-        if let p = plain, itemType == .text || itemType == .code, let str = String(data: p, encoding: .utf8) {
-            return .result(value: str)
-        }
-        return .result(value: preview)
+        return .result(value: returnValue)
     }
 }
 
 private enum PasteFromPestoError: Error, CustomLocalizedStringResourceConvertible {
     case notReady
     case locked
+    case unreadable
     case noMatch(String)
 
     var localizedStringResource: LocalizedStringResource {
@@ -94,6 +78,8 @@ private enum PasteFromPestoError: Error, CustomLocalizedStringResourceConvertibl
             "Pesto is not ready. Open Pesto and try again."
         case .locked:
             "History is locked. Unlock Pesto first."
+        case .unreadable:
+            "Pesto couldn\u{2019}t open this clip."
         case let .noMatch(query):
             "No clip matching \"\(query)\" was found."
         }

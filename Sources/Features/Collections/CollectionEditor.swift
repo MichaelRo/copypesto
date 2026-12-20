@@ -21,6 +21,7 @@ struct CollectionEditor: View {
     @State private var emojiText = ""
     @State private var showEmojiPicker = false
     @State private var isSmart = false
+    @State private var preservedUnreadablePredicateData: Data?
     @State private var ruleSet = PredicateRuleSet(
         combinator: .and,
         groups: [PredicateRuleSet.Group(combinator: .and, rules: [
@@ -54,9 +55,19 @@ struct CollectionEditor: View {
                     .labelsHidden()
 
                     if isSmart {
-                        starterTemplatesRow
-                        SmartCollectionBuilder(ruleSet: $ruleSet)
+                        if preservedUnreadablePredicateData != nil {
+                            Label(
+                                "These rules were made by a newer version of Pesto",
+                                systemImage: "exclamationmark.triangle"
+                            )
+                            .pestoQuiet()
                             .padding(.vertical, 4)
+                            .accessibilityIdentifier("collectionEditorUnreadableRulesNotice")
+                        } else {
+                            starterTemplatesRow
+                            SmartCollectionBuilder(ruleSet: $ruleSet)
+                                .padding(.vertical, 4)
+                        }
                     }
                 }
 
@@ -154,7 +165,11 @@ struct CollectionEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let predicateData = isSmart ? (try? SmartCollectionPredicate.encodeRuleSet(ruleSet)) : nil
+                        let predicateData = SmartCollectionSavePolicy.predicateData(
+                            isSmart: isSmart,
+                            preservingUnreadableData: preservedUnreadablePredicateData,
+                            editedRuleSet: ruleSet
+                        )
                         onSave?(name, symbolName, colorHex, isSmart ? nil : triggerBundleID, isSmart, predicateData)
                         dismiss()
                     }
@@ -178,16 +193,17 @@ struct CollectionEditor: View {
                         useEmoji = false
                         symbolName = p.symbolName
                     }
-                    // Load existing rule set (migrating v1 if needed).
-                    if p.isSmart, let data = p.smartPredicateData,
-                       let loaded = try? SmartCollectionPredicate.decodeRuleSet(data)
-                    {
+                    // Load existing rule set (migrating v1 if needed), preserving unreadable rules from newer versions.
+                    if p.hasUnreadableSmartRules {
+                        preservedUnreadablePredicateData = p.smartPredicateData
+                    } else if let loaded = p.compiledRuleSet {
+                        preservedUnreadablePredicateData = nil
                         ruleSet = loaded
                     }
                 }
             }
         }
-        .frame(width: 420, height: isSmart ? 620 : 520)
+        .frame(width: 420, height: isSmart && preservedUnreadablePredicateData == nil ? 620 : 520)
     }
 
     private var triggerAppPicker: some View {

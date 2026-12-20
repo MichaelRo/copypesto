@@ -163,6 +163,7 @@ Must match `MobileSubmissionTests` requirements:
 - `NSPrivacyAccessedAPITypes`:
   - `NSPrivacyAccessedAPICategoryUserDefaults`: `["CA92.1"]`
   - `NSPrivacyAccessedAPICategoryFileTimestamp`: `["C617.1"]`
+  - `NSPrivacyAccessedAPICategoryActiveKeyboards`: `["54BD.1"]` (for `UITextInputMode.activeInputModes` used to choose letter layouts in `KeyboardLetters` and check keyboard presence in `PestoKeyboardPresence`)
 And add `"Sources/MobileKeyboard"` to `MobileSubmissionTests.bundleFolders`.
 
 ---

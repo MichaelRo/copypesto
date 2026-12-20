@@ -177,6 +177,15 @@ public struct HistoryIndex: Sendable {
     /// Inserts a clip, or replaces the row it already has, at the place its timestamp gives it.
     @discardableResult
     public mutating func apply(upserting items: [ClipboardItem]) -> Bool {
+        guard items.count > Self.batchUpsertThreshold else {
+            return applyIndividually(upserting: items)
+        }
+        return applyBatch(upserting: items)
+    }
+
+    private static let batchUpsertThreshold = 8
+
+    private mutating func applyIndividually(upserting items: [ClipboardItem]) -> Bool {
         var filterScopeChanged = false
         for item in items {
             let row = HistoryRow(item, includingText: hasSearchText)
@@ -196,6 +205,62 @@ public struct HistoryIndex: Sendable {
             rows.insert(row, at: insertionIndex(for: row.timestamp))
         }
         return filterScopeChanged
+    }
+
+    private mutating func applyBatch(upserting items: [ClipboardItem]) -> Bool {
+        var filterScopeChanged = false
+        let indexByModelID = Dictionary(
+            rows.enumerated().map { ($1.modelID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var movedIndices: Set<Int> = []
+        var incomingByID: [PersistentIdentifier: HistoryRow] = [:]
+        for item in items {
+            let row = HistoryRow(item, includingText: hasSearchText)
+            if let existing = indexByModelID[row.modelID] {
+                if movedIndices.contains(existing) {
+                    incomingByID[row.modelID] = row
+                } else if rows[existing].timestamp == row.timestamp {
+                    if !rows[existing].hasSameFilterScope(as: row) { filterScopeChanged = true }
+                    rows[existing] = row
+                } else {
+                    filterScopeChanged = true
+                    movedIndices.insert(existing)
+                    incomingByID[row.modelID] = row
+                }
+            } else {
+                filterScopeChanged = true
+                incomingByID[row.modelID] = row
+            }
+        }
+        guard !incomingByID.isEmpty else { return filterScopeChanged }
+        let incoming = incomingByID.values.sorted { $0.timestamp > $1.timestamp }
+        mergeSorted(incoming: incoming, skippingIndices: movedIndices)
+        return filterScopeChanged
+    }
+
+    private mutating func mergeSorted(incoming: [HistoryRow], skippingIndices: Set<Int>) {
+        var merged: [HistoryRow] = []
+        merged.reserveCapacity(rows.count - skippingIndices.count + incoming.count)
+        var oldIndex = 0
+        var newIndex = 0
+        while oldIndex < rows.count || newIndex < incoming.count {
+            if oldIndex < rows.count, skippingIndices.contains(oldIndex) {
+                oldIndex += 1
+                continue
+            }
+            if newIndex >= incoming.count {
+                merged.append(rows[oldIndex])
+                oldIndex += 1
+            } else if oldIndex >= rows.count || incoming[newIndex].timestamp >= rows[oldIndex].timestamp {
+                merged.append(incoming[newIndex])
+                newIndex += 1
+            } else {
+                merged.append(rows[oldIndex])
+                oldIndex += 1
+            }
+        }
+        rows = merged
     }
 
     public mutating func apply(removing identifiers: Set<PersistentIdentifier>) {

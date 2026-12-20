@@ -55,17 +55,32 @@ extension MobileAppState {
         }
         let completion = BackgroundTaskCompletion { task.setTaskCompleted(success: $0) }
         let work = Task { await SyncExchange.inBackground(sync) }
-        task.expirationHandler = {
-            work.cancel()
-            Task { @MainActor in
+        task.expirationHandler = Self.expirationHandler(
+            cancel: { work.cancel() },
+            onMainExpire: {
                 SyncExchange.expire(sync)
                 completion.finish(success: false)
             }
-        }
+        )
         Task {
             let exchanged = await work.value
             await refreshQuickInsertAfterBackgroundSync(exchanged: exchanged)
             completion.finish(success: exchanged)
+        }
+    }
+
+    /// Builds a nonisolated `@Sendable` expiration handler for `BGTask.expirationHandler`, which iOS invokes on an
+    /// arbitrary background queue; inheriting `@MainActor` isolation on that closure traps under Swift 6 checking.
+    nonisolated static func expirationHandler(
+        cancel: @escaping @Sendable () -> Void,
+        onMainExpire: @escaping @MainActor @Sendable () -> Void
+    )
+    -> @Sendable () -> Void {
+        {
+            cancel()
+            Task { @MainActor in
+                onMainExpire()
+            }
         }
     }
 }

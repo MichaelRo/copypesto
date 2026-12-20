@@ -52,6 +52,12 @@ public final class HistoryStore {
     @ObservationIgnored private var pendingBatchCatchUp = false
     @ObservationIgnored private var syncBatchObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
+    @ObservationIgnored private var hiddenRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private let quietRefreshDelay: Duration
+    @ObservationIgnored private let postTrimRefreshDelay: Duration
+    @ObservationIgnored private let isHistoryLocked: () -> Bool
+    @ObservationIgnored private var wasTrimmed = false
+    @ObservationIgnored private var searchTextDropped = false
     /// Saves of this history posted but not yet handled on the main actor (`waitForRefresh`).
     @ObservationIgnored private let savesInFlight = SavesInFlight()
     private struct MediaState: Equatable {
@@ -79,8 +85,16 @@ public final class HistoryStore {
         var rows: [HistoryRow] = []
     }
 
-    public init(container: ModelContainer) {
+    public init(
+        container: ModelContainer,
+        quietRefreshDelay: Duration = .seconds(2),
+        postTrimRefreshDelay: Duration = .seconds(30),
+        isHistoryLocked: @escaping () -> Bool = { false }
+    ) {
         self.container = container
+        self.quietRefreshDelay = quietRefreshDelay
+        self.postTrimRefreshDelay = postTrimRefreshDelay
+        self.isHistoryLocked = isHistoryLocked
         context = container.mainContext
         let savesInFlight = savesInFlight
         observer = ModelSaveObserver.observeChanges(
@@ -114,6 +128,8 @@ public final class HistoryStore {
                         self.pendingBatchCatchUp = true
                     } else if self.isVisible {
                         self.catchUpIfNeeded(fromSync: true)
+                    } else if self.isStale {
+                        self.scheduleHiddenRefresh()
                     }
                 }
             }
@@ -122,6 +138,7 @@ public final class HistoryStore {
     }
 
     isolated deinit {
+        hiddenRefreshTask?.cancel()
         if let observer { NotificationCenter.default.removeObserver(observer) }
         for batchObserver in syncBatchObservers {
             NotificationCenter.default.removeObserver(batchObserver)
@@ -132,6 +149,10 @@ public final class HistoryStore {
     public func setVisible(_ visible: Bool) {
         isVisible = visible
         if visible {
+            hiddenRefreshTask?.cancel()
+            hiddenRefreshTask = nil
+            searchTextDropped = false
+            wasTrimmed = false
             catchUpIfNeeded()
         } else {
             pendingRefresh?.cancel()
@@ -187,6 +208,8 @@ public final class HistoryStore {
     public func trim() {
         pendingRefresh?.cancel()
         pendingRefresh = nil
+        hiddenRefreshTask?.cancel()
+        hiddenRefreshTask = nil
         buildTask?.cancel()
         build = nil
         index = nil
@@ -195,6 +218,7 @@ public final class HistoryStore {
         mediaStatesByID = [:]
         clearPendingQueue()
         pendingBatchCatchUp = false
+        wasTrimmed = true
         isStale = true
     }
 
@@ -237,6 +261,9 @@ public final class HistoryStore {
 
     /// The history locked or was cleared: the decrypted text goes with `PreviewTextCache`.
     public func dropSearchText() {
+        hiddenRefreshTask?.cancel()
+        hiddenRefreshTask = nil
+        searchTextDropped = true
         buildTask?.cancel()
         build = nil
         index?.dropSearchText()
@@ -259,6 +286,10 @@ public final class HistoryStore {
     public func refresh() {
         pendingRefresh?.cancel()
         pendingRefresh = nil
+        hiddenRefreshTask?.cancel()
+        hiddenRefreshTask = nil
+        wasTrimmed = false
+        searchTextDropped = false
         clearPendingQueue()
         fetchCount += 1
         isStale = false
@@ -311,7 +342,8 @@ public final class HistoryStore {
         }
     }
 
-    private func clearPendingQueue() {
+    /// Removes all queued incremental change IDs.
+    func clearPendingQueue() {
         pendingInserted.removeAll()
         pendingUpdated.removeAll()
         pendingDeleted.removeAll()
@@ -344,13 +376,22 @@ public final class HistoryStore {
         apply(change)
     }
 
-    private func queueWhileHidden(_ change: HistorySaveChange?) {
+    private func apply(_ change: HistorySaveChange) {
+        apply(inserted: change.inserted, updated: change.updated, deleted: change.deleted)
+    }
+}
+
+// MARK: - Hidden refresh & incremental apply
+
+private extension HistoryStore {
+    func queueWhileHidden(_ change: HistorySaveChange?) {
         guard let change else {
             pendingInserted.removeAll()
             pendingUpdated.removeAll()
             pendingDeleted.removeAll()
             pendingTouchesPinboard = true
             isStale = true
+            scheduleHiddenRefresh()
             return
         }
         if change.touchesPinboard {
@@ -362,6 +403,7 @@ public final class HistoryStore {
             pendingUpdated.removeAll()
             pendingDeleted.removeAll()
             isStale = true
+            scheduleHiddenRefresh()
             return
         }
         for id in change.inserted {
@@ -381,14 +423,11 @@ public final class HistoryStore {
             pendingUpdated.removeAll()
             pendingDeleted.removeAll()
             isStale = true
+            scheduleHiddenRefresh()
         }
     }
 
-    private func apply(_ change: HistorySaveChange) {
-        apply(inserted: change.inserted, updated: change.updated, deleted: change.deleted)
-    }
-
-    private func apply(
+    func apply(
         inserted: [PersistentIdentifier],
         updated: [PersistentIdentifier],
         deleted: [PersistentIdentifier]
@@ -445,7 +484,7 @@ public final class HistoryStore {
         }
     }
 
-    private func scheduleRefresh() {
+    func scheduleRefresh() {
         isStale = true
         pendingRefresh?.cancel()
         pendingRefresh = Task { [weak self] in
@@ -453,6 +492,19 @@ public final class HistoryStore {
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             self?.refresh()
+        }
+    }
+
+    func scheduleHiddenRefresh() {
+        hiddenRefreshTask?.cancel()
+        hiddenRefreshTask = nil
+        guard !isVisible, !searchTextDropped, !isHistoryLocked() else { return }
+        let delay = wasTrimmed ? postTrimRefreshDelay : quietRefreshDelay
+        hiddenRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, !self.isVisible, self.isStale, self.syncBatchDepth == 0,
+                  !self.searchTextDropped, !self.isHistoryLocked() else { return }
+            self.refresh()
         }
     }
 }

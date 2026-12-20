@@ -26,8 +26,10 @@ struct CopyToPestoIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         let (captured, isConcealed) = (text, concealed)
         await MainActor.run {
-            PasteboardProtection.beginWrite(on: AppPasteboard.general, protected: isConcealed)
-            AppPasteboard.general.setString(captured, forType: .string)
+            AppPasteboard.withBoardLock {
+                PasteboardProtection.beginWrite(on: AppPasteboard.general, protected: isConcealed)
+                AppPasteboard.general.setString(captured, forType: .string)
+            }
         }
         return .result(value: text)
     }

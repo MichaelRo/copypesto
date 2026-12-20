@@ -11,6 +11,11 @@ public enum AppPasteboard {
     /// For readers that run anywhere (the watcher's actor, a notification handler): the same board, reads only.
     public static let reader = SystemPasteboard(make(for: RuntimeConfiguration.current))
 
+    /// Serializes a main-actor `NSPasteboard` read/write against `SystemPasteboard` background reads.
+    public static func withBoardLock<T>(_ body: () throws -> T) rethrows -> T {
+        try reader.withBoardLock(body)
+    }
+
     static func make(for configuration: RuntimeConfiguration) -> NSPasteboard {
         guard configuration.mode != .normal else { return .general }
         if configuration.mode == .uiTest, configuration.usesRealPasteboard { return .general }

@@ -178,9 +178,7 @@ extension GridView {
     private var smartCollectionRule: ((ClipboardItem) -> Bool)? {
         guard let pid = appState.selectedCollectionID,
               let pinboard = pinboards.first(where: { $0.id == pid }),
-              pinboard.isSmart, let data = pinboard.smartPredicateData,
-              let ruleSet = try? SmartCollectionPredicate.decodeRuleSet(data),
-              SmartCollectionPredicate.canCompileRuleSet(ruleSet) else { return nil }
+              let ruleSet = pinboard.compiledRuleSet else { return nil }
         return { ruleSet.matches($0) }
     }
 
@@ -188,5 +186,39 @@ extension GridView {
     private var collectionPredicate: ((ClipboardItem) -> Bool)? {
         guard let pid = appState.selectedCollectionID, pinboards.contains(where: { $0.id == pid }) else { return nil }
         return smartCollectionRule ?? { $0.collectionID == pid }
+    }
+
+    // MARK: - Semantic search
+
+    @MainActor
+    func updateSemanticResults() async {
+        let query = appState.searchText.trimmingCharacters(in: .whitespaces)
+        guard SemanticSearch.asksForMeaning(query) else {
+            semanticSupplement = []
+            return
+        }
+        // Waits out fast typing: this task restarts on every keystroke and an earlier one is cancelled here.
+        try? await Task.sleep(for: SemanticSearch.typingPause)
+        guard !Task.isCancelled else { return }
+        guard let queryEmbedding = await SemanticIndexer.shared.embed(text: query), !Task.isCancelled else {
+            if !Task.isCancelled { semanticSupplement = [] }
+            return
+        }
+        if let container = appState.historyContainer {
+            let rankedIDs = await StorageWork.rankSemantic(queryEmbedding: queryEmbedding, in: container)
+            guard !Task.isCancelled else { return }
+            if let store = appState.historyStore {
+                semanticSupplement = rankedIDs.compactMap(store.item(for:))
+            } else {
+                let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                semanticSupplement = rankedIDs.compactMap { byID[$0] }
+            }
+        } else {
+            let snapshot = items
+            let byID = Dictionary(snapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            semanticSupplement = SemanticSearch
+                .rank(queryEmbedding: queryEmbedding, candidates: snapshot.map { ($0.id, $0.embeddingData) })
+                .compactMap { byID[$0] }
+        }
     }
 }

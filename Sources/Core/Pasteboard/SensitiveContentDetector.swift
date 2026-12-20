@@ -502,9 +502,11 @@ public enum SensitiveContentDetector {
     /// was, so the rewrite is idempotent.
     public static func modernisedMask(_ mask: String) -> String {
         switch mask {
-        case "Password line (hidden)", "Secret assignment (hidden)", "Access token (hidden)": return dotsOnlyMask
+        case "Password line (hidden)", "Secret assignment (hidden)", "Access token (hidden)",
+             "•••• (private key hidden)":
+            return dotsOnlyMask
         case "•••-••-•••• (SSN)": return "•••-••-••••"
-        case _ where mask.hasPrefix("🔒 ") && mask.hasSuffix("PRIVATE KEY"): return "•••• (private key hidden)"
+        case _ where mask.hasPrefix("🔒 ") && mask.hasSuffix("PRIVATE KEY"): return dotsOnlyMask
         default: break
         }
         if mask.hasSuffix(" (card number in text)") {

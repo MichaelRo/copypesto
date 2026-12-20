@@ -33,8 +33,7 @@ struct SmartRulesDraft: Equatable {
     /// Nil when the data is not a rule set this version can read and compile (a newer schema), so the editor leaves
     /// such a collection's rules alone.
     init?(data: Data?) {
-        guard let data, let rules = try? SmartCollectionPredicate.decodeRuleSet(data),
-              SmartCollectionPredicate.canCompileRuleSet(rules) else { return nil }
+        guard let rules = Pinboard.compiledRuleSet(from: data) else { return nil }
         ruleSet = rules
         identities = Self.identities(for: rules)
     }

@@ -2,42 +2,62 @@
 #if os(macOS)
 import AppKit
 
-/// One `NSPasteboard`, read from anywhere. Apple does not mark `NSPasteboard` `Sendable`, so it is wrapped here, not
-/// declared so for everyone. The watcher reads it on its own actor while the app writes it on the main thread, which
-/// is not a single-queue invariant. It holds because every individual call goes to the pasteboard server, which
-/// serialises them, and `tick()` re-checks `changeCount` after each suspension to notice a write that landed in
-/// between. This type only reads; the one place that writes keeps its `NSPasteboard` on the main actor.
+/// One `NSPasteboard`, serialized for cross-thread access.
+///
+/// `NSPasteboard` is not thread-safe: its internal type cache (`-[NSPasteboard _updateTypeCacheIfNeeded]`) throws
+/// `NSRangeException` on macOS 27.3 when read concurrently with `clearContents()`/`setString(_:forType:)`. All reads
+/// through `SystemPasteboard` and all Pesto writes through `AppPasteboard.withBoardLock` / `OwnWriteGate.write`
+/// therefore serialize on `sharedBoardLock` (verified race-free under ThreadSanitizer on macOS 27.3).
 public final class SystemPasteboard: PasteboardReading, @unchecked Sendable {
-    private let board: NSPasteboard
+    /// Shared recursive lock serializing cross-thread reads (`SystemPasteboard`) and main-actor writes
+    /// (`AppPasteboard.withBoardLock` / `OwnWriteGate.write`). Recursive so nested reads inside a write block cannot
+    /// deadlock.
+    public static let sharedBoardLock = NSRecursiveLock()
 
-    public init(_ board: NSPasteboard) {
+    private let board: NSPasteboard
+    private let lock: NSRecursiveLock
+
+    public init(_ board: NSPasteboard, lock: NSRecursiveLock = SystemPasteboard.sharedBoardLock) {
         self.board = board
+        self.lock = lock
+    }
+
+    public func withBoardLock<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return try body()
+    }
+
+    public func withBoard<T>(_ body: (NSPasteboard) throws -> T) rethrows -> T {
+        try withBoardLock { try body(board) }
     }
 
     public var changeCount: Int {
-        board.changeCount
+        withBoardLock { board.changeCount }
     }
 
     public func types() -> [NSPasteboard.PasteboardType] {
-        board.types ?? []
+        withBoardLock { board.types ?? [] }
     }
 
     public func data(forType type: NSPasteboard.PasteboardType) -> Data? {
-        board.data(forType: type)
+        withBoardLock { board.data(forType: type) }
     }
 
     public func string(forType type: NSPasteboard.PasteboardType) -> String? {
-        board.string(forType: type)
+        withBoardLock { board.string(forType: type) }
     }
 
     public func fileURLs() -> [URL] {
-        let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        return urls ?? []
+        withBoardLock {
+            let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+            return urls ?? []
+        }
     }
 
     @available(macOS 15.4, *)
     public var accessBehavior: NSPasteboard.AccessBehavior {
-        board.accessBehavior
+        withBoardLock { board.accessBehavior }
     }
 }
 #endif

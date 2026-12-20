@@ -21,17 +21,18 @@ public final class UndoHistory: Sendable {
         self.maxHeldBytes = maxHeldBytes
     }
 
-    /// Adds a new action, which ends any redo. An entry larger than the whole budget is not kept: returns false.
+    /// Adds a new action, which ends any redo. An entry larger than the whole budget is not kept: returns false,
+    /// while still clearing any stale redo stack from before the new mutation.
     @discardableResult
     public func record(_ entry: UndoEntry) -> Bool {
-        guard entry.heldBytes <= maxHeldBytes else { return false }
         state.withLock {
             $0.redo.removeAll()
+            guard entry.heldBytes <= maxHeldBytes else { return false }
             $0.undo.append(entry)
             $0.recorded += 1
             trim(&$0)
+            return true
         }
-        return true
     }
 
     public func clear() {

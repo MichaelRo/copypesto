@@ -205,10 +205,7 @@ struct CollectionListView: View {
             triggerBundleID: nil
         )
         appState.attempt("Couldn\u{2019}t add the collection") {
-            try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
-                predicate: #Predicate { $0.id == id }
-            )).forEach(modelContext.delete)
-            try appState.collectionStore(context: modelContext).insert(.create, [board])
+            try appState.collectionStore(context: modelContext).insert(.create, [board], clearingTombstones: true)
         }
         suggestions.removeAll { $0.id == suggestion.id }
     }

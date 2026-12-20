@@ -11,10 +11,20 @@ public struct StorageRetentionStore: RetentionStore {
     }
 
     public func retentionSnapshot(expiringBefore: Date) async throws -> RetentionSnapshot {
-        try await service.retentionSnapshot(expiringBefore: expiringBefore)
+        let service = service
+        return try await StorageWork.offMain {
+            try await service.retentionSnapshot(expiringBefore: expiringBefore)
+        }
     }
 
-    public func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int {
-        try await service.applyRetention(at: now, choosing: choosing)
+    public func applyRetention(
+        at now: Date,
+        choosing: @escaping @Sendable (RetentionSnapshot) -> [UUID]
+    ) async throws
+    -> Int {
+        let service = service
+        return try await StorageWork.offMain {
+            try await service.applyRetention(at: now, choosing: choosing)
+        }
     }
 }

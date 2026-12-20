@@ -37,10 +37,6 @@ final class SemanticRanking {
 
     @concurrent
     static func rank(queryEmbedding: Data, container: ModelContainer) async -> [UUID] {
-        let context = ModelContext(container)
-        guard let items = try? context.fetch(FetchDescriptor<ClipboardItem>()) else { return [] }
-        return SemanticSearch.rank(
-            queryEmbedding: queryEmbedding, candidates: items.map { ($0.id, $0.embeddingData) }
-        )
+        await StorageWork.rankSemantic(queryEmbedding: queryEmbedding, in: container)
     }
 }

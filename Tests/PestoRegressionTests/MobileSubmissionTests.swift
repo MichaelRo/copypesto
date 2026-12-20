@@ -47,7 +47,7 @@ struct MobileSubmissionTests {
         #expect((plist["NSPrivacyCollectedDataTypes"] as? [Any])?.isEmpty == true)
     }
 
-    @Test("each iOS bundle names the reason for preferences and file dates", arguments: bundleFolders)
+    @Test("each iOS bundle names the reason for every required-reason API its sources call", arguments: bundleFolders)
     func requiredReasons(folder: String) throws {
         let plist = try manifest(in: folder)
         let entries = try #require(plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
@@ -58,6 +58,26 @@ struct MobileSubmissionTests {
         })
         #expect(reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == ["CA92.1"])
         #expect(reasons["NSPrivacyAccessedAPICategoryFileTimestamp"]?.contains("C617.1") == true)
+
+        let sourceSubdir = folder.replacingOccurrences(of: "Sources/", with: "")
+        let files = (try? SourceTree.swiftFiles(in: sourceSubdir, minimum: 0)) ?? []
+        let combined = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
+        if combined.contains("UITextInputMode.activeInputModes") {
+            let message = "\(folder) calls UITextInputMode.activeInputModes and must declare "
+                + "NSPrivacyAccessedAPICategoryActiveKeyboards (54BD.1)"
+            #expect(
+                reasons["NSPrivacyAccessedAPICategoryActiveKeyboards"]?.contains("54BD.1") == true,
+                Comment(rawValue: message)
+            )
+        }
+        if combined.contains("systemUptime") {
+            let message = "\(folder) calls systemUptime and must declare "
+                + "NSPrivacyAccessedAPICategorySystemBootTime (35F9.1)"
+            #expect(
+                reasons["NSPrivacyAccessedAPICategorySystemBootTime"]?.contains("35F9.1") == true,
+                Comment(rawValue: message)
+            )
+        }
     }
 
     @Test("each iOS bundle target compiles a folder that holds its privacy manifest", arguments: bundleTargets)

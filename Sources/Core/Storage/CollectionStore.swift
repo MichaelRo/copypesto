@@ -26,8 +26,17 @@ public struct CollectionStore {
         })
     }
 
-    /// Inserts new collections and saves.
-    public func insert(_ kind: CollectionChangeKind, _ boards: [Pinboard]) throws {
+    /// Inserts new collections and saves. When `clearingTombstones` is true, any deletion tombstones matching the
+    /// inserted collection IDs are removed in the same save (e.g. re-adding a built-in suggestion like Snippets).
+    public func insert(_ kind: CollectionChangeKind, _ boards: [Pinboard], clearingTombstones: Bool = false) throws {
+        if clearingTombstones {
+            for board in boards {
+                let id = board.id
+                try context.fetch(FetchDescriptor<DeletedItemTombstone>(
+                    predicate: #Predicate { $0.id == id }
+                )).forEach(context.delete)
+            }
+        }
         boards.forEach { context.insert($0) }
         try context.saveOrRollback()
         record(kind, boards.map { CollectionChange(id: $0.id, before: nil, after: PinboardSnapshot($0)) })

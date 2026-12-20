@@ -188,6 +188,24 @@ final class AppState {
         return true
     }
 
+    /// A clip dropped on the Pinned chip pins it (with Undo) while honoring history and collection locks.
+    @discardableResult
+    func pinDroppedClip(in context: ModelContext) -> Bool {
+        defer {
+            draggingItemID = nil
+            isDragging = false
+        }
+        guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+        descriptor.fetchLimit = 1
+        guard let item = try? context.fetch(descriptor).first else { return false }
+        guard collectionLock.admits(collectionID: item.collectionID, in: selectedCollectionID) else { return false }
+        if !item.isPinned {
+            clipEditor(context: context).edit(item) { $0.isPinned = true }
+        }
+        return true
+    }
+
     /// Mirrors `PasteboardWatcher.isPaused`. Toggled via the menu bar; the menu bar reads
     /// this to show the current state without crossing an actor boundary on every render.
     var isCapturingPaused = false

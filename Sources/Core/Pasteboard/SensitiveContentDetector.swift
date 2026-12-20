@@ -193,7 +193,7 @@ public enum SensitiveContentDetector {
     /// slow
     /// and, through `try?`, silent when it failed, which would have switched a detector off without a sign.
     private enum Patterns {
-        static let creditCard = compile(#"\b(?:\d[ -]?){12,18}\d\b"#)
+        static let creditCard = compile(#"(?<![0-9A-Za-z])[0-9](?:[ -]?[0-9]){12,18}(?![0-9A-Za-z])"#)
         static let embeddedCard = compile(#"(?<![0-9])[0-9](?:[ -]?[0-9]){12,18}(?![0-9])"#)
         static let ssn = compile(#"(?<![0-9A-Za-z-])(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?![0-9A-Za-z-])"#)
         static let jwt = compile(#"^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$"#)

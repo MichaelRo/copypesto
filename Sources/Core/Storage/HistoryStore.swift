@@ -36,6 +36,10 @@ public final class HistoryStore {
     /// Changes only when clip membership, order, or non-search filter fields change, avoiding grid re-runs on
     /// background metadata saves (`linkTitle`, `detectedLanguage`).
     public private(set) var structuralRevision = 0
+    /// Changes only when an existing clip's in-place media state (`analysisPending` or `byteSize`) changes, so cards
+    /// redraw live when media analysis finishes or a still upgrades to a GIF without re-running filters or reacting to
+    /// background metadata saves.
+    public private(set) var mediaRevision = 0
     /// Increments only when a sync batch applies or refreshes changes, so views can settle without pop-in bounce.
     public private(set) var syncRevision = 0
 
@@ -50,10 +54,16 @@ public final class HistoryStore {
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
     /// Saves of this history posted but not yet handled on the main actor (`waitForRefresh`).
     @ObservationIgnored private let savesInFlight = SavesInFlight()
+    private struct MediaState: Equatable {
+        let analysisPending: Bool
+        let byteSize: Int
+    }
+
     @ObservationIgnored private var itemsByID: [UUID: ClipboardItem] = [:]
+    @ObservationIgnored private var mediaStatesByID: [UUID: MediaState] = [:]
     @ObservationIgnored private var index: HistoryIndex?
-    @ObservationIgnored private var build: IndexBuild?
-    @ObservationIgnored private var buildTask: Task<Void, Never>?
+    @ObservationIgnored var build: IndexBuild?
+    @ObservationIgnored var buildTask: Task<Void, Never>?
     @ObservationIgnored private var memoryPressure: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var pendingInserted: Set<PersistentIdentifier> = []
     @ObservationIgnored private var pendingUpdated: Set<PersistentIdentifier> = []
@@ -64,7 +74,7 @@ public final class HistoryStore {
 
     /// The rows of an index being built a few hundred at a time, so a first show over thousands of clips never holds
     /// the main thread for a frame.
-    private struct IndexBuild {
+    struct IndexBuild {
         var remaining: ArraySlice<ClipboardItem>
         var rows: [HistoryRow] = []
     }
@@ -182,6 +192,7 @@ public final class HistoryStore {
         index = nil
         items = []
         itemsByID = [:]
+        mediaStatesByID = [:]
         clearPendingQueue()
         pendingBatchCatchUp = false
         isStale = true
@@ -237,8 +248,12 @@ public final class HistoryStore {
         let filterScopeChanged = current.apply(upserting: [item])
         index = current
         itemsByID[item.id] = item
+        let nextMedia = MediaState(analysisPending: item.analysisPending, byteSize: item.byteSize)
+        let mediaChanged = mediaStatesByID[item.id].map { $0 != nextMedia } ?? false
+        mediaStatesByID[item.id] = nextMedia
         revision &+= 1
         if filterScopeChanged { structuralRevision &+= 1 }
+        if mediaChanged { mediaRevision &+= 1 }
     }
 
     public func refresh() {
@@ -253,6 +268,10 @@ public final class HistoryStore {
         do {
             items = try context.fetch(descriptor)
             itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            mediaStatesByID = Dictionary(
+                items.map { ($0.id, MediaState(analysisPending: $0.analysisPending, byteSize: $0.byteSize)) },
+                uniquingKeysWith: { first, _ in first }
+            )
             refreshPinboards()
             startIndexBuild()
         } catch {
@@ -374,10 +393,12 @@ public final class HistoryStore {
             let gone = Set(deleted)
             for row in current.rows where gone.contains(row.modelID) {
                 itemsByID[row.id] = nil
+                mediaStatesByID[row.id] = nil
             }
             current.apply(removing: gone)
         }
         var filterScopeChanged = !deleted.isEmpty
+        var mediaChanged = false
         let changed = Array(Set(inserted + updated))
         if !changed.isEmpty {
             let descriptor = FetchDescriptor<ClipboardItem>(
@@ -387,6 +408,11 @@ public final class HistoryStore {
                 let fetched = try context.fetch(descriptor)
                 for item in fetched {
                     itemsByID[item.id] = item
+                    let nextMedia = MediaState(analysisPending: item.analysisPending, byteSize: item.byteSize)
+                    if let previous = mediaStatesByID[item.id], previous != nextMedia {
+                        mediaChanged = true
+                    }
+                    mediaStatesByID[item.id] = nextMedia
                 }
                 if current.apply(upserting: fetched) {
                     filterScopeChanged = true
@@ -406,6 +432,9 @@ public final class HistoryStore {
             if filterScopeChanged {
                 structuralRevision &+= 1
             }
+            if mediaChanged {
+                mediaRevision &+= 1
+            }
         }
     }
 
@@ -419,10 +448,12 @@ public final class HistoryStore {
             self?.refresh()
         }
     }
+}
 
-    // MARK: - Building the index
+// MARK: - Building the index
 
-    private func startIndexBuild() {
+extension HistoryStore {
+    func startIndexBuild() {
         buildTask?.cancel()
         index = nil
         build = IndexBuild(remaining: items[...])
@@ -434,7 +465,7 @@ public final class HistoryStore {
         }
     }
 
-    private func buildSlice(_ count: Int) {
+    func buildSlice(_ count: Int) {
         guard var current = build else { return }
         let slice = current.remaining.prefix(count)
         current.rows.append(contentsOf: slice.map { HistoryRow($0) })
@@ -447,7 +478,7 @@ public final class HistoryStore {
         }
     }
 
-    private func finishBuild() {
+    func finishBuild() {
         buildTask?.cancel()
         while build != nil {
             buildSlice(Self.indexSlice)

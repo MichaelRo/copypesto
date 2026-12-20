@@ -399,6 +399,27 @@ struct SensitiveContentDetectorTests {
             #expect(!mask.isEmpty)
         }
     }
+
+    // MARK: - Embossed credit card OCR (trailing shadow glyphs & Luhn integrity)
+
+    @Test("a Luhn-valid credit card line with a trailing embossed-shadow non-ASCII glyph is detected")
+    func whenEmbossedCardLineHasTrailingNonASCIIGlyph_thenDetected() {
+        // Vision OCR frequently appends a spurious accented glyph from the embossed 3D shadow after the last digit.
+        let singleLine = "4000 1234 5678 9017š"
+        #expect(SensitiveContentDetector.detect(in: singleLine)?.category == .creditCard)
+        #expect(SensitiveContentDetector.detect(in: singleLine)?.maskedPreview == "•••• •••• •••• 9017")
+
+        let multiLine = "Visa Platinum\n4000 1234 5678 9017š\nGOOD THRU 00/00\nCARDHOLDER NAME"
+        #expect(SensitiveContentDetector.detectAnywhere(in: multiLine)?.category == .creditCard)
+    }
+
+    @Test("a stock dummy card number with invalid Luhn checksum is still rejected, as are ASCII alphanumeric tokens")
+    func whenCardFailsLuhnOrIsInsideASCIIIdentifier_thenNotDetected() {
+        // 4000 1234 5678 9010 has Luhn sum 53 (not divisible by 10); weakening Luhn would false-positive order IDs.
+        #expect(SensitiveContentDetector.detect(in: "4000 1234 5678 9010") == nil)
+        #expect(SensitiveContentDetector.detect(in: "4000 1234 5678 9010š") == nil)
+        #expect(SensitiveContentDetector.detect(in: "abc4000123456789017def") == nil)
+    }
 }
 
 @Suite("Scanning a long text for a secret")

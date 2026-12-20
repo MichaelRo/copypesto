@@ -85,7 +85,7 @@ extension HostedGlobals {
             #expect(!delegate.stackHUDController.viewModel.isCovered)
         }
 
-        @Test("Secret card drag includes clip-id and in-memory text without creating a cleartext temp file")
+        @Test("Secret card drag registers in-memory text only without clip-id file promise or cleartext temp file")
         func whenDraggingSecretCard_thenNoCleartextTempFileIsRegistered() throws {
             let item = ClipboardItem(
                 type: .text,
@@ -106,9 +106,10 @@ extension HostedGlobals {
             #expect(card.concealment.allowsDrag)
             #expect(!ClipboardCard.offersFileRepresentation(for: item))
             let provider = card.makeItemProvider()
-            #expect(provider.hasItemConformingToTypeIdentifier("\(AppIdentity.bundleID).clip-id"))
+            #expect(!provider.hasItemConformingToTypeIdentifier("\(AppIdentity.bundleID).clip-id"))
+            #expect(!provider.hasItemConformingToTypeIdentifier("public.file-url"))
             #expect(provider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
-            #expect(provider.registeredTypeIdentifiers.count == 3)
+            #expect(provider.registeredTypeIdentifiers == ["public.utf8-plain-text"])
         }
 
         @Test("Secret shown on the shelf opens Clip Details unlocked and editable, and lockHistory clears it")

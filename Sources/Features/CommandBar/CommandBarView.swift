@@ -37,6 +37,7 @@ struct CommandBarView: View {
     @State var chipFrozenFrames: [UUID: CGRect]?
     @State var chipFrames: [UUID: CGRect] = [:]
     @State var isAllDropTarget = false
+    @State var isPinnedDropTarget = false
     @State private var isNewCollectionDropTarget = false
     @State var chipsContentWidth: CGFloat?
     @State var customRangeSingleDay = false
@@ -559,6 +560,7 @@ struct CommandBarView: View {
     }
 
     func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
+        guard !appState.isHistoryLockedNow() else { return }
         if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
             return
         }

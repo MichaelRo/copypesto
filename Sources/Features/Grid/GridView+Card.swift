@@ -299,6 +299,8 @@ extension GridView {
     }
 
     var cardRow: some View {
+        // Subscribe only to in-place media state changes (`analysisPending`, `byteSize`), never broad metadata saves.
+        _ = appState.historyStore?.mediaRevision
         let actions = cardActions
         let editor = clipEditor
         let collections = cachedCollections

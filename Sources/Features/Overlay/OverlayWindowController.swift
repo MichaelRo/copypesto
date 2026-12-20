@@ -67,7 +67,7 @@ final class OverlayWindowController {
         dragClearanceTimer?.invalidate()
         dragClearancePhase = .insidePanel
         updateDragClearance()
-        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateDragClearance() }
         }
         RunLoop.main.add(timer, forMode: .common)

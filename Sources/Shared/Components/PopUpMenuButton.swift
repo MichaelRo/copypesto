@@ -26,7 +26,7 @@ struct PopUpMenuButton<Label: View>: View {
 
     var body: some View {
         Button(action: present, label: label)
-            .background(MenuAnchorView(anchor: anchor))
+            .background(MenuAnchorView(anchor: anchor).accessibilityHidden(true))
             .onChange(of: openRequest) {
                 DispatchQueue.main.async { present() }
             }
@@ -38,6 +38,16 @@ struct PopUpMenuButton<Label: View>: View {
         let targets = MenuActionTargets()
         let menu = nativeMenu(for: items, targets: targets)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.height : 0), in: view)
+    }
+
+    /// Presents a native menu at the current pointer location without embedding an `NSViewRepresentable` anchor
+    /// (needed inside `.accessibilityElement(children: .ignore)` shelf cards so macOS does not snap `AXActivationPoint`
+    /// onto a subview).
+    @MainActor
+    static func presentAtPointer(items: [PopUpMenuItem]) {
+        let targets = MenuActionTargets()
+        let menu = nativeMenu(for: items, targets: targets)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 }
 

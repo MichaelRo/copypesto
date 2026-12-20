@@ -185,9 +185,17 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         XCTAssertTrue(cards.element(boundBy: 3).waitUntilExists(timeout: 5), "All should show multiple clips")
 
         parkPointer()
+        let firstAllLabel = cards.element(boundBy: 0).label
         for _ in 0..<14 {
             overlay.typeKey(.rightArrow, modifierFlags: [])
         }
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                let lead = self.cards.matching(NSPredicate(format: "label == %@", firstAllLabel)).firstMatch
+                return !lead.exists || !self.overlay.frame.intersects(lead.frame)
+            },
+            "All shelf should actually scroll past the first card before switching to Solo"
+        )
         soloChip.click()
         XCTAssertTrue(
             waitForCondition(timeout: 5) { soloChip.isSelected },

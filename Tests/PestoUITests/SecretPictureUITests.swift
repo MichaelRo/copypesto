@@ -90,6 +90,7 @@ final class SecretPictureUITests: PestoUITestCase {
 
         hidden.rightClick()
         chooseMenuItem("Privacy", "Not a Secret")
+        waitForNonExistence(hidden, timeout: 10, "Not a Secret must remove the hidden secret cover")
         XCTAssertTrue(card(containing: "image").waitUntilExists(timeout: 10), "Not a Secret must restore the picture")
     }
 }

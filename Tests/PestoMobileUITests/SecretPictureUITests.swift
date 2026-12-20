@@ -82,9 +82,13 @@ final class SecretPictureUITests: MobileUITestCase {
         notASecret.tap()
         XCTAssertTrue(showAnyway.waitForExistence(timeout: timeout))
         showAnyway.tap()
+        XCTAssertTrue(showAnyway.waitForNonExistence(timeout: timeout), "confirmation dialog should dismiss")
 
         if UIDevice.current.userInterfaceIdiom == .phone {
-            app.buttons["Done"].firstMatch.tap()
+            let done = app.buttons["Done"].firstMatch
+            if done.waitForExistence(timeout: 2) {
+                done.tap()
+            }
         }
         XCTAssertTrue(
             card(containing: "Hidden picture", in: app).waitForNonExistence(timeout: timeout),

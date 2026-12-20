@@ -98,6 +98,7 @@ public actor StorageService: ModelActor {
     var historyWipeGeneration: UInt64 = 0
     var pendingEmbeddings: [UUID: Task<Void, Never>] = [:]
     var pendingAnalyses: [UUID: Task<Void, Never>] = [:]
+    var inFlightGIFUpgrades: Set<UUID> = []
     var pendingItemTasks: [UUID: Set<UUID>] = [:]
     let remoteGIFFetcher: (@Sendable (URL) async -> Data?)?
     var runningAnalyses = 0

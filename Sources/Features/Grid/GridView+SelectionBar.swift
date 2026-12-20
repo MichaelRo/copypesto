@@ -192,18 +192,19 @@ extension GridView {
                 }
                 guard let ready = await appState.expandedStackItems([templateItem], sources: [source]),
                       let expanded = ready.first else { return }
+                guard !appState.isHistoryLockedNow(), !appState.isWithheldByCollectionLock(item) else { return }
                 let resolvedText: String = switch expanded.payloadKind {
                 case let .text(str), let .richText(str): str
                 case .nonText: text
                 }
-                startSplitStack(from: resolvedText, by: split, isProtected: isProtected)
+                startSplitStack(from: resolvedText, by: split, isProtected: isProtected, captureFocus: false)
             }
             return
         }
-        startSplitStack(from: text, by: split, isProtected: isProtected)
+        startSplitStack(from: text, by: split, isProtected: isProtected, captureFocus: true)
     }
 
-    private func startSplitStack(from text: String, by split: StackSplit, isProtected: Bool) {
+    private func startSplitStack(from text: String, by split: StackSplit, isProtected: Bool, captureFocus: Bool) {
         let (chosen, leftOut) = PasteStack.Item.parts(of: text, by: split, isProtected: isProtected)
         guard chosen.count > 1 else { return }
         if leftOut > 0 {
@@ -211,7 +212,7 @@ extension GridView {
                 "Paste One by One takes \(CountText.clips(PasteStack.maxItems)) or 50 MB. The first ones are in it."
             )
         }
-        if !appState.isOverlayVisible {
+        if captureFocus, !appState.isOverlayVisible {
             appState.pasteCoordinator.focusRestoration.capture()
         }
         selection.clear()

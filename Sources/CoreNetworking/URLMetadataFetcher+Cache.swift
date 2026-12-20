@@ -94,6 +94,11 @@ extension URLMetadataFetcher {
         }
         if hostCooldowns.count > 100 {
             hostCooldowns = hostCooldowns.filter { $0.value.until > now }
+            while hostCooldowns.count > 100,
+                  let earliest = hostCooldowns.min(by: { $0.value.until < $1.value.until })?.key
+            {
+                hostCooldowns.removeValue(forKey: earliest)
+            }
         }
     }
 
@@ -114,6 +119,11 @@ extension URLMetadataFetcher {
         if lastHostFetchTime.count > 100 {
             let current = ContinuousClock.now
             lastHostFetchTime = lastHostFetchTime.filter { $0.value > current }
+            while lastHostFetchTime.count > 100,
+                  let earliest = lastHostFetchTime.min(by: { $0.value < $1.value })?.key
+            {
+                lastHostFetchTime.removeValue(forKey: earliest)
+            }
         }
     }
 

@@ -14,7 +14,9 @@ struct ClipInspectorPreview: View {
     @State private var picture: NSImage?
     @State private var pictureIsAnimated = false
     @State private var recognizedText: String?
+    @State private var recognizedTextHeight: CGFloat = 0
     @State private var copiedRecognizedText = false
+    @State private var copyResetTask: Task<Void, Never>?
     @State private var fileThumbnail: NSImage?
     @State private var missing: [URL] = []
     /// Read when the view is made, not on every draw: a file clip's paths are its sealed text.
@@ -42,7 +44,25 @@ struct ClipInspectorPreview: View {
         switch item.type {
         case .image:
             pictureBody
-                .task(id: item.id) { await loadPicture() }
+                .task(id: PictureTaskKey(
+                    id: item.id,
+                    byteSize: item.byteSize,
+                    analysisPending: item.analysisPending,
+                    sensitivityRaw: item.sensitivityRaw,
+                    contentHash: item.contentHash
+                )) {
+                    await loadPicture()
+                }
+                .onChange(of: item.id) {
+                    copyResetTask?.cancel()
+                    copyResetTask = nil
+                    copiedRecognizedText = false
+                    recognizedTextHeight = 0
+                }
+                .onDisappear {
+                    copyResetTask?.cancel()
+                    copyResetTask = nil
+                }
         case .file:
             fileBody
                 .task(id: item.id) { await loadFiles() }
@@ -113,8 +133,10 @@ struct ClipInspectorPreview: View {
                         ) {
                             appState.copyRecognizedText(of: item)
                             copiedRecognizedText = true
-                            Task {
+                            copyResetTask?.cancel()
+                            copyResetTask = Task {
                                 try? await Task.sleep(for: .seconds(1.5))
+                                guard !Task.isCancelled else { return }
                                 copiedRecognizedText = false
                             }
                         }
@@ -125,8 +147,13 @@ struct ClipInspectorPreview: View {
                         Text(text)
                             .font(.callout)
                             .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { height in
+                                recognizedTextHeight = height
+                            })
                     }
+                    .frame(height: recognizedTextHeight > 0 ? min(recognizedTextHeight, 110) : nil)
                     .frame(maxHeight: 110)
                 }
                 .padding(.horizontal, 10)
@@ -191,6 +218,14 @@ struct ClipInspectorPreview: View {
     private static func icon(for url: URL, exists: Bool) -> NSImage {
         if exists { return NSWorkspace.shared.icon(forFile: url.path) }
         return NSWorkspace.shared.icon(for: .init(filenameExtension: url.pathExtension) ?? .data)
+    }
+
+    private struct PictureTaskKey: Hashable {
+        let id: UUID
+        let byteSize: Int
+        let analysisPending: Bool
+        let sensitivityRaw: String?
+        let contentHash: String
     }
 
     private func loadPicture() async {

@@ -45,4 +45,19 @@ struct PasteboardWatcherTransientPictureTests {
         let capture = try #require(collector.first)
         #expect(capture.typeIdentifier == NSPasteboard.PasteboardType.fileURL.rawValue)
     }
+
+    @Test("a symlink inside a temp folder is rejected by isTransientTempFile and RemoteFileClip.picture")
+    func whenTempFolderContainsSymlink_thenRejected() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let targetFile = dir.appendingPathComponent("real.gif")
+        try SeedFixtures.animatedGIFData(side: 16).write(to: targetFile)
+        let symlinkURL = dir.appendingPathComponent("link.gif")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: targetFile)
+
+        #expect(!RemoteFileClip.isTransientTempFile(symlinkURL))
+        #expect(RemoteFileClip.picture(from: [symlinkURL]) == nil)
+    }
 }

@@ -95,12 +95,28 @@ public struct OCRService: TextRecognizing {
         }
         return lines
             .map { line in
-                line.sorted { $0.box.minX < $1.box.minX }
-                    .map(\.text)
-                    .joined(separator: " ")
+                let isRTL = Self.isDominantlyRTL(line.map(\.text).joined())
+                let ordered = isRTL
+                    ? line.sorted { $0.box.maxX > $1.box.maxX }
+                    : line.sorted { $0.box.minX < $1.box.minX }
+                return ordered.map(\.text).joined(separator: " ")
             }
             .joined(separator: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func isDominantlyRTL(_ text: String) -> Bool {
+        var rtl = 0
+        var ltr = 0
+        for scalar in text.unicodeScalars {
+            let codePoint = scalar.value
+            if (codePoint >= 0x0590 && codePoint <= 0x05FF) || (codePoint >= 0x0600 && codePoint <= 0x06FF) {
+                rtl += 1
+            } else if (codePoint >= 0x0041 && codePoint <= 0x005A) || (codePoint >= 0x0061 && codePoint <= 0x007A) {
+                ltr += 1
+            }
+        }
+        return rtl > ltr
     }
 
     private static func performRecognition(imageData: Data) -> String? {
@@ -132,10 +148,10 @@ public struct OCRService: TextRecognizing {
         let primary = joinObservations(observations)
 
         // Language correction can turn stylized or embossed card digits into letters (0->O, 5->S). When the primary
-        // pass saw digits (or nothing at all) without finding a secret, run a literal pass with language correction off
-        // so credit cards and keys in photos are still caught.
+        // pass saw at least 6 digits without finding a secret, run a literal pass with language correction off so
+        // credit cards and keys in photos are still caught without doubling Vision work on textless photos.
         let digitCount = primary.unicodeScalars.count(where: { CharacterSet.decimalDigits.contains($0) })
-        if SensitiveContentDetector.detectAnywhere(in: primary) == nil, primary.isEmpty || digitCount >= 6 {
+        if SensitiveContentDetector.detectAnywhere(in: primary) == nil, digitCount >= 6 {
             let literalRequest = VNRecognizeTextRequest()
             literalRequest.recognitionLevel = .accurate
             literalRequest.usesLanguageCorrection = false
@@ -145,9 +161,7 @@ public struct OCRService: TextRecognizing {
                     return (text, observation.boundingBox)
                 }
                 let literal = joinObservations(rawObservations)
-                if !literal.isEmpty,
-                   primary.isEmpty || SensitiveContentDetector.detectAnywhere(in: literal) != nil
-                {
+                if !literal.isEmpty, SensitiveContentDetector.detectAnywhere(in: literal) != nil {
                     return literal
                 }
             }

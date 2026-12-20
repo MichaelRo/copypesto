@@ -20,11 +20,12 @@ extension StorageService {
     /// Fetches a deferred GIF on demand when the person explicitly clicks Show on a blurred still clip (ADR 0006).
     /// Respects strict skip-sensitive-media, Link Previews, lock state, and host guards via `remoteGIFFetcher`.
     public func upgradePendingGIFIfNeeded(id itemID: UUID) async {
-        guard !skipSensitiveMedia() else { return }
+        guard !skipSensitiveMedia(), !inFlightGIFUpgrades.contains(itemID) else { return }
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first,
               item.type == .image,
+              item.sensitivityRaw == nil,
               item.blob?.mimeType != "com.compuserve.gif",
               let raw = item.metadata.pendingGIFSourceURL,
               let address = URL(string: raw) else { return }
@@ -36,7 +37,7 @@ extension StorageService {
     /// flags is still kept, so Show plays it, and the clip is flagged. Tracked, so `waitForBackgroundWork()` waits for
     /// it.
     func startGIFUpgrade(of itemID: UUID, from address: URL, screens: Bool) {
-        guard let fetcher = remoteGIFFetcher else { return }
+        guard let fetcher = remoteGIFFetcher, inFlightGIFUpgrades.insert(itemID).inserted else { return }
         let screener = imageScreener
         let taskID = UUID()
         let task = Task.detached(priority: .utility) { [self] in
@@ -48,9 +49,14 @@ extension StorageService {
                 }
             }
             fetching.end()
-            await endAnalysis(taskID, for: itemID)
+            await finishGIFUpgrade(itemID, taskID: taskID)
         }
         trackBackgroundTask(taskID, for: itemID, in: &pendingAnalyses, task: task)
+    }
+
+    private func finishGIFUpgrade(_ itemID: UUID, taskID: UUID) {
+        inFlightGIFUpgrades.remove(itemID)
+        endAnalysis(taskID, for: itemID)
     }
 
     /// Stores the GIF as the clip's data, so the card plays it and a paste carries it. Anything that is not a GIF, or

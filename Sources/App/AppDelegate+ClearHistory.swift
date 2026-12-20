@@ -2,6 +2,7 @@
 import AppKit
 import os
 import PestoCore
+import PestoCoreNetworking
 
 extension AppDelegate {
     /// Clears all non-pinned clips and any staged temporary preview or copy-as-file files, logging failures under
@@ -14,6 +15,7 @@ extension AppDelegate {
             appState.dismissUndoOffer()
             appState.clearShelfSuggestions()
             QuickLookPreviewController.sweepStaleTempFiles()
+            URLMetadataFetcher.shared.purgeMemoryCache()
             await rewriteWidgetAfterClear()
         } catch {
             Self.logger.error("\(context, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
@@ -33,6 +35,7 @@ extension AppDelegate {
                 appState.historyStore?.dropSearchText()
                 appState.dismissUndoOffer()
                 QuickLookPreviewController.sweepStaleTempFiles()
+                URLMetadataFetcher.shared.purgeMemoryCache()
                 AutoBackupSettings().lowerBaseline(by: ids.count)
                 await rewriteWidgetAfterClear()
                 if range == .all {

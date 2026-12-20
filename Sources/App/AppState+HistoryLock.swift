@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import PestoCore
+import PestoCoreNetworking
 
 @MainActor
 extension AppState {
@@ -107,6 +108,7 @@ extension AppState {
         historyStore?.setVisible(false)
         historyStore?.dropSearchText()
         LockCachePurge.clearAll()
+        URLMetadataFetcher.shared.purgeMemoryCache()
         QuickLookPreviewController.sweepStaleTempFiles()
     }
 }

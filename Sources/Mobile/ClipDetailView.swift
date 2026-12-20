@@ -20,6 +20,7 @@ struct ClipDetailView: View {
     @State private var revealedText: String?
     @State private var recognizedText: String?
     @State private var copiedRecognizedText = false
+    @State private var copyResetTask: Task<Void, Never>?
     @State var similarIDs: [UUID] = []
     @State var familyProposal: String?
     @State private var loadedID: UUID?
@@ -77,7 +78,14 @@ struct ClipDetailView: View {
             .accessibilityIdentifier(MobileAccessibilityID.clipDetail)
             .navigationTitle(item.type.presentation.label)
             .toolbar { toolbar(item, concealment: concealment) }
-            .task(id: TaskKey(id: item.id, covered: concealment.isConcealed, content: item.contentHash)) {
+            .task(id: TaskKey(
+                id: item.id,
+                covered: concealment.isConcealed,
+                content: item.contentHash,
+                byteSize: item.byteSize,
+                analysisPending: item.analysisPending,
+                sensitivityRaw: item.sensitivityRaw
+            )) {
                 await reloadDetail(for: item, concealment: concealment)
             }
             .onChange(of: appState.secretReveal.isShown(item.id)) { _, shown in
@@ -175,6 +183,8 @@ struct ClipDetailView: View {
         content = nil
         revealedText = nil
         recognizedText = nil
+        copyResetTask?.cancel()
+        copyResetTask = nil
         copiedRecognizedText = false
     }
 
@@ -196,7 +206,18 @@ struct ClipDetailView: View {
         guard !Task.isCancelled else { return }
         content = loaded
         loadedID = id
-        recognizedText = item.type == .image ? RecognizedText.text(of: item) : nil
+        if item.type == .image, let service = appState.storageService {
+            let lock = appState.secretReveal.collectionLock(
+                locked: AppDefaults.store.value(for: Setting.lockedCollections)
+            )
+            let fetchedOCR = try? await service.hoverRecognizedText(
+                id: id, collectionLock: lock, scope: library.collectionIDForReordering
+            )
+            guard !Task.isCancelled else { return }
+            recognizedText = fetchedOCR
+        } else {
+            recognizedText = nil
+        }
         revealedText = await revealed(
             id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
         )
@@ -214,10 +235,12 @@ struct ClipDetailView: View {
                     copiedRecognizedText ? "Copied" : "Copy Text",
                     systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
                 ) {
-                    Task {
+                    copyResetTask?.cancel()
+                    copyResetTask = Task {
                         if await appState.copyRecognizedText(of: item) {
                             copiedRecognizedText = true
                             try? await Task.sleep(for: .seconds(1.5))
+                            guard !Task.isCancelled else { return }
                             copiedRecognizedText = false
                         }
                     }
@@ -246,6 +269,9 @@ struct ClipDetailView: View {
         let id: UUID
         let covered: Bool
         let content: String
+        let byteSize: Int
+        let analysisPending: Bool
+        let sensitivityRaw: String?
     }
 
     @ViewBuilder
@@ -267,7 +293,11 @@ struct ClipDetailView: View {
             if !concealment.isNSFWBlurred, appState.secretReveal.isNSFWShown(item.id) {
                 Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hideNSFW(item.id) }
             } else {
-                Button("Show", systemImage: "eye") { appState.secretReveal.showNSFW(item.id) }
+                Button("Show", systemImage: "eye") {
+                    appState.secretReveal.showNSFW(item.id)
+                    let id = item.id
+                    Task { await appState.storageService?.upgradePendingGIFIfNeeded(id: id) }
+                }
             }
         }
     }

@@ -126,6 +126,14 @@ public final class URLMetadataFetcher {
         cache.removeAll()
         cacheOrder.removeAll()
         cachedBytes = 0
+        remoteOutcomes.removeAll()
+        remoteExpiryTask?.cancel()
+        remoteExpiryTask = nil
+        for request in remoteInFlight.values {
+            request.task.cancel()
+        }
+        remoteInFlight.removeAll()
+        lastHostFetchTime.removeAll()
     }
 
     private func installMemoryPressureObserver() {

@@ -24,6 +24,7 @@ struct CardDetailPopover: View {
     @State private var scrollEnds = ScrollEnds()
     @State private var ocrTextSize: CGSize?
     @State private var ocrScrollEnds = ScrollEnds()
+    @ScaledMetric(relativeTo: .caption) private var snippetTokenFontSize: CGFloat = 11.5
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.pestoAccent) private var accent
     @Environment(\.calendar) private var calendar
@@ -218,8 +219,9 @@ struct CardDetailPopover: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
-            let inPicture = (clip.recognizedText ?? clip.mediaPreview)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawRecognized = (clip.recognizedText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let shownRecognized = DetailPopoverContent.shown(rawRecognized)
+            let inPicture = shownRecognized.text
             if !inPicture.isEmpty {
                 let ocrWidth = Self.contentWidth - 20
                 let measured = ocrTextSize ?? CGSize(width: ocrWidth, height: Self.recognizedTextMaxHeight)
@@ -310,7 +312,7 @@ struct CardDetailPopover: View {
             case let .field(label, _, kind):
                 let name = label.isEmpty ? String(localized: "question") : label
                 var token = AttributedString(" \(name) ")
-                token.font = .system(size: 11.5, weight: .semibold)
+                token.font = .system(size: snippetTokenFontSize, weight: .semibold)
                 token.foregroundColor = kind == .context ? factsStyle : accent
                 token.backgroundColor = kind == .context ? Color.primary.opacity(0.08) : accent.opacity(0.14)
                 result.append(token)

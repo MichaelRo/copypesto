@@ -54,6 +54,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// A remote GIF address deferred because the still picture was flagged by the content filter: fetched only when
     /// the person explicitly clicks Show (ADR 0006). Local to this device, never synced or backed up.
     public var pendingGIFSourceURL: String?
+    /// When this clip was brought back by Undo after a deletion, so restoring an older backup that still carries the
+    /// deletion tombstone does not remove it again. Local to this device, never synced or backed up.
+    public var restoredAt: Date?
 
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
@@ -65,7 +68,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
         foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil,
         isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil,
-        pendingGIFSourceURL: String? = nil
+        pendingGIFSourceURL: String? = nil, restoredAt: Date? = nil
     ) {
         self.customTitle = customTitle
         self.userNote = userNote
@@ -90,6 +93,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.isConcealedCopy = isConcealedCopy
         self.concealedSourceBundleID = concealedSourceBundleID
         self.pendingGIFSourceURL = pendingGIFSourceURL
+        self.restoredAt = restoredAt
     }
 
     public var isEmpty: Bool {
@@ -101,6 +105,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
             && isConcealedCopy != true && concealedSourceBundleID == nil && pendingGIFSourceURL == nil
+            && restoredAt == nil
     }
 
     public static let pasteDayWindow = 30

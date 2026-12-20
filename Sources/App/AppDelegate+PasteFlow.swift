@@ -245,7 +245,7 @@ extension AppDelegate {
     /// front; the answer leaves the panel first so the keyboard goes back to it. The write goes through the gate (the
     /// watcher must not file the answer as a copy); Copy Result is the button for that.
     func pasteAIResult(_ result: AIResult) {
-        guard result.canPaste else { return }
+        guard !appState.isHistoryLockedNow(), result.canPaste else { return }
         appState.aiResult = nil
         aiResultController.hide()
         runPasteTask(.aiResult) { delegate in

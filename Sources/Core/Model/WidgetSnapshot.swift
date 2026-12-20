@@ -105,7 +105,9 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 
     public func isLockedAt(_ now: Date) -> Bool {
-        isLocked || (expiresAt.map { now >= $0 } ?? false)
+        if isLocked { return true }
+        guard let expiresAt else { return false }
+        return now < createdAt || now >= expiresAt
     }
 
     public func withExpiresAt(_ date: Date?) -> WidgetSnapshot {

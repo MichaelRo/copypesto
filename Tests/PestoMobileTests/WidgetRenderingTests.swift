@@ -347,7 +347,7 @@ struct WidgetRenderingTests {
     @Test("RecentClipsView evaluates lock expiration against entry.date so expired entries lock on schedule")
     func whenEntryDateReachesExpiry_thenViewRendersLockedState() throws {
         let full = try snapshot()
-        let expiry = Date.now.addingTimeInterval(3600)
+        let expiry = now.addingTimeInterval(3600)
         let expiring = full.withExpiresAt(expiry)
         let unlockedContent = WidgetContent(snapshot: expiring, size: .medium, now: expiry - 60)
         let lockedContent = WidgetContent(snapshot: expiring, size: .medium, now: expiry)

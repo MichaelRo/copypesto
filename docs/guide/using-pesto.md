@@ -99,7 +99,7 @@ clips with one color ("Color is Red") or with any color. Colors sync and are bac
 and iPad, touch and hold a card and choose **Color**.
 
 ## Pinning
-Pin a clip to keep it forever: pinned clips are never removed by the retention limits or by *Clear History*. When you have pinned clips that are not in a custom collection, a **Pinned** chip appears next to *All* in the chip bar.
+Pin a clip to keep it forever: pinned clips and clips in collections are never removed by the retention limits or by *Clear History*. When you have pinned clips that are not in a custom collection, a **Pinned** chip appears next to *All* in the chip bar.
 You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9**) that pastes them instantly.
 
 ## Pasting

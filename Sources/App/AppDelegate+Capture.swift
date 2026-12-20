@@ -23,6 +23,7 @@ extension AppDelegate {
             appState.privacySnapshot = { try? await service.privacySnapshot() }
             appState.commandBarSuggestions = { try? await service.commandBarSuggestions() }
             appState.clearEverything = { [weak self] in
+                self?.appState.cancelActiveStack?()
                 ThumbnailCache.shared.clear()
                 ThumbnailService.clearAll()
                 LinkPreviewCache.shared.clear()

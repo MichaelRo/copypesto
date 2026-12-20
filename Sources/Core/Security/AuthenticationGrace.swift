@@ -32,7 +32,8 @@ public final class AuthenticationGrace: Sendable {
 
     public func isActive(window: TimeInterval = AuthenticationGrace.window(), now: Date? = nil) -> Bool {
         guard window > 0, let last = lastSuccess.withLock({ $0 }) else { return false }
-        return (now ?? self.now()).timeIntervalSince(last) < window
+        let elapsed = (now ?? self.now()).timeIntervalSince(last)
+        return elapsed >= 0 && elapsed < window
     }
 
     public func record(now: Date? = nil) {

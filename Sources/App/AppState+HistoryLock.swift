@@ -27,28 +27,10 @@ extension AppState {
     /// Immediately locks history and purges decrypted previews from memory.
     func lockHistory() {
         guard AppDefaults.store.value(for: Setting.biometricLockEnabled) else { return }
-        cancelAsk()
         lastBiometricUnlock = nil
         suppressAutomaticUnlockPrompt = true
         isHistoryLocked = true
-        openedLockedCollections = []
-        revealedCoverIDs = []
-        revealedSecretIDs = []
-        draggingItemID = nil
-        isDragging = false
-        draggingPinboardID = nil
-        isCreatingCollection = false
-        cancelHardSecretConfirmation()
-        closeTextEditor?()
-        closeNewClip?()
-        clipboardBeforeLastItemWrite = ""
-        aiResult = nil
-        storageService?.undoHistory.clear()
-        syncController?.endPairingCode()
-        stopSimilarityWork()
-        dismissUndoOffer()
-        suppressShelfSuggestions()
-        purgeLockedHistoryCaches()
+        forgetUnlockedState(closesTextEditor: true, closesNewClip: true)
     }
 
     /// Whether the lock's interval has passed, without applying it: a save the person did not ask for (focus moving
@@ -71,23 +53,35 @@ extension AppState {
         isHistoryLocked = historyLockIsDue
         // Decrypted previews must not outlive the lock, and neither may what could be undone.
         if isHistoryLocked {
-            cancelAsk()
-            openedLockedCollections = []
-            revealedCoverIDs = []
-            revealedSecretIDs = []
-            draggingItemID = nil
-            isDragging = false
-            draggingPinboardID = nil
-            isCreatingCollection = false
-            cancelHardSecretConfirmation()
-            if closesTextEditor { closeTextEditor?() }
-            clipboardBeforeLastItemWrite = ""
-            storageService?.undoHistory.clear()
-            stopSimilarityWork()
-            dismissUndoOffer()
-            suppressShelfSuggestions()
-            purgeLockedHistoryCaches()
+            forgetUnlockedState(closesTextEditor: closesTextEditor, closesNewClip: false)
         }
+    }
+
+    /// Single cleanup routine shared by explicit lock and idle timeout so neither can drift.
+    private func forgetUnlockedState(closesTextEditor: Bool, closesNewClip: Bool) {
+        cancelAsk()
+        cancelAIWork()
+        cancelActiveStack?()
+        openedLockedCollections = []
+        revealedCoverIDs = []
+        revealedSecretIDs = []
+        draggingItemID = nil
+        isDragging = false
+        draggingPinboardID = nil
+        isCreatingCollection = false
+        cancelHardSecretConfirmation()
+        if closesTextEditor { closeTextEditor?() }
+        if closesNewClip { closeNewClip?() }
+        clipboardBeforeLastItemWrite = ""
+        aiResult = nil
+        aiIsLoading = false
+        aiRun = nil
+        storageService?.undoHistory.clear()
+        syncController?.endPairingCode()
+        stopSimilarityWork()
+        dismissUndoOffer()
+        suppressShelfSuggestions()
+        purgeLockedHistoryCaches()
     }
 
     /// Refreshes the lock and reports it. Every entry point that reveals or pastes history asks this first.

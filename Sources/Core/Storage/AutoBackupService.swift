@@ -37,6 +37,7 @@ public final class AutoBackupService {
     private var settingsFingerprint = ""
     private var pending: Task<Void, Never>?
     private var inFlight: Task<Outcome, Never>?
+    private var runGeneration: UInt64 = 0
     private var lastChange: Date?
     /// Read from the Keychain once per launch: every read can ask the person for their password on a build whose
     /// signature the item does not know, and a backup runs many times a day.
@@ -138,15 +139,17 @@ public final class AutoBackupService {
     private func runBackup(allowShrink: Bool, to targetFolder: URL?, recordsProblem: Bool) async -> Outcome {
         // The timer and Back Up Now can both ask while a run is still streaming; both write the same partial file, so
         // each run waits for the one before it.
+        let generation = runGeneration
         let previous = inFlight
         let run = Task { [self] in
             _ = await previous?.value
-            return await writeBackup(allowShrink: allowShrink, to: targetFolder)
+            guard generation == runGeneration, !Task.isCancelled else { return Outcome.failed }
+            return await writeBackup(allowShrink: allowShrink, to: targetFolder, generation: generation)
         }
         inFlight = run
         let outcome = await run.value
         if inFlight == run { inFlight = nil }
-        if recordsProblem { rememberProblem(of: outcome) }
+        if recordsProblem, generation == runGeneration { rememberProblem(of: outcome) }
         return outcome
     }
 
@@ -162,7 +165,8 @@ public final class AutoBackupService {
         }
     }
 
-    private func writeBackup(allowShrink: Bool, to targetFolder: URL? = nil) async -> Outcome {
+    private func writeBackup(allowShrink: Bool, to targetFolder: URL? = nil, generation: UInt64) async -> Outcome {
+        guard generation == runGeneration, !Task.isCancelled else { return .failed }
         guard settings.isEnabled, let folder = targetFolder ?? settings.folder else { return .needsSetup }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
@@ -180,20 +184,7 @@ public final class AutoBackupService {
             // the existing backup is replaced only when the new one is complete and has passed the guard.
             let partial = target.appendingPathExtension("partial")
             try? FileManager.default.removeItem(at: partial)
-            let writer = try BackupFile.StreamingWriter(url: partial, key: key, header: header)
-            let summary: BackupExportSummary
-            do {
-                if let settingsJSON = try? SettingsBackupManager.export(from: defaults) {
-                    try writer.append(.settings(settingsJSON))
-                }
-                summary = try await StorageService(modelContainer: container).streamBackupRecords(
-                    includeSensitive: settings.includesSecrets, sink: { try writer.append($0) }
-                )
-            } catch {
-                writer.abandon()
-                try? FileManager.default.removeItem(at: partial)
-                throw error
-            }
+            let (writer, summary) = try await streamBackup(to: partial, key: key, header: header)
             unreadableClipIDs = summary.unreadableIDs
             let usesAnotherKey = await Task.detached(priority: .utility) {
                 Self.fileUsesAnotherKey(target, key: key)
@@ -214,12 +205,37 @@ public final class AutoBackupService {
                 deviceID: deviceID(),
                 createdAt: .now
             ))
-            try await commit(partial, over: target, key: key)
+            guard generation == runGeneration, !Task.isCancelled else {
+                try? FileManager.default.removeItem(at: partial)
+                return .failed
+            }
+            try await commit(partial, over: target, key: key, generation: generation)
+            guard generation == runGeneration, !Task.isCancelled else { return .failed }
             recordWritten(summary, bytes: bytes, sequence: sequence, confirmedShrink: allowShrink)
             return .written(bytes: bytes, skippedLarge: summary.skippedTooLarge)
+        } catch is CancellationError {
+            return .failed
         } catch {
             logger.error("Automatic backup failed: \(error.localizedDescription, privacy: .public)")
             return .failed
+        }
+    }
+
+    private func streamBackup(to partial: URL, key: BackupKey, header: Data) async throws
+    -> (writer: BackupFile.StreamingWriter, summary: BackupExportSummary) {
+        let writer = try BackupFile.StreamingWriter(url: partial, key: key, header: header)
+        do {
+            if let settingsJSON = try? SettingsBackupManager.export(from: defaults) {
+                try writer.append(.settings(settingsJSON))
+            }
+            let summary = try await StorageService(modelContainer: container).streamBackupRecords(
+                includeSensitive: settings.includesSecrets, sink: { try writer.append($0) }
+            )
+            return (writer, summary)
+        } catch {
+            writer.abandon()
+            try? FileManager.default.removeItem(at: partial)
+            throw error
         }
     }
 
@@ -235,9 +251,15 @@ public final class AutoBackupService {
         lastChange = nil
     }
 
-    /// What Clear Everything does about the backup. Kept: automatic backup stops replacing the file until the person
-    /// confirms with Back Up Now, so the old history stays restorable. Deleted: the file and its previous copy go too.
-    public func afterClearEverything(deleteBackup: Bool) {
+    /// What Clear Everything does about the backup. Cancels and waits for any in-flight backup run first so a run
+    /// started before the clear can neither commit deleted clips nor overwrite `pausedAfterClear` / `lastClipCount`.
+    public func afterClearEverything(deleteBackup: Bool) async {
+        runGeneration &+= 1
+        pending?.cancel()
+        pending = nil
+        let running = inFlight
+        running?.cancel()
+        _ = await running?.value
         guard settings.isEnabled else { return }
         guard deleteBackup else {
             settings.pausedAfterClear = true
@@ -314,12 +336,18 @@ public final class AutoBackupService {
     }
 
     /// Verifies the finished file, keeps what it replaces as the previous generation and swaps it in, off the main
-    /// actor. A file that does not verify never replaces the good one.
-    private func commit(_ partial: URL, over target: URL, key: BackupKey) async throws {
+    /// actor. A file that does not verify never replaces the good one, and a superseded run never swaps its file in.
+    private func commit(_ partial: URL, over target: URL, key: BackupKey, generation: UInt64) async throws {
         let verify = verifyWritten
         do {
             try await Task.detached(priority: .utility) {
                 try verify(partial, key)
+            }.value
+            guard generation == runGeneration, !Task.isCancelled else {
+                try? FileManager.default.removeItem(at: partial)
+                throw CancellationError()
+            }
+            try await Task.detached(priority: .utility) {
                 try Self.keepPreviousGeneration(of: target)
                 try Self.replace(target, with: partial)
             }.value
@@ -410,6 +438,8 @@ public final class AutoBackupService {
     }
 
     public func disable() {
+        runGeneration &+= 1
+        inFlight?.cancel()
         cachedKey = nil
         settings.turnOff()
         stop()

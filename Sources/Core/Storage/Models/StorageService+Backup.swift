@@ -213,21 +213,38 @@ extension StorageService {
         _ records: [BackupRecord], deleted: inout Set<UUID>, summary: inout BackupRestoreSummary
     ) throws {
         for record in records where record.kind == .tombstone {
-            guard let tombstone = try? record.tombstoneMetadata() else { summary.failed += 1
+            guard let tombstone = try? record.tombstoneMetadata() else {
+                summary.failed += 1
                 continue
             }
-            if deleted.insert(tombstone.id).inserted {
-                applyMayHaveTombstones = true
-                modelContext.insert(DeletedItemTombstone(id: tombstone.id, deletedAt: tombstone.deletedAt))
-            }
+            let tombstoneID = tombstone.id
             let present = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.id == tombstone.id }
+                predicate: #Predicate { $0.id == tombstoneID }
             ))
+            if present.contains(where: { Self.clipSurvivedDeletion($0, deletedAt: tombstone.deletedAt) }) {
+                // The clip was brought back (e.g. via Undo) or updated after this backup's deletion: keep it and do
+                // not insert a tombstone that would delete it locally or across sync.
+                continue
+            }
+            if deleted.insert(tombstoneID).inserted {
+                applyMayHaveTombstones = true
+                modelContext.insert(DeletedItemTombstone(id: tombstoneID, deletedAt: tombstone.deletedAt))
+            }
             if !present.isEmpty {
-                _ = try deleteItems(ids: [tombstone.id], reason: .restore)
+                _ = try deleteItems(ids: [tombstoneID], reason: .restore)
                 summary.removedByTombstone += 1
             }
         }
+    }
+
+    private static func clipSurvivedDeletion(_ item: ClipboardItem, deletedAt: Date) -> Bool {
+        if let restoredAt = item.metadata.restoredAt, restoredAt >= deletedAt { return true }
+        if let stamp = item.changeClock.flatMap(SyncStamp.init(encoded:)),
+           Date(timeIntervalSince1970: Double(stamp.wallMillis) / 1000) > deletedAt
+        {
+            return true
+        }
+        return false
     }
 
     private func restoreCollections(

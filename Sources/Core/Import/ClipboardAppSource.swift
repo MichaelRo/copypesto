@@ -48,7 +48,7 @@ public enum ClipboardAppSource: String, CaseIterable, Sendable {
         self == .unclutter
     }
 
-    public func read(databaseAt url: URL) throws -> ClipboardAppLibrary {
+    public func read(databaseAt url: URL) async throws -> ClipboardAppLibrary {
         switch self {
         case .maccy: try MaccyLibraryReader.read(databaseAt: url)
         case .alfred: try AlfredLibraryReader.read(databaseAt: url)
@@ -59,7 +59,7 @@ public enum ClipboardAppSource: String, CaseIterable, Sendable {
         case .pastebot: try PastebotLibraryReader.read(databaseAt: url)
         case .clipy: try ClipyLibraryReader.read(databaseAt: url)
         case .flycut: try FlycutLibraryReader.read(databaseAt: url)
-        case .unclutter: try UnclutterLibraryReader.read(databaseAt: url)
+        case .unclutter: try await UnclutterLibraryReader.read(databaseAt: url)
         }
     }
 }

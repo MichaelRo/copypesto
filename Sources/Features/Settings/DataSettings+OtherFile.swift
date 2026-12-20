@@ -18,34 +18,38 @@ extension DataSettings {
             guard await ProtectedAction.permitted(reason: "Import clips from a file") else {
                 return flash(.importPaste, "Not imported.")
             }
-            var name = ImportFixture.otherFileName
-            var data = ImportFixture.otherFileCSV
-            if ImportFixture.requested != "otherfile" {
-                let panel = NSOpenPanel()
-                panel.allowedContentTypes = [.commaSeparatedText, .tabSeparatedText, .json, .plainText]
-                panel.message = "Choose a CSV, JSON or text file of clips. Pesto reads a copy and never changes it."
-                panel.allowsMultipleSelection = false
-                guard panel.runModal() == .OK, let url = panel.url else { return }
-                let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int ?? 0
-                guard size <= GenericFileReader.maxBytes else {
-                    return flash(.importPaste, "That file is too large to import.", seconds: 5)
-                }
-                guard let read = try? await Task.detached(operation: { try Data(contentsOf: url) }).value else {
-                    return flash(.importPaste, "Couldn’t read that file. Choose another one.", seconds: 5)
-                }
-                (name, data) = (url.lastPathComponent, read)
-            }
-            let fileExtension = (name as NSString).pathExtension
+            let name: String
+            let file: GenericFile
             do {
-                let file = try await Task.detached { try GenericFileReader.read(data, fileExtension: fileExtension) }
-                    .value
-                guard file.format == .text || !file.rows.isEmpty else {
-                    return flash(.importPaste, "No clips found in that file.", seconds: 5)
+                if ImportFixture.requested == "otherfile" {
+                    name = ImportFixture.otherFileName
+                    let fixtureData = ImportFixture.otherFileCSV
+                    let fileExtension = (name as NSString).pathExtension
+                    file = try await Task.detached {
+                        try GenericFileReader.read(fixtureData, fileExtension: fileExtension)
+                    }.value
+                } else {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.commaSeparatedText, .tabSeparatedText, .json, .plainText]
+                    panel.message = "Choose a CSV, JSON or text file of clips. Pesto reads a copy and never changes it."
+                    panel.allowsMultipleSelection = false
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    name = url.lastPathComponent
+                    file = try await Task.detached(priority: .userInitiated) {
+                        try GenericFileReader.read(contentsOf: url)
+                    }.value
                 }
-                otherFile = OtherFileChoice(name: name, file: file)
+            } catch GenericFileReader.ReadError.tooLarge {
+                return flash(.importPaste, "That file is too large to import.", seconds: 5)
+            } catch GenericFileReader.ReadError.notRecognized {
+                return flash(.importPaste, "That does not look like a CSV, JSON or text file of clips.", seconds: 5)
             } catch {
-                flash(.importPaste, "That does not look like a CSV, JSON or text file of clips.", seconds: 5)
+                return flash(.importPaste, "Couldn’t read that file. Choose another one.", seconds: 5)
             }
+            guard file.format == .text || !file.rows.isEmpty else {
+                return flash(.importPaste, "No clips found in that file.", seconds: 5)
+            }
+            otherFile = OtherFileChoice(name: name, file: file)
         }
     }
 }

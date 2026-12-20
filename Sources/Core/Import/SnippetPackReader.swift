@@ -30,6 +30,19 @@ public enum SnippetPackReader {
     public static let maxEntries = 1000
     public static let maxTextLength = 20_000
 
+    /// Bounded regular-file read (rejects non-regular files and checks size before reading bytes).
+    public static func read(contentsOf url: URL, maxBytes: Int = maxBytes) throws -> SnippetPack {
+        let data: Data
+        do {
+            data = try CollectionFileReader.read(url, maxBytes: maxBytes)
+        } catch HistoryExporter.ImportError.fileTooLarge {
+            throw ReadError.tooLarge
+        } catch HistoryExporter.ImportError.notARegularFile {
+            throw ReadError.notASnippetFile
+        }
+        return try read(data)
+    }
+
     public static func read(_ data: Data) throws -> SnippetPack {
         guard data.count <= maxBytes else { throw ReadError.tooLarge }
         guard let object = try? JSONSerialization.jsonObject(with: data) else { throw ReadError.notASnippetFile }

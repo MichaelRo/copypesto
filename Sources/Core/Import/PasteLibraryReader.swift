@@ -211,6 +211,22 @@ enum PasteArchiveDecoder {
         defer { unarchiver.finishDecoding() }
         guard let items = unarchiver.decodeObject(of: [NSArray.self, Item.self], forKey: NSKeyedArchiveRootObjectKey)
             as? [Item], let first = items.first else { return nil }
+        if items.count > 1 {
+            let fileURLs: [URL] = items.compactMap { item in
+                guard let raw = item.data["public.file-url"],
+                      let str = String(data: raw, encoding: .utf8)?
+                          .trimmingCharacters(in: .whitespacesAndNewlines),
+                          let url = URL(string: str), url.isFileURL else { return nil }
+                return url
+            }
+            if fileURLs.count > 1 {
+                let encoded = FileClip.encode(fileURLs)
+                return [PasteImportRecord.Representation(
+                    uti: "public.file-url",
+                    dataBase64: Data(encoded.utf8).base64EncodedString()
+                )]
+            }
+        }
         let ordered = first.types.filter { first.data[$0] != nil }
         let representations = ordered.compactMap { uti in
             first.data[uti].map { PasteImportRecord.Representation(uti: uti, dataBase64: $0.base64EncodedString()) }

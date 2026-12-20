@@ -48,10 +48,22 @@ public enum ClipboardAppLibraryReader {
     )
     throws -> Result {
         guard fileManager.fileExists(atPath: url.path) else { throw ReadError.notFound }
-        guard let size = (try? fileManager.attributesOfItem(atPath: url.path))?[.size] as? Int else {
+        guard let mainSize = (try? fileManager.attributesOfItem(atPath: url.path))?[.size] as? Int else {
             throw ReadError.unreadable
         }
-        guard size <= maxDatabaseBytes else { throw ReadError.tooLarge }
+        var totalSize = mainSize
+        for suffix in ["-wal", "-shm"] {
+            let sidecarPath = url.path + suffix
+            if fileManager.fileExists(atPath: sidecarPath) {
+                guard let sideSize = (try? fileManager.attributesOfItem(atPath: sidecarPath))?[.size] as? Int else {
+                    throw ReadError.unreadable
+                }
+                let (sum, overflow) = totalSize.addingReportingOverflow(sideSize)
+                guard !overflow else { throw ReadError.tooLarge }
+                totalSize = sum
+            }
+        }
+        guard totalSize <= maxDatabaseBytes else { throw ReadError.tooLarge }
         let folder = fileManager.temporaryDirectory.appendingPathComponent("pesto-import-\(UUID().uuidString)")
         try fileManager.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]

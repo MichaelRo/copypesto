@@ -26,7 +26,7 @@ extension AppState {
                 return false
             }
         }
-        let selectedText = needsSelection ? pasteCoordinator.focusRestoration.currentSelectedText() : ""
+        let selectedText = needsSelection ? await pasteCoordinator.focusRestoration.currentSelectedText() : ""
         let remembers = AppDefaults.store.value(for: Setting.rememberFillIns)
         let remembered = remembers ? sources.reduce(into: [String: String]()) { $0.merge($1.remembered) { $1 } } : [:]
         var fills = SnippetFills.initial(for: fields, remembered: remembered)

@@ -50,10 +50,15 @@ public final class FocusRestoration {
         capturedTarget?.localizedName ?? ""
     }
 
-    /// Selected text in the captured target app, read on demand only when a snippet asks for `{{selection}}`.
-    public func currentSelectedText() -> String {
+    /// Selected text in the captured target app, read on demand off the main actor only when a snippet asks for
+    /// `{{selection}}`.
+    public func currentSelectedText() async -> String {
         guard let target = capturedTarget else { return "" }
-        return selectedTextReader.selectedText(inProcess: target.processIdentifier)
+        let pid = target.processIdentifier
+        let reader = selectedTextReader
+        return await Task.detached(priority: .userInitiated) {
+            await reader.selectedText(inProcess: pid)
+        }.value
     }
 
     /// Pesto is never the target: a paste into Pesto's own window would land in Pesto's own field.

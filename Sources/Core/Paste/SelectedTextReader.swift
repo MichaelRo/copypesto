@@ -6,19 +6,28 @@ import ApplicationServices
 
 /// Reads the focused text selection from another app on demand when a snippet contains `{{selection}}`.
 public protocol SelectedTextReading: Sendable {
-    @MainActor
-    func selectedText(inProcess pid: pid_t) -> String
+    func selectedText(inProcess pid: pid_t) async -> String
 }
 
 /// Reads `kAXSelectedTextAttribute` on the target app's focused UI element with an IPC timeout and no retention.
+/// Runs off the main actor so a hung target app never stalls the shelf or shortcuts (ADR 0009, ADR 0016).
 public struct SystemSelectedTextReader: SelectedTextReading {
     private static let maxCharacters = 100_000
 
     public init() {}
 
-    @MainActor
-    public func selectedText(inProcess pid: pid_t) -> String {
+    public func selectedText(inProcess pid: pid_t) async -> String {
         #if os(macOS)
+        return await Task.detached(priority: .userInitiated) {
+            Self.readOffMain(inProcess: pid)
+        }.value
+        #else
+        return ""
+        #endif
+    }
+
+    #if os(macOS)
+    private static func readOffMain(inProcess pid: pid_t) -> String {
         guard AccessibilityAccess.isTrusted else { return "" }
 
         let application = AXUIElementCreateApplication(pid)
@@ -53,8 +62,6 @@ public struct SystemSelectedTextReader: SelectedTextReading {
         }
 
         return text.count <= Self.maxCharacters ? text : String(text.prefix(Self.maxCharacters))
-        #else
-        return ""
-        #endif
     }
+    #endif
 }

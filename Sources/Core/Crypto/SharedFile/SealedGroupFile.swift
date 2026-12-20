@@ -26,13 +26,13 @@ public struct SealedGroupFile: Sendable {
         FileManager.default.fileExists(atPath: url.path)
     }
 
-    private static var writeOptions: Data.WritingOptions {
+    public static let writeOptions: Data.WritingOptions = {
         #if os(iOS)
-        [.atomic, .completeFileProtection]
+        [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
         #else
         [.atomic]
         #endif
-    }
+    }()
 
     public func write(_ value: some Encodable, with key: SymmetricKey) throws {
         let sealed = try SealedFileEnvelope.seal(value, as: format, with: key)

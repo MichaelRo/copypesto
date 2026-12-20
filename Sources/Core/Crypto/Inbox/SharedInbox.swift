@@ -23,13 +23,13 @@ public struct SharedInbox: Sendable {
         root.appendingPathComponent(AppIdentity.inboxPublicKeyFileName)
     }
 
-    private static var writeOptions: Data.WritingOptions {
+    public static let writeOptions: Data.WritingOptions = {
         #if os(iOS)
         [.atomic, .completeFileProtection]
         #else
         [.atomic]
         #endif
-    }
+    }()
 
     public func publishedKey() throws -> InboxPublicKey? {
         guard FileManager.default.fileExists(atPath: publicKeyURL.path) else { return nil }
@@ -83,6 +83,12 @@ public struct SharedInbox: Sendable {
 
     public func remove(_ url: URL) {
         try? FileManager.default.removeItem(at: url)
+    }
+
+    public func remove(named fileName: String) {
+        guard !fileName.isEmpty, !fileName.contains("/"), !fileName.contains("\\"),
+              fileName != ".", fileName != ".." else { return }
+        remove(directory.appendingPathComponent(fileName, isDirectory: false))
     }
 
     public static func created(_ url: URL) -> Date {

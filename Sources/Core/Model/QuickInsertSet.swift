@@ -90,6 +90,42 @@ public struct QuickInsertSet: Codable, Equatable, Sendable {
         )
     }
 
+    /// Removes the given clip IDs immediately without rescanning the store, pruning any collection entries referencing
+    /// them so deleted or expired clips vanish on disk before the background rebuild finishes.
+    public func removing(entryIDs: Set<UUID>) -> QuickInsertSet {
+        guard !entryIDs.isEmpty else { return self }
+        let keptEntries = entries.filter { !entryIDs.contains($0.id) }
+        let keptCollections = collections.compactMap { collection -> QuickInsertCollection? in
+            let remaining = collection.entryIDs.filter { !entryIDs.contains($0) }
+            guard !remaining.isEmpty else { return nil }
+            return QuickInsertCollection(
+                id: collection.id, name: collection.name, symbolName: collection.symbolName,
+                color: collection.color, entryIDs: remaining
+            )
+        }
+        return QuickInsertSet(
+            createdAt: createdAt, entries: keptEntries, collections: keptCollections,
+            returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
+            keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
+            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture,
+            asksWithModel: asksWithModel
+        )
+    }
+
+    /// Removes a newly locked collection and every clip carried for it immediately, before the full rebuild runs.
+    public func removing(collectionID: UUID) -> QuickInsertSet {
+        let droppedIDs = Set(collections.first { $0.id == collectionID }?.entryIDs ?? [])
+        let keptCollections = collections.filter { $0.id != collectionID }
+        let keptEntries = entries.filter { !droppedIDs.contains($0.id) }
+        return QuickInsertSet(
+            createdAt: createdAt, entries: keptEntries, collections: keptCollections,
+            returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
+            keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
+            isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture,
+            asksWithModel: asksWithModel
+        )
+    }
+
     /// The same set with the icons of the apps it lists, as `icon` gives them (read where the app's icons live: the
     /// iPhone's catalog of apps the Macs named).
     public func attachingAppIcons(_ icon: (String) -> Data?) -> QuickInsertSet {

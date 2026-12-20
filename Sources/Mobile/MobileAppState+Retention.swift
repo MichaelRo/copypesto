@@ -44,7 +44,11 @@ extension MobileAppState {
         clipEditor(context: context).edit(item) { $0.expiresAt = deadline }
         guard item.expiresAt == deadline else { return }
         if let mark { offerUndo(since: mark) }
-        writeQuickInsert()
+        if deadline != nil {
+            removeClipsFromQuickInsert(ids: [item.id])
+        } else {
+            writeQuickInsert()
+        }
         Task { await writeWidget() }
     }
 

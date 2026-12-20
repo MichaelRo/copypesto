@@ -144,8 +144,8 @@ extension MobileAppState {
             try await service.deleteItems(ids: ids, reason: .user)
             ids.forEach(secretReveal.hide)
             offerUndo(since: mark)
-            // A deleted clip leaves the widget and AutoFill at once, not after the rewrite's pause.
-            writeQuickInsert()
+            // A deleted clip leaves AutoFill/keyboard immediately without blocking the main actor on a full rebuild.
+            removeClipsFromQuickInsert(ids: Set(ids))
             await writeWidget()
             if let sync, sync.isEnabled {
                 Task { await sync.syncNow() }
@@ -497,12 +497,13 @@ extension MobileAppState {
         stopSimilarityWork()
         secretReveal.hideAll()
         decodedJWT = nil
-        writeQuickInsert()
         let hold = backgroundWork.hold("Widget snapshot")
+        let quickInsertTask = startQuickInsertWrite()
         Task {
             await Task.detached(priority: .utility) {
                 LinkPreviewCache.shared.flush()
             }.value
+            await quickInsertTask?.value
             await refreshWidgetPresence()
             hold.finish()
         }

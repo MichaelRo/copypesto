@@ -7,18 +7,22 @@ import Testing
 @MainActor
 private final class RecordingSync: SyncExchanging {
     var isEnabled: Bool
+    var syncResult: Bool
     private(set) var calls: [String] = []
 
-    init(enabled: Bool) {
+    init(enabled: Bool, syncResult: Bool = true) {
         isEnabled = enabled
+        self.syncResult = syncResult
     }
 
     func activate(for holder: MobileSync.Holder) {
         calls.append("activate \(holder)")
     }
 
-    func syncNow() async {
+    @discardableResult
+    func syncNow() async -> Bool {
         calls.append("syncNow")
+        return syncResult
     }
 
     func deactivate(for holder: MobileSync.Holder) {
@@ -45,6 +49,10 @@ struct SyncExchangeTests {
         let on = RecordingSync(enabled: true)
         #expect(await SyncExchange.inBackground(on))
         #expect(on.calls == ["activate background", "syncNow", "deactivate background"])
+
+        let failed = RecordingSync(enabled: true, syncResult: false)
+        #expect(await SyncExchange.inBackground(failed) == false)
+        #expect(failed.calls == ["activate background", "syncNow", "deactivate background"])
 
         let off = RecordingSync(enabled: false)
         #expect(await SyncExchange.inBackground(off) == false)

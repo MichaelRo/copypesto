@@ -166,6 +166,8 @@ public enum QuickInsertSelection {
         }
     }
 
+    public typealias CleanTextCache = QuickInsertCleanTextCache
+
     /// A chosen collection and its clips in its own order.
     public struct Members {
         public let collection: Pinboard
@@ -177,7 +179,8 @@ public enum QuickInsertSelection {
         recognizedTexts: RecognizedTextStore = RecognizedTextStore(),
         source: ((ClipboardItem) -> (name: String?, isThisDevice: Bool))? = nil,
         sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
-        text: @escaping (ClipboardItem) -> String? = { $0.blob?.decryptedText() }
+        text: @escaping (ClipboardItem) -> String? = { $0.blob?.decryptedText() },
+        cleanTextCache: CleanTextCache? = nil
     ) throws
         -> QuickInsertSet
     {
@@ -189,11 +192,12 @@ public enum QuickInsertSelection {
             source: source ?? { defaultSource(for: $0) },
             sourceApp: sourceApp
         )
-        return try set(in: context, now: now, options: options, reader: reader)
+        return try set(in: context, now: now, options: options, reader: reader, cleanTextCache: cleanTextCache)
     }
 
     public static func set(
-        in context: ModelContext, now: Date, options: Options = Options(), reader: Reader
+        in context: ModelContext, now: Date, options: Options = Options(), reader: Reader,
+        cleanTextCache: CleanTextCache? = nil
     ) throws
         -> QuickInsertSet
     {
@@ -209,7 +213,8 @@ public enum QuickInsertSelection {
         let chosen = try members(of: options, in: context)
         let lists = try lists(
             pinned: context.fetch(pinned), recent: context.fetch(recent), collections: chosen, reader: reader,
-            rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs
+            rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs,
+            cleanTextCache: cleanTextCache
         )
         return QuickInsertSet(
             createdAt: now, entries: lists.entries, collections: lists.collections,
@@ -290,69 +295,111 @@ public enum QuickInsertSelection {
 
     public static func lists(
         pinned: [ClipboardItem], recent: [ClipboardItem], collections: [Members], reader: Reader,
-        rememberFillIns: Bool = true, locked: Set<UUID> = []
+        rememberFillIns: Bool = true, locked: Set<UUID> = [],
+        cleanTextCache: CleanTextCache? = nil
     )
     -> (entries: [QuickInsertEntry], collections: [QuickInsertCollection]) {
-        var budget = QuickInsertPolicy.maxTotalBytes
-        var extras = ExtraBudgets()
+        var state = SelectionBuildState(
+            budget: QuickInsertPolicy.maxTotalBytes,
+            extras: ExtraBudgets(),
+            rememberFillIns: rememberFillIns,
+            locked: locked,
+            reader: reader,
+            cleanTextCache: cleanTextCache
+        )
+        for item in pinned where item.collectionID == nil {
+            if state.pins.count >= QuickInsertPolicy.maxPinned,
+               state.snippets.count >= QuickInsertPolicy.maxSnippets { break }
+            guard !state.chosen.contains(item.id), let made = state.makeEntry(item, section: .pinned) else { continue }
+            state.chosen.insert(item.id)
+            if made.section == .snippets { state.snippets.append(made) } else { state.pins.append(made) }
+        }
+        for item in recent {
+            if state.latest.count >= QuickInsertPolicy.maxRecent { break }
+            guard !state.chosen.contains(item.id), let made = state.makeEntry(item, section: .recent) else { continue }
+            state.chosen.insert(item.id)
+            state.latest.append(made)
+        }
+        var chosen = state.chosen
+        let (extra, carried) = collectCollections(
+            collections, chosen: &chosen, makeEntry: { state.makeEntry($0, section: .collection) }
+        )
+        cleanTextCache?.retain(only: chosen)
+        return (state.pins + state.snippets + state.latest + extra, carried)
+    }
+
+    private struct SelectionBuildState {
+        var budget: Int
+        var extras: ExtraBudgets
+        let rememberFillIns: Bool
+        let locked: Set<UUID>
+        let reader: Reader
+        let cleanTextCache: CleanTextCache?
         var pins: [QuickInsertEntry] = []
         var snippets: [QuickInsertEntry] = []
         var latest: [QuickInsertEntry] = []
         var chosen: Set<UUID> = []
-        func entry(_ item: ClipboardItem, section: QuickInsertEntry.Section) -> QuickInsertEntry? {
-            guard isEligible(item, locked: locked) else { return nil }
+
+        mutating func makeEntry(_ item: ClipboardItem, section: QuickInsertEntry.Section) -> QuickInsertEntry? {
+            guard QuickInsertSelection.isEligible(item, locked: locked) else { return nil }
             if item.type == .image {
-                guard !isFullSection(section, pins: pins.count, snippets: snippets.count, latest: latest.count),
-                      extras.pictures < QuickInsertPolicy.maxPictures,
-                      let made = makeImageEntry(item, section: section, reader: reader, budgets: &extras) else
-                {
-                    return nil
-                }
-                return made
+                guard !QuickInsertSelection.isFullSection(
+                    section, pins: pins.count, snippets: snippets.count, latest: latest.count
+                ), extras.pictures < QuickInsertPolicy.maxPictures else { return nil }
+                return QuickInsertSelection.makeImageEntry(item, section: section, reader: reader, budgets: &extras)
             }
-            guard let body = reader.text(item), !body.isEmpty,
-                  body.utf8.count <= QuickInsertPolicy.maxEntryBytes else { return nil }
+            if section != .pinned {
+                guard !QuickInsertSelection.isFullSection(
+                    section, pins: pins.count, snippets: snippets.count, latest: latest.count
+                ) else { return nil }
+            } else if pins.count >= QuickInsertPolicy.maxPinned, snippets.count >= QuickInsertPolicy.maxSnippets {
+                return nil
+            }
+            guard item.byteSize <= QuickInsertPolicy.maxEntryBytes,
+                  let body = QuickInsertSelection.cleanText(
+                      for: item, reader: reader, budget: budget, cache: cleanTextCache
+                  ) else { return nil }
             let cost = EncodedText.bytes(body)
-            guard cost <= budget, SensitiveContentDetector.detectAnywhere(in: body) == nil else { return nil }
             let isSnippet = item.isPinned && TemplateExpander.containsPlaceholders(body)
             let targetSection: QuickInsertEntry.Section = (section == .pinned && isSnippet) ? .snippets : section
-            guard !isFullSection(targetSection, pins: pins.count, snippets: snippets.count, latest: latest.count),
-                  !isSnippet || TemplateExpander.fillsWithoutSystemContext(body) else { return nil }
+            guard !QuickInsertSelection.isFullSection(
+                targetSection, pins: pins.count, snippets: snippets.count, latest: latest.count
+            ), !isSnippet || TemplateExpander.fillsWithoutSystemContext(body) else { return nil }
             var remaining = budget - cost
             let memory = isSnippet
-                ? safeFieldMemory(
-                    for: item,
-                    body: body,
-                    rememberFillIns: rememberFillIns,
-                    reader: reader,
-                    budget: &remaining
+                ? QuickInsertSelection.safeFieldMemory(
+                    for: item, body: body, rememberFillIns: rememberFillIns, reader: reader, budget: &remaining
                 )
                 : nil
-            let made = makeTextEntry(
+            let made = QuickInsertSelection.makeTextEntry(
                 item,
-                draft: TextEntryDraft(
-                    body: body, section: targetSection, isSnippet: isSnippet, fieldMemory: memory
-                ),
+                draft: TextEntryDraft(body: body, section: targetSection, isSnippet: isSnippet, fieldMemory: memory),
                 reader: reader
             )
             guard extras.chargeMetadata(of: made) else { return nil }
             budget = remaining
             return made
         }
-        for item in pinned where item.collectionID == nil {
-            guard !chosen.contains(item.id), let made = entry(item, section: .pinned) else { continue }
-            chosen.insert(item.id)
-            if made.section == .snippets { snippets.append(made) } else { pins.append(made) }
+    }
+
+    private static func cleanText(
+        for item: ClipboardItem,
+        reader: Reader,
+        budget: Int,
+        cache: CleanTextCache?
+    )
+    -> String? {
+        if let cached = cache?.verifiedText(for: item) {
+            guard !cached.isEmpty, cached.utf8.count <= QuickInsertPolicy.maxEntryBytes,
+                  EncodedText.bytes(cached) <= budget else { return nil }
+            return cached
         }
-        for item in recent {
-            guard !chosen.contains(item.id), let made = entry(item, section: .recent) else { continue }
-            chosen.insert(item.id)
-            latest.append(made)
-        }
-        let (extra, carried) = collectCollections(
-            collections, chosen: &chosen, makeEntry: { entry($0, section: .collection) }
-        )
-        return (pins + snippets + latest + extra, carried)
+        guard let body = reader.text(item), !body.isEmpty,
+              body.utf8.count <= QuickInsertPolicy.maxEntryBytes else { return nil }
+        guard EncodedText.bytes(body) <= budget,
+              SensitiveContentDetector.detectAnywhere(in: body) == nil else { return nil }
+        cache?.store(body, for: item)
+        return body
     }
 }
 

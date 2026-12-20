@@ -9,10 +9,12 @@ struct InsertPickerView: View {
     var insertText: ((String) -> Void)?
     let cancel: () -> Void
     var unlock: (() -> Void)?
+    var clock: () -> Date = { .now }
     @State private var query = ""
     @State private var activeChip: QuickInsertMenu.Chip = .all
     @State private var pendingFill: PendingSnippetFill?
     @State private var rowWidth: CGFloat = 360
+    @State private var isExpiredLock = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -53,6 +55,7 @@ struct InsertPickerView: View {
         .sheet(item: $pendingFill) { fill in
             AutoFillSnippetSheet(fill: fill) { expanded in
                 pendingFill = nil
+                guard !checkExpiredLock() else { return }
                 if let insertText {
                     insertText(expanded)
                 } else {
@@ -60,11 +63,33 @@ struct InsertPickerView: View {
                 }
             }
         }
+        .task(id: menu.expiresAt) {
+            guard let expiresAt = menu.expiresAt else { return }
+            let remaining = expiresAt.timeIntervalSince(clock())
+            if remaining > 0 {
+                try? await Task.sleep(for: .seconds(remaining))
+            }
+            guard !Task.isCancelled else { return }
+            _ = checkExpiredLock()
+        }
+    }
+
+    private var effectiveState: QuickInsertMenu.State {
+        if isExpiredLock || menu.isLockedAt(clock()) { return .locked }
+        return menu.state
+    }
+
+    @discardableResult
+    private func checkExpiredLock() -> Bool {
+        guard menu.isLockedAt(clock()) else { return false }
+        isExpiredLock = true
+        pendingFill = nil
+        return true
     }
 
     @ViewBuilder
     private var content: some View {
-        switch menu.state {
+        switch effectiveState {
         case .unavailable:
             ContentUnavailableView(
                 "Nothing to Insert Yet",
@@ -209,6 +234,7 @@ struct InsertPickerView: View {
     }
 
     private func choose(_ entry: QuickInsertEntry) {
+        guard !checkExpiredLock() else { return }
         if insertText != nil,
            let plan = SnippetCopyPlan.plan(for: entry.text, isSnippet: entry.expandsOnInsert),
            plan.needsSheet

@@ -9,16 +9,31 @@ import os
 /// the next activation, until `InboxPolicy.maxAge`. Running it twice ingests nothing twice: an ingested file is gone,
 /// and one ingested just before a crash is a duplicate ingest already recognises.
 public struct InboxDrain: Sendable {
+    public struct PendingCollectionFile: Equatable, Sendable {
+        public let fileName: String
+        public let data: Data
+
+        public init(fileName: String, data: Data) {
+            self.fileName = fileName
+            self.data = data
+        }
+    }
+
     public struct Report: Equatable, Sendable {
         public var added = 0
         /// Over the size limit, or refused by ingest.
         public var refused = 0
         /// Would not open: sealed to another key, damaged, too large or too old.
         public var discarded = 0
-        /// The store failed to save; kept for next time.
+        /// The store failed to save, or the file could not be read right now; kept for next time.
         public var kept = 0
-        /// Exported `.pesto` collection files shared to Pesto, routed to the Collection Importer instead of ingest.
-        public var collectionFiles: [Data] = []
+        /// Exported `.pesto` collection files shared to Pesto, kept in the inbox until confirmed or declined.
+        public var pendingCollectionFiles: [PendingCollectionFile] = []
+
+        /// Bytes of exported `.pesto` collection files found in this drain pass.
+        public var collectionFiles: [Data] {
+            pendingCollectionFiles.map(\.data)
+        }
 
         public init() {}
 
@@ -50,28 +65,57 @@ public struct InboxDrain: Sendable {
         self.clock = clock
     }
 
-    public func run(into service: StorageService, maxCollectionFiles: Int? = nil) async -> Report {
+    private struct DrainContext {
+        let now: Date
+        let maxCollectionFiles: Int?
+        let skippingCollectionFileNames: Set<String>
+    }
+
+    public func run(
+        into service: StorageService,
+        maxCollectionFiles: Int? = nil,
+        skippingCollectionFileNames: Set<String> = []
+    ) async
+    -> Report {
         var report = Report()
         let now = clock()
         for stray in inbox.strayFiles() where now.timeIntervalSince(SharedInbox.created(stray)) > 3600 {
             inbox.remove(stray)
         }
+        let context = DrainContext(
+            now: now,
+            maxCollectionFiles: maxCollectionFiles,
+            skippingCollectionFileNames: skippingCollectionFileNames
+        )
         for url in inbox.pendingFiles() {
-            await drain(url, now: now, into: service, maxCollectionFiles: maxCollectionFiles, report: &report)
+            await drain(url, context: context, into: service, report: &report)
         }
         return report
     }
 
     private func drain(
         _ url: URL,
-        now: Date,
+        context: DrainContext,
         into service: StorageService,
-        maxCollectionFiles: Int?,
         report: inout Report
     ) async {
+        let now = context.now
+        let rawBytes: Data
+        do {
+            rawBytes = try inbox.contents(of: url)
+        } catch InboxError.tooLarge {
+            Self.logger.error("Removed an oversized inbox file")
+            inbox.remove(url)
+            report.discarded += 1
+            return
+        } catch {
+            Self.logger.error("Could not read an inbox file right now: \(String(describing: error), privacy: .public)")
+            keepOrExpire(url, now: now, report: &report)
+            return
+        }
         let item: InboxItem
         do {
-            item = try InboxEnvelope.open(inbox.contents(of: url), with: keyPair)
+            item = try InboxEnvelope.open(rawBytes, with: keyPair)
         } catch {
             Self.logger.error("Removed an inbox file that did not open: \(String(describing: error), privacy: .public)")
             inbox.remove(url)
@@ -79,17 +123,17 @@ public struct InboxDrain: Sendable {
             return
         }
         if item.typeIdentifier == InboxPolicy.collectionFileTypeIdentifier {
-            if let limit = maxCollectionFiles, report.collectionFiles.count >= limit {
-                if now.timeIntervalSince(SharedInbox.created(url)) > InboxPolicy.maxAge {
-                    inbox.remove(url)
-                    report.discarded += 1
-                } else {
-                    report.kept += 1
-                }
+            let name = url.lastPathComponent
+            if context.skippingCollectionFileNames.contains(name) {
+                report.kept += 1
                 return
             }
-            report.collectionFiles.append(item.payload)
-            inbox.remove(url)
+            if let limit = context.maxCollectionFiles, report.pendingCollectionFiles.count >= limit {
+                keepOrExpire(url, now: now, report: &report)
+                return
+            }
+            // Keep the sealed file in the inbox until the person confirms or declines the import sheet (ADR 0021).
+            report.pendingCollectionFiles.append(PendingCollectionFile(fileName: name, data: item.payload))
             return
         }
         do {
@@ -101,12 +145,16 @@ public struct InboxDrain: Sendable {
             report.refused += 1
         } catch {
             Self.logger.error("Ingesting a shared clip failed: \(error.localizedDescription, privacy: .public)")
-            if now.timeIntervalSince(SharedInbox.created(url)) > InboxPolicy.maxAge {
-                inbox.remove(url)
-                report.discarded += 1
-            } else {
-                report.kept += 1
-            }
+            keepOrExpire(url, now: now, report: &report)
+        }
+    }
+
+    private func keepOrExpire(_ url: URL, now: Date, report: inout Report) {
+        if now.timeIntervalSince(SharedInbox.created(url)) > InboxPolicy.maxAge {
+            inbox.remove(url)
+            report.discarded += 1
+        } else {
+            report.kept += 1
         }
     }
 

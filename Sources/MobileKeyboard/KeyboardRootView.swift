@@ -346,35 +346,7 @@ struct KeyboardRootView: View {
         "\(String(describing: selectedChip))-\(model.shelfFilter?.title ?? "")"
     }
 
-    private func insertRecognizedText(_ text: String, for entry: QuickInsertEntry) {
-        keys.insert(text)
-        finishInsert(entry: entry, longPress: false)
-    }
-
-    func finishInsert(entry: QuickInsertEntry, longPress: Bool) {
-        if model.menu.returnsAfterInsert != longPress {
-            keys.switchKeyboard()
-            return
-        }
-        showFeedback(.inserted, for: entry.id, duration: .milliseconds(600))
-    }
-
-    private func copyPicture(_ entry: QuickInsertEntry) {
-        guard model.menu.state == .ready else { return }
-        let gifData = entry.isAnimated
-            ? QuickInsertGIFStore.current?.open(id: entry.id, keys: .shared())
-            : nil
-        let still = QuickInsertThumbStore.current?.thumbnail(for: entry, key: KeyboardThumbnails.shared.setKey) ?? entry
-            .thumbnail
-        guard let data = gifData ?? still else { return }
-        AppPasteboard.general.setItems(
-            [KeyboardPicturePaste.item(for: data)],
-            options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(120)]
-        )
-        showFeedback(.copiedImage, for: entry.id, duration: .milliseconds(1500))
-    }
-
-    private func showFeedback(_ kind: KeyboardClipKey.Feedback, for id: UUID, duration: Duration) {
+    func showFeedback(_ kind: KeyboardClipKey.Feedback, for id: UUID, duration: Duration) {
         feedback = (id, kind)
         let announcement = switch kind {
         case .inserted: String(localized: "Inserted ✓")

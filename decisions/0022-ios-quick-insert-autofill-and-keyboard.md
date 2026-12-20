@@ -13,8 +13,10 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
 - Enabled per surface by `Setting.keyboardEnabled` and `Setting.autoFillEnabled` (migrated from legacy
   `Setting.quickInsertEnabled`; turning both off removes the set, thumbnail/GIF sidecars, keyboard additions file and
   key).
-- Sealed with AES-GCM-256 (`PESTOQIS`, AAD `PESTOQIS || 0x01 || pesto.quick-insert.v1`, atomic write with complete file
-  protection, **3 MB** read cap) under a dedicated random 256-bit key (`AppIdentity.quickInsertKeyAccount`) in Keychain
+- Sealed with AES-GCM-256 (`PESTOQIS`, AAD `PESTOQIS || 0x01 || pesto.quick-insert.v1`, atomic write with
+  `.completeFileProtectionUntilFirstUserAuthentication` matching its key's `AfterFirstUnlockThisDeviceOnly` class and
+  its thumbnail/GIF sidecars so background sync rewrites on a locked phone never wipe the set, **3 MB** read cap) under
+  a dedicated random 256-bit key (`AppIdentity.quickInsertKeyAccount`) in Keychain
   group `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert` shared only by `PestoMobile`, `PestoAutoFill` and
   `PestoKeyboard` (this-device-only, never synchronized). **This key opens only the quick-insert set, its thumbnail and
   GIF sidecars, and the HKDF-derived keyboard additions file.**
@@ -32,9 +34,9 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
 - **Thumbnail & GIF sidecars:** each picture thumbnail (≤ 240 px, ≤ 24 KB, PNG if transparent else JPEG) lives in its
   own sealed file `quick-insert-thumbs/<clip id>.<revision>.pestothumb` (total ≤ 4 MB, same key, clip id + revision as
   AAD, `.completeFileProtectionUntilFirstUserAuthentication`, opened on demand when drawn); animated GIFs live in
-  `quick-insert-gifs/<clip id>.pestogif` (`QuickInsertGIFStore`, up to 8 GIFs, ≤ 6 MB each / 24 MB total, same key, AAD
-  `quick-insert-gif:<clip id>`, `.completeFileProtectionUntilFirstUserAuthentication`). Both sidecar folders are removed
-  on clear/lock/off/error.
+  `quick-insert-gifs/<clip id>.<revision>.pestogif` (`QuickInsertGIFStore`, up to 8 GIFs, ≤ 6 MB each / 24 MB total,
+  same key, AAD `quick-insert-gif:<clip id>:<revision>`, `.completeFileProtectionUntilFirstUserAuthentication`, skipping
+  re-sealing unchanged revisions). Both sidecar folders are removed on clear/lock/off/error.
 
 **AutoFill text insertion (`PestoAutoFill`, `net.copypesto.pesto.autofill`).**
 - `Info.plist` declares `ProvidesTextToInsert` and `ProvidesPasswords` (no passkeys or OTPs; pinned by

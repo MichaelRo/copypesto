@@ -18,4 +18,6 @@ struct KeyboardKeys {
     var saveSelection: ((String) -> Void)?
     var adjustCaret: ((Int) -> Void)?
     var documentID: (() -> UUID)?
+    /// Called when a clip tap discovers the set's History Lock deadline has passed (ADR 0022).
+    var didExpireLock: (() -> Void)?
 }

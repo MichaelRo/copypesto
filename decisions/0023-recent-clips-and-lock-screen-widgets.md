@@ -12,10 +12,13 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
 ## Decision
 **Sealed widget snapshot (`widget-snapshot.pestowidget`, `SealedGroupFile`, `WidgetSnapshotSelection`).**
 - Stored in `group.net.copypesto.pesto`, encrypted with AES-GCM-256 (`PESTOWGT`, AAD `PESTOWGT || 0x01 || pesto.widget-snapshot.v1`,
-  atomic write with complete file protection, **1.5 MB** read cap) under a dedicated random 256-bit key
+  atomic write with `.completeFileProtectionUntilFirstUserAuthentication` matching its `AfterFirstUnlockThisDeviceOnly`
+  key so Lock Screen timelines and background refreshes succeed while the device is locked, **1.5 MB** read cap) under a
+  dedicated random 256-bit key
   (`AppIdentity.widgetKeyAccount`) in a dedicated Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.widget`,
   this-device-only, never synchronized). Only the main app and the widget extension hold that Keychain group; AutoFill
-  and the keyboard cannot read it, and the widget cannot read theirs or the history key.
+  and the keyboard cannot read it, and the widget cannot read theirs or the history key. When a timeline read fails on an
+  existing file, both providers schedule a 15-minute retry (`.after`) instead of `.never`.
 - **Existence lifecycle:** kept **only** while `Setting.widgetsEnabled` is on and at least one Pesto widget is installed
   (`WidgetCenter.currentConfigurations`); when disabled (`WidgetSnapshotGate.disabled`) or no widget is installed, both
   file and key are removed. Rewritten ~1 s after store saves (one write at a time) and immediately on Clear History /

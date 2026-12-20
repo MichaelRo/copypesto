@@ -13,6 +13,9 @@ extension MobileAppState {
         let url: URL
         let preview: CollectionImportPreview
         let cleanupURL: URL?
+        /// Set when the collection arrived via `SharedInbox`: kept in the inbox until confirmed or explicitly declined.
+        var inboxFileName: String?
+        var inboxRoot: URL?
     }
 
     static var importStagingDirectory: URL {
@@ -154,15 +157,30 @@ extension MobileAppState {
         return true
     }
 
-    func openSharedCollectionData(_ data: Data, name: String) {
+    func openSharedCollectionData(
+        _ data: Data,
+        name: String,
+        inbox: SharedInbox? = nil,
+        inboxFileName: String? = nil
+    ) {
         guard !isHistoryLockedNow() else { return }
         collectionImportPreparationTask?.cancel()
         collectionImportPreparationTask = Task { [weak self] in
-            await self?.prepareCollectionImport(fromData: data, name: name)
+            await self?.prepareCollectionImport(
+                fromData: data,
+                name: name,
+                inbox: inbox,
+                inboxFileName: inboxFileName
+            )
         }
     }
 
-    func prepareCollectionImport(fromData data: Data, name: String) async {
+    func prepareCollectionImport(
+        fromData data: Data,
+        name: String,
+        inbox: SharedInbox? = nil,
+        inboxFileName: String? = nil
+    ) async {
         guard !isHistoryLockedNow(), let container = historyContainer else { return }
         var tempURL: URL?
         do {
@@ -186,11 +204,21 @@ extension MobileAppState {
                     return
                 }
             }
-            pendingCollectionImport = PendingCollectionImport(url: staged, preview: preview, cleanupURL: staged)
+            pendingCollectionImport = PendingCollectionImport(
+                url: staged,
+                preview: preview,
+                cleanupURL: staged,
+                inboxFileName: inboxFileName,
+                inboxRoot: inbox?.root
+            )
         } catch is CancellationError {
             if let tempURL { Self.removeImportStagedFile(tempURL) }
         } catch {
             if let tempURL { Self.removeImportStagedFile(tempURL) }
+            // An unreadable/corrupt collection file from the inbox cannot be imported; remove it so it does not loop.
+            if let inboxFileName, let inbox {
+                inbox.remove(named: inboxFileName)
+            }
             guard !isHistoryLockedNow() else { return }
             Self.transferLogger.error("Shared collection unreadable: \(error.localizedDescription, privacy: .public)")
             tell(CollectionTransferText.unreadable(error), isProblem: true)
@@ -276,6 +304,7 @@ extension MobileAppState {
                 undoHistory: undoHistory
             )
             guard !Task.isCancelled, !isHistoryLockedNow() else { return }
+            removeInboxCollectionFile(for: pending)
             if result.itemsImported > 0 {
                 offerUndo(since: mark)
                 writeQuickInsert()
@@ -312,8 +341,15 @@ extension MobileAppState {
             if let cleanup = pending.cleanupURL {
                 Self.removeImportStagedFile(cleanup)
             }
+            self?.removeInboxCollectionFile(for: pending)
             self?.inboxDidBecomeActive()
         }
+    }
+
+    private func removeInboxCollectionFile(for pending: PendingCollectionImport) {
+        guard let fileName = pending.inboxFileName else { return }
+        let inbox = pending.inboxRoot.map(SharedInbox.init(root:)) ?? SharedInbox.current
+        inbox?.remove(named: fileName)
     }
 
     func cancelPendingCollectionImport() {

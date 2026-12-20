@@ -56,10 +56,16 @@ public struct QuickInsertMenu: Equatable, Sendable {
     public let state: State
     public let accent: WidgetSnapshot.Theme?
     public let chips: [ChipLabel]
+    /// When the set's unlock grace window runs out; nil when no timed lock is active.
+    public let expiresAt: Date?
     /// The icons of the listed clips' apps (ADR 0022); none while locked.
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
     private let collections: [QuickInsertCollection]
+
+    public func isLockedAt(_ now: Date) -> Bool {
+        state == .locked || (expiresAt.map { now >= $0 } ?? false)
+    }
 
     public init(set: QuickInsertSet?) {
         self.init(set: set, now: .now)
@@ -70,6 +76,7 @@ public struct QuickInsertMenu: Equatable, Sendable {
         let isExpired = activeSet?.expiresAt.map { now >= $0 } ?? false
         let isLocked = activeSet?.isLocked == true || isExpired
         accent = set?.accent
+        expiresAt = isLocked ? nil : activeSet?.expiresAt
         let loadedEntries = isLocked ? [] : (activeSet?.entries ?? []).filter { $0.kind != .image }
         let loadedCollections = isLocked ? [] : (activeSet?.collections ?? [])
         entries = loadedEntries

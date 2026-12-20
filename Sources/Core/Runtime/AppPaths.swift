@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import Synchronization
 
 /// Where Pesto keeps its data. Tests get a session-scoped temporary directory so a run never opens
 /// or overwrites the user's real store, whatever environment the runner provides.
 public enum AppPaths {
+    private static let cachedGroupContainer = Mutex<URL??>(nil)
     public static var supportDirectory: URL {
         supportDirectory(
             for: RuntimeConfiguration.current,
@@ -40,7 +42,13 @@ public enum AppPaths {
         #if os(macOS)
         guard WidgetSharing.current != nil else { return nil }
         #endif
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroupID)
+        return cachedGroupContainer.withLock { cached in
+            if let cached { return cached }
+            let resolved = FileManager.default
+                .containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroupID)
+            cached = .some(resolved)
+            return resolved
+        }
     }
 
     static func sharedGroupDirectory(

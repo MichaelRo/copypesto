@@ -106,6 +106,16 @@ public struct QuickInsertThumbStore: Sendable {
         return entry.thumbnail
     }
 
+    public func remove(id: UUID) {
+        let prefix = "\(id.uuidString)."
+        let fm = FileManager.default
+        for url in (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            where url.lastPathComponent.hasPrefix(prefix)
+        {
+            try? fm.removeItem(at: url)
+        }
+    }
+
     public func removeAll() {
         try? FileManager.default.removeItem(at: directory)
     }

@@ -7,7 +7,8 @@ import PestoCore
 protocol SyncExchanging: AnyObject {
     var isEnabled: Bool { get }
     func activate(for holder: MobileSync.Holder)
-    func syncNow() async
+    @discardableResult
+    func syncNow() async -> Bool
     func deactivate(for holder: MobileSync.Holder)
 }
 
@@ -19,18 +20,18 @@ extension MobileSync: SyncExchanging {}
 enum SyncExchange {
     static func onPull(_ sync: (any SyncExchanging)?) async {
         guard let sync, sync.isEnabled else { return }
-        await sync.syncNow()
+        _ = await sync.syncNow()
     }
 
-    /// Returns false when nothing was exchanged (sync off, the folder not reachable, or the time ran out). The
-    /// folder is held as the background's, so the app coming to the front meanwhile keeps it open afterwards.
+    /// Returns false when nothing was exchanged (sync off, the folder not reachable, pass failed, or time ran out).
+    /// The folder is held as the background's, so the app coming to the front meanwhile keeps it open afterwards.
     @discardableResult
     static func inBackground(_ sync: any SyncExchanging) async -> Bool {
         sync.activate(for: .background)
         defer { sync.deactivate(for: .background) }
         guard sync.isEnabled else { return false }
-        await sync.syncNow()
-        return !Task.isCancelled
+        let succeeded = await sync.syncNow()
+        return succeeded && !Task.isCancelled
     }
 
     /// iOS ends the background time: the pass in flight stops and the folder is let go unless the app is in front.

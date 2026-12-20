@@ -16,14 +16,26 @@ final class AutoFillViewController: ASCredentialProviderViewController {
         let picker = InsertPickerView(
             menu: menu,
             insert: { [weak self] entry in
+                guard !menu.isLockedAt(.now) else { return }
                 self?.extensionContext.completeRequest(withTextToInsert: entry.insertionText(), completionHandler: nil)
             },
             insertText: { [weak self] text in
+                guard !menu.isLockedAt(.now) else { return }
                 self?.extensionContext.completeRequest(withTextToInsert: text, completionHandler: nil)
             },
             cancel: { [weak self] in self?.cancel(.userCanceled) },
             unlock: { [weak self] in
-                self?.extensionContext.open(AppLink.url(for: .unlock), completionHandler: nil)
+                guard let self else { return }
+                let url = AppLink.url(for: .unlock)
+                extensionContext.open(url) { [weak self] opened in
+                    guard !opened else { return }
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        Self.logger
+                            .warning("AutoFill extensionContext.open declined unlock link; trying responder chain")
+                        HostURLOpener.open(url, from: self)
+                    }
+                }
             }
         )
         let host = UIHostingController(rootView: picker)

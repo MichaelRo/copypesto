@@ -54,7 +54,7 @@ struct MobileQuickInsertThumbnailTests {
         defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
         library.state.quickInsert = fixture.target
         try await library.add("to be cleared")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         try plantThumbnail(in: fixture)
 
         await library.state.clearHistory()
@@ -72,11 +72,11 @@ struct MobileQuickInsertThumbnailTests {
         try await library.add("a clip to carry")
 
         defaults.set(false, for: Setting.appleIntelligenceEnabled)
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try !fixture.read().asksWithModel)
 
         defaults.set(true, for: Setting.appleIntelligenceEnabled)
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().asksWithModel)
     }
 
@@ -100,7 +100,7 @@ struct MobileQuickInsertThumbnailTests {
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
         library.state.quickInsert = fixture.target
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         try plantThumbnail(in: fixture)
 
         library.state.emptyQuickInsert()
@@ -114,7 +114,7 @@ struct MobileQuickInsertThumbnailTests {
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
         library.state.quickInsert = fixture.target
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         try plantThumbnail(in: fixture)
 
         fixture.setting.isOn = false
@@ -132,7 +132,7 @@ struct MobileQuickInsertThumbnailTests {
         try plantThumbnail(in: fixture)
         try await library.add("text only")
 
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         #expect(!FileManager.default.fileExists(atPath: fixture.target.thumbs.directory.path))
     }

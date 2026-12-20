@@ -172,7 +172,8 @@ struct KeyboardSearchPage: View {
     @ViewBuilder
     private func matchRow(_ fit: KeyboardSearchLayout) -> some View {
         let offersAsk = AskHeuristic.offersAsk(text: query.text, lastAppliedKeywords: nil)
-        if !offersAsk, results.isEmpty {
+        let currentResults = results
+        if !offersAsk, currentResults.isEmpty {
             noMatches
         } else {
             HStack(spacing: 6) {
@@ -183,11 +184,11 @@ struct KeyboardSearchPage: View {
                     )
                     .padding(.leading, 3)
                 }
-                if results.isEmpty {
+                if currentResults.isEmpty {
                     // Beside the field there is no room for both; Ask says more than a cut-off "No clips match."
                     if offersAsk, fit.matches == .inline { Spacer(minLength: 0) } else { noMatches }
                 } else {
-                    matches(fit)
+                    matches(fit, results: currentResults)
                 }
             }
             .environment(\.layoutDirection, searchDirection)
@@ -211,7 +212,7 @@ struct KeyboardSearchPage: View {
         }
     }
 
-    private func matches(_ fit: KeyboardSearchLayout) -> some View {
+    private func matches(_ fit: KeyboardSearchLayout, results: [QuickInsertEntry]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 6) {
                 ForEach(results) { entry in

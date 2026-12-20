@@ -15,8 +15,12 @@ extension MobileAppState {
             }
         }
         AppDefaults.store.set(LockedCollections.toggle(id, in: stored), forKey: Setting.lockedCollections.name)
-        if locked { secretReveal.closeCollection(id) }
-        writeQuickInsert()
+        if locked {
+            secretReveal.closeCollection(id)
+            removeCollectionFromQuickInsert(collectionID: id)
+        } else {
+            writeQuickInsert()
+        }
         await writeWidget()
         return true
     }

@@ -6,13 +6,60 @@ import Foundation
 /// Tells the sync service when something in the folder changed, so a segment from another Mac is read within a second
 /// or two of arriving. A poll still runs, because a provider that fills a folder in the background may not raise
 /// events.
-final class SyncFolderWatcher: @unchecked Sendable {
+private final class WatcherCallbackBox: Sendable {
+    let onChange: @Sendable () -> Void
+
+    init(_ onChange: @escaping @Sendable () -> Void) {
+        self.onChange = onChange
+    }
+}
+
+private func makeFSEventStream(
+    path: String,
+    latency: TimeInterval,
+    box: WatcherCallbackBox
+)
+-> FSEventStreamRef? {
+    withExtendedLifetime(box) {
+        var context = FSEventStreamContext(
+            version: 0,
+            info: Unmanaged.passUnretained(box).toOpaque(),
+            retain: { pointer in
+                guard let pointer else { return nil }
+                _ = Unmanaged<WatcherCallbackBox>.fromOpaque(pointer).retain()
+                return pointer
+            },
+            release: { pointer in
+                guard let pointer else { return }
+                Unmanaged<WatcherCallbackBox>.fromOpaque(pointer).release()
+            },
+            copyDescription: nil
+        )
+        let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
+            guard let info else { return }
+            Unmanaged<WatcherCallbackBox>.fromOpaque(info).takeUnretainedValue().onChange()
+        }
+        return FSEventStreamCreate(
+            kCFAllocatorDefault, callback, &context, [path] as CFArray,
+            FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+            latency, FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)
+        )
+    }
+}
+
+@MainActor
+final class SyncFolderWatcher {
     private let url: URL
     private let latency: TimeInterval
     private let onChange: @Sendable () -> Void
-    private var stream: FSEventStreamRef?
+    private nonisolated(unsafe) var stream: FSEventStreamRef?
+    private weak var activeCallbackBox: WatcherCallbackBox?
     var isWatching: Bool {
         stream != nil
+    }
+
+    var hasActiveCallbackBox: Bool {
+        activeCallbackBox != nil
     }
 
     private let queue = DispatchQueue(label: "net.copypesto.pesto.sync.watcher")
@@ -25,24 +72,15 @@ final class SyncFolderWatcher: @unchecked Sendable {
 
     func start() {
         guard stream == nil else { return }
-        var context = FSEventStreamContext(
-            version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil
-        )
-        let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
-            guard let info else { return }
-            Unmanaged<SyncFolderWatcher>.fromOpaque(info).takeUnretainedValue().onChange()
-        }
-        guard let created = FSEventStreamCreate(
-            kCFAllocatorDefault, callback, &context, [url.path] as CFArray,
-            FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-            latency, FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)
-        ) else { return }
+        let box = WatcherCallbackBox(onChange)
+        guard let created = makeFSEventStream(path: url.path, latency: latency, box: box) else { return }
         FSEventStreamSetDispatchQueue(created, queue)
         guard FSEventStreamStart(created) else {
             FSEventStreamInvalidate(created)
             FSEventStreamRelease(created)
             return
         }
+        activeCallbackBox = box
         stream = created
     }
 
@@ -54,7 +92,13 @@ final class SyncFolderWatcher: @unchecked Sendable {
         self.stream = nil
     }
 
-    deinit { stop() }
+    deinit {
+        if let stream {
+            FSEventStreamStop(stream)
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+        }
+    }
 }
 #else
 import Foundation

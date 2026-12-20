@@ -361,7 +361,9 @@ extension StorageService {
             }
         } else {
             try deleteItems(ids: [meta.id], reason: .merged)
-            try await insertRemote(meta, payload: payload, stamp: stampR, keepsSameText: true)
+            try await insertRemote(
+                meta, payload: payload, stamp: stampR, keepsSameText: true, checksLookalikePicture: false
+            )
         }
         summary.updated += 1
     }
@@ -379,7 +381,11 @@ extension StorageService {
     }
 
     private func insertRemote(
-        _ meta: SyncItemRecord, payload: Data, stamp: SyncStamp, keepsSameText: Bool = false
+        _ meta: SyncItemRecord,
+        payload: Data,
+        stamp: SyncStamp,
+        keepsSameText: Bool = false,
+        checksLookalikePicture: Bool = true
     ) async throws {
         // The two-second echo guard and the double ⌘C echo are about this device's own copies: what sync puts in is
         // neither swallowed by them nor counted as the latest local copy afterwards.
@@ -399,6 +405,7 @@ extension StorageService {
                 isRemote: meta.isRemote, isConcealed: false
             ),
             preferredItemID: meta.id, rewritesText: false, popsLookalikePicture: false,
+            checksLookalikePicture: checksLookalikePicture,
             bumpsExistingDuplicate: false, keepsSameText: keepsSameText,
             knownNSFW: meta.curation.isNSFW, commit: false
         )

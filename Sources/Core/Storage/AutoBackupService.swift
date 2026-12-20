@@ -175,6 +175,7 @@ public final class AutoBackupService {
             return .folderUnavailable
         }
         guard isPersistentStore else { return refuse(.storeNotOnDisk) }
+        guard deviceID() != DeviceIdentity.unavailableID else { return .failed }
         do {
             guard let key = try backupKey(), let header = settings.header else { return .needsSetup }
             let target = backupFile(in: folder)

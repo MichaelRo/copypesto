@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 import CryptoKit
 import Foundation
+import os
 import SwiftData
+
+private let outboxLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "SyncOutbox")
 
 enum SyncOutboxRow { case item, collection, tombstone }
 
@@ -170,34 +173,92 @@ public extension StorageService {
         return count
     }
 
-    /// Builds the records for what changed since the last write. A clip that has not been judged yet waits; one that
-    /// must stay here is skipped, or withdrawn if it already went.
-    func buildOutbox(includeSensitive: Bool, syncKey: SyncKey, limit: Int = 200) throws -> SyncOutbox {
+    /// Builds the records for what changed since the last write. Clips awaiting judgment (`analysisPending`) stay out
+    /// of the batch so they never starve ready clips; clips that must stay here are skipped or withdrawn; clips whose
+    /// payload is missing or unreadable are settled and logged so they never stall newer copies. Payload bytes are
+    /// capped at `maxBytes` (always taking at least one sendable clip) and read through a short-lived `ModelContext`
+    /// so faulted blobs are released between batches.
+    func buildOutbox(
+        includeSensitive: Bool,
+        syncKey: SyncKey,
+        limit: Int = 200,
+        maxBytes: Int = SyncFolderService.defaultOutboxByteBudget
+    ) throws
+    -> SyncOutbox {
         var outbox = SyncOutbox()
         guard let clock = SyncJournal.clock(for: modelContainer) else { return outbox }
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.syncDirty == true })
+        let readContext = ModelContext(modelContainer)
+        readContext.autosaveEnabled = false
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.syncDirty == true && $0.analysisPending == false }
+        )
         descriptor.fetchLimit = limit
-        for item in try modelContext.fetch(descriptor) {
-            try addItem(item, to: &outbox, clock: clock, includeSensitive: includeSensitive, syncKey: syncKey)
+        var budget = OutboxBudget(limit: maxBytes)
+        let context = OutboxContext(clock: clock, includeSensitive: includeSensitive, syncKey: syncKey)
+        for item in try readContext.fetch(descriptor) {
+            let shouldContinue = try addItem(item, to: &outbox, budget: &budget, context: context)
+            if !shouldContinue { break }
         }
+        try markEmittedOnMainContext(budget.emittedStamps)
         try addCollections(to: &outbox)
         try addTombstones(to: &outbox)
         try saveOrRollback()
         return outbox
     }
 
+    private struct OutboxContext {
+        let clock: SyncClock
+        let includeSensitive: Bool
+        let syncKey: SyncKey
+    }
+
+    private struct OutboxBudget {
+        let limit: Int
+        var payloadBytes = 0
+        var sentCount = 0
+        var emittedStamps: [UUID: String] = [:]
+
+        func canFit(_ additionalBytes: Int) -> Bool {
+            sentCount == 0 || payloadBytes + additionalBytes <= limit
+        }
+
+        mutating func record(_ bytes: Int, id: UUID, stamp: String) {
+            payloadBytes += bytes
+            sentCount += 1
+            emittedStamps[id] = stamp
+        }
+    }
+
+    private func markEmittedOnMainContext(_ emittedStamps: [UUID: String]) throws {
+        guard !emittedStamps.isEmpty else { return }
+        let ids = Array(emittedStamps.keys)
+        let items = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { ids.contains($0.id) }
+        ))
+        for item in items {
+            guard let stamp = emittedStamps[item.id] else { continue }
+            if item.syncArrived == nil, item.syncOrigin == nil { item.syncArrived = false }
+            item.syncEmittedClock = stamp
+            item.syncWithdrawnClock = nil
+        }
+    }
+
     private func addItem(
-        _ item: ClipboardItem, to outbox: inout SyncOutbox, clock: SyncClock, includeSensitive: Bool, syncKey: SyncKey
-    ) throws {
-        guard let stamp = item.changeClock.flatMap(SyncStamp.init(encoded:)) else { return }
-        switch SyncEligibility.verdict(for: item, includeSensitive: includeSensitive) {
+        _ item: ClipboardItem,
+        to outbox: inout SyncOutbox,
+        budget: inout OutboxBudget,
+        context: OutboxContext
+    ) throws
+    -> Bool {
+        guard let stamp = item.changeClock.flatMap(SyncStamp.init(encoded:)) else { return true }
+        switch SyncEligibility.verdict(for: item, includeSensitive: context.includeSensitive) {
         case .waitForJudgment:
-            return
+            return true
         case .staysHere:
             var withdrew: String?
-            if SyncEligibility.needsWithdrawal(item, includeSensitive: includeSensitive) {
+            if SyncEligibility.needsWithdrawal(item, includeSensitive: context.includeSensitive) {
                 // By id alone: the text it holds now is what must stay here, so not even its hash leaves.
-                let withdrawalStamp = clock.next()
+                let withdrawalStamp = context.clock.next()
                 let body = SyncTombstoneRecord(id: item.id, kind: .item, plainHash: nil)
                 try outbox.records.append(SyncRecord(
                     kind: .tombstone, sequence: 0, stamp: withdrawalStamp, metadata: SyncRecord.encode(body)
@@ -208,7 +269,7 @@ public extension StorageService {
                 let reemitted = SyncStamp(
                     wallMillis: prior.wallMillis,
                     counter: prior.counter,
-                    deviceID: clock.deviceID
+                    deviceID: context.clock.deviceID
                 )
                 let body = SyncTombstoneRecord(id: item.id, kind: .item, plainHash: nil)
                 try outbox.records.append(SyncRecord(
@@ -217,15 +278,25 @@ public extension StorageService {
                 withdrew = reemitted.encoded
             }
             outbox.settled.append(.init(row: .item, id: item.id, stamp: stamp.encoded, withdrew: withdrew))
+            return true
         case .send:
-            guard let (record, external) = try itemRecord(item, stamp: stamp, syncKey: syncKey) else { return }
+            let estimatedBytes = max(item.byteSize, 0)
+            guard budget.canFit(estimatedBytes) else { return false }
+            guard let (record, external) = try itemRecord(item, stamp: stamp, syncKey: context.syncKey) else {
+                outboxLogger.error(
+                    "Settling unsyncable clip \(item.id, privacy: .private): payload missing or unreadable"
+                )
+                outbox.settled.append(.init(row: .item, id: item.id, stamp: stamp.encoded))
+                return true
+            }
+            let actualBytes = max(estimatedBytes, record.payload.count + (external?.data.count ?? 0))
+            guard budget.canFit(actualBytes) else { return false }
             // Mark "may have left" before writing so a concurrent secret mark or interrupted commit still withdraws.
-            if item.syncArrived == nil, item.syncOrigin == nil { item.syncArrived = false }
-            item.syncEmittedClock = stamp.encoded
-            item.syncWithdrawnClock = nil
+            budget.record(actualBytes, id: item.id, stamp: stamp.encoded)
             outbox.records.append(record)
             if let external { outbox.blobs[external.name] = external.data }
             outbox.settled.append(.init(row: .item, id: item.id, stamp: stamp.encoded, sent: true))
+            return true
         }
     }
 
@@ -306,8 +377,10 @@ public extension StorageService {
     }
 
     /// Settles what the transport wrote: a row whose stamp is still the one that was written is clean now. A row that
-    /// changed again meanwhile stays dirty and goes out next time.
-    func commitOutbox(_ outbox: SyncOutbox) throws {
+    /// changed again meanwhile stays dirty and goes out next time. Returns the number of rows marked clean.
+    @discardableResult
+    func commitOutbox(_ outbox: SyncOutbox) throws -> Int {
+        var cleared = 0
         for entry in outbox.settled {
             let id = entry.id
             switch entry.row {
@@ -324,20 +397,24 @@ public extension StorageService {
                     item.syncEmittedClock = nil
                     item.syncWithdrawnClock = withdrew
                 }
+                cleared += 1
             case .collection:
                 var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == id })
                 descriptor.fetchLimit = 1
                 guard let board = try modelContext.fetch(descriptor).first,
                       board.changeClock == entry.stamp else { continue }
                 board.syncDirty = false
+                cleared += 1
             case .tombstone:
                 var descriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id })
                 descriptor.fetchLimit = 1
                 guard let row = try modelContext.fetch(descriptor).first,
                       row.changeClock == entry.stamp else { continue }
                 row.syncDirty = false
+                cleared += 1
             }
         }
         try saveOrRollback()
+        return cleared
     }
 }

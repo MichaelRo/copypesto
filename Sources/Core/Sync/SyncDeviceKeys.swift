@@ -187,6 +187,15 @@ public struct SyncDevicePublicKeys: Codable, Equatable, Sendable {
             guard valid else { throw SyncError.badSignature }
         }
     }
+
+    /// Enforces the per-epoch post-quantum key pin (ADR 0018): once a peer has published post-quantum keys in the
+    /// current epoch, neither stripping them nor replacing them with different keys is accepted. Upgrading from
+    /// classical-only (`nil`) to post-quantum (`non-nil`) remains allowed.
+    public func enforcingPostQuantumPin(from pinned: SyncDevicePublicKeys) -> SyncDevicePublicKeys {
+        let signingChanged = pinned.pqSigning != nil && pqSigning != pinned.pqSigning
+        let agreementChanged = pinned.pqAgreement != nil && pqAgreement != pinned.pqAgreement
+        return (signingChanged || agreementChanged) ? pinned : self
+    }
 }
 
 /// The signers a Mac accepts: the devices enrolled in the sync group, by key id.

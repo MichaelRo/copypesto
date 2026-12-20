@@ -123,6 +123,7 @@ public actor StorageService: ModelActor {
         preferredItemID: UUID? = nil,
         rewritesText: Bool = true,
         popsLookalikePicture: Bool = true,
+        checksLookalikePicture: Bool = true,
         bumpsExistingDuplicate: Bool = true,
         keepsSameText: Bool = false,
         collectionID: UUID? = nil,
@@ -207,7 +208,8 @@ public actor StorageService: ModelActor {
             readings = probed.readings
         }
         let perceptualHash = readings.hash
-        if let pHash = perceptualHash,
+        if checksLookalikePicture,
+           let pHash = perceptualHash,
            let similar = await perceptualDuplicate(
                of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight

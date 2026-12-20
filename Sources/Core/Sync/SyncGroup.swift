@@ -16,19 +16,16 @@ public struct SyncGroup: Sendable {
     }
 
     public func trust(pinnedKeys: [String: SyncDevicePublicKeys]) -> SyncTrust {
-        let effectiveKeys = devices.map { record in
-            if let pinned = pinnedKeys[record.deviceID],
-               pinned.keyID == record.keys.keyID,
-               (pinned.pqSigning != nil && record.keys.pqSigning == nil)
-               || (pinned.pqAgreement != nil && record.keys.pqAgreement == nil)
-            {
-                return pinned
-            }
-            return record.keys
+        let effectiveRecords = devices.map { record -> (deviceID: String, keys: SyncDevicePublicKeys) in
+            let keys = pinnedKeys[record.deviceID].map { record.keys.enforcingPostQuantumPin(from: $0) } ?? record.keys
+            return (record.deviceID, keys)
         }
         return SyncTrust(
-            effectiveKeys + [vault.creator],
-            devices: Dictionary(devices.map { ($0.deviceID, $0.keys.keyID) }, uniquingKeysWith: { first, _ in first })
+            effectiveRecords.map(\.keys) + [vault.creator],
+            devices: Dictionary(
+                effectiveRecords.map { ($0.deviceID, $0.keys.keyID) },
+                uniquingKeysWith: { first, _ in first }
+            )
         )
     }
 
@@ -182,7 +179,10 @@ public enum SyncGroupManager {
     -> SyncGroupOpening {
         var candidates: [(vault: SyncVault, hash: String)] = []
         for url in layout.vaultFiles() {
-            guard let data = SyncSmallFile.read(url), let vault = try? SyncVault.parse(data) else { continue }
+            guard let expectedEpoch = SyncFolderLayout.vaultEpoch(fromFileName: url.lastPathComponent),
+                  let data = SyncSmallFile.read(url),
+                  let vault = try? SyncVault.parse(data),
+                  vault.epoch == expectedEpoch else { continue }
             candidates.append((vault, Data(SHA256.hash(data: data)).hexString))
         }
         let lowest = candidates.map(\.vault.vaultID).min(by: { $0.lexicographicallyPrecedes($1) })

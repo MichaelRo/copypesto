@@ -204,12 +204,8 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         var all = pins ?? [:]
         var next = pin
         if let existing = all[deviceID]?.keys, let incoming = pin.keys {
-            // Monotone PQ key ratchet within an epoch: never allow a replacement record to strip PQ keys.
-            if (existing.pqSigning != nil && incoming.pqSigning == nil)
-                || (existing.pqAgreement != nil && incoming.pqAgreement == nil)
-            {
-                next.keys = existing
-            }
+            // Pin PQ keys for the duration of an epoch: never allow a replacement record to strip or substitute them.
+            next.keys = incoming.enforcingPostQuantumPin(from: existing)
         }
         all[deviceID] = next
         pins = all

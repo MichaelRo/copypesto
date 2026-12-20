@@ -49,8 +49,11 @@ public enum FlycutLibraryReader {
         skipped: inout Int
     ) {
         typealias Reader = ClipboardAppLibraryReader
-        for entry in list {
-            guard records.count < Reader.maxRecords else { return }
+        for (index, entry) in list.enumerated() {
+            if records.count >= Reader.maxRecords {
+                skipped += list.count - index
+                return
+            }
             guard let contents = entry["Contents"] as? String, !contents.isEmpty else {
                 skipped += 1
                 continue

@@ -135,7 +135,7 @@ extension AppDelegate {
             return (payload, nil)
         }
         let selectedText = TemplateExpander.referencesSelection(in: str)
-            ? appState.pasteCoordinator.focusRestoration.currentSelectedText()
+            ? await appState.pasteCoordinator.focusRestoration.currentSelectedText()
             : ""
         guard let fills = await resolveFills(for: str, title: title, in: item) else {
             return nil

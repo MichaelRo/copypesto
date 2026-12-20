@@ -32,10 +32,12 @@ struct ClipboardAppSourceTests {
     }
 
     @Test("a missing file is reported as not found, whichever app it is read for")
-    func missingFile() {
+    func missingFile() async {
         let missing = URL(fileURLWithPath: "/nonexistent/\(UUID().uuidString).sqlite")
         for source in ClipboardAppSource.allCases {
-            #expect(throws: ClipboardAppLibraryReader.ReadError.notFound) { try source.read(databaseAt: missing) }
+            await #expect(throws: ClipboardAppLibraryReader.ReadError.notFound) {
+                try await source.read(databaseAt: missing)
+            }
         }
     }
 }

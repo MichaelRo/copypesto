@@ -89,7 +89,7 @@ struct PasteImportStreamingTests {
             imported.append(summary.imported)
         }
 
-        #expect(imported == [5, 5])
+        #expect(imported == [5, 0])
         #expect(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).count == 5)
         #expect(try FileManager.default.contentsOfDirectory(atPath: scratch.path).isEmpty)
     }

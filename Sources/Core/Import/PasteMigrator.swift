@@ -50,8 +50,19 @@ public actor PasteMigrator {
     -> Summary {
         let storage = StorageService(modelContainer: modelContainer)
         var run = Run()
-        for record in records {
-            try await process(record, exclusionRules: exclusionRules, storage: storage, run: &run)
+        do {
+            for (index, record) in records.enumerated() {
+                try Task.checkCancellation()
+                try await process(record, exclusionRules: exclusionRules, storage: storage, run: &run)
+                if (index + 1).isMultiple(of: 100) {
+                    await storage.waitForBackgroundWork()
+                }
+            }
+            await storage.waitForBackgroundWork()
+        } catch {
+            await storage.waitForBackgroundWork()
+            let partial = finish(run, undoHistory: undoHistory)
+            throw partial.imported > 0 ? Interrupted(summary: partial, cause: error) : error
         }
         return finish(run, undoHistory: undoHistory)
     }
@@ -129,16 +140,20 @@ public actor PasteMigrator {
             return
         }
 
-        let boardID: UUID? = if let pinboardName = record.pinboard {
-            try collectionID(forPinboardNamed: pinboardName, created: &run.createdBoards)
-        } else {
-            nil
-        }
         let key = try run.key ?? BlobEncryption().loadOrCreateKey()
         run.key = key
         let forms = ContentHash.candidates(for: capture.contentHash, key: key)
         let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { forms.contains($0.contentHash) })
         let alreadyThere = try !modelContext.fetch(descriptor).isEmpty
+        if alreadyThere {
+            run.summary.skipped += 1
+            return
+        }
+        let boardID: UUID? = if let pinboardName = record.pinboard {
+            try collectionID(forPinboardNamed: pinboardName, created: &run.createdBoards)
+        } else {
+            nil
+        }
         do {
             try await storage.ingest(capture, bumpsExistingDuplicate: false)
         } catch is ClipSizePolicy.TooLarge {
@@ -146,7 +161,7 @@ public actor PasteMigrator {
             return
         }
 
-        // ingest deduplicates by content hash; fetch the resulting item (new or existing)
+        // ingest deduplicates by content hash; fetch the resulting new item
         // and attach it to the target collection.
         guard let item = try modelContext.fetch(descriptor).first else {
             run.summary.skipped += 1
@@ -162,7 +177,7 @@ public actor PasteMigrator {
         }
         try modelContext.saveOrRollback()
         run.summary.imported += 1
-        if !alreadyThere { run.addedIDs.append(item.id) }
+        run.addedIDs.append(item.id)
     }
 
     private static func isTooLarge(_ capture: PasteboardCapture) -> Bool {
@@ -252,7 +267,9 @@ public actor PasteMigrator {
 
     private func collectionID(forPinboardNamed name: String, created: inout [PinboardSnapshot]) throws -> UUID {
         let descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.name == name })
-        if let existing = try modelContext.fetch(descriptor).first { return existing.id }
+        if let existing = try modelContext.fetch(descriptor).first(where: CollectionTargets.accepts) {
+            return existing.id
+        }
 
         let style = Self.style(for: name)
         let maxOrder = try modelContext.fetch(FetchDescriptor<Pinboard>()).map(\.sortOrder).max() ?? -1

@@ -282,7 +282,7 @@ struct DataSettings: View {
             panel.treatsFilePackagesAsDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }
             do {
-                let library = try await Task.detached { try app.read(databaseAt: url) }.value
+                let library = try await Task.detached { try await app.read(databaseAt: url) }.value
                 guard !library.records.isEmpty else {
                     return flash(.importPaste, "No clips found in that file.", seconds: 5)
                 }
@@ -299,24 +299,24 @@ struct DataSettings: View {
 
     private func importSnippetsFile() {
         guard let url = chooseJSONFile() else { return }
-        guard let data = try? Data(contentsOf: url) else { return flash(
-            .importSnippets,
-            "Couldn’t read that file. Choose another one."
-        ) }
-        let pack: SnippetPack
-        do {
-            pack = try SnippetPackReader.read(data)
-        } catch SnippetPackReader.ReadError.tooLarge {
-            return flash(.importSnippets, "That file is too large to import.", seconds: 5)
-        } catch {
-            return flash(.importSnippets, "That is not a snippets file.", seconds: 5)
-        }
-        guard !pack.snippets.isEmpty || !pack.plainText.isEmpty else {
-            return flash(.importSnippets, "No snippets found in that file.", seconds: 5)
-        }
         let service = appState.storageService ?? StorageService(modelContainer: modelContext.container)
         flash(.importSnippets, "Importing\u{2026}", seconds: 60)
         Task {
+            let pack: SnippetPack
+            do {
+                pack = try await Task.detached(priority: .userInitiated) {
+                    try SnippetPackReader.read(contentsOf: url)
+                }.value
+            } catch SnippetPackReader.ReadError.tooLarge {
+                return flash(.importSnippets, "That file is too large to import.", seconds: 5)
+            } catch SnippetPackReader.ReadError.notASnippetFile {
+                return flash(.importSnippets, "That is not a snippets file.", seconds: 5)
+            } catch {
+                return flash(.importSnippets, "Couldn’t read that file. Choose another one.", seconds: 5)
+            }
+            guard !pack.snippets.isEmpty || !pack.plainText.isEmpty else {
+                return flash(.importSnippets, "No snippets found in that file.", seconds: 5)
+            }
             let entries = (pack.snippets + pack.plainText).map { snippet -> (text: String, title: String?) in
                 (snippet.text, snippet.name)
             }
@@ -368,8 +368,10 @@ struct DataSettings: View {
         }
         return parts.joined(separator: " ")
     }
+}
 
-    private func runPasteImport(_ records: [PasteImportRecord], librarySkipped: Int = 0, appName: String? = nil) {
+private extension DataSettings {
+    func runPasteImport(_ records: [PasteImportRecord], librarySkipped: Int = 0, appName: String? = nil) {
         let container = modelContext.container
         let undoHistory = appState.undoHistory
         flash(.importPaste, "Importing\u{2026}", seconds: 60)
@@ -386,6 +388,19 @@ struct DataSettings: View {
                     appState.importedThisSession[source, default: 0] += report.imported
                 }
                 flash(.importPaste, importMessage(report), seconds: report.skipped + report.expiring > 0 ? 14 : 6)
+            } catch let interrupted as PasteMigrator.Interrupted {
+                dataSettingsLogger.error(
+                    "Paste import stopped: \(interrupted.cause.localizedDescription, privacy: .public)"
+                )
+                if let source = ImportSource.allCases.first(where: { $0.name == appName }) {
+                    appState.importedThisSession[source, default: 0] += interrupted.summary.imported
+                }
+                let came = CountText.clips(interrupted.summary.imported)
+                flash(
+                    .importPaste,
+                    String(localized: "Couldn’t finish importing. \(came) came in, and \u{2318}Z takes them back."),
+                    seconds: 3600
+                )
             } catch {
                 dataSettingsLogger.error("Paste import failed: \(error.localizedDescription, privacy: .public)")
                 flash(.importPaste, "Couldn’t import from that library. Try again.", seconds: 5)
@@ -393,7 +408,7 @@ struct DataSettings: View {
         }
     }
 
-    private func rebuildSemanticIndex() {
+    func rebuildSemanticIndex() {
         isRebuildingIndex = true
         let container = modelContext.container
         let start = Date()
@@ -414,15 +429,13 @@ struct DataSettings: View {
         }
     }
 
-    private func chooseJSONFile() -> URL? {
+    func chooseJSONFile() -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         return panel.runModal() == .OK ? panel.url : nil
     }
-}
 
-private extension DataSettings {
     func chooseJSONExportDestination() -> URL? {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "pesto-history.json"

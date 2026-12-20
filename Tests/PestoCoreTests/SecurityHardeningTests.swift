@@ -16,7 +16,7 @@ struct SecurityHardeningTests {
     }
 
     @Test("UnclutterLibraryReader rejects absolute paths, parent traversal, and symlinks")
-    func whenUnclutterEntryEscapesBaseDir_thenItIsSkipped() throws {
+    func whenUnclutterEntryEscapesBaseDir_thenItIsSkipped() async throws {
         let root = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -38,7 +38,7 @@ struct SecurityHardeningTests {
         let plistData = try PropertyListSerialization.data(fromPropertyList: historyPlist, format: .xml, options: 0)
         try plistData.write(to: plistURL)
 
-        let library = try UnclutterLibraryReader.read(databaseAt: plistURL)
+        let library = try await UnclutterLibraryReader.read(databaseAt: plistURL)
         #expect(library.records.isEmpty)
         #expect(library.skipped == 3)
     }

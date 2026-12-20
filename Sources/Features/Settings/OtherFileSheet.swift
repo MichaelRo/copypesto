@@ -11,6 +11,7 @@ struct OtherFileSheet: View {
     let onCancel: () -> Void
     let onContinue: (ClipboardAppLibrary) -> Void
     @State private var mapping: GenericFileMapping
+    @State private var builtLibrary: ClipboardAppLibrary?
 
     init(
         fileName: String, file: GenericFile,
@@ -23,10 +24,6 @@ struct OtherFileSheet: View {
         _mapping = State(initialValue: GenericFileMapping.detected(for: file))
     }
 
-    private var library: ClipboardAppLibrary {
-        GenericFileReader.library(from: file, mapping: mapping)
-    }
-
     private var formatName: String {
         switch file.format {
         case .csv: "CSV file"
@@ -36,14 +33,10 @@ struct OtherFileSheet: View {
     }
 
     private var samples: [String] {
-        library.records.prefix(3).compactMap { record in
-            record.representations.first.flatMap { Data(base64Encoded: $0.dataBase64) }
-                .flatMap { String(bytes: $0, encoding: .utf8) }
-        }
+        GenericFileReader.sampleTexts(from: file, mapping: mapping, limit: 3)
     }
 
     var body: some View {
-        let found = library
         VStack(alignment: .leading, spacing: 12) {
             Text("Import from \(fileName)").font(.title3.weight(.semibold))
                 .accessibilityIdentifier(AccessibilityID.otherFileSheet)
@@ -65,20 +58,39 @@ struct OtherFileSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(summary(found)).font(.callout)
+            if let found = builtLibrary {
+                Text(summary(found)).font(.callout)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading clips\u{2026}").font(.callout).pestoQuiet()
+                }
+            }
             Text("Text only. Secrets are masked as they would be on a copy, and clips you already have are skipped.")
                 .pestoCaption()
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)
-                Button("Continue") { onContinue(found) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(found.records.isEmpty)
-                    .accessibilityIdentifier(AccessibilityID.otherFileContinueButton)
+                Button("Continue") {
+                    if let found = builtLibrary { onContinue(found) }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(builtLibrary?.records.isEmpty ?? true)
+                .accessibilityIdentifier(AccessibilityID.otherFileContinueButton)
             }
         }
         .padding(20)
         .frame(width: 470)
+        .task(id: mapping) {
+            builtLibrary = nil
+            let currentFile = file
+            let currentMapping = mapping
+            let result = await Task.detached(priority: .userInitiated) {
+                GenericFileReader.library(from: currentFile, mapping: currentMapping)
+            }.value
+            guard !Task.isCancelled else { return }
+            builtLibrary = result
+        }
     }
 
     private func summary(_ found: ClipboardAppLibrary) -> String {

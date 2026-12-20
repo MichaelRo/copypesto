@@ -510,7 +510,7 @@ struct FlycutLibraryReaderTests {
 @Suite("Unclutter library reader")
 struct UnclutterLibraryReaderTests {
     @Test("reads Unclutter history.plist and referenced content files")
-    func readsUnclutterDirectory() throws {
+    func readsUnclutterDirectory() async throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("unclutter-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -524,7 +524,7 @@ struct UnclutterLibraryReaderTests {
         try PropertyListSerialization.data(fromPropertyList: historyPlist, format: .binary, options: 0)
             .write(to: tempDir.appendingPathComponent("history.plist"))
 
-        let library = try UnclutterLibraryReader.read(databaseAt: tempDir)
+        let library = try await UnclutterLibraryReader.read(databaseAt: tempDir)
         let record = try #require(library.records.first)
         #expect(library.records.count == 1)
         #expect(record.sourceBundleID == "com.google.Chrome")
@@ -532,7 +532,7 @@ struct UnclutterLibraryReaderTests {
     }
 
     @Test("reads real staged libraries if present")
-    func readsStagedLibraries() throws {
+    func readsStagedLibraries() async throws {
         let stagingDir = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Downloads/clipboard-staging")
         guard FileManager.default.fileExists(atPath: stagingDir.path) else { return }
@@ -557,7 +557,7 @@ struct UnclutterLibraryReaderTests {
             ).records.isEmpty)
         }
         if FileManager.default.fileExists(atPath: stagingDir.appendingPathComponent("unclutter/Clipboard").path) {
-            #expect(try !UnclutterLibraryReader.read(
+            #expect(try await !UnclutterLibraryReader.read(
                 databaseAt: stagingDir.appendingPathComponent("unclutter/Clipboard")
             ).records.isEmpty)
         }

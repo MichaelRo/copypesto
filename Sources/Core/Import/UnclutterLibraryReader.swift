@@ -14,7 +14,7 @@ public enum UnclutterLibraryReader {
             .appendingPathComponent("Unclutter/Clipboard/history.plist")
     }
 
-    public static func read(databaseAt url: URL) throws -> ClipboardAppLibrary {
+    public static func read(databaseAt url: URL) async throws -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
         let fileManager = FileManager.default
         var isDir: ObjCBool = false
@@ -59,11 +59,11 @@ public enum UnclutterLibraryReader {
         var records: [PasteImportRecord] = []
         var skipped = 0
         if let favLoaded {
-            processEntries(
+            await processEntries(
                 favLoaded.dict, baseDir: favLoaded.baseDir, isPinned: true, records: &records, skipped: &skipped
             )
         }
-        processEntries(historyDict, baseDir: baseDir, isPinned: false, records: &records, skipped: &skipped)
+        await processEntries(historyDict, baseDir: baseDir, isPinned: false, records: &records, skipped: &skipped)
         return ClipboardAppLibrary(records: records, skipped: skipped)
     }
 
@@ -73,11 +73,14 @@ public enum UnclutterLibraryReader {
         isPinned: Bool,
         records: inout [PasteImportRecord],
         skipped: inout Int
-    ) {
+    ) async {
         typealias Reader = ClipboardAppLibraryReader
         let sortedKeys = dict.keys.sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }
-        for key in sortedKeys {
-            guard records.count < Reader.maxRecords else { return }
+        for (index, key) in sortedKeys.enumerated() {
+            if records.count >= Reader.maxRecords {
+                skipped += sortedKeys.count - index
+                return
+            }
             guard let entry = dict[key] as? [String: Any],
                   let contentPath = entry["content"] as? String else
             {
@@ -95,7 +98,7 @@ public enum UnclutterLibraryReader {
             let reps: [PasteImportRecord.Representation]
             if type == 3 || resolvedURL.pathExtension.lowercased() == "png" {
                 reps = [.init(uti: "public.png", dataBase64: fileData.base64EncodedString())]
-            } else if let text = extractText(from: fileData), !text.isEmpty {
+            } else if let text = await extractText(from: fileData), !text.isEmpty {
                 reps = [.init(uti: "public.utf8-plain-text", dataBase64: Data(text.utf8).base64EncodedString())]
             } else {
                 skipped += 1
@@ -169,15 +172,11 @@ public enum UnclutterLibraryReader {
         return ok ? buffer : nil
     }
 
-    private static func extractText(from data: Data) -> String? {
-        if Thread.isMainThread {
+    private static func extractText(from data: Data) async -> String? {
+        guard data.count <= PasteboardWatcher.maxRichTextBytes else { return nil }
+        return await MainActor.run {
             (try? NSKeyedUnarchiver.unarchivedObject(ofClass: NSAttributedString.self, from: data))?.string
                 ?? String(data: data, encoding: .utf8)
-        } else {
-            DispatchQueue.main.sync {
-                (try? NSKeyedUnarchiver.unarchivedObject(ofClass: NSAttributedString.self, from: data))?.string
-                    ?? String(data: data, encoding: .utf8)
-            }
         }
     }
 }

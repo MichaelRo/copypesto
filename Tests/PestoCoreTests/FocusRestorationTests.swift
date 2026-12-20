@@ -234,28 +234,34 @@ struct FocusRestorationTests {
 
     private final class SpySelectedTextReader: SelectedTextReading, @unchecked Sendable {
         var requestedPIDs: [pid_t] = []
+        var ranOnMainThread: [Bool] = []
         var reply = "selected snippet"
 
-        @MainActor
-        func selectedText(inProcess pid: pid_t) -> String {
+        private static func onMainThread() -> Bool {
+            Thread.isMainThread
+        }
+
+        func selectedText(inProcess pid: pid_t) async -> String {
             requestedPIDs.append(pid)
+            ranOnMainThread.append(Self.onMainThread())
             return reply
         }
     }
 
-    @Test("capture never reads the active selection; currentSelectedText reads lazily for the captured app")
-    func whenCaptured_thenSelectedTextIsOnlyReadLazilyWhenAsked() throws {
+    @Test("capture never reads the active selection; currentSelectedText reads lazily off main for the captured app")
+    func whenCaptured_thenSelectedTextIsOnlyReadLazilyWhenAsked() async throws {
         let spy = SpySelectedTextReader()
         let other = try anotherApp()
         let restoration = FocusRestoration(frontmostApplication: { other }, selectedTextReader: spy)
 
-        #expect(restoration.currentSelectedText().isEmpty)
+        #expect(await restoration.currentSelectedText().isEmpty)
         #expect(spy.requestedPIDs.isEmpty)
 
         restoration.capture()
         #expect(spy.requestedPIDs.isEmpty)
 
-        #expect(restoration.currentSelectedText() == "selected snippet")
+        #expect(await restoration.currentSelectedText() == "selected snippet")
         #expect(spy.requestedPIDs == [other.processIdentifier])
+        #expect(spy.ranOnMainThread == [false], "PLT-009: AX selection reads must run off the main thread")
     }
 }

@@ -326,6 +326,39 @@ extension MobilePasteboardGlobals {
             #expect(AutomaticCaptureStatus(rawValue: "") == .notTried)
         }
 
+        @Test("toolbar PasteButton hides when clipboard has nothing keepable and clears stale blocked status on paste")
+        func whenToolbarPasteEmptyOrSucceeds_thenVisibilityAndBlockedStatusUpdate() async throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let library = try await MobileTestLibrary(clock: { now })
+            let board = pasteboard()
+            let defaults = ThrowawayDefaults.make()
+
+            library.state.hasSupportedPasteboardContent = true
+            await library.state.pasteFromToolbar(
+                [], into: nil, assignCollectionOnlyIfUnfiled: true, pasteboard: board, defaults: defaults
+            )
+            #expect(!library.state.hasSupportedPasteboardContent)
+
+            AutomaticCaptureStatus.blocked(now).save(to: defaults)
+            library.state.automaticCaptureStatus = .blocked(now)
+            await library.state.pasteFromToolbar(
+                [NSItemProvider(object: "fresh paste" as NSString)],
+                into: nil, assignCollectionOnlyIfUnfiled: true, pasteboard: board, defaults: defaults
+            )
+            #expect(library.state.automaticCaptureStatus == .notTried)
+            #expect(AutomaticCaptureStatus.load(from: defaults) == .notTried)
+        }
+
+        @Test("only permission denials count as blocked, never generic format errors")
+        func whenErrorIsNotPermissionDenial_thenIsPermissionDenialIsFalse() {
+            let permission = NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)
+            let cancelled = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+            let coercion = NSError(domain: "NSItemProviderErrorDomain", code: -1100)
+            #expect(AutomaticCaptureStatus.isPermissionDenial(permission))
+            #expect(AutomaticCaptureStatus.isPermissionDenial(cancelled))
+            #expect(!AutomaticCaptureStatus.isPermissionDenial(coercion))
+        }
+
         @Test("auto-add and taking the clipboard offer use the default paste collection when configured")
         func whenDefaultPasteCollectionConfigured_thenAutoAddAndOfferUseIt() async throws {
             let library = try await MobileTestLibrary()

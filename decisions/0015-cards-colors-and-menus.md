@@ -47,8 +47,8 @@ predictable context menu order on Mac and iOS.
 - Ten colors (light/dark, contrast-verified by `MarkStyleTests`): Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal,
   Brown, Graphite.
 - Always uses the `Both` presentation (no Mark style setting): top-edge tab plus subtle wash on text-like cards (12%
-  light / 10% dark, ≥ 7:1 ink and ≥ 4.5:1 muted text; pictures, colors, thumbnails, covered and selected cards take the
-  tab without wash). The dot steps aside whenever both tab and wash are shown (`showsDot = differentiateWithoutColor ||
+  light / 10% dark, ≥ 7:1 ink and ≥ 4.5:1 muted text, kept on selected text cards too; pictures, colors, thumbnails and
+  covered cards take the tab without wash). The dot steps aside whenever both tab and wash are shown (`showsDot = differentiateWithoutColor ||
   !(showsTab && showsTint)`); under Differentiate Without Color, each color draws its distinct `MarkFigure` shape.
   Keyboard, AutoFill and widget tiles carry no clip color.
 

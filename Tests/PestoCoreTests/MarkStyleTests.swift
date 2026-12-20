@@ -40,7 +40,7 @@ struct MarkStyleTests {
         #expect(decide(.tint, .textLike).showsDot)
         #expect(decide(.tab, .textLike).showsDot)
         #expect(decide(.both, .media).showsDot)
-        #expect(decide(.both, .textLike, selected: true).showsDot)
+        #expect(decide(.both, .textLike, selected: true).showsDot == false)
         #expect(decide(.both, .textLike, covered: true).showsDot)
     }
 
@@ -64,12 +64,11 @@ struct MarkStyleTests {
         }
     }
 
-    @Test("a selected card steps the tint aside, keeps the dot and shows the tab even in Tint")
-    func whenTheCardIsSelected_thenTheTintYieldsAndTheTabShows() {
-        for choice in MarkStyleChoice.allCases {
-            let style = decide(choice, .textLike, selected: true)
-            #expect(style == MarkStyle(showsTab: true, showsDot: true, showsTint: false), "\(choice)")
-        }
+    @Test("a selected text card keeps its chosen mark tint so its color identity stays clear")
+    func whenTheCardIsSelected_thenTheMarkTintStays() {
+        #expect(decide(.tab, .textLike, selected: true) == MarkStyle(showsTab: true, showsDot: true, showsTint: false))
+        #expect(decide(.tint, .textLike, selected: true) == MarkStyle(showsTab: false, showsDot: true, showsTint: true))
+        #expect(decide(.both, .textLike, selected: true) == MarkStyle(showsTab: true, showsDot: false, showsTint: true))
     }
 
     @Test("under Increase Contrast the tab shows in every style and the tint is kept where it is chosen")
@@ -91,7 +90,7 @@ struct MarkStyleTests {
                         choice, kind, selected: selected, covered: covered, contrast: contrast, shapes: shapes
                     )
                     let label = "\(choice) \(kind) sel:\(selected) cov:\(covered) ic:\(contrast) dwc:\(shapes)"
-                    let tintable = kind == .textLike && !selected && !covered
+                    let tintable = kind == .textLike && !covered
                     #expect(style.showsDot == (shapes || !(style.showsTab && style.showsTint)), "dot \(label)")
                     #expect(style.showsDot || style.showsTab, "no tab and no dot \(label)")
                     #expect(style.showsTint == (tintable && choice != .tab), "tint \(label)")

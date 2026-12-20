@@ -180,7 +180,7 @@ final class AppStorePreviewTests: MobileUITestCase {
     private func openWebDetail(of target: XCUIElement, in app: XCUIApplication) {
         withoutIdleAnimationWait(in: app) {
             target.press(forDuration: 0.7)
-            let edit = app.buttons["Edit Details"]
+            let edit = app.buttons["Edit"]
             XCTAssertTrue(edit.exists || edit.waitForExistence(timeout: timeout))
             edit.tap()
         }

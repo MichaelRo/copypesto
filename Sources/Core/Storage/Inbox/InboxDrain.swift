@@ -17,6 +17,8 @@ public struct InboxDrain: Sendable {
         public var discarded = 0
         /// The store failed to save; kept for next time.
         public var kept = 0
+        /// Exported `.pesto` collection files shared to Pesto, routed to the Collection Importer instead of ingest.
+        public var collectionFiles: [Data] = []
 
         public init() {}
 
@@ -48,19 +50,25 @@ public struct InboxDrain: Sendable {
         self.clock = clock
     }
 
-    public func run(into service: StorageService) async -> Report {
+    public func run(into service: StorageService, maxCollectionFiles: Int? = nil) async -> Report {
         var report = Report()
         let now = clock()
         for stray in inbox.strayFiles() where now.timeIntervalSince(SharedInbox.created(stray)) > 3600 {
             inbox.remove(stray)
         }
         for url in inbox.pendingFiles() {
-            await drain(url, now: now, into: service, report: &report)
+            await drain(url, now: now, into: service, maxCollectionFiles: maxCollectionFiles, report: &report)
         }
         return report
     }
 
-    private func drain(_ url: URL, now: Date, into service: StorageService, report: inout Report) async {
+    private func drain(
+        _ url: URL,
+        now: Date,
+        into service: StorageService,
+        maxCollectionFiles: Int?,
+        report: inout Report
+    ) async {
         let item: InboxItem
         do {
             item = try InboxEnvelope.open(inbox.contents(of: url), with: keyPair)
@@ -68,6 +76,20 @@ public struct InboxDrain: Sendable {
             Self.logger.error("Removed an inbox file that did not open: \(String(describing: error), privacy: .public)")
             inbox.remove(url)
             report.discarded += 1
+            return
+        }
+        if item.typeIdentifier == InboxPolicy.collectionFileTypeIdentifier {
+            if let limit = maxCollectionFiles, report.collectionFiles.count >= limit {
+                if now.timeIntervalSince(SharedInbox.created(url)) > InboxPolicy.maxAge {
+                    inbox.remove(url)
+                    report.discarded += 1
+                } else {
+                    report.kept += 1
+                }
+                return
+            }
+            report.collectionFiles.append(item.payload)
+            inbox.remove(url)
             return
         }
         do {

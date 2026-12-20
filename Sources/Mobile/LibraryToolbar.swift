@@ -124,9 +124,8 @@ struct LibraryToolbar: ToolbarContent {
                     let viewed = targetCollectionID
                     let destination = viewed ?? appState.resolvedDefaultPasteCollectionID()
                     Task {
-                        await appState.add(
-                            from: providers, method: .paste, into: destination,
-                            assignCollectionOnlyIfUnfiled: viewed == nil
+                        await appState.pasteFromToolbar(
+                            providers, into: destination, assignCollectionOnlyIfUnfiled: viewed == nil
                         )
                     }
                 }

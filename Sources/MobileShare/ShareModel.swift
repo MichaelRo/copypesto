@@ -70,7 +70,9 @@ final class ShareModel {
             item = read
             let previewPicture: Data? = if let existing = result.previewPictureData {
                 existing
-            } else if read.text == nil, read.fileURLText == nil {
+            } else if read.text == nil, read.fileURLText == nil,
+                      read.typeIdentifier != InboxPolicy.collectionFileTypeIdentifier
+            {
                 await Task.detached(priority: .userInitiated) {
                     ImageDownsampler.thumbnailPNG(from: read.payload, maxPixel: 660)
                 }.value
@@ -132,6 +134,9 @@ final class ShareModel {
         if let fileText = item.fileURLText {
             return FileClip.summary(of: fileText).title
         }
+        if item.typeIdentifier == InboxPolicy.collectionFileTypeIdentifier {
+            return String(localized: "Pesto Collection")
+        }
         if item.typeIdentifier == InboxPolicy.pdfTypeIdentifier {
             return String(localized: "PDF Document")
         }
@@ -153,6 +158,15 @@ final class ShareModel {
                 title: summary.title,
                 detail: parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} "),
                 pictureData: pictureData
+            )
+        }
+        if item.typeIdentifier == InboxPolicy.collectionFileTypeIdentifier {
+            let parts = [String(localized: "Open Pesto to import"), formattedSize].compactMap(\.self)
+            return Preview(
+                kind: .file(symbolName: "tray.and.arrow.down"),
+                title: String(localized: "Pesto Collection"),
+                detail: parts.joined(separator: " \u{00B7} "),
+                pictureData: nil
             )
         }
         if item.typeIdentifier == InboxPolicy.pdfTypeIdentifier {

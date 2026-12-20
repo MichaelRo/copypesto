@@ -48,6 +48,9 @@ enum InboxItemReader {
         guard !providers.flatMap(\.registeredTypeIdentifiers)
             .contains(where: ExclusionRules.concealedTypeMarkers.contains) else { return nil }
         for provider in providers {
+            if budget.allowsFiles, let collection = try await collectionFileIfPresent(from: provider) {
+                return collection
+            }
             let types = provider.registeredTypeIdentifiers
             guard let choice = SharedContentChoice.choose(
                 typeIdentifiers: types, allowingFiles: budget.allowsFiles
@@ -97,6 +100,38 @@ enum InboxItemReader {
         let data: Data?
         let size: Int?
         let tooLarge: Bool
+    }
+
+    private static func collectionFileIfPresent(from provider: NSItemProvider) async throws -> ReadResult? {
+        let collectionUTI = CollectionFileType.identifier
+        let hasCollectionType = provider.hasItemConformingToTypeIdentifier(collectionUTI)
+        var matchedType: String? = hasCollectionType ? collectionUTI : nil
+        if matchedType == nil, provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+           let url = try? await fileURLObject(from: provider),
+           url.pathExtension.lowercased() == CollectionFileType.fileExtension
+        {
+            matchedType = UTType.fileURL.identifier
+        }
+        guard let loadType = matchedType else { return nil }
+        let maxBytes = InboxPolicy.limit(forTypeIdentifier: InboxPolicy.collectionFileTypeIdentifier)
+        let bytes: Data = try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: loadType) { url, error in
+                guard let url else {
+                    continuation.resume(throwing: error ?? Unreadable())
+                    return
+                }
+                do {
+                    let data = try CollectionFileReader.read(url, maxBytes: maxBytes)
+                    continuation.resume(returning: data)
+                } catch HistoryExporter.ImportError.fileTooLarge {
+                    continuation.resume(throwing: InboxError.tooLarge)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+        guard let item = InboxItem.collectionFile(bytes) else { return nil }
+        return ReadResult(item: item, previewPictureData: nil, fileByteSize: bytes.count)
     }
 
     private struct LoadedFile {

@@ -63,7 +63,7 @@ struct CardAccessibility: ViewModifier {
                     card.copy()
                 }
             }
-            .accessibilityAction(named: Text("Edit Details")) { card.library.open(item.id) }
+            .accessibilityAction(named: Text("Edit")) { card.library.open(item.id) }
             .accessibilityAction(named: Text(item.isPinned ? "Unpin" : "Pin")) { card.togglePin() }
             .modifier(OptionalAction(name: "Share", isOffered: !concealment.isConcealed) { card.share() })
             .modifier(OptionalAction(

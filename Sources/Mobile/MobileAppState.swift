@@ -117,6 +117,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     var pendingHardSecretOverrideID: UUID?
     @ObservationIgnored var collectionImportPreparationTask: Task<Void, Never>?
     @ObservationIgnored var collectionImportTask: Task<Void, Never>?
+    @ObservationIgnored var collectionImportCleanupTask: Task<Void, Never>?
     @ObservationIgnored var heldSecurityScopedURL: URL?
     @ObservationIgnored var retentionPolicy: @Sendable () -> RetentionPolicy = {
         RetentionPolicy.fromDefaults(AppDefaults.store)

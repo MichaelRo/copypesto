@@ -48,6 +48,11 @@ public struct InboxItem: Equatable, Sendable {
         return InboxItem(typeIdentifier: InboxPolicy.pdfTypeIdentifier, payload: data, createdAt: date)
     }
 
+    public static func collectionFile(_ data: Data, at date: Date = .now) -> InboxItem? {
+        guard !data.isEmpty else { return nil }
+        return InboxItem(typeIdentifier: InboxPolicy.collectionFileTypeIdentifier, payload: data, createdAt: date)
+    }
+
     public static func fileReference(_ url: URL, at date: Date = .now) -> InboxItem? {
         guard url.isFileURL else { return nil }
         let encoded = FileClip.encode([url])

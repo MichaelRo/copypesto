@@ -117,6 +117,21 @@ struct InboxDrainTests {
         #expect(!item.gridPreview.contains(secret))
     }
 
+    @Test("a shared .pesto collection file drains into collectionFiles instead of creating a file clip")
+    func whenCollectionFileIsShared_thenRoutedToCollectionFilesNotIngested() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let sample = Data(#"{"version":1,"collection":{"name":"Travel"}}"#.utf8)
+        try fixture.inbox.deposit(#require(InboxItem.collectionFile(sample)))
+
+        let report = await fixture.drain.run(into: fixture.service)
+
+        #expect(report.collectionFiles == [sample])
+        #expect(report.added == 0)
+        #expect(try fixture.items().isEmpty)
+        #expect(fixture.inbox.pendingFiles().isEmpty)
+    }
+
     @Test("a file for another key, a truncated file and an oversized file are removed and counted, never ingested")
     func whenFilesDoNotOpen_thenTheyAreRemovedAndCounted() async throws {
         let fixture = try Fixture()
@@ -237,6 +252,31 @@ struct InboxDrainTests {
 
         let items = try fixture.items().sorted { $0.timestamp > $1.timestamp }
         #expect(items.first?.displayPreviewText == "newer clip")
+    }
+
+    @Test("maxCollectionFiles leaves extra shared .pesto files sealed in the inbox for the next drain")
+    func whenMultipleCollectionFilesDrainWithLimit_thenExtrasStayInInbox() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+
+        let first = try #require(InboxItem.collectionFile(Data("first-pesto-archive".utf8)))
+        let second = try #require(InboxItem.collectionFile(Data("second-pesto-archive".utf8)))
+        try fixture.inbox.deposit(first)
+        try fixture.inbox.deposit(second)
+
+        let firstReport = await fixture.drain.run(into: fixture.service, maxCollectionFiles: 1)
+        #expect(firstReport.collectionFiles.count == 1)
+        #expect(firstReport.kept == 1)
+        #expect(fixture.inbox.pendingFiles().count == 1)
+
+        let secondReport = await fixture.drain.run(into: fixture.service, maxCollectionFiles: 1)
+        #expect(secondReport.collectionFiles.count == 1)
+        #expect(secondReport.kept == 0)
+        #expect(fixture.inbox.pendingFiles().isEmpty)
+
+        let payloads = Set(firstReport.collectionFiles + secondReport.collectionFiles)
+        #expect(payloads == [Data("first-pesto-archive".utf8), Data("second-pesto-archive".utf8)])
+        #expect(InboxPolicy.collectionFileTypeIdentifier == CollectionFileType.identifier)
     }
 
     /// A planted file over the text limit, which `seal` itself refuses to make.

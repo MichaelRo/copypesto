@@ -45,6 +45,37 @@ enum AutomaticCaptureStatus: Equatable {
     func save(to store: UserDefaults = AppDefaults.store) {
         store.set(rawValue, for: Setting.automaticCaptureStatus)
     }
+
+    /// True only when an error reflects iOS pasteboard permission denial rather than a format or coercion failure.
+    /// Inspects structured `NSError` domain/codes, underlying errors, and unlocalized debug description so non-English
+    /// locales behave identically.
+    static func isPermissionDenial(_ error: any Error) -> Bool {
+        var current: NSError? = error as NSError
+        var depth = 0
+        while let nsError = current, depth < 5 {
+            if nsError.domain == NSCocoaErrorDomain,
+               nsError.code == NSFileReadNoPermissionError || nsError.code == NSUserCancelledError
+            {
+                return true
+            }
+            if nsError.domain == NSPOSIXErrorDomain,
+               nsError.code == Int(EACCES) || nsError.code == Int(EPERM)
+            {
+                return true
+            }
+            let debugText = [
+                nsError.userInfo[NSDebugDescriptionErrorKey] as? String,
+                nsError.userInfo[NSLocalizedFailureReasonErrorKey] as? String,
+                nsError.localizedDescription
+            ].compactMap { $0?.lowercased() }.joined(separator: " ")
+            if debugText.contains("not allowed") || debugText.contains("permission") || debugText.contains("denied") {
+                return true
+            }
+            current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+            depth += 1
+        }
+        return false
+    }
 }
 
 struct AutomaticCaptureStatusRow: View {

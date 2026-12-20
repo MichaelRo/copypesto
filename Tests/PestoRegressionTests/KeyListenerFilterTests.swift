@@ -31,7 +31,7 @@ struct KeyListenerFilterTests {
             contentsOf: SourceTree.sources.appendingPathComponent("App/AppDelegate+Capture.swift"),
             encoding: .utf8
         )
-        #expect(doubleCopy.contains("guard event.keyCode == 8, modifiers == .command else { return }"))
+        #expect(doubleCopy.contains("DoubleCopyPolicy.isCopyKeystroke("))
 
         let quickMenu = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Overlay/QuickMenuWindowController.swift"),

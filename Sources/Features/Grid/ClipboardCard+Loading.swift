@@ -72,28 +72,6 @@ extension ClipboardCard {
         thumbnailByteSize = byteSize
     }
 
-    func loadBarcodesIfNeeded() async {
-        guard previewsAllowed,
-              item.type == .image,
-              !item.analysisPending,
-              item.sensitivityRaw == nil,
-              !item.isNSFW,
-              !isCoveredForPrivacy,
-              RuntimeConfiguration.current.mode != .uiTest,
-              BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) == nil else { return }
-        let container = modelContext.container
-        let itemID = item.id
-        let contentHash = item.contentHash
-        let data = await Task.detached(priority: .utility) {
-            let context = ModelContext(container)
-            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
-            descriptor.fetchLimit = 1
-            return (try? context.fetch(descriptor))?.first?.blob?.decryptedData()
-        }.value
-        guard !Task.isCancelled, let data else { return }
-        _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, imageData: { data })
-    }
-
     func storeFetchedMetadata(_ result: URLPreviewResult) {
         if item.ogTitle != result.title { item.ogTitle = result.title }
         if item.ogSiteName != result.siteName { item.ogSiteName = result.siteName }

@@ -194,7 +194,6 @@ struct ClipboardCard: View {
             }
             .task(id: loadKey) {
                 await loadThumbnailIfNeeded()
-                await loadBarcodesIfNeeded()
                 await loadURLMetadataIfNeeded()
             }
             .task(id: item.displayPreviewText) {

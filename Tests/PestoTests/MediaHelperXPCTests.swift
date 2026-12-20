@@ -151,4 +151,20 @@ struct MediaHelperXPCTests {
         let url = try #require(URL(string: "https://example.com/test.png"))
         #expect(await URLMetadataFetcher.downloadPicture(from: url) == nil)
     }
+
+    @Test("PERF-003: PestoImageDecoder.xpc serves interactive thumbnailPNG concurrently alongside heavy boundedPNG")
+    func whenBoundedPNGAndThumbnailRunConcurrently_thenBothSucceedPromptly() async throws {
+        let client = XPCImageDecoderClient()
+        let bigPNG = try Self.samplePNG(width: 1024, height: 1024)
+        let smallPNG = try Self.samplePNG(width: 64, height: 64)
+
+        async let heavy = client.boundedPNG(from: bigPNG, maxPixel: 0)
+        async let fast = client.thumbnailPNG(from: smallPNG, maxPixel: 32)
+
+        let (heavyOut, fastOut) = await (heavy, fast)
+        #expect(heavyOut != nil)
+        let thumb = try #require(fastOut)
+        let dims = try #require(await client.pixelDimensions(of: thumb))
+        #expect(dims.width == 32 && dims.height == 32)
+    }
 }

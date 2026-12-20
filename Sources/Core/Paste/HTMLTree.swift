@@ -257,9 +257,17 @@ enum HTMLTree {
             let pattern = Array("</\(name)".utf8)
             var cursor = start
             while cursor + pattern.count <= bytes.count {
-                if bytes[cursor] == UInt8(ascii: "<"), matchesIgnoringCase(pattern, at: cursor),
-                   let end = endOfTag(from: cursor + pattern.count)
-                {
+                if bytes[cursor] == UInt8(ascii: "<"), matchesIgnoringCase(pattern, at: cursor) {
+                    let afterName = cursor + pattern.count
+                    if afterName == bytes.count { return nil }
+                    let boundary = bytes[afterName]
+                    guard boundary == UInt8(ascii: ">") || boundary == UInt8(ascii: "/")
+                        || Self.isSpace(boundary) else
+                    {
+                        cursor = afterName
+                        continue
+                    }
+                    guard let end = endOfTag(from: afterName) else { return nil }
                     return end + 1
                 }
                 cursor += 1

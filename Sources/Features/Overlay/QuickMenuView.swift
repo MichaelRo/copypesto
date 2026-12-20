@@ -104,7 +104,7 @@ struct QuickMenuView: View {
     }
 
     private func selectItem(_ item: ClipboardItem) {
-        guard let payloadKind = appState.writeItem(item) else {
+        guard let payloadKind = appState.writeItem(item, deferTemplatePlaceholders: true) else {
             onDismiss?()
             return
         }

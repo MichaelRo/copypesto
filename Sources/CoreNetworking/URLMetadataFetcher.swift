@@ -129,10 +129,14 @@ public final class URLMetadataFetcher {
         remoteOutcomes.removeAll()
         remoteExpiryTask?.cancel()
         remoteExpiryTask = nil
-        for request in remoteInFlight.values {
-            request.task.cancel()
-        }
+        let dropped = Array(remoteInFlight.values)
         remoteInFlight.removeAll()
+        for request in dropped {
+            request.task.cancel()
+            for waiter in request.waiters.values {
+                waiter.resume(returning: nil)
+            }
+        }
         lastHostFetchTime.removeAll()
     }
 

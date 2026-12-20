@@ -17,7 +17,17 @@ public enum BarcodeDetector {
         let contentHash: String
     }
 
-    private static let cache = Mutex<[CacheKey: [BarcodePayload]]>([:])
+    private struct CacheState {
+        var entries: [CacheKey: [BarcodePayload]] = [:]
+        var globalGeneration: UInt64 = 0
+        var itemGenerations: [UUID: UInt64] = [:]
+
+        func version(for id: UUID) -> (UInt64, UInt64) {
+            (globalGeneration, itemGenerations[id] ?? 0)
+        }
+    }
+
+    private static let cache = Mutex<CacheState>(CacheState())
 
     private static let supportedSymbologies: [VNBarcodeSymbology] = [
         .qr,
@@ -44,6 +54,12 @@ public enum BarcodeDetector {
         {
             return []
         }
+        return await detectInBoundedPNG(boundedPNG)
+    }
+
+    static func detectInBoundedPNG(_ boundedPNG: Data) async -> [BarcodePayload] {
+        guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment),
+              !Task.isCancelled else { return [] }
         return await withCheckedContinuation { continuation in
             queue.async {
                 continuation.resume(returning: detectSync(in: boundedPNG))
@@ -52,7 +68,7 @@ public enum BarcodeDetector {
     }
 
     public static func cached(id: UUID, contentHash: String) -> [BarcodePayload]? {
-        cache.withLock { $0[CacheKey(id: id, contentHash: contentHash)] }
+        cache.withLock { $0.entries[CacheKey(id: id, contentHash: contentHash)] }
     }
 
     public static func detect(
@@ -62,15 +78,43 @@ public enum BarcodeDetector {
     ) async
     -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
-        if let hit = cache.withLock({ $0[key] }) { return hit }
+        let (hit, startVersion) = cache.withLock { state in
+            (state.entries[key], state.version(for: id))
+        }
+        if let hit { return hit }
         guard let data = imageData() else { return [] }
         let detected = await detect(in: data)
         guard !Task.isCancelled else { return [] }
-        cache.withLock { store in
-            if store.count > 128 { store.removeAll() }
-            store[key] = detected
-        }
+        storeIfCurrent(detected, key: key, id: id, startVersion: startVersion)
         return detected
+    }
+
+    /// Scans an already-decoded bounded PNG (e.g. shared with OCR during ingest) without a second XPC decode.
+    public static func detect(
+        id: UUID,
+        contentHash: String,
+        boundedPNG: Data
+    ) async
+    -> [BarcodePayload] {
+        let key = CacheKey(id: id, contentHash: contentHash)
+        let (hit, startVersion) = cache.withLock { state in
+            (state.entries[key], state.version(for: id))
+        }
+        if let hit { return hit }
+        let detected = await detectInBoundedPNG(boundedPNG)
+        guard !Task.isCancelled else { return [] }
+        storeIfCurrent(detected, key: key, id: id, startVersion: startVersion)
+        return detected
+    }
+
+    private static func storeIfCurrent(
+        _ detected: [BarcodePayload], key: CacheKey, id: UUID, startVersion: (UInt64, UInt64)
+    ) {
+        cache.withLock { state in
+            guard state.version(for: id) == startVersion else { return }
+            if state.entries.count > 128 { state.entries.removeAll() }
+            state.entries[key] = detected
+        }
     }
 
     public static func detectSync(in imageData: Data) -> [BarcodePayload] {
@@ -107,13 +151,23 @@ public enum BarcodeDetector {
     }
 
     public static func invalidate(id: UUID) {
-        cache.withLock { store in
-            store = store.filter { $0.key.id != id }
+        cache.withLock { state in
+            if state.itemGenerations.count > 1024 {
+                state.globalGeneration &+= 1
+                state.itemGenerations.removeAll()
+            } else {
+                state.itemGenerations[id, default: 0] &+= 1
+            }
+            state.entries = state.entries.filter { $0.key.id != id }
         }
     }
 
     public static func clearCache() {
-        cache.withLock { $0.removeAll() }
+        cache.withLock { state in
+            state.globalGeneration &+= 1
+            state.entries.removeAll()
+            state.itemGenerations.removeAll()
+        }
     }
 
     private static func kind(for symbology: VNBarcodeSymbology) -> BarcodePayload.Kind {

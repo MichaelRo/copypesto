@@ -49,7 +49,7 @@ extension AppDelegate {
                     .notice("[end] source=pinned-hotkey slot=\(slot, privacy: .public) outcome=no-item-in-slot")
                 return nil
             }
-            guard let rawPayload = delegate.writeItemToPasteboard(item) else { return nil }
+            guard let rawPayload = delegate.writeItemForPaste(item) else { return nil }
             delegate.appState.pasteCoordinator.focusRestoration.capture()
             guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: rawPayload, of: item) else {
                 return nil

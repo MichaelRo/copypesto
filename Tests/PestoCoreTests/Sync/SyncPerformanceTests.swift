@@ -149,11 +149,13 @@ struct SyncPerformanceTests {
                 contentHash: SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
             ))
         }
+        await a.storage.waitForBackgroundWork()
         let memoryBefore = residentMegabytes()
         time.advance()
         await a.service.syncNow()
         time.advance()
         await b.service.syncNow()
+        await b.storage.waitForBackgroundWork()
         let memoryDelta = residentMegabytes() - memoryBefore
         let receivedCount = try ModelContext(b.container).fetchCount(FetchDescriptor<ClipboardItem>())
         report("sync \(pictureCount) pictures (64 KB each): received \(receivedCount), +\(memoryDelta) MB")

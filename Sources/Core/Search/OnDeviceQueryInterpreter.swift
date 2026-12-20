@@ -29,9 +29,10 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
             when the user explicitly asks for a clip kind.
             """
         )
-        let response = try await session.respond(to: question, generating: ParsedQuestion.self)
-        let deterministic = RuleBasedQueryInterpreter().interpret(question)
-        return Self.ground(response.content.query, against: question, deterministic: deterministic)
+        let bounded = RuleBasedQueryInterpreter.boundedQuestion(question)
+        let response = try await session.respond(to: bounded, generating: ParsedQuestion.self)
+        let deterministic = RuleBasedQueryInterpreter().interpret(bounded)
+        return Self.ground(response.content.query, against: bounded, deterministic: deterministic)
         #else
         throw AppleIntelligenceClient.ClientError.unavailable
         #endif
@@ -46,7 +47,7 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         deterministic: AskPestoQuery
     )
     -> AskPestoQuery {
-        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = RuleBasedQueryInterpreter.boundedQuestion(question)
         let sourceWords = Self.normalizedWords(trimmed)
         var grounded = llmQuery
 
@@ -58,6 +59,7 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         // Keep only LLM keywords that actually appear (or share a 3+ char stem) in the user's own question.
         let keptWords = llmQuery.keywords
             .split(whereSeparator: \.isWhitespace)
+            .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
             .map(String.init)
             .filter { Self.isWordGrounded($0, in: sourceWords) }
         grounded.keywords = keptWords.joined(separator: " ")
@@ -69,11 +71,11 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         if deterministic.sensitiveOnly { grounded.sensitiveOnly = true }
         if deterministic.remoteOnly { grounded.remoteOnly = true }
 
-        // Strip deterministic type/date/filler words (including Hebrew) echoed by the model once filters matched.
+        // Strip only deterministic filter words whose filter is actually active (plus fillers), preserving unrelated
+        // content words like "code" in "images from yesterday about code".
         if grounded.hasFilters, !grounded.keywords.isEmpty {
             grounded.keywords = RuleBasedQueryInterpreter()
-                .interpret(grounded.keywords, preserveFillerOnly: false)
-                .keywords
+                .stripEchoedFilterWords(from: grounded.keywords, matching: grounded)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
@@ -86,6 +88,7 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
 
     private static func normalizedWords(_ text: String) -> [String] {
         text.split(whereSeparator: \.isWhitespace)
+            .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
             .map { Self.fold(String($0).trimmingCharacters(in: .punctuationCharacters)) }
             .filter { !$0.isEmpty }
     }

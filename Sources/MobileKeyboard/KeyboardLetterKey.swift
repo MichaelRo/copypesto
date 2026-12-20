@@ -20,6 +20,7 @@ struct KeyboardLetterKey: View {
     @State private var chosen = 0
     @State private var holdTask: Task<Void, Never>?
     @State private var lingerTask: Task<Void, Never>?
+    @GestureState private var dragActive = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.pestoAccent) private var accent
@@ -59,6 +60,13 @@ struct KeyboardLetterKey: View {
             .overlay(alignment: overlayAlignment) { pressedOverlay }
             .contentShape(.rect(cornerRadius: radius))
             .gesture(press)
+            .onChange(of: dragActive) { _, active in
+                if !active, isPressed {
+                    resetPress()
+                }
+            }
+            .onChange(of: label) { _, _ in resetPress() }
+            .onDisappear { resetPress() }
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: label))
             .accessibilityAddTraits(.isKeyboardKey)
@@ -119,8 +127,21 @@ struct KeyboardLetterKey: View {
             && location.y <= size.height + verticalSlack
     }
 
+    private func resetPress() {
+        holdTask?.cancel()
+        holdTask = nil
+        lingerTask?.cancel()
+        lingerTask = nil
+        isPressed = false
+        showsVariants = false
+        showsCalloutPreview = false
+    }
+
     private var press: some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($dragActive) { _, state, _ in
+                state = true
+            }
             .onChanged { value in
                 if !isPressed {
                     lingerTask?.cancel()
@@ -131,12 +152,12 @@ struct KeyboardLetterKey: View {
                     guard !variants.isEmpty else { return }
                     holdTask = Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(420))
-                        guard !Task.isCancelled, isPressed else { return }
-                        chosen = 0
+                        guard !Task.isCancelled, isPressed, !variants.isEmpty else { return }
+                        chosen = edgeBias == .trailing ? variants.count - 1 : 0
                         showsVariants = true
                     }
                 }
-                if showsVariants {
+                if showsVariants, !variants.isEmpty {
                     let delta = edgeBias == .trailing ? -value.translation.width : value.translation.width
                     let step = Int(((delta + size.width / 2) / size.width).rounded(.down))
                     let rawIndex = min(max(step, 0), variants.count - 1)
@@ -151,9 +172,9 @@ struct KeyboardLetterKey: View {
             .onEnded { value in
                 holdTask?.cancel()
                 holdTask = nil
-                let shouldType = showsVariants || isInsideHitRegion(value.location)
-                let typed = showsVariants ? variants[chosen] : label
-                let pickedVariant = showsVariants
+                let pickedVariant = showsVariants && variants.indices.contains(chosen)
+                let shouldType = pickedVariant || isInsideHitRegion(value.location)
+                let typed = pickedVariant ? variants[chosen] : label
                 isPressed = false
                 showsVariants = false
                 if shouldType {

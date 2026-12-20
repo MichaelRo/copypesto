@@ -27,7 +27,7 @@ local paste counts. UI copy uses "suggestion" (never "magic" or "smart slot").
 2. **Non-intrusive presentation:**
    - Draws inside the bottom `ShelfBannerCapsule` slot (shared with Undo, ADR 0009), never moving cards or toolbar,
      never stealing focus, and never quoting clip text ("this clip").
-   - Target card shows a 2 pt accent ring and dashed ghost keycap (`pestoPop`).
+   - Target card shows a 2 pt accent ring (`pestoPop`).
    - Respects a 1.5 s dwell time (facts load when dwell finishes so the first open after launch sees fresh counts), a
      3-day post-onboarding quiet window, and a 24-hour minimum interval between offers.
    - Paste counting includes shelf Return, double-click, ⌘1–9, Paste As, ⇧Return and floating window; excludes `⌃1`–`9`

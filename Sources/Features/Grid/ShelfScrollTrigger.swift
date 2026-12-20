@@ -30,13 +30,15 @@ struct ShelfScrollContainer<Content: View>: View {
             .onChange(of: trigger.scrollToStartToken) { _, _ in
                 scrollPosition.scrollTo(edge: .leading)
                 proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
+            }
+            .task(id: trigger.scrollToStartToken) {
+                guard trigger.scrollToStartToken > 0 else { return }
                 // Re-apply after SwiftUI commits shrunk collection content so a deep horizontal offset never strands
-                // a shorter collection off-screen.
-                Task { @MainActor in
-                    await Task.yield()
-                    scrollPosition.scrollTo(edge: .leading)
-                    proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
-                }
+                // a shorter collection off-screen, while automatic cancellation drops stale resets on rapid switches.
+                await Task.yield()
+                guard !Task.isCancelled, trigger.request == nil else { return }
+                scrollPosition.scrollTo(edge: .leading)
+                proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
             }
             .onChange(of: trigger.request) { _, request in
                 guard let request else { return }

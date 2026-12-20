@@ -33,9 +33,10 @@ extension ClipboardCard: Equatable {
             && lhs.hideSecretsGeneration == rhs.hideSecretsGeneration
             && lhs.canRevealHidden == rhs.canRevealHidden
             && lhs.isSuggested == rhs.isSuggested
-            && lhs.suggestedHotkeySlot == rhs.suggestedHotkeySlot
             && lhs.showsFirstCopyTime == rhs.showsFirstCopyTime
             && lhs.inCollection == rhs.inCollection
             && lhs.isPinned == rhs.isPinned
+            && lhs.analysisPending == rhs.analysisPending
+            && lhs.byteSize == rhs.byteSize
     }
 }

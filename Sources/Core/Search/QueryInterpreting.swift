@@ -86,6 +86,15 @@ public struct RuleBasedQueryInterpreter: Sendable {
         text.unicodeScalars.contains { $0.value >= 0x05D0 && $0.value <= 0x05EA }
     }
 
+    public static let maxQuestionCharacters = 512
+    public static let maxQuestionTokens = 64
+
+    static func boundedQuestion(_ question: String) -> String {
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > maxQuestionCharacters else { return trimmed }
+        return String(trimmed.prefix(maxQuestionCharacters))
+    }
+
     public func interpret(_ question: String, now: Date = .now, calendar: Calendar = .current) -> AskPestoQuery {
         interpret(question, now: now, calendar: calendar, preserveFillerOnly: true)
     }
@@ -95,8 +104,9 @@ public struct RuleBasedQueryInterpreter: Sendable {
     )
     -> AskPestoQuery {
         let dates = DateRangeParser(now: now, calendar: calendar)
-        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        let words = trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let trimmed = Self.boundedQuestion(question)
+        let words = Array(trimmed.split(whereSeparator: { $0.isWhitespace }).prefix(Self.maxQuestionTokens))
+            .map(String.init)
         var range = AskDateRange.all
         var types: [ClipboardType] = []
         var sensitiveOnly = false
@@ -146,6 +156,61 @@ public struct RuleBasedQueryInterpreter: Sendable {
             sensitiveOnly: sensitiveOnly,
             remoteOnly: remoteOnly
         )
+    }
+
+    /// Strips only the filter words corresponding to filters active in `active` (plus fillers), so unrelated content
+    /// words (e.g., `"code"` in `"images from yesterday about code"`) stay intact as keywords.
+    func stripEchoedFilterWords(
+        from keywords: String, matching active: AskPestoQuery, now: Date = .now, calendar: Calendar = .current
+    )
+    -> String {
+        let dates = DateRangeParser(now: now, calendar: calendar)
+        let words = Array(
+            Self.boundedQuestion(keywords).split(whereSeparator: { $0.isWhitespace }).prefix(Self.maxQuestionTokens)
+        ).map(String.init)
+        let dashes: Set = ["-", "\u{2013}", "\u{2014}"]
+        let tokens = words
+            .map { dashes.contains($0) ? "to" : $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        var kept: [String] = []
+        var index = 0
+        while index < words.count {
+            let step = Self.echoedFilterSkip(
+                words: words, tokens: tokens, at: index, active: active, dates: dates
+            )
+            if step > 0 {
+                index += step
+            } else {
+                let cleaned = words[index].trimmingCharacters(in: .punctuationCharacters)
+                if !cleaned.isEmpty { kept.append(cleaned) }
+                index += 1
+            }
+        }
+        return kept.joined(separator: " ")
+    }
+
+    private static func echoedFilterSkip(
+        words: [String], tokens: [String], at index: Int, active: AskPestoQuery, dates: DateRangeParser
+    )
+    -> Int {
+        let lower = words[index].lowercased().trimmingCharacters(in: .punctuationCharacters)
+        let next = index + 1 < words.count
+            ? words[index + 1].lowercased().trimmingCharacters(in: .punctuationCharacters) : ""
+        if active.range != .all {
+            if let (_, used) = dates.parse(tokens, at: index) { return used }
+            if let (_, extra) = matchDateRange(lower: lower, next: next) { return 1 + extra }
+        }
+        if !active.types.isEmpty {
+            if let (multiType, extra) = matchMultiWordType(lower: lower, next: next),
+               active.types.contains(multiType)
+            { return 1 + extra }
+            if let matchedTypes = matchAnyTypes(lower),
+               matchedTypes.allSatisfy(active.types.contains)
+            { return 1 }
+        }
+        if active.sensitiveOnly, matchesLexicon(lower, in: sensitiveWords) { return 1 }
+        if active.remoteOnly, matchesLexicon(lower, in: remoteWords) { return 1 }
+        if matchesLexicon(lower, in: fillers) { return 1 }
+        return 0
     }
 
     private static func matchDateRange(lower: String, next: String) -> (AskDateRange, Int)? {

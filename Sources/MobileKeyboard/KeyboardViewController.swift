@@ -82,7 +82,6 @@ final class KeyboardViewController: UIInputViewController {
             host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         host.didMove(toParent: self)
-        inputView?.allowsSelfSizing = true
         setUpCapture()
 
         // Without an explicit height the hosted view reports none and the keyboard collapses to nothing.

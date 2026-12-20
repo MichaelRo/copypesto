@@ -85,7 +85,6 @@ extension GridView {
         let isSuggested = appState.shelfSuggestion?.targetClipID == item.id
             && !isBlurred
             && !appState.isHistoryLocked
-        let suggestedHotkeySlot = isSuggested ? appState.shelfSuggestion?.targetSlot : nil
         return ClipboardCard(
             item: item,
             isFocused: idx == focusedIndex,
@@ -107,10 +106,11 @@ extension GridView {
             hideSecretsGeneration: hideSecretsGeneration,
             canRevealHidden: appState.authenticationAvailability == .available,
             isSuggested: isSuggested,
-            suggestedHotkeySlot: suggestedHotkeySlot,
             showsFirstCopyTime: showsFirstCopyTime,
             inCollection: appState.selectedCollectionID != nil,
-            isPinned: item.isPinned
+            isPinned: item.isPinned,
+            analysisPending: item.analysisPending,
+            byteSize: item.byteSize
         )
         .equatable()
         .overlay(alignment: cardInsertionBar?.target == item.id && cardInsertionBar?
@@ -299,6 +299,9 @@ extension GridView {
     }
 
     var cardRow: some View {
+        // Subscribe to row revisions so in-place updates (analysis completion, GIF byteSize upgrade) re-pass fresh
+        // value inputs to ClipboardCard.equatable() without forcing a 5,000-clip filter re-scan.
+        _ = appState.historyStore?.revision
         let actions = cardActions
         let editor = clipEditor
         let collections = cachedCollections

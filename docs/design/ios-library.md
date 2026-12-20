@@ -206,7 +206,6 @@ Three steps once over the library (iPhone full screen, iPad form sheet; Skip on 
 A tab bar, a list or a list/grid toggle, sort menus, swipe actions, a pushed detail screen, a Kinds
 section, a keyboard with typing keys (the optional keyboard has none, ADR 0022), glass on a card, reading a long text for AI a part at a time (the Mac does; the iOS answer says how much was read).
 
-**All Clips stays newest first, not pinned first** (assessed 2026-11-26). The keyboard and AutoFill put pinned clips
-and snippets first because they are insert pickers with room for two cards; the library is the history. Pinned first
-would push the clip just copied below every pinned card, against the habit both apps teach (the newest copy is the
-first card, as on the Mac shelf), and Pinned is already one chip away.
+**All Clips stays newest first, not pinned first** (assessed 2026-11-26; aligned in AutoFill 2026-12-20). The library,
+keyboard, and AutoFill All views all keep newest clips first so the clip just copied stays at the top, and Pinned is
+already one chip away.

@@ -13,6 +13,7 @@ extension AppDelegate {
         }
         appState.openTextEditor = { [weak self] item, shown in self?.requestTextEdit(of: item, secretShown: shown) }
         appState.closeTextEditor = { [weak self] in self?.textEditController.close() }
+        appState.clipWindow = { [weak self] in self?.textEditController.window }
         appState.openNewClip = { [weak self] collectionID in self?.requestNewClip(collectionID: collectionID) }
         appState.openNewSnippet = { [weak self] in self?.requestNewSnippet() }
         appState.closeNewClip = { [weak self] in self?.newClipController.close() }

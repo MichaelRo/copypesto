@@ -62,3 +62,23 @@ enum DetailPopoverPolicy {
         hypot(point.x - origin.x, point.y - origin.y) > movementThreshold
     }
 }
+
+/// Tracks whether the pointer is physically over a card outside SwiftUI `@State`, so cards sliding under a stationary
+/// pointer while `pointerMoved == false` never invalidate `ClipboardCard.body` or dismiss keyboard hover reveals.
+@MainActor
+final class CardHoverTracker {
+    private(set) var isInside = false
+
+    func update(rawHovered: Bool, pointerMoved: Bool) -> Bool {
+        isInside = rawHovered
+        return DetailPopoverPolicy.hoverCounts(hovered: isInside, pointerMoved: pointerMoved)
+    }
+
+    func update(pointerMoved: Bool) -> Bool {
+        DetailPopoverPolicy.hoverCounts(hovered: isInside, pointerMoved: pointerMoved)
+    }
+
+    func reset() {
+        isInside = false
+    }
+}

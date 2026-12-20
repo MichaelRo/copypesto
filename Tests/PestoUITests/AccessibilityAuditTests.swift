@@ -121,7 +121,8 @@ final class AccessibilityAuditTests: PestoUITestCase {
         screenshot.name = "\(description) screen"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        let windows = app.windows.allElementsBoundByIndex
+        let windows = ((try? app.snapshot())?.children ?? [])
+            .filter { $0.elementType == .window }
             .map { "\($0.identifier.isEmpty ? "(no identifier)" : $0.identifier) \($0.frame)" }
             .joined(separator: "\n")
         let listing = XCTAttachment(string: windows)
@@ -133,20 +134,23 @@ final class AccessibilityAuditTests: PestoUITestCase {
     /// The frames of every Pesto window and panel on screen. The panels (shelf, pinned window, quick menu) are not
     /// always listed in `app.windows`.
     private func pestoContainerFrames() -> [CGRect] {
-        var frames = app.windows.allElementsBoundByIndex.map(\.frame)
+        // Read windows from one atomic snapshot so a transient hover or autocomplete window closing mid-loop never
+        // fails with "No matches found for Element at index N".
+        var frames = ((try? app.snapshot())?.children ?? [])
+            .filter { $0.elementType == .window }
+            .map(\.frame)
         for identifier in [
             AccessibilityID.overlayPanel, AccessibilityID.pinnedPanel, AccessibilityID.quickMenuPanel,
             AccessibilityID.toast
         ] {
-            let panel = element(identifier)
-            if panel.exists { frames.append(panel.frame) }
+            if let snap = try? element(identifier).snapshot() { frames.append(snap.frame) }
         }
         return frames
     }
 
     /// The audit judges real pixels, so each scenario runs once per appearance, with the app told which to use: a run
     /// in the evening, with the Mac in dark mode, failed what had passed by day.
-    private func auditInBothAppearances(
+    func auditInBothAppearances(
         _ name: String, knownFindings: [KnownAuditFinding] = [], region: XCUIElement? = nil
     ) throws {
         try assertAuditPasses("\(name), light", knownFindings: knownFindings, region: region)

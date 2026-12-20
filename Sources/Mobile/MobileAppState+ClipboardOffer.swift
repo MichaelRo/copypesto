@@ -128,6 +128,7 @@ extension MobileAppState {
             into: resolvedDefaultPasteCollectionID(defaults: defaults),
             assignCollectionOnlyIfUnfiled: true
         )
+        guard !isHistoryLockedNow() else { return }
         markPasteboardConsumed(count, defaults: defaults)
         defaults.set(count, for: Setting.lastSeenPasteboardChange)
         if added, case .blocked = automaticCaptureStatus {
@@ -154,6 +155,7 @@ extension MobileAppState {
             into: destination,
             assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
         )
+        guard !isHistoryLockedNow() else { return }
         markPasteboardConsumed(count, defaults: defaults)
         defaults.set(count, for: Setting.lastSeenPasteboardChange)
         if added, case .blocked = automaticCaptureStatus {

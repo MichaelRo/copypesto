@@ -138,9 +138,15 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         let targets = significant.isEmpty ? pieces : significant
         return !targets.isEmpty && targets.allSatisfy { piece in
             echoed.contains { filter in
-                piece == filter
-                    || (filter.count >= 3 && (piece.hasPrefix(filter) || piece.hasSuffix(filter)))
-                    || (piece.count >= 3 && (filter.hasPrefix(piece) || filter.hasSuffix(piece)))
+                if piece == filter { return true }
+                // For non-ASCII scripts with attached proclitic prefixes (e.g. Hebrew "מהשבוע" vs lemma "שבוע"),
+                // allow a bounded 1-2 char suffix match when both tokens are at least 4 characters. Never apply
+                // substring matching to ASCII words ("all" must never strip "install", "code" must never strip
+                // "decode").
+                guard !piece.allSatisfy(\.isASCII), !filter.allSatisfy(\.isASCII),
+                      min(piece.count, filter.count) >= 4,
+                      abs(piece.count - filter.count) <= 2 else { return false }
+                return piece.hasSuffix(filter) || filter.hasSuffix(piece)
             }
         }
     }

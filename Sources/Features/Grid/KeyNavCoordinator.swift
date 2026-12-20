@@ -9,7 +9,15 @@ final class KeyNavCoordinator {
     /// While the history is locked the grid must not act on any key (Return would paste a clip nobody can see).
     var isLocked = false
     /// While the shelf asks before deleting, Return answers yes and Escape no; no other key reaches the grid.
-    var isConfirming = false
+    var isConfirming = false {
+        didSet {
+            if isConfirming, !oldValue {
+                let window = hostWindow
+                MainActor.assumeIsolated { _ = window?.makeFirstResponder(nil) }
+            }
+        }
+    }
+
     /// Set while the Decode JWT popover is open: Escape closes it and Return copies the payload, before the grid
     /// closes the shelf or pastes.
     var decodePopoverKeys: (() -> DecodePopoverKeys?)?
@@ -246,6 +254,7 @@ final class KeyNavCoordinator {
             onCancelConfirmation?()
             return nil
         case 36, 76:
+            guard !event.isARepeat else { return nil }
             guard !controlHasFocus(event) else { return event }
             onConfirm?()
             return nil

@@ -127,7 +127,8 @@ extension GridView {
         .onDrop(
                 of: [
                     UTType.utf8PlainText.identifier, UTType.plainText.identifier,
-                    UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier
+                    UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
+                    UTType.data.identifier
                 ],
                 delegate: CardReorderDropDelegate(
                     appState: appState,
@@ -167,7 +168,7 @@ extension GridView {
                 )
             },
             treatAsSecret: { treatAsSecret(targets(ofCard: $0.id)) },
-            notASecret: { appState.showAsNotSecret($0.id) },
+            notASecret: { appState.showAsNotSecret($0.id, surface: isPinnedHost ? .pinnedWindow : .shelf) },
             setExpiry: { item, date in
                 editor.edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = date }
             },

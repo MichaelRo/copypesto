@@ -60,6 +60,7 @@ struct ClipboardCard: View {
 
     /// Files of a file clip that are gone, read off the main thread (see `FileClip.missing(inText:)`).
     @State var missingFileCount = 0
+    @State var rawHover = CardHoverTracker()
     @State var isHovered = false
     @State var thumbnail: NSImage?
     @State var thumbnailIsAnimated = false
@@ -84,8 +85,7 @@ struct ClipboardCard: View {
     @State var noteText = ""
     @State var showTagPopover = false
     @State var tagText = ""
-    @State var tagToRemove: String?
-    @State var showRemoveTagConfirmation = false
+    @State var suppressNextSingleClick = false
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
@@ -146,12 +146,22 @@ struct ClipboardCard: View {
         return popoverCard
             .renderProbe("ClipboardCard")
             .modifier(CardClickGestures(
-                onClick: actions.click.map { click in { click(item, $0) } },
+                onClick: actions.click.map { click in
+                    { gesture in
+                        if gesture == .single, suppressNextSingleClick {
+                            suppressNextSingleClick = false
+                            return
+                        }
+                        click(item, gesture)
+                    }
+                },
                 isFlashing: isFlashing
             ))
             // On the card itself, not on the body that shows the secret: covering and uncovering swaps the drag
             // branch below, which rebuilds that body, and a hook there hid the text the moment it was shown.
             .onDisappear {
+                rawHover.reset()
+                if isHovered { isHovered = false }
                 hideSecret()
                 releaseOffscreenThumbnail()
                 isRenamingTitle = false
@@ -308,7 +318,8 @@ struct ClipboardCard: View {
         return decoratedCard
             .contentShape(Rectangle())
             .onHover { hovering in
-                isHovered = hovering
+                let effective = rawHover.update(rawHovered: hovering, pointerMoved: hoverArmed)
+                if isHovered != effective { isHovered = effective }
             }
             // Keyboard focus reveals the detail too, but only once the user has
             // navigated with the keyboard (`revealsDetail`); an idle shelf must not show it. Hover,
@@ -338,10 +349,14 @@ struct ClipboardCard: View {
                 detailScrolls = false
                 detailCopiesText = false
             }
-            .onChange(of: hoverArmed) { _, _ in restartDetailPopoverTimer() }
+            .onChange(of: hoverArmed) { _, armed in
+                let effective = rawHover.update(pointerMoved: armed)
+                if isHovered != effective { isHovered = effective }
+                restartDetailPopoverTimer()
+            }
             .onChange(of: scrollState?.menuOpenings) { _, _ in
                 // Its own context menu must not open under the popover.
-                guard isHovered || showDetailPopover else { return }
+                guard isHovered || rawHover.isInside || showDetailPopover else { return }
                 closeDetailForGood()
             }
             .onChange(of: revealsDetail) { _, _ in restartDetailPopoverTimer() }

@@ -449,45 +449,35 @@ extension ClipboardCard {
         // scrolls that began over a tag, so the shelf stuck.
         return HStack(spacing: 3) {
             ForEach(item.tags, id: \.self) { tag in
-                Button {
-                    tagToRemove = tag
-                    showRemoveTagConfirmation = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Circle().fill(tagColor(for: tag)).frame(width: 6, height: 6)
-                        Text(tag)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(onDark ? over.ink : Color.primary)
-                    }
-                    .padding(.horizontal, 6)
-                    .frame(minHeight: 20)
-                    .background(
-                        onDark ? surface.opacity(PictureScrim.pillOpacity) : tagColor(for: tag).opacity(0.18),
-                        in: Capsule()
-                    )
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Tag \(tag)")
-                .accessibilityHint("Removes this tag after confirming")
-                .confirmationDialog(
-                    "Remove tag \"\(tag)\"?",
-                    isPresented: Binding(
-                        get: { showRemoveTagConfirmation && tagToRemove == tag },
-                        set: { if !$0 { showRemoveTagConfirmation = false } }
-                    ),
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove", role: .destructive) {
+                PopUpMenuButton(
+                    items: [.action(String(localized: "Remove Tag")) {
+                        guard mayFetchPreview() else { return }
                         edit { clip in
                             var updated = clip.tags
                             updated.removeAll { $0 == tag }
                             clip.tags = updated
                         }
-                        showRemoveTagConfirmation = false
-                        tagToRemove = nil
+                    }],
+                    onOpen: { suppressNextSingleClick = true },
+                    label: {
+                        HStack(spacing: 4) {
+                            Circle().fill(tagColor(for: tag)).frame(width: 6, height: 6)
+                            Text(tag)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(onDark ? over.ink : Color.primary)
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 20)
+                        .background(
+                            onDark ? surface.opacity(PictureScrim.pillOpacity) : tagColor(for: tag).opacity(0.18),
+                            in: Capsule()
+                        )
+                        .contentShape(Capsule())
                     }
-                }
+                )
+                .buttonStyle(.plain)
+                .accessibilityLabel("Tag \(tag)")
+                .accessibilityHint("Opens tag actions")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

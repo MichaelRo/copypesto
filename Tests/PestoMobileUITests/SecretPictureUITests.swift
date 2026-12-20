@@ -72,6 +72,7 @@ final class SecretPictureUITests: MobileUITestCase {
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.exists)
         cancel.tap()
+        XCTAssertTrue(showAnyway.waitForNonExistence(timeout: timeout), "cancelling should dismiss confirmation")
         XCTAssertTrue(
             button("Show", in: app).waitForExistence(timeout: timeout),
             "cancelling must keep the secret picture covered"
@@ -86,13 +87,16 @@ final class SecretPictureUITests: MobileUITestCase {
 
         if UIDevice.current.userInterfaceIdiom == .phone {
             let done = app.buttons["Done"].firstMatch
-            if done.waitForExistence(timeout: 2) {
-                done.tap()
-            }
+            XCTAssertTrue(done.waitForExistence(timeout: timeout), "Done button should dismiss Clip Detail on iPhone")
+            done.tap()
         }
         XCTAssertTrue(
             card(containing: "Hidden picture", in: app).waitForNonExistence(timeout: timeout),
             "confirming Show Anyway must unmask the clip"
+        )
+        XCTAssertTrue(
+            card(containing: "Picture", in: app).waitForExistence(timeout: timeout),
+            "unmasked card photo should now appear as a regular picture card"
         )
     }
 }

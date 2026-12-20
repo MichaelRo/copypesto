@@ -16,7 +16,7 @@ public enum AskHeuristic {
     public static func looksLikeQuestion(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("@") else { return false }
-        if trimmed.hasSuffix("?") { return true }
+        if trimmed.hasSuffix("?") || trimmed.hasSuffix("\u{FF1F}") { return true }
         let words = trimmed.split(whereSeparator: \.isWhitespace)
             .map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
         if words.count >= 3 { return true }

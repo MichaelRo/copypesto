@@ -61,7 +61,7 @@ extension ClipboardCard {
             try? await Task.sleep(for: DetailPopoverPolicy.dwell)
             guard !Task.isCancelled else { return }
             showDetailPopover = true
-            guard let delay = DetailPopoverPolicy.autoCloseDelay(hovered: isHovered || isHeldOpen) else { return }
+            guard let delay = DetailPopoverPolicy.autoCloseDelay(hovered: isPointed || isHeldOpen) else { return }
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             closeDetailForGood()

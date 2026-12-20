@@ -43,61 +43,93 @@ extension AppState {
         }
     }
 
-    func showAsNotSecret(_ id: UUID) {
+    func showAsNotSecret(_ id: UUID, surface: SecretConfirmationSurface = .shelf) {
         Task {
-            if let refusal = await showAsNotSecret(id, inShelf: true) { showUserMessage(refusal) }
+            if let refusal = await showAsNotSecret(id, surface: surface) { showUserMessage(refusal) }
         }
+    }
+
+    func showAsNotSecret(_ id: UUID, inShelf: Bool) async -> String? {
+        await showAsNotSecret(id, surface: inShelf ? .shelf : .clipWindow)
     }
 
     /// Not a Secret, asked for after Touch ID or the password: in the shelf when asked from it, in the system's dialog
     /// when asked from the Clip window, which sits above the shelf. Hard-matcher detections ask for an explicit warning
-    /// confirmation first (ADR 0003).
-    func showAsNotSecret(_ id: UUID, inShelf: Bool) async -> String? {
+    /// confirmation first — in-shelf for the shelf and floating window, or as a window sheet for Clip Details
+    /// (ADR 0003).
+    func showAsNotSecret(_ id: UUID, surface: SecretConfirmationSurface) async -> String? {
+        guard !isHistoryLockedNow() else { return nil }
         var confirmedHardMatch = false
         if let service = storageService, let policy = try? await service.notASecretPolicy(id: id) {
             switch policy {
             case .allow:
                 break
             case .confirmHardMatch:
-                guard await confirmHardSecret(inShelf: inShelf) else { return nil }
+                guard await confirmHardSecret(clipID: id, surface: surface) else { return nil }
                 confirmedHardMatch = true
             case let .refuse(outcome):
                 return outcome == .stillSecret ? Self.stillSecretMessage : nil
             }
         }
+        guard !isHistoryLockedNow() else { return nil }
         let reason = String(localized: "Show a clip that is hidden on the shelf")
         guard await authenticateInShelf(
-            reason: reason, inShelf: inShelf, requireFresh: confirmedHardMatch
+            reason: reason, inShelf: surface == .shelf, requireFresh: confirmedHardMatch
         ) else { return nil }
         return await applySecretChoice(.notASecret, to: id, confirmedHardMatch: confirmedHardMatch)
     }
 
-    private func confirmHardSecret(inShelf: Bool) async -> Bool {
-        if let override = confirmHardSecretOverride { return override(inShelf) }
-        return await withSystemAuthenticationDialog {
-            let alert = NSAlert()
-            alert.alertStyle = .warning
-            alert.messageText = inShelf
-                ? String(localized: "Show this clip on the shelf?")
-                : String(localized: "Show this clip?")
-            alert.informativeText = String(
-                localized: """
-                Pesto detected a card number, key, token, or password hash in this clip. \
-                Showing it unmasks only this clip on this Mac. Future copies stay hidden.
-                """
-            )
-            let showAnyway = alert.addButton(withTitle: String(localized: "Show Anyway"))
-            showAnyway.hasDestructiveAction = true
-            let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
-            cancel.keyEquivalent = "\u{1b}"
-            if let window = NSApp.keyWindow, !inShelf {
+    func confirmHardSecret(clipID: UUID, surface: SecretConfirmationSurface) async -> Bool {
+        if let override = confirmHardSecretOverride { return override(surface != .clipWindow) }
+        guard !isHistoryLockedNow() else { return false }
+        switch surface {
+        case .shelf, .pinnedWindow:
+            let surfaceVisible = surface == .shelf ? isOverlayVisible : isPinnedWindowVisible
+            guard surfaceVisible, hardSecretConfirmationContinuation == nil else { return false }
+            return await withCheckedContinuation { continuation in
+                hardSecretConfirmationContinuation = continuation
+                shelfHardSecretConfirmation = HardSecretConfirmation(clipID: clipID, surface: surface)
+            }
+        case .clipWindow:
+            let targetWindow = clipWindow?() ?? (clipWindow == nil ? NSApp.keyWindow : nil)
+            guard let window = targetWindow, window.isVisible, window.attachedSheet == nil else { return false }
+            return await withSystemAuthenticationDialog {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Show this clip?")
+                alert.informativeText = String(
+                    localized: """
+                    Pesto detected a card number, key, token, or password hash in this clip. \
+                    Showing it unmasks only this clip on this Mac. Future copies stay hidden.
+                    """
+                )
+                // Cancel is the default button on standard window sheets; Show Anyway is destructive.
+                let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+                cancel.keyEquivalent = "\u{1b}"
+                let showAnyway = alert.addButton(withTitle: String(localized: "Show Anyway"))
+                showAnyway.hasDestructiveAction = true
                 let response = await withCheckedContinuation { continuation in
                     alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
                 }
-                return response == .alertFirstButtonReturn
+                return response == .alertSecondButtonReturn
             }
-            return alert.runModal() == .alertFirstButtonReturn
         }
+    }
+
+    func finishHardSecretConfirmation(confirmed: Bool) {
+        guard let continuation = hardSecretConfirmationContinuation else {
+            shelfHardSecretConfirmation = nil
+            return
+        }
+        hardSecretConfirmationContinuation = nil
+        shelfHardSecretConfirmation = nil
+        continuation.resume(returning: confirmed)
+    }
+
+    func cancelHardSecretConfirmation(for surface: SecretConfirmationSurface? = nil) {
+        guard let active = shelfHardSecretConfirmation else { return }
+        if let surface, active.surface != surface { return }
+        finishHardSecretConfirmation(confirmed: false)
     }
 
     private func dismissQuickLookIfOpen() {

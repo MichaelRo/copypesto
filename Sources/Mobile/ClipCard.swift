@@ -358,23 +358,35 @@ struct ClipCard: View {
 
     struct Revision: Equatable {
         let isPinned: Bool
+        let pinnedHotkeyIndex: Int?
         let collectionID: UUID?
         let timestamp: Date
+        let expiresAt: Date?
         let analysisPending: Bool
         let isNSFW: Bool
-        let content: String
+        let contentHash: String
+        let sensitivityRaw: String?
         let byteSize: Int
+        let pixelWidth: Int?
+        let pixelHeight: Int?
+        let ogImageByteCount: Int
         let detectedLanguage: String?
         let metadataNonce: Data?
 
         init(_ item: ClipboardItem) {
             isPinned = item.isPinned
+            pinnedHotkeyIndex = item.pinnedHotkeyIndex
             collectionID = item.collectionID
             timestamp = item.timestamp
+            expiresAt = item.expiresAt
             analysisPending = item.analysisPending
             isNSFW = item.isNSFW
-            content = TextArrival.drawnKey(of: item)
+            contentHash = item.contentHash
+            sensitivityRaw = item.sensitivityRaw
             byteSize = item.byteSize
+            pixelWidth = item.pixelWidth
+            pixelHeight = item.pixelHeight
+            ogImageByteCount = item.ogImageThumbnail?.count ?? 0
             detectedLanguage = item.detectedLanguage
             metadataNonce = item.metadataNonce
         }

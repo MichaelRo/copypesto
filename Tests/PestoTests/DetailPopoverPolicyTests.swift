@@ -110,4 +110,22 @@ struct DetailPopoverPolicyTests {
         #expect(DetailPopoverPolicy.isLifted(hovered: false, pointerMoved: false, scrolling: false, focused: true))
         #expect(!DetailPopoverPolicy.isLifted(hovered: true, pointerMoved: true, scrolling: true, focused: false))
     }
+
+    @MainActor
+    @Test("sliding under a stationary pointer never triggers hover until the pointer actually moves")
+    func whenCardSlidesUnderStationaryPointer_thenEffectiveHoverStaysFalseUntilArmed() {
+        let tracker = CardHoverTracker()
+
+        #expect(!tracker.update(rawHovered: true, pointerMoved: false))
+        #expect(tracker.isInside)
+        // Once the pointer moves while still inside the card, hover activates immediately.
+        #expect(tracker.update(pointerMoved: true))
+        // Starting a scroll disarms hover without losing physical inside state.
+        #expect(!tracker.update(pointerMoved: false))
+        #expect(tracker.isInside)
+        // Leaving while disarmed clears inside state and stays inactive.
+        #expect(!tracker.update(rawHovered: false, pointerMoved: false))
+        #expect(!tracker.isInside)
+        #expect(!tracker.update(pointerMoved: true))
+    }
 }

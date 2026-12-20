@@ -16,6 +16,7 @@ final class AppState {
             if !isOverlayVisible {
                 if oldValue { shelfClosedAt = .now }
                 if !isPinnedWindowVisible { appChipFilter = [] }
+                cancelHardSecretConfirmation(for: .shelf)
                 // A pointer that was on a banner when the shelf closed never reports leaving it.
                 dismissUndoOffer()
                 releaseUserError()
@@ -58,7 +59,10 @@ final class AppState {
     var shelfCatchUpGeneration = 0
     /// `true` while the pinned floating window is on screen.
     var isPinnedWindowVisible = false {
-        didSet { historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked) }
+        didSet {
+            historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked)
+            if !isPinnedWindowVisible { cancelHardSecretConfirmation(for: .pinnedWindow) }
+        }
     }
 
     /// `true` while the system Quick Look panel is open over the shelf.
@@ -82,6 +86,22 @@ final class AppState {
     )
     /// The Touch ID request the shelf is showing, if any (`AppState+ShelfAuthentication.swift`).
     var shelfAuthentication: ShelfAuthenticationRequest?
+    /// Where a hard-matcher `Not a Secret` confirmation originated so only that surface renders it.
+    enum SecretConfirmationSurface: Equatable {
+        case shelf
+        case pinnedWindow
+        case clipWindow
+    }
+
+    struct HardSecretConfirmation: Equatable, Identifiable {
+        let id = UUID()
+        let clipID: UUID
+        let surface: SecretConfirmationSurface
+    }
+
+    /// Pending in-shelf confirmation before unmasking a hard-matcher secret (`AppState+SecretChoices.swift`).
+    var shelfHardSecretConfirmation: HardSecretConfirmation?
+    @ObservationIgnored var hardSecretConfirmationContinuation: CheckedContinuation<Bool, Never>?
     @ObservationIgnored var decodePopoverKeys: DecodePopoverKeys?
     @ObservationIgnored var shelfAuthenticationContinuation: CheckedContinuation<Bool, Never>?
     /// How many system authentication dialogs (the password) are up for something the shelf asked for.
@@ -413,6 +433,7 @@ final class AppState {
     func close(_ exit: ShelfExit = .dismissed) {
         guard isOverlayVisible || exit.actsWhenAlreadyClosed else { return }
         cancelAsk()
+        cancelHardSecretConfirmation(for: .shelf)
         shelfDidClose()
         openedLockedCollections = []
         pendingFocusClipID = nil
@@ -432,8 +453,11 @@ final class AppState {
     @ObservationIgnored var menuBarIconIsOnScreen: (@MainActor () -> Bool)?
     /// Shows the fill-in prompt for a snippet and answers nil when it is cancelled (set by the delegate).
     @ObservationIgnored var askFillIns: (@MainActor (String, [SnippetField], SnippetFills) async -> SnippetFills?)?
-    /// Confirms unmasking a hard-matcher secret clip (card number, key, token, or password hash). Nil uses NSAlert.
+    /// Confirms unmasking a hard-matcher secret clip (card number, key, token, or password hash). Nil uses the
+    /// in-shelf confirmation card (or window sheet for Clip Details).
     @ObservationIgnored var confirmHardSecretOverride: (@MainActor (Bool) -> Bool)?
+    /// Returns the Clip Details window when open, so window-modal sheets attach directly to it.
+    @ObservationIgnored var clipWindow: (@MainActor () -> NSWindow?)?
     /// Floats a notice that does not need the shelf (set by the delegate).
     @ObservationIgnored var showToast: (@MainActor (StatusToast) -> Void)?
     @ObservationIgnored var openFloatingWindowFromOverlay: (@MainActor () -> Void)?
@@ -545,6 +569,11 @@ final class AppState {
         }
         hasAccessibilityPermission = AccessibilityAccess.isTrusted
         authenticationAvailability = UserAuthenticator.current.availability
+    }
+
+    isolated deinit {
+        hardSecretConfirmationContinuation?.resume(returning: false)
+        hardSecretConfirmationContinuation = nil
     }
 
     /// Observation notifies on every assignment, equal value or not, and this runs on a timer while the shelf is

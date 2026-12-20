@@ -66,7 +66,7 @@ struct ShareSheetView: View {
                     .font(.largeTitle)
                     .foregroundStyle(Self.accent)
                     .accessibilityHidden(true)
-                Text("Saved to Pesto")
+                Text(model.opensAppAfterSave ? "Opening Pesto\u{2026}" : "Saved to Pesto")
                     .font(.headline)
             }
             .frame(maxWidth: .infinity)

@@ -61,6 +61,7 @@ final class ShareModel {
     }
 
     private(set) var phase: Phase = .reading
+    private(set) var opensAppAfterSave = false
     @ObservationIgnored private var item: InboxItem?
     @ObservationIgnored private let inbox: SharedInbox?
     @ObservationIgnored private let finish: @MainActor (Completion) -> Void
@@ -108,6 +109,7 @@ final class ShareModel {
         item = nil
         do {
             try inbox.deposit(pending)
+            opensAppAfterSave = preview.opensAppOnSave
             phase = .saved
             let announcement = preview.opensAppOnSave
                 ? String(localized: "Opening Pesto to import")

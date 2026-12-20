@@ -18,6 +18,9 @@ struct PopUpMenuButton<Label: View>: View {
     let items: [PopUpMenuItem]
     /// Changing this opens the menu, so a keyboard action can do what a click does.
     var openRequest = 0
+    /// Called immediately before opening the menu (e.g., to prevent a parent card's simultaneous tap gesture from
+    /// firing).
+    var onOpen: (() -> Void)?
     @ViewBuilder let label: () -> Label
     @State private var anchor = MenuAnchor()
 
@@ -30,6 +33,7 @@ struct PopUpMenuButton<Label: View>: View {
     }
 
     private func present() {
+        onOpen?()
         guard let view = anchor.view, view.window != nil else { return }
         let targets = MenuActionTargets()
         let menu = nativeMenu(for: items, targets: targets)

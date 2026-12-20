@@ -53,6 +53,42 @@ enum ClipKindFixtures {
         return output as Data
     }
 
+    static func encodedPhoto(
+        width: Int = 4032,
+        height: Int = 3024,
+        utType: UTType,
+        quality: Double = 0.82
+    )
+    -> Data? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+        context.setFillColor(CGColor(red: 0.18, green: 0.42, blue: 0.28, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(CGColor(red: 0.92, green: 0.85, blue: 0.65, alpha: 1))
+        context.fillEllipse(in: CGRect(x: width / 4, y: height / 4, width: width / 2, height: height / 2))
+        guard let image = context.makeImage() else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            output, utType.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(
+            destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+        )
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
+    }
+
+    static func photo12MPJPEG() -> Data? {
+        encodedPhoto(utType: .jpeg)
+    }
+
+    static func photo12MPHEIC() -> Data? {
+        encodedPhoto(utType: .heic)
+    }
+
     /// One of each kind. A different `variant` gives different content of the same size, so a test can copy a kind
     /// several times without the store treating the copies as duplicates.
     @MainActor

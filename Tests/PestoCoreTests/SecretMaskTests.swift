@@ -79,8 +79,9 @@ struct SecretMaskTests {
         ("Secret assignment (hidden)", "••••"),
         ("Access token (hidden)", "••••"),
         ("•••• •••• •••• 4242 (card number in text)", "•••• •••• •••• 4242"),
-        ("🔒 BEGIN RSA PRIVATE KEY", "•••• (private key hidden)"),
-        ("🔒 BEGIN PRIVATE KEY", "•••• (private key hidden)")
+        ("🔒 BEGIN RSA PRIVATE KEY", "••••"),
+        ("🔒 BEGIN PRIVATE KEY", "••••"),
+        ("•••• (private key hidden)", "••••")
     ])
     func whenOldMask_thenModernised(old: String, expected: String) {
         #expect(SensitiveContentDetector.modernisedMask(old) == expected)
@@ -88,7 +89,7 @@ struct SecretMaskTests {
 
     @Test("a mask already in the new form, or one with its own information, is left alone", arguments: [
         "•••• (45 characters hidden)", "••••", "•••-••-••••", "•••• •••• •••• 4242",
-        "ghp_•••• (GitHub PAT, 36 characters hidden)", "Hidden by 1Password", "•••• (private key hidden)"
+        "ghp_•••• (GitHub PAT, 36 characters hidden)", "Hidden by 1Password"
     ])
     func whenNewMask_thenUnchanged(mask: String) {
         #expect(SensitiveContentDetector.modernisedMask(mask) == mask)

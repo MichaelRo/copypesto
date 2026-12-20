@@ -132,14 +132,13 @@ final class AnimatedImageView: UIImageView {
         }
     }
 
-    @objc
-    fileprivate func handleTick() {
+    fileprivate func handleTick(timestamp: CFTimeInterval) {
         guard let animation = currentAnimation, let source, animation.frameCount > 1, window != nil else {
             updateDisplayLink()
             return
         }
         let target = AnimatedImagePlayback.frameIndex(
-            at: ProcessInfo.processInfo.systemUptime,
+            at: timestamp,
             durations: animation.durations
         )
         guard lastRenderedIndex != target else { return }
@@ -167,6 +166,6 @@ private final class DisplayLinkProxy: NSObject {
             link.invalidate()
             return
         }
-        target.handleTick()
+        target.handleTick(timestamp: link.timestamp)
     }
 }

@@ -65,9 +65,43 @@ public final class Pinboard {
 public typealias ClipCollection = Pinboard
 
 public extension Pinboard {
+    /// Decodes and validates a stored smart-collection rule blob, returning `nil` if missing, corrupt, or written by a
+    /// newer schema this version cannot compile.
+    static func compiledRuleSet(from data: Data?) -> PredicateRuleSet? {
+        guard let data,
+              let ruleSet = try? SmartCollectionPredicate.decodeRuleSet(data),
+              SmartCollectionPredicate.canCompileRuleSet(ruleSet) else { return nil }
+        return ruleSet
+    }
+
+    /// Decoded and validated rule set for a smart collection, or `nil` for a static collection or rules written by a
+    /// newer schema this version cannot read or compile.
+    var compiledRuleSet: PredicateRuleSet? {
+        guard isSmart else { return nil }
+        return Self.compiledRuleSet(from: smartPredicateData)
+    }
+
+    /// True when this is a smart collection whose stored rules cannot be read or compiled by this version of Pesto.
+    var hasUnreadableSmartRules: Bool {
+        isSmart && smartPredicateData != nil && compiledRuleSet == nil
+    }
+
     var isSnippetsSmartCollection: Bool {
-        guard isSmart, let data = smartPredicateData,
-              let ruleSet = try? SmartCollectionPredicate.decodeRuleSet(data) else { return false }
-        return ruleSet == PredicateRuleSet.snippets
+        compiledRuleSet == PredicateRuleSet.snippets
+    }
+}
+
+/// Decides what `smartPredicateData` a collection editor saves so rules from a newer Pesto version are never
+/// silently replaced with a default starter rule when the person only edits name, icon, or color.
+public enum SmartCollectionSavePolicy {
+    public static func predicateData(
+        isSmart: Bool,
+        preservingUnreadableData preservedData: Data?,
+        editedRuleSet: PredicateRuleSet
+    )
+    -> Data? {
+        guard isSmart else { return nil }
+        if let preservedData { return preservedData }
+        return try? SmartCollectionPredicate.encodeRuleSet(editedRuleSet)
     }
 }

@@ -236,6 +236,7 @@ public struct RuntimeConfiguration: Equatable, Sendable {
                 .flatMap(PasteboardAccessStub.init(rawValue:)),
             embeddedBiometrics: environment["PESTO_UITEST_EMBEDDED_BIOMETRICS"] == "1",
             readsPictureText: environment["PESTO_UITEST_READ_PICTURES"] == "1"
+                || environment["PESTO_BENCH_FULL_ANALYSIS"] == "1"
         )
     }
 

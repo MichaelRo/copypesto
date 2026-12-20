@@ -43,6 +43,64 @@ struct UnboundedQueryTests {
         #expect(!Self.isUnboundedClipQuery("    @Query(sort: \\Pinboard.sortOrder) private var pinboards: [Pinboard]"))
     }
 
+    private static let mayFetchEveryClip: Set<String> = [
+        "AppDelegate+UITest.swift",
+        "AppDelegate+MarketingBackdrop.swift",
+        "MobileSeed.swift"
+    ]
+
+    @Test("no view or UI controller performs an unbounded fetch(FetchDescriptor<ClipboardItem>())")
+    func noViewFetchesEveryClipUnbounded() throws {
+        var offenders: [String] = []
+        for (folder, minimum) in [("Features", 60), ("Mobile", 30), ("App", 20), ("Shared", 5)] {
+            for file in try SourceTree.swiftFiles(in: folder, minimum: minimum)
+                where !Self.mayFetchEveryClip.contains(file.lastPathComponent)
+            {
+                let text = try String(contentsOf: file, encoding: .utf8)
+                for (number, line) in text.components(separatedBy: "\n").enumerated() {
+                    let code = line.trimmingCharacters(in: .whitespaces)
+                    if !code.hasPrefix("//"), code.contains("fetch(FetchDescriptor<ClipboardItem>())") {
+                        offenders.append("\(file.lastPathComponent):\(number + 1)")
+                    }
+                }
+            }
+        }
+        #expect(offenders.isEmpty, "unbounded ClipboardItem fetch in UI layer: \(offenders.joined(separator: ", "))")
+    }
+
+    @Test("every production pesto-…- temp folder prefix in Sources is listed in PestoTempFolders")
+    func everyTempFolderPrefixIsSwept() throws {
+        let inventoryURL = SourceTree.sources.appendingPathComponent("Core/Runtime/PestoTempFolders.swift")
+        let inventoryText = try String(contentsOf: inventoryURL, encoding: .utf8)
+        let pattern = try NSRegularExpression(pattern: #""(pesto-[a-z]+-)""#)
+        let allowedUnswept: Set = [
+            "pesto-test-",
+            "pesto-seed-",
+            "pesto-latency-",
+            "pesto-lunch-",
+            "pesto-pair-",
+            "pesto-backup-"
+        ]
+        var missing: [String] = []
+        for file in try SourceTree.everySwiftFile() {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for (number, line) in text.components(separatedBy: "\n").enumerated()
+                where line.contains("temporaryDirectory") || line.contains("folderPrefix")
+            {
+                let range = NSRange(line.startIndex..., in: line)
+                for match in pattern.matches(in: line, range: range) {
+                    guard let swiftRange = Range(match.range(at: 1), in: line) else { continue }
+                    let prefix = String(line[swiftRange])
+                    if allowedUnswept.contains(prefix) { continue }
+                    if !inventoryText.contains("\"\(prefix)\"") {
+                        missing.append("\(prefix) (\(file.lastPathComponent):\(number + 1))")
+                    }
+                }
+            }
+        }
+        #expect(missing.isEmpty, "temp folder prefix missing from PestoTempFolders: \(missing.joined(separator: ", "))")
+    }
+
     private static func isUnboundedClipQuery(_ line: String) -> Bool {
         let code = line.trimmingCharacters(in: .whitespaces)
         guard !code.hasPrefix("//"), code.contains("@Query"), code.contains("ClipboardItem") else { return false }

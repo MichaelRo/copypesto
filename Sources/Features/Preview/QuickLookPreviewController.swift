@@ -139,17 +139,13 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
 
     // swiftlint:enable implicitly_unwrapped_optional
 
-    /// The decrypted preview folders (and the files made for a drag to the Finder) are removed when the panel closes; a
-    /// crash or force-quit leaves them behind,
-    /// so launch removes any that remain.
-    nonisolated static func sweepStaleTempFiles(in directory: URL = FileManager.default.temporaryDirectory) {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        for name in names
-            where name.hasPrefix("pesto-ql-") || name.hasPrefix(DragFile.folderPrefix)
-            || (name.hasPrefix("Pesto event ") && name.hasSuffix(".ics"))
-        {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
-        }
+    /// The decrypted preview folders, Finder drag folders, and leftover import folders are removed when no longer
+    /// needed; a crash or force-quit leaves them behind, so launch (and lock/clear when idle) removes any that remain.
+    nonisolated static func sweepStaleTempFiles(
+        in directory: URL = FileManager.default.temporaryDirectory,
+        includeImportFolders: Bool? = nil
+    ) {
+        PestoTempFolders.sweep(in: directory, includeImportFolders: includeImportFolders)
     }
 
     // MARK: - Private

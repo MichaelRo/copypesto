@@ -60,11 +60,19 @@ public final class BackupCoordinator {
 
     /// What `restore` would do, counted without writing anything.
     public func restorePreview(_ preview: BackupPreview) async throws -> BackupRestorePreview {
-        try await StorageService(modelContainer: container).previewRestore(preview.backup)
+        let container = container
+        let backup = preview.backup
+        return try await StorageWork.offMain {
+            try await StorageService(modelContainer: container).previewRestore(backup)
+        }
     }
 
     public func restore(_ preview: BackupPreview) async throws -> BackupRestoreSummary {
-        try await StorageService(modelContainer: container).restore(preview.backup)
+        let container = container
+        let backup = preview.backup
+        return try await StorageWork.offMain {
+            try await StorageService(modelContainer: container).restore(backup)
+        }
     }
 
     /// Restores in place of a history that cannot be read: `discard` runs first and only now, with the backup already

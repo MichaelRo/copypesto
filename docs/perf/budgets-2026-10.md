@@ -27,6 +27,18 @@ are about twice as slow, so there the tests only measure.
 | Sync cost (copy, first send and receive, idle pass) | `SyncPerformanceTests` (`PESTO_SYNC_PERF_CLIPS`); numbers in `sync-2026-10.md` | copy 2.55 ms off and 3.5 ms on; idle pass 1.5 ms every 30 s | a copy 50 ms or more, an idle pass 100 ms or more |
 | Backup write | `BackupWritePerformanceTests` (`PESTO_BACKUP_CLIPS` for the large case) | 2,000 clips 0.26 s, 20,000 clips 2.8 s (7,100 clips a second); memory grows 4 KB a clip, SQLite's page cache while the store is read (a context per page changed nothing) | memory over 20 MB plus 6 KB a clip |
 | Restore of a large backup | `BackupRestorePerformanceTests` (`PESTO_RESTORE_CLIPS=20000` for the large case) | 20,000 clips in 65 s; 2,000 in 5 s | never asserted: measured, see ADR 0010 |
+| iOS Quick-Insert targeted clip removal | `MobileQuickInsertTests` / `QuickInsertAndInboxHardeningTests` (removes expired or deleted IDs without rebuilding all 80 clips) | 2026-12-20 (`ce816ac5` follow-up): single-file rewrite under 5 ms (no thumbnail re-decode) | full 80-clip rebuild on single-clip removal |
+| iOS keyboard search per keystroke | `KeyboardMenuTests` / `KeyboardSearchIndex` (pre-folded rows, prefix/substring scan) | 2026-12-20 (`ce816ac5` follow-up): sub-millisecond over 80 Quick-Insert clips | > 10 ms per letter |
+
+## 2026-12-20 hardware re-measurement (`ce816ac5`)
+
+Re-measured on developer Mac (M-series MacBook Pro, macOS 27.3) after December 2026 hardening:
+- Memory steady-state (5,000-clip large history, shelf open): **83 MB** (budget 150 MB).
+- Memory over pictures history: **89 MB** (budget 150 MB).
+- Warm first shelf open: median **60.4 ms** (min 54.7 ms, max 74.5 ms; budget < 100 ms).
+- `scripts/bench-shelf.sh` (`imported` seed): **PASS (`budget: ok`)** — `benchArrowSteps` `focusMove p95` **27.56 ms** (limit 35), `GridView` **1.0** (limit 1.5), `ClipboardCard` **3.0** (limit 5); `benchArrowHold` `p95` **19.76 ms** (limit 35), `ClipboardCard` **3.5** (limit 6); `benchCycleCollections` `p50` **41.49 ms** (limit 80), `p95` **54.74 ms** (limit 100); `benchCycleHold` `p95` **17.25 ms** (limit 50).
+- `make bench-undo`: **PASS** (15.2 MB / 16 MB budget); `make bench-sync` (5,000 clips): **PASS**.
+- Pass `PESTO_BENCH_FULL_ANALYSIS=1` to UI-test benchmarks when measuring OCR and barcode analysis cost alongside ingest.
 
 ## Benchmark workflow
 

@@ -413,29 +413,6 @@ extension GridView {
         ClipText.full(of: item)
     }
 
-    // MARK: - Semantic search
-
-    @MainActor
-    func updateSemanticResults() async {
-        let query = appState.searchText.trimmingCharacters(in: .whitespaces)
-        guard SemanticSearch.asksForMeaning(query) else {
-            semanticSupplement = []
-            return
-        }
-        // Waits out fast typing: this task restarts on every keystroke and an earlier one is cancelled here.
-        try? await Task.sleep(for: SemanticSearch.typingPause)
-        guard !Task.isCancelled else { return }
-        guard let queryEmbedding = await SemanticIndexer.shared.embed(text: query), !Task.isCancelled else {
-            if !Task.isCancelled { semanticSupplement = [] }
-            return
-        }
-        let snapshot = items
-        let byID = Dictionary(snapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        semanticSupplement = SemanticSearch
-            .rank(queryEmbedding: queryEmbedding, candidates: snapshot.map { ($0.id, $0.embeddingData) })
-            .compactMap { byID[$0] }
-    }
-
     func assignShortcut(_ slot: Int?, toClip id: UUID) {
         Task {
             await appState.attempt("Couldn’t save the shortcut") {

@@ -172,34 +172,40 @@ public enum BackupFile {
         }
 
         public func append(_ record: BackupRecord) throws {
-            let index = state.withLock { $0.count }
-            let framed = try BackupFile.chunk(record: record, index: index, headerHash: headerHash, key: key)
-            try handle.write(contentsOf: framed)
-            state.withLock {
-                $0.count += 1
-                $0.bytes += framed.count
+            try state.withLock { state in
+                let index = state.count
+                let framed = try BackupFile.chunk(record: record, index: index, headerHash: headerHash, key: key)
+                try handle.write(contentsOf: framed)
+                state.count += 1
+                state.bytes += framed.count
             }
         }
 
         /// Writes the manifest, closes the file and returns its size.
         public func finish(origin: BackupOrigin) throws -> Int {
-            let count = state.withLock { $0.count }
-            let manifest = BackupManifest(
-                recordCount: Int(count), sequence: origin.sequence, deviceID: origin.deviceID,
-                createdAt: origin.createdAt
-            )
-            let framed = try BackupFile.sealChunk(
-                JSONEncoder.backup.encode(manifest), index: count, isManifest: true, headerHash: headerHash, key: key
-            )
-            try handle.write(contentsOf: framed)
-            try handle.synchronize()
-            try handle.close()
-            return state.withLock { $0.bytes + framed.count }
+            try state.withLock { state in
+                let count = state.count
+                let manifest = BackupManifest(
+                    recordCount: Int(count), sequence: origin.sequence, deviceID: origin.deviceID,
+                    createdAt: origin.createdAt
+                )
+                let framed = try BackupFile.sealChunk(
+                    JSONEncoder.backup.encode(manifest), index: count, isManifest: true, headerHash: headerHash,
+                    key: key
+                )
+                try handle.write(contentsOf: framed)
+                try handle.synchronize()
+                try handle.close()
+                state.bytes += framed.count
+                return state.bytes
+            }
         }
 
         /// Stops without a manifest, leaving a file `read` refuses; the caller deletes it.
         public func abandon() {
-            try? handle.close()
+            state.withLock { _ in
+                try? handle.close()
+            }
         }
     }
 

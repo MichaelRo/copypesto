@@ -29,10 +29,10 @@ public enum URLCanonicalizer {
             components.percentEncodedPath = "/"
         }
 
-        if let items = components.queryItems {
-            let kept = items.filter { !isTrackingParameter($0.name) }
+        if let items = components.percentEncodedQueryItems {
+            let kept = items.filter { !isTrackingParameter($0.name.removingPercentEncoding ?? $0.name) }
             if kept.count != items.count {
-                components.queryItems = kept.isEmpty ? nil : kept
+                components.percentEncodedQueryItems = kept.isEmpty ? nil : kept
             }
         }
 

@@ -89,7 +89,7 @@ public protocol RetentionStore: Sendable {
     func retentionSnapshot(expiringBefore: Date) async throws -> RetentionSnapshot
 
     /// Take the snapshot and apply its deletions without letting another store operation interleave.
-    func applyRetention(at now: Date, choosing: @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int
+    func applyRetention(at now: Date, choosing: @escaping @Sendable (RetentionSnapshot) -> [UUID]) async throws -> Int
 }
 
 public actor RetentionPruner {

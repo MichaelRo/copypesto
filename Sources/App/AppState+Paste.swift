@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import os
 import PestoCore
 import SwiftData
+
+private let pasteLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "Paste")
 
 extension AppState {
     static func beginWrite(on pb: NSPasteboard, protected: Bool) {
@@ -9,7 +12,9 @@ extension AppState {
     }
 
     static func isProtected(_ pb: NSPasteboard) -> Bool {
-        PasteboardProtection.isProtected(types: (pb.types ?? []).map(\.rawValue))
+        AppPasteboard.withBoardLock {
+            PasteboardProtection.isProtected(types: (pb.types ?? []).map(\.rawValue))
+        }
     }
 
     /// A paste from the shelf or the quick menu counts, and moves the clip to the front of the history.
@@ -54,11 +59,12 @@ extension AppState {
     /// the concealed marker, to read until the next copy.
     func scheduleSecretClear() {
         secretClearTask?.cancel()
-        let expected = AppPasteboard.general.changeCount
+        let expected = AppPasteboard.withBoardLock { AppPasteboard.general.changeCount }
         secretClearTask = Task { [weak self] in
             guard let self else { return }
             try? await Task.sleep(for: secretClearDelay)
-            guard !Task.isCancelled, AppPasteboard.general.changeCount == expected else { return }
+            let currentCount = AppPasteboard.withBoardLock { AppPasteboard.general.changeCount }
+            guard !Task.isCancelled, currentCount == expected else { return }
             writeToPasteboard { $0.clearContents() }
             if let current = self.activeStack?.current, current.isProtected {
                 self.cancelActiveStack?()
@@ -96,7 +102,13 @@ extension AppState {
             guard let service = storageService else { return }
             let capture = PasteboardCapture.text(result.result, frontmostBundleID: AppIdentity.bundleID)
             Task { @MainActor in
-                try? await service.ingest(capture)
+                do {
+                    try await service.ingest(capture)
+                } catch {
+                    pasteLogger
+                        .error("Saving AI result to history failed: \(error.localizedDescription, privacy: .public)")
+                    self.showUserMessage(String(localized: "Couldn\u{2019}t save the answer to history."))
+                }
                 if self.historyStore?.fetchCount == 0 {
                     self.historyStore?.refresh()
                 } else {
@@ -123,8 +135,10 @@ extension AppState {
 
     func writeRecognizedText(_ text: String) {
         let board = AppPasteboard.general
-        Self.beginWrite(on: board, protected: false)
-        board.setString(text, forType: .string)
+        AppPasteboard.withBoardLock {
+            Self.beginWrite(on: board, protected: false)
+            board.setString(text, forType: .string)
+        }
     }
 
     /// Writes an image back to the pasteboard through the write gate, keeping the protection the source had.

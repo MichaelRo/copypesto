@@ -125,6 +125,43 @@ struct SyncPerformanceTests {
         if !onCI { #expect(idleMs < 100, "an idle pass every 30 s must stay far under 0.5% CPU") }
         #expect(memoryAfterReceive - memoryBefore < 150)
     }
+
+    @Test("syncing a batch of picture clips stays within memory and delivers every picture")
+    func picturePassStaysWithinMemoryBudget() async throws {
+        let pictureLayout = SyncFolderLayout(
+            root: FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-sync-pic-perf-\(UUID().uuidString)")
+        )
+        defer { try? FileManager.default.removeItem(at: pictureLayout.root) }
+        let a = try SyncSite(name: "mac-a", layout: pictureLayout, time: time)
+        let b = try SyncSite(name: "mac-b", layout: pictureLayout, time: time)
+        let made = try SyncGroupManager.create(
+            layout: pictureLayout, identity: a.identity, keyStore: a.keyStore, now: time.now
+        )
+        try b.keyStore.saveSyncKey(made.group.key, vaultID: made.group.vault.vaultID, epoch: 1)
+
+        let pictureCount = 25
+        for index in 0..<pictureCount {
+            let payload = Data(repeating: UInt8(index & 0xFF), count: 64 * 1024)
+            try await a.storage.ingest(PasteboardCapture(
+                typeIdentifier: "public.png", payload: payload, payloadString: nil,
+                frontmostBundleID: "com.apple.Preview", timestamp: .now,
+                contentHash: SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+            ))
+        }
+        await a.storage.waitForBackgroundWork()
+        let memoryBefore = residentMegabytes()
+        time.advance()
+        await a.service.syncNow()
+        time.advance()
+        await b.service.syncNow()
+        await b.storage.waitForBackgroundWork()
+        let memoryDelta = residentMegabytes() - memoryBefore
+        let receivedCount = try ModelContext(b.container).fetchCount(FetchDescriptor<ClipboardItem>())
+        report("sync \(pictureCount) pictures (64 KB each): received \(receivedCount), +\(memoryDelta) MB")
+        #expect(receivedCount == pictureCount)
+        #expect(memoryDelta < 150)
+    }
 }
 
 private extension Duration {

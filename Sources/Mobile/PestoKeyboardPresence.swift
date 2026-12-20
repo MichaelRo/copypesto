@@ -6,8 +6,10 @@ enum PestoKeyboardPresence {
     /// `identifier` is read by key-value coding, in this one place so a change in iOS needs one fix.
     @MainActor
     static var isAdded: Bool {
-        UITextInputMode.activeInputModes.contains { mode in
-            (mode.value(forKey: "identifier") as? String)?.contains("net.copypesto.pesto") == true
+        let selector = NSSelectorFromString("identifier")
+        return UITextInputMode.activeInputModes.contains { mode in
+            guard mode.responds(to: selector) else { return false }
+            return (mode.value(forKey: "identifier") as? String)?.contains("net.copypesto.pesto") == true
         }
     }
 }

@@ -22,8 +22,12 @@ public struct EntityDetector: Sendable {
             case let .email(raw):
                 return URL(string: "mailto:\(raw)")
             case let .address(raw):
-                let encoded = raw.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? raw
-                return URL(string: "https://maps.apple.com/?address=\(encoded)")
+                var components = URLComponents(string: "https://maps.apple.com/")
+                components?.queryItems = [URLQueryItem(name: "address", value: raw)]
+                if let query = components?.percentEncodedQuery {
+                    components?.percentEncodedQuery = query.replacingOccurrences(of: "+", with: "%2B")
+                }
+                return components?.url
             case let .coordinates(lat, lon):
                 return URL(string: "https://maps.apple.com/?ll=\(lat),\(lon)&q=\(lat),\(lon)")
             case .date:

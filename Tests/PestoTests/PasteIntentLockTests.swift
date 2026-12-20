@@ -80,6 +80,24 @@ extension HostedGlobals {
             #expect(state.lastUserError != nil)
         }
 
+        @Test("PasteFromPestoIntent refuses an unreadable blob instead of falling back to the preview")
+        func whenTheBlobWillNotOpen_thenPasteFromPestoIntentRefusesAndLeavesPasteboardAlone() async throws {
+            try await ingest("quarterly numbers for the team")
+            let container = try #require(state.historyContainer)
+            let context = ModelContext(container)
+            let item = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
+            let blob = try #require(item.blob)
+            var bytes = Data(blob.encryptedData)
+            bytes[0] ^= 0xFF
+            blob.encryptedData = bytes
+            try context.save()
+            AppPasteboard.general.clearContents()
+            AppPasteboard.general.setString("what was copied before", forType: .string)
+
+            await #expect(throws: (any Error).self) { _ = try await run("quarterly") }
+            #expect(AppPasteboard.general.string(forType: .string) == "what was copied before")
+        }
+
         private func secretItem() async throws -> ClipboardItem {
             try await ingest("4242 4242 4242 4242")
             let container = try #require(state.historyContainer)

@@ -246,8 +246,9 @@ struct CaptureSettings: View {
         nsfwRescanResult = String(localized: "Scanning existing clips…")
         Task {
             do {
-                let service = StorageService(modelContainer: container)
-                let flagged = try await service.rescanNSFWImages()
+                let flagged = try await StorageWork.offMain {
+                    try await StorageService(modelContainer: container).rescanNSFWImages()
+                }
                 await MainActor.run {
                     nsfwRescanResult = switch (flagged, mode) {
                     case (0, _): String(localized: "No sensitive clips found.")

@@ -125,7 +125,8 @@ struct SyncTextEditTests {
         try await mac.service.deleteItems(ids: doomed + [alsoDoomedTwin], reason: .user)
 
         let rows = try ModelContext(mac.container).fetch(FetchDescriptor<DeletedItemTombstone>())
-        let hashByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.plainHash) })
+        let hashByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.keyedHash) })
+        #expect(rows.allSatisfy { $0.plainHash == nil })
         #expect(rows.count == doomed.count + 1)
         for index in 0..<300 where index % 3 != 1 {
             let id = try #require(byText["clip number \(index)"])

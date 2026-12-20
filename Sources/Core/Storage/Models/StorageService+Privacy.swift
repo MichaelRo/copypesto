@@ -31,6 +31,11 @@ public extension StorageService {
         let ids = try modelContext.fetch(FetchDescriptor<ClipboardItem>()).map(\.id)
         try deleteItems(ids: ids, reason: .clear)
         try modelContext.fetch(FetchDescriptor<Pinboard>()).forEach(modelContext.delete)
+        // Strip stored hashes from existing tombstones before key rotation: UUIDs remain so backup restores keep
+        // intentional deletions gone, while zero pre-wipe content hashes survive under the new key.
+        for row in try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()) {
+            row.clearStoredHashes()
+        }
         try saveOrRollback()
         linkPreviews.deleteAll()
         linkPreviewCache.clear()

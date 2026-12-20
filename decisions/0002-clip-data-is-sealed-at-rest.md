@@ -43,16 +43,20 @@ open:
 - learned sensitivity rules in `learned-sensitivity.sealed` (AES-GCM under the history key via `SealedFile`, AAD
   `pesto.sealed-file:learned-sensitivity.sealed`, mode `0600`, per device, never synced, backed up or put in the app
   group; ADR 0003);
-- the duplicate fingerprint is an HMAC under a key derived from the install key (`ContentHash`), not a bare hash.
+- the duplicate fingerprint is an HMAC under a key derived from the install key (`ContentHash`), not a bare hash;
+- a sync deletion tombstone (`DeletedItemTombstone`) never stores an unkeyed SHA-256 in the clear: lookups use its
+  keyed HMAC (`keyedHash`, `ContentHash.stored`), and the plain SHA-256 needed for cross-device sync records is sealed
+  under AES-GCM (`sealedPlainHash`, AAD `pesto.v2|<id>|tombstone`), with `Clear Everything` clearing stored tombstone
+  hashes before key rotation.
 
 Opened previews, metadata and vectors are cached in memory in `PreviewTextCache` and dropped when the history locks or
 is cleared.
 
-**Older rows convert at launch, once.** `StorageService.bindCiphertextToItems`, `sealItemMetadata` and `sealEmbeddings`
-run off the main actor in batches, versioned by `Setting` keys (`ciphertextBindingVersion`, `metadataSealingVersion`,
-`embeddingSealingVersion`, `previewEncryptionVersion`). Each decrypts the old form, seals and verifies the new one
-before replacing the row. `ClipboardBlob.aadBound` and `ClipboardItem.previewAADBound` mark bound rows; legacy rows
-without the flag open with no associated data.
+**Older rows convert at launch, once.** `StorageService.bindCiphertextToItems`, `sealItemMetadata`, `sealEmbeddings`
+and `sealTombstoneHashes` run off the main actor in batches, versioned by `Setting` keys (`ciphertextBindingVersion`,
+`metadataSealingVersion`, `embeddingSealingVersion`, `previewEncryptionVersion`, `tombstoneHashSealingVersion`). Each
+decrypts the old form, seals and verifies the new one before replacing the row. `ClipboardBlob.aadBound` and
+`ClipboardItem.previewAADBound` mark bound rows; legacy rows without the flag open with no associated data.
 
 **A number is not a color.** A color's preview is the one preview kept in plaintext, so classification is strict
 (`ContentClassifier`): a bare hex string needs both a letter A–F and a digit; `#` with three differing digits (`#178`,

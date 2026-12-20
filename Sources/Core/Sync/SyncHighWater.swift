@@ -44,6 +44,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     /// a record written before the repair existed, which is exactly the device that needs it; set once, so a clip
     /// copied during Pause Sync never leaves later.
     var sentUnstampedHistory: Bool?
+    /// True from the moment this device admits a new epoch or begins its first announcement until `restampForSync`
+    /// returns. Survives cancellation or crash so the next launch finishes sending the history under the new key.
+    public var pendingRestamp: Bool?
     public private(set) var pins: [String: Pin]?
     /// The devices this one allowed in the current epoch, for its own details file.
     public private(set) var admitted: [SyncDeviceAbout.Admission]?
@@ -64,7 +67,10 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     public mutating func admit(vaultID: Data, epoch: UInt32) throws {
         try check(vaultID: vaultID, epoch: epoch)
         // Reset Sync starts the list again. The floor is persisted, so this holds across launches and rejoins.
-        if let floor = vaultFloor, epoch > floor.epoch { forgetDeviceList() }
+        if let floor = vaultFloor, epoch > floor.epoch {
+            forgetDeviceList()
+            pendingRestamp = true
+        }
         vaultFloor = VaultFloor(vaultID: vaultID.hexString, epoch: epoch)
     }
 

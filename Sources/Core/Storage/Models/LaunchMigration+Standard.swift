@@ -37,6 +37,15 @@ public extension LaunchMigration {
                 let rewritten = try await service.modernizeSecretMasks()
                 let scanned = try await service.scanRecognizedTextSecrets()
                 return .done("\(rewritten) masks rewritten, \(scanned) OCR secrets masked")
+            },
+            LaunchMigration(
+                name: "Tombstone hash sealing",
+                version: Setting.tombstoneHashSealingVersion,
+                currentVersion: 1
+            ) {
+                let result = try await service.sealTombstoneHashes()
+                let summary = "\(result.sealed) sealed, \(result.failed) kept"
+                return result.failed == 0 ? .done(summary) : .incomplete(summary)
             }
         ]
     }

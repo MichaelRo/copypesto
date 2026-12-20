@@ -27,8 +27,12 @@ public enum SyncEligibility {
 
     /// A clip that was written to the log and now must not be there (it was marked sensitive after it synced, or the
     /// person turned the sensitive option off): the log gets a withdrawal, which the other Macs treat as a deletion.
+    /// Only the device that originated the clip may withdraw it; received clips stay local when hidden on a receiver.
     public static func needsWithdrawal(_ item: ClipboardItem, includeSensitive: Bool) -> Bool {
         guard item.syncEmittedClock != nil else { return false }
+        if item.syncArrived == true || (item.syncArrived == nil && item.syncOrigin != nil) {
+            return false
+        }
         if case .staysHere = verdict(for: item, includeSensitive: includeSensitive) { return true }
         return false
     }

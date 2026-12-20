@@ -7,7 +7,7 @@ import Synchronization
 public final class SyncClock: Sendable {
     public static let defaultsKey = "syncClockHighWater"
 
-    private let deviceID: String
+    public let deviceID: String
     /// `UserDefaults` is documented thread-safe; it is not marked `Sendable`.
     private nonisolated(unsafe) let defaults: UserDefaults
     private let now: @Sendable () -> Date

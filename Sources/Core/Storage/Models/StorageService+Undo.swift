@@ -134,10 +134,12 @@ extension StorageService {
         let holders = Dictionary(grouping: present, by: \.contentHash).mapValues { Set($0.map(\.id)) }
         var restored: [ClipSnapshot] = []
         // A clip that holds the text and was not there beside this one is a copy made since: it stands for it.
+        let restoredNow = clock()
         for snapshot in snapshots where !presentIDs.contains(snapshot.id)
             && (holders[snapshot.contentHash] ?? []).isSubset(of: snapshot.textAlsoHeldBy)
         {
             let item = snapshot.makeItem()
+            item.updateMetadata { $0.restoredAt = restoredNow }
             if let slot = item.pinnedHotkeyIndex, try !clips(holding: slot).isEmpty { item.setShortcut(nil) }
             modelContext.insert(item)
             restored.append(snapshot)

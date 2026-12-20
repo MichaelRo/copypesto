@@ -23,7 +23,7 @@ struct CommandBarView: View {
     @State var highlightedTokenHintIndex = 0
     /// The command bar's width, which sets the Find field's (`ShelfHeight.searchFieldWidth`).
     @State var commandBarWidth: CGFloat = 1512
-    @AppStorage(Setting.searchHistory) var searchHistoryRaw: String
+    @State var searchHistoryEntries: [String] = []
     @AppStorage(Setting.shelfPosition) private var shelfPositionRaw: String
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) var skipSensitiveMedia: Bool
@@ -52,7 +52,7 @@ struct CommandBarView: View {
     }
 
     private var searchHistory: [String] {
-        SearchHistory.entries(from: searchHistoryRaw)
+        searchHistoryEntries
     }
 
     private var popoverArrowEdge: Edge {
@@ -456,6 +456,7 @@ struct CommandBarView: View {
             .textFieldStyle(.plain)
             .focused($searchFocused)
             .task {
+                searchHistoryEntries = SearchHistoryStore.shared.load()
                 // The field is inserted in the same update that flips isSearchActive; focusing in that pass
                 // finds no field, so wait a beat.
                 try? await Task.sleep(for: .milliseconds(60))
@@ -475,12 +476,18 @@ struct CommandBarView: View {
                     refreshRecentSearches()
                 }
             }
-            .onChange(of: appState.searchText) { _, _ in
+            .onChange(of: appState.searchText) { _, newValue in
+                if appState.programmaticSearchText != nil, newValue != appState.programmaticSearchText {
+                    appState.programmaticSearchText = nil
+                }
                 dismissedTokenHints = false
                 highlightedTokenHintIndex = 0
                 refreshRecentSearches()
             }
-            .onChange(of: searchHistoryRaw) { _, _ in refreshRecentSearches() }
+            .onReceive(NotificationCenter.default.publisher(for: SearchHistoryStore.didChangeNotification)) { _ in
+                searchHistoryEntries = SearchHistoryStore.shared.load()
+                refreshRecentSearches()
+            }
             .popover(
                 isPresented: Binding(
                     get: { showsRecentSearches || (searchFocused && !dismissedTokenHints && !activeTokenHints.isEmpty)
@@ -541,22 +548,6 @@ struct CommandBarView: View {
 
     private var looksLikeQuestion: Bool {
         AskHeuristic.looksLikeQuestion(appState.searchText)
-    }
-
-    private func ask() async {
-        saveToHistory(appState.searchText)
-        await appState.askPesto()
-    }
-
-    private func deactivateSearch() {
-        saveToHistory(appState.searchText)
-        appState.lastAsk = nil
-        appState.isSearchActive = false
-    }
-
-    private func saveToHistory(_ query: String) {
-        guard !appState.isHistoryLocked else { return }
-        searchHistoryRaw = SearchHistory.recording(query, in: searchHistoryRaw)
     }
 
     func moveItem(id: UUID, toCollectionID collectionID: UUID?) {

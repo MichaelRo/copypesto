@@ -9,6 +9,7 @@ extension AppDelegate {
     /// `context`.
     func clearNonPinnedAndTempFiles(_ context: String) async {
         guard let service = storageService else { return }
+        appState.cancelActiveStack?()
         do {
             try await service.clearNonPinned(in: .all)
             appState.historyStore?.dropSearchText()
@@ -31,6 +32,7 @@ extension AppDelegate {
             let count = await (try? service.nonPinnedCount(in: range)) ?? 0
             guard count > 0, confirmClear(count: count, range: range) else { return }
             do {
+                appState.cancelActiveStack?()
                 let ids = try await service.clearNonPinned(in: range)
                 appState.historyStore?.dropSearchText()
                 appState.dismissUndoOffer()
@@ -51,9 +53,9 @@ extension AppDelegate {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Clear \(count) clips?")
-        alert.informativeText = String(
-            localized: "This deletes \(range.summary). Pinned clips are kept. It can\u{2019}t be undone."
-        )
+        alert.informativeText = String(localized: """
+        This deletes \(range.summary). Pinned clips and clips in collections are kept. It can\u{2019}t be undone.
+        """)
         // Cancel is added first so it is the default button: Return must never delete.
         let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         let clear = alert.addButton(withTitle: String(localized: "Clear"))

@@ -37,6 +37,9 @@ open:
 - the on-device search-by-meaning vector, `embeddingCiphertext` (`embedding`);
 - link preview images, one sealed file per item (`LinkPreviewImageStore`, AAD `<item id>`), and the persisted link
   preview metadata cache (`LinkPreviewCache`, `link-previews/metadata-cache.sealed`, AES-GCM via `SealedFile`);
+- recent search queries in `search-history.sealed` (`SearchHistoryStore`, AES-GCM under the history key via
+  `SealedFile`, AAD `pesto.sealed-file:search-history.sealed`, mode `0600`), cleared by *Clear History* and
+  *Clear Everything*, and never populated from programmatic searches (`pesto://` or widget links);
 - a picture's full recognized text up to 100,000 UTF-8 bytes in its own sealed file (`RecognizedTextStore`,
   `recognized-text/<clip id>.bin`, AAD `pesto.v2|<id>|recognized-text`, mode `0600`), written only when the text is at
   least 500 characters and never for a picture that holds a secret; deleted with the clip and wiped by Clear Everything;

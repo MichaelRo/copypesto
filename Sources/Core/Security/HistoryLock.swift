@@ -67,7 +67,8 @@ public enum HistoryLockPolicy {
         guard enabled else { return false }
         guard let lastUnlock else { return true }
         let minutes = timeoutMinutes > 0 ? timeoutMinutes : defaultTimeoutMinutes
-        return now.timeIntervalSince(lastUnlock) >= Double(minutes) * 60
+        let elapsed = now.timeIntervalSince(lastUnlock)
+        return elapsed < 0 || elapsed >= Double(minutes) * 60
     }
 
     /// The lock screen asks for Touch ID by itself as soon as it is shown, so unlocking is one step. It never asks

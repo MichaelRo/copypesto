@@ -65,6 +65,5 @@ Please include that file and the output of *About → Copy Diagnostics* when you
 newest Pesto entry under *Console → Crash Reports* helps too. Both are public if you post them in an issue, so read them first.
 
 ## Starting over
-*Clear History* in the menu bar removes your history (pinned clips are kept; *Settings → Data → Start over → Clear Everything…*
-removes them too, and your collections and snippets). To reset every setting, quit Pesto and remove
+*Clear History* in the menu bar removes unpinned history outside collections. *Settings → Data → Start over → Clear Everything…* removes pinned clips, collections, and snippets too. To reset every setting, quit Pesto and remove
 `~/Library/Preferences/net.copypesto.pesto.plist`.

@@ -41,6 +41,8 @@ public struct StorageEnvironment: Sendable {
     public var sourceApps: any SourceAppResolving = SourceApps.resolver()
     /// What the person taught on this device (ADR 0003). A test gets a file of its own.
     public var learnedRules: LearnedRuleStore = .shared
+    /// Recent searches sealed under the install history key (ADR 0002). A test gets a file of its own.
+    public var searchHistory: SearchHistoryStore = .shared
 
     public init(
         lastItemStore: any LastItemStoring, linkPreviews: LinkPreviewImageStore,
@@ -147,6 +149,11 @@ public struct StorageEnvironment: Sendable {
                 .appendingPathComponent("pesto-test-learned-rules-\(UUID().uuidString)")
                 .appendingPathComponent("learned-sensitivity.sealed"),
             isEnabled: { true }
+        )
+        environment.searchHistory = SearchHistoryStore(
+            fileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-test-search-history-\(UUID().uuidString)")
+                .appendingPathComponent(SearchHistoryStore.fileName)
         )
         configure(&environment)
         return environment

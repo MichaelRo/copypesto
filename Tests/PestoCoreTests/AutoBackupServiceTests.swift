@@ -442,7 +442,7 @@ struct AutoBackupServiceTests {
         }
         try context.save()
 
-        service.afterClearEverything(deleteBackup: false)
+        await service.afterClearEverything(deleteBackup: false)
 
         #expect(await service.backUpNow() == .refused(.keptAfterClear))
         #expect(try clipCount(in: backupFile, key: key) == 1)
@@ -466,7 +466,7 @@ extension AutoBackupServiceTests {
         _ = await service.backUpNow()
         #expect(FileManager.default.fileExists(atPath: previousFile.path))
 
-        service.afterClearEverything(deleteBackup: true)
+        await service.afterClearEverything(deleteBackup: true)
 
         #expect(!FileManager.default.fileExists(atPath: backupFile.path))
         #expect(!FileManager.default.fileExists(atPath: previousFile.path))

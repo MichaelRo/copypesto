@@ -74,7 +74,7 @@ struct StartOverSettings: View {
         }
         do {
             let removed = try await appState.clearEverything?() ?? 0
-            AutoBackupHolder.service?.afterClearEverything(deleteBackup: deleteBackup)
+            await AutoBackupHolder.service?.afterClearEverything(deleteBackup: deleteBackup)
             message = String(localized: "Cleared \(removed) clips.")
         } catch {
             message = "Couldn\u{2019}t clear everything: \(error.localizedDescription)"

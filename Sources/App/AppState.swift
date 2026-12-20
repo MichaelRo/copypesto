@@ -107,6 +107,9 @@ final class AppState {
     /// How many system authentication dialogs (the password) are up for something the shelf asked for.
     @ObservationIgnored var systemAuthenticationDialogs = 0
     var searchText = ""
+    /// Non-nil when `searchText` was populated programmatically (e.g., widget or `pesto://show`), so pressing Return
+    /// or Cancel without editing does not record clip text into recent searches.
+    @ObservationIgnored var programmaticSearchText: String?
     /// `true` when the search field is visible and active in the CommandBar.
     /// Written by the keyboard monitor (type-to-search) and by the CommandBar itself.
     var isSearchActive = false {
@@ -515,6 +518,7 @@ final class AppState {
 
     /// The long text being summarized a part at a time (`AppState+AIParts`); in memory only while the panel is open.
     @ObservationIgnored var aiRun: AIRun?
+    @ObservationIgnored var aiTask: Task<Void, Never>?
     @ObservationIgnored var aiPartTask: Task<Void, Never>?
     @ObservationIgnored var onAIResultCleared: (() -> Void)?
 
@@ -524,40 +528,6 @@ final class AppState {
 
     @ObservationIgnored var onAIResult: ((AIResult) -> Void)?
     @ObservationIgnored var onAILoading: (() -> Void)?
-
-    /// Describes an image with the on-device model. Needs no key and sends nothing off this Mac.
-    func runImageDescription(_ imageData: Data) {
-        aiIsLoading = true
-        Task {
-            let result = await aiCoordinator.describeImage(imageData)
-            aiResult = result
-            AIResultAnnouncement.announce(result)
-            aiIsLoading = false
-        }
-    }
-
-    /// Runs an AI action on the given text with the on-device model.
-    /// Result is published via `aiResult`; errors, including "Apple Intelligence is off", surface as `isError`.
-    func runAIAction(
-        _ action: AIAction, text: String, totalCharacters: Int? = nil, isProtected: Bool = false,
-        sourceItemID: UUID? = nil, fullLength: Int? = nil
-    ) {
-        aiIsLoading = true
-        Task {
-            if let parts = aiCoordinator.parts(
-                action: action, text: text, totalCharacters: totalCharacters, fullLength: fullLength
-            ) {
-                return await startPartsRun(
-                    action: action, text: text, parts: parts, isProtected: isProtected, sourceItemID: sourceItemID
-                )
-            }
-            let result = await aiCoordinator.run(action: action, text: text, totalCharacters: totalCharacters)
-                .protecting(isProtected).madeFrom(sourceItemID)
-            aiResult = result
-            AIResultAnnouncement.announce(result)
-            aiIsLoading = false
-        }
-    }
 
     init() {
         if RuntimeConfiguration.current.mode == .uiTest, RuntimeConfiguration.current.aiFixture {

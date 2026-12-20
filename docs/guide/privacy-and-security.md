@@ -227,8 +227,11 @@ To speak from your own numbers ("Pesto skipped 5 copies from your other devices 
 **Clear Everything** is in *Settings → Data → Start over*: it removes every clip, pinned ones too, and your collections and snippets, after authenticating.
 
 ## Deleting
-- *Clear History* (menu bar) removes the last 5 minutes, the last hour, today, or everything except pinned clips, after
-  asking you to confirm.
+- *Clear History* (menu bar) removes the last 5 minutes, the last hour, today, or everything except pinned clips and
+  clips in collections, after asking you to confirm. Use *Clear Everything* in *Settings → Data → Start over* to remove
+  pinned clips and collections too.
+- Recent searches are sealed on disk under the history key, skipped for secrets and widget links, and cleared by *Clear
+  History* and *Clear Everything*.
 - Deleting a clip removes its previews, its search entry and its file copies, not just the row.
 - **What Clear Everything guarantees, and what it does not.** Deleting a row does not overwrite the part of the database
   file it sat in; the bytes stay there, and in the file's write-ahead log, until something else is written over them (we

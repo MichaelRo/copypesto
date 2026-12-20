@@ -38,6 +38,7 @@ public extension StorageService {
         recognizedTexts.deleteAll()
         lastItemStore.clear()
         ExceptionRecorder.clear(in: AppPaths.supportDirectory)
+        searchHistory.clear()
         AppDefaults.store.removeObject(forKey: SearchHistory.defaultsKey)
         wipeSuggestionLedger?()
         learnedRules.reset()

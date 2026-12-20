@@ -85,9 +85,25 @@ extension CommandBarView {
 
     func refreshRecentSearches() {
         let offered = appState.offersRecentSearches(
-            searchFocused, history: SearchHistory.entries(from: searchHistoryRaw)
+            searchFocused, history: searchHistoryEntries
         )
         if offered != showsRecentSearches { showsRecentSearches = offered }
+    }
+
+    func ask() async {
+        saveToHistory(appState.searchText)
+        await appState.askPesto()
+    }
+
+    func deactivateSearch() {
+        saveToHistory(appState.searchText)
+        appState.lastAsk = nil
+        appState.isSearchActive = false
+    }
+
+    func saveToHistory(_ query: String) {
+        guard appState.shouldRecordSearchQuery(query) else { return }
+        searchHistoryEntries = SearchHistoryStore.shared.record(query)
     }
 
     func selectTokenHint(_ hint: SearchTokenHint) {

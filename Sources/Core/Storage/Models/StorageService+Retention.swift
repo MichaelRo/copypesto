@@ -12,12 +12,20 @@ extension StorageService {
         return allowanceEnd.map { min($0, cap) } ?? cap
     }
 
+    private func liveCollectionIDs() throws -> Set<UUID> {
+        try Set(modelContext.fetch(FetchDescriptor<Pinboard>()).map(\.id))
+    }
+
     func retentionSnapshot(expiringBefore: Date) throws -> RetentionSnapshot {
+        let liveIDs = try liveCollectionIDs()
         let candidateDescriptor = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { !$0.isPinned && $0.collectionID == nil },
+            predicate: #Predicate { !$0.isPinned },
             sortBy: [SortDescriptor(\.timestamp, order: .forward)]
         )
-        let candidates = try modelContext.fetch(candidateDescriptor)
+        // A clip whose collection was deleted (locally for Undo or via sync) is treated as unfiled.
+        let candidates = try modelContext.fetch(candidateDescriptor).filter { item in
+            item.collectionID.map { !liveIDs.contains($0) } ?? true
+        }
         return try RetentionSnapshot(
             candidates: candidates.map { ($0.id, $0.timestamp, $0.byteSize) },
             expired: clipsWithTimedExpiry().compactMap { item in
@@ -40,13 +48,17 @@ extension StorageService {
     }
 
     /// Non-pinned items the range covers: everything from its start until now (all of it for `.all`).
+    /// Clips whose collection no longer exists are treated as unfiled, matching `isUnfiled`.
     private func nonPinnedItems(in range: ClearRange, now: Date) throws -> [ClipboardItem] {
+        let liveIDs = try liveCollectionIDs()
         let descriptor: FetchDescriptor<ClipboardItem> = if let start = range.start(now: now) {
-            FetchDescriptor(predicate: #Predicate { !$0.isPinned && $0.collectionID == nil && $0.timestamp >= start })
+            FetchDescriptor(predicate: #Predicate { !$0.isPinned && $0.timestamp >= start })
         } else {
-            FetchDescriptor(predicate: #Predicate { !$0.isPinned && $0.collectionID == nil })
+            FetchDescriptor(predicate: #Predicate { !$0.isPinned })
         }
-        return try modelContext.fetch(descriptor)
+        return try modelContext.fetch(descriptor).filter { item in
+            item.collectionID.map { !liveIDs.contains($0) } ?? true
+        }
     }
 }
 
@@ -67,18 +79,24 @@ public extension StorageService {
 
     @discardableResult
     func clearNonPinned(in range: ClearRange, now: Date = .now) throws -> [UUID] {
+        historyWipeGeneration &+= 1
         let items = try nonPinnedItems(in: range, now: now)
         let ids = items.map(\.id)
+        cancelBackgroundTasks(for: ids)
         undoHistory.clear()
         items.forEach { modelContext.delete($0) }
         try saveOrRollback()
-        ids.forEach { similarity.remove($0) }
+        for item in ids {
+            similarity.remove(item)
+            BarcodeDetector.invalidate(id: item)
+        }
         PreviewTextCache.shared.clear()
         ThumbnailService.clearAll()
         linkPreviews.delete(ids: ids)
         recognizedTexts.delete(ids: ids)
         linkPreviewCache.clear()
         lastItemStore.clear()
+        searchHistory.clear()
         if range == .all {
             wipeSuggestionLedger?()
         }

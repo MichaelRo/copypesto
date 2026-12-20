@@ -39,10 +39,13 @@ public actor StorageService: ModelActor {
         skipExplicitLinks = environment.skipExplicitLinks
         nsfwModeProvider = environment.nsfwMode ?? { NSFWMode.current() }
         learnedRules = environment.learnedRules
+        searchHistory = environment.searchHistory
     }
 
     /// What the person taught on this device (ADR 0003); a choice made in a view goes through `ClipEditor`.
     public nonisolated let learnedRules: LearnedRuleStore
+    /// Recent searches sealed at rest (ADR 0002); wiped by Clear History and Clear Everything.
+    public nonisolated let searchHistory: SearchHistoryStore
 
     /// Read by the app for the Edit menu and the banner; written only through this service and `ClipEditor`.
     public nonisolated let undoHistory: UndoHistory

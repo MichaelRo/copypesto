@@ -88,6 +88,7 @@ extension AppState {
     /// Copy Result in the AI panel. An answer made from a shown secret is written protected, like a paste of it; an
     /// ordinary one goes through the write gate and into history directly so it never races the watcher.
     func copyAIResult(_ result: AIResult) {
+        guard !isHistoryLockedNow() else { return }
         if result.isProtected {
             writeText(result.result, protected: true)
         } else {

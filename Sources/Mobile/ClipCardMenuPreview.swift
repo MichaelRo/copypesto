@@ -5,6 +5,7 @@ import SwiftUI
 struct ClipCardMenuPreview: View {
     let card: ClipCard
     @State private var playback = CardMediaState()
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var isAvailable: Bool {
         !card.item.isDeleted && card.appState.canUseBeforeExpiry(card.item)
@@ -38,8 +39,10 @@ struct ClipCardMenuPreview: View {
         } else {
             CardGridLayout.aspectRatio
         }
-        let naturalHeight = previewWidth / max(0.35, aspect)
-        let clamped = min(max(naturalHeight, 180), 420)
+        let footerHeight: CGFloat = card.item.customTitle?.isEmpty == false ? 54 : 34
+        let naturalHeight = (previewWidth / max(0.35, aspect)) + footerHeight
+        let maxHeight: CGFloat = verticalSizeClass == .compact ? 240 : 380
+        let clamped = min(max(naturalHeight, 180), maxHeight)
         return (.picture(.fit, isAnimated: isAnimated), clamped)
     }
 

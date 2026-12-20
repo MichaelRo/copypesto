@@ -154,6 +154,14 @@ extension MobileAppState {
         return true
     }
 
+    func openSharedCollectionData(_ data: Data, name: String) {
+        guard !isHistoryLockedNow() else { return }
+        collectionImportPreparationTask?.cancel()
+        collectionImportPreparationTask = Task { [weak self] in
+            await self?.prepareCollectionImport(fromData: data, name: name)
+        }
+    }
+
     func prepareCollectionImport(fromData data: Data, name: String) async {
         guard !isHistoryLockedNow(), let container = historyContainer else { return }
         var tempURL: URL?
@@ -171,6 +179,11 @@ extension MobileAppState {
                 pendingCollectionImport = nil
                 if let existingCleanup = existing.cleanupURL {
                     Self.removeImportStagedFile(existingCleanup)
+                }
+                await Task.yield()
+                guard !Task.isCancelled, !isHistoryLockedNow() else {
+                    Self.removeImportStagedFile(staged)
+                    return
                 }
             }
             pendingCollectionImport = PendingCollectionImport(url: staged, preview: preview, cleanupURL: staged)
@@ -284,7 +297,11 @@ extension MobileAppState {
 
     func dismissPendingCollectionImport(_ pending: PendingCollectionImport?) {
         guard let pending, pendingCollectionImport?.id == pending.id else { return }
+        if let cleanup = pending.cleanupURL {
+            Self.removeImportStagedFile(cleanup)
+        }
         pendingCollectionImport = nil
+        inboxDidBecomeActive()
     }
 
     func cancelPendingCollectionImport() {

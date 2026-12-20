@@ -2,7 +2,7 @@
 
 Run `scripts/app-store-preview.sh` on a Mac with Xcode, the iOS 27.2 Simulator runtime, XcodeGen, FFmpeg with AudioToolbox support, ripgrep, and Python 3. Pass `iphone` or `ipad` to regenerate one preview. The script builds the Debug app and its UI tests, creates a disposable simulator for each layout, and deletes the created simulators when it exits. It does not need the Simulator window open.
 
-- **iPhone** shows the clipboard offer, taps the system Paste button, confirms the new note appears, and searches for “Gate” to find it again alongside the gate number and the matching boarding pass. The Pictures filter isolates the pass. A long press opens its menu, then Edit Details shows the pass.
+- **iPhone** shows the clipboard offer, taps the system Paste button, confirms the new note appears, and searches for “Gate” to find it again alongside the gate number and the matching boarding pass. The Pictures filter isolates the pass. A long press opens its menu, then Edit shows the pass.
 - **iPad** opens Trip in the landscape library sidebar, then searches for “Gate” to show the text and the picture together and opens the boarding pass in the inspector.
 
 The videos are recordings of the working app. The Store previews extend the screenshot library with 15 fictional clips. Trip starts with 18 items. The Pesto guide belongs to Work in this fixture. Searching for “Gate” returns four text clips plus the scanned pass, and the iPhone also finds the newly saved note. The web walkthroughs keep the smaller library. The fictional clipboard text is supplied to the disposable iPhone simulator. The boarding pass is processed by the app’s picture text recognition. The footage does not claim to demonstrate keyboard insertion or a live sync exchange.

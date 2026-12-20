@@ -31,19 +31,45 @@ public struct SealedFile: Sendable {
         try PrivateFile.write(data, to: url)
     }
 
-    public func read() -> Data? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        guard let data = try? Data(contentsOf: url),
-              let sealed = try? JSONDecoder().decode(Sealed.self, from: data),
-              let plaintext = try? encryption.decrypt(
-                  BlobEncryption.EncryptedEnvelope(ciphertext: sealed.ciphertext, nonce: sealed.nonce),
-                  associatedData: associatedData
-              ) else
-        {
-            remove()
-            return nil
+    public enum ReadResult: Equatable, Sendable {
+        case ok(Data)
+        case missing
+        /// The file exists but could not be read right now (I/O error, locked file protection, or Keychain
+        /// unavailable). The file is kept intact so a later launch can read it.
+        case unavailable
+        /// The file bytes were read and the key was available, but decoding or decryption failed.
+        case corrupt
+    }
+
+    public func readResult(removeIfCorrupt: Bool = true) -> ReadResult {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return .unavailable
         }
-        return plaintext
+        guard let sealed = try? JSONDecoder().decode(Sealed.self, from: data) else {
+            if removeIfCorrupt { remove() }
+            return .corrupt
+        }
+        do {
+            let plaintext = try encryption.decrypt(
+                BlobEncryption.EncryptedEnvelope(ciphertext: sealed.ciphertext, nonce: sealed.nonce),
+                associatedData: associatedData
+            )
+            return .ok(plaintext)
+        } catch BlobEncryption.Error.keychainAccessFailed, BlobEncryption.Error.keyMissing {
+            return .unavailable
+        } catch {
+            if removeIfCorrupt { remove() }
+            return .corrupt
+        }
+    }
+
+    public func read() -> Data? {
+        if case let .ok(plaintext) = readResult(removeIfCorrupt: true) { return plaintext }
+        return nil
     }
 
     public func remove() {

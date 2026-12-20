@@ -18,21 +18,50 @@ public enum SyncStatus: Equatable, Sendable {
     case refused(String)
 }
 
+public enum SyncHighWaterLoad: Equatable, Sendable {
+    case loaded(SyncHighWater)
+    /// The marks file exists on disk but could not be read or opened; sync waits rather than overwriting it with empty
+    /// marks.
+    case unavailable
+}
+
 /// Where the marks of how far each other Mac's log has been applied are kept: sealed in this Mac's own store.
 public protocol SyncHighWaterStoring: Sendable {
     func load() -> SyncHighWater
+    func loadChecked() -> SyncHighWaterLoad
     func save(_ water: SyncHighWater)
+}
+
+public extension SyncHighWaterStoring {
+    func loadChecked() -> SyncHighWaterLoad {
+        .loaded(load())
+    }
 }
 
 public struct SealedHighWaterStore: SyncHighWaterStoring {
     private let file: SealedFile
 
-    public init(url: URL) {
-        file = SealedFile(url: url)
+    public init(url: URL, encryption: BlobEncryption = BlobEncryption()) {
+        file = SealedFile(url: url, encryption: encryption)
+    }
+
+    public func loadChecked() -> SyncHighWaterLoad {
+        switch file.readResult(removeIfCorrupt: false) {
+        case .missing:
+            return .loaded(SyncHighWater())
+        case let .ok(data):
+            guard let decoded = try? JSONDecoder().decode(SyncHighWater.self, from: data) else {
+                return .unavailable
+            }
+            return .loaded(decoded)
+        case .unavailable, .corrupt:
+            return .unavailable
+        }
     }
 
     public func load() -> SyncHighWater {
-        file.read().flatMap { try? JSONDecoder().decode(SyncHighWater.self, from: $0) } ?? SyncHighWater()
+        if case let .loaded(water) = loadChecked() { return water }
+        return SyncHighWater()
     }
 
     public func save(_ water: SyncHighWater) {

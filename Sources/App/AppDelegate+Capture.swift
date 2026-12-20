@@ -32,7 +32,9 @@ extension AppDelegate {
                 self?.appState.dismissUndoOffer()
                 QuickLookPreviewController.sweepStaleTempFiles()
                 self?.appState.clearShelfSuggestions()
+                let savedSyncMarks = self?.appState.syncController?.snapshotHighWater()
                 let removed = try await service.clearEverything()
+                if let savedSyncMarks { self?.appState.syncController?.resealHighWater(savedSyncMarks) }
                 await self?.rewriteWidgetAfterClear()
                 return removed
             }

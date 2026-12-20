@@ -137,6 +137,39 @@ public extension StorageService {
         return count
     }
 
+    /// Restamps local rows written by `deviceID` whose wall clock sits past `SyncStamp.farAheadLimit` ahead of `now`.
+    /// Peers never applied those stamps, so replacing them with current-time stamps lets the device recover.
+    @discardableResult
+    func repairFarAheadStamps(deviceID: String, now: Date = .now) async throws -> Int {
+        guard let clock = SyncJournal.clock(for: modelContainer) else { return 0 }
+        let cutoffMillis = SyncStamp.millis(now.addingTimeInterval(SyncStamp.farAheadLimit))
+        func isPoisoned(_ encoded: String?) -> Bool {
+            guard let stamp = encoded.flatMap(SyncStamp.init(encoded:)) else { return false }
+            return stamp.deviceID == deviceID && stamp.wallMillis > cutoffMillis
+        }
+        var count = 0
+        try await forEachClip { item in
+            guard isPoisoned(item.changeClock) else { return }
+            item.syncFingerprint = item.syncFingerprintValue()
+            item.changeClock = clock.next().encoded
+            item.syncDirty = true
+            count += 1
+        }
+        for board in try modelContext.fetch(FetchDescriptor<Pinboard>()) where isPoisoned(board.changeClock) {
+            board.syncFingerprint = board.syncFingerprintValue()
+            board.changeClock = clock.next().encoded
+            board.syncDirty = true
+            count += 1
+        }
+        for row in try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()) where isPoisoned(row.changeClock) {
+            row.changeClock = clock.next().encoded
+            row.syncDirty = true
+            count += 1
+        }
+        if count > 0 { try saveOrRollback() }
+        return count
+    }
+
     /// Builds the records for what changed since the last write. A clip that has not been judged yet waits; one that
     /// must stay here is skipped, or withdrawn if it already went.
     func buildOutbox(includeSensitive: Bool, syncKey: SyncKey, limit: Int = 200) throws -> SyncOutbox {

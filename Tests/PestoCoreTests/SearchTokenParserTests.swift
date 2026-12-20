@@ -134,6 +134,25 @@ struct SearchTokenParserTests {
         #expect(groundedMac == AskPestoQuery(keywords: "copy", types: [], range: .all))
     }
 
+    @Test("OnDeviceQueryInterpreter.ground strips Hebrew type and date words echoed by the LLM when filters matched")
+    func whenLLMReturnsHebrewTypeWordAsKeyword_thenGroundingStripsIt() {
+        let rules = RuleBasedQueryInterpreter()
+        let question = "תמונות מהשבוע האחרון"
+        let deterministic = rules.interpret(question)
+        let llmEcho = AskPestoQuery(keywords: "תמונות", types: [.image], range: .week)
+
+        let grounded = OnDeviceQueryInterpreter.ground(llmEcho, against: question, deterministic: deterministic)
+        #expect(grounded == AskPestoQuery(keywords: "", types: [.image], range: .week))
+
+        let llmWithRealKeyword = AskPestoQuery(keywords: "תמונות קפה", types: [.image], range: .week)
+        let groundedCoffee = OnDeviceQueryInterpreter.ground(
+            llmWithRealKeyword,
+            against: "תמונות קפה מהשבוע האחרון",
+            deterministic: rules.interpret("תמונות קפה מהשבוע האחרון")
+        )
+        #expect(groundedCoffee == AskPestoQuery(keywords: "קפה", types: [.image], range: .week))
+    }
+
     @Test("Ask Pesto understands sensitive and remote filters and does not hijack @token syntax")
     func whenAskingSensitiveOrAtToken_thenMapsFiltersCleanly() {
         let rules = RuleBasedQueryInterpreter()

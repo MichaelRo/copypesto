@@ -21,10 +21,12 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         let session = LanguageModelSession(
             model: .default,
             instructions: """
-            You turn a question about someone's clipboard history into search filters. Put only exact words from the \
-            user's input that should appear in the clip into keywords; never invent synonyms or substitute words such \
-            as "Clipboard". Leave out filler, action verbs (such as copied, took, saved, or sent), and any type or \
-            date words. Only set kinds when the user explicitly asks for a clip kind.
+            You turn a question about someone's clipboard history into search filters in any language (including \
+            English and Hebrew). Put only exact content words from the user's input that should appear inside the \
+            clip into keywords; never invent synonyms or substitute words such as "Clipboard". Leave out filler, \
+            action verbs (such as copied, took, saved, sent, or their translations), and any clip-kind or date words \
+            (such as images, links, last week, or their translations like תמונות or מהשבוע האחרון). Only set kinds \
+            when the user explicitly asks for a clip kind.
             """
         )
         let response = try await session.respond(to: question, generating: ParsedQuestion.self)
@@ -60,8 +62,20 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
             .filter { Self.isWordGrounded($0, in: sourceWords) }
         grounded.keywords = keptWords.joined(separator: " ")
 
+        if deterministic.range != .all { grounded.range = deterministic.range }
+        for type in deterministic.types where !grounded.types.contains(type) {
+            grounded.types.append(type)
+        }
         if deterministic.sensitiveOnly { grounded.sensitiveOnly = true }
         if deterministic.remoteOnly { grounded.remoteOnly = true }
+
+        // Strip deterministic type/date/filler words (including Hebrew) echoed by the model once filters matched.
+        if grounded.hasFilters, !grounded.keywords.isEmpty {
+            grounded.keywords = RuleBasedQueryInterpreter()
+                .interpret(grounded.keywords, preserveFillerOnly: false)
+                .keywords
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
 
         // If grounding removed hallucinated words/filters and left nothing, keep the user's literal input.
         if grounded.keywords.isEmpty, !grounded.hasFilters, !trimmed.isEmpty {

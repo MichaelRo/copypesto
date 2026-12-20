@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import UIKit
 
 /// The search page (ADR 0022): Pesto's own search field, the matching clips in one row, and letters (or numbers) that
 /// type into that field only. Picking a clip is the one thing that reaches the app, through `pick`.
@@ -249,7 +250,10 @@ struct KeyboardSearchPage: View {
     /// The shelf's bottom row in the same places and widths, with Done where the shelf has Return.
     private func bottomRow(height: CGFloat) -> some View {
         HStack(spacing: 6) {
-            Button { showsDigits.toggle() } label: {
+            Button {
+                UIDevice.current.playInputClick()
+                showsDigits.toggle()
+            } label: {
                 Text(verbatim: showsDigits ? "ABC" : "123").frame(width: isRegular ? 86 : 50, height: height)
             }
             .buttonStyle(KeyboardKeyStyle(isFunction: true))
@@ -260,7 +264,10 @@ struct KeyboardSearchPage: View {
             if layouts.count > 1 { languageKey(height: height) }
             spaceKey(height: height)
             if !isRegular {
-                Button(action: close) {
+                Button {
+                    UIDevice.current.playInputClick()
+                    close()
+                } label: {
                     Group {
                         if showsSearchIcon {
                             Image(systemName: "magnifyingglass").fontWeight(.semibold)
@@ -308,10 +315,16 @@ struct KeyboardSearchPage: View {
             }
             .contentShape(.rect)
             // A tap and a hold are told apart here; a Button would also type a space at the end of the hold.
-            .onTapGesture { model.typeInSearch(" ") }
+            .onTapGesture {
+                UIDevice.current.playInputClick()
+                model.typeInSearch(" ")
+            }
             .onLongPressGesture(
                 minimumDuration: 0.5,
-                perform: { nextLayout() },
+                perform: {
+                    UIDevice.current.playInputClick()
+                    nextLayout()
+                },
                 onPressingChanged: { isSpacePressed = $0 }
             )
             .accessibilityElement()
@@ -323,6 +336,7 @@ struct KeyboardSearchPage: View {
 
     private func nextLayout() {
         guard layouts.count > 1 else { return }
+        UIDevice.current.playInputClick()
         showsDigits = false
         layoutIndex = (layoutIndex + 1) % layouts.count
     }

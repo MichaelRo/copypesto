@@ -32,20 +32,40 @@ struct QuickInsertMenuTests {
         #expect(QuickInsertMenu(set: set).state == .ready)
     }
 
-    @Test("All returns one flat group with Pinned and Snippets first, then remaining newest-first")
+    @Test("All returns one flat group sorted newest-first across pinned, snippets, and recent")
     func whenGrouped_thenSectionsAreInOrder() {
-        #expect(QuickInsertMenu(set: set).groups(matching: "").map(\.entries.count) == [4])
-        #expect(QuickInsertMenu(set: set).groups(matching: "").first?.entries.map(\.section) == [
-            .pinned,
-            .snippets,
-            .recent,
-            .recent
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let oldPinned = QuickInsertEntry(
+            id: UUID(), section: .pinned, kind: .text, title: "Home", text: "12 Basil Lane",
+            expandsOnInsert: false, date: base.addingTimeInterval(-3600)
+        )
+        let oldSnippet = QuickInsertEntry(
+            id: UUID(), section: .snippets, kind: .text, title: "Thanks", text: "Thanks, {{date}}",
+            expandsOnInsert: true, date: base.addingTimeInterval(-1800)
+        )
+        let newestRecent = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Newest", text: "Basil pesto recipe",
+            expandsOnInsert: false, date: base
+        )
+        let olderRecent = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Older", text: "tracking 1Z999",
+            expandsOnInsert: false, date: base.addingTimeInterval(-7200)
+        )
+        let datedSet = QuickInsertSet(createdAt: base, entries: [oldPinned, oldSnippet, newestRecent, olderRecent])
+        let menu = QuickInsertMenu(set: datedSet)
+
+        #expect(menu.groups(matching: "").map(\.entries.count) == [4])
+        #expect(menu.groups(matching: "").first?.entries.map(\.id) == [
+            newestRecent.id,
+            oldSnippet.id,
+            oldPinned.id,
+            olderRecent.id
         ])
-        let noSnippets = QuickInsertSet(createdAt: .now, entries: set.entries.filter { $0.section != .snippets })
-        #expect(QuickInsertMenu(set: noSnippets).groups(matching: "").first?.entries.map(\.section) == [
-            .pinned,
-            .recent,
-            .recent
+        let noSnippets = QuickInsertSet(createdAt: base, entries: [oldPinned, newestRecent, olderRecent])
+        #expect(QuickInsertMenu(set: noSnippets).groups(matching: "").first?.entries.map(\.id) == [
+            newestRecent.id,
+            oldPinned.id,
+            olderRecent.id
         ])
     }
 
@@ -143,15 +163,16 @@ struct QuickInsertMenuTests {
         #expect(!TemplateExpander.fillsWithoutSystemContext("Paste: {{clipboard}}"))
         #expect(!TemplateExpander.fillsWithoutSystemContext("App: {{app}}"))
 
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
         let fillIn = QuickInsertEntry(
             id: UUID(), section: .snippets, kind: .text, title: "Greeting", text: "Hi {{name}}",
-            expandsOnInsert: true, date: .now, source: nil, sourceIsThisDevice: true
+            expandsOnInsert: true, date: now, source: nil, sourceIsThisDevice: true
         )
         let plain = QuickInsertEntry(
             id: UUID(), section: .snippets, kind: .text, title: "Today", text: "On {{date}}",
-            expandsOnInsert: true, date: .now, source: nil, sourceIsThisDevice: true
+            expandsOnInsert: true, date: now, source: nil, sourceIsThisDevice: true
         )
-        let combined = QuickInsertSet(createdAt: .now, entries: [fillIn, plain])
+        let combined = QuickInsertSet(createdAt: now, entries: [fillIn, plain])
         let autoFill = QuickInsertMenu(set: combined)
         let keyboard = KeyboardMenu(hasFullAccess: true) { combined }
         #expect(autoFill.groups(matching: "").first?.entries.map(\.id) == [fillIn.id, plain.id])

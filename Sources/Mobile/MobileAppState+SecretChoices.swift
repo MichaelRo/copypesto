@@ -14,6 +14,7 @@ extension MobileAppState {
 
     func treatAsSecret(_ item: ClipboardItem) async {
         secretReveal.hide(item.id)
+        CardMedia.clearAnimationCache()
         await applySecretChoice(.treatAsSecret, to: item)
     }
 
@@ -23,6 +24,7 @@ extension MobileAppState {
         for id in ids {
             secretReveal.hide(id)
         }
+        CardMedia.clearAnimationCache()
         let mark = service.undoHistory.recordedCount
         let chosen = Set(ids)
         let hashes = Set(
@@ -63,7 +65,9 @@ extension MobileAppState {
     func confirmHardSecretOverride(id: UUID) async {
         pendingHardSecretOverrideID = nil
         guard let item = historyStore?.item(for: id) else { return }
-        guard await secretReveal.authenticate(reason: String(localized: "Show the hidden clip")) else { return }
+        guard await secretReveal.authenticate(
+            reason: String(localized: "Show the hidden clip"), requireFresh: true
+        ) else { return }
         await applySecretChoice(.notASecret, to: item, confirmedHardMatch: true)
     }
 

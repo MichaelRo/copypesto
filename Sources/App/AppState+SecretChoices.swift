@@ -3,6 +3,7 @@ import AppKit
 import Foundation
 import os
 import PestoCore
+@preconcurrency import Quartz
 
 /// Treat as Secret and Not a Secret from a shelf card (ADR 0003). Not a Secret shows text the scan hid, so it asks
 /// for Touch ID or the password like Show does; both offer Undo and redraw the card once the change reaches it.
@@ -36,6 +37,7 @@ extension AppState {
                 showUserMessage(String(localized: "Couldn\u{2019}t change the clips"))
                 return
             }
+            dismissQuickLookIfOpen()
             offerUndo(since: mark)
             await redrawWhenTextArrives(changedFrom: before)
         }
@@ -57,31 +59,52 @@ extension AppState {
             case .allow:
                 break
             case .confirmHardMatch:
-                guard confirmHardSecret(inShelf: inShelf) else { return nil }
+                guard await confirmHardSecret(inShelf: inShelf) else { return nil }
                 confirmedHardMatch = true
             case let .refuse(outcome):
                 return outcome == .stillSecret ? Self.stillSecretMessage : nil
             }
         }
         let reason = String(localized: "Show a clip that is hidden on the shelf")
-        guard await authenticateInShelf(reason: reason, inShelf: inShelf) else { return nil }
+        guard await authenticateInShelf(
+            reason: reason, inShelf: inShelf, requireFresh: confirmedHardMatch
+        ) else { return nil }
         return await applySecretChoice(.notASecret, to: id, confirmedHardMatch: confirmedHardMatch)
     }
 
-    private func confirmHardSecret(inShelf: Bool) -> Bool {
+    private func confirmHardSecret(inShelf: Bool) async -> Bool {
         if let override = confirmHardSecretOverride { return override(inShelf) }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(localized: "Show this clip on the shelf?")
-        alert.informativeText = String(
-            localized: """
-            Pesto detected a card number, key, token, or password hash in this clip. \
-            Showing it unmasks only this clip on this Mac — future copies will still be hidden.
-            """
-        )
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.addButton(withTitle: String(localized: "Show Anyway"))
-        return alert.runModal() == .alertSecondButtonReturn
+        return await withSystemAuthenticationDialog {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = inShelf
+                ? String(localized: "Show this clip on the shelf?")
+                : String(localized: "Show this clip?")
+            alert.informativeText = String(
+                localized: """
+                Pesto detected a card number, key, token, or password hash in this clip. \
+                Showing it unmasks only this clip on this Mac. Future copies stay hidden.
+                """
+            )
+            let showAnyway = alert.addButton(withTitle: String(localized: "Show Anyway"))
+            showAnyway.hasDestructiveAction = true
+            let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+            cancel.keyEquivalent = "\u{1b}"
+            if let window = NSApp.keyWindow, !inShelf {
+                let response = await withCheckedContinuation { continuation in
+                    alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
+                }
+                return response == .alertFirstButtonReturn
+            }
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
+    private func dismissQuickLookIfOpen() {
+        if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible {
+            QLPreviewPanel.shared().orderOut(nil)
+        }
+        QuickLookPreviewController.sweepStaleTempFiles()
     }
 
     private func applySecretChoice(
@@ -103,6 +126,7 @@ extension AppState {
         }
         switch outcome {
         case .saved:
+            if choice == .treatAsSecret { dismissQuickLookIfOpen() }
             offerUndo(since: mark)
             await redrawWhenTextArrives(changedFrom: before)
             return nil

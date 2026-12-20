@@ -22,17 +22,18 @@ extension AppState {
     func authenticateInShelf(
         reason: String,
         inShelf: Bool = true,
+        requireFresh: Bool = false,
         authenticator: any UserAuthenticating = UserAuthenticator.current,
         embeddedAvailable: Bool = AppState.embeddedBiometricsAvailable,
         grace: AuthenticationGrace = .shared
     ) async
     -> Bool {
-        if grace.isActive() { return true }
+        if !requireFresh, grace.isActive() { return true }
         guard authenticator.canAuthenticate() else { return false }
         guard inShelf, embeddedAvailable, isOverlayVisible else {
             let delay: Duration = LaunchMode.current.usesSystemIntegrations ? .milliseconds(200) : .zero
             return await withSystemAuthenticationDialog(settleDelay: delay) {
-                await grace.verify(using: authenticator, reason: reason)
+                await grace.verify(using: authenticator, reason: reason, requireFresh: requireFresh)
             }
         }
         guard shelfAuthentication == nil else { return false }

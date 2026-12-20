@@ -144,12 +144,14 @@ drawn. *Show* asks for Touch ID or your password like a text does, then draws th
 *Hide*. A picture also stays covered while Pesto is still reading its text, even with the content filter set to Show, so a
 photo of a card is never drawn first.
 
-**Your own call.** Right-click a text clip and choose **Privacy ▸ Treat as Secret** to hide one Pesto missed: its whole preview
-becomes dots. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key, after Touch ID
-or your password. It works only for what Pesto guessed from the text's shape (`password:` lines, `name = secret`
-lines, long random strings): card numbers, keys with a known prefix, tokens, ID numbers, password hashes and a password
-manager's copies always stay hidden, and Pesto says so. Both act on every clip that holds the same text, and **⌘Z**
-takes either back.
+**Your own call.** Right-click a text, code, or picture clip (or open **More** in Clip Details on iPhone and iPad) and
+choose **Privacy ▸ Treat as Secret** to hide one Pesto missed: its preview becomes dots, and any cached thumbnail or
+recognized text is cleared. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key,
+after Touch ID, Face ID, or your password. Heuristic matches (`password:` lines, `name = secret` lines, long random
+strings) unmask directly and can be remembered locally. Card numbers, keys with a known prefix, tokens, ID numbers, and
+password hashes ask for an explicit warning confirmation and fresh authentication, unmask only that clip and its exact
+copies on this device, and never relax detection for future copies. Temporary password-manager copies always stay hidden,
+and Pesto says so. Both actions apply to matching clips, and **⌘Z** takes either back.
 
 **A password has no type of its own.** Pesto does not sort clips into a Password kind, and it is not a password
 manager. Choose **Treat as Secret** for a password you copied: its preview becomes dots, the real text shows only after
@@ -161,8 +163,9 @@ secret. **Privacy ▸ Always Cover Clips from** *the app* covers every later cop
 still keeps the copy. Pesto never guesses an app: only that command, or *Add Rule…* in Settings, sets one. **⌘Z** takes
 the command back.
 
-Pesto remembers these choices, and **Mark as Sensitive** on a link, on this Mac only: copy the same text again and it
-is hidden or shown the same way; copy another link from a site you covered and it is covered too. A site you showed is
+Pesto remembers **Treat as Secret**, heuristic **Not a Secret** choices, and **Mark as Sensitive** on a link on this Mac
+only: copy the same text again and it is hidden or shown the same way (confirmed hard-match overrides apply only to that
+clip; future copies stay hidden); copy another link from a site you covered and it is covered too. A site you showed is
 no longer flagged by its address or page title, but its pictures are still screened. What it learned is
 encrypted with your history, never synced or backed up, and never stops Pesto from keeping a copy. *Settings → Privacy →
 Learned from your choices* lists it (a site or an app by its name; a text as "A copied text", with the app and the

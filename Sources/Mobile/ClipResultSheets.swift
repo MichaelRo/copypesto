@@ -33,18 +33,20 @@ struct ClipResultSheets: ViewModifier {
                 }
             }
             .sheet(isPresented: aiBinding) { AIResultSheet().presentationDetents([.medium, .large]) }
-            .alert("Show this clip?", isPresented: hardSecretOverrideBinding) {
+            .alert(
+                "Show this clip?",
+                isPresented: hardSecretOverrideBinding,
+                presenting: appState.pendingHardSecretOverrideID
+            ) { id in
                 Button("Cancel", role: .cancel) { appState.pendingHardSecretOverrideID = nil }
                 Button("Show Anyway", role: .destructive) {
-                    if let id = appState.pendingHardSecretOverrideID {
-                        Task { await appState.confirmHardSecretOverride(id: id) }
-                    }
+                    Task { await appState.confirmHardSecretOverride(id: id) }
                 }
-            } message: {
+            } message: { _ in
                 Text(
                     """
                     Pesto detected a card number, key, token, or password hash in this clip. \
-                    Showing it unmasks only this clip on this device — future copies will still be hidden.
+                    Showing it unmasks only this clip on this device. Future copies stay hidden.
                     """
                 )
             }

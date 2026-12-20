@@ -138,6 +138,8 @@ extension StorageService {
         item.embeddingData = nil
         item.updateMetadata { $0.signature = nil }
         recognizedTexts.delete(ids: [item.id])
+        ThumbnailService.invalidate(id: item.id)
+        BarcodeDetector.invalidate(id: item.id)
         similarity.remove(item.id)
         lastItemStore.clear(ifItemID: item.id)
         PreviewTextCache.shared.clear()

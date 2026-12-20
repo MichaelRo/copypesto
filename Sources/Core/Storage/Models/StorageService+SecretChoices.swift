@@ -6,8 +6,8 @@ import SwiftData
 /// plaintext) and what it taught, and is undone by forgetting that lesson. The text itself is not changed, so the
 /// content hash, and every rule keyed by it, stays.
 public extension StorageService {
-    /// Hides a text or code clip with the whole preview masked, and teaches that this exact text is a secret. Every
-    /// other clip that holds the same text (ADR 0016) is hidden with it, in the same Undo step.
+    /// Hides a text, code, or picture clip with its preview masked, and teaches that this exact content is a secret.
+    /// Every other clip that holds the same content (ADR 0016) is hidden with it, in the same Undo step.
     @discardableResult
     func treatAsSecret(id: UUID) throws -> SecretChoiceOutcome {
         guard let item = try choosableClip(id: id) else { return .missing }
@@ -18,9 +18,9 @@ public extension StorageService {
         return .saved
     }
 
-    /// Treat as Secret on a selection: every unmasked text or code clip in it, and their twins, hidden and taught in
-    /// one save and one Undo step. A clip already hidden, not a text or gone is left alone. Returns how many of the
-    /// given clips were hidden.
+    /// Treat as Secret on a selection: every unmasked text, code, or picture clip in it, and their twins, hidden and
+    /// taught in one save and one Undo step. A clip already hidden, unsupported, or gone is left alone. Returns how
+    /// many of the given clips were hidden.
     @discardableResult
     func treatAsSecret(ids: [UUID]) throws -> Int {
         var teachers: [ClipboardItem] = []
@@ -95,7 +95,7 @@ public extension StorageService {
         let text = item.type == .image ? nil : item.blob?.decryptedText()
         if item.type != .image, text == nil { return .notText }
         let heuristicsFlagIt = text.map { SensitiveContentDetector.detect(in: $0) != nil } ?? false
-        let clips = try [item] + twins(of: item) { SecretChoice.offered(for: $0) == .notASecret }
+        let clips = try [item] + qualifyingNotASecretTwins(of: item, confirmedHardMatch: confirmedHardMatch)
         let before = clips.map { ClipSnapshot(item: $0, linkPreviewFile: nil) }
         do {
             let preview = text.map { String($0.prefix(500)) } ?? ""
@@ -182,6 +182,16 @@ extension StorageService {
         let hardMatch = item.sensitivity?.requiresOverrideConfirmation == true
             || SensitiveContentDetector.detect(in: text, relaxingHeuristics: true) != nil
         return hardMatch ? .confirmHardMatch : .allow
+    }
+
+    private func qualifyingNotASecretTwins(
+        of item: ClipboardItem, confirmedHardMatch: Bool
+    ) throws
+    -> [ClipboardItem] {
+        try twins(of: item) { twin in
+            guard SecretChoice.offered(for: twin) == .notASecret else { return false }
+            return confirmedHardMatch || (try? notASecretPolicy(for: twin)) != .confirmHardMatch
+        }
     }
 
     /// The other clips that hold this clip's text (ADR 0016) and are in the state the choice changes.

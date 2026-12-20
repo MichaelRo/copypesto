@@ -78,8 +78,13 @@ final class SecretReveal {
     }
 
     /// The same question Show asks, for an action that reads a hidden clip without showing it (Decode JWT).
-    func authenticate(reason: String) async -> Bool {
-        await HiddenClipReveal.permitted(isHidden: true, using: authenticator, reason: reason, grace: grace)
+    /// Pass `requireFresh: true` for high-impact actions that must not reuse the grace window (ADR 0003).
+    func authenticate(reason: String, requireFresh: Bool = false) async -> Bool {
+        if requireFresh {
+            guard authenticator.canAuthenticate() else { return false }
+            return await grace.verify(using: authenticator, reason: reason, requireFresh: true)
+        }
+        return await HiddenClipReveal.permitted(isHidden: true, using: authenticator, reason: reason, grace: grace)
     }
 
     func openCollection(_ id: UUID, reason: String) async -> Bool {

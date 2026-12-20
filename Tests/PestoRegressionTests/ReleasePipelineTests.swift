@@ -63,7 +63,7 @@ struct ReleasePipelineTests {
         let notarize = try #require(makefile.range(of: "\nnotarize: ", range: export.upperBound..<makefile.endIndex))
         let recipe = String(makefile[export.upperBound..<notarize.lowerBound])
         let app = "\"$(EXPORT_PATH)/Pesto.app\""
-        #expect(recipe.contains("$(if $(WIDGET_PROFILE),scripts/check-sync-signing.sh \(app),)"))
+        #expect(recipe.contains("$(if $(SYNC_PROFILE),scripts/check-sync-signing.sh \(app),)"))
         #expect(recipe.contains("$(if $(WIDGET_PROFILE),scripts/check-widget-signing.sh \(app),)"))
         let exportArchive = try #require(recipe.range(of: "-exportArchive"))
         let check = try #require(recipe.range(of: "check-widget-signing.sh"))
@@ -373,6 +373,14 @@ struct ReleasePipelineTests {
         #expect(
             screenshotUploader.contains("is in non-editable state"),
             "upload-app-store-screenshots.mjs must validate editableStates even when --version is specified"
+        )
+        #expect(
+            workflow.contains("scripts/check-verify-receipt.sh"),
+            "archive-build must verify the full gate receipt before archiving a live iOS build"
+        )
+        #expect(
+            workflow.contains("scripts/check-release-version.sh"),
+            "archive-build must validate iOS target versions and build number before archiving"
         )
     }
 }

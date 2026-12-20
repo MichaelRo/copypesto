@@ -127,8 +127,8 @@ struct ReleaseJobGraphTests {
         let job = try release().job("release")
         let gate = "!(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)"
         #expect(
-            job.components(separatedBy: gate).count == 5,
-            "release-app upload, release-dmg upload, release creation, and downstream dispatch must all check dry_run"
+            job.components(separatedBy: gate).count == 6,
+            "version check, checkpoint uploads, release creation, and dispatch must all check dry_run"
         )
         #expect(
             job.contains("Summarize dry run"),
@@ -171,6 +171,28 @@ struct ReleaseJobGraphTests {
         let formatCheck = try #require(signBlock.range(of: "sparkle:edSignature="))
         let envWrite = try #require(signBlock.range(of: "echo \"SPARKLE_SIG=$SPARKLE_SIG\" >> \"$GITHUB_ENV\""))
         #expect(formatCheck.lowerBound < envWrite.lowerBound)
+        #expect(
+            signBlock.contains("SPARKLE_PRIVATE_KEY secret is required for a live release"),
+            "a live release must fail when SPARKLE_PRIVATE_KEY is missing"
+        )
+        #expect(signBlock.contains(".dmg.sparkle"), "must write .dmg.sparkle artifact alongside the DMG")
+    }
+
+    @Test("release checks version consistency and avoids racing Homebrew or swallowing dispatch failures")
+    func whenReleasing_thenVersionCheckedAndDownstreamDispatchHardened() throws {
+        let raw = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/release.yml"),
+            encoding: .utf8
+        )
+        #expect(!raw.contains("tags:\n"), "unused v* tag trigger should not bypass main-only environment rules")
+        let gate = try release().job("verify-gate")
+        #expect(gate.contains("scripts/check-release-version.sh --platform macos"))
+        let job = try release().job("release")
+        #expect(job.contains("scripts/check-release-version.sh --platform macos"))
+        #expect(job.contains("Pesto-${VERSION}.dmg.sparkle"))
+        #expect(!job.contains("homebrew-copypesto"), "Homebrew cask bump must not race /appcast.xml")
+        #expect(!job.contains("copypesto-website/dispatches || true"), "website dispatch failures must surface")
+        #expect(job.contains("client_payload[tag]=v${VERSION}"), "website dispatch must pass the released tag")
     }
 
     @Test("the Makefile's notarize and DMG steps run alone, and the full release still chains them")

@@ -440,6 +440,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Fetch the full gate's receipt
+        if: ${{ !inputs.dry_run }}
+        run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
+
+      - name: The archived commit passed the full gate
+        if: ${{ !inputs.dry_run }}
+        run: scripts/check-verify-receipt.sh
+
+      - name: Check iOS target versions and build number
+        env:
+          MOBILE_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          args=(--platform ios --skip-appcast)
+          [[ -n "${MOBILE_BUILD_NUMBER:-}" ]] && args+=(--build-override "$MOBILE_BUILD_NUMBER")
+          scripts/check-release-version.sh "${args[@]}"
+
       - name: Select the newest Xcode
         run: |
           developer_dir="$(scripts/select-xcode.sh --print-developer-dir)"

@@ -67,9 +67,14 @@ final class OverlayWindowController {
         dragClearanceTimer?.invalidate()
         dragClearancePhase = .insidePanel
         updateDragClearance()
-        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateDragClearance() }
+        let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            MainActor.assumeIsolated { self.updateDragClearance() }
         }
+        timer.tolerance = 0.004
         RunLoop.main.add(timer, forMode: .common)
         dragClearanceTimer = timer
     }
@@ -77,7 +82,10 @@ final class OverlayWindowController {
     private func updateDragClearance() {
         guard NSEvent.pressedMouseButtons & 1 == 1 else { return endDragClearance() }
         let step = ShelfDragClearance.step(
-            pointer: NSEvent.mouseLocation, panelFrame: panel.frame, phase: dragClearancePhase
+            pointer: NSEvent.mouseLocation,
+            panelFrame: panel.frame,
+            phase: dragClearancePhase,
+            now: ProcessInfo.processInfo.systemUptime
         )
         dragClearancePhase = step.phase
         panel.alphaValue = step.isLive ? 1 : 0

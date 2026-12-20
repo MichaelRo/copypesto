@@ -43,6 +43,9 @@ extension HostedGlobals {
             #expect(!card.concealment.allowsAIActions)
             #expect(!card.concealment.allowsDrag)
             #expect(card.revealedSecret == nil)
+            let coveredProvider = card.makeItemProvider()
+            #expect(coveredProvider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
+            #expect(!coveredProvider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
 
             delegate.statusToggleContentHidden()
             #expect(!state.isContentHiddenManually)
@@ -85,7 +88,7 @@ extension HostedGlobals {
             #expect(!delegate.stackHUDController.viewModel.isCovered)
         }
 
-        @Test("Secret card drag includes clip-id and in-memory text without creating a cleartext temp file")
+        @Test("Secret card drag registers in-memory text only without clip-id file promise or cleartext temp file")
         func whenDraggingSecretCard_thenNoCleartextTempFileIsRegistered() throws {
             let item = ClipboardItem(
                 type: .text,
@@ -106,9 +109,10 @@ extension HostedGlobals {
             #expect(card.concealment.allowsDrag)
             #expect(!ClipboardCard.offersFileRepresentation(for: item))
             let provider = card.makeItemProvider()
-            #expect(provider.hasItemConformingToTypeIdentifier("\(AppIdentity.bundleID).clip-id"))
+            #expect(!provider.hasItemConformingToTypeIdentifier("\(AppIdentity.bundleID).clip-id"))
+            #expect(!provider.hasItemConformingToTypeIdentifier("public.file-url"))
             #expect(provider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
-            #expect(provider.registeredTypeIdentifiers.count == 3)
+            #expect(provider.registeredTypeIdentifiers == ["public.utf8-plain-text"])
         }
 
         @Test("Secret shown on the shelf opens Clip Details unlocked and editable, and lockHistory clears it")
@@ -140,8 +144,14 @@ extension HostedGlobals {
             let previousLock = AppDefaults.store.value(for: Setting.biometricLockEnabled)
             defer { AppDefaults.store.set(previousLock, for: Setting.biometricLockEnabled) }
             AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
+            state.draggingItemID = item.id
+            state.isDragging = true
+            state.isCreatingCollection = true
             state.lockHistory()
             #expect(state.revealedSecretIDs.isEmpty)
+            #expect(state.draggingItemID == nil)
+            #expect(!state.isDragging)
+            #expect(!state.isCreatingCollection)
         }
 
         @Test("Switching Clip Details from a revealed secret to another clip clears the first secret's reveal")

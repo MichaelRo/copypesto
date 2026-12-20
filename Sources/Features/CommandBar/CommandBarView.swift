@@ -37,6 +37,7 @@ struct CommandBarView: View {
     @State var chipFrozenFrames: [UUID: CGRect]?
     @State var chipFrames: [UUID: CGRect] = [:]
     @State var isAllDropTarget = false
+    @State var isPinnedDropTarget = false
     @State private var isNewCollectionDropTarget = false
     @State var chipsContentWidth: CGFloat?
     @State var customRangeSingleDay = false
@@ -559,12 +560,17 @@ struct CommandBarView: View {
     }
 
     func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
+        guard !appState.isHistoryLockedNow() else { return }
         if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
             return
         }
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return }
+        guard item.collectionID != collectionID else { return }
+        guard appState.collectionLock.admits(collectionID: item.collectionID, in: appState.selectedCollectionID) else {
+            return
+        }
         appState.clipEditor(context: modelContext).edit(item) { $0.collectionID = collectionID }
     }
 

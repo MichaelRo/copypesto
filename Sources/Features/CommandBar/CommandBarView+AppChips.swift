@@ -33,14 +33,17 @@ extension CommandBarView {
         }
         .id(Self.allChipID)
         .overlay {
-            if isAllDropTarget, appState.isDragging {
+            if isAllDropTarget, appState.isDragging, appState.draggingItemID != nil {
                 Capsule().strokeBorder(Color.primary.opacity(0.5), lineWidth: 1.5)
             }
         }
         .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
-            guard let itemID = appState.draggingItemID else { return false }
+            defer {
+                appState.draggingItemID = nil
+                appState.isDragging = false
+            }
+            guard let itemID = appState.draggingItemID, !appState.isHistoryLockedNow() else { return false }
             moveItem(id: itemID, toCollectionID: nil)
-            appState.draggingItemID = nil
             return true
         }
         .contextMenu {
@@ -68,6 +71,14 @@ extension CommandBarView {
             appState.showPinnedOnly = true
         }
         .id(Self.pinnedChipID)
+        .overlay {
+            if isPinnedDropTarget, appState.isDragging, appState.draggingItemID != nil {
+                Capsule().strokeBorder(Color.primary.opacity(0.5), lineWidth: 1.5)
+            }
+        }
+        .onDrop(of: [UTType.data], isTargeted: $isPinnedDropTarget) { _ in
+            appState.pinDroppedClip(in: modelContext)
+        }
         .transition(.scale(scale: 0.85).combined(with: .opacity))
     }
 

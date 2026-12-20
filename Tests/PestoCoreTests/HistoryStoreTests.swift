@@ -446,3 +446,78 @@ struct HistoryStoreTests {
         #expect(store.items.map(\.displayPreviewText) == ["third", "second", "first", "initial"])
     }
 }
+
+@Suite("HistoryStore media revision")
+@MainActor
+struct HistoryStoreMediaRevisionTests {
+    @Test("mediaRevision advances on analysisPending and byteSize updates, and stays flat on metadata-only saves")
+    func whenMediaStateChanges_thenMediaRevisionAdvancesWithoutBumpingStructuralRevision() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let image = ClipboardItem(
+            type: .image,
+            previewText: "Image",
+            contentHash: "h-img-media",
+            byteSize: 120,
+            deviceID: "d",
+            sequenceNumber: 1
+        )
+        image.analysisPending = true
+        let link = ClipboardItem(
+            type: .url,
+            previewText: "https://example.com",
+            contentHash: "h-url-media",
+            byteSize: 19,
+            deviceID: "d",
+            sequenceNumber: 2
+        )
+        context.insert(image)
+        context.insert(link)
+        try context.save()
+
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        _ = store.searchIndex()
+
+        let startMedia = store.mediaRevision
+        let startStructural = store.structuralRevision
+
+        // 1. Metadata-only save (link title) must NOT bump mediaRevision or structuralRevision.
+        let linkID = link.id
+        let bg1 = ModelContext(container)
+        let fetchedLink = try #require(
+            bg1.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == linkID })).first
+        )
+        fetchedLink.ogTitle = "Example Domain"
+        try bg1.save()
+        try await store.waitForRefresh()
+
+        #expect(store.mediaRevision == startMedia)
+        #expect(store.structuralRevision == startStructural)
+
+        // 2. Background media analysis finishes (analysisPending: true -> false) -> mediaRevision advances.
+        let imageID = image.id
+        let bg2 = ModelContext(container)
+        let fetchedImage = try #require(
+            bg2.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == imageID })).first
+        )
+        fetchedImage.analysisPending = false
+        try bg2.save()
+        try await store.waitForRefresh()
+
+        #expect(store.mediaRevision == startMedia &+ 1)
+        #expect(store.structuralRevision == startStructural)
+
+        // 3. Background GIF upgrade updates byteSize -> mediaRevision advances again.
+        let bg3 = ModelContext(container)
+        let upgradedImage = try #require(
+            bg3.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == imageID })).first
+        )
+        upgradedImage.byteSize = 48_000
+        try bg3.save()
+        try await store.waitForRefresh()
+
+        #expect(store.mediaRevision == startMedia &+ 2)
+        #expect(store.structuralRevision == startStructural)
+    }
+}

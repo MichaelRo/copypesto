@@ -3,6 +3,12 @@ import Darwin
 import Foundation
 
 extension SyncFolderService {
+    private struct SegmentFile {
+        let name: String
+        let first: UInt64
+        let last: UInt64
+    }
+
     struct WriteContext {
         let found: SyncGroup
         let layout: SyncFolderLayout
@@ -29,15 +35,41 @@ extension SyncFolderService {
         layout: SyncFolderLayout,
         deviceID: String,
         found: SyncGroup,
+        knownEnd: SyncHighWater.OwnLogEnd?,
         isReadable: @Sendable (URL) -> Bool
     ) async throws
     -> (sequence: UInt64, hash: String)?? {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: layout.log(deviceID).path)) ?? [])
-            .filter { $0.hasSuffix(".pestolog") }.sorted()
-        guard let last = names.last, let range = sequenceRange(of: last) else {
-            return .some(nil)
+        let logDir = layout.log(deviceID)
+        let rawNames: [String] = if FileManager.default.fileExists(atPath: logDir.path) {
+            try FileManager.default.contentsOfDirectory(atPath: logDir.path)
+        } else {
+            []
         }
-        let url = layout.log(deviceID).appendingPathComponent(last)
+        let parsed = rawNames
+            .filter { $0.hasSuffix(".pestolog") }
+            .compactMap { name -> SegmentFile? in
+                guard let range = sequenceRange(of: name) else { return nil }
+                return SegmentFile(name: name, first: range.first, last: range.last)
+            }
+            .sorted { ($0.first, $0.last, $0.name) < ($1.first, $1.last, $1.name) }
+
+        var expectedSequence = (knownEnd?.epoch == found.epoch ? knownEnd?.sequence : nil) ?? 0
+        let headURL = layout.head(deviceID)
+        if FileManager.default.fileExists(atPath: headURL.path), isReadable(headURL),
+           let headData = SyncSmallFile.read(headURL),
+           let head = try? SyncHead.open(
+               headData, syncKey: found.key, trust: found.trust, deviceID: deviceID, epoch: found.epoch
+           )
+        {
+            expectedSequence = max(expectedSequence, head.lastSequence)
+        }
+
+        guard let last = parsed.last else {
+            return expectedSequence > 0 ? nil : .some(nil)
+        }
+        if last.last < expectedSequence { return nil }
+
+        let url = logDir.appendingPathComponent(last.name)
         guard isReadable(url),
               let data = readBoundedRegularFile(at: url, maxBytes: maxSyncFileBytes) else { return nil }
         var hash = SyncManifest.zeroHash
@@ -47,9 +79,10 @@ extension SyncFolderService {
             )
             hash = try verified.manifest.hash()
         } catch SyncError.wrongEpoch {
+            if expectedSequence > 0 { return nil }
             hash = SyncManifest.zeroHash
         }
-        return .some((range.last, hash))
+        return .some((last.last, hash))
     }
 
     @concurrent
@@ -127,10 +160,22 @@ extension SyncFolderService {
     }
 
     @concurrent
-    static func pendingSegmentsOffMain(logDirectory: String, after done: UInt64) async -> [String] {
+    static func pendingSegmentsOffMain(
+        logDirectory: String,
+        after done: UInt64,
+        holes: [SyncHighWater.SequenceHole] = []
+    ) async
+    -> [String] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: logDirectory)) ?? [])
-            .filter { $0.hasSuffix(".pestolog") }.sorted()
-        return names.filter { (sequenceRange(of: $0)?.last ?? 0) > done }
+            .filter { $0.hasSuffix(".pestolog") }
+        return names.compactMap { name -> SegmentFile? in
+            guard let range = sequenceRange(of: name) else { return nil }
+            let fillsHole = holes.contains { $0.overlaps(first: range.first, last: range.last) }
+            guard range.last > done || fillsHole else { return nil }
+            return SegmentFile(name: name, first: range.first, last: range.last)
+        }
+        .sorted { ($0.first, $0.last, $0.name) < ($1.first, $1.last, $1.name) }
+        .map(\.name)
     }
 
     nonisolated static let maxSyncFileBytes = 64 * 1024 * 1024

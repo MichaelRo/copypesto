@@ -22,12 +22,12 @@ public final class SyncFolderService {
         public init() {}
     }
 
-    private let container: ModelContainer
+    let container: ModelContainer
     let storage: StorageService
     let layout: SyncFolderLayout
     let identity: SyncIdentity
-    private let keyStore: any SyncKeyStoring
-    private let highWaterStore: any SyncHighWaterStoring
+    let keyStore: any SyncKeyStoring
+    let highWaterStore: any SyncHighWaterStoring
     let includeSensitive: @MainActor () -> Bool
     private let isLocked: @MainActor () -> Bool
     let isReadable: @Sendable (URL) -> Bool
@@ -48,14 +48,15 @@ public final class SyncFolderService {
 
     private var group: SyncGroup?
     var water: SyncHighWater
-    private var savedWater: SyncHighWater
+    var savedWater: SyncHighWater
+    var waterUnavailable = false
     private var stopped = false
     var isStopped: Bool {
         stopped
     }
 
     var ownLast: (sequence: UInt64, hash: String) = (0, SyncManifest.zeroHash)
-    private var ownLogRecovered = false
+    var ownLogRecovered = false
     private var lastReceived: Date?
     private var current: Task<Void, Never>?
     var segmentsAfterCompaction = 0
@@ -90,8 +91,15 @@ public final class SyncFolderService {
         self.identity = identity
         self.keyStore = keyStore
         highWaterStore = highWater
-        water = highWater.load()
-        savedWater = water
+        switch highWater.loadChecked() {
+        case let .loaded(loaded):
+            water = loaded
+            savedWater = loaded
+        case .unavailable:
+            water = SyncHighWater()
+            savedWater = water
+            waterUnavailable = true
+        }
         self.timing = timing
         self.includeSensitive = includeSensitive
         self.isLocked = isLocked
@@ -195,6 +203,7 @@ public final class SyncFolderService {
     }
 
     private func pass() async {
+        guard ensureWaterLoaded() else { return }
         if isLocked() {
             onPeerDevicesChange?([:])
             onDevicesChange?([])
@@ -228,6 +237,7 @@ public final class SyncFolderService {
                 set(.waitingForFolder)
                 return reached
             }
+            try await repairFarAheadClockIfNeeded(current)
             try Task.checkCancellation()
             try await write(current)
             try Task.checkCancellation()
@@ -299,6 +309,7 @@ public final class SyncFolderService {
         if epochChanged {
             try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
             water.resetMarks()
+            ownLast.hash = SyncManifest.zeroHash
             ownLogRecovered = false
         }
         saveWater()
@@ -361,19 +372,6 @@ public final class SyncFolderService {
 
     // MARK: Writing
 
-    /// Finds where this Mac's own log ends, so the next segment chains from it. Returns false while the last file
-    /// cannot be read yet (iCloud has it as a placeholder): writing now would chain from nothing and every other Mac
-    /// would refuse the log. A file that is damaged is a refusal; one from an older epoch starts the new chain.
-    private func recoverOwnLogIfNeeded(_ found: SyncGroup) async throws -> Bool {
-        guard !ownLogRecovered else { return true }
-        guard let recovered = try await Self.recoverOwnLogOffMain(
-            layout: layout, deviceID: identity.deviceID, found: found, isReadable: isReadable
-        ) else { return false }
-        if let last = recovered { ownLast = last }
-        ownLogRecovered = true
-        return true
-    }
-
     nonisolated static func sequenceRange(of name: String) -> (first: UInt64, last: UInt64)? {
         let parts = name.replacingOccurrences(of: ".pestolog", with: "").split(separator: "-")
         guard parts.count == 2, let first = UInt64(parts[0]), let last = UInt64(parts[1]) else { return nil }
@@ -402,6 +400,8 @@ public final class SyncFolderService {
                 ownLast: ownLast,
                 snapshot: snapshot
             )
+            water.recordOwnLogEnd(epoch: found.epoch, sequence: ownLast.sequence, manifestHash: ownLast.hash)
+            saveWater()
             try await storage.commitOutbox(outbox)
             wrote = true
         }
@@ -476,14 +476,12 @@ public final class SyncFolderService {
 
 private extension SyncFolderService {
     func readDevice(_ device: String, _ found: SyncGroup) async throws -> (applied: Int, waiting: Bool) {
-        let done = water.mark(for: device)?.sequence ?? 0
-        let todo = await Self.pendingSegmentsOffMain(logDirectory: layout.log(device).path, after: done)
-        var applied = 0
-        var pendingWater = water
-        var batchRecords: [SyncRecord] = []
-        var batchBlobs: [String: Data] = [:]
-        var batchHasManifests = false
-        var batchBlobBytes = 0
+        let mark = water.mark(for: device)
+        let todo = await Self.pendingSegmentsOffMain(
+            logDirectory: layout.log(device).path, after: mark?.sequence ?? 0, holes: mark?.holes ?? []
+        )
+        var (applied, pendingWater, batchRecords, batchBlobs) = (0, water, [SyncRecord](), [String: Data]())
+        var (batchHasManifests, batchBlobBytes) = (false, 0)
 
         func flushBatch() async throws {
             guard !batchRecords.isEmpty || batchHasManifests else { return }
@@ -545,14 +543,5 @@ private extension SyncFolderService {
         guard todo.count > 1 else { return }
         let prefetchURLs = todo.prefix(50).map { layout.log(device).appendingPathComponent($0) }
         await Self.prefetchSegmentsOffMain(urls: prefetchURLs, isReadable: isReadable)
-    }
-
-    func reloadGroupOffMain(preferring joined: Data) async throws -> SyncGroup? {
-        if case let .ready(reloaded) = try await Self.openGroupOffMain(
-            layout: layout, keyStore: keyStore, preferring: joined
-        ) {
-            return reloaded
-        }
-        return nil
     }
 }

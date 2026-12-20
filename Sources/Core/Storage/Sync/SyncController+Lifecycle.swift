@@ -2,10 +2,10 @@
 import Foundation
 import SwiftData
 
-extension SyncController {
+public extension SyncController {
     /// Turns sync off and leaves the group: this Mac's own files go from the folder and its marks are forgotten. The
     /// other Macs keep everything, and clips already on this Mac stay.
-    public func leave() {
+    func leave() {
         cancelInFlightTurnOn()
         cancelPairingCode()
         if let me = identity ?? (try? loadIdentity()) {
@@ -22,6 +22,7 @@ extension SyncController {
         devices = []
         postQuantumReadiness = .notApplicable
         SyncJournal.disable(for: env.container)
+        SyncClock.clearPersisted(in: env.defaults)
         env.highWater.save(SyncHighWater())
         pairingWords.removeAll()
         let serial: Int = env.defaults.value(for: Setting.syncDeviceSerial) + 1
@@ -61,9 +62,30 @@ extension SyncController {
         }
     }
 
+    /// Reads the current sync marks before Clear Everything rotates the install key, so they can be re-sealed under
+    /// the new key immediately afterwards (`resealHighWater`). Returns nil when marks are unavailable.
+    func snapshotHighWater() -> SyncHighWater? {
+        if let service, !service.waterUnavailable {
+            return service.water
+        }
+        if case let .loaded(loaded) = env.highWater.loadChecked() {
+            return loaded
+        }
+        return nil
+    }
+
+    /// Re-seals sync marks under the current install key after Clear Everything rotated it.
+    func resealHighWater(_ saved: SyncHighWater) {
+        if let service {
+            service.resealWater(saved)
+        } else {
+            env.highWater.save(saved)
+        }
+    }
+
     /// Stops reading and writing while the app is away (an iPhone app in the background) without turning sync off:
     /// the journal keeps stamping, and `resumeIfEnabled` starts again from where it was.
-    public func suspend() {
+    func suspend() {
         cancelInFlightTurnOn()
         endPairingCode()
         cancelPairingCode()
@@ -75,7 +97,7 @@ extension SyncController {
     }
 
     /// Stops reading and writing now and leaves the folder alone.
-    public func pause() {
+    func pause() {
         cancelInFlightTurnOn()
         cancelPairingCode()
         service?.stop()
@@ -89,14 +111,14 @@ extension SyncController {
         status = .off
     }
 
-    func openGroup() throws -> SyncGroupOpening {
+    internal func openGroup() throws -> SyncGroupOpening {
         let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
         return try SyncGroupManager.open(
             layout: SyncFolderLayout(root: env.folder), keyStore: env.keyStore, preferring: joined
         )
     }
 
-    func refreshHeldCount() {
+    internal func refreshHeldCount() {
         let secrets = includesSecrets
         let context = ModelContext(env.container)
         let big = AutoBackupSettings.largestClipBytes
@@ -109,7 +131,7 @@ extension SyncController {
         keepsHere = (try? context.fetchCount(descriptor)) ?? 0
     }
 
-    public func reset() async {
+    func reset() async {
         guard !isResetting else { return }
         cancelInFlightTurnOn()
         cancelPairingCode()
@@ -155,13 +177,13 @@ extension SyncController {
         }
     }
 
-    static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
+    internal static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
         layout.deviceIDs().compactMap { id in
             SyncSmallFile.read(layout.identity(id)).flatMap { try? SyncPublicIdentity.parse($0) }
         }
     }
 
-    static func describe(_ error: any Error, device: SyncDeviceKind = .mac) -> String {
+    internal static func describe(_ error: any Error, device: SyncDeviceKind = .mac) -> String {
         switch error {
         case SyncKeyStoreError.entitlementMissing: "This build cannot use iCloud Keychain. Use a recovery key instead."
         case SyncKeyStoreError.locked: SyncCopy.keychainLocked(device)

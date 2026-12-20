@@ -320,11 +320,12 @@ struct VerifyReceiptTests {
         try FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
 
         let flakyID = "SensitiveCardTests/test_blurredCard()"
+        // Counts stay above `verify_judge.py`'s `HOSTED_FLOOR` (610) and `UI_FLOOR` (355).
         try JSONSerialization.data(withJSONObject: [
-            "passedTests": 410, "failedTests": 1,
+            "passedTests": 980, "failedTests": 1,
             "testFailures": [["targetName": "PestoUITests", "testIdentifierString": flakyID, "testName": flakyID]]
         ]).write(to: runDir.appendingPathComponent("tests-summary.json"))
-        try JSONSerialization.data(withJSONObject: makeTestNodes(hostedPassed: 280, uiPassed: 130, failedID: flakyID))
+        try JSONSerialization.data(withJSONObject: makeTestNodes(hostedPassed: 620, uiPassed: 360, failedID: flakyID))
             .write(to: runDir.appendingPathComponent("tests-tree.json"))
         try JSONSerialization.data(withJSONObject: ["passedTests": 1, "failedTests": 0, "testFailures": []])
             .write(to: runDir.appendingPathComponent("rerun-\(stamp)-summary.json"))

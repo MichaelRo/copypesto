@@ -5,20 +5,20 @@ import Testing
 @Suite("Global key listeners")
 struct KeyListenerFilterTests {
     private static let allowedGlobalKeyDownFiles: Set<String> = [
-        "AppDelegate+Capture.swift",
-        "QuickMenuWindowController.swift",
-        "StackPasteSession.swift"
+        "Sources/App/AppDelegate+Capture.swift",
+        "Sources/Features/Overlay/QuickMenuWindowController.swift",
+        "Sources/Core/Paste/StackPasteSession.swift"
     ]
 
     @Test("only the three documented files install a global keyDown monitor, and each filters to its single key")
     func whenScanningForGlobalKeyDownMonitors_thenOnlyDocumentedListenersExistAndFilterKeys() throws {
-        let files = try SourceTree.allSwiftFiles(in: SourceTree.minimumFileCounts)
+        let files = try SourceTree.everySwiftFile()
         var globalKeyMonitors: [String] = []
 
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
             if text.contains("addGlobalMonitorForEvents(matching: .keyDown)") {
-                globalKeyMonitors.append(file.lastPathComponent)
+                globalKeyMonitors.append(SourceTree.relativePath(file))
             }
         }
 

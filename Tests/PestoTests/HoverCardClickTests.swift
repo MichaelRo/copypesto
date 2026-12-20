@@ -33,6 +33,13 @@ extension HostedGlobals {
     @Suite("A button in the hover card panel", .serialized)
     @MainActor
     final class HoverCardClickTests {
+        private func waitUntil(_ condition: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(2)
+            while !condition(), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+
         private func sendClick(to window: NSWindow, at point: NSPoint) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 let event = try #require(NSEvent.mouseEvent(
@@ -90,8 +97,8 @@ extension HostedGlobals {
 
             let wasOverlayKey = overlay.isKeyWindow
             try sendClick(to: panel, at: NSPoint(x: size.width / 2, y: size.height / 2))
-            try await Task.sleep(for: .milliseconds(200))
 
+            try await waitUntil { copies > 0 }
             #expect(copies == 1)
             #expect(!panel.isKeyWindow)
             #expect(overlay.isKeyWindow == wasOverlayKey)
@@ -104,9 +111,9 @@ extension HostedGlobals {
             outside.isReleasedWhenClosed = false
             outside.makeKeyAndOrderFront(nil)
             defer { outside.orderOut(nil) }
-            try await Task.sleep(for: .milliseconds(50))
 
             if wasOverlayKey {
+                try await waitUntil { resignedCount.withLock { $0 } >= 1 }
                 #expect(resignedCount.withLock { $0 } >= 1)
             }
         }

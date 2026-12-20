@@ -71,4 +71,16 @@ struct CheckPackageUpdatesScriptTests {
         #expect(!miss.output.contains("VULNERABLE"))
         #expect(miss.output.contains("every pin is the latest release"))
     }
+
+    @Test("a weekly scheduled workflow checks SwiftPM pins and fails visibly on alerts without running on PRs")
+    func whenWorkflowIsInspected_thenItRunsWeeklyAndFailsOnAlerts() throws {
+        let workflow = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/check-packages.yml"),
+            encoding: .utf8
+        )
+        #expect(workflow.contains("schedule:"))
+        #expect(workflow.contains("scripts/check-package-updates.sh"))
+        #expect(workflow.contains("grep -q '^!!! '"))
+        #expect(!workflow.contains("pull_request"))
+    }
 }

@@ -16,7 +16,8 @@ struct StorageSaveTests {
             let direct = text.components(separatedBy: "\n").enumerated().filter { _, line in
                 line.contains("modelContext.save()") && !line.trimmingCharacters(in: .whitespaces).hasPrefix("//")
             }
-            let allowed = file.lastPathComponent == "StorageService+Saving.swift" ? 1 : 0
+            let allowed = SourceTree
+                .relativePath(file) == "Sources/Core/Storage/Models/StorageService+Saving.swift" ? 1 : 0
             if direct.count > allowed {
                 offenders
                     .append("\(file.lastPathComponent):\(direct.map { String($0.offset + 1) }.joined(separator: ","))")
@@ -27,14 +28,22 @@ struct StorageSaveTests {
 
     @Test("no file under Sources saves a SwiftData context directly: one save policy, the one that rolls back")
     func nothingSavesDirectly() throws {
-        let files = try SourceTree.allSwiftFiles(in: SourceTree.minimumFileCounts)
+        let files = try SourceTree.everySwiftFile()
+        let allowedSavePaths: Set = [
+            "Sources/Core/Storage/Models/ModelContext+SaveOrRollback.swift",
+            "Sources/Core/Storage/Models/StorageService+Saving.swift",
+            "Sources/MobileShare/ShareSheetView.swift" // `await model.save()` is the share view model's save action,
+            // not ModelContext
+        ]
         var offenders: [String] = []
-        for file in files where file.lastPathComponent != "ModelContext+SaveOrRollback.swift" {
+        for file in files where !allowedSavePaths.contains(SourceTree.relativePath(file)) {
             let text = try String(contentsOf: file, encoding: .utf8)
             for (number, line) in text.components(separatedBy: "\n").enumerated() {
                 let code = line.trimmingCharacters(in: .whitespaces)
-                if !code.hasPrefix("//"), code.range(of: #"[cC]ontext\.save\(\)"#, options: .regularExpression) != nil {
-                    offenders.append("\(file.lastPathComponent):\(number + 1)")
+                if !code.hasPrefix("//"),
+                   code.range(of: #"\b\w+\.save\(\)"#, options: .regularExpression) != nil
+                {
+                    offenders.append("\(SourceTree.relativePath(file)):\(number + 1)")
                 }
             }
         }

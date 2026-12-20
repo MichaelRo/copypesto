@@ -2,24 +2,34 @@
 import Foundation
 import Testing
 
-/// PestoCore is linked into the Mac's Controls extension in every build (ADR 0023), and the iOS widget links it too.
-/// The
-/// widget opens only its sealed snapshot with its own key: no code in the extensions may reach the history key, the
-/// store, or the network.
-@Suite("The widget extensions reach no history key, no store and no network")
+/// PestoCore is linked into every app extension (ADR 0020–0023), and `MobileShared` is compiled into the app,
+/// AutoFill and the keyboard. No extension or shared extension layer may open the store, touch the history/sync/backup
+/// keys, or reach the network.
+@Suite("Extensions reach no history key, no store and no network")
 struct WidgetExtensionReachTests {
     private static let forbidden = [
         #"\bBlobEncryption\b"#, #"\bKeychainSecretStore\b"#, #"\bloadOrCreateKey\b"#, #"\bblobKeyAccount\b"#,
+        #"\binboxKeyAccount\b"#, #"\bInboxKeyStore\b"#, #"\bBackupKeyStore\b"#, #"\bSyncKeyStore\b"#,
+        #"\bKeychainDeviceKeyStore\b"#, #"\bAppKeychainGroup\b"#,
         #"\bModelContainer\b"#, #"\bModelContext\b"#, #"\bStorageService\b"#, #"\bModelContainerSetup\b"#,
+        #"\bHistoryExporter\b"#,
         #"\bURLMetadataFetcher\b"#, #"\bLinkPreviewLoader\b"#, #"\bRemoteGIFFetcher\b"#, #"\bURLSession\b"#,
         #"\bLPMetadataProvider\b"#, #"\bNWConnection\b"#, #"\bSyncController\b"#
     ]
 
-    @Test("Sources/Widget, Sources/Controls and Sources/MobileWidget name none of them")
+    private static let scannedFolders: [(folder: String, minimum: Int)] = [
+        ("Widget", 10),
+        ("Controls", 1),
+        ("MobileWidget", 2),
+        ("MobileKeyboard", 4),
+        ("MobileShare", 3),
+        ("MobileAutoFill", 2),
+        ("MobileShared", 1)
+    ]
+
+    @Test("every extension folder and MobileShared name none of the forbidden store, key, or network types")
     func extensionsReachOnlyTheirSnapshot() throws {
-        let files = try SourceTree.swiftFiles(in: "Widget", minimum: 10)
-            + SourceTree.swiftFiles(in: "Controls", minimum: 1)
-            + SourceTree.swiftFiles(in: "MobileWidget", minimum: 2)
+        let files = try Self.scannedFolders.flatMap { try SourceTree.swiftFiles(in: $0.folder, minimum: $0.minimum) }
         var offenders: [String] = []
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)

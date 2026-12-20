@@ -17,13 +17,14 @@ import pathlib
 import re
 import sys
 
-CORE_SWIFT_TESTING_FLOOR = 950
-CORE_XCTEST_FLOOR = 30
-HOSTED_FLOOR = 270
-UI_FLOOR = 130
-SNAPSHOT_FLOOR = 30
-MOBILE_UNIT_FLOOR = 380
-MOBILE_UI_FLOOR = 18
+CORE_SWIFT_TESTING_FLOOR = 3920
+REGRESSION_SWIFT_TESTING_FLOOR = 345
+CORE_XCTEST_FLOOR = 48
+HOSTED_FLOOR = 610
+UI_FLOOR = 355
+SNAPSHOT_FLOOR = 160
+MOBILE_UNIT_FLOOR = 980
+MOBILE_UI_FLOOR = 105
 
 ALLOWED_SKIPS_FILE = pathlib.Path(__file__).with_name("verify-allowed-skips.txt")
 
@@ -56,11 +57,19 @@ def judge_core(log, allowed=None):
     runs = [int(n) for n in re.findall(r"Test run with (\d+) tests?", text)]
     executed = [int(n) for n in re.findall(r"Executed (\d+) tests?", text)]
     swift_testing = max(runs, default=0)
+    regression = min(runs) if len(runs) >= 2 else 0
     xctest = executed[-1] if executed else 0
     skipped = re.findall(r'Test "(.*?)" skipped', text)
+    skipped += re.findall(r"Test Case '-\[(.*?)\]' skipped", text)
     problems = []
+    if len(runs) < 2:
+        problems.append(f"expected 2 Swift Testing runs (Core and Regression), saw {len(runs)}")
     if swift_testing < CORE_SWIFT_TESTING_FLOOR:
         problems.append(f"only {swift_testing} Swift Testing tests ran, expected at least {CORE_SWIFT_TESTING_FLOOR}")
+    if len(runs) >= 2 and regression < REGRESSION_SWIFT_TESTING_FLOOR:
+        problems.append(
+            f"only {regression} Regression Swift Testing tests ran, expected at least {REGRESSION_SWIFT_TESTING_FLOOR}"
+        )
     if xctest < CORE_XCTEST_FLOOR:
         problems.append(f"only {xctest} XCTest tests ran, expected at least {CORE_XCTEST_FLOOR}")
     problems += [f"unexpected skip: {name}" for name in skipped if not is_allowed(name, allowed)]

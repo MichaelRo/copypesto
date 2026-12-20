@@ -125,7 +125,7 @@ struct ClipInspectorPreview: View {
                     HStack(alignment: .center, spacing: 8) {
                         Text("Text in the picture")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .pestoQuiet()
                         Spacer(minLength: 0)
                         Button(
                             copiedRecognizedText ? "Copied" : "Copy Text",

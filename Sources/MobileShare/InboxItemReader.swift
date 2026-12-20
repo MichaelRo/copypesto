@@ -123,7 +123,7 @@ enum InboxItemReader {
                 do {
                     let data = try CollectionFileReader.read(url, maxBytes: maxBytes)
                     continuation.resume(returning: data)
-                } catch HistoryExporter.ImportError.fileTooLarge {
+                } catch CollectionFileReader.ReadError.fileTooLarge {
                     continuation.resume(throwing: InboxError.tooLarge)
                 } catch {
                     continuation.resume(throwing: error)
@@ -160,7 +160,7 @@ enum InboxItemReader {
                         size: size,
                         tooLarge: false
                     ))
-                } catch HistoryExporter.ImportError.fileTooLarge {
+                } catch CollectionFileReader.ReadError.fileTooLarge {
                     continuation.resume(returning: LoadedPDF(data: nil, size: size, tooLarge: true))
                 } catch {
                     continuation.resume(throwing: error)

@@ -57,7 +57,6 @@ extension HostedGlobals {
             // 28).
             let closePoint = NSPoint(x: contentView.bounds.width - 30, y: contentView.bounds.height - 28)
             try sendClick(to: panel, at: closePoint)
-            try await Task.sleep(for: .milliseconds(150))
 
             #expect(closed == 1)
             #expect(controller.panel == nil)
@@ -93,11 +92,9 @@ extension HostedGlobals {
             try await Task.sleep(for: .milliseconds(150))
 
             try sendClick(to: panel, at: NSPoint(x: 149, y: 22))
-            try await Task.sleep(for: .milliseconds(150))
             #expect(copied == 1)
 
             try sendClick(to: panel, at: NSPoint(x: 296, y: 22))
-            try await Task.sleep(for: .milliseconds(150))
             #expect(closed == 1)
         }
 

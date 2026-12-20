@@ -1,0 +1,36 @@
+name: Check Package Updates
+
+on:
+  schedule:
+    # Weekly on Monday at 07:30 UTC (scheduled and manual runs only).
+    - cron: "30 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check SwiftPM pins against releases and advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          output="$(scripts/check-package-updates.sh)"
+          printf '%s\n' "$output"
+          {
+            echo "### SwiftPM package pin check"
+            echo '```'
+            printf '%s\n' "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if printf '%s\n' "$output" | grep -q '^!!! '; then
+            echo "::error::One or more SwiftPM package pins are behind or have an advisory. See summary."
+            exit 1
+          fi

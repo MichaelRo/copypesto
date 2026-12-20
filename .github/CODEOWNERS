@@ -12,4 +12,9 @@
 /SECURITY.md @MichaelRo
 /TRADEMARKS.md @MichaelRo
 /.githooks/ @MichaelRo
+/.swiftlint.yml @MichaelRo
+/.swiftformat @MichaelRo
+/.gitleaks.toml @MichaelRo
+/.gitattributes @MichaelRo
+/Tests/ @MichaelRo
 /Sources/Resources/Pesto.entitlements @MichaelRo

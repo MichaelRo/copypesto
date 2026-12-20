@@ -21,6 +21,28 @@ struct SourceTreeTests {
         }
     }
 
+    @Test("every directory directly under Sources is mapped in minimumFileCounts or explicitly excluded")
+    func everySourcesFolderIsAccountedFor() throws {
+        let entries = try FileManager.default.contentsOfDirectory(
+            at: SourceTree.sources,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )
+        let directories = Set(entries.compactMap { url -> String? in
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey])
+            return values?.isDirectory == true ? url.lastPathComponent : nil
+        })
+        let known = Set(SourceTree.minimumFileCounts.keys).union(SourceTree.excludedFolders.keys)
+        let unmapped = directories.subtracting(known).sorted()
+        let stale = known.subtracting(directories).sorted()
+        #expect(unmapped.isEmpty, "Sources folders omitted from SourceTree: \(unmapped)")
+        #expect(stale.isEmpty, "Stale SourceTree entries: \(stale)")
+        for folder in SourceTree.excludedFolders.keys {
+            let swiftFiles = (try? SourceTree.files(in: folder, minimum: 0)) ?? []
+            #expect(swiftFiles.isEmpty, "Excluded folder Sources/\(folder) now holds Swift files")
+        }
+    }
+
     @Test("a file of this checkout is scanned, even when the checkout is itself an agent worktree")
     func whenTheFileIsInThisCheckout_thenItIsScanned() {
         let file = SourceTree.sources.appendingPathComponent("Core/Runtime/AppIdentity.swift")

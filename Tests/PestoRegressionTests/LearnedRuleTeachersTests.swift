@@ -9,17 +9,26 @@ struct LearnedRuleTeachersTests {
     /// `LearnedRuleStore` is the one place a person adds a site or an app by hand in Settings (ADR 0003); the menu
     /// command Always Cover Clips from an App reaches it through `ClipEditor`.
     private let teachers: Set<String> = [
-        "ClipEditor.swift", "StorageService+SecretChoices.swift", "LearnedRuleStore.swift"
+        "Sources/Core/Storage/ClipEditor.swift",
+        "Sources/Core/Storage/Models/StorageService+SecretChoices.swift",
+        "Sources/Core/Storage/LearnedRuleStore.swift"
     ]
 
     @Test("a rule is taught only by Mark as Sensitive, Treat as Secret, Not a Secret, Always Cover and Add Rule")
     func onlyTheChoicesTeach() throws {
+        let changePattern = try NSRegularExpression(pattern: #"\bLearnedSensitivityJudge\s*\.\s*change\s*\("#)
         var offenders: [String] = []
-        for file in try SourceTree.everySwiftFile() where !teachers.contains(file.lastPathComponent)
-            && file.lastPathComponent != "LearnedSensitivityJudge.swift"
-        {
+        for file in try SourceTree.everySwiftFile() {
+            let path = SourceTree.relativePath(file)
+            guard !teachers.contains(path),
+                  path != "Sources/Core/Pasteboard/LearnedSensitivityJudge.swift" else { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
-            if text.contains("LearnedSensitivityJudge.change(") { offenders.append(file.lastPathComponent) }
+            let range = NSRange(text.startIndex..., in: text)
+            if changePattern.firstMatch(in: text, range: range) != nil
+                || (text.contains("LearnedSensitivityJudge") && text.contains(".change("))
+            {
+                offenders.append(path)
+            }
         }
         #expect(offenders.isEmpty, "only a person's choice teaches: \(offenders.joined(separator: ", "))")
     }
@@ -39,13 +48,19 @@ struct LearnedRuleTeachersTests {
     @Test("a cover-app rule is built only by the Judge, and reached only from the explicit commands")
     func coverAppIsTaughtOnlyByExplicitCommands() throws {
         let allowed: Set = [
-            "ClipEditor.swift", "LearnedRuleStore.swift", "LearnedSensitivityJudge.swift", "LearnedRuleAddSheet.swift"
+            "Sources/Core/Storage/ClipEditor.swift",
+            "Sources/Core/Storage/LearnedRuleStore.swift",
+            "Sources/Core/Pasteboard/LearnedSensitivityJudge.swift",
+            "Sources/Features/Settings/LearnedRuleAddSheet.swift",
+            "Sources/Mobile/LearnedRuleAddSheet.swift"
         ]
         var offenders: [String] = []
-        for file in try SourceTree.everySwiftFile() where !allowed.contains(file.lastPathComponent) {
+        for file in try SourceTree.everySwiftFile() {
+            let path = SourceTree.relativePath(file)
+            guard !allowed.contains(path) else { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
             if text.contains("coveringAppWithBundleID") || text.contains(".coverApp(bundleID:") {
-                offenders.append(file.lastPathComponent)
+                offenders.append(path)
             }
         }
         #expect(offenders.isEmpty, "an app is never inferred: \(offenders.joined(separator: ", "))")

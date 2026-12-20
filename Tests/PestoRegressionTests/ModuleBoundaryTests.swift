@@ -15,7 +15,7 @@ struct ModuleBoundaryTests {
     {
         let expression = try NSRegularExpression(pattern: pattern)
         var found: [String] = []
-        for file in files where !allowed.contains(file.lastPathComponent) {
+        for file in files where !allowed.contains(SourceTree.relativePath(file)) {
             for (number, line) in try codeLines(file)
                 where expression.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
             {
@@ -27,8 +27,12 @@ struct ModuleBoundaryTests {
 
     @Test("no raw NSHostingView: SafeHostingView is the only one (a raw one crashes on macOS 26)")
     func noRawHostingView() throws {
-        let files = try SourceTree.allSwiftFiles(in: SourceTree.minimumFileCounts)
-        let found = try offenders(in: files, matching: #"NSHostingView\s*[<(]"#, except: ["SafeHostingView.swift"])
+        let files = try SourceTree.everySwiftFile()
+        let found = try offenders(
+            in: files,
+            matching: #"NSHostingView\s*[<(]"#,
+            except: ["Sources/Shared/Components/SafeHostingView.swift"]
+        )
         #expect(found.isEmpty, "use SafeHostingView(pesto:): \(found)")
     }
 
@@ -65,6 +69,36 @@ struct ModuleBoundaryTests {
         #expect(Set(names) == ["PestoCore", "SnapshotTesting", "Sparkle"], "packages: \(names)")
     }
 
+    @Test("Package.swift declares no third-party dependencies and Pesto.resolved pins only the allowlisted packages")
+    func packageDependenciesAreAllowlisted() throws {
+        let manifest = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent("Package.swift"),
+            encoding: .utf8
+        )
+        let codeLines = manifest.components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        let packageCalls = codeLines.filter { $0.contains(".package(") }
+        #expect(packageCalls.isEmpty, "Package.swift must declare no third-party dependencies: \(packageCalls)")
+
+        let resolvedData = try Data(contentsOf: SourceTree.repositoryRoot.appendingPathComponent("Pesto.resolved"))
+        let json = try #require(try JSONSerialization.jsonObject(with: resolvedData) as? [String: Any])
+        let pins = try #require(json["pins"] as? [[String: Any]])
+        let identities = Set(pins.compactMap { $0["identity"] as? String })
+        let allowed: Set = [
+            "sparkle", "swift-custom-dump", "swift-issue-reporting", "swift-snapshot-testing", "swift-syntax"
+        ]
+        #expect(identities == allowed, "unexpected resolved package pins: \(identities)")
+
+        let ci = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/ci.yml"),
+            encoding: .utf8
+        )
+        #expect(
+            ci.contains(#"\b(import|@import)\s+$sdk""#),
+            "CI analytics grep should match module prefixes like FirebaseAnalytics without a trailing word boundary"
+        )
+    }
+
     @Test("no analytics SDK is named in the build files")
     func noAnalyticsInBuildFiles() throws {
         let forbidden = [
@@ -84,9 +118,9 @@ struct ModuleBoundaryTests {
         let files = try SourceTree.swiftFiles(in: "Features", minimum: 60)
         let found = try offenders(
             in: files, matching: #"\b(AppDelegate|ScriptingContext)\b"#, except: [
-                "OpenShelfIntent.swift",
-                "HideClipContentsIntent.swift",
-                "PasteFromPestoIntent.swift"
+                "Sources/Features/Intents/OpenShelfIntent.swift",
+                "Sources/Features/Intents/HideClipContentsIntent.swift",
+                "Sources/Features/Intents/PasteFromPestoIntent.swift"
             ]
         )
         #expect(found.isEmpty, "these views reach past AppState: \(found)")

@@ -104,7 +104,13 @@ public actor HistoryExporter {
 
     /// Reads an import file: a regular file only, refused over `maxImportBytes` before any of it is loaded.
     public static func boundedContents(of url: URL) throws -> Data {
-        try CollectionFileReader.read(url, maxBytes: maxImportBytes)
+        do {
+            return try CollectionFileReader.read(url, maxBytes: maxImportBytes)
+        } catch CollectionFileReader.ReadError.notARegularFile {
+            throw ImportError.notARegularFile
+        } catch CollectionFileReader.ReadError.fileTooLarge {
+            throw ImportError.fileTooLarge
+        }
     }
 
     private static func decodeRecords(_ data: Data) throws -> [HistoryRecord] {

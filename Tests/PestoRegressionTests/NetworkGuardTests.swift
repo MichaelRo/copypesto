@@ -30,11 +30,36 @@ struct NetworkGuardTests {
         "https://github.com/sponsors/MichaelRo"
     ]
 
-    /// The only files that may open a connection themselves. A new network-capable file needs an edit here and a
-    /// reason.
+    /// The only files that may open a connection or raw socket themselves. A new network-capable file needs an edit
+    /// here and a reason.
     private static let networkCallSites: Set<String> = [
         "Sources/CoreNetworking/URLMetadataFetcher.swift", // link previews: switchable off, checked inside `fetch`
-        "Sources/CoreNetworking/BoundedDownload.swift" // reads the GIF body for `URLMetadataFetcher`; starts nothing
+        "Sources/CoreNetworking/BoundedDownload.swift", // reads the GIF body for `URLMetadataFetcher`; starts nothing
+        "Sources/ImageDecoder/ImageDecoderService.swift" // debug self-test proving the sandbox blocks outbound sockets
+    ]
+
+    /// Files allowed to call local file-URL readers (`Data(contentsOf:)`, `String(contentsOf:)`, `AVURLAsset`, etc.)
+    /// that can also accept remote URLs if misused. Keyed by repo-relative path so this list can only shrink.
+    private static let localURLReaderAllowlist: Set<String> = [
+        "Sources/Core/Crypto/QuickInsert/QuickInsertGIFStore.swift", // sealed GIF sidecar on disk
+        "Sources/Core/Crypto/QuickInsert/QuickInsertThumbStore.swift", // sealed thumbnail sidecar on disk
+        "Sources/Core/Crypto/SealedFile.swift", // local sealed file store
+        "Sources/Core/Import/FlycutLibraryReader.swift", // local Flycut plist import
+        "Sources/Core/Import/UnclutterLibraryReader.swift", // local Unclutter plist import
+        "Sources/Core/Paste/PasteRecorder.swift", // UI-test local paste log
+        "Sources/Core/Pasteboard/PasteboardWatcher.swift", // UI-test local copy-source file
+        "Sources/Core/Runtime/KeyboardSizeStore.swift", // local app-group size preference file
+        "Sources/Core/Runtime/UITestCommand.swift", // UI-test local command file
+        "Sources/Core/Runtime/UITestSupport.swift", // UI-test local fixture file
+        "Sources/Core/Storage/LastItemStore.swift", // local last-item.json
+        "Sources/Core/Storage/LinkPreviewImageStore.swift", // local sealed link preview image
+        "Sources/Core/Storage/RecognizedTextStore.swift", // local sealed OCR text
+        "Sources/Core/Storage/SourceAppCatalogStore.swift", // local source app catalog
+        "Sources/Features/Grid/FileCardBody.swift", // local animated file preview on disk
+        "Sources/Features/Settings/DataSettings+OtherFile.swift", // local file import (bounded in PR 8 / SEC-018)
+        "Sources/Features/Settings/DataSettings.swift", // local snippet import (bounded in PR 8 / SEC-018)
+        "Sources/Mobile/PairingScanStep.swift", // UI-test local pairing fixture file
+        "Sources/MobileShare/InboxItemReader.swift" // local share-extension file URLs & offline AVURLAsset
     ]
 
     /// Sample clipboard text for UI tests, not endpoints.
@@ -107,7 +132,8 @@ struct NetworkGuardTests {
     func networkCallSitesAreConfined() throws {
         let apis = [
             "URLSession", "URLRequest", "NWConnection", "NWBrowser", "NWPathMonitor", "NetService",
-            "LPMetadataProvider", "WKWebView", "CKContainer", "NSURLConnection"
+            "LPMetadataProvider", "WKWebView", "CKContainer", "NSURLConnection",
+            "AsyncImage", "AVPlayer", "CFStream", "CFSocket", #"Darwin\.socket"#, #"Darwin\.connect"#
         ]
         let pattern = try NSRegularExpression(pattern: #"\b("# + apis.joined(separator: "|") + #")\b"#)
         var offenders: [String] = []
@@ -128,6 +154,34 @@ struct NetworkGuardTests {
         #expect(
             Self.networkCallSites.subtracting(seen).isEmpty,
             "networkCallSites names files that no longer use the network: \(Self.networkCallSites.subtracting(seen))"
+        )
+    }
+
+    @Test("URL-reading APIs that could touch remote URLs stay confined to audited local-file readers")
+    func localURLReadersAreConfined() throws {
+        let types = "(?:Data|String|NSData|NSImage|NSAttributedString)"
+        let pattern = try NSRegularExpression(
+            pattern: #"\b"# + types + #"\s*\(\s*(?:contentsOf|url)\s*:|\bAVURLAsset\b|\.resourceBytes\b"#
+        )
+        var offenders: [String] = []
+        var seen: Set<String> = []
+        for file in try SourceTree.everySwiftFile() {
+            let path = SourceTree.relativePath(file)
+            for (number, line) in try Self.codeLines(file)
+                where pattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+            {
+                seen.insert(path)
+                if !Self.localURLReaderAllowlist.contains(path) { offenders.append("\(path):\(number)") }
+            }
+        }
+        #expect(
+            offenders.isEmpty,
+            "use CollectionFileReader or allowlist with a reason: \(offenders)"
+        )
+        let stale = Self.localURLReaderAllowlist.subtracting(seen)
+        #expect(
+            stale.isEmpty,
+            "localURLReaderAllowlist names files that no longer use those APIs: \(stale)"
         )
     }
 

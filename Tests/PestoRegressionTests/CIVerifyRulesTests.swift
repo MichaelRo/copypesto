@@ -109,6 +109,27 @@ struct CIVerifyRulesTests {
         #expect(retarget.contains("git/ref/heads/"))
     }
 
+    @Test("root lint, format, secrets, and merge-driver configs trigger verify and are owned by CODEOWNERS")
+    func whenRootToolConfigChanges_thenVerifyRunsAndCodeownersCoversIt() throws {
+        let text = try workflow()
+        let paths = try #require(text.components(separatedBy: "code_paths=(").dropFirst().first?
+            .components(separatedBy: ")").first)
+        let pattern = try #require(text.components(separatedBy: "code_pattern='").dropFirst().first?
+            .components(separatedBy: "'").first)
+        let codeowners = try String(
+            contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/CODEOWNERS"),
+            encoding: .utf8
+        )
+        let pathTokens = Set(paths.split(whereSeparator: \.isWhitespace).map(String.init))
+        for file in [".swiftlint.yml", ".swiftformat", ".gitleaks.toml", ".gitattributes"] {
+            #expect(pathTokens.contains(file), "\(file) is missing from code_paths")
+            let escaped = file.replacingOccurrences(of: ".", with: #"\."#)
+            #expect(pattern.contains(escaped), "\(file) is missing from code_pattern")
+            #expect(codeowners.contains("/\(file) "), "\(file) is missing from CODEOWNERS")
+        }
+        #expect(codeowners.contains("/Tests/ "), "/Tests/ is missing from CODEOWNERS")
+    }
+
     @Test("CI part jobs publish verify summaries to GITHUB_STEP_SUMMARY")
     func whenPartJobCompletes_thenSummaryIsPublished() throws {
         for job in try partJobs() {

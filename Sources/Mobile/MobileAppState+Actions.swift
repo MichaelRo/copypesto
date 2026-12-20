@@ -233,6 +233,7 @@ extension MobileAppState {
         }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(.text(joined.text), protected: joined.isProtected)
+            noteOwnClipboardWrite()
         }
         if joined.leftOut > 0 {
             let notice = String(localized: "Copy takes up to 10 MB of text. The first clips you selected were copied.")
@@ -269,6 +270,7 @@ extension MobileAppState {
         guard canUseBeforeExpiry(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(content, protected: item.sensitivityRaw != nil)
+            noteOwnClipboardWrite()
             lastClipCopyAt = clock()
         }
         var saved = true
@@ -301,6 +303,7 @@ extension MobileAppState {
         guard canUseBeforeExpiry(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(resolved, protected: item.sensitivityRaw != nil)
+            noteOwnClipboardWrite()
             lastClipCopyAt = clock()
         }
         tell(String(localized: "Copied"))

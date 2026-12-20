@@ -55,6 +55,7 @@ public enum AppLink: Equatable, Sendable {
     case keyboardSettings
     case quickInsertSetup
     case unlock
+    case importInbox
 
     public static let host = "settings"
 
@@ -67,6 +68,7 @@ public enum AppLink: Equatable, Sendable {
         case .keyboardSettings: components.path = "/keyboard"
         case .quickInsertSetup: components.path = "/setup"
         case .unlock: components.path = "/unlock"
+        case .importInbox: components.path = "/import"
         }
         return components.url ?? URL(fileURLWithPath: "/")
     }
@@ -83,6 +85,7 @@ public enum AppLink: Equatable, Sendable {
         case ["keyboard"]: return .keyboardSettings
         case ["setup"]: return .quickInsertSetup
         case ["unlock"]: return .unlock
+        case ["import"]: return .importInbox
         default: return nil
         }
     }

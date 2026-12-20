@@ -53,6 +53,13 @@
             <array>
                 <string>public.data</string>
             </array>
+            <key>UTTypeIcons</key>
+            <dict>
+                <key>UTTypeIconBadgeName</key>
+                <string>WelcomeJar</string>
+                <key>UTTypeIconText</key>
+                <string>BACKUP</string>
+            </dict>
             <key>UTTypeTagSpecification</key>
             <dict>
                 <key>public.filename-extension</key>
@@ -90,6 +97,13 @@
             <array>
                 <string>public.data</string>
             </array>
+            <key>UTTypeIcons</key>
+            <dict>
+                <key>UTTypeIconBadgeName</key>
+                <string>WelcomeJar</string>
+                <key>UTTypeIconText</key>
+                <string>PESTO</string>
+            </dict>
             <key>UTTypeTagSpecification</key>
             <dict>
                 <key>public.filename-extension</key>

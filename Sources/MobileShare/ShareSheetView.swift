@@ -15,11 +15,11 @@ struct ShareSheetView: View {
                         .frame(maxWidth: .infinity, alignment: .top)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                if isReady {
+                if case let .ready(preview) = model.phase {
                     Button {
                         Task { await model.save() }
                     } label: {
-                        Text("Save to Pesto")
+                        Text(preview.opensAppOnSave ? "Import in Pesto" : "Save to Pesto")
                             .font(.headline)
                             .foregroundStyle(colorScheme == .dark ? Color.black.opacity(0.88) : Color.white)
                             .frame(maxWidth: .infinity)
@@ -43,11 +43,6 @@ struct ShareSheetView: View {
             }
         }
         .tint(Self.accent)
-    }
-
-    private var isReady: Bool {
-        if case .ready = model.phase { return true }
-        return false
     }
 
     @ViewBuilder

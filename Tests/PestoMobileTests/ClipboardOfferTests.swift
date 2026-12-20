@@ -60,11 +60,12 @@ extension MobilePasteboardGlobals {
 
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
             #expect(library.state.clipboardOfferCount == nil)
-            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(!library.state.hasSupportedPasteboardContent)
 
             board.string = "next external copy"
             await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
             #expect(library.state.clipboardOfferCount == board.changeCount)
+            #expect(library.state.hasSupportedPasteboardContent)
         }
 
         @Test("an empty or unsupported clipboard removes the offer and hides the toolbar paste action")
@@ -151,7 +152,7 @@ extension MobilePasteboardGlobals {
 
             board.string = "during another interruption"
             await library.state.activate(pasteboard: board, defaults: defaults)
-            #expect(library.state.hasSupportedPasteboardContent)
+            #expect(!library.state.hasSupportedPasteboardContent)
             #expect(library.state.clipboardOfferCount == nil)
             #expect(library.state.activationCount == 1)
             try await library.refreshed()
@@ -341,12 +342,25 @@ extension MobilePasteboardGlobals {
 
             AutomaticCaptureStatus.blocked(now).save(to: defaults)
             library.state.automaticCaptureStatus = .blocked(now)
+            board.string = "fresh paste"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
+
             await library.state.pasteFromToolbar(
                 [NSItemProvider(object: "fresh paste" as NSString)],
                 into: nil, assignCollectionOnlyIfUnfiled: true, pasteboard: board, defaults: defaults
             )
+            #expect(!library.state.hasSupportedPasteboardContent)
             #expect(library.state.automaticCaptureStatus == .notTried)
             #expect(AutomaticCaptureStatus.load(from: defaults) == .notTried)
+
+            // Returning with the same already-pasted clipboard keeps Paste hidden until a fresh external copy arrives.
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(!library.state.hasSupportedPasteboardContent)
+
+            board.string = "another external copy"
+            await library.state.clipboardDidBecomeActive(pasteboard: board, defaults: defaults)
+            #expect(library.state.hasSupportedPasteboardContent)
         }
 
         @Test("only permission denials count as blocked, never generic format errors")

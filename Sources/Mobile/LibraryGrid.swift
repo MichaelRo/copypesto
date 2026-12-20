@@ -67,8 +67,8 @@ struct LibraryGrid: View {
                 .softBottomScrollEdge()
                 .scrollPosition(id: $position, anchor: .top)
                 .onScrollGeometryChange(
-                    for: Double.self,
-                    of: { Double($0.contentOffset.y) },
+                    for: Int.self,
+                    of: { Int(($0.contentOffset.y / 32).rounded(.towardZero)) },
                     action: { _, _ in ActivityGate.shared.noteActivity() }
                 )
                 .onChange(of: position) { _, first in if hasRestoredPosition { library.scrollAnchor = first } }
@@ -379,6 +379,7 @@ private struct SelectionAwareCard: View {
             isFlashed: isFlashed,
             revision: revision
         )
+        .equatable()
     }
 }
 

@@ -5,12 +5,29 @@ import UIKit
 /// The share extension's principal class (`NSExtensionPrincipalClass`): it hosts the SwiftUI sheet and hands the
 /// shared attachments to the model.
 final class ShareViewController: UIViewController {
-    private lazy var model = ShareModel { [weak self] saved in
-        guard let context = self?.extensionContext else { return }
-        if saved {
+    private lazy var model = ShareModel { [weak self] completion in
+        guard let self, let context = extensionContext else { return }
+        switch completion {
+        case let .saved(openURL):
+            if let openURL {
+                openHostApp(openURL)
+            }
             context.completeRequest(returningItems: nil)
-        } else {
+        case .cancelled:
             context.cancelRequest(withError: CocoaError(.userCancelled))
+        }
+    }
+
+    /// Opens Pesto's own `pesto://` deep link via the responder chain's `UIApplication.open(_:options:)` (same pattern
+    /// as `HostURLOpener` in the keyboard extension; uses only public Swift API, never string-built selectors).
+    private func openHostApp(_ url: URL) {
+        var responder: UIResponder? = self
+        while let current = responder {
+            if let application = current as? UIApplication {
+                application.open(url, options: [:], completionHandler: nil)
+                return
+            }
+            responder = current.next
         }
     }
 

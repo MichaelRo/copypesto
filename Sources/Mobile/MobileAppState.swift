@@ -36,6 +36,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var lastClipCopyAt: Date?
     var automaticCaptureStatus: AutomaticCaptureStatus
     var hasSupportedPasteboardContent = false
+    /// Change count already consumed (copied from Pesto, pasted via toolbar/banner, or auto-added) so the toolbar
+    /// PasteButton stays hidden until a fresh external copy increments `UIPasteboard.changeCount`.
+    @ObservationIgnored var consumedPasteboardChange: Int?
     /// Counts saved text edits; the grid reads it to draw an edited card again (`MobileAppState+TextEdit.swift`).
     var textEdits = 0
     /// Counts explicit user/shortcut/inbox additions so `LibraryGrid` resorts and scrolls duplicates to the top without

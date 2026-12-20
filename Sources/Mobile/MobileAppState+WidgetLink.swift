@@ -80,6 +80,10 @@ extension MobileAppState {
             heldLink = url
             return .ignored
         }
+        if appLink == .importInbox {
+            inboxDidBecomeActive()
+            return .shown
+        }
         linkedSettings = LinkedSettings(target: appLink, serial: (linkedSettings?.serial ?? 0) + 1)
         return .shown
     }

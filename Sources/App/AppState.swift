@@ -407,6 +407,8 @@ final class AppState {
     @ObservationIgnored var menuBarIconIsOnScreen: (@MainActor () -> Bool)?
     /// Shows the fill-in prompt for a snippet and answers nil when it is cancelled (set by the delegate).
     @ObservationIgnored var askFillIns: (@MainActor (String, [SnippetField], SnippetFills) async -> SnippetFills?)?
+    /// Confirms unmasking a hard-matcher secret clip (card number, key, token, or password hash). Nil uses NSAlert.
+    @ObservationIgnored var confirmHardSecretOverride: (@MainActor (Bool) -> Bool)?
     /// Floats a notice that does not need the shelf (set by the delegate).
     @ObservationIgnored var showToast: (@MainActor (StatusToast) -> Void)?
     @ObservationIgnored var openFloatingWindowFromOverlay: (@MainActor () -> Void)?

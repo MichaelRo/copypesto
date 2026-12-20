@@ -59,6 +59,9 @@ public extension StorageService {
             throw error
         }
         for clip in clips {
+            recognizedTexts.delete(ids: [clip.id])
+            ThumbnailService.invalidate(id: clip.id)
+            BarcodeDetector.invalidate(id: clip.id)
             similarity.remove(clip.id)
             lastItemStore.clear(ifItemID: clip.id)
             mirrorIfNewest(clip)
@@ -72,20 +75,32 @@ public extension StorageService {
         recordSecretChoice(of: clips, before: before, change: change, hidden: true)
     }
 
-    /// Shows a clip the scan's heuristics masked (or the person hid), and teaches the heuristics to skip this exact
-    /// text; every other clip holding it that was hidden the same way is shown with it. Refused when an exact matcher
-    /// still finds a secret in it: those are never relaxed.
+    /// Shows a hidden clip (and its exact twins). Heuristic and user-marked clips unmask directly and may teach a local
+    /// rule; hard-matcher detections require `confirmedHardMatch: true`, unmask only these clips via `shownByChoice`,
+    /// and never teach a global relaxation rule (ADR 0003).
     @discardableResult
-    func showAsNotSecret(id: UUID) throws -> SecretChoiceOutcome {
+    func showAsNotSecret(id: UUID, confirmedHardMatch: Bool = false) throws -> SecretChoiceOutcome {
         guard let item = try choosableClip(id: id) else { return .missing }
-        if let refusal = try notASecretRefusal(for: item) { return refusal }
-        guard let text = item.blob?.decryptedText() else { return .notText }
-        let heuristicsFlagIt = SensitiveContentDetector.detect(in: text) != nil
+        let policy = try notASecretPolicy(for: item)
+        let isHardMatch: Bool
+        switch policy {
+        case .allow:
+            isHardMatch = false
+        case .confirmHardMatch:
+            guard confirmedHardMatch else { return .stillSecret }
+            isHardMatch = true
+        case let .refuse(outcome):
+            return outcome
+        }
+        let text = item.type == .image ? nil : item.blob?.decryptedText()
+        if item.type != .image, text == nil { return .notText }
+        let heuristicsFlagIt = text.map { SensitiveContentDetector.detect(in: $0) != nil } ?? false
         let clips = try [item] + twins(of: item) { SecretChoice.offered(for: $0) == .notASecret }
         let before = clips.map { ClipSnapshot(item: $0, linkPreviewFile: nil) }
         do {
+            let preview = text.map { String($0.prefix(500)) } ?? ""
             for clip in clips {
-                try applySensitivity(nil, preview: String(text.prefix(500)), to: clip)
+                try applySensitivity(nil, preview: preview, to: clip)
                 clip.updateMetadata { $0.shownByChoice = true }
             }
             PreviewTextCache.shared.clear()
@@ -95,24 +110,39 @@ public extension StorageService {
             throw error
         }
         for clip in clips {
+            if clip.type == .image { ThumbnailService.invalidate(id: clip.id) }
             lastItemStore.clear(ifItemID: clip.id)
             mirrorIfNewest(clip)
-            startEmbedding(for: clip, text: text)
-            noteSignature(of: clip, text: text)
+            if let text {
+                startEmbedding(for: clip, text: text)
+                noteSignature(of: clip, text: text)
+            }
         }
-        let change = learnedRules.learns ? LearnedSensitivityJudge.change(
-            showingTextWithHash: item.contentHash, heuristicsFlagIt: heuristicsFlagIt, rules: learnedRules.all(),
-            at: clock(), sourceAppName: item.sourceAppName
-        ) : .none
+        let change: LearnedRuleChange = if !isHardMatch, learnedRules.learns {
+            LearnedSensitivityJudge.change(
+                showingTextWithHash: item.contentHash, heuristicsFlagIt: heuristicsFlagIt, rules: learnedRules.all(),
+                at: clock(), sourceAppName: item.sourceAppName
+            )
+        } else {
+            .none
+        }
         recordSecretChoice(of: clips, before: before, change: change, hidden: false)
         return .saved
     }
 
-    /// Why Not a Secret would be refused, asked before Touch ID so the person is not asked for nothing: nil when the
-    /// clip can be shown.
+    /// What Not a Secret requires for this clip, asked before confirmation or Touch ID.
+    func notASecretPolicy(id: UUID) throws -> SecretChoice.NotASecretPolicy {
+        guard let item = try choosableClip(id: id) else { return .refuse(.missing) }
+        return try notASecretPolicy(for: item)
+    }
+
+    /// Why Not a Secret would be refused without hard-match confirmation; nil when it can be shown directly.
     func notASecretRefusal(id: UUID) throws -> SecretChoiceOutcome? {
-        guard let item = try choosableClip(id: id) else { return .missing }
-        return try notASecretRefusal(for: item)
+        switch try notASecretPolicy(id: id) {
+        case .allow: nil
+        case .confirmHardMatch: .stillSecret
+        case let .refuse(outcome): outcome
+        }
     }
 }
 
@@ -142,11 +172,16 @@ extension StorageService {
         )))
     }
 
-    private func notASecretRefusal(for item: ClipboardItem) throws -> SecretChoiceOutcome? {
-        guard item.sensitivityRaw != nil else { return .unchanged }
-        guard SecretChoice.offered(for: item) == .notASecret else { return .stillSecret }
-        guard let text = item.blob?.decryptedText() else { return .notText }
-        return SensitiveContentDetector.detect(in: text, relaxingHeuristics: true) == nil ? nil : .stillSecret
+    private func notASecretPolicy(for item: ClipboardItem) throws -> SecretChoice.NotASecretPolicy {
+        guard item.sensitivityRaw != nil else { return .refuse(.unchanged) }
+        guard SecretChoice.offered(for: item) == .notASecret else { return .refuse(.stillSecret) }
+        if item.type == .image {
+            return item.sensitivity?.requiresOverrideConfirmation == true ? .confirmHardMatch : .allow
+        }
+        guard let text = item.blob?.decryptedText() else { return .refuse(.notText) }
+        let hardMatch = item.sensitivity?.requiresOverrideConfirmation == true
+            || SensitiveContentDetector.detect(in: text, relaxingHeuristics: true) != nil
+        return hardMatch ? .confirmHardMatch : .allow
     }
 
     /// The other clips that hold this clip's text (ADR 0016) and are in the state the choice changes.

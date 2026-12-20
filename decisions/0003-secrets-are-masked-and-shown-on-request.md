@@ -84,9 +84,12 @@ on-device admission with hiding previously flagged clips (leaving existing histo
   their existing behavior. Search never reveals flagged clips while Strict is on.
 
 **Personal & learned sensitivity rules (device-local, asymmetric).**
-- **Treat as Secret** (text/code → `markedSecret`) and **Not a Secret** (only for heuristic matches `api_key`, `password`,
-  `markedSecret`, behind authentication; refuses hard matchers: credit cards, private keys, JWTs, vendor-prefixed tokens,
-  SSNs, bcrypt/argon2 hashes, `credential`).
+- **Treat as Secret** (text, code, and pictures → `markedSecret`, purging recognized-text files, thumbnails, barcodes
+  and sidecars) and **Not a Secret** (behind authentication; heuristic matches `api_key`, `password`, `markedSecret`
+  unmask directly and may teach a local `notSecretValue` rule, while hard matchers — credit cards, private keys, JWTs,
+  vendor-prefixed tokens, SSNs, bcrypt/argon2 hashes — require an explicit warning confirmation + authentication and
+  unmask only that clip and its exact twins via `shownByChoice`, never relaxing global hard matchers for future copies;
+  temporary password-manager `credential` copies remain excluded).
 - **Mark as Sensitive** is offered on every clip type via `ItemMetadata.alwaysCovered` (sealed, device-local), covering
   the clip in every filter mode (`ClipboardItem.isCoveredByContentFilter(in:)`).
 - **Always Cover Clips from *App*** (`coverApp(bundleID)`) is taught only by that explicit menu command or Settings →

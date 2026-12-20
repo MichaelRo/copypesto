@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import AppKit
 import Foundation
 import os
 import PestoCore
@@ -9,7 +10,7 @@ extension AppState {
     private static let secretChoiceLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "SecretChoice")
 
     private static var stillSecretMessage: String {
-        String(localized: "This text still holds a card number, key or token, so Pesto keeps it hidden.")
+        String(localized: "This clip is a temporary password-manager copy, so Pesto keeps it hidden.")
     }
 
     func treatAsSecret(_ id: UUID) {
@@ -47,18 +48,46 @@ extension AppState {
     }
 
     /// Not a Secret, asked for after Touch ID or the password: in the shelf when asked from it, in the system's dialog
-    /// when asked from the Clip window, which sits above the shelf. The refusal, if any, comes back in words for the
-    /// place that asked to show.
+    /// when asked from the Clip window, which sits above the shelf. Hard-matcher detections ask for an explicit warning
+    /// confirmation first (ADR 0003).
     func showAsNotSecret(_ id: UUID, inShelf: Bool) async -> String? {
-        if let service = storageService, await (try? service.notASecretRefusal(id: id)) == .stillSecret {
-            return Self.stillSecretMessage
+        var confirmedHardMatch = false
+        if let service = storageService, let policy = try? await service.notASecretPolicy(id: id) {
+            switch policy {
+            case .allow:
+                break
+            case .confirmHardMatch:
+                guard confirmHardSecret(inShelf: inShelf) else { return nil }
+                confirmedHardMatch = true
+            case let .refuse(outcome):
+                return outcome == .stillSecret ? Self.stillSecretMessage : nil
+            }
         }
         let reason = String(localized: "Show a clip that is hidden on the shelf")
         guard await authenticateInShelf(reason: reason, inShelf: inShelf) else { return nil }
-        return await applySecretChoice(.notASecret, to: id)
+        return await applySecretChoice(.notASecret, to: id, confirmedHardMatch: confirmedHardMatch)
     }
 
-    private func applySecretChoice(_ choice: SecretChoice, to id: UUID) async -> String? {
+    private func confirmHardSecret(inShelf: Bool) -> Bool {
+        if let override = confirmHardSecretOverride { return override(inShelf) }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Show this clip on the shelf?")
+        alert.informativeText = String(
+            localized: """
+            Pesto detected a card number, key, token, or password hash in this clip. \
+            Showing it unmasks only this clip on this Mac — future copies will still be hidden.
+            """
+        )
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Show Anyway"))
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private func applySecretChoice(
+        _ choice: SecretChoice, to id: UUID, confirmedHardMatch: Bool = false
+    ) async
+    -> String? {
         guard let service = storageService, !isHistoryLockedNow() else { return nil }
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: clipsHoldingTheTextOf(id))
@@ -66,7 +95,7 @@ extension AppState {
         do {
             outcome = switch choice {
             case .treatAsSecret: try await service.treatAsSecret(id: id)
-            case .notASecret: try await service.showAsNotSecret(id: id)
+            case .notASecret: try await service.showAsNotSecret(id: id, confirmedHardMatch: confirmedHardMatch)
             }
         } catch {
             Self.secretChoiceLogger.error("A secret choice failed: \(error.localizedDescription, privacy: .public)")

@@ -87,15 +87,16 @@ struct BulkTreatAsSecretTests {
         #expect(service.undoHistory.recordedCount == 2, "nothing changed, so nothing to undo")
     }
 
-    @Test("a selection offers Treat as Secret for its unmasked texts only")
-    func whenASelectionIsPlanned_thenOnlyTextsOfferedTreatAsSecretAreTargets() {
-        let text = UUID(), secret = UUID(), picture = UUID(), pending = UUID()
+    @Test("a selection offers Treat as Secret for unmasked texts, code, and pictures only")
+    func whenASelectionIsPlanned_thenOnlyEligibleClipsAreTargets() {
+        let text = UUID(), secret = UUID(), picture = UUID(), link = UUID(), pending = UUID()
         let targets = ShelfBulk.treatAsSecretTargets([
             .init(id: text, type: .text, sensitivityRaw: nil, analysisPending: false),
             .init(id: secret, type: .text, sensitivityRaw: "markedSecret", analysisPending: false),
             .init(id: picture, type: .image, sensitivityRaw: nil, analysisPending: false),
+            .init(id: link, type: .url, sensitivityRaw: nil, analysisPending: false),
             .init(id: pending, type: .code, sensitivityRaw: nil, analysisPending: true)
         ])
-        #expect(targets == [text])
+        #expect(targets == [text, picture])
     }
 }

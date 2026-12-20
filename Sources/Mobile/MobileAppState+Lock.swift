@@ -26,6 +26,7 @@ extension MobileAppState {
         historyLock.deviceDidLock()
         secretReveal.hideAll()
         decodedJWT = nil
+        pendingHardSecretOverrideID = nil
         if historyLock.isLocked {
             CardMedia.clearAnimationCache()
             forgetUnlockedState()
@@ -79,6 +80,7 @@ extension MobileAppState {
         Self.clearImportStaging()
         secretReveal.hideAll()
         decodedJWT = nil
+        pendingHardSecretOverrideID = nil
         closeAI()
         storageService?.undoHistory.clear()
         sync?.endPairingCode()

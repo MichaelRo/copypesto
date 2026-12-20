@@ -68,7 +68,11 @@ struct ClipInspectorPreview: View {
         guard !appState.isHistoryLockedNow(), let service = appState.storageService else { return nil }
         do {
             return try await service.hoverClip(
-                id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
+                id: id,
+                collectionLock: appState.collectionLock,
+                scope: appState.selectedCollectionID,
+                secretShown: appState.revealedSecretIDs.contains(id),
+                showsNSFW: appState.revealedCoverIDs.contains(id)
             )
         } catch {
             Self.logger.error("Reading clip details failed: \(error.localizedDescription, privacy: .public)")

@@ -165,35 +165,6 @@ extension URLMetadataFetcher {
     /// re-hit the host. Bounded by `maxDownloadBytes` and cleared on lock/clear.
     public static let remoteOutcomeTTL: Duration = .seconds(600)
 
-    public nonisolated static func downloadPictureOutcome(
-        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
-    ) async
-    -> Result<Data?, FetchError> {
-        guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return .failure(.blocked) }
-        if session === URLSession.shared, let backend = MediaFetching.current {
-            return await .success(backend.downloadPicture(from: url, accept: accept))
-        }
-        guard LinkPreviewEligibility.isEligible(url),
-              await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else
-        {
-            return .failure(.blocked)
-        }
-        var request = URLRequest(url: url, timeoutInterval: 15)
-        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(accept, forHTTPHeaderField: "Accept")
-        switch await BoundedDownload.run(
-            request: request, limit: maxDownloadBytes, mode: .rejectOverLimit, timeoutForResource: 15, session: session
-        ) {
-        case let .success(data, _):
-            return .success(data)
-        case let .failure(failure):
-            if let mapped = mapDownloadFailure(failure) as? FetchError {
-                return .failure(mapped)
-            }
-            return .success(nil)
-        }
-    }
-
     func fetchRemotePicture(
         from address: URL, mayFetch: @escaping @Sendable () async -> Bool,
         download: @escaping @Sendable (URL) async -> Data?

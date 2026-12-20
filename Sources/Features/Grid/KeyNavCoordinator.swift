@@ -246,6 +246,7 @@ final class KeyNavCoordinator {
             onCancelConfirmation?()
             return nil
         case 36, 76:
+            guard !event.isARepeat else { return nil }
             guard !controlHasFocus(event) else { return event }
             onConfirm?()
             return nil

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import AppKit
 import Foundation
 import PestoCore
 import Testing
@@ -220,6 +221,94 @@ extension HostedGlobals {
             let lockedCard = ClipboardCard(item: imageItem, isPrivacyBlurred: false, previewsAllowed: false)
             let provider = lockedCard.makeItemProvider()
             #expect(provider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
+        }
+
+        @Test("In-shelf hard-secret confirmation resolves on confirm, hide, lock, and rejects re-entrancy")
+        func whenInShelfHardSecretConfirmationRuns_thenLifecycleCancelsCleanlyWithoutLeaking() async {
+            let clipID = UUID()
+            let state = AppState()
+            state.isOverlayVisible = true
+
+            let confirmTask = Task { await state.confirmHardSecret(clipID: clipID, surface: .shelf) }
+            await Task.yield()
+            #expect(state.shelfHardSecretConfirmation?.clipID == clipID)
+            #expect(state.shelfHardSecretConfirmation?.surface == .shelf)
+            #expect(await !state.confirmHardSecret(clipID: UUID(), surface: .shelf))
+            #expect(state.shelfHardSecretConfirmation?.clipID == clipID)
+            state.finishHardSecretConfirmation(confirmed: true)
+            #expect(await confirmTask.value)
+            #expect(state.shelfHardSecretConfirmation == nil)
+
+            let hideTask = Task { await state.confirmHardSecret(clipID: clipID, surface: .shelf) }
+            await Task.yield()
+            #expect(state.shelfHardSecretConfirmation != nil)
+            state.isOverlayVisible = false
+            #expect(await !hideTask.value)
+            #expect(state.shelfHardSecretConfirmation == nil)
+
+            state.isPinnedWindowVisible = true
+            let pinnedTask = Task { await state.confirmHardSecret(clipID: clipID, surface: .pinnedWindow) }
+            await Task.yield()
+            #expect(state.shelfHardSecretConfirmation?.surface == .pinnedWindow)
+            state.isPinnedWindowVisible = false
+            #expect(await !pinnedTask.value)
+            #expect(state.shelfHardSecretConfirmation == nil)
+
+            let previousLock = AppDefaults.store.value(for: Setting.biometricLockEnabled)
+            defer { AppDefaults.store.set(previousLock, for: Setting.biometricLockEnabled) }
+            AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
+            state.isOverlayVisible = true
+            let lockTask = Task { await state.confirmHardSecret(clipID: clipID, surface: .shelf) }
+            await Task.yield()
+            #expect(state.shelfHardSecretConfirmation != nil)
+            state.lockHistory()
+            #expect(await !lockTask.value)
+            #expect(state.shelfHardSecretConfirmation == nil)
+        }
+
+        @Test("While confirming, held repeat Return is ignored while fresh Return confirms and Escape cancels")
+        func whenConfirming_thenRepeatReturnIsIgnoredAndFreshReturnConfirms() throws {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                styleMask: [.titled],
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            let coordinator = KeyNavCoordinator()
+            coordinator.isOverlayVisible = true
+            coordinator.hostWindow = window
+            coordinator.isConfirming = true
+
+            var confirmed = 0
+            var cancelled = 0
+            coordinator.onConfirm = { confirmed += 1 }
+            coordinator.onCancelConfirmation = { cancelled += 1 }
+
+            let repeatReturn = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: true, keyCode: 36
+            ))
+            let freshReturn = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 36
+            ))
+            let escape = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 53
+            ))
+
+            #expect(coordinator.handle(repeatReturn) == nil)
+            #expect(confirmed == 0)
+
+            #expect(coordinator.handle(freshReturn) == nil)
+            #expect(confirmed == 1)
+
+            #expect(coordinator.handle(escape) == nil)
+            #expect(cancelled == 1)
         }
     }
 }

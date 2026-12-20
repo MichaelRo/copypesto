@@ -449,10 +449,13 @@ extension ClipboardCard {
         // scrolls that began over a tag, so the shelf stuck.
         return HStack(spacing: 3) {
             ForEach(item.tags, id: \.self) { tag in
-                Button {
-                    tagToRemove = tag
-                    showRemoveTagConfirmation = true
-                } label: {
+                PopUpMenuButton(items: [.action(String(localized: "Remove Tag")) {
+                    edit { clip in
+                        var updated = clip.tags
+                        updated.removeAll { $0 == tag }
+                        clip.tags = updated
+                    }
+                }]) {
                     HStack(spacing: 4) {
                         Circle().fill(tagColor(for: tag)).frame(width: 6, height: 6)
                         Text(tag)
@@ -469,25 +472,7 @@ extension ClipboardCard {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Tag \(tag)")
-                .accessibilityHint("Removes this tag after confirming")
-                .confirmationDialog(
-                    "Remove tag \"\(tag)\"?",
-                    isPresented: Binding(
-                        get: { showRemoveTagConfirmation && tagToRemove == tag },
-                        set: { if !$0 { showRemoveTagConfirmation = false } }
-                    ),
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove", role: .destructive) {
-                        edit { clip in
-                            var updated = clip.tags
-                            updated.removeAll { $0 == tag }
-                            clip.tags = updated
-                        }
-                        showRemoveTagConfirmation = false
-                        tagToRemove = nil
-                    }
-                }
+                .accessibilityHint("Opens tag actions")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -38,6 +38,7 @@ extension AppState {
         isDragging = false
         draggingPinboardID = nil
         isCreatingCollection = false
+        cancelHardSecretConfirmation()
         closeTextEditor?()
         closeNewClip?()
         clipboardBeforeLastItemWrite = ""
@@ -78,6 +79,7 @@ extension AppState {
             isDragging = false
             draggingPinboardID = nil
             isCreatingCollection = false
+            cancelHardSecretConfirmation()
             if closesTextEditor { closeTextEditor?() }
             clipboardBeforeLastItemWrite = ""
             storageService?.undoHistory.clear()

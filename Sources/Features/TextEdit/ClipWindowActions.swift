@@ -94,7 +94,7 @@ struct ClipWindowActions {
             return [.action(String(localized: "Treat as Secret")) { appState.treatAsSecret(id) }]
         case .notASecret:
             return [.action(String(localized: "Not a Secret")) {
-                Task { if let refusal = await appState.showAsNotSecret(id, inShelf: false) { report(refusal) } }
+                Task { if let refusal = await appState.showAsNotSecret(id, surface: .clipWindow) { report(refusal) } }
             }]
         case nil:
             return []

@@ -214,7 +214,7 @@ struct GridView: View {
                 isSearchActive: appState.isSearchActive,
                 isOverlayVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible,
                 isEditingCollection: appState.isEditingCollection,
-                isConfirming: pendingDelete != nil,
+                isConfirming: isConfirmingAction,
                 isLocked: appState.isHistoryLocked,
                 onEscape: handleEscape,
                 onDismissShelf: isPinnedHost ? nil : { appState.close() },
@@ -251,8 +251,8 @@ struct GridView: View {
                 onAskFromSearch: { Task { await appState.askPesto() } },
                 onShowHidden: showFocusedHidden,
                 onShowDetails: showFocusedDetails,
-                onConfirm: confirmDelete,
-                onCancelConfirmation: { pendingDelete = nil },
+                onConfirm: handleConfirmKey,
+                onCancelConfirmation: handleCancelConfirmationKey,
                 onSearch: { appState.isSearchActive = true },
                 onSaveImage: saveFocusedImage,
                 onQuickLook: quickLookFocused,
@@ -303,35 +303,13 @@ struct GridView: View {
             .onChange(of: noResultsAdvice, initial: true) { _, advice in
                 appState.noResultsAdvice = advice
             }
-            .overlay {
-                if let emptyState {
-                    ShelfEmptyStateView(
-                        state: emptyState,
-                        query: appState.searchText.trimmingCharacters(in: .whitespaces),
-                        advice: noResultsAdvice,
-                        hasKeyboardCursor: appState.isKeyboardOnNoResultsAdvice,
-                        onAction: { action in
-                            switch action {
-                            case .openPrivacySettings: PasteboardAccessSettings.open()
-                            case .resumeCapturing: appState.resumeCapturing?()
-                            case .unlockCollection:
-                                if let id = appState.selectedCollectionID {
-                                    Task { _ = await appState.openLockedCollection(id) }
-                                }
-                            }
-                        },
-                        onAdvice: apply,
-                        asksFirst: offersAskOnNoResults && AskHeuristic.looksLikeQuestion(appState.searchText),
-                        onAsk: offersAskOnNoResults ? { Task { await appState.askPesto() } } : nil
-                    )
-                }
-            }
+            .overlay { emptyStateOverlay }
         }
         .padding(.bottom, ShelfHeight.bottomSlot)
         .overlay(alignment: .bottomTrailing) {
             if !copyOnly, selection.count > 1 {
                 actionBar
-                    .disabled(pendingDelete != nil)
+                    .disabled(isConfirmingAction)
                     .padding(.trailing, 16)
                     .padding(.bottom, ShelfHeight.bottomCapsuleInset())
                     .transition(.opacity.combined(with: .offset(y: 8)).combined(with: .scale(
@@ -340,18 +318,8 @@ struct GridView: View {
             }
         }
         .animation(Motion.animation(.pestoMove), value: selection.count > 1)
-        .overlay {
-            if let ids = pendingDelete {
-                ZStack {
-                    Color.clear.contentShape(Rectangle()).onTapGesture { pendingDelete = nil }
-                    ShelfDeleteConfirmation(
-                        count: ids.count, undoableCount: undoableDeletionCount(ids), onConfirm: confirmDelete
-                    ) { pendingDelete = nil }
-                }
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            }
-        }
-        .animation(Motion.animation(.pestoQuick), value: pendingDelete != nil)
+        .overlay { confirmationOverlay }
+        .animation(Motion.animation(.pestoQuick), value: isConfirmingAction)
         // Single consolidated handler — three separate handlers existed before, making it
         // hard to reason about ordering and easy to accidentally add a fourth.
         .onChange(of: appState.uiTestWalkRequest) { _, _ in walkShelfToEnd() }
@@ -387,24 +355,42 @@ struct GridView: View {
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
+                pendingDelete = nil
                 hideSecretsGeneration += 1
                 quickLookController.close()
             }
         }
+        .onChange(of: isPrivacyBlurred) { _, blurred in
+            if blurred {
+                pendingDelete = nil
+                appState.cancelHardSecretConfirmation(for: confirmationSurface)
+            }
+        }
+        .onChange(of: appState.isSearchActive) { _, _ in
+            appState.cancelHardSecretConfirmation(for: confirmationSurface)
+        }
+        .onChange(of: appState.shelfHardSecretConfirmation?.id) { _, id in
+            if id != nil { pendingDelete = nil }
+        }
         .task(id: appState.searchText) { await updateSemanticResults() }
         .onChange(of: appState.selectedCollectionID) { old, new in
+            appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
             previousCollectionID = new
             collectionSwitched(from: old, to: new)
         }
         .onChange(of: appState.showPinnedOnly) { _, _ in
+            appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
             focusedIndex = 0
             scrollToStart()
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in
             guard isPinnedHost else { return }
-            if !visible { hideSecretsGeneration += 1 }
+            if !visible {
+                pendingDelete = nil
+                hideSecretsGeneration += 1
+            }
             if visible {
                 setDisplayLimit(Self.initialDisplayLimit)
                 focusedIndex = 0
@@ -473,5 +459,87 @@ struct GridView: View {
 
     private var cardStack: some View {
         cardRow
+    }
+}
+
+private extension GridView {
+    var confirmationSurface: AppState.SecretConfirmationSurface {
+        isPinnedHost ? .pinnedWindow : .shelf
+    }
+
+    var activeHardSecretConfirmation: AppState.HardSecretConfirmation? {
+        guard let confirmation = appState.shelfHardSecretConfirmation,
+              confirmation.surface == confirmationSurface else { return nil }
+        return confirmation
+    }
+
+    var isConfirmingAction: Bool {
+        pendingDelete != nil || activeHardSecretConfirmation != nil
+    }
+
+    func handleConfirmKey() {
+        if pendingDelete != nil {
+            confirmDelete()
+        } else if activeHardSecretConfirmation != nil {
+            appState.finishHardSecretConfirmation(confirmed: true)
+        }
+    }
+
+    func handleCancelConfirmationKey() {
+        if pendingDelete != nil {
+            pendingDelete = nil
+        } else if activeHardSecretConfirmation != nil {
+            appState.cancelHardSecretConfirmation(for: confirmationSurface)
+        }
+    }
+
+    @ViewBuilder
+    var emptyStateOverlay: some View {
+        if let emptyState {
+            ShelfEmptyStateView(
+                state: emptyState,
+                query: appState.searchText.trimmingCharacters(in: .whitespaces),
+                advice: noResultsAdvice,
+                hasKeyboardCursor: appState.isKeyboardOnNoResultsAdvice,
+                onAction: { action in
+                    switch action {
+                    case .openPrivacySettings: PasteboardAccessSettings.open()
+                    case .resumeCapturing: appState.resumeCapturing?()
+                    case .unlockCollection:
+                        if let id = appState.selectedCollectionID {
+                            Task { _ = await appState.openLockedCollection(id) }
+                        }
+                    }
+                },
+                onAdvice: apply,
+                asksFirst: offersAskOnNoResults && AskHeuristic.looksLikeQuestion(appState.searchText),
+                onAsk: offersAskOnNoResults ? { Task { await appState.askPesto() } } : nil
+            )
+        }
+    }
+
+    @ViewBuilder
+    var confirmationOverlay: some View {
+        if let ids = pendingDelete {
+            ZStack {
+                Color.clear.contentShape(Rectangle()).onTapGesture { pendingDelete = nil }
+                ShelfDeleteConfirmation(
+                    count: ids.count, undoableCount: undoableDeletionCount(ids), onConfirm: confirmDelete
+                ) { pendingDelete = nil }
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        } else if let confirmation = activeHardSecretConfirmation {
+            ZStack {
+                Color.clear.contentShape(Rectangle()).onTapGesture {
+                    appState.cancelHardSecretConfirmation(for: confirmation.surface)
+                }
+                ShelfSecretConfirmation(
+                    surface: confirmation.surface,
+                    onConfirm: { appState.finishHardSecretConfirmation(confirmed: true) },
+                    onCancel: { appState.cancelHardSecretConfirmation(for: confirmation.surface) }
+                )
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        }
     }
 }

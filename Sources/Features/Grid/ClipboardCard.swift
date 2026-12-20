@@ -84,8 +84,6 @@ struct ClipboardCard: View {
     @State var noteText = ""
     @State var showTagPopover = false
     @State var tagText = ""
-    @State var tagToRemove: String?
-    @State var showRemoveTagConfirmation = false
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?

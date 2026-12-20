@@ -39,7 +39,8 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         var stoppedEarly = false
         var externallyCancelled = false
         var metricsCollected = false
-        var ssrfBlocked = false
+        var privatePeerSeen = false
+        var missingNetworkAddress = false
     }
 
     private final class SharedSessionRouter: NSObject, URLSessionDataDelegate, Sendable {
@@ -349,12 +350,18 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
 
     /// Exposed for unit tests simulating DNS-rebinding / metrics ordering without real sockets.
     func recordMetrics(transactions: [(fetchType: URLSessionTaskMetrics.ResourceFetchType, remoteAddress: String?)]) {
-        let blocked = Self.shouldBlock(transactions: transactions)
+        let hasPrivate = Self.hasPrivateRemoteAddress(in: transactions.map(\.remoteAddress))
+        let missingAddress = transactions.contains { transaction in
+            transaction.fetchType == .networkLoad && (transaction.remoteAddress?.isEmpty ?? true)
+        }
         state.withLock { current in
             current.metricsCollected = true
-            if blocked {
-                current.ssrfBlocked = true
+            if hasPrivate {
+                current.privatePeerSeen = true
                 current.data = Data()
+            }
+            if missingAddress {
+                current.missingNetworkAddress = true
             }
         }
     }
@@ -362,13 +369,13 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
     public func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: (any Error)?) {
         let outcome: Outcome = state.withLock { current in
             if current.externallyCancelled { return .failure(.cancelled) }
-            if current.ssrfBlocked || !current.metricsCollected { return .failure(.ssrfBlocked) }
-            if error == nil { return .success(data: current.data, finalURL: current.finalURL) }
-            if current.stoppedEarly, let error, Self.isCancelledError(error) {
-                return .success(data: current.data, finalURL: current.finalURL)
+            if current.privatePeerSeen { return .failure(.ssrfBlocked) }
+            if let error, !(current.stoppedEarly && Self.isCancelledError(error)) {
+                let code = (error as? URLError)?.code ?? URLError.Code(rawValue: (error as NSError).code)
+                return .failure(.transport(code))
             }
-            let code = (error as? URLError)?.code ?? URLError.Code(rawValue: (error as NSError?)?.code ?? -1)
-            return .failure(.transport(code))
+            if current.missingNetworkAddress || !current.metricsCollected { return .failure(.ssrfBlocked) }
+            return .success(data: current.data, finalURL: current.finalURL)
         }
         finish(outcome)
     }

@@ -14,7 +14,9 @@ public enum SVGThumbnail {
     public static let maxPixel = 4096
 
     public static func looksLikeSVG(_ data: Data) -> Bool {
-        guard let head = String(bytes: data.prefix(512), encoding: .utf8) else { return false }
+        guard !data.isEmpty else { return false }
+        // swiftlint:disable:next optional_data_string_conversion
+        let head = String(decoding: data.prefix(512), as: UTF8.self)
         return head.contains("<svg")
     }
 

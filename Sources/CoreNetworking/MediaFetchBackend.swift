@@ -5,6 +5,19 @@ import Synchronization
 public protocol MediaFetchBackend: Sendable {
     func fetchLinkPreview(url: URL) async throws -> URLPreviewResult
     func downloadPicture(from url: URL, accept: String) async -> Data?
+    func downloadPictureOutcome(
+        from url: URL, accept: String
+    ) async
+        -> Result<Data?, URLMetadataFetcher.FetchError>
+}
+
+public extension MediaFetchBackend {
+    func downloadPictureOutcome(
+        from url: URL, accept: String
+    ) async
+    -> Result<Data?, URLMetadataFetcher.FetchError> {
+        await .success(downloadPicture(from: url, accept: accept))
+    }
 }
 
 public enum MediaFetching {

@@ -129,13 +129,11 @@ struct UntrustedDecodeHardeningTests {
             }
         }
 
-        let previous = MediaDecoding.current
-        MediaDecoding.install(FailingDecodeBackend())
-        defer { MediaDecoding.install(previous) }
-
         let sample = try Self.solidPNG(width: 16, height: 16)
-        #expect(await OCRService().recognize(imageData: sample) == nil)
-        #expect(await BarcodeDetector.detect(in: sample).isEmpty)
+        await MediaDecoding.$taskOverride.withValue(FailingDecodeBackend()) {
+            #expect(await OCRService().recognize(imageData: sample) == nil)
+            #expect(await BarcodeDetector.detect(in: sample).isEmpty)
+        }
     }
 
     @Test(

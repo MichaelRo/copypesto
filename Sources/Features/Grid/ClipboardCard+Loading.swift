@@ -121,7 +121,7 @@ extension ClipboardCard {
         switch fetchResult {
         case let .success(result):
             await applyFetchedPreview(result, stored: stored, itemID: itemID)
-        case let .failure(error) where !LinkPreviewLoader.isTransient(error):
+        case let .failure(error) where LinkPreviewLoader.marksClipAsFetched(after: error):
             let saving = PerfSignposts.shelf.begin("metadataSave")
             derive {
                 $0.linkPreviewFetched = true

@@ -542,9 +542,17 @@ public extension URLMetadataFetcher {
     -> Result<Data?, FetchError> {
         guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return .failure(.blocked) }
         if session === URLSession.shared, let backend = MediaFetching.current {
-            return await .success(backend.downloadPicture(from: url, accept: accept))
+            return await backend.downloadPictureOutcome(from: url, accept: accept)
         }
+        return await downloadPictureOutcomeDirectly(from: url, accept: accept, session: session)
+    }
+
+    nonisolated static func downloadPictureOutcomeDirectly(
+        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
+    ) async
+    -> Result<Data?, FetchError> {
         guard LinkPreviewEligibility.isEligible(url),
+              !SearchEngineHosts.forbidsAutomatedNetworkFetch(url),
               await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else
         {
             return .failure(.blocked)
@@ -569,17 +577,9 @@ public extension URLMetadataFetcher {
         from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
     ) async
     -> Data? {
-        guard LinkPreviewEligibility.isEligible(url),
-              !SearchEngineHosts.forbidsAutomatedNetworkFetch(url),
-              await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 15)
-        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(accept, forHTTPHeaderField: "Accept")
-        switch await BoundedDownload.run(
-            request: request, limit: maxDownloadBytes, mode: .rejectOverLimit, timeoutForResource: 15, session: session
-        ) {
-        case let .success(data, _): return data
-        case .failure: return nil
+        if case let .success(data) = await downloadPictureOutcomeDirectly(from: url, accept: accept, session: session) {
+            return data
         }
+        return nil
     }
 }

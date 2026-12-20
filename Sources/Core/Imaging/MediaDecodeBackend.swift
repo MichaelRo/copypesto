@@ -99,9 +99,10 @@ public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
 
 public enum MediaDecoding {
     private static let backend = Mutex<any MediaDecodeBackend>(InProcessMediaDecodeBackend())
+    @TaskLocal static var taskOverride: (any MediaDecodeBackend)?
 
     public static var current: any MediaDecodeBackend {
-        backend.withLock { $0 }
+        taskOverride ?? backend.withLock { $0 }
     }
 
     public static func install(_ replacement: any MediaDecodeBackend) {

@@ -52,6 +52,9 @@ on-device model keeps every AI feature local at the cost of platform availabilit
 - Zero clip content reaches any cloud AI service and Pesto holds no AI credentials.
 - With link previews on, eligible copied URLs and browser GIF URLs contact their origin host (the privacy guide states
   this plainly). Links behind logins or tokens stay plain links or stills.
+- Well-known NAT64 addresses (`64:ff9b::/96`) are judged by their embedded IPv4 address under the same public-only rule.
+  Private or loopback proxy endpoints remain refused so DNS-rebinding and SSRF checks stay intact, but a `.blocked`
+  refusal does not permanently stamp `linkPreviewFetched = true` on the clip.
 - On-device screening is best-effort and depends on OS model availability; any card can be marked manually (ADR 0003).
 - `NetworkGuardTests` cites this record by path (`decisions/0005-no-network-but-a-short-list-and-ai-on-the-device.md`).
 - Tests: `NetworkGuardTests`, `GIFUpgradeTests`, `ImageSourceAddressTests`, `LinkPreviewEligibilityTests`,

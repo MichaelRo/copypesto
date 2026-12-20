@@ -20,35 +20,29 @@ public enum PasteFlavors {
     }
 
     /// Companion image flavours to write alongside the stored type (PNG and TIFF).
-    /// Cocoa editors (Notes, Mail, Pages, Keynote) expect `public.tiff` with DPI metadata for sharp Retina 2x
-    /// rendering,
-    /// while Chromium, Electron and Web apps require `public.png`.
+    /// Cocoa editors (Notes, Mail, Pages, Keynote) expect `public.tiff` while Chromium, Electron and Web apps
+    /// require `public.png`. Only decodes in-process when `MediaDecoding.current` is in-process; when a sandboxed
+    /// XPC decoder is installed, callers use `companionImageFlavorsAsync(forStoredType:data:)` and this fails closed.
     public static func companionImageFlavors(forStoredType typeIdentifier: String, data: Data) -> [ImageFlavor] {
-        autoreleasepool {
-            let pbType = NSPasteboard.PasteboardType(typeIdentifier)
-            if pbType == .png {
-                guard let rep = NSBitmapImageRep(data: data),
-                      let tiff = rep.tiffRepresentation(using: .none, factor: 0) else { return [] }
-                return [ImageFlavor(type: .tiff, data: tiff)]
-            } else if pbType == .tiff {
-                guard let rep = NSBitmapImageRep(data: data),
-                      let png = rep.representation(using: .png, properties: [:]) else { return [] }
-                return [ImageFlavor(type: .png, data: png)]
-            } else if pbType.rawValue == "com.compuserve.gif" || pbType.rawValue == "public.gif" {
-                // For animated GIFs, write only PNG as a static fallback; omitting TIFF allows Cocoa apps that
-                // support GIF animation to preserve it.
-                guard let rep = NSBitmapImageRep(data: data),
-                      let png = rep.representation(using: .png, properties: [:]) else { return [] }
-                return [ImageFlavor(type: .png, data: png)]
-            } else if pbType.rawValue == "public.jpeg" || pbType.rawValue == "public.heic"
-                || pbType.rawValue == "public.webp" || pbType.rawValue == "org.webmproject.webp"
-            {
-                guard let rep = NSBitmapImageRep(data: data),
-                      let png = rep.representation(using: .png, properties: [:]) else { return [] }
-                return [ImageFlavor(type: .png, data: png)]
-            }
-            return []
+        PasteImageCompanions.inProcessFlavors(forStoredType: typeIdentifier, data: data).map {
+            ImageFlavor(type: NSPasteboard.PasteboardType($0.typeIdentifier), data: $0.data)
         }
+    }
+
+    /// Produces companion image flavours via `MediaDecoding.current.boundedPNG` so raw untrusted image bytes are
+    /// never parsed inside the unsandboxed Mac app (ADR 0019). Fails closed to `[]` if the decoder fails.
+    public nonisolated static func companionImageFlavorsAsync(
+        forStoredType typeIdentifier: String,
+        data: Data
+    ) async
+    -> [ImageFlavor] {
+        await PasteImageCompanions.flavorsAsync(forStoredType: typeIdentifier, data: data).map {
+            ImageFlavor(type: NSPasteboard.PasteboardType($0.typeIdentifier), data: $0.data)
+        }
+    }
+
+    public nonisolated static func needsCompanionImageFlavor(forStoredType typeIdentifier: String) -> Bool {
+        PasteImageCompanions.needsCompanion(forStoredType: typeIdentifier)
     }
 
     /// The plain-text flavour to write next to the stored type; nil when the stored type is already text or is

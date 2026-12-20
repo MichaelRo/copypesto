@@ -449,27 +449,32 @@ extension ClipboardCard {
         // scrolls that began over a tag, so the shelf stuck.
         return HStack(spacing: 3) {
             ForEach(item.tags, id: \.self) { tag in
-                PopUpMenuButton(items: [.action(String(localized: "Remove Tag")) {
-                    edit { clip in
-                        var updated = clip.tags
-                        updated.removeAll { $0 == tag }
-                        clip.tags = updated
+                PopUpMenuButton(
+                    items: [.action(String(localized: "Remove Tag")) {
+                        guard mayFetchPreview() else { return }
+                        edit { clip in
+                            var updated = clip.tags
+                            updated.removeAll { $0 == tag }
+                            clip.tags = updated
+                        }
+                    }],
+                    onOpen: { suppressNextSingleClick = true },
+                    label: {
+                        HStack(spacing: 4) {
+                            Circle().fill(tagColor(for: tag)).frame(width: 6, height: 6)
+                            Text(tag)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(onDark ? over.ink : Color.primary)
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 20)
+                        .background(
+                            onDark ? surface.opacity(PictureScrim.pillOpacity) : tagColor(for: tag).opacity(0.18),
+                            in: Capsule()
+                        )
+                        .contentShape(Capsule())
                     }
-                }]) {
-                    HStack(spacing: 4) {
-                        Circle().fill(tagColor(for: tag)).frame(width: 6, height: 6)
-                        Text(tag)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(onDark ? over.ink : Color.primary)
-                    }
-                    .padding(.horizontal, 6)
-                    .frame(minHeight: 20)
-                    .background(
-                        onDark ? surface.opacity(PictureScrim.pillOpacity) : tagColor(for: tag).opacity(0.18),
-                        in: Capsule()
-                    )
-                    .contentShape(Capsule())
-                }
+                )
                 .buttonStyle(.plain)
                 .accessibilityLabel("Tag \(tag)")
                 .accessibilityHint("Opens tag actions")

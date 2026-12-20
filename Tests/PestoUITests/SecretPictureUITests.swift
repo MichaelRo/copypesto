@@ -87,6 +87,10 @@ final class SecretPictureUITests: PestoUITestCase {
         overlay.typeKey(.return, modifierFlags: [])
 
         waitForNonExistence(coveredPicture, timeout: 10, "confirming with Return should unmask this clip")
+        XCTAssertTrue(
+            card(containing: "image").waitUntilExists(timeout: 10),
+            "unmasked card photo should now appear as an ordinary image card"
+        )
     }
 
     func test_hardMatcherNotASecret_fitsInsideCompactShelfWithoutClipping() {
@@ -100,13 +104,17 @@ final class SecretPictureUITests: PestoUITestCase {
 
         coveredPicture.rightClick()
         chooseMenuItem("Privacy", "Not a Secret")
+        let confirmCard = element(AccessibilityID.hardSecretConfirmationCard)
         let showAnyway = element(AccessibilityID.hardSecretConfirmButton)
         let cancel = element(AccessibilityID.hardSecretCancelButton)
+        XCTAssertTrue(confirmCard.waitUntilExists(timeout: 5))
         XCTAssertTrue(showAnyway.waitUntilExists(timeout: 5))
         XCTAssertTrue(cancel.exists)
         XCTAssertTrue(
-            overlay.frame.contains(showAnyway.frame) && overlay.frame.contains(cancel.frame),
-            "in-shelf confirmation buttons must stay completely inside compact shelf bounds: \(showAnyway.frame)"
+            overlay.frame.contains(confirmCard.frame)
+                && overlay.frame.contains(showAnyway.frame)
+                && overlay.frame.contains(cancel.frame),
+            "confirmation card and buttons must fit inside compact shelf bounds: \(confirmCard.frame)"
         )
         overlay.typeKey(.escape, modifierFlags: [])
         waitForNonExistence(showAnyway, timeout: 5, "Escape should dismiss compact shelf confirmation")

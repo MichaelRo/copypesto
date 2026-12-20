@@ -78,6 +78,9 @@ final class TextEditWindowController {
     /// Closes the window and drops the draft (Cancel, Save, the History Lock).
     func close() {
         guard let window else { return }
+        if let sheet = window.attachedSheet {
+            window.endSheet(sheet, returnCode: .abort)
+        }
         window.close()
         forget()
     }

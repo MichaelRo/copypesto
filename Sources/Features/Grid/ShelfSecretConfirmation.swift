@@ -11,7 +11,6 @@ struct ShelfSecretConfirmation: View {
     let onCancel: () -> Void
     /// Moves VoiceOver onto the warning, as `ShelfDeleteConfirmation` does, so Return is never a surprise.
     @AccessibilityFocusState private var isFocused: Bool
-    @Environment(\.colorSchemeContrast) private var contrast
 
     private var title: String {
         surface == .shelf
@@ -21,25 +20,23 @@ struct ShelfSecretConfirmation: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "exclamationmark.shield.fill")
-                .font(.title2.weight(.medium))
-                .foregroundStyle(Color.statusWarning)
-                .accessibilityHidden(true)
-            Text(title)
-                .scaledFont(size: 13, weight: .semibold)
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.shield.fill")
+                    .font(.headline)
+                    .foregroundStyle(Color.statusWarning)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .scaledFont(size: 13, weight: .semibold)
+            }
             Text(
                 "Pesto detected a card number, key, token, or password hash. "
-                    + "Showing it unmasks only this clip on this Mac. Future copies stay hidden."
+                    + "Showing it unmasks only this clip after Touch ID or your password (\u{2318}Z undoes). "
+                    + "Future copies stay hidden."
             )
             .scaledFont(size: 11)
             .pestoQuiet()
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            Text("Touch ID or your password comes next. You can undo with \u{2318}Z.")
-                .scaledFont(size: 11)
-                .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Button("Cancel", action: onCancel)
                     .buttonStyle(.pestoCapsule(.secondary))
@@ -63,14 +60,15 @@ struct ShelfSecretConfirmation: View {
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel("Return to show anyway, Escape to cancel")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .frame(width: 360)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(width: 380)
         // Solid, not material: over the cards behind it every line of text fails contrast in light mode.
         .background(Color.opaqueSurface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+        .accessibilityIdentifier(AccessibilityID.hardSecretConfirmationCard)
         .accessibilityLabel(title)
         .accessibilityFocused($isFocused)
         .onAppear {

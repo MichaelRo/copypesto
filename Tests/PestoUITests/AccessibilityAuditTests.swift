@@ -121,7 +121,8 @@ final class AccessibilityAuditTests: PestoUITestCase {
         screenshot.name = "\(description) screen"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        let windows = app.windows.allElementsBoundByIndex
+        let windows = ((try? app.snapshot())?.children ?? [])
+            .filter { $0.elementType == .window }
             .map { "\($0.identifier.isEmpty ? "(no identifier)" : $0.identifier) \($0.frame)" }
             .joined(separator: "\n")
         let listing = XCTAttachment(string: windows)
@@ -142,8 +143,7 @@ final class AccessibilityAuditTests: PestoUITestCase {
             AccessibilityID.overlayPanel, AccessibilityID.pinnedPanel, AccessibilityID.quickMenuPanel,
             AccessibilityID.toast
         ] {
-            let panel = element(identifier)
-            if panel.exists { frames.append(panel.frame) }
+            if let snap = try? element(identifier).snapshot() { frames.append(snap.frame) }
         }
         return frames
     }

@@ -84,6 +84,7 @@ struct ClipboardCard: View {
     @State var noteText = ""
     @State var showTagPopover = false
     @State var tagText = ""
+    @State var suppressNextSingleClick = false
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
@@ -144,7 +145,15 @@ struct ClipboardCard: View {
         return popoverCard
             .renderProbe("ClipboardCard")
             .modifier(CardClickGestures(
-                onClick: actions.click.map { click in { click(item, $0) } },
+                onClick: actions.click.map { click in
+                    { gesture in
+                        if gesture == .single, suppressNextSingleClick {
+                            suppressNextSingleClick = false
+                            return
+                        }
+                        click(item, gesture)
+                    }
+                },
                 isFlashing: isFlashing
             ))
             // On the card itself, not on the body that shows the secret: covering and uncovering swaps the drag

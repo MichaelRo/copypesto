@@ -127,7 +127,8 @@ extension GridView {
         .onDrop(
                 of: [
                     UTType.utf8PlainText.identifier, UTType.plainText.identifier,
-                    UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier
+                    UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
+                    UTType.data.identifier
                 ],
                 delegate: CardReorderDropDelegate(
                     appState: appState,

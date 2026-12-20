@@ -266,12 +266,19 @@ public final class HistoryStore {
         defer { fetching.end() }
         let descriptor = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
         do {
+            let previousMediaStates = mediaStatesByID
             items = try context.fetch(descriptor)
             itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            mediaStatesByID = Dictionary(
+            let nextMediaStates = Dictionary(
                 items.map { ($0.id, MediaState(analysisPending: $0.analysisPending, byteSize: $0.byteSize)) },
                 uniquingKeysWith: { first, _ in first }
             )
+            mediaStatesByID = nextMediaStates
+            if nextMediaStates.contains(where: { id, state in
+                previousMediaStates[id].map { $0 != state } ?? false
+            }) {
+                mediaRevision &+= 1
+            }
             refreshPinboards()
             startIndexBuild()
         } catch {
@@ -432,9 +439,9 @@ public final class HistoryStore {
             if filterScopeChanged {
                 structuralRevision &+= 1
             }
-            if mediaChanged {
-                mediaRevision &+= 1
-            }
+        }
+        if mediaChanged {
+            mediaRevision &+= 1
         }
     }
 

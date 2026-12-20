@@ -106,7 +106,7 @@ final class OverlayWindowController {
                 appState.draggingItemID = nil
                 appState.isDragging = false
             }
-            guard !isHiding, appState.isOverlayVisible else { return }
+            guard dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else { return }
             panel.alphaValue = 1
             panel.ignoresMouseEvents = false
         }

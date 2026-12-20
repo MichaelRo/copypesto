@@ -58,6 +58,7 @@ extension AppState {
     /// confirmation first — in-shelf for the shelf and floating window, or as a window sheet for Clip Details
     /// (ADR 0003).
     func showAsNotSecret(_ id: UUID, surface: SecretConfirmationSurface) async -> String? {
+        guard !isHistoryLockedNow() else { return nil }
         var confirmedHardMatch = false
         if let service = storageService, let policy = try? await service.notASecretPolicy(id: id) {
             switch policy {
@@ -70,6 +71,7 @@ extension AppState {
                 return outcome == .stillSecret ? Self.stillSecretMessage : nil
             }
         }
+        guard !isHistoryLockedNow() else { return nil }
         let reason = String(localized: "Show a clip that is hidden on the shelf")
         guard await authenticateInShelf(
             reason: reason, inShelf: surface == .shelf, requireFresh: confirmedHardMatch
@@ -79,6 +81,7 @@ extension AppState {
 
     func confirmHardSecret(clipID: UUID, surface: SecretConfirmationSurface) async -> Bool {
         if let override = confirmHardSecretOverride { return override(surface != .clipWindow) }
+        guard !isHistoryLockedNow() else { return false }
         switch surface {
         case .shelf, .pinnedWindow:
             let surfaceVisible = surface == .shelf ? isOverlayVisible : isPinnedWindowVisible
@@ -88,6 +91,8 @@ extension AppState {
                 shelfHardSecretConfirmation = HardSecretConfirmation(clipID: clipID, surface: surface)
             }
         case .clipWindow:
+            let targetWindow = clipWindow?() ?? (clipWindow == nil ? NSApp.keyWindow : nil)
+            guard let window = targetWindow, window.isVisible, window.attachedSheet == nil else { return false }
             return await withSystemAuthenticationDialog {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
@@ -103,13 +108,10 @@ extension AppState {
                 cancel.keyEquivalent = "\u{1b}"
                 let showAnyway = alert.addButton(withTitle: String(localized: "Show Anyway"))
                 showAnyway.hasDestructiveAction = true
-                if let window = clipWindow?() ?? NSApp.keyWindow {
-                    let response = await withCheckedContinuation { continuation in
-                        alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
-                    }
-                    return response == .alertSecondButtonReturn
+                let response = await withCheckedContinuation { continuation in
+                    alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
                 }
-                return alert.runModal() == .alertSecondButtonReturn
+                return response == .alertSecondButtonReturn
             }
         }
     }

@@ -177,6 +177,23 @@ struct SearchTokenParserTests {
             filterWords: ["תמונות"]
         )
         #expect(groundedSingle == AskPestoQuery(keywords: "", types: [.image], range: .all))
+
+        // Short/ASCII filter words must never strip unrelated content words via substring overlap.
+        let installQuery = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "install holiday curl decode", types: [.url], range: .today),
+            against: "show all links from today about install holiday curl decode",
+            deterministic: rules.interpret("show all links from today about install holiday curl decode"),
+            filterWords: ["all", "day", "url", "code", "past"]
+        )
+        #expect(installQuery.keywords == "install holiday curl decode")
+
+        let hebrewDistinct = OnDeviceQueryInterpreter.ground(
+            AskPestoQuery(keywords: "סיום", types: [.image], range: .today),
+            against: "תמונות יום סיום",
+            deterministic: rules.interpret("תמונות יום סיום"),
+            filterWords: ["תמונות", "יום"]
+        )
+        #expect(hebrewDistinct.keywords == "סיום")
     }
 
     @Test("Ask Pesto understands sensitive and remote filters and does not hijack @token syntax")

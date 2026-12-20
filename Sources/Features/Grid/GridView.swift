@@ -369,6 +369,12 @@ struct GridView: View {
         .onChange(of: appState.isSearchActive) { _, _ in
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
         }
+        .onChange(of: appState.appChipFilter) { _, _ in
+            appState.cancelHardSecretConfirmation(for: confirmationSurface)
+        }
+        .onChange(of: appState.isCreatingCollection) { _, creating in
+            if creating { appState.cancelHardSecretConfirmation(for: confirmationSurface) }
+        }
         .onChange(of: appState.shelfHardSecretConfirmation?.id) { _, id in
             if id != nil { pendingDelete = nil }
         }
@@ -383,7 +389,6 @@ struct GridView: View {
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
             focusedIndex = 0
-            scrollToStart()
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in
             guard isPinnedHost else { return }
@@ -450,10 +455,11 @@ struct GridView: View {
         }
         .onChange(of: filterKey) { _, key in
             guard isHostVisible, key != appliedFilterKey else { return }
-            let collectionChanged = key.collectionID != appliedFilterKey?.collectionID
+            let scopeChanged = key.collectionID != appliedFilterKey?.collectionID
+                || key.showPinnedOnly != appliedFilterKey?.showPinnedOnly
             applyFiltered(computeFiltered(), isUpdate: true)
             appliedFilterKey = key
-            if collectionChanged { scrollToStart() }
+            if scopeChanged { scrollToStart() }
         }
     }
 

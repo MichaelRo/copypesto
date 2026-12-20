@@ -146,6 +146,7 @@ enum AccessibilityID {
     static let fillInPasteButton = "fill-in-paste"
     static let snippetQuestionName = "snippet-question-name"
     static let deleteCancelButton = "delete-cancel"
+    static let hardSecretConfirmationCard = "hard-secret-confirmation"
     static let hardSecretConfirmButton = "hard-secret-confirm"
     static let hardSecretCancelButton = "hard-secret-cancel"
 

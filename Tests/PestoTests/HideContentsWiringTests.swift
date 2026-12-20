@@ -257,6 +257,7 @@ extension HostedGlobals {
             let previousLock = AppDefaults.store.value(for: Setting.biometricLockEnabled)
             defer { AppDefaults.store.set(previousLock, for: Setting.biometricLockEnabled) }
             AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
+            state.completeUnlock()
             state.isOverlayVisible = true
             let lockTask = Task { await state.confirmHardSecret(clipID: clipID, surface: .shelf) }
             await Task.yield()
@@ -264,6 +265,8 @@ extension HostedGlobals {
             state.lockHistory()
             #expect(await !lockTask.value)
             #expect(state.shelfHardSecretConfirmation == nil)
+            // Once locked, a new confirmation request is refused immediately without suspending.
+            #expect(await !state.confirmHardSecret(clipID: clipID, surface: .shelf))
         }
 
         @Test("While confirming, held repeat Return is ignored while fresh Return confirms and Escape cancels")

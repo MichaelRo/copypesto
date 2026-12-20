@@ -10,13 +10,7 @@ public enum AskHeuristic {
         "today", "yesterday", "week", "month", "recent", "recently", "ago", "last", "from",
         "link", "links", "url", "urls", "image", "images", "picture", "pictures", "screenshot", "screenshots",
         "photo", "photos", "code", "snippet", "snippets", "file", "files", "document", "documents", "color", "colors",
-        "sensitive", "secret", "secrets", "remote", "synced",
-        // Hebrew intent, type, and time words
-        "מה", "איזה", "איפה", "מתי", "מצא", "תמצא", "חפש", "תחפש", "הצג", "תציג", "תראה",
-        "היום", "אתמול", "שלשום", "שבוע", "שבועיים", "חודש", "אחרון", "שעבר",
-        "תמונה", "תמונות", "צילום", "צילומי", "קישור", "קישורים", "לינק", "לינקים",
-        "טקסט", "טקסטים", "קוד", "סניפט", "סניפטים", "קובץ", "קבצים", "מסמך", "מסמכים", "צבע", "צבעים",
-        "רגיש", "רגישים", "סוד", "סודות", "מרחוק", "מסונכרנים"
+        "sensitive", "secret", "secrets", "remote", "synced"
     ]
 
     public static func looksLikeQuestion(_ text: String) -> Bool {
@@ -26,9 +20,7 @@ public enum AskHeuristic {
         let words = trimmed.split(whereSeparator: \.isWhitespace)
             .map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
         if words.count >= 3 { return true }
-        return words.count == 2 && words.contains { word in
-            RuleBasedQueryInterpreter.lexiconCandidates(for: word).contains { intentWords.contains($0) }
-        }
+        return words.count == 2 && words.contains { intentWords.contains($0) }
     }
 
     /// Ask is offered for any typed text (on the Mac and iOS alike), drawn forward when it reads like a question, and
@@ -39,7 +31,17 @@ public enum AskHeuristic {
         return trimmed != (lastAppliedKeywords ?? "")
     }
 
+    /// Return asks when literal search found nothing and the query is a question or at least two non-`@` words in
+    /// any language (so short non-English queries like "תמונות היום" or "imágenes ayer" work on Return without
+    /// per-language word tables).
     public static func returnAsks(text: String, resultCount: Int) -> Bool {
-        resultCount == 0 && looksLikeQuestion(text)
+        guard resultCount == 0 else { return false }
+        if looksLikeQuestion(text) { return true }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("@") else { return false }
+        let words = trimmed.split(whereSeparator: \.isWhitespace)
+            .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+            .filter { !$0.isEmpty }
+        return words.count >= 2
     }
 }

@@ -21,18 +21,24 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         let session = LanguageModelSession(
             model: .default,
             instructions: """
-            You turn a question about someone's clipboard history into search filters in any language (including \
-            English and Hebrew). Put only exact content words from the user's input that should appear inside the \
-            clip into keywords; never invent synonyms or substitute words such as "Clipboard". Leave out filler, \
-            action verbs (such as copied, took, saved, sent, or their translations), and any clip-kind or date words \
-            (such as images, links, last week, or their translations like תמונות or מהשבוע האחרון). Only set kinds \
-            when the user explicitly asks for a clip kind.
+            You turn a question about someone's clipboard history into search filters in whatever language the user \
+            writes. First decide the clip kinds, date range, and sensitivity filter. Then list the exact words from \
+            the user's input that expressed those filters or generic capture verbs (such as copied, saved, took, sent, \
+            or their equivalents in the user's language) in filterWords. Finally put only the remaining exact content \
+            words from the user's input that should appear inside the clip into keywords; never invent synonyms or \
+            substitute words such as "Clipboard", and never repeat any word from filterWords in keywords. Only set \
+            kinds when the user explicitly asks for a clip kind.
             """
         )
         let bounded = RuleBasedQueryInterpreter.boundedQuestion(question)
         let response = try await session.respond(to: bounded, generating: ParsedQuestion.self)
         let deterministic = RuleBasedQueryInterpreter().interpret(bounded)
-        return Self.ground(response.content.query, against: bounded, deterministic: deterministic)
+        return Self.ground(
+            response.content.query,
+            against: bounded,
+            deterministic: deterministic,
+            filterWords: response.content.filterWords
+        )
         #else
         throw AppleIntelligenceClient.ClientError.unavailable
         #endif
@@ -40,24 +46,27 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
 
     /// Guards an on-device LLM result against ungrounded hallucinations (e.g. turning `"copy"` into `"Clipboard"` or
     /// inventing a `Text` type filter on a bare word). Drops any LLM keyword not grounded in the user's words, drops
-    /// invented type filters on single non-type words, and falls back to the literal input when no filters apply.
+    /// invented type filters on single non-type words, strips model-identified `filterWords` (in any language) when
+    /// filters are active, and falls back to the literal input when no filters apply.
     public static func ground(
         _ llmQuery: AskPestoQuery,
         against question: String,
-        deterministic: AskPestoQuery
+        deterministic: AskPestoQuery,
+        filterWords: [String] = []
     )
     -> AskPestoQuery {
         let trimmed = RuleBasedQueryInterpreter.boundedQuestion(question)
         let sourceWords = Self.normalizedWords(trimmed)
         var grounded = llmQuery
 
-        // Never allow the model to invent a type filter for a single bare word that isn't a type word (e.g. "copy").
-        if sourceWords.count <= 1, deterministic.types.isEmpty {
+        // Never allow the model to invent a `.text` type filter for a single bare word that isn't a type word (e.g.
+        // "copy" -> `.text`). Non-`.text` single-word types (e.g. "תמונות" or "imágenes" -> `.image`) stay intact.
+        if sourceWords.count <= 1, deterministic.types.isEmpty, grounded.types == [.text] {
             grounded.types = []
         }
 
         // Keep only LLM keywords that actually appear (or share a 3+ char stem) in the user's own question.
-        let keptWords = llmQuery.keywords
+        let keptWords = RuleBasedQueryInterpreter.boundedQuestion(llmQuery.keywords)
             .split(whereSeparator: \.isWhitespace)
             .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
             .map(String.init)
@@ -71,11 +80,18 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
         if deterministic.sensitiveOnly { grounded.sensitiveOnly = true }
         if deterministic.remoteOnly { grounded.remoteOnly = true }
 
-        // Strip only deterministic filter words whose filter is actually active (plus fillers), preserving unrelated
-        // content words like "code" in "images from yesterday about code".
+        // Strip echoed filter words (model-identified in any language, plus deterministic English active filters),
+        // preserving unrelated content words like "code" in "images from yesterday about code".
         if grounded.hasFilters, !grounded.keywords.isEmpty {
+            let echoed = Self.foldedTokens(in: filterWords)
+            let withoutModelEchoes = grounded.keywords
+                .split(whereSeparator: \.isWhitespace)
+                .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
+                .map(String.init)
+                .filter { !Self.isEchoedFilterWord($0, in: echoed) }
+                .joined(separator: " ")
             grounded.keywords = RuleBasedQueryInterpreter()
-                .stripEchoedFilterWords(from: grounded.keywords, matching: grounded)
+                .stripEchoedFilterWords(from: withoutModelEchoes, matching: grounded)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
@@ -84,6 +100,49 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
             grounded.keywords = trimmed
         }
         return grounded
+    }
+
+    private static func foldedTokens(in phrases: [String]) -> Set<String> {
+        var result: Set<String> = []
+        var inspected = 0
+        for phrase in phrases.prefix(RuleBasedQueryInterpreter.maxQuestionTokens) {
+            let bounded = RuleBasedQueryInterpreter.boundedQuestion(phrase)
+            for word in bounded.split(whereSeparator: \.isWhitespace) {
+                for piece in Self.splitSubtokens(String(word)) {
+                    inspected += 1
+                    result.insert(piece)
+                    if inspected >= RuleBasedQueryInterpreter.maxQuestionTokens
+                        || result.count >= RuleBasedQueryInterpreter.maxQuestionTokens
+                    {
+                        return result
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    private static func splitSubtokens(_ raw: String) -> [String] {
+        raw.split { $0 == "'" || $0 == "\u{2019}" }
+            .map { Self.fold(String($0).trimmingCharacters(in: .punctuationCharacters)) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func isEchoedFilterWord(_ word: String, in echoed: Set<String>) -> Bool {
+        let whole = Self.fold(word.trimmingCharacters(in: .punctuationCharacters))
+        guard !whole.isEmpty else { return true }
+        guard !echoed.isEmpty else { return false }
+        if echoed.contains(whole) { return true }
+        let pieces = Self.splitSubtokens(word)
+        let significant = pieces.filter { $0.count >= 2 }
+        let targets = significant.isEmpty ? pieces : significant
+        return !targets.isEmpty && targets.allSatisfy { piece in
+            echoed.contains { filter in
+                piece == filter
+                    || (filter.count >= 3 && (piece.hasPrefix(filter) || piece.hasSuffix(filter)))
+                    || (piece.count >= 3 && (filter.hasPrefix(piece) || filter.hasSuffix(piece)))
+            }
+        }
     }
 
     private static func normalizedWords(_ text: String) -> [String] {
@@ -112,8 +171,6 @@ public struct OnDeviceQueryInterpreter: QueryInterpreting {
 @available(macOS 26, iOS 26, *)
 @Generable
 private struct ParsedQuestion {
-    @Guide(description: "Exact words from the user's input that the clip should contain. Empty if none.")
-    var keywords: String
     @Guide(
         description: "Kinds of clip explicitly asked for: any of text, url, image, file, color, code. Empty if none."
     ) var kinds: [String]
@@ -122,6 +179,14 @@ private struct ParsedQuestion {
     ) var range: String
     @Guide(description: "True only if the user explicitly asked for sensitive, secret, or hidden clips.")
     var sensitive: Bool
+    @Guide(
+        description: "Exact words from the user's input, in any language, that expressed the filters above or "
+            + "capture verbs. Empty if none."
+    ) var filterWords: [String]
+    @Guide(
+        description: "Remaining exact content words from the user's input that should appear inside the clip, "
+            + "excluding filterWords. Empty if none."
+    ) var keywords: String
 
     var query: AskPestoQuery {
         let lower = range.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -138,9 +203,14 @@ private struct ParsedQuestion {
         } else {
             .all
         }
+        var seenTypes: Set<ClipboardType> = []
+        let dedupedTypes = kinds
+            .prefix(RuleBasedQueryInterpreter.maxQuestionTokens)
+            .compactMap { ClipboardType(rawValue: $0.lowercased()) }
+            .filter { seenTypes.insert($0).inserted }
         return AskPestoQuery(
-            keywords: keywords,
-            types: kinds.compactMap { ClipboardType(rawValue: $0.lowercased()) },
+            keywords: RuleBasedQueryInterpreter.boundedQuestion(keywords),
+            types: dedupedTypes,
             range: resolvedRange,
             sensitiveOnly: sensitive
         )

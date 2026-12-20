@@ -26,10 +26,10 @@ extension MobileAppState {
         if !registered { Self.backgroundLogger.error("The background sync refresh was not registered") }
     }
 
-    func scheduleBackgroundRefresh(now: Date = .now) {
+    func scheduleBackgroundRefresh(now: Date = .now, allowBeforeBoot: Bool = false) {
         guard BackgroundSyncPolicy.shouldSchedule(
             syncEnabled: AppDefaults.store.value(for: Setting.syncEnabled),
-            historyAvailable: historyContainer != nil,
+            historyAvailable: historyContainer != nil || (allowBeforeBoot && !hasBooted),
             mode: LaunchMode.current
         ) else { return }
         let request = BGAppRefreshTaskRequest(identifier: AppIdentity.syncRefreshTaskID)
@@ -42,12 +42,17 @@ extension MobileAppState {
     }
 
     private func runBackgroundRefresh(_ task: BGAppRefreshTask) {
+        // Always schedule the next refresh before any guard so a locked phone or transient error never ends the chain.
+        scheduleBackgroundRefresh(allowBeforeBoot: true)
+        guard hasBooted || isProtectedDataAvailable() else {
+            task.setTaskCompleted(success: false)
+            return
+        }
         boot()
         guard historyContainer != nil, let sync = madeSync() else {
             task.setTaskCompleted(success: false)
             return
         }
-        scheduleBackgroundRefresh()
         let completion = BackgroundTaskCompletion { task.setTaskCompleted(success: $0) }
         let work = Task { await SyncExchange.inBackground(sync) }
         task.expirationHandler = {

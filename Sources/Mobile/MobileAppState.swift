@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import CryptoKit
 import Foundation
 import Observation
 import PestoCore
@@ -75,6 +76,15 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var quickInsertWrites: Task<Void, Never>?
     @ObservationIgnored var quickInsertGeneration: UInt64 = 0
     @ObservationIgnored var quickInsertObserver: (any NSObjectProtocol)?
+    @ObservationIgnored var lastQuickInsertSet: QuickInsertSet?
+    @ObservationIgnored let quickInsertTextCache = QuickInsertSelection.CleanTextCache()
+    @ObservationIgnored var quickInsertThumbSync: (
+        @Sendable (QuickInsertSet, ModelContainer, QuickInsertThumbStore, SymmetricKey) async -> Void
+    )?
+    @ObservationIgnored var isProtectedDataAvailable: @MainActor () -> Bool = {
+        UIApplication.shared.isProtectedDataAvailable
+    }
+
     /// The last clip a widget link copied, so the library shows it (`MobileAppState+WidgetLink.swift`).
     var linkedClip: LinkedClip?
     /// Deep-link target into Settings or Quick Insert setup (`MobileAppState+WidgetLink.swift`).
@@ -220,12 +230,17 @@ final class MobileAppState: ClipboardShortcutHandling {
         finishBoot(container: container, environment: environment)
     }
 
-    func retryKeyRecovery(keyStartupCheck: ((ModelContext) -> KeyStartupDecision)? = nil) {
-        guard let container = historyContainer, keyRecoveryState != nil else { return }
+    @discardableResult
+    func retryKeyRecovery(
+        keyStartupCheck: ((ModelContext) -> KeyStartupDecision)? = nil,
+        relaunchActivate: Bool = true
+    )
+    -> Bool {
+        guard let container = historyContainer, keyRecoveryState != nil else { return false }
         let decision = evaluateKeyStartup(in: ModelContext(container), override: keyStartupCheck)
         guard decision == .ready || decision == .freshInstall else {
             keyRecoveryState = decision
-            return
+            return false
         }
         BlobEncryption.setMintingLocked(false)
         keyRecoveryState = nil
@@ -233,9 +248,10 @@ final class MobileAppState: ClipboardShortcutHandling {
         pendingBootEnvironment = nil
         finishBoot(container: container, environment: env)
         isActivated = false
-        if LaunchMode.current.usesSystemIntegrations {
+        if relaunchActivate, LaunchMode.current.usesSystemIntegrations {
             Task { await activate() }
         }
+        return true
     }
 
     func startEmptyAfterKeyLoss() throws {

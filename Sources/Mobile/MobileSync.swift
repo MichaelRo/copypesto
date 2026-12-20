@@ -253,8 +253,16 @@ final class MobileSync {
 
     // MARK: While it is on
 
-    func syncNow() async {
-        await controller?.syncNow()
+    @discardableResult
+    func syncNow() async -> Bool {
+        guard folderProblem == nil, let controller else { return false }
+        await controller.syncNow()
+        switch controller.status {
+        case .upToDate, .nothingNew:
+            return folderProblem == nil
+        default:
+            return false
+        }
     }
 
     func setIncludesSecrets(_ on: Bool) async {

@@ -63,7 +63,7 @@ struct MobileQuickInsertTests {
         library.state.quickInsert = fixture.target
         try await library.add("a note")
 
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         library.state.didLeaveForeground()
 
         #expect(!fixture.file.exists)
@@ -80,7 +80,7 @@ struct MobileQuickInsertTests {
         try await library.service.ingest(#require(ClipCapture.text(secret)))
         try await library.refreshed()
 
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         #expect(try fixture.read().entries.map(\.text) == ["12 Basil Lane"])
         let bytes = try Data(contentsOf: fixture.file.url)
@@ -93,7 +93,7 @@ struct MobileQuickInsertTests {
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().entries.isEmpty)
 
         try await library.add("first")
@@ -101,6 +101,7 @@ struct MobileQuickInsertTests {
 
         try await library.add("second")
         library.state.didLeaveForeground()
+        await library.state.quickInsertWrites?.value
         #expect(try fixture.read().entries.map(\.text) == ["second", "first"])
     }
 
@@ -111,7 +112,7 @@ struct MobileQuickInsertTests {
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
         try await library.add("to be cleared")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().entries.count == 1)
 
         await library.state.clearHistory()
@@ -126,13 +127,13 @@ struct MobileQuickInsertTests {
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
         let item = try await library.add("harmless")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().entries.map(\.text) == ["harmless"])
 
         #expect(try await library.service.updateText(id: item.id, text: secret) == .saved)
         try await library.refreshed()
         #expect(try #require(library.store.item(for: item.id)).sensitivityRaw != nil)
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         #expect(try fixture.read().entries.isEmpty)
     }
@@ -144,11 +145,11 @@ struct MobileQuickInsertTests {
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
         try await library.add("written while unlocked")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(fixture.file.exists)
 
         fixture.secrets.refusesReads = true
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         #expect(!fixture.file.exists)
     }
@@ -160,7 +161,7 @@ struct MobileQuickInsertTests {
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
         let item = try await library.add("delete me")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().entries.map(\.text) == ["delete me"])
 
         await library.state.delete([item.id])
@@ -175,7 +176,7 @@ struct MobileQuickInsertTests {
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
         try await library.add("kept for a while")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(fixture.file.exists)
 
         fixture.setting.isOn = false
@@ -195,7 +196,7 @@ struct MobileQuickInsertTests {
         let pinned = try #require(library.store.items.first)
         await library.state.togglePin(pinned.id)
         try await library.refreshed()
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         let reader = QuickInsertKeyStore(secrets: fixture.secrets)
         let set = try QuickInsertFile(root: fixture.file.root).read(with: #require(try reader.key()))
@@ -251,7 +252,7 @@ struct MobileQuickInsertTests {
         library.state.quickInsert = target
         try await library.add("12 Basil Lane")
 
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         let set = try fixture.read()
         #expect(set.entries.map(\.text) == ["12 Basil Lane"])
@@ -277,6 +278,7 @@ struct MobileQuickInsertTests {
         try store.save(.large)
 
         library.state.reconcileKeyboardSize(defaults: defaults, store: store)
+        await library.state.quickInsertWrites?.value
 
         #expect(defaults.value(for: Setting.keyboardSize) == KeyboardSize.large.rawValue)
         #expect(try fixture.read().keyboardSize == .large)
@@ -295,7 +297,7 @@ struct MobileQuickInsertTests {
         }
         library.state.quickInsert = target
         try await library.add("Clear me")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         let key = try #require(try target.keys.key())
         let saved = try #require(KeyboardAddition.text(
             "saved in the keyboard",
@@ -330,11 +332,11 @@ struct MobileQuickInsertTests {
         library.state.quickInsert = target
         try await library.add("lunch at noon")
 
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().capture == capture)
 
         keyboardOn = false
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().capture == .off)
     }
 
@@ -345,7 +347,7 @@ struct MobileQuickInsertTests {
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         library.state.quickInsert = fixture.target
         try await library.add("lunch at noon")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         let key = try #require(try fixture.target.keys.key())
         let saved = try #require(KeyboardAddition.text(
             "saved in the keyboard",
@@ -383,7 +385,7 @@ struct MobileQuickInsertTests {
             )
         }
         library.state.quickInsert = target
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
 
         let set = try fixture.read()
         #expect(set.collections.map(\.name) == ["Work"])

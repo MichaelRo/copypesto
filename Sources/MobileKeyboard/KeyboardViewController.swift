@@ -29,6 +29,10 @@ final class KeyboardViewController: UIInputViewController {
     private var isAppearing = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
+    private var lockExpiryTask: Task<Void, Never>?
+    /// Cached size override read on appearance / set reload rather than on every text change (ADR 0022).
+    private var cachedSizeRecord: KeyboardSizeStore.Record?
+    var loadSizeRecord: () -> KeyboardSizeStore.Record? = { KeyboardSizeStore.current?.load() }
     /// The file's modification date when the set was last opened: the outer optional says whether it was opened at
     /// all since the keyboard appeared.
     private var openedStamp: Date??
@@ -52,6 +56,7 @@ final class KeyboardViewController: UIInputViewController {
             setKeyboardSize: { [weak self] size in
                 guard let self else { return }
                 model.keyboardSize = size
+                cachedSizeRecord = KeyboardSizeStore.Record(size: size, updatedAt: .now)
                 updateHeightIfNeeded()
                 guard hasFullAccess else { return }
                 do {
@@ -68,7 +73,8 @@ final class KeyboardViewController: UIInputViewController {
             } : nil,
             saveSelection: { [weak self] text in self?.saveSelection(text) },
             adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) },
-            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() }
+            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() },
+            didExpireLock: { [weak self] in self?.handleLockExpired() }
         )
         let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: keys, controller: self))
         host.view.backgroundColor = .clear
@@ -104,6 +110,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isAppearing = true
+        cachedSizeRecord = hasFullAccess ? loadSizeRecord() : nil
         model.isLoadingClips = hasFullAccess && openedStamp == nil
         followHostAppearance()
         refresh()
@@ -130,6 +137,8 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         isAppearing = false
         cancelLoad()
+        lockExpiryTask?.cancel()
+        lockExpiryTask = nil
         capture.stop()
     }
 
@@ -140,6 +149,7 @@ final class KeyboardViewController: UIInputViewController {
         model.keyboardSize = .system
         model.selection = nil
         savedSelection = nil
+        cachedSizeRecord = nil
         model.closeSearch()
         KeyboardThumbnails.shared.removeAll()
         openedStamp = nil
@@ -157,13 +167,14 @@ final class KeyboardViewController: UIInputViewController {
     override func selectionDidChange(_ textInput: (any UITextInput)?) {
         super.selectionDidChange(textInput)
         followHostAppearance()
-        refresh()
+        refresh(checkSetFile: true)
     }
 
     override func textDidChange(_ textInput: (any UITextInput)?) {
         super.textDidChange(textInput)
         followHostAppearance()
-        refresh()
+        // Keystrokes do no file I/O: only check expired lock and update selection/height in memory.
+        refresh(checkSetFile: false)
     }
 
     private var currentHeight: CGFloat {
@@ -185,7 +196,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Opens the set again only when the app has rewritten it since, so moving between text fields does not decrypt
     /// it each time; the person may switch to Pesto, pin a clip and come back without this process ending.
-    private func refresh() {
+    private func refresh(checkSetFile: Bool = true) {
         guard isAppearing else { return }
         let needsSwitch = needsInputModeSwitchKey
         if model.showsGlobeKey != needsSwitch { model.showsGlobeKey = needsSwitch }
@@ -199,23 +210,29 @@ final class KeyboardViewController: UIInputViewController {
         }
         guard hasFullAccess else {
             cancelLoad()
-            capture.stop()
+            lockExpiryTask?.cancel()
+            lockExpiryTask = nil
+            capture.cancelPending()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
             model.keyboardSize = .system
             model.selection = nil
+            cachedSizeRecord = nil
             KeyboardThumbnails.shared.removeAll()
             openedStamp = nil
             updateHeightIfNeeded()
             return
         }
-        let file = QuickInsertFile.current
-        let stamp = file?.modificationDate
-        if openedStamp != .some(stamp), loadingStamp != .some(stamp) {
-            loadClips(file, stamp: stamp)
+        if checkSetFile {
+            let file = QuickInsertFile.current
+            let stamp = file?.modificationDate
+            if openedStamp != .some(stamp), loadingStamp != .some(stamp) {
+                cachedSizeRecord = loadSizeRecord()
+                loadClips(file, stamp: stamp)
+            } else if openedSet?.isLockedAt(.now) == true, model.menu.state != .locked {
+                handleLockExpired()
+            }
         } else if openedSet?.isLockedAt(.now) == true, model.menu.state != .locked {
-            additions = KeyboardAdditions()
-            KeyboardThumbnails.shared.removeAll()
-            showSet()
+            handleLockExpired()
         }
         applyMenu()
     }
@@ -259,7 +276,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func applyMenu() {
-        let resolvedSize: KeyboardSize = if let record = KeyboardSizeStore.current?.load(),
+        let resolvedSize: KeyboardSize = if let record = cachedSizeRecord,
                                             model.menu.setCreatedAt.map({ record.updatedAt >= $0 }) ?? true
         {
             record.size
@@ -282,6 +299,29 @@ final class KeyboardViewController: UIInputViewController {
         capture.finished = { [weak self] outcome in self?.captureFinished(outcome) }
     }
 
+    private func handleLockExpired() {
+        lockExpiryTask?.cancel()
+        lockExpiryTask = nil
+        additions = KeyboardAdditions()
+        KeyboardThumbnails.shared.removeAll()
+        showSet()
+        model.closeSearch()
+        model.isFillingSnippet = false
+        updateHeightIfNeeded()
+    }
+
+    private func scheduleLockExpiryIfNeeded(at now: Date) {
+        lockExpiryTask?.cancel()
+        lockExpiryTask = nil
+        guard let expiresAt = openedSet?.expiresAt, openedSet?.isLockedAt(now) == false else { return }
+        let delay = max(0, expiresAt.timeIntervalSince(now))
+        lockExpiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, isAppearing else { return }
+            handleLockExpired()
+        }
+    }
+
     private func showSet() {
         let now = Date.now
         if openedSet?.isLockedAt(now) == true {
@@ -290,6 +330,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let shown = openedSet?.showing(additions.items, at: now)
         model.menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
+        scheduleLockExpiryIfNeeded(at: now)
     }
 
     private func captureFinished(_ outcome: KeyboardClipboardCapture.Outcome) {

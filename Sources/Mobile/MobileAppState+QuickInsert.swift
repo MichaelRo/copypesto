@@ -16,7 +16,8 @@ extension MobileAppState {
     func startQuickInsert(container: ModelContainer) {
         Self.migrateQuickInsertSettingsIfNeeded()
         Self.migrateKeyboardSizeIfNeeded()
-        quickInsertObserver = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in
+        quickInsertObserver = ModelSaveObserver.observeChanges(in: container) { [weak self] change in
+            if let change, change.touchesNoClip, !change.touchesPinboard { return }
             self?.quickInsertHistoryChanged()
         }
         Task { await writeQuickInsertAsync() }
@@ -74,68 +75,127 @@ extension MobileAppState {
     }
 
     func writeQuickInsertAsync() async {
-        guard keyRecoveryState == nil else { return }
+        await startQuickInsertWrite()?.value
+    }
+
+    private struct QuickInsertWriteContext {
+        let expectedGeneration: UInt64
+        let container: ModelContainer
+        let now: Date
+        let expiresAt: Date?
+        let options: QuickInsertSelection.Options
+        let origin: QuickInsertOrigin
+        let textCache: QuickInsertSelection.CleanTextCache
+        let thumbSync: @Sendable (QuickInsertSet, ModelContainer, QuickInsertThumbStore, SymmetricKey) async -> Void
+    }
+
+    @discardableResult
+    func startQuickInsertWrite() -> Task<Void, Never>? {
+        guard keyRecoveryState == nil else { return nil }
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
         quickInsertGeneration &+= 1
         let expectedGeneration = quickInsertGeneration
-        guard let target = quickInsert else { return }
+        guard let target = quickInsert else { return nil }
         _ = isHistoryLockedNow()
-        if historyLock.holdsOutsideSurfaces, target.isEnabled() { return emptyQuickInsert() }
+        if historyLock.holdsOutsideSurfaces, target.isEnabled() {
+            emptyQuickInsert()
+            return nil
+        }
         guard target.isEnabled(), let container = historyContainer else {
             if target.file.exists { removeQuickInsert() }
-            return
+            return nil
         }
         let previous = quickInsertWrites
         let now = clock()
-        let expiresAt = historyLock.outsideExpiresAt(at: now)
-        let options = target.options()
-        let device = CardFootLineView.device
-        let peers = peerDeviceNames
-        let colors = sourceApps.colorsByBundleID
+        let writeContext = QuickInsertWriteContext(
+            expectedGeneration: expectedGeneration,
+            container: container,
+            now: now,
+            expiresAt: historyLock.outsideExpiresAt(at: now),
+            options: target.options(),
+            origin: QuickInsertOrigin(
+                device: CardFootLineView.device,
+                peerDeviceNames: peerDeviceNames,
+                catalogColors: sourceApps.colorsByBundleID
+            ),
+            textCache: quickInsertTextCache,
+            thumbSync: quickInsertThumbSync ?? Self.syncThumbnailsLoggingFailure
+        )
         let next = Task { [weak self] in
             await previous?.value
-            guard let self,
-                  self.quickInsertGeneration == expectedGeneration,
-                  let currentTarget = quickInsert, currentTarget.isEnabled(),
-                  !historyLock.holdsOutsideSurfaces else { return }
-            do {
-                let set = try await Self.buildQuickInsertSet(
-                    container: container, now: now, options: options,
-                    origin: QuickInsertOrigin(device: device, peerDeviceNames: peers, catalogColors: colors)
-                )
-                .withExpiresAt(expiresAt)
-                .attachingAppIcons(appIcon)
-                guard self.quickInsertGeneration == expectedGeneration,
-                      let stillTarget = quickInsert, stillTarget.isEnabled(),
-                      !historyLock.holdsOutsideSurfaces else { return }
-                let key = try stillTarget.keys.loadOrCreate()
-                await Self.syncThumbnailsLoggingFailure(for: set, in: container, store: stillTarget.thumbs, key: key)
-                try stillTarget.file.write(set, with: key)
-                let gifsStore = stillTarget.gifs
-                do {
-                    try await Self.syncAnimatedGIFs(for: set, in: container, store: gifsStore, key: key)
-                } catch {
-                    Self.quickInsertLogger
-                        .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
-                    gifsStore.removeAll()
-                }
-            } catch {
-                guard self.quickInsertGeneration == expectedGeneration else { return }
-                Self.quickInsertLogger
-                    .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
-                currentTarget.file.remove()
-                currentTarget.gifs.removeAll()
-                currentTarget.thumbs.removeAll()
-            }
+            await self?.performQuickInsertWrite(writeContext)
         }
         quickInsertWrites = next
-        await next.value
+        return next
+    }
+
+    private func performQuickInsertWrite(_ context: QuickInsertWriteContext) async {
+        guard let currentTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else {
+            return
+        }
+        do {
+            let set = try await Self.buildQuickInsertSet(
+                container: context.container, now: context.now, options: context.options,
+                origin: context.origin, cleanTextCache: context.textCache
+            )
+            .withExpiresAt(context.expiresAt)
+            .attachingAppIcons(appIcon)
+            guard let stillTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else { return }
+            let key = try stillTarget.keys.loadOrCreate()
+            await context.thumbSync(set, context.container, stillTarget.thumbs, key)
+            guard let writeTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else {
+                cleanupSidecarsIfInactive(stillTarget)
+                return
+            }
+            try writeTarget.file.write(set, with: key)
+            lastQuickInsertSet = set
+            let gifsStore = writeTarget.gifs
+            do {
+                try await Self.syncAnimatedGIFs(for: set, in: context.container, store: gifsStore, key: key)
+            } catch {
+                Self.quickInsertLogger
+                    .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
+                gifsStore.removeAll()
+            }
+            if canCommitQuickInsert(expectedGeneration: context.expectedGeneration) == nil {
+                cleanupSidecarsIfInactive(writeTarget)
+            }
+        } catch {
+            guard quickInsertGeneration == context.expectedGeneration else { return }
+            Self.quickInsertLogger
+                .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
+            lastQuickInsertSet = nil
+            quickInsertTextCache.removeAll()
+            currentTarget.file.remove()
+            currentTarget.gifs.removeAll()
+            currentTarget.thumbs.removeAll()
+        }
+    }
+
+    private func canCommitQuickInsert(expectedGeneration: UInt64) -> QuickInsertTarget? {
+        guard quickInsertGeneration == expectedGeneration,
+              keyRecoveryState == nil,
+              let target = quickInsert,
+              target.isEnabled(),
+              !historyLock.holdsOutsideSurfaces else { return nil }
+        return target
+    }
+
+    private func cleanupSidecarsIfInactive(_ target: QuickInsertTarget) {
+        if historyLock.holdsOutsideSurfaces || quickInsert?.isEnabled() != true {
+            target.thumbs.removeAll()
+            target.gifs.removeAll()
+        }
     }
 
     @concurrent
     private static func buildQuickInsertSet(
-        container: ModelContainer, now: Date, options: QuickInsertSelection.Options, origin: QuickInsertOrigin
+        container: ModelContainer,
+        now: Date,
+        options: QuickInsertSelection.Options,
+        origin: QuickInsertOrigin,
+        cleanTextCache: QuickInsertSelection.CleanTextCache
     ) async throws
         -> QuickInsertSet
     {
@@ -146,7 +206,8 @@ extension MobileAppState {
                     CardFootLine.origin(of: $0, peerDeviceNames: origin.peerDeviceNames), device: origin.device
                 )
             },
-            sourceApp: { sourceAppLook(of: $0, catalogColors: origin.catalogColors) }
+            sourceApp: { sourceAppLook(of: $0, catalogColors: origin.catalogColors) },
+            cleanTextCache: cleanTextCache
         )
     }
 
@@ -179,8 +240,39 @@ extension MobileAppState {
         store: QuickInsertGIFStore,
         key: SymmetricKey
     ) async throws {
-        let blobs = collectAnimatedGIFs(for: set, in: ModelContext(container))
-        try store.sync(blobs: blobs, with: key)
+        let context = ModelContext(container)
+        let wanted = wantedAnimatedGIFs(for: set, in: context)
+        try store.sync(wanted: wanted, with: key)
+    }
+
+    /// Builds lazy GIF sync descriptors for animated entries in `set`, so unchanged revisions skip decryption and
+    /// re-sealing.
+    nonisolated static func wantedAnimatedGIFs(
+        for set: QuickInsertSet,
+        in context: ModelContext
+    )
+    -> [QuickInsertGIFStore.Wanted] {
+        var seen = Set<UUID>()
+        var descriptors: [(id: UUID, revision: String)] = []
+        for entry in set.entries where entry.isAnimated {
+            guard seen.insert(entry.id).inserted else { continue }
+            let revision = entry.thumbnailRevision ?? "v1"
+            descriptors.append((id: entry.id, revision: revision))
+            if descriptors.count >= QuickInsertGIFStore.maxGIFCount { break }
+        }
+        return descriptors.map { descriptor in
+            let clipID = descriptor.id
+            return QuickInsertGIFStore.Wanted(id: clipID, revision: descriptor.revision) {
+                var fetch = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == clipID })
+                fetch.fetchLimit = 1
+                guard let item = try? context.fetch(fetch).first,
+                      let blob = item.blob,
+                      blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif",
+                      let data = blob.decryptedData(),
+                      data.isGIF else { return nil }
+                return data
+            }
+        }
     }
 
     /// Extracts up to `QuickInsertGIFStore.maxGIFCount` decrypted GIF payloads for animated entries in `set`.
@@ -189,29 +281,9 @@ extension MobileAppState {
         in context: ModelContext
     )
     -> [(id: UUID, data: Data)] {
-        var seen = Set<UUID>()
-        var ids: [UUID] = []
-        for entry in set.entries where entry.isAnimated {
-            if seen.insert(entry.id).inserted {
-                ids.append(entry.id)
-                if ids.count >= QuickInsertGIFStore.maxGIFCount { break }
-            }
+        wantedAnimatedGIFs(for: set, in: context).compactMap { wanted in
+            wanted.make().map { (id: wanted.id, data: $0) }
         }
-        guard !ids.isEmpty else { return [] }
-        var result: [(id: UUID, data: Data)] = []
-        for id in ids {
-            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-            descriptor.fetchLimit = 1
-            if let item = try? context.fetch(descriptor).first,
-               let blob = item.blob,
-               blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif",
-               let data = blob.decryptedData(),
-               data.isGIF
-            {
-                result.append((id: id, data: data))
-            }
-        }
-        return result
     }
 
     struct QuickInsertOrigin {
@@ -233,50 +305,74 @@ extension MobileAppState {
         sourceApps.entry(for: bundleID)?.icon
     }
 
-    /// Writes the set now: the current one with the setting on and a history open, otherwise no file and no key. With
-    /// the setting off and no file left, the Keychain is not touched at all.
+    /// Schedules an off-main rebuild through the single `writeQuickInsertAsync()` pipeline, while enforcing lock,
+    /// key-recovery, and disabled states synchronously before returning (ADR 0022).
     func writeQuickInsert() {
+        _ = startQuickInsertWrite()
+    }
+
+    /// Removes deleted or expired clips from disk immediately without rebuilding the full store on the main actor,
+    /// then schedules a full off-main rebuild so replacements can backfill.
+    func removeClipsFromQuickInsert(ids: Set<UUID>) {
+        guard keyRecoveryState == nil, !ids.isEmpty else { return }
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
-        quickInsertGeneration &+= 1
         guard let target = quickInsert else { return }
+        _ = isHistoryLockedNow()
         if historyLock.holdsOutsideSurfaces, target.isEnabled() { return emptyQuickInsert() }
-        guard target.isEnabled(), let container = historyContainer else {
+        guard target.isEnabled(), historyContainer != nil else {
             if target.file.exists { removeQuickInsert() }
             return
         }
+        if let cached = lastQuickInsertSet {
+            let filtered = cached.removing(entryIDs: ids)
+            writeFilteredQuickInsert(filtered, target: target, removedIDs: ids)
+        } else {
+            emptyQuickInsert()
+        }
+        _ = startQuickInsertWrite()
+    }
+
+    /// Removes a newly locked collection and its carried clips from disk immediately, then schedules a full rebuild.
+    func removeCollectionFromQuickInsert(collectionID: UUID) {
+        guard keyRecoveryState == nil else { return }
+        quickInsertRewrite?.cancel()
+        quickInsertRewrite = nil
+        guard let target = quickInsert else { return }
+        _ = isHistoryLockedNow()
+        if historyLock.holdsOutsideSurfaces, target.isEnabled() { return emptyQuickInsert() }
+        guard target.isEnabled(), historyContainer != nil else {
+            if target.file.exists { removeQuickInsert() }
+            return
+        }
+        if let cached = lastQuickInsertSet {
+            let dropped = Set(cached.collections.first { $0.id == collectionID }?.entryIDs ?? [])
+            let filtered = cached.removing(collectionID: collectionID)
+            writeFilteredQuickInsert(filtered, target: target, removedIDs: dropped)
+        } else {
+            emptyQuickInsert()
+        }
+        _ = startQuickInsertWrite()
+    }
+
+    private func writeFilteredQuickInsert(
+        _ filtered: QuickInsertSet,
+        target: QuickInsertTarget,
+        removedIDs: Set<UUID>
+    ) {
+        quickInsertGeneration &+= 1
         do {
-            // A context of its own reads what the store holds now; the main context's copy of a clip the storage
-            // actor just edited (made secret, say) is merged only a moment after the save.
-            let now = clock()
-            let device = CardFootLineView.device
-            let peers = peerDeviceNames
-            let colors = sourceApps.colorsByBundleID
-            let set = try QuickInsertSelection.set(
-                in: ModelContext(container), now: now, options: target.options(),
-                source: { CardFootLine.source(CardFootLine.origin(of: $0, peerDeviceNames: peers), device: device) },
-                sourceApp: { Self.sourceAppLook(of: $0, catalogColors: colors) }
-            )
-            .withExpiresAt(historyLock.outsideExpiresAt(at: now))
-            .attachingAppIcons(appIcon)
             let key = try target.keys.loadOrCreate()
-            Self.syncThumbnailsNow(for: set, in: ModelContext(container), store: target.thumbs, key: key)
-            try target.file.write(set, with: key)
-            let gifBlobs = Self.collectAnimatedGIFs(for: set, in: ModelContext(container))
-            do {
-                try target.gifs.sync(blobs: gifBlobs, with: key)
-            } catch {
-                Self.quickInsertLogger
-                    .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
-                target.gifs.removeAll()
+            try target.file.write(filtered, with: key)
+            lastQuickInsertSet = filtered
+            for id in removedIDs {
+                target.thumbs.remove(id: id)
+                target.gifs.remove(id: id)
             }
         } catch {
             Self.quickInsertLogger
-                .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
-            // The old set may hold a clip deleted or made secret since; no set is better than that one.
-            target.file.remove()
-            target.gifs.removeAll()
-            target.thumbs.removeAll()
+                .error("Quick-insert fast removal failed: \(error.localizedDescription, privacy: .public)")
+            emptyQuickInsert()
         }
     }
 
@@ -286,6 +382,9 @@ extension MobileAppState {
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
         quickInsertGeneration &+= 1
+        let expectedGeneration = quickInsertGeneration
+        lastQuickInsertSet = nil
+        quickInsertTextCache.removeAll()
         guard let target = quickInsert, target.isEnabled() else { return }
         // What the keyboard saved and still shows is history too: cleared with it, and hidden under the lock.
         target.additions.remove()
@@ -304,17 +403,32 @@ extension MobileAppState {
                 .error("The AutoFill set was not emptied: \(error.localizedDescription, privacy: .public)")
             target.file.remove()
         }
+        scheduleSidecarCleanupAfterInFlight(target: target, expectedGeneration: expectedGeneration)
     }
 
     func removeQuickInsert() {
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
         quickInsertGeneration &+= 1
+        let expectedGeneration = quickInsertGeneration
+        lastQuickInsertSet = nil
+        quickInsertTextCache.removeAll()
         guard let target = quickInsert else { return }
         target.file.remove()
         target.additions.remove()
         target.gifs.removeAll()
         target.thumbs.removeAll()
         target.keys.remove()
+        scheduleSidecarCleanupAfterInFlight(target: target, expectedGeneration: expectedGeneration)
+    }
+
+    private func scheduleSidecarCleanupAfterInFlight(target: QuickInsertTarget, expectedGeneration: UInt64) {
+        guard let inFlight = quickInsertWrites else { return }
+        Task { [weak self] in
+            await inFlight.value
+            guard let self, self.quickInsertGeneration == expectedGeneration else { return }
+            target.thumbs.removeAll()
+            target.gifs.removeAll()
+        }
     }
 }

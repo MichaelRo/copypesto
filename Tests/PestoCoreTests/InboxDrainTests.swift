@@ -129,6 +129,9 @@ struct InboxDrainTests {
         #expect(report.collectionFiles == [sample])
         #expect(report.added == 0)
         #expect(try fixture.items().isEmpty)
+        #expect(fixture.inbox.pendingFiles().count == 1)
+        let pending = try #require(report.pendingCollectionFiles.first)
+        fixture.inbox.remove(named: pending.fileName)
         #expect(fixture.inbox.pendingFiles().isEmpty)
     }
 
@@ -254,7 +257,7 @@ struct InboxDrainTests {
         #expect(items.first?.displayPreviewText == "newer clip")
     }
 
-    @Test("maxCollectionFiles leaves extra shared .pesto files sealed in the inbox for the next drain")
+    @Test("maxCollectionFiles leaves extra shared .pesto files sealed in the inbox until confirmed or declined")
     func whenMultipleCollectionFilesDrainWithLimit_thenExtrasStayInInbox() async throws {
         let fixture = try Fixture()
         defer { try? FileManager.default.removeItem(at: fixture.directory) }
@@ -265,18 +268,54 @@ struct InboxDrainTests {
         try fixture.inbox.deposit(second)
 
         let firstReport = await fixture.drain.run(into: fixture.service, maxCollectionFiles: 1)
-        #expect(firstReport.collectionFiles.count == 1)
+        #expect(firstReport.pendingCollectionFiles.count == 1)
         #expect(firstReport.kept == 1)
+        // Both stay sealed on disk until the first is confirmed or declined (PLT-015).
+        #expect(fixture.inbox.pendingFiles().count == 2)
+
+        let firstFile = try #require(firstReport.pendingCollectionFiles.first)
+        // Skipping the already-staged file avoids offering it twice at once.
+        let skippedReport = await fixture.drain.run(
+            into: fixture.service, maxCollectionFiles: 0, skippingCollectionFileNames: [firstFile.fileName]
+        )
+        #expect(skippedReport.pendingCollectionFiles.isEmpty)
+        #expect(fixture.inbox.pendingFiles().count == 2)
+
+        // Confirming or declining removes only the handled file, then the next drain offers the second.
+        fixture.inbox.remove(named: firstFile.fileName)
         #expect(fixture.inbox.pendingFiles().count == 1)
 
         let secondReport = await fixture.drain.run(into: fixture.service, maxCollectionFiles: 1)
-        #expect(secondReport.collectionFiles.count == 1)
+        #expect(secondReport.pendingCollectionFiles.count == 1)
         #expect(secondReport.kept == 0)
+        let secondFile = try #require(secondReport.pendingCollectionFiles.first)
+        fixture.inbox.remove(named: secondFile.fileName)
         #expect(fixture.inbox.pendingFiles().isEmpty)
 
         let payloads = Set(firstReport.collectionFiles + secondReport.collectionFiles)
         #expect(payloads == [Data("first-pesto-archive".utf8), Data("second-pesto-archive".utf8)])
         #expect(InboxPolicy.collectionFileTypeIdentifier == CollectionFileType.identifier)
+    }
+
+    @Test("a temporarily unreadable inbox file is kept for retry rather than discarded")
+    func whenInboxFileIsTemporarilyUnreadable_thenFileIsKept() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+
+        let url = try fixture.inbox.deposit(#require(InboxItem.text("locked while draining")))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
+
+        let blockedReport = await fixture.drain.run(into: fixture.service)
+        #expect(blockedReport.kept == 1)
+        #expect(blockedReport.discarded == 0)
+        #expect(fixture.inbox.pendingFiles().count == 1)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        let recoveredReport = await fixture.drain.run(into: fixture.service)
+        #expect(recoveredReport.added == 1)
+        #expect(recoveredReport.discarded == 0)
+        #expect(fixture.inbox.pendingFiles().isEmpty)
     }
 
     /// A planted file over the text limit, which `seal` itself refuses to make.

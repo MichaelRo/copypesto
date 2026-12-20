@@ -57,8 +57,23 @@ final class KeyboardModel {
     /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.
     func finishSearch() {
         cancelAsk()
-        shelfFilter = searchQuery?.search.map(KeyboardShelfFilter.words)
+        if let words = searchQuery?.search {
+            shelfFilter = .words(words)
+        }
         searchQuery = nil
+    }
+
+    /// Transitions the keyboard model into the locked state when the set's grace window has elapsed (ADR 0022).
+    @discardableResult
+    func lockIfExpired(at now: Date = .now) -> Bool {
+        guard menu.isLockedAt(now) else { return false }
+        if menu.state != .locked {
+            let lockedSet = QuickInsertSet.locked(accent: menu.accent, keyboardSize: menu.keyboardSize)
+            menu = KeyboardMenu(hasFullAccess: true, now: now) { lockedSet }
+        }
+        closeSearch()
+        isFillingSnippet = false
+        return true
     }
 
     /// Ask's answer closes the page into what it found; one that found nothing keeps the words, and one that comes

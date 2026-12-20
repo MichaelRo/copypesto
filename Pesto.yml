@@ -314,6 +314,7 @@ targets:
     sources:
       - path: Sources/MobileShare
         excludes: ["Info.plist", "*.entitlements"]
+      - path: Sources/MobileShared/HostURLOpener.swift
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
       - target: PestoCoreFramework

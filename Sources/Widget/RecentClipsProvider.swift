@@ -40,12 +40,16 @@ struct RecentClipsProvider: AppIntentTimelineProvider {
         )
     }
 
+    static let unreadableRetryInterval: TimeInterval = 15 * 60
+
     func timeline(
         for configuration: RecentClipsConfiguration,
         in context: Context
     ) async
     -> Timeline<RecentClipsEntry> {
-        let snapshot = WidgetSnapshotReader.read()
+        let outcome = WidgetSnapshotReader.readOutcome()
+        let snapshot: WidgetSnapshot? = if case let .loaded(loaded) = outcome { loaded } else { nil }
+        let wasUnreadable = outcome == .unreadable
         let size = WidgetSize(family: context.family)
         let key = WidgetPaging.key(source: configuration.clipSource, size: size)
         let count = snapshot?.clips(from: configuration.clipSource).count ?? 0
@@ -60,13 +64,15 @@ struct RecentClipsProvider: AppIntentTimelineProvider {
         return Self.timeline(
             snapshot: snapshot, now: .now, tapAction: configuration.tapAction.action,
             source: configuration.clipSource, copied: WidgetCopyRecord.recent(at: .now), page: page,
-            pageResetAt: page > 0 ? WidgetPageStore.resetMoment(for: key) : nil
+            pageResetAt: page > 0 ? WidgetPageStore.resetMoment(for: key) : nil,
+            wasUnreadable: wasUnreadable
         )
     }
 
     static func timeline(
         snapshot: WidgetSnapshot?, now: Date, tapAction: WidgetTapAction = .copy, source: WidgetClipSource = .recent,
-        copied: (id: UUID, date: Date)? = nil, page: Int = 0, pageResetAt: Date? = nil
+        copied: (id: UUID, date: Date)? = nil, page: Int = 0, pageResetAt: Date? = nil,
+        wasUnreadable: Bool = false
     )
     -> Timeline<RecentClipsEntry> {
         let alreadyLocked = snapshot?.isLockedAt(now) ?? false
@@ -88,6 +94,11 @@ struct RecentClipsProvider: AppIntentTimelineProvider {
                 copiedID: showsCopied ? copied?.id : nil, page: pageShown
             )
         }
-        return Timeline(entries: [entry(now)] + moments.map(entry), policy: moments.isEmpty ? .never : .atEnd)
+        let policy: TimelineReloadPolicy = if snapshot == nil, wasUnreadable {
+            .after(now.addingTimeInterval(unreadableRetryInterval))
+        } else {
+            moments.isEmpty ? .never : .atEnd
+        }
+        return Timeline(entries: [entry(now)] + moments.map(entry), policy: policy)
     }
 }

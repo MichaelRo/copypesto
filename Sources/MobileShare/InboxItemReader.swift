@@ -85,8 +85,7 @@ enum InboxItemReader {
             let utf8 = UTType.utf8PlainText.identifier
             let type = registered.contains(utf8)
                 ? utf8 : registered.first { UTType($0)?.conforms(to: .plainText) == true } ?? utf8
-            let raw = try await data(of: type, from: provider)
-            guard raw.count <= budget.maxTextBytes else { throw InboxError.tooLarge }
+            let raw = try await boundedTextData(of: type, from: provider, maxBytes: budget.maxTextBytes)
             let encoding: String.Encoding = type == UTType.utf16PlainText.identifier ? .utf16 : .utf8
             guard let text = String(data: raw, encoding: encoding) else { throw Unreadable() }
             guard let item = InboxItem.text(text) else { return nil }
@@ -329,6 +328,41 @@ enum InboxItemReader {
                     continuation.resume(throwing: error ?? Unreadable())
                 }
             }
+        }
+    }
+
+    /// Reads plain text via a file representation first so oversized copies are rejected by file size before loading
+    /// their bytes into extension memory (ADR 0022). Falls back to `loadDataRepresentation` only when the provider
+    /// does not vend a file representation.
+    private static func boundedTextData(
+        of typeIdentifier: String,
+        from provider: NSItemProvider,
+        maxBytes: Int
+    ) async throws
+    -> Data {
+        do {
+            return try await withCheckedThrowingContinuation { continuation in
+                _ = provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
+                    guard let url else {
+                        continuation.resume(throwing: error ?? Unreadable())
+                        return
+                    }
+                    do {
+                        let bytes = try CollectionFileReader.read(url, maxBytes: maxBytes)
+                        continuation.resume(returning: bytes)
+                    } catch HistoryExporter.ImportError.fileTooLarge {
+                        continuation.resume(throwing: InboxError.tooLarge)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        } catch InboxError.tooLarge {
+            throw InboxError.tooLarge
+        } catch {
+            let raw = try await data(of: typeIdentifier, from: provider)
+            guard raw.count <= maxBytes else { throw InboxError.tooLarge }
+            return raw
         }
     }
 

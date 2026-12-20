@@ -26,17 +26,22 @@ struct LockScreenClipsProvider: AppIntentTimelineProvider {
         )
     }
 
+    static let unreadableRetryInterval: TimeInterval = 15 * 60
+
     func timeline(
         for configuration: LockScreenClipsConfiguration,
         in _: Context
     ) async
         -> Timeline<LockScreenClipsEntry>
     {
-        Self.timeline(
-            snapshot: WidgetSnapshotReader.read(),
+        let outcome = WidgetSnapshotReader.readOutcome()
+        let snapshot: WidgetSnapshot? = if case let .loaded(loaded) = outcome { loaded } else { nil }
+        return Self.timeline(
+            snapshot: snapshot,
             now: .now,
             source: configuration.clipSource,
-            action: configuration.clipAction
+            action: configuration.clipAction,
+            wasUnreadable: outcome == .unreadable
         )
     }
 
@@ -44,7 +49,8 @@ struct LockScreenClipsProvider: AppIntentTimelineProvider {
         snapshot: WidgetSnapshot?,
         now: Date,
         source: WidgetClipSource = .recent,
-        action: LockScreenWidgetContent.Action = .copy
+        action: LockScreenWidgetContent.Action = .copy,
+        wasUnreadable: Bool = false
     )
         -> Timeline<LockScreenClipsEntry>
     {
@@ -70,7 +76,12 @@ struct LockScreenClipsProvider: AppIntentTimelineProvider {
                 action: action
             )
         }
-        return Timeline(entries: [entry(now)] + moments.map(entry), policy: moments.isEmpty ? .never : .atEnd)
+        let policy: TimelineReloadPolicy = if snapshot == nil, wasUnreadable {
+            .after(now.addingTimeInterval(unreadableRetryInterval))
+        } else {
+            moments.isEmpty ? .never : .atEnd
+        }
+        return Timeline(entries: [entry(now)] + moments.map(entry), policy: policy)
     }
 }
 

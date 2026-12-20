@@ -41,12 +41,22 @@ extension MobileAppState {
             Self.inboxLogger.error("The inbox key is unavailable: \(error.localizedDescription, privacy: .public)")
             return nil
         }
-        let report = await drain.run(into: service, maxCollectionFiles: pendingCollectionImport == nil ? 1 : 0)
+        let skipping: Set<String> = pendingCollectionImport?.inboxFileName.map { [$0] } ?? []
+        let report = await drain.run(
+            into: service,
+            maxCollectionFiles: pendingCollectionImport == nil ? 1 : 0,
+            skippingCollectionFileNames: skipping
+        )
         if report.added > 0 {
             explicitAddRevision &+= 1
         }
-        if let collectionData = report.collectionFiles.first {
-            openSharedCollectionData(collectionData, name: "Shared Collection")
+        if let pendingFile = report.pendingCollectionFiles.first {
+            openSharedCollectionData(
+                pendingFile.data,
+                name: "Shared Collection",
+                inbox: inbox,
+                inboxFileName: pendingFile.fileName
+            )
         }
         if report.problems > 0 {
             tell(String(localized: "\(report.problems) shared clips couldn\u{2019}t be added."), isProblem: true)

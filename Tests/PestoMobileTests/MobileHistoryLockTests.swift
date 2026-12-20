@@ -205,7 +205,7 @@ struct MobileHistoryLockTests {
         quick.options = { QuickInsertSelection.Options(returnsAfterInsert: true, capture: capture) }
         library.state.quickInsert = quick
         try await library.add("a pinned address")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         let key = try #require(try quick.keys.key())
         let saved = try #require(KeyboardAddition.text(
             "saved in the keyboard",
@@ -233,7 +233,7 @@ struct MobileHistoryLockTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let surfaces = surfaces(library, root: root)
         try await library.add("a pinned address")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         await library.state.refreshWidgetPresence()
         #expect(try surfaces.quickCount() == 1)
         #expect(try surfaces.widgetSnapshot().clips.count == 1)
@@ -247,7 +247,7 @@ struct MobileHistoryLockTests {
         #expect(try WidgetContent(snapshot: surfaces.widgetSnapshot(), size: .medium).state == .locked)
 
         try await library.add("another clip")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         library.state.didLeaveForeground()
         await library.state.refreshWidgetPresence()
         #expect(try surfaces.quickCount() == 0)
@@ -268,7 +268,7 @@ struct MobileHistoryLockTests {
         try await library.service.ingest(#require(ClipCapture.text(secret)))
         try await library.refreshed()
 
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         await library.state.refreshWidgetPresence()
         #expect(try surfaces.quickCount() == 1)
         #expect(try surfaces.widgetSnapshot().clips.map(\.text) == ["a pinned address"])
@@ -285,6 +285,7 @@ struct MobileHistoryLockTests {
 
         setting.showsOutside = true
         library.state.showsClipsOutsideSettingChanged()
+        await library.state.quickInsertWrites?.value
         await library.state.refreshWidgetPresence()
         #expect(try surfaces.quickCount() == 1)
         #expect(try surfaces.widgetSnapshot().clips.count == 1)
@@ -359,7 +360,7 @@ struct MobileHistoryLockTests {
         let surfaces = surfaces(library, root: root)
         await library.state.unlockHistory()
         _ = try await library.add("quick clip")
-        library.state.writeQuickInsert()
+        await library.state.writeQuickInsertAsync()
         #expect(try surfaces.quickCount() == 1)
 
         library.state.lockHistory()
@@ -369,6 +370,7 @@ struct MobileHistoryLockTests {
         #expect(KeyboardMenu(hasFullAccess: true) { lockedSet }.state == .locked)
 
         await library.state.unlockHistory()
+        await library.state.quickInsertWrites?.value
         #expect(try surfaces.quickCount() == 1)
     }
 

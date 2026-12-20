@@ -136,8 +136,19 @@ struct LockScreenClipsView: View {
         WidgetClipSpeech.label(clip, now: entry.date)
     }
 
+    static func voiceOverHint(for action: LockScreenWidgetContent.Action) -> String {
+        switch action {
+        case .copy:
+            String(localized: "Copies this clip")
+        case .openClip:
+            String(localized: "Opens this clip in Pesto")
+        case .openPesto:
+            String(localized: "Opens Pesto")
+        }
+    }
+
     private var clipVoiceOverHint: String {
-        String(localized: "Opens this clip in Pesto")
+        Self.voiceOverHint(for: entry.action)
     }
 
     private func noticeHint(for model: LockScreenWidgetContent) -> String {

@@ -45,6 +45,8 @@ public struct KeyboardMenu: Equatable, Sendable {
     public let accent: WidgetSnapshot.Theme
     public let keyboardSize: KeyboardSize
     public let setCreatedAt: Date?
+    /// When the set's unlock grace window runs out; nil when no timed lock is active.
+    public let expiresAt: Date?
     /// The person's Apple Intelligence switch, carried by the set (ADR 0022): Ask may use the model only while it is
     /// on.
     public let asksWithModel: Bool
@@ -53,6 +55,10 @@ public struct KeyboardMenu: Equatable, Sendable {
     private let entries: [QuickInsertEntry]
     private let collections: [QuickInsertCollection]
     private let searchIndex: KeyboardSearchIndex
+
+    public func isLockedAt(_ now: Date) -> Bool {
+        state == .locked || (expiresAt.map { now >= $0 } ?? false)
+    }
 
     public init(hasFullAccess: Bool, loadSet: () -> QuickInsertSet?) {
         self.init(hasFullAccess: hasFullAccess, now: .now, loadSet: loadSet)
@@ -66,6 +72,7 @@ public struct KeyboardMenu: Equatable, Sendable {
             accent = .brand
             keyboardSize = .system
             setCreatedAt = nil
+            expiresAt = nil
             asksWithModel = false
             appIcons = [:]
             entries = []
@@ -87,6 +94,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         accent = activeSet?.accent ?? .brand
         keyboardSize = activeSet?.keyboardSize ?? .system
         setCreatedAt = activeSet?.createdAt
+        expiresAt = isLocked ? nil : activeSet?.expiresAt
         asksWithModel = activeSet?.asksWithModel ?? false
         if activeSet == nil {
             state = .unavailable
@@ -150,15 +158,14 @@ public struct KeyboardMenu: Equatable, Sendable {
         if parsed.text.isEmpty {
             matchedByText = entries(for: .all)
         } else {
-            let needle = KeyboardQuery.normalizedForSearch(parsed.text)
-            guard !needle.isEmpty else { return [] }
-            let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+            let needleBytes = KeyboardSearchIndex.foldedUTF8(parsed.text)
+            guard !needleBytes.isEmpty else { return [] }
             let rows = searchIndex.rows
-            let leading = rows.filter { $0.label.range(of: needle, options: options.union(.anchored)) != nil }
+            let leading = rows.filter { $0.labelBytes.starts(with: needleBytes) }
             let leadingIDs = Set(leading.map(\.entry.id))
             let inside = rows.filter { row in
-                !leadingIDs.contains(row.entry.id) && row.body
-                    .contains { $0.range(of: needle, options: options) != nil }
+                !leadingIDs.contains(row.entry.id) && row.bodyBytes
+                    .contains { KeyboardSearchIndex.contains($0, needle: needleBytes) }
             }
             matchedByText = (leading + inside).map(\.entry)
         }

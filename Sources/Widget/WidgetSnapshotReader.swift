@@ -9,6 +9,12 @@ import Synchronization
 /// caching the decoded snapshot keyed by file stamp and key digest so page flips redraw without decrypting or
 /// decoding JSON again. Any missing file, missing key, or read failure clears the cache and returns nil.
 enum WidgetSnapshotReader {
+    enum ReadOutcome: Equatable {
+        case loaded(WidgetSnapshot)
+        case missing
+        case unreadable
+    }
+
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Widget")
 
     private struct FileStamp: Equatable {
@@ -27,24 +33,34 @@ enum WidgetSnapshotReader {
     private static let cache = Mutex<CachedSnapshot?>(nil)
 
     static func read() -> WidgetSnapshot? {
+        if case let .loaded(snapshot) = readOutcome() { return snapshot }
+        return nil
+    }
+
+    static func readOutcome() -> ReadOutcome {
         guard let file = SealedGroupFile.current(.widgetSnapshot), let group = WidgetSharing.keychainGroup() else {
-            return nil
+            return .missing
         }
         let keys = SharedFileKeyStore(
             secrets: SharedKeychainSecretStore(accessGroup: group), account: AppIdentity.widgetKeyAccount
         )
-        return read(file: file, keys: keys)
+        return readOutcome(file: file, keys: keys)
     }
 
     static func read(file: SealedGroupFile, keys: SharedFileKeyStore) -> WidgetSnapshot? {
+        if case let .loaded(snapshot) = readOutcome(file: file, keys: keys) { return snapshot }
+        return nil
+    }
+
+    static func readOutcome(file: SealedGroupFile, keys: SharedFileKeyStore) -> ReadOutcome {
         guard let initialStamp = fileStamp(at: file.url) else {
             invalidateCache(for: file.url)
-            return nil
+            return file.exists ? .unreadable : .missing
         }
         do {
             guard let key = try keys.key() else {
                 invalidateCache(for: file.url)
-                return nil
+                return .unreadable
             }
             let digest = keyDigest(for: key)
             if let hit = cache.withLock({ $0 }),
@@ -53,7 +69,7 @@ enum WidgetSnapshotReader {
                hit.account == keys.account,
                hit.keyDigest == digest
             {
-                return hit.snapshot
+                return .loaded(hit.snapshot)
             }
             let snapshot = try file.read(WidgetSnapshot.self, with: key)
             let finalStamp = fileStamp(at: file.url) ?? initialStamp
@@ -62,14 +78,14 @@ enum WidgetSnapshotReader {
                     url: file.url, stamp: finalStamp, account: keys.account, keyDigest: digest, snapshot: snapshot
                 )
             }
-            return snapshot
+            return .loaded(snapshot)
         } catch SealedFileError.missing {
             invalidateCache(for: file.url)
-            return nil
+            return .missing
         } catch {
             invalidateCache(for: file.url)
             logger.error("The widget snapshot did not open: \(String(describing: error), privacy: .public)")
-            return nil
+            return .unreadable
         }
     }
 

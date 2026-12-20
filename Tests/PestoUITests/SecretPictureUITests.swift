@@ -49,4 +49,47 @@ final class SecretPictureUITests: PestoUITestCase {
 
         XCTAssertFalse(isPictureShown, "the picture was shown without authentication")
     }
+
+    func test_hardMatcherNotASecret_requiresWarningConfirmation_cancelKeepsMasked_showAnywayUnmasks() {
+        openShelf(authenticationGranted: true)
+        XCTAssertTrue(coveredPicture.waitUntilExists(timeout: 30))
+
+        coveredPicture.rightClick()
+        chooseMenuItem("Privacy", "Not a Secret")
+        let showAnyway = app.buttons["Show Anyway"].firstMatch
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(showAnyway.waitUntilExists(timeout: 5), "hard-matcher Not a Secret must show a warning dialog")
+        XCTAssertTrue(cancel.exists)
+
+        cancel.click()
+        XCTAssertTrue(coveredPicture.waitUntilExists(timeout: 5), "cancelling must keep the card masked")
+        XCTAssertFalse(isPictureShown, "cancelling must not reveal the picture")
+
+        coveredPicture.rightClick()
+        chooseMenuItem("Privacy", "Not a Secret")
+        XCTAssertTrue(showAnyway.waitUntilExists(timeout: 5))
+        showAnyway.click()
+
+        waitForNonExistence(coveredPicture, timeout: 10, "confirming Show Anyway should unmask this clip")
+    }
+
+    func test_plainPicture_treatAsSecretCoversCard_andNotASecretRestoresIt() {
+        launch(seed: "basic", defaults: [
+            "hasOnboarded": "true",
+            "uitestAuthenticationGranted": "true"
+        ])
+        showOverlay()
+        let picture = card(containing: "image")
+        XCTAssertTrue(picture.waitUntilExists(timeout: 10), "basic seed has an image card")
+
+        picture.rightClick()
+        chooseMenuItem("Privacy", "Treat as Secret")
+        let hidden = cards.matching(NSPredicate(format: "label CONTAINS[c] 'secret' AND label CONTAINS[c] 'hidden'"))
+            .firstMatch
+        XCTAssertTrue(hidden.waitUntilExists(timeout: 10), "Treat as Secret must cover a picture card")
+
+        hidden.rightClick()
+        chooseMenuItem("Privacy", "Not a Secret")
+        XCTAssertTrue(card(containing: "image").waitUntilExists(timeout: 10), "Not a Secret must restore the picture")
+    }
 }

@@ -571,7 +571,7 @@ step_hosted_and_ui() {
       sleep 5
     done ) &
   local sampler=$!
-  local hosted_timeout="${VERIFY_HOSTED_TIMEOUT_SECONDS:-2700}"
+  local hosted_timeout="${VERIFY_HOSTED_TIMEOUT_SECONDS:-4500}"
   run_with_timeout "$hosted_timeout" env ${ci_flag[@]+"${ci_flag[@]}"} TEST_RUNNER_PESTO_SCREENSHOT_DIR="$PWD/$SHOTS" xcodebuild \
     -project Pesto.xcodeproj -scheme Pesto -configuration Debug \
     -destination 'platform=macOS' -derivedDataPath "$DERIVED" \

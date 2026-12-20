@@ -53,4 +53,42 @@ final class SecretPictureUITests: MobileUITestCase {
         )
         XCTAssertTrue(card(containing: "Hidden picture", in: app).exists)
     }
+
+    func test_whenHardMatcherNotASecretChosen_thenWarningDialogProtectsClipUntilConfirmed() {
+        let app = launchWithCardPicture(authenticationGranted: true)
+        let hidden = card(containing: "Hidden picture", in: app)
+        XCTAssertTrue(hidden.waitForExistence(timeout: 60))
+
+        openDetail(of: hidden, in: app)
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: timeout))
+        more.tap()
+        let notASecret = app.buttons["Not a Secret"].firstMatch
+        XCTAssertTrue(notASecret.waitForExistence(timeout: timeout))
+        notASecret.tap()
+
+        let showAnyway = app.buttons["Show Anyway"].firstMatch
+        XCTAssertTrue(showAnyway.waitForExistence(timeout: timeout), "warning confirmation must appear")
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.exists)
+        cancel.tap()
+        XCTAssertTrue(
+            button("Show", in: app).waitForExistence(timeout: timeout),
+            "cancelling must keep the secret picture covered"
+        )
+
+        more.tap()
+        XCTAssertTrue(notASecret.waitForExistence(timeout: timeout))
+        notASecret.tap()
+        XCTAssertTrue(showAnyway.waitForExistence(timeout: timeout))
+        showAnyway.tap()
+
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons["Done"].firstMatch.tap()
+        }
+        XCTAssertTrue(
+            card(containing: "Hidden picture", in: app).waitForNonExistence(timeout: timeout),
+            "confirming Show Anyway must unmask the clip"
+        )
+    }
 }

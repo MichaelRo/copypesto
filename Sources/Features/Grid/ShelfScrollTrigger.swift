@@ -11,6 +11,7 @@ final class ShelfScrollTrigger {
     var leadingItemID: UUID?
 
     func scrollToStart(firstItemID: UUID? = nil) {
+        request = nil
         leadingItemID = firstItemID
         scrollToStartToken &+= 1
     }
@@ -19,24 +20,47 @@ final class ShelfScrollTrigger {
 struct ShelfScrollContainer<Content: View>: View {
     let trigger: ShelfScrollTrigger
     @ViewBuilder let content: () -> Content
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var scrollPosition = ScrollPosition(edge: .leading)
+    /// Only flips when crossing the 16 pt threshold from the leading edge, so scrolling never invalidates the row.
+    @State private var scrolledPastStart = false
+    /// Bumped only when resetting to start from a deep horizontal scroll: macOS `LazyHStack` can otherwise strand
+    /// a shorter collection's realized window past the end of its shrunk content width (Dec 18 #18).
+    @State private var deepResetToken = 0
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 content()
             }
+            .id(deepResetToken)
             .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(
+                for: Bool.self,
+                of: { geometry in
+                    let leadingX = layoutDirection == .rightToLeft
+                        ? max(0, geometry.contentSize.width - geometry.containerSize.width)
+                        : 0
+                    return abs(geometry.contentOffset.x - leadingX) > 16
+                },
+                action: { _, past in
+                    scrolledPastStart = past
+                }
+            )
             .onChange(of: trigger.scrollToStartToken) { _, _ in
-                scrollPosition.scrollTo(edge: .leading)
-                if let firstID = trigger.leadingItemID {
-                    proxy.scrollTo(firstID, anchor: .leading)
+                if scrolledPastStart {
+                    scrolledPastStart = false
+                    scrollPosition = ScrollPosition(edge: .leading)
+                    deepResetToken &+= 1
+                } else {
+                    scrollPosition.scrollTo(edge: .leading)
+                    if let firstID = trigger.leadingItemID {
+                        proxy.scrollTo(firstID, anchor: .leading)
+                    }
                 }
             }
             .task(id: trigger.scrollToStartToken) {
                 guard trigger.scrollToStartToken > 0 else { return }
-                // Re-apply after SwiftUI commits shrunk collection content so a deep horizontal offset never strands
-                // a shorter collection off-screen, while automatic cancellation drops stale resets on rapid switches.
                 await Task.yield()
                 guard !Task.isCancelled, trigger.request == nil else { return }
                 scrollPosition.scrollTo(edge: .leading)

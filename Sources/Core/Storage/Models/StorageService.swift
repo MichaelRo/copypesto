@@ -494,7 +494,16 @@ public actor StorageService: ModelActor {
         return deletedIDs.count
     }
 
-    private func pruneOldTombstones(now: Date = .now) throws {
+    /// Deletes a single item by ID. Used for "burn after paste" items whose TTL has elapsed.
+    /// Returns `true` if the item was found and deleted.
+    @discardableResult
+    public func deleteItem(id: UUID) throws -> Bool {
+        try deleteItems(ids: [id], reason: .user) == 1
+    }
+}
+
+private extension StorageService {
+    func pruneOldTombstones(now: Date = .now) throws {
         let cutoff = now.addingTimeInterval(-Self.tombstoneLifetime)
         let expired = try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
             predicate: #Predicate { $0.deletedAt < cutoff }
@@ -502,14 +511,7 @@ public actor StorageService: ModelActor {
         expired.forEach { modelContext.delete($0) }
     }
 
-    /// Deletes a single item by ID. Used for "burn after paste" items whose TTL has elapsed.
-    /// Returns `true` if the item was found and deleted.
-    @discardableResult
-    public func deleteItem(id: UUID) throws -> Bool {
-        try deleteItems(ids: [id], reason: .user) == 1
-    }
-
-    private func applyRules(to capture: PasteboardCapture, clipType: ClipboardType) -> (Data, String?) {
+    func applyRules(to capture: PasteboardCapture, clipType: ClipboardType) -> (Data, String?) {
         guard let raw = capture.payloadString,
               clipType == .text || clipType == .url || clipType == .code else
         { return (
@@ -522,7 +524,7 @@ public actor StorageService: ModelActor {
 
     /// GIF87a / GIF89a magic-byte check. Inlined here because `Data+GIF.swift` lives in the
     /// App-target `Shared/` module which `Core/` cannot import.
-    private func hasGIFMagicHeader(_ data: Data) -> Bool {
+    func hasGIFMagicHeader(_ data: Data) -> Bool {
         guard data.count >= 6 else { return false }
         let prefix = Array(data.prefix(6))
         let gif87a: [UInt8] = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]

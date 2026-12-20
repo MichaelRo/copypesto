@@ -350,7 +350,7 @@ enum InboxItemReader {
                     do {
                         let bytes = try CollectionFileReader.read(url, maxBytes: maxBytes)
                         continuation.resume(returning: bytes)
-                    } catch HistoryExporter.ImportError.fileTooLarge {
+                    } catch CollectionFileReader.ReadError.fileTooLarge {
                         continuation.resume(throwing: InboxError.tooLarge)
                     } catch {
                         continuation.resume(throwing: error)

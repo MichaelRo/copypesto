@@ -178,6 +178,9 @@ final class MobileAppState: ClipboardShortcutHandling {
         automaticCaptureStatus = AutomaticCaptureStatus.load(from: defaults)
         self.clock = clock
         self.secretReveal.coverWasRaised = { [weak self] in self?.decodedJWT = nil }
+        MobileClipboard.onWrite = { [weak self] pasteboard, defaults in
+            self?.noteOwnClipboardWrite(pasteboard: pasteboard, defaults: defaults)
+        }
     }
 
     isolated deinit {

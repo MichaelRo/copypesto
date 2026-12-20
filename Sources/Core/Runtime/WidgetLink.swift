@@ -79,13 +79,15 @@ public enum AppLink: Equatable, Sendable {
               components.host?.lowercased() == host,
               components.user == nil, components.password == nil, components.port == nil,
               components.query == nil, components.fragment == nil else { return nil }
-        let parts = components.path.split(separator: "/", omittingEmptySubsequences: true).map { $0.lowercased() }
+        if components.path.isEmpty { return .settings }
+        let parts = components.path
+            .split(separator: "/", omittingEmptySubsequences: false)
+            .map { $0.lowercased() }
         switch parts {
-        case []: return .settings
-        case ["keyboard"]: return .keyboardSettings
-        case ["setup"]: return .quickInsertSetup
-        case ["unlock"]: return .unlock
-        case ["import"]: return .importInbox
+        case ["", "keyboard"]: return .keyboardSettings
+        case ["", "setup"]: return .quickInsertSetup
+        case ["", "unlock"]: return .unlock
+        case ["", "import"]: return .importInbox
         default: return nil
         }
     }

@@ -67,6 +67,9 @@ public enum Setting {
     public static let automaticCaptureStatus = SettingKey("automaticCaptureStatus", default: "")
     /// iOS: the clipboard's change count last offered, added or written by Pesto, so one copy is offered once.
     public static let lastSeenPasteboardChange = SettingKey("lastSeenPasteboardChange", default: -1)
+    /// iOS: the clipboard's change count already consumed (copied from Pesto, pasted, or auto-added) so the toolbar
+    /// PasteButton stays hidden across cold restarts until a fresh external copy increments `changeCount`.
+    public static let lastConsumedPasteboardChange = SettingKey("lastConsumedPasteboardChange", default: -1)
     /// iOS: keep a small sealed set of pinned and recent text ready for AutoFill's text insertion (ADR 0022).
     public static let quickInsertEnabled = SettingKey("quickInsertEnabled", default: true)
     public static let keyboardEnabled = SettingKey("keyboardEnabled", default: true)
@@ -238,7 +241,7 @@ public enum Setting {
         syncIncludesSecrets.name,
         syncFolderPath.name,
         syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, automaticCaptureStatus.name,
-        lastSeenPasteboardChange.name,
+        lastSeenPasteboardChange.name, lastConsumedPasteboardChange.name,
         quickInsertEnabled.name, keyboardEnabled.name, autoFillEnabled.name, widgetsEnabled.name,
         showsClipsOutsideWhileLocked.name, keyboardCollections.name, defaultPasteCollectionID.name,
         hiddenMobileCollections.name, lockedCollections.name,

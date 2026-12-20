@@ -15,6 +15,7 @@ struct ClipCard: View {
     var inCollection = false
     var isSelected = false
     var isFlashed = false
+    var nsfwMode: NSFWMode = .blur
     /// A change saved by the storage actor (a pin, a sync) reaches this context's objects without telling the card,
     /// so the grid hands the fields the card draws from as a value; a new value redraws it.
     var revision: Revision?
@@ -40,7 +41,7 @@ struct ClipCard: View {
     }
 
     var concealment: CardConcealment {
-        appState.secretReveal.concealment(for: item)
+        appState.secretReveal.concealment(for: item, nsfwMode: nsfwMode)
     }
 
     var isCoveredForPrivacy: Bool {
@@ -363,7 +364,8 @@ struct ClipCard: View {
         let isNSFW: Bool
         let content: String
         let byteSize: Int
-        let metadata: Data?
+        let detectedLanguage: String?
+        let metadataNonce: Data?
 
         init(_ item: ClipboardItem) {
             isPinned = item.isPinned
@@ -373,7 +375,8 @@ struct ClipCard: View {
             isNSFW = item.isNSFW
             content = TextArrival.drawnKey(of: item)
             byteSize = item.byteSize
-            metadata = item.metadataCiphertext
+            detectedLanguage = item.detectedLanguage
+            metadataNonce = item.metadataNonce
         }
     }
 }
@@ -391,13 +394,15 @@ extension ClipCard: Equatable {
             && lhs.inCollection == rhs.inCollection
             && lhs.isSelected == rhs.isSelected
             && lhs.isFlashed == rhs.isFlashed
+            && lhs.nsfwMode == rhs.nsfwMode
             && lhs.revision == rhs.revision
             && lhs.collections.count == rhs.collections.count
             && zip(lhs.collections, rhs.collections).allSatisfy { left, right in
-                left.id == right.id
-                    && left.name == right.name
-                    && left.symbolName == right.symbolName
-                    && left.colorHex == right.colorHex
+                left === right
+                    || (left.id == right.id
+                        && left.name == right.name
+                        && left.symbolName == right.symbolName
+                        && left.colorHex == right.colorHex)
             }
     }
 }

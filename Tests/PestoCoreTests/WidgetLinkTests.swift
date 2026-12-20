@@ -60,5 +60,9 @@ struct WidgetLinkTests {
         #expect(AppLink.target(in: extra) == nil)
         let withQuery = try #require(URL(string: "pesto://settings/keyboard?foo=1"))
         #expect(AppLink.target(in: withQuery) == nil)
+        for malformed in ["pesto://settings/", "pesto://settings/import/", "pesto://settings///import/"] {
+            let url = try #require(URL(string: malformed))
+            #expect(AppLink.target(in: url) == nil, "\(malformed) was accepted")
+        }
     }
 }

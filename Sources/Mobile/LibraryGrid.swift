@@ -157,6 +157,7 @@ struct LibraryGrid: View {
         let compactHeight = CardMetrics.compactLibraryHeight(width: cardWidth, typeSize: typeSize)
         let cardHeight = compactHeight ?? CardGridLayout.cardHeight(forWidth: cardWidth)
         let reorderableCollection = reorderableCollectionID
+        let currentNSFWMode = NSFWMode(rawValue: nsfwModeRaw) ?? .blur
         return LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
             ForEach(ids, id: \.self) { id in
                 if let item = store.item(for: id) {
@@ -166,6 +167,7 @@ struct LibraryGrid: View {
                         isFocused: focusedClip == id,
                         inCollection: inCollection,
                         isFlashed: library.flashedClipID == id,
+                        nsfwMode: currentNSFWMode,
                         revision: ClipCard.Revision(item)
                     )
                     .modifier(CollectionClipDropTarget(
@@ -364,6 +366,7 @@ private struct SelectionAwareCard: View {
     let isFocused: Bool
     let inCollection: Bool
     let isFlashed: Bool
+    let nsfwMode: NSFWMode
     let revision: ClipCard.Revision
     @Environment(LibraryModel.self) private var library
 
@@ -377,6 +380,7 @@ private struct SelectionAwareCard: View {
             inCollection: inCollection,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
             isFlashed: isFlashed,
+            nsfwMode: nsfwMode,
             revision: revision
         )
         .equatable()

@@ -109,7 +109,10 @@ final class ShareModel {
         do {
             try inbox.deposit(pending)
             phase = .saved
-            UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved to Pesto"))
+            let announcement = preview.opensAppOnSave
+                ? String(localized: "Opening Pesto to import")
+                : String(localized: "Saved to Pesto")
+            UIAccessibility.post(notification: .announcement, argument: announcement)
             let targetURL = preview.opensAppOnSave ? AppLink.url(for: .importInbox) : nil
             try? await Task.sleep(for: .milliseconds(targetURL == nil ? 550 : 150))
             finish(.saved(openURL: targetURL))

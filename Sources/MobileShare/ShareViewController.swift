@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: MIT
+import os
+import PestoCore
 import SwiftUI
 import UIKit
 
 /// The share extension's principal class (`NSExtensionPrincipalClass`): it hosts the SwiftUI sheet and hands the
 /// shared attachments to the model.
 final class ShareViewController: UIViewController {
+    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Share")
+
     private lazy var model = ShareModel { [weak self] completion in
         guard let self, let context = extensionContext else { return }
         switch completion {
         case let .saved(openURL):
             if let openURL {
-                openHostApp(openURL)
+                openHostApp(openURL) {
+                    context.completeRequest(returningItems: nil)
+                }
+            } else {
+                context.completeRequest(returningItems: nil)
             }
-            context.completeRequest(returningItems: nil)
         case .cancelled:
             context.cancelRequest(withError: CocoaError(.userCancelled))
         }
@@ -20,15 +27,26 @@ final class ShareViewController: UIViewController {
 
     /// Opens Pesto's own `pesto://` deep link via the responder chain's `UIApplication.open(_:options:)` (same pattern
     /// as `HostURLOpener` in the keyboard extension; uses only public Swift API, never string-built selectors).
-    private func openHostApp(_ url: URL) {
+    /// Waits for `open` to finish before completing the extension request so iOS does not tear down the extension
+    /// before SpringBoard receives the launch handoff.
+    private func openHostApp(_ url: URL, completion: @escaping @MainActor () -> Void) {
+        guard url.scheme?.lowercased() == AppIdentity.urlScheme else {
+            Self.logger.error("Refused non-Pesto handoff URL scheme from share extension")
+            completion()
+            return
+        }
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
+                application.open(url, options: [:]) { _ in
+                    Task { @MainActor in completion() }
+                }
                 return
             }
             responder = current.next
         }
+        Self.logger.warning("Share extension could not locate UIApplication in responder chain to open host app")
+        completion()
     }
 
     override func viewDidLoad() {

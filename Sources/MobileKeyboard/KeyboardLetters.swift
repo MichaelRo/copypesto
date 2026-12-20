@@ -74,7 +74,7 @@ struct KeyboardLetters: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: KeyboardSearchMetrics.keyGap(isRegular: isRegular)) {
                         if index == rows.count - 1, showsShift { shiftKey(width: unit * 1.4, height: keyHeight) }
-                        ForEach(Array(row.enumerated()), id: \.element) { keyIndex, key in
+                        ForEach(Array(row.enumerated()), id: \.offset) { keyIndex, key in
                             KeyboardLetterKey(
                                 label: label(for: key),
                                 variants: letterLayout?.variants(for: key, shifted: shift != .off) ?? [],

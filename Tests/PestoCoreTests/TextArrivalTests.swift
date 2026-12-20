@@ -86,19 +86,18 @@ struct TextArrivalTests {
         item.expiresAt = nil
         #expect(TextArrival.drawnKey(of: item) == baseline)
 
+        // analysisPending and byteSize update ClipboardCard in place via Equatable instead of tearing down view state.
         item.analysisPending = true
-        #expect(TextArrival.drawnKey(of: item) != baseline)
-        item.analysisPending = false
         #expect(TextArrival.drawnKey(of: item) == baseline)
+        item.analysisPending = false
 
         item.byteSize = 999
-        #expect(TextArrival.drawnKey(of: item) != baseline)
-        item.byteSize = 5
         #expect(TextArrival.drawnKey(of: item) == baseline)
+        item.byteSize = 5
     }
 
-    @Test("HistoryRow filter scope detects analysisPending and byteSize updates for live card redraws")
-    func whenAnalysisCompletesOrGIFUpgrades_thenHistoryRowScopeChanges() {
+    @Test("HistoryRow filter scope stays stable across analysisPending and byteSize updates")
+    func whenAnalysisCompletesOrGIFUpgrades_thenHistoryRowFilterScopeStaysStable() {
         let item = ClipboardItem(
             type: .image,
             previewText: "",
@@ -111,11 +110,11 @@ struct TextArrivalTests {
         let pendingRow = HistoryRow(item, includingText: false)
         item.analysisPending = false
         let readyRow = HistoryRow(item, includingText: false)
-        #expect(!pendingRow.hasSameFilterScope(as: readyRow))
+        #expect(pendingRow.hasSameFilterScope(as: readyRow))
 
         item.byteSize = 20_480
         let gifRow = HistoryRow(item, includingText: false)
-        #expect(!readyRow.hasSameFilterScope(as: gifRow))
+        #expect(readyRow.hasSameFilterScope(as: gifRow))
     }
 
     @Test("clipsEdited and sensitivityMarked expose their clip IDs for Undo and Redo redraws")

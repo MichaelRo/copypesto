@@ -322,7 +322,6 @@ struct KeyboardSearchPage: View {
             .onLongPressGesture(
                 minimumDuration: 0.5,
                 perform: {
-                    UIDevice.current.playInputClick()
                     nextLayout()
                 },
                 onPressingChanged: { isSpacePressed = $0 }

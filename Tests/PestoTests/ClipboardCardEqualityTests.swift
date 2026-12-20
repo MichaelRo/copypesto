@@ -49,10 +49,11 @@ struct ClipboardCardEqualityTests {
             ("hideSecretsGeneration", { $0.hideSecretsGeneration = 1 }),
             ("canRevealHidden", { $0.canRevealHidden = false }),
             ("isSuggested", { $0.isSuggested = true }),
-            ("suggestedHotkeySlot", { $0.suggestedHotkeySlot = 4 }),
             ("showsFirstCopyTime", { $0.showsFirstCopyTime = true }),
             ("inCollection", { $0.inCollection = true }),
-            ("isPinned", { $0.isPinned = true })
+            ("isPinned", { $0.isPinned = true }),
+            ("analysisPending", { $0.analysisPending = true }),
+            ("byteSize", { $0.byteSize = 20_480 })
         ]
         for (name, change) in changes {
             #expect(card() != card(change), "\(name) must make two cards differ")

@@ -295,6 +295,8 @@ struct SecretChoiceTests {
         await service.waitForBackgroundWork()
 
         let before = try fresh(id, container)
+        before.updateMetadata { $0.pendingGIFSourceURL = "https://media.giphy.com/media/secret/giphy.gif" }
+        try before.modelContext?.saveOrRollback()
         #expect(before.sensitivityRaw == nil)
         #expect(ocrStore.exists(for: id))
         #expect(SecretChoice.offered(for: before) == .treatAsSecret)
@@ -302,6 +304,7 @@ struct SecretChoiceTests {
         #expect(try await service.treatAsSecret(id: id) == .saved)
         let hidden = try fresh(id, container)
         #expect(hidden.sensitivity == .markedSecret)
+        #expect(hidden.metadata.pendingGIFSourceURL == nil)
         #expect(!ocrStore.exists(for: id))
         #expect(SecretChoice.offered(for: hidden) == .notASecret)
 

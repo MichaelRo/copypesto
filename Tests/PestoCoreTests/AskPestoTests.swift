@@ -271,4 +271,27 @@ struct AskPestoTests {
         let sensitiveHebrew = rules.interpret("סודות מהיום")
         #expect(sensitiveHebrew == AskPestoQuery(keywords: "", types: [], range: .today, sensitiveOnly: true))
     }
+
+    @Test("ground preserves unrelated content words while stripping only active filter words")
+    func whenGroundingLLMQuery_thenUnrelatedTypeWordsStayAsKeywords() {
+        let llm = AskPestoQuery(keywords: "images code", types: [.image], range: .yesterday)
+        let deterministic = AskPestoQuery(keywords: "", types: [.image], range: .yesterday)
+        let grounded = OnDeviceQueryInterpreter.ground(
+            llm,
+            against: "images from yesterday about code",
+            deterministic: deterministic
+        )
+        #expect(grounded.types == [.image])
+        #expect(grounded.range == .yesterday)
+        #expect(grounded.keywords == "code")
+    }
+
+    @Test("oversized Ask input is bounded cleanly without unbounded token scans")
+    func whenQuestionIsVeryLong_thenInputIsBounded() {
+        let longQuestion = Array(repeating: "invoice", count: 120).joined(separator: " ")
+        let query = rules.interpret(longQuestion)
+        let tokenCount = query.keywords.split(whereSeparator: \.isWhitespace).count
+        #expect(tokenCount <= RuleBasedQueryInterpreter.maxQuestionTokens)
+        #expect(query.keywords.count <= RuleBasedQueryInterpreter.maxQuestionCharacters)
+    }
 }

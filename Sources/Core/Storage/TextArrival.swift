@@ -9,8 +9,9 @@ public enum TextArrival {
         old.allSatisfy { id, hash in current(id).map { $0 != hash } ?? true }
     }
 
-    /// What a card is redrawn for: its text, secrecy, sealed metadata nonce, pin, hotkey slot, collection, expiry,
-    /// analysis completion, and payload size (e.g., still picture upgraded to animated GIF).
+    /// What a card is redrawn for: its text, secrecy, sealed metadata nonce, pin, hotkey slot, collection, and expiry.
+    /// `analysisPending` and `byteSize` are passed directly into `ClipboardCard`'s `Equatable` inputs so in-place
+    /// verdict/GIF updates redraw the card without destroying its `@State` identity.
     public static func drawnKey(of item: ClipboardItem) -> String {
         [
             item.contentHash,
@@ -20,9 +21,7 @@ public enum TextArrival {
             item.isPinned ? "1" : "0",
             item.pinnedHotkeyIndex.map(String.init) ?? "",
             item.collectionID?.uuidString ?? "",
-            item.expiresAt.map { String($0.timeIntervalSinceReferenceDate) } ?? "",
-            item.analysisPending ? "1" : "0",
-            String(item.byteSize)
+            item.expiresAt.map { String($0.timeIntervalSinceReferenceDate) } ?? ""
         ].joined(separator: "\u{1F}")
     }
 }

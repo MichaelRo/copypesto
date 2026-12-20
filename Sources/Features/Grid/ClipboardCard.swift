@@ -45,11 +45,11 @@ struct ClipboardCard: View {
     var canRevealHidden = true
     /// True when a shelf suggestion targets this clip, highlighting it with an accent ring.
     var isSuggested = false
-    /// Ghost shortcut badge shown when a shortcut offer suggestion targets this clip.
-    var suggestedHotkeySlot: Int?
     var showsFirstCopyTime = false
     var inCollection = false
     var isPinned = false
+    var analysisPending = false
+    var byteSize = 0
 
     @AppStorage(Setting.cardSize) var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) var cardWidth: Int
@@ -492,7 +492,7 @@ struct ClipboardCard: View {
         case nil: baseValue
         }
         if isSuggested {
-            value += suggestedHotkeySlot.map { ", suggested shortcut Control \($0)" } ?? ", suggested"
+            value += ", suggested"
         }
         return value
     }

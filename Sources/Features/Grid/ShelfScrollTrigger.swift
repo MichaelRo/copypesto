@@ -6,12 +6,12 @@ import SwiftUI
 @MainActor
 @Observable
 final class ShelfScrollTrigger {
-    static let leadingAnchorID = "shelf-grid-start"
-
     var request: ShelfScrollRequest?
     var scrollToStartToken = 0
+    var leadingItemID: UUID?
 
-    func scrollToStart() {
+    func scrollToStart(firstItemID: UUID? = nil) {
+        leadingItemID = firstItemID
         scrollToStartToken &+= 1
     }
 }
@@ -29,7 +29,9 @@ struct ShelfScrollContainer<Content: View>: View {
             .scrollPosition($scrollPosition)
             .onChange(of: trigger.scrollToStartToken) { _, _ in
                 scrollPosition.scrollTo(edge: .leading)
-                proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
+                if let firstID = trigger.leadingItemID {
+                    proxy.scrollTo(firstID, anchor: .leading)
+                }
             }
             .task(id: trigger.scrollToStartToken) {
                 guard trigger.scrollToStartToken > 0 else { return }
@@ -38,7 +40,9 @@ struct ShelfScrollContainer<Content: View>: View {
                 await Task.yield()
                 guard !Task.isCancelled, trigger.request == nil else { return }
                 scrollPosition.scrollTo(edge: .leading)
-                proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
+                if let firstID = trigger.leadingItemID {
+                    proxy.scrollTo(firstID, anchor: .leading)
+                }
             }
             .onChange(of: trigger.request) { _, request in
                 guard let request else { return }

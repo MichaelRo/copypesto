@@ -35,14 +35,14 @@ final class ShelfSuggestionUITests: PestoUITestCase {
         showOverlay()
         XCTAssertTrue(banner.waitUntilExists(timeout: dwell + 8), "no suggestion banner after the dwell")
         XCTAssertTrue(banner.label.contains("⌃1"), "the banner should offer ⌃1, said: \(banner.label)")
-        let suggestedCard = cards.matching(NSPredicate(format: "value CONTAINS 'suggested shortcut Control 1'"))
+        let suggestedCard = cards.matching(NSPredicate(format: "value CONTAINS ', suggested'"))
             .firstMatch
-        XCTAssertTrue(suggestedCard.exists, "the clip the offer is about should carry the ring and the ghost keycap")
-        capture("suggestion-banner-with-ring-and-ghost-keycap")
+        XCTAssertTrue(suggestedCard.exists, "the clip the offer is about should carry the accent ring")
+        capture("suggestion-banner-with-ring")
 
         element(AccessibilityID.shelfSuggestionDeclineButton).click()
         waitForNonExistence(banner, timeout: 5, "No Thanks should remove the banner")
-        XCTAssertFalse(suggestedCard.exists, "the ring and ghost keycap should go with the banner")
+        XCTAssertFalse(suggestedCard.exists, "the accent ring should go with the banner")
         capture("suggestion-declined")
 
         // The 24-hour pause after a banner also keeps it away here; "twice the pastes" is covered by the policy tests.

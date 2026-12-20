@@ -58,8 +58,19 @@ public struct LinkPreviewLoader {
         return link
     }
 
-    public static func isTransient(_ error: any Error) -> Bool {
+    public nonisolated static func isTransient(_ error: any Error) -> Bool {
         URLMetadataFetcher.isTransientError(error)
+    }
+
+    /// Definitive page failures (such as 404 or missing metadata) mark the clip fetched so it is not retried.
+    /// Transient transport errors and `.blocked` refusals (for instance behind a temporary local proxy, ADR 0005)
+    /// leave the clip eligible once the network changes.
+    public nonisolated static func marksClipAsFetched(after error: any Error) -> Bool {
+        if isTransient(error) { return false }
+        if let fetchError = error as? URLMetadataFetcher.FetchError, fetchError == .blocked {
+            return false
+        }
+        return true
     }
 
     /// Fetches and stores the preview. Returns whether a picture was stored, so a card can load it.
@@ -81,7 +92,7 @@ public struct LinkPreviewLoader {
         do {
             result = try await fetch(link) { !isHistoryLocked() }
         } catch {
-            if !Task.isCancelled, !isHistoryLocked(), !Self.isTransient(error) {
+            if !Task.isCancelled, !isHistoryLocked(), Self.marksClipAsFetched(after: error) {
                 editor.applyDerived(to: item, changesFilter: false, reportsFailure: false) {
                     $0.linkPreviewFetched = true
                     $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion

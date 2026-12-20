@@ -128,6 +128,7 @@ extension AppDelegate {
             str = raw
             wasRichText = true
         case .nonText:
+            await appState.attachSanitizedImageCompanionsIfNeeded(for: item)
             return (payload, nil)
         }
         guard isSnippet, TemplateExpander.containsPlaceholders(str) else {

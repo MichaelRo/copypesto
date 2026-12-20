@@ -126,7 +126,7 @@ extension StorageService {
             clipType: clipType, image: image, text: text, link: link, sourceURL: sourceURL,
             readsImages: Self.readsImages(in: RuntimeConfiguration.current),
             screensContent: knownNSFW == nil && nsfwModeProvider().detectsContent,
-            needsPerceptualHash: needsPerceptualHash,
+            needsPerceptualHash: needsPerceptualHash && (MediaDecoding.current is InProcessMediaDecodeBackend),
             knownNSFW: knownNSFW,
             contentHash: contentHash,
             learned: learnedRules.applied()

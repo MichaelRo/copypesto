@@ -13,7 +13,8 @@ public enum ClipPasteboardWriter {
         with item: ClipboardItem,
         fileURLs: [URL],
         data: Data?,
-        richPayload: RichTextPayload?
+        richPayload: RichTextPayload?,
+        companionImages: [PasteFlavors.ImageFlavor]? = nil
     )
     -> PasteCoordinator.PayloadKind {
         if !fileURLs.isEmpty {
@@ -26,7 +27,9 @@ public enum ClipPasteboardWriter {
             let storedType = NSPasteboard.PasteboardType(blob.mimeType)
             pasteboard.setData(data, forType: storedType)
             if item.type == .image {
-                for flavor in PasteFlavors.companionImageFlavors(forStoredType: blob.mimeType, data: data) {
+                let companions = companionImages
+                    ?? PasteFlavors.companionImageFlavors(forStoredType: blob.mimeType, data: data)
+                for flavor in companions {
                     pasteboard.setData(flavor.data, forType: flavor.type)
                 }
             }

@@ -186,12 +186,12 @@ public enum LinkPreviewEligibility {
             && bytes[8] == 0xFF && bytes[9] == 0xFF && bytes[10] == 0 && bytes[11] == 0
         let isV4Compatible = bytes[0..<12].allSatisfy { $0 == 0 }
         if isUnspecified || isLoopback || isLinkLocal || isSiteLocal || isULA || isMulticast || is6to4 || isTeredo
-            || isNAT64 || isLocalNAT64 || isV4Translated || isV4Compatible
+            || isLocalNAT64 || isV4Translated || isV4Compatible
         {
             return true
         }
         let isV4Mapped = bytes[0..<10].allSatisfy { $0 == 0 } && bytes[10] == 0xFF && bytes[11] == 0xFF
-        if isV4Mapped {
+        if isV4Mapped || isNAT64 {
             let octets = [Int(bytes[12]), Int(bytes[13]), Int(bytes[14]), Int(bytes[15])]
             return isPrivate(octets) || (octets[0] == 100 && (64...127).contains(octets[1]))
         }

@@ -282,6 +282,20 @@ public enum ImageDownsampler {
         return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 
+    /// Encodes an already-sanitized PNG produced by `boundedPNG` into uncompressed TIFF for Cocoa pasteboards.
+    public static func tiffFromSanitizedPNG(_ pngData: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(
+            pngData as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
+        ),
+            let image = boundedImage(from: source) else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            output, UTType.tiff.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? output as Data : nil
+    }
+
     /// Extracts up to `maxFrames` frames as bounded PNG thumbnails for content screening.
     public static func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) -> [Data]? {
         let uncached = [kCGImageSourceShouldCache: false] as CFDictionary

@@ -97,11 +97,11 @@ public extension StorageService {
                 media = item.ogImageThumbnail ?? linkPreviews.load(for: id)
             }
         }
-        let fullRecognized = item.type == .image
-            ? RecognizedText.text(of: item, store: recognizedTexts) : nil
+        let offersRecognizedText = RecognizedText.isOffered(for: item, store: recognizedTexts)
+        let fullRecognized = offersRecognizedText ? RecognizedText.text(of: item, store: recognizedTexts) : nil
         return HoverClip(
             item: item, text: text, media: media, mediaIsAnimated: animated || media?.isGIF == true,
-            canCopyRecognizedText: fullRecognized != nil || RecognizedText.isOffered(for: item, store: recognizedTexts),
+            canCopyRecognizedText: RecognizedText.isOffered(for: item, store: recognizedTexts),
             recognizedText: fullRecognized
         )
     }

@@ -111,7 +111,7 @@ struct ClipInspectorPreview: View {
                             copiedRecognizedText ? "Copied" : "Copy Text",
                             systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
                         ) {
-                            appState.writeText(text, protected: false)
+                            appState.copyRecognizedText(of: item)
                             copiedRecognizedText = true
                             Task {
                                 try? await Task.sleep(for: .seconds(1.5))
@@ -195,12 +195,12 @@ struct ClipInspectorPreview: View {
 
     private func loadPicture() async {
         let id = item.id
-        if let service = appState.storageService {
+        if !appState.isHistoryLockedNow(), item.sensitivityRaw == nil, let service = appState.storageService {
             recognizedText = try? await service.hoverRecognizedText(
                 id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
             )
         } else {
-            recognizedText = RecognizedText.text(of: item)
+            recognizedText = nil
         }
         let service = await ThumbnailServices.shared.service(for: modelContext.container)
         guard !Task.isCancelled,

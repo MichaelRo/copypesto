@@ -50,6 +50,7 @@ public extension StorageService {
                 clip.updateMetadata {
                     $0.signature = nil
                     $0.shownByChoice = nil
+                    $0.pendingGIFSourceURL = nil
                 }
             }
             PreviewTextCache.shared.clear()

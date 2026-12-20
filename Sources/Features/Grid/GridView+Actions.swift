@@ -91,7 +91,7 @@ extension GridView {
     /// To the edge, not to the first clip's id: a clip copied while the shelf was closed arrives in the same update
     /// that opens it, and the id of the clip that *was* first left the new one off screen.
     func scrollToStart() {
-        scrollTrigger.scrollToStart()
+        scrollTrigger.scrollToStart(firstItemID: displayedItems.first?.id)
     }
 
     var cardTransition: AnyTransition {

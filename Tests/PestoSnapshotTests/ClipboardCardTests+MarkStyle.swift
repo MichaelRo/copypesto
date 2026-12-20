@@ -7,7 +7,8 @@ import XCTest
 @testable import Pesto
 
 /// The color mark style (ADR 0015): a text card takes both tab and tint; a picture takes the tab and never tints; a
-/// selected card sets its tint aside; and the ten dots are shapes under Differentiate Without Color.
+/// selected card keeps its chosen tint alongside its selection border; and the ten dots are shapes under Differentiate
+/// Without Color.
 @MainActor
 extension ClipboardCardTests {
     private func markedText(in ctx: ModelContext, _ mark: ClipMark) -> ClipboardItem {
@@ -39,7 +40,7 @@ extension ClipboardCardTests {
         )
     }
 
-    func test_selectedColoredCard_setsItsTintAsideAndShowsTheTab() throws {
+    func test_selectedColoredCard_keepsItsTintAndShowsTheTab() throws {
         let ctx = try makeContext()
         let item = markedText(in: ctx, .pink)
         snapshotCard(ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "selected-dark")

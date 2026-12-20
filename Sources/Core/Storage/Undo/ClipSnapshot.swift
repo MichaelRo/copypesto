@@ -19,7 +19,8 @@ public struct ClipSnapshot: Sendable {
 
     /// Columns that sync owns. A restored clip is stamped again by the journal as a new change, so they are not copied.
     static let syncColumns: Set<String> = [
-        "changeClock", "syncOrigin", "syncFingerprint", "syncDirty", "syncEmittedClock"
+        "changeClock", "syncOrigin", "syncFingerprint", "syncDirty", "syncEmittedClock",
+        "syncArrived", "syncWithdrawnClock"
     ]
 
     public struct Blob: Sendable {

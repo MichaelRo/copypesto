@@ -230,4 +230,48 @@ struct OnDiskEncryptionTests {
         #expect(!files.contains { $0.data.range(of: png) != nil }, "an imported picture is on disk in plaintext")
         #expect(!contains(text, in: files), "an imported text is on disk in plaintext")
     }
+
+    @Test("deleting a clip with sync enabled never writes its unkeyed SHA-256 to disk, and migration seals legacy rows")
+    func store_syncTombstonesNeverHoldUnkeyedHash() async throws {
+        let localText = "morning coffee order 8472"
+        let remoteText = "afternoon tea order 9913"
+        let legacyText = "evening dinner note 3318"
+        let localHash = sha(localText)
+        let remoteHash = sha(remoteText)
+        let legacyHash = sha(legacyText)
+        let defaults = ThrowawayDefaults.make()
+
+        let files = try await scanStoreBytes(prefix: "pesto-ondisk-tombstone") { container, service in
+            let clock = SyncClock(deviceID: "mac-a", defaults: defaults, now: { .now })
+            SyncJournal.enable(for: container, clock: clock)
+            defer { SyncJournal.disable(for: container) }
+
+            try await service.ingest(textCapture(localText))
+            let id = try #require(ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first?.id)
+            try await service.deleteItems(ids: [id], reason: .user)
+
+            let remoteTombstone = SyncTombstoneRecord(id: UUID(), kind: .item, plainHash: remoteHash)
+            let remoteRecord = try SyncRecord(
+                kind: .tombstone, sequence: 1, stamp: SyncStamp(wallMillis: 2_000_000, counter: 0, deviceID: "mac-b"),
+                metadata: SyncRecord.encode(remoteTombstone)
+            )
+            _ = try await service.applySync([remoteRecord])
+
+            let legacyRow = DeletedItemTombstone(id: UUID())
+            legacyRow.plainHash = legacyHash
+            legacyRow.kindRaw = "item"
+            let ctx = ModelContext(container)
+            ctx.insert(legacyRow)
+            try ctx.saveOrRollback()
+            let migrated = try await service.sealTombstoneHashes()
+            #expect(migrated.sealed == 1 && migrated.failed == 0)
+
+            let rows = try ModelContext(container).fetch(FetchDescriptor<DeletedItemTombstone>())
+            #expect(rows.count == 3)
+            #expect(rows.allSatisfy { $0.plainHash == nil && $0.keyedHash != nil && $0.sealedPlainHash != nil })
+        }
+
+        #expect(!contains(localHash, in: files), "local tombstone wrote unkeyed SHA-256 to disk")
+        #expect(!contains(remoteHash, in: files), "received tombstone wrote unkeyed SHA-256 to disk")
+    }
 }

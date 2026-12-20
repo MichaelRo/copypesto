@@ -102,14 +102,14 @@ struct LaunchMigratorTests {
         #expect(reports == [.upToDate("c")])
     }
 
-    @Test("the standard list is the seven migrations, in the order the data depends on, each with its own version key")
+    @Test("the standard list is the eight migrations, in the order the data depends on, each with its own version key")
     func standardList_isDeclaredInOrder() throws {
         let container = try ModelContainerSetup.makeInMemory()
         let migrations = LaunchMigration.standard(service: StorageService(modelContainer: container))
 
         #expect(migrations.map(\.name) == [
             "Classifier migration", "Preview encryption", "Ciphertext binding", "Metadata sealing", "Vector sealing",
-            "Clip repair", "Secret masks"
+            "Clip repair", "Secret masks", "Tombstone hash sealing"
         ])
         #expect(Set(migrations.map(\.version.name)).count == migrations.count, "two migrations share a version key")
     }

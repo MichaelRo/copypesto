@@ -280,7 +280,8 @@ public final class SyncFolderService {
         let announced = ownRecord != nil
         let hasStaleMarks = water.marks.values.contains { $0.epoch != found.epoch }
         let epochChanged = epochAdvanced || hasStaleMarks || (group.map { $0.epoch != found.epoch } ?? false)
-        if announced, !epochChanged {
+        let needsRestamp = !announced || epochChanged || water.pendingRestamp == true
+        if announced, !epochChanged, !needsRestamp {
             if let ownRecord, ownRecord.keys != identity.keys.publicKeys {
                 // Device upgraded from OS 15/18 to OS 26+: re-publish PQ public keys without re-stamping history.
                 try SyncGroupManager.writeDeviceRecord(
@@ -294,32 +295,25 @@ public final class SyncFolderService {
             await sendUnstampedOnce()
             return
         }
+        water.pendingRestamp = true
         if epochChanged {
             try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
-        }
-        try SyncGroupManager.writeDeviceRecord(
-            layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
-        )
-        if epochChanged {
             water.resetMarks()
-            saveWater()
             ownLogRecovered = false
         }
-        if !announced || epochChanged { _ = try await storage.restampForSync(.notFrom(deviceID: identity.deviceID)) }
+        saveWater()
+        if !announced || epochChanged || ownRecord?.keys != identity.keys.publicKeys {
+            try SyncGroupManager.writeDeviceRecord(
+                layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
+            )
+        }
+        _ = try await storage.restampForSync(.notFrom(deviceID: identity.deviceID))
+        water.pendingRestamp = false
         water.sentUnstampedHistory = true
         saveWater()
         let updated = try await reloadGroupOffMain(preferring: found.vault.vaultID) ?? found
         group = updated
         publishPeerDevices(updated)
-    }
-
-    private func reloadGroupOffMain(preferring joined: Data) async throws -> SyncGroup? {
-        if case let .ready(reloaded) = try await Self.openGroupOffMain(
-            layout: layout, keyStore: keyStore, preferring: joined
-        ) {
-            return reloaded
-        }
-        return nil
     }
 
     var pinnedKeys: [String: SyncDevicePublicKeys] {
@@ -551,5 +545,14 @@ private extension SyncFolderService {
         guard todo.count > 1 else { return }
         let prefetchURLs = todo.prefix(50).map { layout.log(device).appendingPathComponent($0) }
         await Self.prefetchSegmentsOffMain(urls: prefetchURLs, isReadable: isReadable)
+    }
+
+    func reloadGroupOffMain(preferring joined: Data) async throws -> SyncGroup? {
+        if case let .ready(reloaded) = try await Self.openGroupOffMain(
+            layout: layout, keyStore: keyStore, preferring: joined
+        ) {
+            return reloaded
+        }
+        return nil
     }
 }

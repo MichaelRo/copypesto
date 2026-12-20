@@ -206,6 +206,7 @@ public enum Setting {
     public static let classifierVersion = SettingKey("classifierVersion", default: 0)
     public static let clipRepairVersion = SettingKey("clipRepairVersion", default: 0)
     public static let secretMaskVersion = SettingKey("secretMaskVersion", default: 0)
+    public static let tombstoneHashSealingVersion = SettingKey("tombstoneHashSealingVersion", default: 0)
     public static let authenticationWindowMigrated = SettingKey("authenticationWindowMigrated", default: false)
     public static let spotlightIndexRemoved = SettingKey("spotlightIndexRemoved", default: false)
     public static let legacyPreferencesCopied = SettingKey("legacyPreferencesCopied", default: false)
@@ -278,6 +279,7 @@ public enum Setting {
         installPromptSuppressed.name, bundleRegistrationStamp.name,
         previewEncryptionVersion.name, metadataSealingVersion.name, embeddingSealingVersion.name,
         ciphertextBindingVersion.name, classifierVersion.name, clipRepairVersion.name, secretMaskVersion.name,
+        tombstoneHashSealingVersion.name,
         authenticationWindowMigrated.name, spotlightIndexRemoved.name,
         legacyPreferencesCopied.name,
         legacyAIKeysRemoved.name,

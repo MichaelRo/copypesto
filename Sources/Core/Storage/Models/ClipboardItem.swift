@@ -121,12 +121,16 @@ public final class ClipboardItem {
     /// `changeClock` is the `SyncStamp.encoded` of the last synced change (a local edit, or the remote one that was
     /// applied); `syncFingerprint` says which synced fields that stamp covered, so a write to anything else (an
     /// embedding, a signature, a GIF upgrade) stamps nothing; `syncDirty` marks what is waiting to be written to the
-    /// log; `syncEmittedClock` is what was last written; `syncOrigin` is the device a clip arrived from.
+    /// log; `syncEmittedClock` is what was last written; `syncOrigin` is the device a clip arrived from; `syncArrived`
+    /// marks whether this row arrived from another device (only the originating device may withdraw a clip);
+    /// `syncWithdrawnClock` records a committed id-only withdrawal so compaction and Reset Sync keep re-emitting it.
     public var changeClock: String?
     public var syncOrigin: String?
     public var syncFingerprint: String?
     public var syncDirty: Bool?
     public var syncEmittedClock: String?
+    public var syncArrived: Bool?
+    public var syncWithdrawnClock: String?
 
     public init(
         id: UUID = UUID(),

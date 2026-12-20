@@ -13,7 +13,8 @@ extension StorageService {
         guard let clock = SyncJournal.clock(for: modelContainer) else { return tombstone }
         tombstone.kindRaw = "item"
         if item.sensitivityRaw == nil || item.syncEmittedClock != nil, !textStays {
-            tombstone.plainHash = item.blob?.decryptedData().map { Data(SHA256.hash(data: $0)).hexString }
+            let plain = item.blob?.decryptedData().map { Data(SHA256.hash(data: $0)).hexString }
+            tombstone.storePlainHash(plain, encryption: encryption)
         }
         tombstone.changeClock = clock.next().encoded
         tombstone.syncDirty = true
@@ -70,6 +71,24 @@ extension StorageService {
         }
     }
 
+    func tombstones(id: UUID, plainHash: String?) throws -> [DeletedItemTombstone] {
+        guard applyMayHaveTombstones else { return [] }
+        var found = try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id }))
+        if let plainHash {
+            let keyed = (try? encryption.loadOrCreateKey()).map { ContentHash.stored(plainHash, key: $0) }
+            if let keyed {
+                found += try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
+                    predicate: #Predicate { ($0.keyedHash == keyed || $0.plainHash == plainHash) && $0.id != id }
+                ))
+            } else {
+                found += try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
+                    predicate: #Predicate { $0.plainHash == plainHash && $0.id != id }
+                ))
+            }
+        }
+        return found
+    }
+
     func syncCollectionTombstone(id: UUID) -> DeletedItemTombstone {
         applyMayHaveTombstones = true
         let tombstone = DeletedItemTombstone(id: id)
@@ -78,5 +97,30 @@ extension StorageService {
         tombstone.changeClock = clock.next().encoded
         tombstone.syncDirty = true
         return tombstone
+    }
+
+    /// Launch migration (ADR 0002): converts legacy unkeyed `DeletedItemTombstone.plainHash` columns into keyed
+    /// lookup hashes plus AES-GCM sealed plain hashes and clears the plaintext column.
+    func sealTombstoneHashes() throws -> (sealed: Int, failed: Int) {
+        let rows = try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
+            predicate: #Predicate { $0.plainHash != nil }
+        ))
+        guard !rows.isEmpty else { return (0, 0) }
+        var sealed = 0
+        var failed = 0
+        for row in rows {
+            guard let plain = row.plainHash else { continue }
+            row.storePlainHash(plain, encryption: encryption)
+            if row.sealedPlainHash != nil, row.keyedHash != nil, row.plainHash == nil {
+                sealed += 1
+            } else {
+                // Restore the legacy column only when the key was unavailable so the migration stays `.incomplete`
+                // and retries once the key opens.
+                row.plainHash = plain
+                failed += 1
+            }
+        }
+        try saveOrRollback()
+        return (sealed, failed)
     }
 }

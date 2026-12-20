@@ -59,17 +59,6 @@ extension StorageService {
         encoded.flatMap(SyncStamp.init(encoded:)) ?? .origin
     }
 
-    private func tombstones(id: UUID, plainHash: String?) throws -> [DeletedItemTombstone] {
-        guard applyMayHaveTombstones else { return [] }
-        var found = try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id }))
-        if let plainHash {
-            found += try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
-                predicate: #Predicate { $0.plainHash == plainHash && $0.id != id }
-            ))
-        }
-        return found
-    }
-
     private func tombstoneStamp(_ row: DeletedItemTombstone) -> SyncStamp {
         row.changeClock.flatMap(SyncStamp.init(encoded:))
             ?? SyncStamp(wallMillis: SyncStamp.millis(row.deletedAt), counter: 0, deviceID: "")
@@ -428,6 +417,7 @@ extension StorageService {
         )
         try apply(meta.curation, to: inserted)
         inserted.adoptFirstCopy(meta.curation.copiedAt)
+        inserted.syncArrived = true
         markApplied(inserted, stamp: stamp)
         try saveOrRollback()
         pendingRemotePostIngest?()
@@ -532,14 +522,14 @@ extension StorageService {
         if let known {
             guard stampT > tombstoneStamp(known) else { return }
             known.changeClock = stampT.encoded
-            known.plainHash = hash ?? known.plainHash
+            if let hash { known.storePlainHash(hash, encryption: encryption) }
             known.kindRaw = kind.rawValue
             known.syncDirty = false
         } else {
             applyMayHaveTombstones = true
             let row = DeletedItemTombstone(id: id)
             row.changeClock = stampT.encoded
-            row.plainHash = hash
+            row.storePlainHash(hash, encryption: encryption)
             row.kindRaw = kind.rawValue
             row.syncDirty = false
             modelContext.insert(row)

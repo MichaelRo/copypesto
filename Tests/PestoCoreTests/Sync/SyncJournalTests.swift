@@ -148,7 +148,13 @@ struct SyncJournalTests {
 
         let tombstone = try #require(ModelContext(container).fetch(FetchDescriptor<DeletedItemTombstone>()).first)
         let expected = Data(SHA256.hash(data: Data("delete me".utf8))).hexString
-        #expect(tombstone.id == id && tombstone.plainHash == expected)
+        #expect(tombstone.id == id)
+        #expect(tombstone.plainHash == nil, "the plain SHA-256 is never stored in the clear")
+        #expect(tombstone.keyedHash != nil && tombstone.sealedPlainHash != nil)
+        let outbox = try await service.buildOutbox(includeSensitive: false, syncKey: SyncKey.generate())
+        let record = try #require(try outbox.records.first { $0.kind == .tombstone }?
+            .decodeMetadata(SyncTombstoneRecord.self))
+        #expect(record.plainHash == expected)
         #expect(tombstone.kindRaw == "item" && tombstone.syncDirty == true && tombstone.changeClock != nil)
     }
 
@@ -182,7 +188,11 @@ struct SyncJournalTests {
         try await service.deleteItems(ids: [clip.id], reason: .user)
 
         let tombstone = try #require(ModelContext(container).fetch(FetchDescriptor<DeletedItemTombstone>()).first)
-        #expect(tombstone.plainHash == Data(SHA256.hash(data: Data(key.utf8))).hexString)
+        #expect(tombstone.plainHash == nil, "the plain SHA-256 is never stored in the clear")
+        let outbox = try await service.buildOutbox(includeSensitive: false, syncKey: SyncKey.generate())
+        let record = try #require(try outbox.records.first { $0.kind == .tombstone }?
+            .decodeMetadata(SyncTombstoneRecord.self))
+        #expect(record.plainHash == Data(SHA256.hash(data: Data(key.utf8))).hexString)
     }
 
     @Test("with sync off a tombstone is what it always was, and retention writes none")

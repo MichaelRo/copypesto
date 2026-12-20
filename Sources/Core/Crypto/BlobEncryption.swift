@@ -48,6 +48,7 @@ public struct BlobEncryption: Sendable {
         case preview
         case metadata
         case embedding
+        case tombstone
     }
 
     /// What a ciphertext is bound to: the item it belongs to and which of its fields it is, so a ciphertext moved to

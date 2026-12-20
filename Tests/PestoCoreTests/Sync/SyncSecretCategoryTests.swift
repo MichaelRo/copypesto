@@ -237,4 +237,95 @@ struct SyncSecretCategoryTests {
 
         #expect(item.syncFingerprintValue() != plain)
     }
+
+    @Test("pinning a received secret on a device that does not sync secrets leaves the origin untouched")
+    func whenReceiverPinsSecretWithoutSyncingSecrets_thenOriginKeepsItsClip() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("4111 1111 1111 1111", on: a)
+        try await world.apply(world.publish(from: a, includeSensitive: true), on: b)
+        #expect(try world.clips(on: b).count == 1)
+
+        try await world.pin("4111 1111 1111 1111", on: b)
+        let back = try await world.publish(from: b, includeSensitive: false)
+        #expect(!back.contains { $0.kind == .tombstone })
+        try await world.apply(back, on: a)
+
+        #expect(try world.clips(on: a).count == 1)
+    }
+
+    @Test("turning secrets off on a receiver leaves the originating device's secret intact")
+    func whenReceiverTurnsSecretsOff_thenOriginKeepsItsClip() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("4111 1111 1111 1111", on: a)
+        try await world.apply(world.publish(from: a, includeSensitive: true), on: b)
+        world.tick()
+        _ = try await b.service.restampForSync(.sensitive)
+
+        try await world.apply(world.publish(from: b, includeSensitive: false), on: a)
+
+        #expect(try world.clips(on: a).count == 1)
+    }
+
+    @Test("originating device can still withdraw its own clip after another device edited it")
+    func whenOriginMarksClipSecretAfterRemotePin_thenOriginStillWithdraws() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("shared note to hide later", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        try await world.pin("shared note to hide later", on: b)
+        try await world.apply(world.publish(from: b), on: a)
+
+        try await treatAsSecret("shared note to hide later", on: a, world: world)
+        let withdrawal = try await world.publish(from: a, includeSensitive: false)
+        try await world.apply(withdrawal, on: b)
+
+        #expect(try world.clips(on: b).isEmpty)
+    }
+
+    @Test("marking a clip secret while its outbox record is in flight still withdraws it afterwards")
+    func whenMarkedSecretDuringOutboxWrite_thenNextPassWithdraws() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("my plain looking passphrase", on: a)
+        world.tick()
+        let outbox = try await a.service.buildOutbox(includeSensitive: false, syncKey: world.key)
+        #expect(outbox.records.count == 1)
+        world.tick()
+        let secretID = try #require(try world.clips(on: a).first).id
+        _ = try await a.service.treatAsSecret(id: secretID)
+        try await a.service.commitOutbox(outbox)
+        try await world.apply(outbox.records, on: b)
+
+        try await world.apply(world.publish(from: a), on: b)
+
+        #expect(try world.clips(on: b).isEmpty)
+    }
+
+    @Test("a failed withdrawal write retries and a committed withdrawal survives snapshot compaction")
+    func whenWithdrawalFailsOrCompacts_thenWithdrawalStillReachesPeers() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("withdraw across compaction", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        #expect(try world.clips(on: b).count == 1)
+
+        try await treatAsSecret("withdraw across compaction", on: a, world: world)
+        // Simulate failed write: build outbox without committing; next build must still emit the withdrawal.
+        let failedOutbox = try await a.service.buildOutbox(includeSensitive: false, syncKey: world.key)
+        #expect(failedOutbox.records.contains { $0.kind == .tombstone })
+        let retryOutbox = try await a.service.buildOutbox(includeSensitive: false, syncKey: world.key)
+        #expect(retryOutbox.records.contains { $0.kind == .tombstone })
+        try await a.service.commitOutbox(retryOutbox)
+
+        // Simulate compaction before B synced the withdrawal: markOwnForSnapshot must re-emit it.
+        _ = try await a.service.markOwnForSnapshot(deviceID: "mac-a")
+        let snapshotOutbox = try await a.service.buildOutbox(includeSensitive: false, syncKey: world.key)
+        let tombstones = snapshotOutbox.records.filter { $0.kind == .tombstone }
+        #expect(tombstones.count == 1)
+        try await world.apply(snapshotOutbox.records, on: b)
+
+        #expect(try world.clips(on: b).isEmpty)
+    }
 }

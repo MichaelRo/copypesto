@@ -351,6 +351,7 @@ public actor StorageService: ModelActor {
         coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: knownNSFW)
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
+        item.syncArrived = false
         item.takeOrigin(of: capture)
         if readings.describesPicture { item.updateMetadata(readings.store) }
         if capture.isConcealed {

@@ -7,6 +7,30 @@ extension StorageService {
     /// Largest GIF kept in place of a still picture (the same bound a link preview uses).
     static let largestUpgradedGIFBytes = 16 * 1024 * 1024
 
+    /// Saves a deferred GIF source address locally on a flagged still so an explicit Show can fetch and animate it.
+    func storePendingGIFSource(_ address: URL, for itemID: UUID) {
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+        descriptor.fetchLimit = 1
+        guard let item = try? modelContext.fetch(descriptor).first,
+              item.type == .image, item.blob?.mimeType != "com.compuserve.gif" else { return }
+        item.updateMetadata { $0.pendingGIFSourceURL = address.absoluteString }
+        try? saveOrRollback()
+    }
+
+    /// Fetches a deferred GIF on demand when the person explicitly clicks Show on a blurred still clip (ADR 0006).
+    /// Respects strict skip-sensitive-media, Link Previews, lock state, and host guards via `remoteGIFFetcher`.
+    public func upgradePendingGIFIfNeeded(id itemID: UUID) async {
+        guard !skipSensitiveMedia() else { return }
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+        descriptor.fetchLimit = 1
+        guard let item = try? modelContext.fetch(descriptor).first,
+              item.type == .image,
+              item.blob?.mimeType != "com.compuserve.gif",
+              let raw = item.metadata.pendingGIFSourceURL,
+              let address = URL(string: raw) else { return }
+        startGIFUpgrade(of: itemID, from: address, screens: false)
+    }
+
     /// Starts the fetch for a clip saved from a still picture and the address of its GIF, once the still's verdict is
     /// in (ADR 0006). With `screens`, the still passed and the GIF is screened before it replaces it: a GIF the model
     /// flags is still kept, so Show plays it, and the clip is flagged. Tracked, so `waitForBackgroundWork()` waits for
@@ -82,6 +106,7 @@ extension StorageService {
         item.updateMetadata {
             $0.pictureFingerprint = nil
             $0.pictureSignals = signals
+            $0.pendingGIFSourceURL = nil
         }
         if let dimensions {
             item.pixelWidth = dimensions.width

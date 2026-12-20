@@ -9,6 +9,7 @@ public enum DetailFact: Equatable, Sendable {
     case characters(Int)
     case charactersShown(shown: Int, total: Int)
     case language(String)
+    case format(String)
     case lines(Int)
     case bytes(Int)
     case dimensions(width: Int, height: Int)

@@ -46,7 +46,10 @@ struct ClipInspectorView: View {
                 ClipInspectorCover(
                     canReveal: !coveredByScreenShare && coveredByStrictNSFW,
                     reveal: {
-                        if let id = item?.id { appState.revealedCoverIDs.insert(id) }
+                        if let id = item?.id {
+                            appState.revealedCoverIDs.insert(id)
+                            Task { await appState.storageService?.upgradePendingGIFIfNeeded(id: id) }
+                        }
                     },
                     close: { model.close() }
                 )
@@ -67,6 +70,7 @@ struct ClipInspectorView: View {
                             appState.revealedCoverIDs.remove(id)
                         } else {
                             appState.revealedCoverIDs.insert(id)
+                            Task { await appState.storageService?.upgradePendingGIFIfNeeded(id: id) }
                         }
                     },
                     canToggleSecret: canToggleSecret,

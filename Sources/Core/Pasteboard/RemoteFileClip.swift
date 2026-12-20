@@ -33,5 +33,21 @@ public enum RemoteFileClip {
               let data = read(url), !data.isEmpty else { return nil }
         return Picture(type: type, data: data)
     }
+
+    /// True when `url` points inside a system temporary or browser share-staging directory (such as Chrome's
+    /// `.../share-<uuid>/...gif`), which the source app removes shortly after the copy.
+    public static func isTransientTempFile(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let path = url.standardizedFileURL.path
+        let tempRoot = FileManager.default.temporaryDirectory.standardizedFileURL.path
+        if path.hasPrefix(tempRoot) || path.hasPrefix("/var/folders/") || path.hasPrefix("/private/var/folders/")
+            || path.hasPrefix("/tmp/") || path.hasPrefix("/private/tmp/")
+        {
+            return true
+        }
+        let components = url.standardizedFileURL.pathComponents
+        let hasShareFolder = components.contains { $0.hasPrefix("share-") }
+        return hasShareFolder && (path.contains("/Caches/") || path.contains("/TemporaryItems/"))
+    }
 }
 #endif

@@ -22,7 +22,10 @@ enum ClipFacts {
             collectionName: collectionName,
             pixelWidth: item.pixelWidth,
             pixelHeight: item.pixelHeight,
-            pasteCount: item.pasteCount
+            pasteCount: item.pasteCount,
+            mediaFormat: DetailPopoverContent.mediaFormat(
+                type: item.type, mimeType: item.mimeType, isTemplate: item.isTemplate
+            )
         ))
     }
 
@@ -79,6 +82,7 @@ enum ClipFacts {
         case .fromPhone: String(localized: "From another device")
         case let .copied(date): date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
         case let .language(name): name
+        case let .format(label): label == "Snippet" ? String(localized: "Snippet") : label
         case let .secretKind(kind): kind
         case let .collection(name): String(localized: "In \(name)")
         case let .pasteCount(count): String(localized: "Pasted \(count) times")

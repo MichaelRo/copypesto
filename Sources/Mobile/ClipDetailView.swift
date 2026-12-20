@@ -18,6 +18,8 @@ struct ClipDetailView: View {
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var content: ClipContent?
     @State private var revealedText: String?
+    @State private var recognizedText: String?
+    @State private var copiedRecognizedText = false
     @State var similarIDs: [UUID] = []
     @State var familyProposal: String?
     @State private var loadedID: UUID?
@@ -112,6 +114,9 @@ struct ClipDetailView: View {
                         {
                             revealControl(item, concealment: concealment)
                         }
+                        if !concealment.isConcealed, let recognized = recognizedText, !recognized.isEmpty {
+                            recognizedTextCard(recognized, item: item)
+                        }
                         snippetAccessory(item, stored: content?.plainText, concealment: concealment)
                     }
                     snippetQuestions(item, stored: content?.plainText, concealment: concealment)
@@ -169,6 +174,8 @@ struct ClipDetailView: View {
         familyProposal = nil
         content = nil
         revealedText = nil
+        recognizedText = nil
+        copiedRecognizedText = false
     }
 
     private func reloadDetail(for item: ClipboardItem, concealment: CardConcealment) async {
@@ -189,10 +196,42 @@ struct ClipDetailView: View {
         guard !Task.isCancelled else { return }
         content = loaded
         loadedID = id
+        recognizedText = item.type == .image ? RecognizedText.text(of: item) : nil
         revealedText = await revealed(
             id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
         )
         await loadSimilarClips(for: item)
+    }
+
+    private func recognizedTextCard(_ text: String, item: ClipboardItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("Text in the picture")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Button(
+                    copiedRecognizedText ? "Copied" : "Copy Text",
+                    systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
+                ) {
+                    Task {
+                        if await appState.copyRecognizedText(of: item) {
+                            copiedRecognizedText = true
+                            try? await Task.sleep(for: .seconds(1.5))
+                            copiedRecognizedText = false
+                        }
+                    }
+                }
+                .font(.caption.weight(.medium))
+            }
+            Text(text)
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func revealed(_ id: UUID, type: ClipboardType, isShown: Bool, container: ModelContainer) async -> String? {

@@ -151,9 +151,52 @@ extension URLMetadataFetcher {
         return isEnabled() && mayContinue() && !Task.isCancelled
     }
 
+    /// How long a remote picture outcome (hit or failure) stays cached in memory so repeated copies or retries do not
+    /// re-hit the host. Bounded by `maxDownloadBytes` and cleared on lock/clear.
+    public static let remoteOutcomeTTL: Duration = .seconds(600)
+
+    public nonisolated static func downloadPictureOutcome(
+        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
+    ) async
+    -> Result<Data?, FetchError> {
+        guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return .failure(.blocked) }
+        if session === URLSession.shared, let backend = MediaFetching.current {
+            return await .success(backend.downloadPicture(from: url, accept: accept))
+        }
+        guard LinkPreviewEligibility.isEligible(url),
+              await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(url.host ?? "") else
+        {
+            return .failure(.blocked)
+        }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        switch await BoundedDownload.run(
+            request: request, limit: maxDownloadBytes, mode: .rejectOverLimit, timeoutForResource: 15, session: session
+        ) {
+        case let .success(data, _):
+            return .success(data)
+        case let .failure(failure):
+            if let mapped = mapDownloadFailure(failure) as? FetchError {
+                return .failure(mapped)
+            }
+            return .success(nil)
+        }
+    }
+
     func fetchRemotePicture(
         from address: URL, mayFetch: @escaping @Sendable () async -> Bool,
         download: @escaping @Sendable (URL) async -> Data?
+    ) async
+    -> Data? {
+        await fetchRemotePictureOutcome(from: address, mayFetch: mayFetch, download: { url in
+            await .success(download(url))
+        })
+    }
+
+    public func fetchRemotePictureOutcome(
+        from address: URL, mayFetch: @escaping @Sendable () async -> Bool,
+        download: @escaping @Sendable (URL) async -> Result<Data?, FetchError>
     ) async
     -> Data? {
         guard !Task.isCancelled else { return nil }
@@ -201,7 +244,8 @@ extension URLMetadataFetcher {
     }
 
     private func fetchRemotePictureLimited(
-        from url: URL, mayFetch: @Sendable () async -> Bool, download: @Sendable (URL) async -> Data?
+        from url: URL, mayFetch: @Sendable () async -> Bool,
+        download: @Sendable (URL) async -> Result<Data?, FetchError>
     ) async
     -> Data? {
         guard await acquireSlot() else { return nil }
@@ -211,10 +255,18 @@ extension URLMetadataFetcher {
         guard !isHostInCooldown(host) else { return nil }
         do { try await throttleHostIfNeeded(host) } catch { return nil }
         guard await mayFetch(), !Task.isCancelled else { return nil }
-        let data = await download(url)
+        let outcome = await download(url)
         guard await mayFetch(), !Task.isCancelled else { return nil }
+        let data: Data?
+        switch outcome {
+        case let .success(received):
+            data = received
+        case let .failure(error):
+            recordHostCooldown(for: host, error: error)
+            data = nil
+        }
         // Keep only recent outcomes in memory. The history still owns the saved image bytes.
-        remoteOutcomes[url] = (data, .now + .seconds(30))
+        remoteOutcomes[url] = (data, .now + Self.remoteOutcomeTTL)
         while remoteOutcomes.count > 12
             || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxDownloadBytes
         {

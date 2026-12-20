@@ -489,7 +489,7 @@ extension URLMetadataFetcher {
         }
     }
 
-    private nonisolated static func mapDownloadFailure(_ failure: BoundedDownload.Failure) -> any Error {
+    nonisolated static func mapDownloadFailure(_ failure: BoundedDownload.Failure) -> any Error {
         switch failure {
         case let .httpStatus(code, retryAfter) where code == 429 || code == 503:
             FetchError.rateLimited(statusCode: code, retryAfter: retryAfter)

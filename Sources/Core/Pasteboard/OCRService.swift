@@ -63,6 +63,46 @@ public struct OCRService: TextRecognizing {
         }
     }
 
+    /// Joins Vision text observations into reading order: observations sharing the same visual baseline (such as
+    /// two-column receipts or four-group embossed credit card numbers) stay on one line separated by a space, ordered
+    /// left-to-right, while separate rows are joined by newlines.
+    public static func joinObservations(_ observations: [(text: String, boundingBox: CGRect)]) -> String {
+        let valid = observations.compactMap { entry -> (text: String, box: CGRect)? in
+            let trimmed = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : (trimmed, entry.boundingBox)
+        }
+        guard !valid.isEmpty else { return "" }
+        let sorted = valid.sorted { lhs, rhs in
+            if abs(lhs.box.midY - rhs.box.midY) > 1e-6 {
+                return lhs.box.midY > rhs.box.midY
+            }
+            return lhs.box.minX < rhs.box.minX
+        }
+        var lines: [[(text: String, box: CGRect)]] = []
+        for entry in sorted {
+            if let lastLine = lines.last {
+                let lineMidY = lastLine.reduce(0.0) { $0 + $1.box.midY } / Double(lastLine.count)
+                let lineMinY = lastLine.map(\.box.minY).min() ?? entry.box.minY
+                let lineMaxY = lastLine.map(\.box.maxY).max() ?? entry.box.maxY
+                let lineHeight = max(lineMaxY - lineMinY, entry.box.height)
+                let overlap = min(lineMaxY, entry.box.maxY) - max(lineMinY, entry.box.minY)
+                if overlap > 0, abs(lineMidY - entry.box.midY) <= lineHeight * 0.55 {
+                    lines[lines.count - 1].append(entry)
+                    continue
+                }
+            }
+            lines.append([entry])
+        }
+        return lines
+            .map { line in
+                line.sorted { $0.box.minX < $1.box.minX }
+                    .map(\.text)
+                    .joined(separator: " ")
+            }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private static func performRecognition(imageData: Data) -> String? {
         guard
             let source = CGImageSourceCreateWithData(
@@ -85,10 +125,34 @@ public struct OCRService: TextRecognizing {
             return nil
         }
 
-        let text = (request.results ?? [])
-            .compactMap { $0.topCandidates(1).first?.string }
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
+        let observations = (request.results ?? []).compactMap { observation -> (String, CGRect)? in
+            guard let text = observation.topCandidates(1).first?.string else { return nil }
+            return (text, observation.boundingBox)
+        }
+        let primary = joinObservations(observations)
+
+        // Language correction can turn stylized or embossed card digits into letters (0->O, 5->S). When the primary
+        // pass saw digits (or nothing at all) without finding a secret, run a literal pass with language correction off
+        // so credit cards and keys in photos are still caught.
+        let digitCount = primary.unicodeScalars.count(where: { CharacterSet.decimalDigits.contains($0) })
+        if SensitiveContentDetector.detectAnywhere(in: primary) == nil, primary.isEmpty || digitCount >= 6 {
+            let literalRequest = VNRecognizeTextRequest()
+            literalRequest.recognitionLevel = .accurate
+            literalRequest.usesLanguageCorrection = false
+            if (try? VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([literalRequest])) != nil {
+                let rawObservations = (literalRequest.results ?? []).compactMap { observation -> (String, CGRect)? in
+                    guard let text = observation.topCandidates(1).first?.string else { return nil }
+                    return (text, observation.boundingBox)
+                }
+                let literal = joinObservations(rawObservations)
+                if !literal.isEmpty,
+                   primary.isEmpty || SensitiveContentDetector.detectAnywhere(in: literal) != nil
+                {
+                    return literal
+                }
+            }
+        }
+
+        return primary.isEmpty ? nil : primary
     }
 }

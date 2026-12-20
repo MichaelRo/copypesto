@@ -252,6 +252,8 @@ extension GridView {
             revealChanged: { item, shown in
                 if shown {
                     appState.revealedCoverIDs.insert(item.id)
+                    let id = item.id
+                    Task { await appState.storageService?.upgradePendingGIFIfNeeded(id: id) }
                 } else {
                     appState.revealedCoverIDs.remove(item.id)
                 }

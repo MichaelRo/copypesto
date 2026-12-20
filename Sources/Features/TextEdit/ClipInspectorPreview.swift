@@ -13,6 +13,8 @@ struct ClipInspectorPreview: View {
     let item: ClipboardItem
     @State private var picture: NSImage?
     @State private var pictureIsAnimated = false
+    @State private var recognizedText: String?
+    @State private var copiedRecognizedText = false
     @State private var fileThumbnail: NSImage?
     @State private var missing: [URL] = []
     /// Read when the view is made, not on every draw: a file clip's paths are its sealed text.
@@ -77,25 +79,63 @@ struct ClipInspectorPreview: View {
     }
 
     private var pictureBody: some View {
-        Group {
-            if let picture {
-                if pictureIsAnimated {
-                    AnimatedImageView(
-                        image: picture, animates: !Motion.reduceMotion,
-                        contentMode: .scaleProportionallyUpOrDown, aspectFit: true
-                    )
+        VStack(alignment: .leading, spacing: 10) {
+            Group {
+                if let picture {
+                    if pictureIsAnimated {
+                        AnimatedImageView(
+                            image: picture, animates: !Motion.reduceMotion,
+                            contentMode: .scaleProportionallyUpOrDown, aspectFit: true
+                        )
+                    } else {
+                        Image(nsImage: picture)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                    }
                 } else {
-                    Image(nsImage: picture)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
+                    ProgressView().controlSize(.small)
                 }
-            } else {
-                ProgressView().controlSize(.small)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Picture")
+
+            if let text = recognizedText, !text.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text("Text in the picture")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Button(
+                            copiedRecognizedText ? "Copied" : "Copy Text",
+                            systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
+                        ) {
+                            appState.writeText(text, protected: false)
+                            copiedRecognizedText = true
+                            Task {
+                                try? await Task.sleep(for: .seconds(1.5))
+                                copiedRecognizedText = false
+                            }
+                        }
+                        .buttonStyle(.pestoLink)
+                        .font(.caption)
+                    }
+                    ScrollView(.vertical) {
+                        Text(text)
+                            .font(.callout)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 110)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Picture")
         .accessibilityIdentifier(AccessibilityID.clipInspectorPreview)
     }
 
@@ -155,6 +195,13 @@ struct ClipInspectorPreview: View {
 
     private func loadPicture() async {
         let id = item.id
+        if let service = appState.storageService {
+            recognizedText = try? await service.hoverRecognizedText(
+                id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
+            )
+        } else {
+            recognizedText = RecognizedText.text(of: item)
+        }
         let service = await ThumbnailServices.shared.service(for: modelContext.container)
         guard !Task.isCancelled,
               let result = await service.thumbnail(for: id, maxPixel: Self.pictureMaxPixel),

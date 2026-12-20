@@ -31,7 +31,10 @@ enum DetailFactsText {
             collectionName: collectionName,
             pixelWidth: item.pixelWidth,
             pixelHeight: item.pixelHeight,
-            pasteCount: item.pasteCount
+            pasteCount: item.pasteCount,
+            mediaFormat: DetailPopoverContent.mediaFormat(
+                type: item.type, mimeType: item.mimeType, isTemplate: item.isTemplate
+            )
         ))
     }
 
@@ -54,7 +57,10 @@ enum DetailFactsText {
             collectionName: collectionName,
             pixelWidth: clip.pixelWidth,
             pixelHeight: clip.pixelHeight,
-            pasteCount: clip.pasteCount
+            pasteCount: clip.pasteCount,
+            mediaFormat: DetailPopoverContent.mediaFormat(
+                type: clip.type, mimeType: clip.mimeType, isAnimated: clip.mediaIsAnimated, isTemplate: clip.isTemplate
+            )
         ))
     }
 
@@ -76,6 +82,7 @@ enum DetailFactsText {
         case .fromPhone: String(localized: "From iPhone")
         case let .copied(date): when(date, now: now, calendar: calendar, locale: locale)
         case let .language(name): name
+        case let .format(label): label == "Snippet" ? String(localized: "Snippet") : label
         case let .secretKind(kind): kind
         case let .collection(name): String(localized: "In \(name)")
         case let .pasteCount(count): String(localized: "Pasted \(count) times")

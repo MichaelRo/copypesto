@@ -358,12 +358,8 @@ public actor PasteboardWatcher {
             return htmlSelection(for: types, on: pasteboard)
         }
         if detected == .fileURL, isRemote { return remotePictureSelection(on: pasteboard) }
-        if detected == .fileURL {
-            let urls = pasteboard.fileURLs()
-            if urls.count > 1 {
-                let text = FileClip.encode(urls)
-                return Selection(type: .fileURL, payload: Data(text.utf8), string: text)
-            }
+        if detected == .fileURL, let fileSelection = fileURLSelection(on: pasteboard) {
+            return fileSelection
         }
         guard detected == .rtf || detected == .rtfd else {
             guard let payload = pasteboard.data(forType: detected), !payload.isEmpty else {
@@ -409,6 +405,21 @@ public actor PasteboardWatcher {
         }
         guard let data = pasteboard.data(forType: detected), data.count <= Self.maxRichTextBytes else { return nil }
         return Selection(type: .string, payload: Data(), string: nil, richText: (detected, data), richPayload: rich)
+    }
+
+    /// Handles multi-file copies and transient temp/share-folder pictures that the source app deletes immediately.
+    private static func fileURLSelection(on pasteboard: any PasteboardReading) -> Selection? {
+        let urls = pasteboard.fileURLs()
+        if urls.count > 1 {
+            let text = FileClip.encode(urls)
+            return Selection(type: .fileURL, payload: Data(text.utf8), string: text)
+        }
+        if urls.count == 1, let single = urls.first, RemoteFileClip.isTransientTempFile(single),
+           let picture = RemoteFileClip.picture(from: urls)
+        {
+            return Selection(type: picture.type, payload: picture.data, string: nil)
+        }
+        return nil
     }
 
     /// The file sits in a temporary folder that is emptied when the pasteboard moves on (ADR 0004), so a picture is

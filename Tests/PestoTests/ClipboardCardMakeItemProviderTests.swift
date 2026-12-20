@@ -219,7 +219,25 @@ extension HostedGlobals {
             let clipIDType = "\(AppIdentity.bundleID).clip-id"
 
             #expect(provider.registeredTypeIdentifiers == [clipIDType])
+            #expect(provider.hasItemConformingToTypeIdentifier(UTType.data.identifier))
             #expect(!provider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
+
+            let liveLockedProvider = ClipboardCard(item: item, mayFetchPreview: { false }).makeItemProvider()
+            #expect(liveLockedProvider.registeredTypeIdentifiers == [clipIDType])
+            #expect(!liveLockedProvider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
+        }
+
+        @Test("NSFW image clip stays in-memory only and never offers a temp file representation")
+        func whenNSFWImageClip_thenDoesNotOfferFileRepresentation() throws {
+            let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+            let item = try makeEncryptedItem(
+                type: .image,
+                text: "Image",
+                data: png,
+                mimeType: UTType.png.identifier
+            )
+            item.isNSFW = true
+            #expect(!ClipboardCard.offersFileRepresentation(for: item))
         }
     }
 }

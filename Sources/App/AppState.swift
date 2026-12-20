@@ -180,15 +180,18 @@ final class AppState {
     /// A clip dropped on the + button opens the creator holding it; any drop ends the drag, or the shelf would keep
     /// treating a click outside as part of one.
     func takeDroppedClipForNewCollection() -> Bool {
-        defer { isDragging = false }
+        defer {
+            draggingItemID = nil
+            isDragging = false
+        }
         guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
-        draggingItemID = nil
         pendingNewCollectionClipIDs = [itemID]
         isCreatingCollection = true
         return true
     }
 
-    /// A clip dropped on the Pinned chip pins it (with Undo) while honoring history and collection locks.
+    /// A clip dropped on the Pinned chip pins and uncollects it (with Undo) so it appears under Pinned, while honoring
+    /// history and collection locks and refusing snippet templates.
     @discardableResult
     func pinDroppedClip(in context: ModelContext) -> Bool {
         defer {
@@ -199,9 +202,13 @@ final class AppState {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? context.fetch(descriptor).first else { return false }
+        guard !item.isTemplate else { return false }
         guard collectionLock.admits(collectionID: item.collectionID, in: selectedCollectionID) else { return false }
-        if !item.isPinned {
-            clipEditor(context: context).edit(item) { $0.isPinned = true }
+        if !item.isPinned || item.collectionID != nil {
+            clipEditor(context: context).edit(item) {
+                $0.isPinned = true
+                $0.collectionID = nil
+            }
         }
         return true
     }

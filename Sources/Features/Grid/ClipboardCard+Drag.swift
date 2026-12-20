@@ -11,7 +11,7 @@ extension ClipboardCard {
 
     func makeItemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
-        if previewsAllowed, item.timedExpiry.map({ $0 > .now }) != false {
+        if previewsAllowed, mayFetchPreview(), concealment.allowsDrag, item.timedExpiry.map({ $0 > .now }) != false {
             switch item.type {
             case .text, .code, .url, .color: registerText(on: provider)
             case .image: registerImage(on: provider)
@@ -35,7 +35,7 @@ extension ClipboardCard {
     }
 
     static func offersFileRepresentation(for item: ClipboardItem) -> Bool {
-        item.sensitivityRaw == nil
+        item.sensitivityRaw == nil && !item.isNSFW
     }
 
     private func registerText(on provider: NSItemProvider) {
@@ -73,7 +73,7 @@ extension ClipboardCard {
             } else {
                 provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
                     if isRenderedSVG {
-                        Task {
+                        Task.detached(priority: .userInitiated) {
                             await completion(
                                 MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: 1024),
                                 nil
@@ -82,7 +82,9 @@ extension ClipboardCard {
                     } else if isStoredForm {
                         completion(imageData, nil)
                     } else {
-                        Task { await completion(MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0), nil) }
+                        Task.detached(priority: .userInitiated) {
+                            await completion(MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0), nil)
+                        }
                     }
                     return nil
                 }

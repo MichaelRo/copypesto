@@ -38,10 +38,12 @@ extension CommandBarView {
             }
         }
         .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
+            defer {
+                appState.draggingItemID = nil
+                appState.isDragging = false
+            }
             guard let itemID = appState.draggingItemID, !appState.isHistoryLockedNow() else { return false }
             moveItem(id: itemID, toCollectionID: nil)
-            appState.draggingItemID = nil
-            appState.isDragging = false
             return true
         }
         .contextMenu {

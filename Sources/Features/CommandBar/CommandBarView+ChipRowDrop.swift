@@ -34,17 +34,25 @@ extension CommandBarView {
     /// Saves a new collection from the inline creator. When a card's New Collection… or a drop on the + button named
     /// clips, they go into it as part of the same Undo step.
     func addCollection(_ new: Pinboard) {
+        guard !appState.isHistoryLockedNow() else { return }
         let clipIDs = appState.pendingNewCollectionClipIDs
         appState.attempt("Couldn\u{2019}t add the collection") {
             let store = appState.collectionStore(context: modelContext)
             if clipIDs.isEmpty {
                 try store.insert(.create, [new])
             } else {
-                let items = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+                let fetched = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
                     predicate: #Predicate { clipIDs.contains($0.id) }
                 ))
-                try store.create(new, moving: items)
-                appState.clipEditor(context: modelContext).refresh(items)
+                let items = fetched.filter {
+                    appState.collectionLock.admits(collectionID: $0.collectionID, in: appState.selectedCollectionID)
+                }
+                if items.isEmpty {
+                    try store.insert(.create, [new])
+                } else {
+                    try store.create(new, moving: items)
+                    appState.clipEditor(context: modelContext).refresh(items)
+                }
             }
         }
     }

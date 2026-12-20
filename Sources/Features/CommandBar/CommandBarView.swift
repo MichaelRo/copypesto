@@ -567,6 +567,10 @@ struct CommandBarView: View {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return }
+        guard item.collectionID != collectionID else { return }
+        guard appState.collectionLock.admits(collectionID: item.collectionID, in: appState.selectedCollectionID) else {
+            return
+        }
         appState.clipEditor(context: modelContext).edit(item) { $0.collectionID = collectionID }
     }
 

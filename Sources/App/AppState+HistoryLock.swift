@@ -34,6 +34,10 @@ extension AppState {
         openedLockedCollections = []
         revealedCoverIDs = []
         revealedSecretIDs = []
+        draggingItemID = nil
+        isDragging = false
+        draggingPinboardID = nil
+        isCreatingCollection = false
         closeTextEditor?()
         closeNewClip?()
         clipboardBeforeLastItemWrite = ""
@@ -70,6 +74,10 @@ extension AppState {
             openedLockedCollections = []
             revealedCoverIDs = []
             revealedSecretIDs = []
+            draggingItemID = nil
+            isDragging = false
+            draggingPinboardID = nil
+            isCreatingCollection = false
             if closesTextEditor { closeTextEditor?() }
             clipboardBeforeLastItemWrite = ""
             storageService?.undoHistory.clear()

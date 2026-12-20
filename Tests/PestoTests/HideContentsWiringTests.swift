@@ -43,6 +43,9 @@ extension HostedGlobals {
             #expect(!card.concealment.allowsAIActions)
             #expect(!card.concealment.allowsDrag)
             #expect(card.revealedSecret == nil)
+            let coveredProvider = card.makeItemProvider()
+            #expect(coveredProvider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
+            #expect(!coveredProvider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
 
             delegate.statusToggleContentHidden()
             #expect(!state.isContentHiddenManually)
@@ -141,8 +144,14 @@ extension HostedGlobals {
             let previousLock = AppDefaults.store.value(for: Setting.biometricLockEnabled)
             defer { AppDefaults.store.set(previousLock, for: Setting.biometricLockEnabled) }
             AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
+            state.draggingItemID = item.id
+            state.isDragging = true
+            state.isCreatingCollection = true
             state.lockHistory()
             #expect(state.revealedSecretIDs.isEmpty)
+            #expect(state.draggingItemID == nil)
+            #expect(!state.isDragging)
+            #expect(!state.isCreatingCollection)
         }
 
         @Test("Switching Clip Details from a revealed secret to another clip clears the first secret's reveal")

@@ -105,6 +105,16 @@
                 </array>
             </dict>
         </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>net.copypesto.pesto.clip-id</string>
+            <key>UTTypeDescription</key>
+            <string>Pesto Clip Reference</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+        </dict>
     </array>
     <key>CFBundleDocumentTypes</key>
     <array>

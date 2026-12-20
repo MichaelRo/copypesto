@@ -72,6 +72,69 @@ extension HostedGlobals {
             #expect(!refetched.isPinned)
         }
 
+        @Test(
+            "dropping a collected clip on Pinned uncollects and pins it in one undoable step, and templates are refused"
+        )
+        func whenCollectedClipOrTemplateDroppedOnPinned_thenUncollectsOrRefuses() async throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let history = UndoHistory()
+            let context = container.mainContext
+            let board = Pinboard(name: "Work", symbolName: "folder", colorHex: "#2F7A49", sortOrder: 0)
+            context.insert(board)
+            let collected = ClipboardItem(
+                type: .text,
+                previewText: "Collected clip",
+                contentHash: "pin-drop-collected",
+                byteSize: 14,
+                deviceID: "test",
+                sequenceNumber: 1,
+                collectionID: board.id
+            )
+            let template = ClipboardItem(
+                type: .text,
+                previewText: "Hello {{name}}",
+                contentHash: "pin-drop-template",
+                byteSize: 14,
+                deviceID: "test",
+                sequenceNumber: 2,
+                collectionID: board.id,
+                isPinned: true
+            )
+            context.insert(collected)
+            context.insert(template)
+            try context.save()
+
+            let state = AppState()
+            let service = StorageService(modelContainer: container, environment: .testing {
+                $0.undoHistory = history
+            })
+            state.historyContainer = container
+            state.storageService = service
+
+            state.isDragging = true
+            state.draggingItemID = collected.id
+            #expect(state.pinDroppedClip(in: context))
+            #expect(collected.isPinned)
+            #expect(collected.collectionID == nil)
+
+            _ = try await service.undo()
+            let collectedID = collected.id
+            let refetched = try #require(
+                ModelContext(container)
+                    .fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == collectedID }))
+                    .first
+            )
+            #expect(!refetched.isPinned)
+            #expect(refetched.collectionID == board.id)
+
+            state.isDragging = true
+            state.draggingItemID = template.id
+            #expect(!state.pinDroppedClip(in: context))
+            #expect(template.collectionID == board.id)
+            #expect(state.draggingItemID == nil)
+            #expect(!state.isDragging)
+        }
+
         @Test("dropping a clip on Pinned while locked refuses the pin and clears drag state")
         func whenLockedAndDroppedOnPinnedChip_thenPinIsRefused() throws {
             let wasLockedSetting = AppDefaults.store.value(for: Setting.biometricLockEnabled)

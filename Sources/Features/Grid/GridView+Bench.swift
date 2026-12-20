@@ -65,6 +65,8 @@ extension GridView {
     }
 
     private func benchCollectionCycle(rounds: Int, pauseMillis: Int) async {
+        focusedIndex = 0
+        scrollTrigger.scrollToStart(firstItemID: displayedItems.first?.id)
         try? await Task.sleep(for: .milliseconds(500))
         RenderProbe.reset()
         for _ in 0..<rounds {

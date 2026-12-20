@@ -157,6 +157,61 @@ final class SearchAndCollectionsTests: PestoUITestCase {
             "the search is not listed"
         )
     }
+
+    /// Deep-scroll regression (Dec 18 #18): scrolling far right on All and switching to a small collection must reset
+    /// the shelf scroll so the collection's first card is visible inside the shelf window.
+    func test_switchingFromDeeplyScrolledAllToSmallCollection_showsFirstCardInsideShelf() {
+        launch(seed: "marketing", defaults: ["hasOnboarded": "true"])
+        showOverlay()
+        let firstCard = cards.element(boundBy: 0)
+        XCTAssertTrue(firstCard.waitUntilExists(timeout: 5))
+
+        // Move one clip into a fresh 1-clip collection via Move to Collection → New Collection….
+        firstCard.rightClick()
+        chooseMenuItem("Move to Collection", "New Collection\u{2026}")
+        let nameField = element(AccessibilityID.collectionNameField)
+        XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
+        nameField.click()
+        nameField.typeText("Solo\r")
+        let soloChip = element(AccessibilityID.collectionChip("Solo"))
+        XCTAssertTrue(soloChip.waitUntilExists(timeout: 5))
+        soloChip.click()
+        XCTAssertTrue(cards.element(boundBy: 0).waitUntilExists(timeout: 5), "Solo should hold the moved clip")
+
+        // Return to All (where the full history lives), scroll deeply to the right, then switch back to Solo.
+        let allChip = element(AccessibilityID.collectionChip("All"))
+        XCTAssertTrue(allChip.waitUntilExists(timeout: 5))
+        allChip.click()
+        XCTAssertTrue(cards.element(boundBy: 3).waitUntilExists(timeout: 5), "All should show multiple clips")
+
+        parkPointer()
+        let firstAllLabel = cards.element(boundBy: 0).label
+        for _ in 0..<14 {
+            overlay.typeKey(.rightArrow, modifierFlags: [])
+        }
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) {
+                let lead = self.cards.matching(NSPredicate(format: "label == %@", firstAllLabel)).firstMatch
+                return !lead.exists || !self.overlay.frame.intersects(lead.frame)
+            },
+            "All shelf should actually scroll past the first card before switching to Solo"
+        )
+        soloChip.click()
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { soloChip.isSelected },
+            "clicking Solo chip should select Solo (overlay.exists=\(overlay.exists))"
+        )
+
+        let soloCard = cards.element(boundBy: 0)
+        XCTAssertTrue(
+            soloCard.waitUntilExists(timeout: 5),
+            "the small collection should show its clip (cards.count=\(cards.count))"
+        )
+        XCTAssertTrue(
+            overlay.frame.intersects(soloCard.frame),
+            "switching from a deeply scrolled All shelf left the small collection's card off-screen: \(soloCard.frame)"
+        )
+    }
 }
 
 final class SearchOpeningMotionTests: PestoUITestCase {

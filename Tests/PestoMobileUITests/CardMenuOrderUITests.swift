@@ -131,6 +131,31 @@ final class CardMenuOrderUITests: MobileUITestCase {
         let marked = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'teal'"))
         XCTAssertGreaterThanOrEqual(marked.count, 1, "the clip carries the Teal mark")
     }
+
+    func test_whenLongPressingACard_thenEditSubmenuUsesShortLabelAndPreviewJumpsToEdit() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        pressForContextMenu(target, in: app)
+
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: timeout), "menu uses short Edit label")
+        XCTAssertFalse(app.buttons["Edit Details"].firstMatch.exists, "legacy Edit Details label must be gone")
+
+        let preview = app.buttons["Preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: timeout))
+        preview.tap()
+
+        let editInPreview = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(
+            editInPreview.waitForExistence(timeout: timeout),
+            "ClipPreviewView should offer a direct Edit button"
+        )
+        editInPreview.tap()
+        XCTAssertTrue(
+            element(MobileAccessibilityID.clipTitleField, in: app).waitForExistence(timeout: timeout),
+            "tapping Edit in Preview should open ClipDetailView"
+        )
+    }
 }
 
 private extension XCUIElement {

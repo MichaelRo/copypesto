@@ -163,7 +163,7 @@ struct ClipPreviewView: View {
                 Label("Edit", systemImage: "pencil")
                     .labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.pestoProminent)
             .tint(accent)
         }
     }

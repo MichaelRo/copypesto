@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class ShelfScrollTrigger {
+    static let leadingAnchorID = "shelf-grid-start"
+
     var request: ShelfScrollRequest?
     var scrollToStartToken = 0
 
@@ -27,6 +29,14 @@ struct ShelfScrollContainer<Content: View>: View {
             .scrollPosition($scrollPosition)
             .onChange(of: trigger.scrollToStartToken) { _, _ in
                 scrollPosition.scrollTo(edge: .leading)
+                proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
+                // Re-apply after SwiftUI commits shrunk collection content so a deep horizontal offset never strands
+                // a shorter collection off-screen.
+                Task { @MainActor in
+                    await Task.yield()
+                    scrollPosition.scrollTo(edge: .leading)
+                    proxy.scrollTo(ShelfScrollTrigger.leadingAnchorID, anchor: .leading)
+                }
             }
             .onChange(of: trigger.request) { _, request in
                 guard let request else { return }

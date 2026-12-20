@@ -76,6 +76,8 @@ public struct HistoryRow: Sendable {
     let tagsLowercased: [String]
     let mark: ClipMark?
     let languageLowercased: String?
+    let analysisPending: Bool
+    let byteSize: Int
 
     func hasSameFilterScope(as other: HistoryRow) -> Bool {
         typeRaw == other.typeRaw
@@ -89,6 +91,8 @@ public struct HistoryRow: Sendable {
             && collectionID == other.collectionID
             && tagsLowercased == other.tagsLowercased
             && mark == other.mark
+            && analysisPending == other.analysisPending
+            && byteSize == other.byteSize
     }
 
     /// The preview, title, note, tags and a link's page title and site name, each folded for case and accents and
@@ -124,6 +128,8 @@ public struct HistoryRow: Sendable {
         }
         tagsLowercased = loweredTags
         languageLowercased = item.detectedLanguage?.lowercased()
+        analysisPending = item.analysisPending
+        byteSize = item.byteSize
         guard includingText else {
             haystack = []
             return

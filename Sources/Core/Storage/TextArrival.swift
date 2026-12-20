@@ -9,7 +9,8 @@ public enum TextArrival {
         old.allSatisfy { id, hash in current(id).map { $0 != hash } ?? true }
     }
 
-    /// What a card is redrawn for: its text, secrecy, sealed metadata nonce, pin, hotkey slot, collection, and expiry.
+    /// What a card is redrawn for: its text, secrecy, sealed metadata nonce, pin, hotkey slot, collection, expiry,
+    /// analysis completion, and payload size (e.g., still picture upgraded to animated GIF).
     public static func drawnKey(of item: ClipboardItem) -> String {
         [
             item.contentHash,
@@ -19,7 +20,9 @@ public enum TextArrival {
             item.isPinned ? "1" : "0",
             item.pinnedHotkeyIndex.map(String.init) ?? "",
             item.collectionID?.uuidString ?? "",
-            item.expiresAt.map { String($0.timeIntervalSinceReferenceDate) } ?? ""
+            item.expiresAt.map { String($0.timeIntervalSinceReferenceDate) } ?? "",
+            item.analysisPending ? "1" : "0",
+            String(item.byteSize)
         ].joined(separator: "\u{1F}")
     }
 }

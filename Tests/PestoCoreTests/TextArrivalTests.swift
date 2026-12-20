@@ -85,6 +85,37 @@ struct TextArrivalTests {
         #expect(TextArrival.drawnKey(of: item) != baseline)
         item.expiresAt = nil
         #expect(TextArrival.drawnKey(of: item) == baseline)
+
+        item.analysisPending = true
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.analysisPending = false
+        #expect(TextArrival.drawnKey(of: item) == baseline)
+
+        item.byteSize = 999
+        #expect(TextArrival.drawnKey(of: item) != baseline)
+        item.byteSize = 5
+        #expect(TextArrival.drawnKey(of: item) == baseline)
+    }
+
+    @Test("HistoryRow filter scope detects analysisPending and byteSize updates for live card redraws")
+    func whenAnalysisCompletesOrGIFUpgrades_thenHistoryRowScopeChanges() {
+        let item = ClipboardItem(
+            type: .image,
+            previewText: "",
+            contentHash: "img-hash",
+            byteSize: 1024,
+            deviceID: "dev",
+            sequenceNumber: 1
+        )
+        item.analysisPending = true
+        let pendingRow = HistoryRow(item, includingText: false)
+        item.analysisPending = false
+        let readyRow = HistoryRow(item, includingText: false)
+        #expect(!pendingRow.hasSameFilterScope(as: readyRow))
+
+        item.byteSize = 20_480
+        let gifRow = HistoryRow(item, includingText: false)
+        #expect(!readyRow.hasSameFilterScope(as: gifRow))
     }
 
     @Test("clipsEdited and sensitivityMarked expose their clip IDs for Undo and Redo redraws")

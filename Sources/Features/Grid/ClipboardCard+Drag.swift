@@ -11,16 +11,19 @@ extension ClipboardCard {
 
     func makeItemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
+        if previewsAllowed, item.timedExpiry.map({ $0 > .now }) != false {
+            switch item.type {
+            case .text, .code, .url, .color: registerText(on: provider)
+            case .image: registerImage(on: provider)
+            case .file: registerFiles(on: provider)
+            }
+        }
+        // Register the internal own-process clip id LAST so macOS's drag bridge never promotes it ahead of real
+        // content representations or drops the UUID as a file into external apps.
         let clipID = item.id.uuidString
         provider.registerDataRepresentation(forTypeIdentifier: Self.internalClipType, visibility: .ownProcess) { done in
             done(Data(clipID.utf8), nil)
             return nil
-        }
-        guard previewsAllowed, item.timedExpiry.map({ $0 > .now }) != false else { return provider }
-        switch item.type {
-        case .text, .code, .url, .color: registerText(on: provider)
-        case .image: registerImage(on: provider)
-        case .file: registerFiles(on: provider)
         }
         return provider
     }
@@ -41,22 +44,10 @@ extension ClipboardCard {
                 return nil
             }
         }
-        // The Desktop and Finder windows take a file, not text data. Never write a secret clip to disk in cleartext.
-        if Self.offersFileRepresentation(for: item) {
-            let name = DragFile.fileName(title: item.customTitle, date: item.timestamp, fileExtension: "txt")
-            registerFile(on: provider, type: UTType.plainText.identifier, name: name, data: Data(text.utf8))
-        }
     }
 
     private func registerImage(on provider: NSItemProvider) {
         guard let blob = item.blob, let imageData = blob.decryptedData() else { return }
-        if Self.offersFileRepresentation(for: item) {
-            let name = DragFile.fileName(
-                title: item.customTitle, date: item.timestamp,
-                fileExtension: ImageExport.fileExtension(forUTI: blob.mimeType)
-            )
-            registerFile(on: provider, type: blob.mimeType, name: name, data: imageData)
-        }
         for identifier in DragTypes.imageIdentifiers(storedUTI: blob.mimeType) {
             let isStoredForm = identifier != UTType.png.identifier || blob.mimeType == UTType.png.identifier
             let isRenderedSVG = identifier == UTType.png.identifier && blob.mimeType == DragTypes.svg
@@ -72,6 +63,14 @@ extension ClipboardCard {
                 }
                 return nil
             }
+        }
+        // Desktop and Finder windows accept a file URL for dragged images; never write a secret clip to disk.
+        if Self.offersFileRepresentation(for: item) {
+            let name = DragFile.fileName(
+                title: item.customTitle, date: item.timestamp,
+                fileExtension: ImageExport.fileExtension(forUTI: blob.mimeType)
+            )
+            registerFile(on: provider, type: UTType.fileURL.identifier, name: name, data: imageData)
         }
     }
 

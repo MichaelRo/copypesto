@@ -23,10 +23,10 @@ public enum ShelfDragClearance {
             if panelFrame.contains(pointer) { return Step(isLive: true, phase: .insidePanel) }
             return Step(isLive: false, phase: .cleared)
         case .cleared:
-            return Step(
-                isLive: ShelfDragZone.isOverDropZone(pointer: pointer, panelFrame: panelFrame),
-                phase: .cleared
-            )
+            if ShelfDragZone.isOverDropZone(pointer: pointer, panelFrame: panelFrame) {
+                return Step(isLive: true, phase: .insidePanel)
+            }
+            return Step(isLive: false, phase: .cleared)
         }
     }
 }

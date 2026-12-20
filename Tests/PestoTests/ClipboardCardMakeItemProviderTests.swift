@@ -54,19 +54,36 @@ extension HostedGlobals {
             }
         }
 
-        @Test("text clip registers text UTIs and loads UTF-8 text")
+        @Test("text clip registers text UTIs before internal clip-id and loads UTF-8 text without file promise")
         func whenTextClip_thenRegistersTextUTIsAndLoadsText() async throws {
             let item = try makeEncryptedItem(type: .text, text: "hello drag", customTitle: "Greeting")
             let provider = ClipboardCard(item: item).makeItemProvider()
+            let clipIDType = "\(AppIdentity.bundleID).clip-id"
 
+            #expect(provider.registeredTypeIdentifiers.first == UTType.utf8PlainText.identifier)
+            #expect(provider.registeredTypeIdentifiers.last == clipIDType)
             for identifier in DragTypes.textIdentifiers {
                 #expect(provider.hasItemConformingToTypeIdentifier(identifier))
             }
+            #expect(!provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier))
             let data = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
             #expect(String(data: data, encoding: .utf8) == "hello drag")
         }
 
-        @Test("url clip registers public.url in addition to text UTIs")
+        @Test("code and color clips register text UTIs first and never leak clip-id first")
+        func whenCodeOrColorClip_thenTextUTIsLeadProvider() async throws {
+            let clipIDType = "\(AppIdentity.bundleID).clip-id"
+            for (kind, body) in [(ClipboardType.code, "let x = 1"), (ClipboardType.color, "#2F7A49")] {
+                let item = try makeEncryptedItem(type: kind, text: body)
+                let provider = ClipboardCard(item: item).makeItemProvider()
+                #expect(provider.registeredTypeIdentifiers.first == UTType.utf8PlainText.identifier)
+                #expect(provider.registeredTypeIdentifiers.last == clipIDType)
+                let data = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
+                #expect(String(data: data, encoding: .utf8) == body)
+            }
+        }
+
+        @Test("url clip registers public.url first, then text UTIs, then internal clip-id last")
         func whenURLClip_thenRegistersURL() {
             let item = ClipboardItem(
                 type: .url,
@@ -77,11 +94,14 @@ extension HostedGlobals {
                 sequenceNumber: 1
             )
             let provider = ClipboardCard(item: item).makeItemProvider()
+            let clipIDType = "\(AppIdentity.bundleID).clip-id"
+            #expect(provider.registeredTypeIdentifiers.first == UTType.url.identifier)
+            #expect(provider.registeredTypeIdentifiers.last == clipIDType)
             #expect(provider.hasItemConformingToTypeIdentifier(UTType.url.identifier))
             #expect(provider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
         }
 
-        @Test("image clip registers PNG/TIFF UTIs and loads image bytes")
+        @Test("image clip registers image UTIs before file-url and internal clip-id last")
         func whenImageClip_thenRegistersImageUTIs() async throws {
             let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
             let item = try makeEncryptedItem(
@@ -91,7 +111,10 @@ extension HostedGlobals {
                 mimeType: UTType.png.identifier
             )
             let provider = ClipboardCard(item: item).makeItemProvider()
+            let clipIDType = "\(AppIdentity.bundleID).clip-id"
 
+            #expect(provider.registeredTypeIdentifiers.first == UTType.png.identifier)
+            #expect(provider.registeredTypeIdentifiers.last == clipIDType)
             for identifier in DragTypes.imageIdentifiers(storedUTI: UTType.png.identifier) {
                 #expect(provider.hasItemConformingToTypeIdentifier(identifier))
             }
@@ -99,7 +122,7 @@ extension HostedGlobals {
             #expect(loaded == png)
         }
 
-        @Test("3-file clip registers NSFilenamesPboardType plist with all three paths")
+        @Test("3-file clip registers NSFilenamesPboardType plist with all three paths and clip-id last")
         func whenThreeFileClip_thenRegistersFilenamesPlist() async throws {
             let urls = [
                 URL(fileURLWithPath: "/tmp/one.txt"),
@@ -116,7 +139,10 @@ extension HostedGlobals {
                 sequenceNumber: 1
             )
             let provider = ClipboardCard(item: item).makeItemProvider()
+            let clipIDType = "\(AppIdentity.bundleID).clip-id"
 
+            #expect(provider.registeredTypeIdentifiers.first == UTType.fileURL.identifier)
+            #expect(provider.registeredTypeIdentifiers.last == clipIDType)
             #expect(provider.hasItemConformingToTypeIdentifier(DragTypes.filenamesPboardType))
             let plistData = try await loadData(from: provider, typeIdentifier: DragTypes.filenamesPboardType)
             let paths = try PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String]

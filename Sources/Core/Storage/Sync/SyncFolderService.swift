@@ -133,14 +133,16 @@ public final class SyncFolderService {
     }
     #endif
 
-    public func start() {
+    public func start(createRootDirectory: Bool = true) {
         guard loop == nil else { return }
         isStopped = false
         observer = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in self?.scheduleSoon() }
         watcher = SyncFolderWatcher(url: layout.root) { [weak self] in
             Task { @MainActor in self?.scheduleSoon() }
         }
-        try? FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
+        if createRootDirectory {
+            try? FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
+        }
         watcher?.start()
         loop = Task { [weak self] in
             while !Task.isCancelled {

@@ -104,13 +104,21 @@ final class SyncFolderWatcher {
 }
 #else
 import Foundation
+import Synchronization
 
 /// iOS has no FSEvents. A file presenter on the folder hears of a change anywhere below it, including a file the
 /// folder's provider brings down. The service's poll still runs.
 final class SyncFolderWatcher: NSObject, NSFilePresenter, Sendable {
+    private struct LifecycleState {
+        var isStarted = false
+        var isStopped = false
+        var isRegistered = false
+    }
+
     let presentedItemURL: URL?
     let presentedItemOperationQueue: OperationQueue
     private let onChange: @Sendable () -> Void
+    private let state = Mutex(LifecycleState())
 
     init(url: URL, latency _: TimeInterval = 0.3, onChange: @escaping @Sendable () -> Void) {
         presentedItemURL = url
@@ -121,11 +129,42 @@ final class SyncFolderWatcher: NSObject, NSFilePresenter, Sendable {
     }
 
     func start() {
-        NSFileCoordinator.addFilePresenter(self)
+        let shouldEnqueue = state.withLock { current -> Bool in
+            guard !current.isStarted else { return false }
+            current.isStarted = true
+            current.isStopped = false
+            return true
+        }
+        guard shouldEnqueue else { return }
+        presentedItemOperationQueue.addOperation {
+            let shouldAdd = self.state.withLock { !$0.isStopped }
+            guard shouldAdd else { return }
+            NSFileCoordinator.addFilePresenter(self)
+            let stoppedDuringAdd = self.state.withLock { current -> Bool in
+                if current.isStopped {
+                    return true
+                }
+                current.isRegistered = true
+                return false
+            }
+            if stoppedDuringAdd {
+                NSFileCoordinator.removeFilePresenter(self)
+            }
+        }
     }
 
     func stop() {
-        NSFileCoordinator.removeFilePresenter(self)
+        let removeNow = state.withLock { current -> Bool in
+            current.isStopped = true
+            if current.isRegistered {
+                current.isRegistered = false
+                return true
+            }
+            return false
+        }
+        if removeNow {
+            NSFileCoordinator.removeFilePresenter(self)
+        }
     }
 
     func presentedItemDidChange() {

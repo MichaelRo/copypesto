@@ -385,4 +385,28 @@ struct MobileSyncTests {
         #expect(phone.sync.status.title == String(localized: "Off"))
         #expect(phone.sync.folderName?.hasSuffix(BookmarkedSyncFolder.folderName) == true)
     }
+
+    @Test("activateAsync resumes sync off the main actor and exchanges clips after returning from background")
+    func whenActivateAsyncRuns_thenSyncResumesAndExchangesClips() async throws {
+        defer { try? FileManager.default.removeItem(at: picked) }
+        let (mac, key) = try await firstMac()
+        let phone = try await MobileSyncDevice(time: time)
+        await phone.sync.activateAsync()
+        phone.sync.useFolder(picked)
+        await phone.sync.turnOn()
+        await phone.sync.useRecoveryKey(key)
+        phone.sync.confirmJoin()
+        await exchange(mac, phone)
+
+        phone.sync.deactivate()
+        #expect(phone.bookmarks.held == 0)
+        try await mac.site.copy("arrived via activateAsync")
+
+        await phone.sync.activateAsync()
+        #expect(phone.bookmarks.held == 1)
+        await exchange(mac, phone)
+        #expect(try await phone.clips().contains("arrived via activateAsync"))
+        phone.sync.deactivate()
+        #expect(phone.bookmarks.held == 0)
+    }
 }

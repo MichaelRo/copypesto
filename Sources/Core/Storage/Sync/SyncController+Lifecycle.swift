@@ -99,6 +99,34 @@ public extension SyncController {
         postQuantumReadiness = .notApplicable
     }
 
+    /// Starts sync again at launch when it was on.
+    func resumeIfEnabled() {
+        guard isEnabled, service == nil, (try? loadIdentity()) != nil else { return }
+        enable()
+    }
+
+    /// Starts sync again off `@MainActor` so iCloud Drive identity checks and folder creation never stall app launch.
+    func resumeIfEnabledAsync() async {
+        guard isEnabled, service == nil, !isTurningOn, !isResetting, let me = try? loadIdentity() else { return }
+        let generation = turnOnGeneration
+        let folder = env.folder
+        let layout = SyncFolderLayout(root: folder)
+        let work = Task.detached(priority: .utility) {
+            guard !Task.isCancelled else { return }
+            try? FileManager.default.createDirectory(at: layout.root, withIntermediateDirectories: true)
+            guard !Task.isCancelled else { return }
+            try? Self.ensurePublishedIdentity(me, in: layout)
+        }
+        inFlightWork?.cancel()
+        inFlightWork = work
+        await work.value
+        if generation == turnOnGeneration { inFlightWork = nil }
+        guard !Task.isCancelled, generation == turnOnGeneration,
+              !isTurningOn, !isResetting, isEnabled, service == nil,
+              env.folder == folder, identity?.deviceID == me.deviceID else { return }
+        enable(prepareFolderSynchronously: false)
+    }
+
     /// Stops reading and writing now and leaves the folder alone.
     func pause() {
         cancelInFlightTurnOn()

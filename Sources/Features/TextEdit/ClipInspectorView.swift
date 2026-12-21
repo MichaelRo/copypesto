@@ -134,7 +134,7 @@ struct ClipInspectorView: View {
 
     /// A hidden secret's title and note stay hidden until shown, as on its hover card.
     private func showsPersonalDetails(_ item: ClipboardItem, secretShown: Bool) -> Bool {
-        item.sensitivity == nil || secretShown
+        item.sensitivityRaw == nil || secretShown
     }
 
     private func toggleSecret(for item: ClipboardItem) async {

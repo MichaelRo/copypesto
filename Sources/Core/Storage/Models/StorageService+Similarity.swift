@@ -70,6 +70,10 @@ public extension StorageService {
     /// Signs up to `limit` eligible clips that have none, newest first, and returns how many were left to do. The app
     /// calls it in small steps while the Mac is idle, so a long history is indexed without anyone noticing.
     func signMissingClips(limit: Int, before cursor: Date?, excluding: Set<UUID> = []) throws -> SigningPass {
+        let epoch = similarityEpoch
+        guard !Task.isCancelled else {
+            return SigningPass(nextCursor: cursor, skippingIDs: excluding, isFinished: false)
+        }
         let batch = max(limit * 8, excluding.count + limit * 2)
         let bound = cursor ?? Date.distantFuture
         var descriptor = FetchDescriptor<ClipboardItem>(
@@ -85,6 +89,7 @@ public extension StorageService {
         var lastExamined: Date?
         var examinedAtLastTimestamp = cursor == nil ? Set<UUID>() : excluding
         for item in items where !excluding.contains(item.id) {
+            if Task.isCancelled || epoch != similarityEpoch { break }
             if item.timestamp != lastExamined {
                 lastExamined = item.timestamp
                 examinedAtLastTimestamp = item.timestamp == cursor ? excluding : []
@@ -94,7 +99,9 @@ public extension StorageService {
                   let data = item.blob?.decryptedData(), let text = String(data: data, encoding: .utf8),
                   isSignable(item, text: text), let signature = TextSignature.make(from: text) else { continue }
             item.updateMetadata { $0.signature = signature.values }
-            similarity.insert(signature, for: item.id)
+            if epoch == similarityEpoch, !Task.isCancelled {
+                similarity.insert(signature, for: item.id)
+            }
             signed += 1
             if signed == limit { break }
         }
@@ -104,7 +111,7 @@ public extension StorageService {
         return SigningPass(
             nextCursor: nextCursor,
             skippingIDs: nextSkipping,
-            isFinished: items.count < batch && signed < limit
+            isFinished: !Task.isCancelled && epoch == similarityEpoch && items.count < batch && signed < limit
         )
     }
 

@@ -379,4 +379,34 @@ struct SyncPostQuantumTests {
         let trust = group.trust(pinnedKeys: ["dev1": approver.publicKeys])
         #expect(trust.signers[approver.publicKeys.keyID] == approver.publicKeys)
     }
+
+    @Test("Per-epoch key pin rejects classical key swaps on classical or PQ peers while allowing honest OS PQ upgrade")
+    func whenClassicalKeysSwappedOnPinnedPeer_thenPinRejectsSwapAndAllowsHonestPQUpgrade() throws {
+        let original = try pqKeys()
+        let originalClassicalOnly = SyncDevicePublicKeys(
+            signing: original.publicKeys.signing,
+            agreement: original.publicKeys.agreement
+        )
+        let attacker = try pqKeys()
+
+        // Honest upgrade from classical-only to PQ preserving classical keys is accepted.
+        #expect(original.publicKeys.enforcingPostQuantumPin(from: originalClassicalOnly) == original.publicKeys)
+
+        // Swapping classical keys on a classical-only peer is rejected.
+        #expect(attacker.publicKeys.enforcingPostQuantumPin(from: originalClassicalOnly) == originalClassicalOnly)
+        let attackerClassicalOnly = SyncDevicePublicKeys(
+            signing: attacker.publicKeys.signing,
+            agreement: attacker.publicKeys.agreement
+        )
+        #expect(attackerClassicalOnly.enforcingPostQuantumPin(from: originalClassicalOnly) == originalClassicalOnly)
+
+        // Swapping classical keys while keeping PQ keys is rejected.
+        let mixedClassicalSwap = SyncDevicePublicKeys(
+            signing: attacker.publicKeys.signing,
+            agreement: original.publicKeys.agreement,
+            pqSigning: original.publicKeys.pqSigning,
+            pqAgreement: original.publicKeys.pqAgreement
+        )
+        #expect(mixedClassicalSwap.enforcingPostQuantumPin(from: original.publicKeys) == original.publicKeys)
+    }
 }

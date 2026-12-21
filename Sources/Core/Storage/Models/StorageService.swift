@@ -209,15 +209,24 @@ public actor StorageService: ModelActor {
            )
         {
             if options.popsLookalikePicture {
-                let targetDate = options.bumpsExistingDuplicate ? now : max(similar.timestamp, capture.timestamp)
-                if options.bumpsExistingDuplicate || targetDate > similar.timestamp {
-                    similar.bringToFront(at: targetDate)
+                let similarID = similar.id
+                let appRecord = await resolveDuplicateSource(
+                    isRemote: capture.isRemote, bundleID: capture.sourceBundleID
+                )
+                var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
+                byID.fetchLimit = 1
+                guard let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted else { return nil }
+                let targetDate = options.bumpsExistingDuplicate ? now : max(liveSimilar.timestamp, capture.timestamp)
+                if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
+                    liveSimilar.bringToFront(at: targetDate)
                 }
-                await updateDuplicateSource(similar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID)
+                applyDuplicateSource(
+                    liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord
+                )
                 if let resolved = try validatedManualCollectionID(collectionID),
-                   try !options.assignCollectionOnlyIfUnfiled || isUnfiled(similar.collectionID)
+                   try !options.assignCollectionOnlyIfUnfiled || isUnfiled(liveSimilar.collectionID)
                 {
-                    similar.collectionID = resolved
+                    liveSimilar.collectionID = resolved
                 }
                 try saveOrRollback()
             }

@@ -268,4 +268,47 @@ final class WidgetSnapshotKeeperTests {
         #expect(try written().clips.map(\.text) == ["lunch at noon"])
         keeper.stop()
     }
+
+    @Test("stateMayHaveChanged clears a leftover file on lock or disable even before presence is confirmed")
+    func whenNotInstalledButFileExistsOnDisk_thenStateMayHaveChangedClearsFile() async throws {
+        try add("lunch at noon")
+        let key = try keys.loadOrCreate()
+        try file.write(WidgetSnapshot.empty(theme: .brand, at: clock), with: key)
+        #expect(file.exists)
+
+        let keeper = makeKeeper()
+        #expect(!keeper.isInstalled)
+
+        gate = .disabled
+        await keeper.stateMayHaveChanged()
+        #expect(!file.exists)
+
+        try file.write(WidgetSnapshot.empty(theme: .brand, at: clock), with: key)
+        gate = .locked
+        await keeper.stateMayHaveChanged()
+        #expect(!file.exists)
+        keeper.stop()
+    }
+
+    @Test("emptyNow cancels an in-flight clip write so clips never overwrite the locked placeholder")
+    func whenEmptyNowRacesInFlightWrite_thenEmptySnapshotWins() async throws {
+        try add("lunch at noon")
+        let keeper = makeKeeper()
+        await keeper.start()
+
+        readGate.arm()
+        let running = Task { await keeper.write() }
+        let readWait = readGate
+        await Task.detached { readWait.waitUntilStarted() }.value
+
+        gate = .locked
+        keeper.emptyNow()
+        readWait.proceed.signal()
+        await running.value
+
+        let snapshot = try written()
+        #expect(snapshot.isLocked)
+        #expect(snapshot.clips.isEmpty)
+        keeper.stop()
+    }
 }

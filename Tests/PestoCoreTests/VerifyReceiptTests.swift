@@ -234,6 +234,30 @@ struct VerifyReceiptTests {
         )
         #expect(codeChange.status != 0)
         #expect(codeChange.output.contains("code or build configuration changed"))
+
+        // 4. scripts/ or Pesto.resolved changes after verify are also rejected
+        let repo2 = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: repo2.dir) }
+        try Data(".build/\n".utf8).write(to: repo2.dir.appendingPathComponent(".gitignore"))
+        _ = try run("/usr/bin/git", ["add", ".gitignore"], in: repo2.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "ignore build"], in: repo2.dir)
+        let tree2 = try run("/usr/bin/git", ["rev-parse", "HEAD^{tree}"], in: repo2.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let commit2 = try run("/usr/bin/git", ["rev-parse", "HEAD"], in: repo2.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let receipt2 = try writeReceipt(in: repo2.dir, tree: tree2, commit: commit2)
+        let scriptsDir = repo2.dir.appendingPathComponent("scripts", isDirectory: true)
+        try FileManager.default.createDirectory(at: scriptsDir, withIntermediateDirectories: true)
+        try Data("#!/bin/sh\n".utf8).write(to: scriptsDir.appendingPathComponent("helper.sh"))
+        _ = try run("/usr/bin/git", ["add", "scripts/helper.sh"], in: repo2.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "chore: update script"], in: repo2.dir)
+        let scriptChange = try run(
+            Self.scriptURL.path,
+            ["--repo", repo2.dir.path, "--receipt", receipt2.path],
+            in: repo2.dir
+        )
+        #expect(scriptChange.status != 0)
+        #expect(scriptChange.output.contains("code or build configuration changed"))
     }
 
     @Test("a reconciled full-gate receipt is accepted with provenance, while a scoped receipt is rejected")

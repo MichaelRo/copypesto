@@ -571,6 +571,8 @@ final class AppState {
     isolated deinit {
         hardSecretConfirmationContinuation?.resume(returning: false)
         hardSecretConfirmationContinuation = nil
+        shelfAuthenticationContinuation?.resume(returning: false)
+        shelfAuthenticationContinuation = nil
     }
 
     /// Observation notifies on every assignment, equal value or not, and this runs on a timer while the shelf is

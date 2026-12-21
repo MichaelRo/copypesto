@@ -123,4 +123,138 @@ extension StorageService {
         try saveOrRollback()
         return (sealed, failed)
     }
+
+    func applyTombstone(
+        _ record: SyncRecord, pictureAliases: inout [UUID: Set<UUID>]?, summary: inout SyncApplySummary
+    ) throws {
+        guard let meta = try? record.decodeMetadata(SyncTombstoneRecord.self) else {
+            summary.failed += 1
+            return
+        }
+        let stampT = record.stamp
+        switch meta.kind {
+        case .collection:
+            var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == meta.id })
+            descriptor.fetchLimit = 1
+            if let board = try modelContext.fetch(descriptor).first, stamp(board.changeClock) <= stampT {
+                modelContext.delete(board)
+                summary.removed += 1
+            }
+        case .item:
+            try applyItemDeletion(meta, stamp: stampT, pictureAliases: &pictureAliases, summary: &summary)
+        }
+        try rememberDeletion(id: meta.id, kind: meta.kind, hash: meta.plainHash, stamp: stampT)
+        try saveOrRollback()
+    }
+
+    private func applyItemDeletion(
+        _ meta: SyncTombstoneRecord, stamp stampT: SyncStamp,
+        pictureAliases: inout [UUID: Set<UUID>]?, summary: inout SyncApplySummary
+    ) throws {
+        var candidates: [ClipboardItem] = []
+        if let local = try item(id: meta.id) { candidates.append(local) }
+        if let hash = meta.plainHash {
+            candidates += try twins(plainHash: hash, except: meta.id)
+            if pictureAliases == nil { pictureAliases = try indexFoldedPictures() }
+            for id in pictureAliases?[meta.id] ?? [] where id != meta.id {
+                if let keeper = try item(id: id) { candidates.append(keeper) }
+            }
+        }
+        let removed = candidates.filter { stamp($0.changeClock) <= stampT }
+        let ids = Set(removed.map(\.id))
+        let aliases = Set(removed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
+        guard !ids.isEmpty else { return }
+        // Id-only withdrawals must not propagate to independently captured clips.
+        if meta.plainHash != nil {
+            for id in ids.union(aliases).subtracting([meta.id]) {
+                try rememberDeletion(id: id, kind: .item, hash: nil, stamp: stampT)
+            }
+        }
+        summary.removed += try deleteItems(ids: Array(ids), reason: .merged)
+    }
+
+    private func indexFoldedPictures() throws -> [UUID: Set<UUID>] {
+        let imageType = ClipboardType.image.rawValue
+        let pictures = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.typeRaw == imageType }
+        ))
+        var aliases: [UUID: Set<UUID>] = [:]
+        for picture in pictures {
+            for alias in picture.metadata.foldedSyncIDs ?? [] {
+                aliases[alias, default: []].insert(picture.id)
+            }
+        }
+        return aliases
+    }
+
+    private func rememberDeletion(
+        id: UUID, kind: SyncTombstoneRecord.Kind, hash: String?, stamp stampT: SyncStamp
+    ) throws {
+        let known = try tombstones(id: id, plainHash: nil).first
+        if let known {
+            guard stampT > tombstoneStamp(known) else { return }
+            known.changeClock = stampT.encoded
+            if let hash { known.storePlainHash(hash, encryption: encryption) }
+            known.kindRaw = kind.rawValue
+            known.syncDirty = false
+        } else {
+            applyMayHaveTombstones = true
+            let row = DeletedItemTombstone(id: id)
+            row.changeClock = stampT.encoded
+            row.storePlainHash(hash, encryption: encryption)
+            row.kindRaw = kind.rawValue
+            row.syncDirty = false
+            modelContext.insert(row)
+        }
+    }
+
+    func applyCollection(_ record: SyncRecord, summary: inout SyncApplySummary) throws {
+        guard let meta = try? record.decodeMetadata(SyncCollectionRecord.self) else {
+            summary.failed += 1
+            return
+        }
+        let stampR = record.stamp
+        let dead = try tombstones(id: meta.id, plainHash: nil)
+        if dead.contains(where: { tombstoneStamp($0) >= stampR }) {
+            summary.ignored += 1
+            return
+        }
+        for row in dead {
+            modelContext.delete(row)
+        }
+        var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == meta.id })
+        descriptor.fetchLimit = 1
+        let board: Pinboard
+        if let existing = try modelContext.fetch(descriptor).first {
+            guard stampR > stamp(existing.changeClock) else {
+                summary.ignored += 1
+                return
+            }
+            board = existing
+            summary.updated += 1
+        } else {
+            board = Pinboard(
+                id: meta.id,
+                name: meta.name,
+                symbolName: meta.symbolName,
+                colorHex: meta.colorHex,
+                sortOrder: meta.sortOrder
+            )
+            modelContext.insert(board)
+            summary.added += 1
+        }
+        board.name = meta.name
+        board.symbolName = meta.symbolName
+        board.colorHex = meta.colorHex
+        board.sortOrder = meta.sortOrder
+        board.isSmart = meta.isSmart
+        board.smartPredicateData = meta.smartPredicateData
+        board.schemaVersion = meta.schemaVersion
+        board.triggerBundleID = meta.triggerBundleID
+        board.changeClock = stampR.encoded
+        board.syncOrigin = stampR.deviceID
+        board.syncFingerprint = board.syncFingerprintValue()
+        board.syncDirty = false
+        try saveOrRollback()
+    }
 }

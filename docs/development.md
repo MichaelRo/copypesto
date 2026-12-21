@@ -117,24 +117,27 @@ To bring a language back:
 ## CI
 
 The gate is `scripts/verify.sh`. The GitHub Actions workflow runs the Linux analytics
-check on every push and pull request; the macOS gate (five parts, summed up by the `verify` check) runs on every pull request that changes code, tests, scripts or project files (including stacked branches), on pushes to `main` (when the merged code tree has not already passed), and by hand (Actions tab, CI, Run workflow), on the
-Xcode 27 runner image. A docs-only pull request runs only the repository scans (`repo-scans`). A green run leaves a marker keyed by the code-tree hash, so a clean merge, rebase, or re-run that changed no
+check on every push and pull request; the macOS gate (five parts, summed up by the `verify` check) runs on every pull request that changes code, tests, scripts or project files (including stacked branches), on pushes to `main`, and by hand (Actions tab, CI, Run workflow), on the
+Xcode 27 runner image. A docs-only pull request runs only the repository scans (`repo-scans`). A green run leaves a marker keyed by the code-tree hash and iOS coverage (`verified-full-` or `verified-mac-`), so a re-run or rebase in the same or base ref's cache scope that changed no
 code skips the macOS runners and reports success. The branch ruleset does not require branches to be up to date, so a merge
-never re-runs another pull request's check; if two pull requests combine into a new tree on `main`, the push run verifies it automatically. There the card snapshots, text recognition and a few hardware budgets are skipped (named in
+never re-runs another pull request's check; when code lands on `main`, the push run verifies the merged tree automatically. There the card snapshots, text recognition and a few hardware budgets are skipped (named in
 `scripts/verify-allowed-skips.txt`); `scripts/verify.sh` on a Mac runs all of them. Its jobs (actions pinned to commit SHAs, lint tools
 pinned in `scripts/tool-versions.env`):
 
 | Job | What it checks |
 |---|---|
-| `detect-changes` | What changed (code, iOS), the hash of the merge's code paths, and whether a green `verify` already left a marker for it (`seen`) |
+| `detect-changes` | What changed (code, docs, iOS), the hash of the merge's code paths, and whether a matching green `verify` marker (`verified-full-` or `verified-mac-`) already exists (`seen`) |
 | `no-analytics` | Grep for forbidden SDK imports (Sentry, Firebase, etc.) |
-| `lint-core` | `scripts/verify.sh --no-ui --stage=core`: SwiftFormat + SwiftLint, then every SPM test (Core and Regression) |
+| `lint-core` | `scripts/verify.sh --no-ui --stage=core`: script tests, SwiftFormat + SwiftLint, then every SPM test (Core and Regression) |
 | `build-hosted` | `--stage=app`: a Debug build with warnings as errors, then the hosted `PestoTests` |
 | `ios-unit` | `--stage=mobile`: the iPhone app's unit tests, only when something the iPhone and iPad app builds from changed |
-| `verify` | The check `main` requires. A Linux job that needs the three parts and fails unless each one succeeded (a part may be skipped only when nothing it checks changed, or when `seen` says this content already passed). It also saves the marker |
+| `ios-size` | `make check-mobile-size`: iOS app size budget and extension framework boundaries (when iOS inputs changed) |
+| `macos-size` | `make check-macos-size`: macOS app size budget and XPC helper isolation (`PestoMediaHelper.xpc`, `PestoImageDecoder.xpc`) |
+| `repo-scans` | `swift test --no-parallel --filter PestoRegressionTests` on docs-only pull requests or already-seen trees whose docs changed |
+| `verify` | The check `main` requires. A Linux job that needs all five parts plus `repo-scans` and fails unless each one succeeded (a part may be skipped only when nothing it checks changed, or when `seen` says this content already passed). It also saves the marker |
 | `benchmarks` | `scripts/bench-ci.sh`: CPU, memory, and latency regression shield on pushes to `main` (`.github/workflows/benchmarks.yml`) |
 
-The three parts run side by side and re-run alone. "Re-run failed jobs" repeats only the part that failed, plus `verify`, which then turns green. The other parts keep their results.
+The five parts run side by side and re-run alone. "Re-run failed jobs" repeats only the part that failed, plus `verify`, which then turns green. The other parts keep their results.
 
 `scripts/verify.sh --stage=core|app|mobile` runs one part on a Mac the way CI does. The three stages together are exactly the steps of the whole gate, and with no `--stage` nothing changes. Each stage judges only its own tests, because `scripts/verify_judge.py` keeps one floor per kind of test run. A part cannot pass on another part's tests. Its logs are the `verify-logs-<part>` artifact. `detect-changes` looks up the marker from a Linux runner, so content that already passed starts no Mac at all.
 

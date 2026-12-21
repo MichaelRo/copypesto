@@ -12,6 +12,7 @@ public final class SimilarityBackfill {
     private let stepDelay: Duration
     private let pauseDelay: Duration
     private var task: Task<Void, Never>?
+    private var runGeneration: UInt64 = 0
 
     public var isRunning: Bool {
         task != nil
@@ -28,14 +29,22 @@ public final class SimilarityBackfill {
     }
 
     public func start(service: StorageService, isPaused: @escaping @MainActor () -> Bool) {
+        runGeneration &+= 1
+        let generation = runGeneration
         task?.cancel()
         let batchSize = batchSize
         let stepDelay = stepDelay
         let pauseDelay = pauseDelay
         task = Task(priority: .background) { [weak self] in
-            defer { self?.task = nil }
+            defer {
+                if self?.runGeneration == generation {
+                    self?.task = nil
+                }
+            }
             do {
-                try await service.loadSimilarityIndex()
+                try await StorageWork.offMain(priority: .background) {
+                    try await service.loadSimilarityIndex()
+                }
                 var cursor: Date?
                 var excluding: Set<UUID> = []
                 while !Task.isCancelled {
@@ -43,9 +52,13 @@ public final class SimilarityBackfill {
                         try await Task.sleep(for: pauseDelay)
                         continue
                     }
-                    let pass = try await service.signMissingClips(
-                        limit: batchSize, before: cursor, excluding: excluding
-                    )
+                    let currentCursor = cursor
+                    let currentExcluding = excluding
+                    let pass = try await StorageWork.offMain(priority: .background) {
+                        try await service.signMissingClips(
+                            limit: batchSize, before: currentCursor, excluding: currentExcluding
+                        )
+                    }
                     if pass.isFinished { return }
                     cursor = pass.nextCursor
                     excluding = pass.skippingIDs
@@ -63,10 +76,17 @@ public final class SimilarityBackfill {
 
     /// Cancels backfill and drops the in-memory index so locked or wiped history leaves no signatures in RAM.
     public func stop(service: StorageService?) {
-        task?.cancel()
+        runGeneration &+= 1
+        let previous = task
+        previous?.cancel()
         task = nil
         guard let service else { return }
-        Task { await service.dropSimilarityIndex() }
+        Task(priority: .utility) {
+            await previous?.value
+            await StorageWork.offMain(priority: .utility) {
+                await service.dropSimilarityIndex()
+            }
+        }
     }
 
     public func waitUntilIdle() async {

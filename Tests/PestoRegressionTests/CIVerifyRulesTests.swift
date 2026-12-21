@@ -13,10 +13,10 @@ struct CIVerifyRulesTests {
         )
     }
 
-    /// What the three parts share: their run rule and the pass marker. `verify` itself only aggregates.
+    /// What the five parts share: their run rule and the pass marker. `verify` itself only aggregates.
     private func partJobs() throws -> [String] {
         let jobs = try WorkflowJobs(file: "ci.yml")
-        return try ["lint-core", "build-hosted", "ios-unit"].map { try jobs.job($0) }
+        return try ["lint-core", "build-hosted", "ios-unit", "ios-size", "macos-size"].map { try jobs.job($0) }
     }
 
     @Test("verify runs on stacked pull requests and pushes to main, skipping only unchanged or already-seen trees")
@@ -44,19 +44,22 @@ struct CIVerifyRulesTests {
         #expect(try !workflow().contains("edited"), "ci.yml itself never runs on an edit")
     }
 
-    @Test("a green verify leaves a marker keyed by the pull request's tree, and a run that finds it skips every part")
+    @Test("a green verify leaves a scoped tree marker, and a run that finds it skips every part")
     func whenTheTreeAlreadyPassed_thenEveryPartIsSkipped() throws {
         let text = try workflow()
         let jobs = try WorkflowJobs(file: "ci.yml")
-        let key = "verified-${{ needs.detect-changes.outputs.tree }}"
         let lookup = try jobs.job("detect-changes")
         #expect(lookup.contains("actions/cache/restore@"))
         #expect(lookup.contains("lookup-only: true"), "a Linux runner only asks; no Mac starts for a pass")
-        #expect(lookup.contains("key: verified-${{ steps.filter.outputs.tree }}"))
-        #expect(lookup.contains("seen: ${{ steps.seen.outputs.cache-hit }}"))
+        #expect(lookup.contains("key: verified-full-${{ steps.filter.outputs.tree }}"))
+        #expect(lookup.contains("key: verified-mac-${{ steps.filter.outputs.tree }}"))
+        #expect(lookup.contains("BASE_REF: ${{ github.base_ref }}"))
+        #expect(!lookup.contains(#"base_ref="origin/${{ github.base_ref }}""#))
         let verify = try jobs.job("verify")
         #expect(verify.contains("actions/cache/save@"))
-        #expect(verify.contains(key))
+        let expectedKey = "verified-${{ needs.detect-changes.outputs.ios == 'true' && 'full' || 'mac' }}-"
+            + "${{ needs.detect-changes.outputs.tree }}"
+        #expect(verify.contains(expectedKey))
         #expect(text.contains("git ls-tree HEAD -- \"${code_paths[@]}\""), "the key is the merge's code paths")
         #expect(
             !text.contains("^{tree}"),

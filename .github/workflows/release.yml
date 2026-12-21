@@ -56,7 +56,15 @@ jobs:
       - name: The released commit passed the full gate
         run: scripts/check-verify-receipt.sh
       - name: Release version matches across targets and exceeds live appcast
-        run: scripts/check-release-version.sh --platform macos
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN" = "true" ]; then
+            scripts/check-release-version.sh --platform macos --skip-appcast
+          else
+            scripts/check-release-version.sh --platform macos
+          fi
       - name: Select the newest Xcode
         run: scripts/select-xcode.sh
       - name: Install pinned tools (SwiftFormat, SwiftLint, XcodeGen; checksummed)

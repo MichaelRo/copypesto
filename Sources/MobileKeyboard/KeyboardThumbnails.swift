@@ -25,8 +25,9 @@ final class KeyboardThumbnails {
     /// Keychain query.
     var setKey: SymmetricKey?
 
-    /// About 60 decoded 240-pixel thumbnails, far below a keyboard extension's memory limit.
-    private static let costLimit = 16 * 1024 * 1024
+    /// About 30 decoded 240-pixel thumbnails, keeping the keyboard extension well within its tight memory budget.
+    private static let costLimit = 8 * 1024 * 1024
+    private static let smallCostLimit = 2 * 1024 * 1024
     /// The backdrop's longer side: stretched over the card with smooth interpolation, a picture this small reads as
     /// its own blur, with no Core Image (and no GPU work) in the keyboard.
     nonisolated static let backdropPixels: CGFloat = 10
@@ -38,6 +39,7 @@ final class KeyboardThumbnails {
     private let smallCache: NSCache<NSUUID, UIImage> = {
         let cache = NSCache<NSUUID, UIImage>()
         cache.countLimit = 60
+        cache.totalCostLimit = smallCostLimit
         return cache
     }()
 
@@ -81,7 +83,7 @@ final class KeyboardThumbnails {
             Self.downsampled(data: data, longestSide: Self.pillPixels)
         }.value
         guard let decoded, !Task.isCancelled, generation == self.generation else { return nil }
-        smallCache.setObject(decoded, forKey: id as NSUUID)
+        smallCache.setObject(decoded, forKey: id as NSUUID, cost: Self.cost(of: decoded))
         return decoded
     }
 

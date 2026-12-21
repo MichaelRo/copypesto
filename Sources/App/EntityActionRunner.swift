@@ -14,8 +14,10 @@ enum EntityActionRunner {
         if case let .date(details) = entity {
             let ics = ICalendarEvent.make(title: details.title, start: details.start, hasTime: details.hasTime)
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("Pesto event \(UUID().uuidString.prefix(8)).ics")
-            guard (try? ics.write(to: url, atomically: true, encoding: .utf8)) != nil else { return }
+                .appendingPathComponent(
+                    "\(PestoTempFolders.eventFilePrefix)\(UUID().uuidString)\(PestoTempFolders.eventFileSuffix)"
+                )
+            guard (try? PrivateFile.write(Data(ics.utf8), to: url)) != nil else { return }
             open(url)
             // The file holds the copied text; the calendar app has read it long before this.
             Task {

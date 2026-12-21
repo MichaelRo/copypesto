@@ -1,9 +1,9 @@
 name: Verify after retarget
 
-# `verify` skips a pull request stacked on another branch, and a skipped check reports success, so a stacked pull
-# request retargeted to main would land on that skip (2026-11-25, #211). This starts CI by hand on the pull request's
-# branch when its base changes to main; its `verify` run lands on the same commit and is the check main's ruleset waits
-# for. It is a job of its own name, so an edit that keeps the base (a new title) adds no `verify` result at all.
+# When a stacked pull request is retargeted to `main`, GitHub's ruleset waits for a fresh `verify` check on the head
+# commit against `main`. This starts CI by hand on the pull request's branch when its base changes to `main`; its
+# `verify` run lands on the same commit (and skips macOS parts via `seen` when the code tree already passed for the
+# required scope). It is a job of its own name, so an edit that keeps the base (a new title) adds no `verify` result.
 on:
   pull_request:
     types: [edited]

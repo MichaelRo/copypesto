@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import Foundation
+import SwiftData
 import Testing
 @testable import PestoCore
 
@@ -83,5 +85,134 @@ struct ThumbnailCacheTests {
 
         #expect(cache.entry(for: first, byteSize: 7) == nil)
         #expect(cache.entry(for: second, byteSize: 7) != nil)
+    }
+
+    private final class GatedDecoder: MediaDecodeBackend, @unchecked Sendable {
+        // Protected by NSLock for test synchronization between decode task and test driver.
+        private let lock = NSLock()
+        private var startedContinuation: CheckedContinuation<Void, Never>?
+        private var resumeContinuation: CheckedContinuation<Data?, Never>?
+        private var hasStarted = false
+        private var callCount = 0
+
+        var calls: Int {
+            lock.withLock { callCount }
+        }
+
+        func waitUntilStarted() async {
+            await withCheckedContinuation { cont in
+                let alreadyStarted = lock.withLock {
+                    if hasStarted { return true }
+                    startedContinuation = cont
+                    return false
+                }
+                if alreadyStarted { cont.resume() }
+            }
+        }
+
+        func finish(with data: Data?) {
+            let cont = lock.withLock { () -> CheckedContinuation<Data?, Never>? in
+                let current = resumeContinuation
+                resumeContinuation = nil
+                return current
+            }
+            cont?.resume(returning: data)
+        }
+
+        func thumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+            let count = lock.withLock {
+                callCount += 1
+                return callCount
+            }
+            if count > 1 { return nil }
+            return await withCheckedContinuation { cont in
+                let started = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+                    resumeContinuation = cont
+                    hasStarted = true
+                    let waiting = startedContinuation
+                    startedContinuation = nil
+                    return waiting
+                }
+                started?.resume()
+            }
+        }
+
+        func thumbnailJPEG(from _: Data, maxPixel _: Int, maxBytes _: Int) async -> Data? {
+            nil
+        }
+
+        func snapshotThumbnail(
+            from _: Data,
+            maxPixel _: Int,
+            maxBytes _: Int,
+            keepsTransparency _: Bool
+        ) async
+        -> Data? {
+            nil
+        }
+
+        func animatedGIF(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> Data? {
+            nil
+        }
+
+        func svgThumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+            nil
+        }
+
+        func pixelDimensions(of _: Data) async -> (width: Int, height: Int)? {
+            nil
+        }
+
+        func opensAsPDF(_: Data, maxBytes _: Int) async -> Bool {
+            false
+        }
+
+        func boundedPNG(from _: Data, maxPixel _: Int) async -> Data? {
+            nil
+        }
+
+        func pictureSignals(from _: Data) async -> PictureSignals? {
+            nil
+        }
+
+        func screeningFrames(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> [Data]? {
+            nil
+        }
+
+        func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
+            nil
+        }
+    }
+
+    @Test("invalidating or clearing during an in-flight decode prevents stale bytes from refilling the cache")
+    func whenThumbnailInvalidatedDuringDecode_thenLateResultDoesNotRefillCache() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let png = try #require(ImageDownsampler.thumbnailPNG(from: SeedFixtures.animatedGIFData(side: 8), maxPixel: 8))
+        let id = UUID()
+        try await service.ingest(
+            PasteboardCapture(
+                typeIdentifier: "public.png", payload: png, timestamp: .now, contentHash: png.sha256Hex
+            ),
+            preferredItemID: id
+        )
+        await service.waitForBackgroundWork()
+        ThumbnailService.clearAll()
+
+        let decoder = GatedDecoder()
+        let thumbService = ThumbnailService(modelContainer: container)
+
+        await MediaDecoding.$taskOverride.withValue(decoder) {
+            let inflight = Task { await thumbService.thumbnail(for: id, maxPixel: 480) }
+            await decoder.waitUntilStarted()
+            ThumbnailService.invalidate(id: id)
+            decoder.finish(with: png)
+            _ = await inflight.value
+
+            // Next request must miss the cache and call the decoder a second time (returning nil).
+            let second = await thumbService.thumbnail(for: id, maxPixel: 480)
+            #expect(second == nil)
+            #expect(decoder.calls == 2)
+        }
     }
 }

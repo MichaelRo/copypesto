@@ -50,7 +50,13 @@ struct PasteFromPestoIntent: AppIntent {
             let mainContext = liveContainer.mainContext
             var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == matchID })
             byID.fetchLimit = 1
-            guard let liveItem = (try? mainContext.fetch(byID))?.first else {
+            guard let liveItem = (try? mainContext.fetch(byID))?.first,
+                  ShortcutClipSearch.isOffered(
+                      liveItem,
+                      nsfwMode: NSFWMode.current(),
+                      locked: LockedCollections.current()
+                  ) else
+            {
                 throw PasteFromPestoError.noMatch(query)
             }
             guard appState.writeItem(liveItem) != nil else {

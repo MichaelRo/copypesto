@@ -10,7 +10,6 @@ public struct QuickInsertGIFStore: Sendable {
     public static let maxTotalBytes = 24 * 1024 * 1024
     private static let directoryName = "quick-insert-gifs"
     private static let fileExtension = "pestogif"
-    private static let sealedOverhead = 28
 
     /// An animated GIF the set lists: `make` runs only when no current file exists for `revision`.
     public struct Wanted {
@@ -83,37 +82,6 @@ public struct QuickInsertGIFStore: Sendable {
             where !kept.contains(url.lastPathComponent)
         {
             try? fm.removeItem(at: url)
-        }
-    }
-
-    /// Writes sealed legacy-named GIF sidecars up to `maxGIFCount` and `maxTotalBytes`, pruning any stale sidecars.
-    public func sync(blobs: [(id: UUID, data: Data)], with key: SymmetricKey) throws {
-        let fm = FileManager.default
-        var kept: [(id: UUID, data: Data)] = []
-        var total = 0
-        for (id, data) in blobs {
-            guard kept.count < Self.maxGIFCount,
-                  data.count <= Self.maxGIFBytes,
-                  total + data.count <= Self.maxTotalBytes else { continue }
-            kept.append((id, data))
-            total += data.count
-        }
-        guard !kept.isEmpty else {
-            removeAll()
-            return
-        }
-        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
-        let keptNames = Set(kept.map { "\($0.id.uuidString).\(Self.fileExtension)" })
-        if let existing = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            for url in existing where !keptNames.contains(url.lastPathComponent) {
-                try? fm.removeItem(at: url)
-            }
-        }
-        for (id, data) in kept {
-            let url = fileURL(for: id)
-            let box = try AES.GCM.seal(data, using: key, authenticating: associatedData(for: id))
-            guard let combined = box.combined else { continue }
-            try combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
     }
 

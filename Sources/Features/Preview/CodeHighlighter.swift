@@ -36,10 +36,19 @@ enum CodeHighlighter {
         var options: NSRegularExpression.Options = [.dotMatchesLineSeparators]
     }
 
+    /// NSCache is thread-safe; Swift just cannot see it.
+    private nonisolated(unsafe) static let regexCache = NSCache<NSString, NSRegularExpression>()
+
+    private static func regex(for rule: Rule) -> NSRegularExpression? {
+        let key = "\(rule.options.rawValue):\(rule.pattern)" as NSString
+        if let cached = regexCache.object(forKey: key) { return cached }
+        guard let regex = try? NSRegularExpression(pattern: rule.pattern, options: rule.options) else { return nil }
+        regexCache.setObject(regex, forKey: key)
+        return regex
+    }
+
     private static func apply(rule: Rule, to attrStr: NSMutableAttributedString) {
-        guard let regex = try? NSRegularExpression(
-            pattern: rule.pattern, options: rule.options
-        ) else { return }
+        guard let regex = regex(for: rule) else { return }
         let range = NSRange(attrStr.string.startIndex..., in: attrStr.string)
         for match in regex.matches(in: attrStr.string, range: range) {
             let groupRange = match.range(at: match.numberOfRanges > 1 ? 1 : 0)

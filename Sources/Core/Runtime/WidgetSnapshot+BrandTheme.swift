@@ -27,6 +27,14 @@ public extension WidgetSnapshot.Theme {
         dark ? AppTheme.cardHex(onDarkGround: ground(dark: true)) : "FFFFFF"
     }
 
+    /// The theme and accent the person chose, as the settings hold them.
+    static func current(in defaults: UserDefaults = AppDefaults.store) -> WidgetSnapshot.Theme {
+        resolve(
+            accent: defaults.value(for: Setting.accentColorHex), theme: defaults.value(for: Setting.appTheme),
+            darkTheme: defaults.value(for: Setting.appThemeDark)
+        )
+    }
+
     /// Both appearances, for a widget that cannot read the app's settings.
     static func resolve(accent: String, theme: String, darkTheme: String) -> WidgetSnapshot.Theme {
         let light = colors(accent: accent, theme: theme, darkTheme: darkTheme, isDark: false)

@@ -64,7 +64,8 @@ public enum ClipboardAppLibraryReader {
             }
         }
         guard totalSize <= maxDatabaseBytes else { throw ReadError.tooLarge }
-        let folder = fileManager.temporaryDirectory.appendingPathComponent("pesto-import-\(UUID().uuidString)")
+        let folder = fileManager.temporaryDirectory
+            .appendingPathComponent("\(PestoTempFolders.importPrefix)\(UUID().uuidString)")
         try fileManager.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
@@ -128,6 +129,29 @@ public enum ClipboardAppLibraryReader {
             throw ReadError.notRecognized
         }
         return rows
+    }
+
+    /// Steps through every row, counting the ones `record` cannot use. More than `maxRecords` rows is `tooLarge`.
+    static func collect(
+        from rows: OpaquePointer, record: (OpaquePointer) -> PasteImportRecord?
+    ) throws
+    -> ClipboardAppLibrary {
+        var records: [PasteImportRecord] = []
+        var skipped = 0
+        var seen = 0
+        var status = sqlite3_step(rows)
+        while status == SQLITE_ROW {
+            defer { status = sqlite3_step(rows) }
+            seen += 1
+            guard seen <= maxRecords else { throw ReadError.tooLarge }
+            guard let found = record(rows) else {
+                skipped += 1
+                continue
+            }
+            records.append(found)
+        }
+        guard status == SQLITE_DONE else { throw ReadError.unreadable }
+        return ClipboardAppLibrary(records: records, skipped: skipped)
     }
 
     static func text(_ statement: OpaquePointer, _ column: Int32) -> String? {

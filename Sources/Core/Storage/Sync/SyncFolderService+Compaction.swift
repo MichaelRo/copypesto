@@ -68,22 +68,23 @@ extension SyncFolderService {
     }
 
     private func ownSegmentNames() -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: layout.log(identity.deviceID).path)) ?? [])
-            .filter { $0.hasSuffix(".pestolog") }.sorted()
+        Self.segmentNames(in: layout.log(identity.deviceID))
     }
 
     func recoverOwnLogIfNeeded(_ found: SyncGroup) async throws -> Bool {
         guard !ownLogRecovered else { return true }
-        guard let recovered = try await Self.recoverOwnLogOffMain(
+        switch try await Self.recoverOwnLogOffMain(
             layout: layout,
             deviceID: identity.deviceID,
             found: found,
             knownEnd: water.ownLogEnd,
             isReadable: isReadable
-        ) else { return false }
-        if let last = recovered {
-            ownLast = last
-            water.recordOwnLogEnd(epoch: found.epoch, sequence: last.sequence, manifestHash: last.hash)
+        ) {
+        case .notHere: return false
+        case .empty: break
+        case let .end(sequence, hash):
+            ownLast = (sequence, hash)
+            water.recordOwnLogEnd(epoch: found.epoch, sequence: sequence, manifestHash: hash)
             saveWater()
         }
         ownLogRecovered = true

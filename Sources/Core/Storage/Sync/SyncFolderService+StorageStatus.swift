@@ -115,10 +115,7 @@ extension SyncFolderService {
                 layout.head(deviceID)
             ]
             let logDirectory = layout.log(deviceID)
-            let ownSegments = ((try? FileManager.default.contentsOfDirectory(atPath: logDirectory.path)) ?? [])
-                .filter { $0.hasSuffix(".pestolog") }
-                .sorted(by: >)
-                .prefix(16)
+            let ownSegments = Self.segmentNames(in: logDirectory).reversed().prefix(16)
             urls.append(contentsOf: ownSegments.map { logDirectory.appendingPathComponent($0) })
 
             let blobsDirectory = layout.blobs(deviceID)

@@ -149,8 +149,7 @@ public final class HistoryStore {
     public func setVisible(_ visible: Bool) {
         isVisible = visible
         if visible {
-            hiddenRefreshTask?.cancel()
-            hiddenRefreshTask = nil
+            cancelHiddenRefresh()
             searchTextDropped = false
             wasTrimmed = false
             catchUpIfNeeded()
@@ -183,9 +182,7 @@ public final class HistoryStore {
             let inserted = Array(pendingInserted)
             let updated = Array(pendingUpdated)
             let deleted = Array(pendingDeleted)
-            pendingInserted.removeAll()
-            pendingUpdated.removeAll()
-            pendingDeleted.removeAll()
+            clearPendingClips()
             apply(inserted: inserted, updated: updated, deleted: deleted)
             if fromSync { syncRevision &+= 1 }
             applied = true
@@ -218,8 +215,7 @@ public final class HistoryStore {
     public func trim() {
         pendingRefresh?.cancel()
         pendingRefresh = nil
-        hiddenRefreshTask?.cancel()
-        hiddenRefreshTask = nil
+        cancelHiddenRefresh()
         buildTask?.cancel()
         build = nil
         index = nil
@@ -271,8 +267,7 @@ public final class HistoryStore {
 
     /// The history locked or was cleared: the decrypted text goes with `PreviewTextCache`.
     public func dropSearchText() {
-        hiddenRefreshTask?.cancel()
-        hiddenRefreshTask = nil
+        cancelHiddenRefresh()
         searchTextDropped = true
         buildTask?.cancel()
         build = nil
@@ -282,6 +277,8 @@ public final class HistoryStore {
     /// A clip was edited in a way the index reads (title, note, tags, collection, the sensitive mark).
     public func refreshRow(for item: ClipboardItem) {
         guard var current = searchIndex() else { return }
+        // A second reference would make the first change copy every row.
+        index = nil
         let filterScopeChanged = current.apply(upserting: [item])
         index = current
         itemsByID[item.id] = item
@@ -296,8 +293,7 @@ public final class HistoryStore {
     public func refresh() {
         pendingRefresh?.cancel()
         pendingRefresh = nil
-        hiddenRefreshTask?.cancel()
-        hiddenRefreshTask = nil
+        cancelHiddenRefresh()
         wasTrimmed = false
         searchTextDropped = false
         clearPendingQueue()
@@ -352,12 +348,15 @@ public final class HistoryStore {
         }
     }
 
-    /// Removes all queued incremental change IDs.
     func clearPendingQueue() {
+        clearPendingClips()
+        pendingTouchesPinboard = false
+    }
+
+    func clearPendingClips() {
         pendingInserted.removeAll()
         pendingUpdated.removeAll()
         pendingDeleted.removeAll()
-        pendingTouchesPinboard = false
     }
 
     private func flushPendingBatchIfDrained() {
@@ -396,9 +395,7 @@ public final class HistoryStore {
 private extension HistoryStore {
     func queueWhileHidden(_ change: HistorySaveChange?) {
         guard let change else {
-            pendingInserted.removeAll()
-            pendingUpdated.removeAll()
-            pendingDeleted.removeAll()
+            clearPendingClips()
             pendingTouchesPinboard = true
             isStale = true
             scheduleHiddenRefresh()
@@ -409,9 +406,7 @@ private extension HistoryStore {
         }
         if change.touchesNoClip { return }
         guard !isStale, build == nil, index != nil else {
-            pendingInserted.removeAll()
-            pendingUpdated.removeAll()
-            pendingDeleted.removeAll()
+            clearPendingClips()
             isStale = true
             scheduleHiddenRefresh()
             return
@@ -429,9 +424,7 @@ private extension HistoryStore {
             pendingDeleted.insert(id)
         }
         if pendingInserted.count + pendingUpdated.count + pendingDeleted.count > Self.incrementalLimit {
-            pendingInserted.removeAll()
-            pendingUpdated.removeAll()
-            pendingDeleted.removeAll()
+            clearPendingClips()
             isStale = true
             scheduleHiddenRefresh()
         }
@@ -442,26 +435,21 @@ private extension HistoryStore {
         updated: [PersistentIdentifier],
         deleted: [PersistentIdentifier]
     ) {
-        guard var current = index else { return }
+        guard index != nil else { return }
         let following = PerfSignposts.shelf.begin("historyApply")
         defer { following.end() }
-        if !deleted.isEmpty {
-            let gone = Set(deleted)
-            for row in current.rows where gone.contains(row.modelID) {
-                itemsByID[row.id] = nil
-                mediaStatesByID[row.id] = nil
-            }
-            current.apply(removing: gone)
-        }
+        let gone = Set(deleted)
+        forgetItems(gone)
         var filterScopeChanged = !deleted.isEmpty
         var mediaChanged = false
+        var fetched: [ClipboardItem] = []
         let changed = Array(Set(inserted + updated))
         if !changed.isEmpty {
             let descriptor = FetchDescriptor<ClipboardItem>(
                 predicate: #Predicate { changed.contains($0.persistentModelID) }
             )
             do {
-                let fetched = try context.fetch(descriptor)
+                fetched = try context.fetch(descriptor)
                 for item in fetched {
                     itemsByID[item.id] = item
                     let nextMedia = MediaState(analysisPending: item.analysisPending, byteSize: item.byteSize)
@@ -470,15 +458,17 @@ private extension HistoryStore {
                     }
                     mediaStatesByID[item.id] = nextMedia
                 }
-                if current.apply(upserting: fetched) {
-                    filterScopeChanged = true
-                }
             } catch {
                 Self.logger.error("History change fetch failed: \(error.localizedDescription, privacy: .public)")
                 scheduleRefresh()
                 return
             }
         }
+        guard var current = index else { return }
+        // A second reference would make the first change copy every row.
+        index = nil
+        current.apply(removing: gone)
+        if current.apply(upserting: fetched) { filterScopeChanged = true }
         index = current
         let next = current.rows.compactMap { itemsByID[$0.id] }
         if next.count != items.count || !zip(next, items).allSatisfy({ $0 === $1 }) {
@@ -494,6 +484,14 @@ private extension HistoryStore {
         }
     }
 
+    func forgetItems(_ gone: Set<PersistentIdentifier>) {
+        guard !gone.isEmpty else { return }
+        for row in index?.rows ?? [] where gone.contains(row.modelID) {
+            itemsByID[row.id] = nil
+            mediaStatesByID[row.id] = nil
+        }
+    }
+
     func scheduleRefresh() {
         isStale = true
         pendingRefresh?.cancel()
@@ -505,9 +503,13 @@ private extension HistoryStore {
         }
     }
 
-    func scheduleHiddenRefresh() {
+    func cancelHiddenRefresh() {
         hiddenRefreshTask?.cancel()
         hiddenRefreshTask = nil
+    }
+
+    func scheduleHiddenRefresh() {
+        cancelHiddenRefresh()
         guard !isVisible, !searchTextDropped, !isHistoryLocked() else { return }
         let delay = wasTrimmed ? postTrimRefreshDelay : quietRefreshDelay
         hiddenRefreshTask = Task { [weak self] in
@@ -536,12 +538,12 @@ extension HistoryStore {
 
     func buildSlice(_ count: Int) {
         guard var current = build else { return }
+        build = nil
         let slice = current.remaining.prefix(count)
         current.rows.append(contentsOf: slice.map { HistoryRow($0) })
         current.remaining = current.remaining.dropFirst(slice.count)
         if current.remaining.isEmpty {
             index = HistoryIndex(rows: current.rows)
-            build = nil
         } else {
             build = current
         }

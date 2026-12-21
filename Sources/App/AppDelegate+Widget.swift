@@ -22,13 +22,7 @@ extension AppDelegate {
                     )
                 )
             },
-            theme: {
-                let defaults = AppDefaults.store
-                return WidgetSnapshot.Theme.resolve(
-                    accent: defaults.value(for: Setting.accentColorHex), theme: defaults.value(for: Setting.appTheme),
-                    darkTheme: defaults.value(for: Setting.appThemeDark)
-                )
-            },
+            theme: { WidgetSnapshot.Theme.current() },
             canRead: { !state.isEncryptionKeyUnresolved },
             source: { $0.isRemote ? PasteboardCapture.remoteSourceName : $0.knownSourceAppName },
             appIcon: { SourceIconCache.shared.pngData(forBundleID: $0) }

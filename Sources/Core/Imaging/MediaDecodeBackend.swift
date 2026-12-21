@@ -31,6 +31,8 @@ public struct MediaIngestProbe: Codable, Sendable {
 }
 
 public protocol MediaDecodeBackend: Sendable {
+    /// True when pictures are decoded in this process, so work done once there need not be asked for again.
+    var decodesInProcess: Bool { get }
     func thumbnailPNG(from data: Data, maxPixel: Int) async -> Data?
     func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) async -> Data?
     func snapshotThumbnail(from data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool) async -> Data?
@@ -44,7 +46,15 @@ public protocol MediaDecodeBackend: Sendable {
     func ingestProbe(from data: Data, readingSignals: Bool) async -> MediaIngestProbe?
 }
 
+public extension MediaDecodeBackend {
+    var decodesInProcess: Bool {
+        false
+    }
+}
+
 public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
+    public let decodesInProcess = true
+
     public init() {}
 
     public func thumbnailPNG(from data: Data, maxPixel: Int) async -> Data? {

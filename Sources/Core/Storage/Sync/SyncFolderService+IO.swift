@@ -9,6 +9,19 @@ extension SyncFolderService {
         let last: UInt64
     }
 
+    enum SegmentRead {
+        /// Still a placeholder in iCloud: wait for it.
+        case notHere
+        case otherEpoch
+        case verified(VerifiedSyncSegment)
+    }
+
+    enum OwnLogRead {
+        case notHere
+        case empty
+        case end(sequence: UInt64, hash: String)
+    }
+
     struct WriteContext {
         let found: SyncGroup
         let layout: SyncFolderLayout
@@ -38,7 +51,7 @@ extension SyncFolderService {
         knownEnd: SyncHighWater.OwnLogEnd?,
         isReadable: @Sendable (URL) -> Bool
     ) async throws
-    -> (sequence: UInt64, hash: String)?? {
+    -> OwnLogRead {
         let logDir = layout.log(deviceID)
         let rawNames: [String] = if FileManager.default.fileExists(atPath: logDir.path) {
             try FileManager.default.contentsOfDirectory(atPath: logDir.path)
@@ -65,16 +78,16 @@ extension SyncFolderService {
         }
 
         guard let last = parsed.last else {
-            return expectedSequence > 0 ? nil : .some(nil)
+            return expectedSequence > 0 ? .notHere : .empty
         }
-        if last.last < expectedSequence { return nil }
+        if last.last < expectedSequence { return .notHere }
 
         let url = logDir.appendingPathComponent(last.name)
-        guard isReadable(url) else { return nil }
+        guard isReadable(url) else { return .notHere }
         let data: Data
         switch readBoundedRegularFileChecked(at: url, maxBytes: maxSyncFileBytes) {
         case let .data(bytes): data = bytes
-        case .unavailable: return nil
+        case .unavailable: return .notHere
         case .tooLarge: throw SyncError.malformed("segment exceeds size limit")
         }
         var hash = SyncManifest.zeroHash
@@ -84,10 +97,10 @@ extension SyncFolderService {
             )
             hash = try verified.manifest.hash()
         } catch SyncError.wrongEpoch {
-            if expectedSequence > 0 { return nil }
+            if expectedSequence > 0 { return .notHere }
             hash = SyncManifest.zeroHash
         }
-        return .some((last.last, hash))
+        return .end(sequence: last.last, hash: hash)
     }
 
     @concurrent
@@ -166,13 +179,12 @@ extension SyncFolderService {
 
     @concurrent
     static func pendingSegmentsOffMain(
-        logDirectory: String,
+        logDirectory: URL,
         after done: UInt64,
         holes: [SyncHighWater.SequenceHole] = []
     ) async
     -> [String] {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: logDirectory)) ?? [])
-            .filter { $0.hasSuffix(".pestolog") }
+        let names = segmentNames(in: logDirectory)
         return names.compactMap { name -> SegmentFile? in
             guard let range = sequenceRange(of: name) else { return nil }
             let fillsHole = holes.contains { $0.overlaps(first: range.first, last: range.last) }
@@ -186,12 +198,6 @@ extension SyncFolderService {
     public nonisolated static let maxSyncFileBytes = SyncSegmentWriter.maximumSegmentBytes
     public nonisolated static let defaultOutboxByteBudget = 32 * 1024 * 1024
 
-    enum BoundedFileRead {
-        case data(Data)
-        case unavailable
-        case tooLarge
-    }
-
     nonisolated static func isValidBlobName(_ name: String) -> Bool {
         name.count == 64 && name.unicodeScalars.allSatisfy {
             ($0.value >= 0x30 && $0.value <= 0x39) || ($0.value >= 0x61 && $0.value <= 0x66)
@@ -199,41 +205,14 @@ extension SyncFolderService {
     }
 
     nonisolated static func readBoundedRegularFile(at url: URL, maxBytes: Int = maxSyncFileBytes) -> Data? {
-        if case let .data(data) = readBoundedRegularFileChecked(at: url, maxBytes: maxBytes) { return data }
-        return nil
+        BoundedRegularFile.data(at: url, maxBytes: maxBytes)
     }
 
     nonisolated static func readBoundedRegularFileChecked(
         at url: URL, maxBytes: Int = maxSyncFileBytes
     )
-    -> BoundedFileRead {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW)
-        guard fd >= 0 else { return .unavailable }
-        defer { close(fd) }
-        var info = stat()
-        guard fstat(fd, &info) == 0,
-              (info.st_mode & S_IFMT) == S_IFREG,
-              info.st_size >= 0 else { return .unavailable }
-        guard info.st_size <= Int64(maxBytes) else { return .tooLarge }
-        let size = Int(info.st_size)
-        guard size > 0 else { return .data(Data()) }
-        var buffer = Data(count: size)
-        let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
-            guard let base = raw.baseAddress else { return false }
-            var offset = 0
-            while offset < size {
-                let n = Darwin.read(fd, base.advanced(by: offset), size - offset)
-                if n > 0 {
-                    offset += n
-                } else if n < 0, errno == EINTR {
-                    continue
-                } else {
-                    return false
-                }
-            }
-            return true
-        }
-        return ok ? .data(buffer) : .unavailable
+    -> BoundedRegularFile.Read {
+        BoundedRegularFile.read(at: url, maxBytes: maxBytes)
     }
 
     @concurrent
@@ -250,20 +229,20 @@ extension SyncFolderService {
     static func verifySegmentOffMain(
         url: URL, found: SyncGroup, trust: SyncTrust, isReadable: @Sendable (URL) -> Bool
     ) async throws
-    -> VerifiedSyncSegment?? {
-        guard isReadable(url) else { return nil }
+    -> SegmentRead {
+        guard isReadable(url) else { return .notHere }
         let data: Data
         switch readBoundedRegularFileChecked(at: url) {
         case let .data(bytes): data = bytes
-        case .unavailable: return nil
+        case .unavailable: return .notHere
         case .tooLarge: throw SyncError.malformed("segment exceeds size limit")
         }
         do {
-            return try .some(SyncSegmentReader.verify(
+            return try .verified(SyncSegmentReader.verify(
                 data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
             ))
         } catch SyncError.wrongEpoch {
-            return .some(nil)
+            return .otherEpoch
         }
     }
 
@@ -303,6 +282,26 @@ extension SyncFolderService {
         return hasMissingBlob ? nil : (records, out)
     }
 
+    nonisolated static func segmentNames(in logDirectory: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: logDirectory.path)) ?? [])
+            .filter { $0.hasSuffix(".pestolog") }.sorted()
+    }
+
+    /// The blob files a segment's clips name, or nil when the segment does not verify: its blobs must then stay.
+    private nonisolated static func referencedBlobs(
+        inSegmentAt url: URL, found: SyncGroup, trust: SyncTrust
+    )
+    -> Set<String>? {
+        guard let data = readBoundedRegularFile(at: url),
+              let verified = try? SyncSegmentReader.verify(
+                  data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
+              ),
+              let records = try? verified.records() else { return nil }
+        return Set(records.lazy.filter { $0.kind == .item }.compactMap {
+            try? $0.decodeMetadata(SyncItemRecord.self).blobName
+        }.map(SyncBlobFile.fileName))
+    }
+
     /// Verifies every newly written snapshot segment (`first >= fromSequence`) off the main actor before old segments
     /// are deleted. Returns the verified segment names and their referenced blob filenames, or `nil` if any fails.
     @concurrent
@@ -313,24 +312,15 @@ extension SyncFolderService {
         trust: SyncTrust
     ) async
     -> (verifiedNames: Set<String>, referencedBlobs: Set<String>)? {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: logDirectory.path)) ?? [])
-            .filter { $0.hasSuffix(".pestolog") }
+        let names = segmentNames(in: logDirectory)
             .filter { (sequenceRange(of: $0)?.first ?? 0) >= fromSequence }
-            .sorted()
         guard !names.isEmpty else { return nil }
         var referenced: Set<String> = []
         for name in names {
-            let url = logDirectory.appendingPathComponent(name)
-            guard let data = readBoundedRegularFile(at: url),
-                  let verified = try? SyncSegmentReader.verify(
-                      data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
-                  ),
-                  let records = try? verified.records() else { return nil }
-            for record in records where record.kind == .item {
-                if let blob = try? record.decodeMetadata(SyncItemRecord.self).blobName {
-                    referenced.insert(SyncBlobFile.fileName(blob))
-                }
-            }
+            guard let blobs = referencedBlobs(
+                inSegmentAt: logDirectory.appendingPathComponent(name), found: found, trust: trust
+            ) else { return nil }
+            referenced.formUnion(blobs)
         }
         return (Set(names), referenced)
     }
@@ -346,20 +336,11 @@ extension SyncFolderService {
     ) async {
         var referenced = alreadyReferenced
         let logDirectory = layout.log(deviceID)
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: logDirectory.path)) ?? [])
-            .filter { $0.hasSuffix(".pestolog") }.sorted()
-        for name in names where !alreadyVerified.contains(name) {
-            let url = logDirectory.appendingPathComponent(name)
-            guard let data = readBoundedRegularFile(at: url),
-                  let verified = try? SyncSegmentReader.verify(
-                      data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
-                  ),
-                  let records = try? verified.records() else { return }
-            for record in records where record.kind == .item {
-                if let blob = try? record.decodeMetadata(SyncItemRecord.self).blobName {
-                    referenced.insert(SyncBlobFile.fileName(blob))
-                }
-            }
+        for name in segmentNames(in: logDirectory) where !alreadyVerified.contains(name) {
+            guard let blobs = referencedBlobs(
+                inSegmentAt: logDirectory.appendingPathComponent(name), found: found, trust: trust
+            ) else { return }
+            referenced.formUnion(blobs)
         }
         let folder = layout.blobs(deviceID)
         for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []

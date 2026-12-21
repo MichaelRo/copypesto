@@ -65,7 +65,7 @@ struct PrivacySnapshotTests {
 
     @Test("the panic button also forgets what was searched for")
     func whenClearEverything_thenSearchHistoryGone() async throws {
-        AppDefaults.store.set(SearchHistory.recording("secret query", in: ""), forKey: SearchHistory.defaultsKey)
+        AppDefaults.store.set("secret query", forKey: SearchHistory.defaultsKey)
         defer { AppDefaults.store.removeObject(forKey: SearchHistory.defaultsKey) }
         try await ingest("something", at: .now)
 

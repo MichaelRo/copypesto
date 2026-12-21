@@ -17,13 +17,11 @@ public extension StorageService {
     }
 
     func existingClipIDs(among ids: Set<UUID>) throws -> Set<UUID> {
-        var found: Set<UUID> = []
-        for id in ids {
-            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-            descriptor.fetchLimit = 1
-            if try !modelContext.fetch(descriptor).isEmpty { found.insert(id) }
-        }
-        return found
+        let wanted = Array(ids)
+        let found = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { wanted.contains($0.id) }
+        ))
+        return Set(found.map(\.id))
     }
 
     /// Gathers lightweight facts needed by ShelfSuggestionPolicy without decrypting any content.

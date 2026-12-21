@@ -50,6 +50,7 @@ enum HTMLTree {
 
     private struct Builder {
         let bytes: [UInt8]
+        let scanner: HTMLByteScanner
         let root = HTMLElement(name: HTMLTree.rootName, attributes: [:])
         var stack: [HTMLElement] = []
         var index = 0
@@ -58,6 +59,7 @@ enum HTMLTree {
 
         init(bytes: [UInt8]) {
             self.bytes = bytes
+            scanner = HTMLByteScanner(bytes: bytes)
             stack = [root]
         }
 
@@ -77,15 +79,15 @@ enum HTMLTree {
 
         /// False when the rest of the input is unusable (an unterminated tag or comment).
         private mutating func readMarkup() -> Bool {
-            if matches("<!--", at: index) {
-                guard let end = find("-->", from: index + 4) else { return false }
+            if scanner.matches("<!--", at: index) {
+                guard let end = scanner.find("-->", from: index + 4) else { return false }
                 flushText()
                 index = end + 3
                 return true
             }
             let next = index + 1 < bytes.count ? bytes[index + 1] : 0
             if next == UInt8(ascii: "!") || next == UInt8(ascii: "?") {
-                guard let end = endOfTag(from: index + 2) else { return false }
+                guard let end = scanner.endOfTag(from: index + 2) else { return false }
                 flushText()
                 index = end + 1
                 return true
@@ -103,7 +105,7 @@ enum HTMLTree {
                 return true
             }
             let name = (String(validating: bytes[nameStart..<cursor], as: UTF8.self) ?? "").lowercased()
-            guard let tagEnd = endOfTag(from: cursor) else { return false }
+            guard let tagEnd = scanner.endOfTag(from: cursor) else { return false }
             flushText()
             let attributeBytes = bytes[cursor..<tagEnd]
             index = tagEnd + 1
@@ -111,7 +113,7 @@ enum HTMLTree {
                 close(name)
             } else if HTMLTree.dropped.contains(name) {
                 if bytes[tagEnd - 1] != UInt8(ascii: "/") {
-                    guard let after = findClosing(name, from: index) else { return false }
+                    guard let after = scanner.findClosing(name, from: index) else { return false }
                     index = after
                 }
             } else {
@@ -179,27 +181,30 @@ enum HTMLTree {
             var result: [String: String] = [:]
             var cursor = bytes.startIndex
             func skipSpaces() {
-                while cursor < bytes.endIndex, isSpace(bytes[cursor]) || bytes[cursor] == UInt8(ascii: "/") {
+                while cursor < bytes.endIndex,
+                      HTMLByteScanner.isSpace(bytes[cursor]) || bytes[cursor] == UInt8(ascii: "/")
+                {
                     cursor += 1
                 }
             }
             while cursor < bytes.endIndex {
                 skipSpaces()
                 let nameStart = cursor
-                while cursor < bytes.endIndex, !isSpace(bytes[cursor]), bytes[cursor] != UInt8(ascii: "="),
+                while cursor < bytes.endIndex, !HTMLByteScanner.isSpace(bytes[cursor]),
+                      bytes[cursor] != UInt8(ascii: "="),
                       bytes[cursor] != UInt8(ascii: "/")
                 {
                     cursor += 1
                 }
                 guard cursor > nameStart else { break }
                 let name = (String(validating: bytes[nameStart..<cursor], as: UTF8.self) ?? "").lowercased()
-                while cursor < bytes.endIndex, isSpace(bytes[cursor]) {
+                while cursor < bytes.endIndex, HTMLByteScanner.isSpace(bytes[cursor]) {
                     cursor += 1
                 }
                 var value = ""
                 if cursor < bytes.endIndex, bytes[cursor] == UInt8(ascii: "=") {
                     cursor += 1
-                    while cursor < bytes.endIndex, isSpace(bytes[cursor]) {
+                    while cursor < bytes.endIndex, HTMLByteScanner.isSpace(bytes[cursor]) {
                         cursor += 1
                     }
                     if cursor < bytes.endIndex,
@@ -215,7 +220,7 @@ enum HTMLTree {
                         if cursor < bytes.endIndex { cursor += 1 }
                     } else {
                         let valueStart = cursor
-                        while cursor < bytes.endIndex, !isSpace(bytes[cursor]) {
+                        while cursor < bytes.endIndex, !HTMLByteScanner.isSpace(bytes[cursor]) {
                             cursor += 1
                         }
                         value = String(validating: bytes[valueStart..<cursor], as: UTF8.self) ?? ""
@@ -230,78 +235,8 @@ enum HTMLTree {
             return result
         }
 
-        private static func isSpace(_ byte: UInt8) -> Bool {
-            byte == UInt8(ascii: " ") || byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r")
-                || byte == UInt8(ascii: "\t") || byte == 0x0C
-        }
-
-        /// The index of the `>` that ends the tag, skipping any inside a quoted attribute value.
-        private func endOfTag(from start: Int) -> Int? {
-            var quote: UInt8?
-            var cursor = start
-            while cursor < bytes.count {
-                let byte = bytes[cursor]
-                if let open = quote {
-                    if byte == open { quote = nil }
-                } else if byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") {
-                    quote = byte
-                } else if byte == UInt8(ascii: ">") {
-                    return cursor
-                }
-                cursor += 1
-            }
-            return nil
-        }
-
-        private func findClosing(_ name: String, from start: Int) -> Int? {
-            let pattern = Array("</\(name)".utf8)
-            var cursor = start
-            while cursor + pattern.count <= bytes.count {
-                if bytes[cursor] == UInt8(ascii: "<"), matchesIgnoringCase(pattern, at: cursor) {
-                    let afterName = cursor + pattern.count
-                    if afterName == bytes.count { return nil }
-                    let boundary = bytes[afterName]
-                    guard boundary == UInt8(ascii: ">") || boundary == UInt8(ascii: "/")
-                        || Self.isSpace(boundary) else
-                    {
-                        cursor = afterName
-                        continue
-                    }
-                    guard let end = endOfTag(from: afterName) else { return nil }
-                    return end + 1
-                }
-                cursor += 1
-            }
-            return nil
-        }
-
-        private func matches(_ literal: String, at position: Int) -> Bool {
-            let pattern = Array(literal.utf8)
-            guard position + pattern.count <= bytes.count else { return false }
-            return pattern.indices.allSatisfy { bytes[position + $0] == pattern[$0] }
-        }
-
-        private func matchesIgnoringCase(_ pattern: [UInt8], at position: Int) -> Bool {
-            pattern.indices.allSatisfy { lowercased(bytes[position + $0]) == pattern[$0] }
-        }
-
-        private func find(_ literal: String, from start: Int) -> Int? {
-            var cursor = start
-            while cursor + literal.utf8.count <= bytes.count {
-                if matches(literal, at: cursor) { return cursor }
-                cursor += 1
-            }
-            return nil
-        }
-
-        private func lowercased(_ byte: UInt8) -> UInt8 {
-            (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte) ? byte + 32 : byte
-        }
-
         private func isNameByte(_ byte: UInt8) -> Bool {
-            (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
-                || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte)
-                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+            HTMLByteScanner.isASCIILetterOrDigit(byte)
                 || byte == UInt8(ascii: ":") || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_")
         }
     }

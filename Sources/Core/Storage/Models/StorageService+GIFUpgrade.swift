@@ -101,6 +101,11 @@ extension StorageService {
         }
     }
 
+    static func canReplaceStill(_ item: ClipboardItem, with data: Data) -> Bool {
+        item.type == .image && item.blob?.mimeType != "com.compuserve.gif"
+            && data.isGIF && data.count <= largestUpgradedGIFBytes
+    }
+
     func replaceStillWithGIF(
         _ item: ClipboardItem,
         data: Data,
@@ -108,8 +113,7 @@ extension StorageService {
         dimensions: (width: Int, height: Int)?
     ) throws
     -> Bool {
-        guard item.type == .image, let blob = item.blob, blob.mimeType != "com.compuserve.gif",
-              data.isGIF, data.count <= Self.largestUpgradedGIFBytes else { return false }
+        guard Self.canReplaceStill(item, with: data), let blob = item.blob else { return false }
         let envelope = try encryption.encrypt(
             data, associatedData: BlobEncryption.associatedData(itemID: item.id, field: .blob)
         )

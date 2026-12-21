@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import AppKit
-import CryptoKit
 import PestoCore
 import SwiftData
 import SwiftUI
@@ -175,14 +174,7 @@ struct NewClipView: View {
                 appState.textEditGeneration += 1
                 onClose()
             case .clip:
-                let payload = Data(text.utf8)
-                let hash = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
-                let capture = PasteboardCapture(
-                    typeIdentifier: "public.utf8-plain-text",
-                    payload: payload,
-                    payloadString: text,
-                    contentHash: hash
-                ).with(captureMethod: .note)
+                let capture = PasteboardCapture.text(text).with(captureMethod: .note)
                 let newID = UUID()
                 _ = try await service.ingest(
                     capture,

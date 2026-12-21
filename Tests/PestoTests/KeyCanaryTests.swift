@@ -27,7 +27,7 @@ extension HostedGlobals {
         func whenThereIsNoHistory_thenNoAnswer() async throws {
             let container = try await store([])
 
-            #expect(AppDelegate.keyOpensSomeHistory(in: ModelContext(container)) == nil)
+            #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == nil)
         }
 
         @Test("a history this Mac's key opens answers yes")
@@ -35,7 +35,7 @@ extension HostedGlobals {
         func whenTheKeyOpensTheHistory_thenYes() async throws {
             let container = try await store(["a small clip", "another small clip"])
 
-            #expect(AppDelegate.keyOpensSomeHistory(in: ModelContext(container)) == true)
+            #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == true)
         }
 
         @Test("rows without blobs do not crowd out encrypted blobs from the canary check")
@@ -55,7 +55,7 @@ extension HostedGlobals {
             }
             try context.save()
 
-            #expect(AppDelegate.keyOpensSomeHistory(in: ModelContext(container)) == true)
+            #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == true)
         }
     }
 }

@@ -298,11 +298,6 @@ extension AppDelegate {
 @MainActor
 extension AppDelegate {
     @discardableResult
-    func writeItemToPasteboard(_ item: ClipboardItem) -> PasteCoordinator.PayloadKind? {
-        appState.writeItem(item)
-    }
-
-    @discardableResult
     func writeItemForPaste(_ item: ClipboardItem) -> PasteCoordinator.PayloadKind? {
         appState.writeItem(item, deferTemplatePlaceholders: true)
     }

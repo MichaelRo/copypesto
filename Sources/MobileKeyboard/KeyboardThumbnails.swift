@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import ImageIO
+import PestoCore
 import UIKit
 
 /// The keyboard's pictures, decoded once and ready to draw, with the blurred ground a picture that does not fill its
@@ -48,6 +49,12 @@ final class KeyboardThumbnails {
         cache.totalCostLimit = costLimit
         return cache
     }()
+
+    /// A clip's playing GIF, opened with the key the set was opened with, else with the Keychain's.
+    nonisolated static func openGIF(id: UUID, revision: String?, setKey: SymmetricKey?) -> Data? {
+        if let setKey { return QuickInsertGIFStore.current?.open(id: id, revision: revision, key: setKey) }
+        return QuickInsertGIFStore.current?.open(id: id, revision: revision, keys: .shared())
+    }
 
     func cachedPicture(for id: UUID) -> Picture? {
         cache.object(forKey: id as NSUUID)

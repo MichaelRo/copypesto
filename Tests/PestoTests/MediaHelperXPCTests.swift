@@ -101,7 +101,7 @@ struct MediaHelperXPCTests {
         #expect(!result.canRead)
 
         let loopback = try #require(URL(string: "http://127.0.0.1:8080/secret.png"))
-        #expect(await client.downloadPicture(from: loopback, accept: "image/*") == nil)
+        #expect(await client.downloadPictureOutcome(from: loopback, accept: "image/*") == .failure(.blocked))
 
         let metadata = try #require(URL(string: "http://169.254.169.254/latest/meta-data/"))
         do {
@@ -119,7 +119,7 @@ struct MediaHelperXPCTests {
             #expect(fetchError == .blocked)
         }
         let gstatic = try #require(URL(string: "https://encrypted-tbn0.gstatic.com/images?q=tbn:123"))
-        #expect(await client.downloadPicture(from: gstatic, accept: "image/*") == nil)
+        #expect(await client.downloadPictureOutcome(from: gstatic, accept: "image/*") == .failure(.blocked))
     }
 
     @Test("XPC client recovers cleanly after connection invalidation")
@@ -139,8 +139,11 @@ struct MediaHelperXPCTests {
                 throw URLError(.cannotLoadFromNetwork)
             }
 
-            func downloadPicture(from _: URL, accept _: String) async -> Data? {
-                nil
+            func downloadPictureOutcome(
+                from _: URL, accept _: String
+            ) async
+            -> Result<Data?, URLMetadataFetcher.FetchError> {
+                .success(nil)
             }
         }
 
@@ -149,7 +152,7 @@ struct MediaHelperXPCTests {
         defer { MediaFetching.install(previous) }
 
         let url = try #require(URL(string: "https://example.com/test.png"))
-        #expect(await URLMetadataFetcher.downloadPicture(from: url) == nil)
+        #expect(await URLMetadataFetcher.downloadPictureOutcome(from: url) == .success(nil))
     }
 
     @Test("PestoImageDecoder.xpc serves interactive thumbnailPNG concurrently alongside heavy boundedPNG")

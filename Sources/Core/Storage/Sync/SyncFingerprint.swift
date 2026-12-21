@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 
 extension ClipboardItem {
@@ -19,7 +18,7 @@ extension ClipboardItem {
         // Only a marked clip has the part: an unmarked one keeps the fingerprint it had before marks existed, so an
         // update does not send every clip again.
         if let mark = metadata.mark { parts.append("mark:" + mark.rawValue) }
-        return Data(SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8))).hexString
+        return Data(parts.joined(separator: "\u{1E}").utf8).sha256Hex
     }
 }
 
@@ -36,9 +35,9 @@ extension Pinboard {
     func syncFingerprintValue() -> String {
         let parts: [String] = [
             id.uuidString, name, symbolName, colorHex, String(sortOrder), String(isSmart),
-            smartPredicateData.map { Data(SHA256.hash(data: $0)).hexString } ?? "", String(schemaVersion),
+            smartPredicateData.map(\.sha256Hex) ?? "", String(schemaVersion),
             triggerBundleID ?? ""
         ]
-        return Data(SHA256.hash(data: Data(parts.joined(separator: "\u{1E}").utf8))).hexString
+        return Data(parts.joined(separator: "\u{1E}").utf8).sha256Hex
     }
 }

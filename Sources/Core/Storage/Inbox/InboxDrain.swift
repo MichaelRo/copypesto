@@ -160,7 +160,7 @@ public struct InboxDrain: Sendable {
 
     /// The capture ingest takes. A link is its text, which the classifier files as a link.
     public static func capture(of item: InboxItem, now: Date = .now) -> PasteboardCapture {
-        let hash = SHA256.hash(data: item.payload).map { String(format: "%02x", $0) }.joined()
+        let hash = item.payload.sha256Hex
         let isRemote = item.origin == .clipboard(isRemote: true)
         return PasteboardCapture(
             typeIdentifier: item.typeIdentifier, payload: item.payload, payloadString: item.text ?? item.fileURLText,

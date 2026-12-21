@@ -209,7 +209,7 @@ struct LinkPreviewHardeningTests {
     }
 
     @Test("allowsRedirect blocks redirects to Google, share.google, search.app, and CAPTCHA pages")
-    func whenRedirectLandsOnGoogleOrCaptcha_thenAllowsRedirectIsFalse() throws {
+    func whenRedirectLandsOnGoogleOrCaptcha_thenAllowsRedirectIsFalse() async throws {
         let blocked = [
             "https://www.google.com/search?q=pesto",
             "https://www.google.com/sorry/index?continue=https://example.com",
@@ -223,7 +223,7 @@ struct LinkPreviewHardeningTests {
         ]
         for raw in blocked {
             let url = try #require(URL(string: raw))
-            #expect(!BoundedDownload.allowsRedirect(to: url), "Should block redirect to \(raw)")
+            #expect(await !BoundedDownload.allowsRedirect(to: url), "Should block redirect to \(raw)")
         }
     }
 

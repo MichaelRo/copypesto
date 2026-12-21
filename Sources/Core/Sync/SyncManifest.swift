@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 
 /// The last chunk of a segment: who wrote it, which records it holds, a digest of the chunks before it, the hash of the
@@ -31,7 +30,7 @@ public struct SyncManifest: Codable, Equatable, Sendable {
     }
 
     public func hash() throws -> String {
-        try Data(SHA256.hash(data: Self.canonical(self))).hexString
+        try Self.canonical(self).sha256Hex
     }
 
     func signed(by keys: SyncDeviceKeys) throws -> SyncManifest {

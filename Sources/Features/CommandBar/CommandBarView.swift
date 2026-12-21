@@ -106,12 +106,7 @@ struct CommandBarView: View {
             if visible {
                 suggestionsModel.refresh()
                 if appState.isSearchActive {
-                    SearchFieldCaret.arm()
-                    searchFocused = true
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(40))
-                        SearchFieldCaret.placeAtEnd()
-                    }
+                    focusSearchField()
                 }
             } else {
                 searchFocused = false
@@ -124,12 +119,7 @@ struct CommandBarView: View {
         .onChange(of: appState.isHistoryLocked) { _, _ in suggestionsModel.refresh() }
         .onChange(of: appState.isSearchActive) { _, active in
             if active {
-                SearchFieldCaret.arm()
-                searchFocused = true
-                Task {
-                    try? await Task.sleep(for: .milliseconds(40))
-                    SearchFieldCaret.placeAtEnd()
-                }
+                focusSearchField()
             } else {
                 searchFocused = false
                 showsRecentSearches = false
@@ -276,6 +266,15 @@ struct CommandBarView: View {
             ShelfWindowButtons()
         }
         .padding(.leading, 6)
+    }
+
+    private func focusSearchField() {
+        SearchFieldCaret.arm()
+        searchFocused = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(40))
+            SearchFieldCaret.placeAtEnd()
+        }
     }
 
     private func tagChip(_ tag: String) -> some View {

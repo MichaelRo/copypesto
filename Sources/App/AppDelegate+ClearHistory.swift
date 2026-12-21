@@ -12,15 +12,20 @@ extension AppDelegate {
         appState.cancelActiveStack?()
         do {
             try await service.clearNonPinned(in: .all)
-            appState.historyStore?.dropSearchText()
-            appState.dismissUndoOffer()
-            appState.clearShelfSuggestions()
-            QuickLookPreviewController.sweepStaleTempFiles()
-            URLMetadataFetcher.shared.purgeMemoryCache()
-            await rewriteWidgetAfterClear()
+            await forgetClearedClips(.all)
         } catch {
             Self.logger.error("\(context, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// What was kept of the cleared clips outside the store.
+    private func forgetClearedClips(_ range: ClearRange) async {
+        appState.historyStore?.dropSearchText()
+        appState.dismissUndoOffer()
+        if range == .all { appState.clearShelfSuggestions() }
+        QuickLookPreviewController.sweepStaleTempFiles()
+        URLMetadataFetcher.shared.purgeMemoryCache()
+        await rewriteWidgetAfterClear()
     }
 
     /// Every way of clearing history (status menu, `pesto://clear`, AppleScript) comes through here, so
@@ -34,15 +39,8 @@ extension AppDelegate {
             do {
                 appState.cancelActiveStack?()
                 let ids = try await service.clearNonPinned(in: range)
-                appState.historyStore?.dropSearchText()
-                appState.dismissUndoOffer()
-                QuickLookPreviewController.sweepStaleTempFiles()
-                URLMetadataFetcher.shared.purgeMemoryCache()
                 AutoBackupSettings().lowerBaseline(by: ids.count)
-                await rewriteWidgetAfterClear()
-                if range == .all {
-                    appState.clearShelfSuggestions()
-                }
+                await forgetClearedClips(range)
             } catch {
                 Self.logger.error("Clear history failed: \(error.localizedDescription, privacy: .public)")
             }
@@ -53,9 +51,7 @@ extension AppDelegate {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Clear \(count) clips?")
-        alert.informativeText = String(localized: """
-        This deletes \(range.summary). Pinned clips and clips in collections are kept. It can\u{2019}t be undone.
-        """)
+        alert.informativeText = range.confirmationMessage
         // Cancel is added first so it is the default button: Return must never delete.
         let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         let clear = alert.addButton(withTitle: String(localized: "Clear"))

@@ -239,32 +239,24 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
 
     /// A public page can redirect to an address on this Mac, its network, or a search/CAPTCHA surface, so every hop is
     /// judged like the first.
-    public static func allowsRedirect(to url: URL?) -> Bool {
+    static func allowsRedirect(to url: URL?) async -> Bool {
         guard let url,
               LinkPreviewEligibility.isEligible(url),
-              !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return false }
-        return LinkPreviewEligibility.hasOnlyPublicResolvedAddresses(url.host ?? "")
+              !SearchEngineHosts.forbidsAutomatedNetworkFetch(url),
+              let host = url.host, !host.isEmpty else { return false }
+        return await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(host)
     }
 
-    /// Drops the response body if DNS rebinding caused `URLSession` to connect to a private/loopback/link-local
-    /// peer IP (or if a `.networkLoad` transaction fails to report a peer IP). Note: `didFinishCollecting` runs after
-    /// the socket exchange, so this blocks response exfiltration/parsing rather than the outbound connection itself.
-    public static func shouldBlock(
-        transactions: [(fetchType: URLSessionTaskMetrics.ResourceFetchType, remoteAddress: String?)]
+    /// A network load that does not say which address it reached cannot be judged, so it is refused.
+    static func hasUnreportedPeer(
+        in transactions: [(fetchType: URLSessionTaskMetrics.ResourceFetchType, remoteAddress: String?)]
     )
     -> Bool {
-        transactions.contains { transaction in
-            if transaction.fetchType == .networkLoad {
-                guard let address = transaction.remoteAddress, !address.isEmpty else { return true }
-                return LinkPreviewEligibility.isPrivateIPAddress(address)
-            }
-            guard let address = transaction.remoteAddress, !address.isEmpty else { return false }
-            return LinkPreviewEligibility.isPrivateIPAddress(address)
-        }
+        transactions.contains { $0.fetchType == .networkLoad && ($0.remoteAddress?.isEmpty ?? true) }
     }
 
     /// Rejects non-empty peer IPs that fall in private/loopback/link-local ranges.
-    public static func hasPrivateRemoteAddress(in addresses: [String?]) -> Bool {
+    static func hasPrivateRemoteAddress(in addresses: [String?]) -> Bool {
         addresses.contains { address in
             guard let address, !address.isEmpty else { return false }
             return LinkPreviewEligibility.isPrivateIPAddress(address)
@@ -278,18 +270,8 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         newRequest request: URLRequest,
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        guard let target = request.url,
-              LinkPreviewEligibility.isEligible(target),
-              !SearchEngineHosts.forbidsAutomatedNetworkFetch(target),
-              let host = target.host, !host.isEmpty else
-        {
-            finish(.failure(.blockedRedirect))
-            completionHandler(nil)
-            return
-        }
         Task { [weak self] in
-            let allowed = await LinkPreviewEligibility.hasOnlyPublicResolvedAddressesAsync(host)
-            guard allowed else {
+            guard await Self.allowsRedirect(to: request.url) else {
                 self?.finish(.failure(.blockedRedirect))
                 completionHandler(nil)
                 return
@@ -348,12 +330,12 @@ public final class BoundedDownload: NSObject, URLSessionDataDelegate, Sendable {
         recordMetrics(transactions: transactions)
     }
 
+    /// Drops the response body if DNS rebinding made `URLSession` connect to a private, loopback or link-local peer.
+    /// It runs after the socket exchange, so it keeps the response from being read, not the connection from being made.
     /// Exposed for unit tests simulating DNS-rebinding / metrics ordering without real sockets.
     func recordMetrics(transactions: [(fetchType: URLSessionTaskMetrics.ResourceFetchType, remoteAddress: String?)]) {
         let hasPrivate = Self.hasPrivateRemoteAddress(in: transactions.map(\.remoteAddress))
-        let missingAddress = transactions.contains { transaction in
-            transaction.fetchType == .networkLoad && (transaction.remoteAddress?.isEmpty ?? true)
-        }
+        let missingAddress = Self.hasUnreportedPeer(in: transactions)
         state.withLock { current in
             current.metricsCollected = true
             if hasPrivate {

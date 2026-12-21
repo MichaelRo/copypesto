@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 
 /// A sync group as one Mac sees it once it holds the key: the current vault, the key, and the devices whose records
@@ -183,7 +182,7 @@ public enum SyncGroupManager {
                   let data = SyncSmallFile.read(url),
                   let vault = try? SyncVault.parse(data),
                   vault.epoch == expectedEpoch else { continue }
-            candidates.append((vault, Data(SHA256.hash(data: data)).hexString))
+            candidates.append((vault, data.sha256Hex))
         }
         let lowest = candidates.map(\.vault.vaultID).min(by: { $0.lexicographicallyPrecedes($1) })
         // The group this Mac joined wins over a smaller id that someone put in the folder beside it.

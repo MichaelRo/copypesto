@@ -287,8 +287,9 @@ public struct HistoryIndex: Sendable {
         let text = TextQuery(criteria.query, now: criteria.now ?? Date(), rows: rows)
         if !hasSearchText, !text.isEmpty { return [] }
         if text.cannotMatch { return [] }
+        let apps = criteria.searchActive ? criteria.appBundleIDs.union(criteria.sources) : criteria.appBundleIDs
         let matched = rows.filter { row in
-            Self.inScope(row, criteria, smartCollection) && text.matches(row)
+            Self.inScope(row, criteria, apps: apps, smartCollection) && text.matches(row)
                 && (!criteria.searchActive || Self.passesChips(row, criteria))
         }
         if criteria.collectionID != nil, smartCollection == nil {
@@ -306,7 +307,7 @@ public struct HistoryIndex: Sendable {
 
     /// Hidden clips, the app chips and the collection.
     private static func inScope(
-        _ row: HistoryRow, _ criteria: HistoryCriteria, _ smartCollection: ((UUID) -> Bool)?
+        _ row: HistoryRow, _ criteria: HistoryCriteria, apps: Set<String>, _ smartCollection: ((UUID) -> Bool)?
     )
     -> Bool {
         if let now = criteria.now, !row.isPinned, let expiry = row.expiresAt, expiry != .distantPast, expiry <= now {
@@ -314,7 +315,6 @@ public struct HistoryIndex: Sendable {
         }
         if criteria.hidesSensitive, row.isNSFW { return false }
         if criteria.pinnedOnly, !row.isPinned || row.collectionID != nil || row.isTemplate { return false }
-        let apps = criteria.searchActive ? criteria.appBundleIDs.union(criteria.sources) : criteria.appBundleIDs
         if !apps.isEmpty, !(row.sourceBundleID.map(apps.contains) ?? false) {
             return false
         }

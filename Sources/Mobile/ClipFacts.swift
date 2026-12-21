@@ -8,24 +8,8 @@ enum ClipFacts {
     static func facts(for item: ClipboardItem, collectionName: String?, isShown: Bool) -> [DetailFact] {
         let text = item.type == .image ? "" : item.displayPreviewText
         return DetailPopoverContent.facts(.init(
-            type: item.type,
-            secretKind: isShown ? nil : item.sensitivity?.badgeLabel,
-            isRemote: item.isRemote,
-            copiedAt: item.copiedAt,
-            byteSize: item.byteSize,
-            characterCount: item.textLength,
-            shownText: text,
-            wasCut: false,
-            language: item.detectedLanguage,
-            fileCount: item.type == .file ? FileClip.urls(from: text).count : 0,
-            rgb: item.type == .color ? rgb(of: item.gridPreview) : nil,
-            collectionName: collectionName,
-            pixelWidth: item.pixelWidth,
-            pixelHeight: item.pixelHeight,
-            pasteCount: item.pasteCount,
-            mediaFormat: DetailPopoverContent.mediaFormat(
-                type: item.type, mimeType: item.mimeType, isTemplate: item.isTemplate
-            )
+            item, collectionName: collectionName, shownText: text, wasCut: false, isRevealed: isShown,
+            rgb: item.type == .color ? rgb(of: item.gridPreview) : nil
         ))
     }
 

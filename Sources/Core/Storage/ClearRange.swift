@@ -37,6 +37,8 @@ public enum ClearRange: String, CaseIterable, Sendable {
     }
 
     public var confirmationMessage: String {
-        "This deletes \(summary). Pinned clips and clips in collections are kept. It can\u{2019}t be undone."
+        String(localized: """
+        This deletes \(summary). Pinned clips and clips in collections are kept. It can\u{2019}t be undone.
+        """)
     }
 }

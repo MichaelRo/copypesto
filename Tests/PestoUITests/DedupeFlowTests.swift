@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// Regression coverage for AGENTS.md invariant "writeItemToPasteboard must skip the next watcher
-/// capture": selecting or re-copying an item must never produce a duplicate history entry.
+/// Regression coverage for AGENTS.md invariant "every pasteboard write Pesto makes for a paste goes
+/// through `OwnWriteGate`": selecting or re-copying an item must never produce a duplicate history entry.
 final class DedupeFlowTests: PestoUITestCase {
     func test_copyingTheSameTextTwice_showsOneCard() {
         launch(seed: "empty")

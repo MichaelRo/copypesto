@@ -33,7 +33,7 @@ public enum SyncBlobFile {
         } catch {
             throw SyncError.wrongKey
         }
-        guard syncKey.blobName(plainHash: Data(SHA256.hash(data: plain)).hexString) == name else {
+        guard syncKey.blobName(plainHash: plain.sha256Hex) == name else {
             throw SyncError.malformed("blob does not match its name")
         }
         return plain

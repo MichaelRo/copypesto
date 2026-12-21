@@ -24,6 +24,7 @@ public enum HTMLText {
 
     private struct Reader {
         let bytes: [UInt8]
+        let scanner: HTMLByteScanner
         var index = 0
         var text: [UInt8] = []
         var output = ""
@@ -32,6 +33,7 @@ public enum HTMLText {
 
         init(bytes: [UInt8]) {
             self.bytes = bytes
+            scanner = HTMLByteScanner(bytes: bytes)
         }
 
         mutating func run() {
@@ -49,8 +51,8 @@ public enum HTMLText {
 
         /// False when the rest of the input is unusable (an unterminated tag or comment).
         private mutating func readMarkup() -> Bool {
-            if matches("<!--", at: index) {
-                guard let end = find("-->", from: index + 4) else { return false }
+            if scanner.matches("<!--", at: index) {
+                guard let end = scanner.find("-->", from: index + 4) else { return false }
                 flushText()
                 index = end + 3
                 return true
@@ -59,7 +61,7 @@ public enum HTMLText {
             let closing = cursor < bytes.count && bytes[cursor] == UInt8(ascii: "/")
             if closing { cursor += 1 }
             let nameStart = cursor
-            while cursor < bytes.count, isNameByte(bytes[cursor]) {
+            while cursor < bytes.count, HTMLByteScanner.isASCIILetterOrDigit(bytes[cursor]) {
                 cursor += 1
             }
             guard cursor > nameStart || (cursor < bytes.count && bytes[cursor] == UInt8(ascii: "!")) else {
@@ -68,11 +70,11 @@ public enum HTMLText {
                 return true
             }
             let name = (String(bytes: bytes[nameStart..<cursor], encoding: .utf8) ?? "").lowercased()
-            guard let tagEnd = endOfTag(from: cursor) else { return false }
+            guard let tagEnd = scanner.endOfTag(from: cursor) else { return false }
             flushText()
             index = tagEnd + 1
             if !closing, droppedElements.contains(name) {
-                guard let close = findClosing(name, from: index) else { return false }
+                guard let close = scanner.findClosing(name, from: index) else { return false }
                 index = close
                 return true
             }
@@ -90,79 +92,6 @@ public enum HTMLText {
             } else if name == "td" || name == "th" {
                 pendingSpace = true
             }
-        }
-
-        /// The index of the `>` that ends the tag, skipping any inside a quoted attribute value.
-        private func endOfTag(from start: Int) -> Int? {
-            var quote: UInt8?
-            var cursor = start
-            while cursor < bytes.count {
-                let byte = bytes[cursor]
-                if let open = quote {
-                    if byte == open { quote = nil }
-                } else if byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") {
-                    quote = byte
-                } else if byte == UInt8(ascii: ">") {
-                    return cursor
-                }
-                cursor += 1
-            }
-            return nil
-        }
-
-        /// The index just after the `>` of the end tag of `name`, matched without regard to case in one forward pass.
-        private func findClosing(_ name: String, from start: Int) -> Int? {
-            let pattern = Array("</\(name)".utf8)
-            var cursor = start
-            while cursor + pattern.count <= bytes.count {
-                if bytes[cursor] == UInt8(ascii: "<"), matchesIgnoringCase(pattern, at: cursor) {
-                    let afterName = cursor + pattern.count
-                    if afterName == bytes.count { return nil }
-                    let boundary = bytes[afterName]
-                    guard boundary == UInt8(ascii: ">") || boundary == UInt8(ascii: "/")
-                        || boundary == UInt8(ascii: " ") || boundary == UInt8(ascii: "\t")
-                        || boundary == UInt8(ascii: "\n") || boundary == UInt8(ascii: "\r")
-                        || boundary == 0x0C else
-                    {
-                        cursor = afterName
-                        continue
-                    }
-                    guard let end = endOfTag(from: afterName) else { return nil }
-                    return end + 1
-                }
-                cursor += 1
-            }
-            return nil
-        }
-
-        private func matches(_ literal: String, at position: Int) -> Bool {
-            let pattern = Array(literal.utf8)
-            guard position + pattern.count <= bytes.count else { return false }
-            return pattern.indices.allSatisfy { bytes[position + $0] == pattern[$0] }
-        }
-
-        private func matchesIgnoringCase(_ pattern: [UInt8], at position: Int) -> Bool {
-            pattern.indices.allSatisfy { lowercased(bytes[position + $0]) == pattern[$0] }
-        }
-
-        private func find(_ literal: String, from start: Int) -> Int? {
-            let pattern = Array(literal.utf8)
-            var cursor = start
-            while cursor + pattern.count <= bytes.count {
-                if matches(literal, at: cursor) { return cursor }
-                cursor += 1
-            }
-            return nil
-        }
-
-        private func lowercased(_ byte: UInt8) -> UInt8 {
-            (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte) ? byte + 32 : byte
-        }
-
-        private func isNameByte(_ byte: UInt8) -> Bool {
-            (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
-                || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte)
-                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
         }
 
         private mutating func flushText() {

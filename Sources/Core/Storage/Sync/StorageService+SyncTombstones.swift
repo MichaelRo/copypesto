@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import SwiftData
 
@@ -8,14 +7,20 @@ extension StorageService {
     /// before the clip and its blob go) and a stamp, so another Mac removes its own copy of the same text too; unless a
     /// clip that stays here holds that text (an edit made it so, ADR 0016), when only the id goes.
     func syncTombstone(for item: ClipboardItem, textStays: Bool) -> DeletedItemTombstone {
-        applyMayHaveTombstones = true
-        let tombstone = DeletedItemTombstone(id: item.id)
-        guard let clock = SyncJournal.clock(for: modelContainer) else { return tombstone }
-        tombstone.kindRaw = "item"
+        let tombstone = stampedTombstone(id: item.id, kind: .item)
+        guard tombstone.changeClock != nil else { return tombstone }
         if item.sensitivityRaw == nil || item.syncEmittedClock != nil, !textStays {
-            let plain = item.blob?.decryptedData().map { Data(SHA256.hash(data: $0)).hexString }
+            let plain = item.blob?.decryptedData().map(\.sha256Hex)
             tombstone.storePlainHash(plain, encryption: encryption)
         }
+        return tombstone
+    }
+
+    private func stampedTombstone(id: UUID, kind: SyncTombstoneRecord.Kind) -> DeletedItemTombstone {
+        applyMayHaveTombstones = true
+        let tombstone = DeletedItemTombstone(id: id)
+        guard let clock = SyncJournal.clock(for: modelContainer) else { return tombstone }
+        tombstone.kindRaw = kind.rawValue
         tombstone.changeClock = clock.next().encoded
         tombstone.syncDirty = true
         return tombstone
@@ -32,13 +37,7 @@ extension StorageService {
     }
 
     func syncTombstone(forID id: UUID) -> DeletedItemTombstone {
-        applyMayHaveTombstones = true
-        let tombstone = DeletedItemTombstone(id: id)
-        guard let clock = SyncJournal.clock(for: modelContainer) else { return tombstone }
-        tombstone.kindRaw = "item"
-        tombstone.changeClock = clock.next().encoded
-        tombstone.syncDirty = true
-        return tombstone
+        stampedTombstone(id: id, kind: .item)
     }
 
     func upsertSyncTombstone(forID id: UUID) {
@@ -90,13 +89,7 @@ extension StorageService {
     }
 
     func syncCollectionTombstone(id: UUID) -> DeletedItemTombstone {
-        applyMayHaveTombstones = true
-        let tombstone = DeletedItemTombstone(id: id)
-        guard let clock = SyncJournal.clock(for: modelContainer) else { return tombstone }
-        tombstone.kindRaw = "collection"
-        tombstone.changeClock = clock.next().encoded
-        tombstone.syncDirty = true
-        return tombstone
+        stampedTombstone(id: id, kind: .collection)
     }
 
     /// Launch migration (ADR 0002): converts legacy unkeyed `DeletedItemTombstone.plainHash` columns into keyed

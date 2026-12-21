@@ -144,37 +144,36 @@ struct DirectGIFLinkTests {
         #expect(try !URLMetadataFetcher.isDirectGIFLink(#require(URL(string: "file:///tmp/a.gif"))))
     }
 
-    @Test("a GIF link downloads and re-encodes the GIF")
-    func whenServerReturnsGIF_thenData() async throws {
-        StubURLProtocol.response = .init(status: 200, headers: ["Content-Type": "image/gif"], body: gif)
-        let data = try await URLMetadataFetcher.downloadGIF(
-            from: #require(URL(string: "https://x.example/a.gif")),
-            session: session
-        )
-        #expect(data?.isGIF == true)
+    private func download(_ url: URL) async -> Data? {
+        guard case let .success(data) = await URLMetadataFetcher.downloadPictureOutcome(
+            from: url, session: session
+        ) else { return nil }
+        return data
     }
 
-    @Test("an error status, a body that is not a GIF, or a huge GIF gives nothing")
+    @Test("a GIF link downloads the GIF")
+    func whenServerReturnsGIF_thenData() async throws {
+        StubURLProtocol.response = .init(status: 200, headers: ["Content-Type": "image/gif"], body: gif)
+        let data = try await download(#require(URL(string: "https://x.example/a.gif")))
+        #expect(data == gif)
+    }
+
+    @Test("an error status or a huge GIF gives nothing")
     func whenNotUsable_thenNil() async throws {
         let url = try #require(URL(string: "https://x.example/a.gif"))
         StubURLProtocol.response = .init(status: 404, body: gif)
-        #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
-        StubURLProtocol.response = .init(status: 200, body: Data("<html>not a gif</html>".utf8))
-        #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
+        #expect(await download(url) == nil)
         StubURLProtocol.response = .init(
             status: 200, headers: ["Content-Length": "\(URLMetadataFetcher.maxDownloadBytes + 1)"], body: gif
         )
-        #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
+        #expect(await download(url) == nil)
     }
 
-    @Test("a GIF that arrives in many pieces is put back together and sanitized")
+    @Test("a GIF that arrives in many pieces is put back together")
     func whenServerSendsChunks_thenWholeGIF() async throws {
         StubURLProtocol.response = .init(headers: ["Content-Type": "image/gif"], body: gif, chunkSize: 3)
-        let data = try await URLMetadataFetcher.downloadGIF(
-            from: #require(URL(string: "https://x.example/a.gif")),
-            session: session
-        )
-        #expect(data?.isGIF == true)
+        let data = try await download(#require(URL(string: "https://x.example/a.gif")))
+        #expect(data == gif)
     }
 
     @Test("a body past the limit gives nothing even when the server did not say how long it is")
@@ -183,10 +182,7 @@ struct DirectGIFLinkTests {
         body.append(Data(count: URLMetadataFetcher.maxDownloadBytes))
         body.append(0x3B)
         StubURLProtocol.response = .init(headers: [:], body: Data(body), chunkSize: 1 << 20)
-        let data = try await URLMetadataFetcher.downloadGIF(
-            from: #require(URL(string: "https://x.example/a.gif")),
-            session: session
-        )
+        let data = try await download(#require(URL(string: "https://x.example/a.gif")))
         #expect(data == nil)
     }
 
@@ -194,8 +190,7 @@ struct DirectGIFLinkTests {
     func whenCancelled_thenNil() async throws {
         StubURLProtocol.response = .init(headers: [:], body: gif)
         let url = try #require(URL(string: "https://x.example/a.gif"))
-        let session = session
-        let task = Task { await URLMetadataFetcher.downloadGIF(from: url, session: session) }
+        let task = Task { await download(url) }
         task.cancel()
         _ = await task.value
     }

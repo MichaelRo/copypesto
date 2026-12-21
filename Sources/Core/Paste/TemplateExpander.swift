@@ -167,8 +167,7 @@ public enum TemplateExpander {
         let nsText = mutable.string as NSString
         let matches = regex.matches(in: mutable.string, range: NSRange(location: 0, length: nsText.length))
         let options = ExpansionOptions(date: date, fills: fills, targetApp: targetApp)
-        var cachedClipboard: String?
-        var cachedSelection: String?
+        var context = SystemContext()
         for match in matches.reversed() {
             let token = (mutable.string as NSString).substring(with: match.range(at: 1))
             if token == "cursor" {
@@ -176,18 +175,9 @@ public enum TemplateExpander {
             } else if let replaced = replacement(
                 for: token,
                 options: options,
-                clipboard: {
-                    if let cachedClipboard { return cachedClipboard }
-                    let value = clipboardProvider()
-                    cachedClipboard = value
-                    return value
-                },
-                selection: {
-                    if let cachedSelection { return cachedSelection }
-                    let value = selectionProvider()
-                    cachedSelection = value
-                    return value
-                }
+                context: &context,
+                clipboard: clipboardProvider,
+                selection: selectionProvider
             ) {
                 mutable.replaceCharacters(in: match.range, with: replaced)
             }
@@ -282,8 +272,7 @@ public enum TemplateExpander {
         var beforeCursor = ""
         var afterCursor = ""
         var sawCursor = false
-        var cachedClipboard: String?
-        var cachedSelection: String?
+        var context = SystemContext()
         var cursorLocation = 0
 
         func appendChunk(_ chunk: String) {
@@ -306,18 +295,9 @@ public enum TemplateExpander {
             } else if let replaced = replacement(
                 for: token,
                 options: options,
-                clipboard: {
-                    if let cachedClipboard { return cachedClipboard }
-                    let value = clipboardProvider()
-                    cachedClipboard = value
-                    return value
-                },
-                selection: {
-                    if let cachedSelection { return cachedSelection }
-                    let value = selectionProvider()
-                    cachedSelection = value
-                    return value
-                }
+                context: &context,
+                clipboard: clipboardProvider,
+                selection: selectionProvider
             ) {
                 appendChunk(replaced)
             } else {
@@ -358,9 +338,16 @@ public enum TemplateExpander {
         return field.defaultValue ?? ""
     }
 
+    /// The clipboard and the selection, read at most once however often a snippet names them.
+    private struct SystemContext {
+        var clipboard: String?
+        var selection: String?
+    }
+
     private static func replacement(
         for token: String,
         options: ExpansionOptions,
+        context: inout SystemContext,
         clipboard: () -> String,
         selection: () -> String
     )
@@ -371,8 +358,14 @@ public enum TemplateExpander {
         }
         switch token {
         case "app": return options.targetApp
-        case "clipboard": return clipboard()
-        case "selection": return selection()
+        case "clipboard":
+            let value = context.clipboard ?? clipboard()
+            context.clipboard = value
+            return value
+        case "selection":
+            let value = context.selection ?? selection()
+            context.selection = value
+            return value
         default: return automaticReplacement(for: token, at: options.date)
         }
     }

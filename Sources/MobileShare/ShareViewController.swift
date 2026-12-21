@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import os
 import PestoCore
 import SwiftUI
 import UIKit
@@ -7,8 +6,6 @@ import UIKit
 /// The share extension's principal class (`NSExtensionPrincipalClass`): it hosts the SwiftUI sheet and hands the
 /// shared attachments to the model.
 final class ShareViewController: UIViewController {
-    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Share")
-
     private lazy var model = ShareModel { [weak self] completion in
         guard let self, let context = extensionContext else { return }
         switch completion {

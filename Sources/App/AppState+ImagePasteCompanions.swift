@@ -8,7 +8,7 @@ extension AppState {
     /// untouched if the helper fails, the history locks, or another copy landed in the meantime.
     func attachSanitizedImageCompanionsIfNeeded(for item: ClipboardItem) async {
         guard item.type == .image,
-              !(MediaDecoding.current is InProcessMediaDecodeBackend),
+              !MediaDecoding.current.decodesInProcess,
               !isHistoryLockedNow(),
               !isWithheldByCollectionLock(item),
               let blob = item.blob,

@@ -14,30 +14,8 @@ public struct KeyboardMenu: Equatable, Sendable {
         case ready
     }
 
-    public enum Chip: Hashable, Identifiable, Sendable {
-        case all
-        case pinned
-        case snippets
-        case collection(UUID)
-
-        public var id: Self {
-            self
-        }
-    }
-
-    public struct ChipLabel: Equatable, Sendable {
-        public let chip: Chip
-        public let title: String
-        public let symbolName: String
-        public let color: String
-
-        public init(chip: Chip, title: String, symbolName: String, color: String = "") {
-            self.chip = chip
-            self.title = title
-            self.symbolName = symbolName
-            self.color = color
-        }
-    }
+    public typealias Chip = QuickInsertMenu.Chip
+    public typealias ChipLabel = QuickInsertMenu.ChipLabel
 
     public let state: State
     public let chips: [ChipLabel]

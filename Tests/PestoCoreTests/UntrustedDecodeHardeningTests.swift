@@ -236,14 +236,10 @@ struct UntrustedDecodeHardeningTests {
         #expect(!BoundedDownload.hasPrivateRemoteAddress(in: [nil, ""]))
         #expect(BoundedDownload.hasPrivateRemoteAddress(in: ["93.184.216.34", "127.0.0.1"]))
 
-        #expect(BoundedDownload.shouldBlock(transactions: [(.networkLoad, nil)]))
-        #expect(BoundedDownload.shouldBlock(transactions: [(.networkLoad, "")]))
-        #expect(!BoundedDownload.shouldBlock(transactions: [(.networkLoad, "93.184.216.34")]))
-        #expect(BoundedDownload.shouldBlock(transactions: [
-            (.networkLoad, "93.184.216.34"),
-            (.networkLoad, "127.0.0.1")
-        ]))
-        #expect(!BoundedDownload.shouldBlock(transactions: [(.unknown, nil)]))
+        #expect(BoundedDownload.hasUnreportedPeer(in: [(.networkLoad, nil)]))
+        #expect(BoundedDownload.hasUnreportedPeer(in: [(.networkLoad, "")]))
+        #expect(!BoundedDownload.hasUnreportedPeer(in: [(.networkLoad, "93.184.216.34")]))
+        #expect(!BoundedDownload.hasUnreportedPeer(in: [(.unknown, nil)]))
     }
 }
 

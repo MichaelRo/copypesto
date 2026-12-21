@@ -114,25 +114,19 @@ public enum QuickInsertSelection {
             asksWithModel: Bool = false
         ) {
             let trimmed = storedCollections.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed == QuickInsertPolicy.allCollectionsToken {
-                collectionMode = .all
-            } else {
-                var seen: Set<UUID> = []
-                let ids = trimmed.split(separator: ",").compactMap {
+            var seen: Set<UUID> = []
+            let mode: CollectionMode = trimmed == QuickInsertPolicy.allCollectionsToken ? .all : .custom(
+                trimmed.split(separator: ",").compactMap {
                     UUID(uuidString: String($0).trimmingCharacters(in: .whitespacesAndNewlines))
                 }.filter { seen.insert($0).inserted }
-                collectionMode = .custom(ids)
-            }
-            self.hiddenCollectionIDs = hiddenCollectionIDs
-            self.lockedCollectionIDs = lockedCollectionIDs
-            self.returnsAfterInsert = returnsAfterInsert
-            self.keyboardSize = keyboardSize
-            self.accent = accent
-            self.keyboardEnabled = keyboardEnabled
-            self.autoFillEnabled = autoFillEnabled
-            self.rememberFillIns = rememberFillIns
-            self.capture = capture
-            self.asksWithModel = asksWithModel
+            )
+            self.init(
+                collectionMode: mode, hiddenCollectionIDs: hiddenCollectionIDs,
+                lockedCollectionIDs: lockedCollectionIDs, returnsAfterInsert: returnsAfterInsert,
+                keyboardSize: keyboardSize, accent: accent, keyboardEnabled: keyboardEnabled,
+                autoFillEnabled: autoFillEnabled, rememberFillIns: rememberFillIns, capture: capture,
+                asksWithModel: asksWithModel
+            )
         }
 
         /// The keyboard saves nothing while it is turned off.

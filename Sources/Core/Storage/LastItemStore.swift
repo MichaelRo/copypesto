@@ -61,7 +61,12 @@ public enum LastItemStore {
 
     /// Removes the file only if it describes this item.
     public static func clear(ifItemID id: UUID) {
-        guard read()?.id == id else { return }
+        clear(ifItemIDIn: [id])
+    }
+
+    /// Removes the file only if it describes one of these items.
+    public static func clear(ifItemIDIn ids: Set<UUID>) {
+        guard let current = read()?.id, ids.contains(current) else { return }
         clear()
     }
 
@@ -84,6 +89,13 @@ public protocol LastItemStoring: Sendable {
     func write(id: UUID, preview: String, type: String, timestamp: Date, sourceApp: String?)
     func clear()
     func clear(ifItemID id: UUID)
+    func clear(ifItemIDIn ids: Set<UUID>)
+}
+
+public extension LastItemStoring {
+    func clear(ifItemIDIn ids: Set<UUID>) {
+        ids.forEach { clear(ifItemID: $0) }
+    }
 }
 
 public struct FileLastItemStore: LastItemStoring {
@@ -99,6 +111,10 @@ public struct FileLastItemStore: LastItemStoring {
 
     public func clear(ifItemID id: UUID) {
         LastItemStore.clear(ifItemID: id)
+    }
+
+    public func clear(ifItemIDIn ids: Set<UUID>) {
+        LastItemStore.clear(ifItemIDIn: ids)
     }
 }
 

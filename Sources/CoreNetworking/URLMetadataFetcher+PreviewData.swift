@@ -27,7 +27,7 @@ public extension URLMetadataFetcher {
             .replacingOccurrences(of: "&amp;", with: "&")
     }
 
-    private struct HeadMetadata {
+    internal struct HeadMetadata {
         var ogTitle: String?
         var htmlTitle: String?
         var siteName: String?
@@ -35,7 +35,7 @@ public extension URLMetadataFetcher {
         var twitterImage: String?
     }
 
-    private nonisolated static func scanHeadMetadata(in html: String) -> HeadMetadata {
+    internal nonisolated static func scanHeadMetadata(in html: String) -> HeadMetadata {
         let bytes = Array(html.utf8)
         let count = bytes.count
         var result = HeadMetadata()
@@ -270,7 +270,10 @@ public extension URLMetadataFetcher {
     /// Extracts an image URL from HTML `<meta>` tags (og:image, og:image:url, og:image:secure_url, twitter:image),
     /// resolving relative paths against `baseURL` when provided. Pure function — exposed for unit testing.
     nonisolated static func extractOGImageURL(from html: String, baseURL: URL? = nil) -> URL? {
-        let meta = scanHeadMetadata(in: html)
+        extractOGImageURL(from: scanHeadMetadata(in: html), baseURL: baseURL)
+    }
+
+    internal nonisolated static func extractOGImageURL(from meta: HeadMetadata, baseURL: URL?) -> URL? {
         for raw in [meta.ogImage, meta.twitterImage].compactMap(\.self) {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let urlString = decodeHTMLEntities(trimmed)
@@ -295,7 +298,10 @@ public extension URLMetadataFetcher {
     }
 
     nonisolated static func extractTitle(from html: String) -> String? {
-        let meta = scanHeadMetadata(in: html)
+        extractTitle(from: scanHeadMetadata(in: html))
+    }
+
+    internal nonisolated static func extractTitle(from meta: HeadMetadata) -> String? {
         guard let raw = meta.ogTitle ?? meta.htmlTitle else { return nil }
         let candidate = decodeHTMLEntities(raw.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !candidate.isEmpty else { return nil }
@@ -303,7 +309,10 @@ public extension URLMetadataFetcher {
     }
 
     nonisolated static func extractSiteName(from html: String) -> String? {
-        let meta = scanHeadMetadata(in: html)
+        extractSiteName(from: scanHeadMetadata(in: html))
+    }
+
+    internal nonisolated static func extractSiteName(from meta: HeadMetadata) -> String? {
         guard let raw = meta.siteName else { return nil }
         let candidate = decodeHTMLEntities(raw.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !candidate.isEmpty else { return nil }

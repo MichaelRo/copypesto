@@ -27,8 +27,7 @@ extension AppState {
                 aiIsLoading = false
                 return
             }
-            aiResult = result
-            AIResultAnnouncement.announce(result)
+            publish(result)
             aiIsLoading = false
         }
     }
@@ -56,8 +55,7 @@ extension AppState {
                 aiIsLoading = false
                 return
             }
-            aiResult = result
-            AIResultAnnouncement.announce(result)
+            publish(result)
             aiIsLoading = false
         }
     }

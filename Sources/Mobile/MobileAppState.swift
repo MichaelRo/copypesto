@@ -94,7 +94,10 @@ final class MobileAppState: ClipboardShortcutHandling {
     /// Hands a link clip's web address to the browser; a test records it instead.
     @ObservationIgnored var openExternally: @MainActor (URL) -> Void = { UIApplication.shared.open($0) }
     /// Where the widget's snapshot is kept (`MobileAppState+Widget.swift`); nil in a hosted test until it names one.
-    @ObservationIgnored var widget: WidgetTarget? = .current
+    @ObservationIgnored var widget: WidgetTarget? = .current {
+        didSet { rebuildWidgetKeeper() }
+    }
+
     @ObservationIgnored var backgroundWork = BackgroundWork.system
     @ObservationIgnored var backupKeyStore = MobileAppState.makeBackupKeyStore()
     @ObservationIgnored var linkPreviewLoader = LinkPreviewLoader()
@@ -121,7 +124,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var questionNamer: SnippetNaming.Completion = AIActionCoordinator.onDevice
     @ObservationIgnored var aiSupportsVision: @Sendable () -> Bool = { AppleIntelligenceClient.supportsVision }
     @ObservationIgnored var aiTask: Task<Void, Never>?
-    @ObservationIgnored var similarityTask: Task<Void, Never>?
+    @ObservationIgnored let similarityBackfill = SimilarityBackfill()
     /// A snippet that asks for values before it is copied (`MobileAppState+Snippets.swift`).
     var pendingFill: SnippetFillRequest?
     /// A `.pesto` collection file waiting for confirmation before importing (`MobileAppState+Transfer.swift`).
@@ -158,13 +161,11 @@ final class MobileAppState: ClipboardShortcutHandling {
     /// How many times the foreground sequence ran (`MobileAppState+Activation.swift`).
     @ObservationIgnored var activationCount = 0
     @ObservationIgnored var isActivated = false
-    /// iOS's last answer to whether a Pesto widget is installed.
-    @ObservationIgnored var widgetIsInstalled = false
-    @ObservationIgnored var widgetRewrite: Task<Void, Never>?
-    @ObservationIgnored var widgetWrites: Task<Void, Never>?
-    @ObservationIgnored var widgetObserver: (any NSObjectProtocol)?
-    /// What was last written, so a rewrite keeps the thumbnails of the pictures still in it.
-    @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
+    /// Core's widget snapshot keeper (ADR 0023); created when both `widget` and `historyContainer` are set.
+    @ObservationIgnored var widgetKeeper: WidgetSnapshotKeeper?
+    #if DEBUG
+    @ObservationIgnored var widgetReadHook: (@Sendable () -> Void)?
+    #endif
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let clock: @MainActor () -> Date
 
@@ -196,7 +197,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     isolated deinit {
         pendingArrivalTask?.cancel()
         if let quickInsertObserver { NotificationCenter.default.removeObserver(quickInsertObserver) }
-        if let widgetObserver { NotificationCenter.default.removeObserver(widgetObserver) }
+        widgetKeeper?.stop()
         heldSecurityScopedURL?.stopAccessingSecurityScopedResource()
     }
 
@@ -265,7 +266,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         LinkPreviewImageStore().deleteAll()
         RecognizedTextStore().deleteAll()
         emptyQuickInsert()
-        if let widget, widgetIsInstalled || widget.file.exists { performWidgetEmpty() }
+        performWidgetEmpty()
         BlobEncryption.setMintingLocked(false)
         keyRecoveryState = nil
         let env = pendingBootEnvironment

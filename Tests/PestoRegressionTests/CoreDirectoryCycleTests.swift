@@ -2,12 +2,11 @@
 import Foundation
 import Testing
 
-/// `PestoCore` is one module, so nothing stops a directory from reaching into another in both directions. Storage and
-/// Pasteboard, Runtime and almost everything, still do (ADR 0007). A storage or model module becomes mechanical only
-/// once the directories form a one-way graph, so this test lets the list of edges between directories shrink and never
-/// grow: a new reference from one directory's types into another's fails here until it is moved or argued for.
-/// `Model` holds the value types the others share and depends on nothing; reaching into it is always allowed, so those
-/// edges are not listed.
+/// `PestoCore` is one module, so nothing stops a directory from reaching into another in both directions without a
+/// test. ADR 0007 (as amended) keeps the directories a one-way graph: no cycles, and no new edges between existing
+/// directories. Splitting a large directory into a focused subject directory whose outgoing edges are a subset of its
+/// parent's is allowed. `Model` holds the shared value types and system-type helpers (`Data+SHA256Hex`) and depends on
+/// nothing; reaching into it is always allowed, so those edges are not listed.
 @Suite("Directories of PestoCore")
 struct CoreDirectoryCycleTests {
     /// Each "A->B" is a type declared in B and named in A. Delete a line when its last reference goes.
@@ -45,7 +44,7 @@ struct CoreDirectoryCycleTests {
         "Sync->Runtime"
     ]
 
-    private func edges() throws -> Set<String> {
+    private func sources() throws -> [CoreDependencyScan.Source] {
         let root = SourceTree.sources.appendingPathComponent("Core")
         let folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
             .filter { var isDirectory: ObjCBool = false
@@ -53,13 +52,17 @@ struct CoreDirectoryCycleTests {
                     atPath: root.appendingPathComponent($0).path, isDirectory: &isDirectory
                 ) && isDirectory.boolValue
             }
-        var sources: [CoreDependencyScan.Source] = []
+        var found: [CoreDependencyScan.Source] = []
         for folder in folders {
             for file in try SourceTree.files(in: folder, minimum: 1, under: root) {
-                try sources.append(.init(folder: folder, text: String(contentsOf: file, encoding: .utf8)))
+                try found.append(.init(folder: folder, text: String(contentsOf: file, encoding: .utf8)))
             }
         }
-        return CoreDependencyScan.edges(sources)
+        return found
+    }
+
+    private func edges() throws -> Set<String> {
+        try CoreDependencyScan.edges(sources())
     }
 
     @Test("no directory reaches into another that the list does not already name")
@@ -88,5 +91,11 @@ struct CoreDirectoryCycleTests {
     @Test("Model, the value types everything shares, depends on no other directory")
     func modelIsALeaf() throws {
         #expect(try !edges().contains { $0.hasPrefix("Model->") })
+    }
+
+    @Test("no top-level type name is declared in two Core directories, so no dependency is silently ignored")
+    func noAmbiguousTopLevelTypes() throws {
+        let ambiguous = try CoreDependencyScan.ambiguousTypes(sources())
+        #expect(ambiguous.isEmpty, "top-level types declared in multiple Core folders: \(ambiguous.sorted())")
     }
 }

@@ -64,8 +64,7 @@ public actor StorageService: ModelActor {
     /// back to the top of history.
     var lastIngestedHash: (hash: String, seenAt: Date)?
     var applyMayHaveTombstones = true
-    var pendingRemotePostIngest: (() -> Void)?
-    /// The clip the last ingest created (not one it re-dated), which a double ⌘C appends away (`appendToLatest`).
+    /// The clip the last local ingest created (not one it re-dated), which a double ⌘C appends away (`appendToLatest`).
     var lastInsertedClip: (id: UUID, at: Date)?
 
     /// Retained for the lifetime of the actor so SequenceCounter preserves its in-memory
@@ -118,27 +117,20 @@ public actor StorageService: ModelActor {
     }
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
-    public func ingest(
+    func insert(
         _ incoming: PasteboardCapture,
         preferredItemID: UUID? = nil,
-        rewritesText: Bool = true,
-        popsLookalikePicture: Bool = true,
-        checksLookalikePicture: Bool = true,
-        bumpsExistingDuplicate: Bool = true,
-        keepsSameText: Bool = false,
         collectionID: UUID? = nil,
-        assignCollectionOnlyIfUnfiled: Bool = false,
-        knownNSFW: Bool? = nil,
-        screensExplicitLinks: Bool = true,
-        commit: Bool = true
-    ) async throws {
+        options: IngestOptions
+    ) async throws
+    -> InsertedClip? {
         let generation = historyWipeGeneration
         if ClipSizePolicy.isTooLarge(byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier) {
             throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
                 byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier
             ))
         }
-        let capture = try await verifiedLocalCapture(incoming, screensExplicitLinks: screensExplicitLinks)
+        let capture = try await verifiedLocalCapture(incoming, screensExplicitLinks: options.screensExplicitLinks)
         try checkHistoryWipe(generation)
         let now = clock()
         let wholeIngest = PerfSignposts.copy.begin("ingest")
@@ -156,34 +148,35 @@ public actor StorageService: ModelActor {
         let contentKey = try? encryption.loadOrCreateKey()
         let hash = ContentHash.stored(capture.contentHash, key: contentKey)
         let knownForms = ContentHash.candidates(for: capture.contentHash, key: contentKey)
-        if !keepsSameText, let last = lastIngestedHash,
+        if options.recordsLocalCapture, !options.keepsSameText, let last = lastIngestedHash,
            last.hash == hash,
            now.timeIntervalSince(last.seenAt) < 2
         {
             if let validCollectionID, let existing = try modelContext.fetch(Self.holding(knownForms)).first,
-               try !assignCollectionOnlyIfUnfiled || isUnfiled(existing.collectionID)
+               try !options.assignCollectionOnlyIfUnfiled || isUnfiled(existing.collectionID)
             {
                 existing.collectionID = validCollectionID
                 try saveOrRollback()
             }
-            return
+            return nil
         }
 
         // 2. Full-history dedup by contentHash. If this content already exists anywhere in the
         //    user's history, update the existing item's timestamp (pop to top) rather than
         //    creating a duplicate entry.
         let descriptor = Self.holding(knownForms)
-        if !keepsSameText, try await popExistingDuplicate(
+        if !options.keepsSameText, try await popExistingDuplicate(
             matching: descriptor,
             hash: hash,
-            now: bumpsExistingDuplicate ? now : capture.timestamp,
+            now: options.bumpsExistingDuplicate ? now : capture.timestamp,
             bundleID: capture.sourceBundleID,
             isRemote: capture.isRemote,
-            onlyAdvanceTimestamp: !bumpsExistingDuplicate,
+            onlyAdvanceTimestamp: !options.bumpsExistingDuplicate,
             collectionID: validCollectionID,
-            assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
+            assignCollectionOnlyIfUnfiled: options.assignCollectionOnlyIfUnfiled,
+            recordsLocalCapture: options.recordsLocalCapture
         ) {
-            return
+            return nil
         }
 
         stages.next("classify")
@@ -208,31 +201,33 @@ public actor StorageService: ModelActor {
             readings = probed.readings
         }
         let perceptualHash = readings.hash
-        if checksLookalikePicture,
+        if options.checksLookalikePicture,
            let pHash = perceptualHash,
            let similar = await perceptualDuplicate(
                of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight
            )
         {
-            if popsLookalikePicture {
-                let targetDate = bumpsExistingDuplicate ? now : max(similar.timestamp, capture.timestamp)
-                if bumpsExistingDuplicate || targetDate > similar.timestamp { similar.bringToFront(at: targetDate) }
+            if options.popsLookalikePicture {
+                let targetDate = options.bumpsExistingDuplicate ? now : max(similar.timestamp, capture.timestamp)
+                if options.bumpsExistingDuplicate || targetDate > similar.timestamp {
+                    similar.bringToFront(at: targetDate)
+                }
                 await updateDuplicateSource(similar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID)
                 if let resolved = try validatedManualCollectionID(collectionID),
-                   try !assignCollectionOnlyIfUnfiled || isUnfiled(similar.collectionID)
+                   try !options.assignCollectionOnlyIfUnfiled || isUnfiled(similar.collectionID)
                 {
                     similar.collectionID = resolved
                 }
                 try saveOrRollback()
             }
-            return
+            return nil
         }
 
         // 4. Apply ingest rules to text content (URL tracking strip, whitespace normalization, etc.).
         stages.next("rules")
         let isLargeText = capture.payload.count > IngestAnalysisInput.backgroundTextBytes
-        let (effectivePayload, effectiveString) = rewritesText && !isLargeText
+        let (effectivePayload, effectiveString) = options.rewritesText && !isLargeText
             ? applyRules(to: capture, clipType: clipType)
             : (capture.payload, capture.payloadString)
         let payloadString = effectiveString ?? ""
@@ -247,18 +242,18 @@ public actor StorageService: ModelActor {
             link: capture.payloadString, sourceURL: capture.sourceImageURL,
             needsPerceptualHash: clipType == .image && perceptualHash == nil
                 && (MediaDecoding.current is InProcessMediaDecodeBackend),
-            knownNSFW: knownNSFW, contentHash: hash
+            knownNSFW: options.knownNSFW, contentHash: hash
         )
         let judgedLater = analysisInput.runsInTheBackground
         var analysis = IngestAnalysis()
         if !judgedLater {
             stages.next("analysis")
             analysis = await Self.analyze(
-                analysisInput, recognizer: textRecognizer, screener: imageScreener, precomputedNSFW: knownNSFW
+                analysisInput, recognizer: textRecognizer, screener: imageScreener, precomputedNSFW: options.knownNSFW
             )
         }
         let ocrText = analysis.ocrText
-        let detectedNSFW = knownNSFW ?? analysis.isNSFW
+        let detectedNSFW = options.knownNSFW ?? analysis.isNSFW
         let detectedSensitivity = analysis.sensitivity
 
         // 6. Resolve source app (bundle ID → name + icon + dominant color).
@@ -287,11 +282,13 @@ public actor StorageService: ModelActor {
         // The awaits above (reading the picture, resolving the app) let another ingest of the same copy run to the
         // end, so the duplicate check is made again now that nothing suspends before the insert.
         let resolvedCollectionID = try validatedManualCollectionID(collectionID)
-        if !keepsSameText, try await popExistingDuplicate(
-            matching: descriptor, hash: hash, now: bumpsExistingDuplicate ? now : capture.timestamp, bundleID: nil,
-            onlyAdvanceTimestamp: !bumpsExistingDuplicate, collectionID: resolvedCollectionID,
-            assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled
-        ) { return }
+        if !options.keepsSameText, try await popExistingDuplicate(
+            matching: descriptor, hash: hash, now: options.bumpsExistingDuplicate ? now : capture.timestamp,
+            bundleID: nil, onlyAdvanceTimestamp: !options.bumpsExistingDuplicate,
+            collectionID: resolvedCollectionID,
+            assignCollectionOnlyIfUnfiled: options.assignCollectionOnlyIfUnfiled,
+            recordsLocalCapture: options.recordsLocalCapture
+        ) { return nil }
 
         stages.next("encrypt")
         // 7. Encrypt raw payload (use effectivePayload so rule-transformed text is stored).
@@ -354,7 +351,7 @@ public actor StorageService: ModelActor {
         item.detectedLanguage = classifiedLanguage
         item.textLength = clipType == .text || clipType == .code ? payloadString.count : 0
         item.isNSFW = detectedNSFW
-        coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: knownNSFW)
+        coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: options.knownNSFW)
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
         item.syncArrived = false
@@ -370,10 +367,12 @@ public actor StorageService: ModelActor {
         stages.next("save")
         modelContext.insert(item)
         modelContext.insert(blob)
-        if commit { try saveOrRollback() }
+        if options.commit { try saveOrRollback() }
         stages.finish()
-        lastIngestedHash = (hash, now)
-        lastInsertedClip = (item.id, now)
+        if options.recordsLocalCapture {
+            lastIngestedHash = (hash, now)
+            lastInsertedClip = (item.id, now)
+        }
 
         // A browser's GIF is fetched only once the picture's verdict is in (ADR 0006): by the analysis when the
         // picture is judged afterwards, here when its verdict is already known.
@@ -382,7 +381,8 @@ public actor StorageService: ModelActor {
             item: item, payloadString: payloadString, gifSource: gifSource,
             judgedLater: judgedLater, analysisInput: analysisInput
         ) }
-        if commit { finish() } else { pendingRemotePostIngest = finish }
+        if options.commit { finish() }
+        return InsertedClip(item: item, finish: finish)
     }
 
     /// Compute the sentence embedding for a text or code clip (on-device, detached utility task) and store it for

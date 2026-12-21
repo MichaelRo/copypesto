@@ -130,7 +130,7 @@ extension MobileAppState {
     private func emptyOutsideSurfaces() {
         guard historyLock.holdsOutsideSurfaces else { return }
         emptyQuickInsert()
-        if let widget, widgetIsInstalled || widget.file.exists { performWidgetEmpty() }
+        performWidgetEmpty()
     }
 
     private func writeOutsideSurfaces() {

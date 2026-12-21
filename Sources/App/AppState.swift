@@ -79,11 +79,7 @@ final class AppState {
     private(set) var authenticationAvailability = AuthenticationAvailability.available
     @ObservationIgnored var lastBiometricUnlock: Date?
     @ObservationIgnored var lockWatchdog: Task<Void, Never>?
-    @ObservationIgnored var similarityTask: Task<Void, Never>?
-    @ObservationIgnored static let similarityLogger = Logger(
-        subsystem: AppIdentity.logSubsystem,
-        category: "Similarity"
-    )
+    @ObservationIgnored let similarityBackfill = SimilarityBackfill()
     /// The Touch ID request the shelf is showing, if any (`AppState+ShelfAuthentication.swift`).
     var shelfAuthentication: ShelfAuthenticationRequest?
     /// Where a hard-matcher `Not a Secret` confirmation originated so only that surface renders it.
@@ -244,21 +240,52 @@ final class AppState {
 
     typealias SearchDateFilter = PestoCore.SearchDateFilter
 
+    /// Single value holding all active search filters (`ShelfSearchFilters`), kept separate from `searchText`.
+    var searchFilters = ShelfSearchFilters()
+
     /// Clipboard types selected by the filter bar chips. Empty = all types shown.
-    var searchTypeFilter: Set<String> = []
+    var searchTypeFilter: Set<String> {
+        get { searchFilters.types }
+        set { searchFilters.types = newValue }
+    }
+
     /// Date range selected in the filter bar. `.all` = no date constraint.
-    var searchDateFilter: SearchDateFilter = .all
+    var searchDateFilter: SearchDateFilter {
+        get { searchFilters.date }
+        set { searchFilters.date = newValue }
+    }
+
     /// Whether the inline custom date range picker row is visible beneath the filter bar.
-    var showsCustomDateRange = false
+    var showsCustomDateRange: Bool {
+        get { searchFilters.showsCustomDateRange }
+        set { searchFilters.showsCustomDateRange = newValue }
+    }
+
     /// Source app bundle IDs selected in the filter bar. Empty = all sources shown.
-    var searchSourceFilter: Set<String> = []
+    var searchSourceFilter: Set<String> {
+        get { searchFilters.sources }
+        set { searchFilters.sources = newValue }
+    }
+
     /// Per-session opt-in to surface NSFW-flagged items in search results. Reset on
     /// search deactivation so the user is never surprised by hidden content next time.
-    var showHiddenNSFW = false
+    var showHiddenNSFW: Bool {
+        get { searchFilters.showHiddenNSFW }
+        set { searchFilters.showHiddenNSFW = newValue }
+    }
+
     /// Filter bar "Sensitive" chip: show only clips marked sensitive, including ones the shelf otherwise hides.
-    var searchSensitiveOnly = false
+    var searchSensitiveOnly: Bool {
+        get { searchFilters.sensitiveOnly }
+        set { searchFilters.sensitiveOnly = newValue }
+    }
+
     /// Filter bar "Other Devices" chip: show only clips copied on another device.
-    var searchRemoteOnly = false
+    var searchRemoteOnly: Bool {
+        get { searchFilters.remoteOnly }
+        set { searchFilters.remoteOnly = newValue }
+    }
+
     /// Where Tab has the keyboard in the filter bar (`FilterChipCursor`); nil is the search field.
     var filterChipCursor: Int?
     @ObservationIgnored var handleTokenAutocompleteKey: ((UInt16) -> Bool)?

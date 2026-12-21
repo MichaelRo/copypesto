@@ -468,7 +468,6 @@ extension MobileAppState {
             historyStore?.dropSearchText()
             await service.dropSimilarityIndex()
             emptyQuickInsert()
-            lastWidgetSnapshot = nil
             await emptyWidget()
             ThumbnailCache.shared.clear()
             CardMedia.clearAnimationCache()

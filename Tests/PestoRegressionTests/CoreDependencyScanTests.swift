@@ -80,4 +80,24 @@ struct CoreDependencyScanTests {
         #expect(CoreDependencyScan.cycle(in: ["A->B", "A->C", "B->C"]) == nil)
         #expect(CoreDependencyScan.cycle(in: []) == nil)
     }
+
+    @Test("calling an extension member on a system type declared in another folder is an edge")
+    func whenAnExtensionMemberIsCalled_thenAnEdge() {
+        let found = edges([
+            ("Storage", "extension Data {\n    var sha256Hex: String { \"\" }\n}"),
+            ("Pasteboard", "let digest = payload.sha256Hex")
+        ])
+
+        #expect(found == ["Pasteboard->Storage"])
+    }
+
+    @Test("ambiguous top-level type names declared in two folders are reported")
+    func whenTypeDeclaredInTwoFolders_thenReportedAsAmbiguous() {
+        let ambiguous = CoreDependencyScan.ambiguousTypes([
+            CoreDependencyScan.Source(folder: "Paste", text: "public struct Presentation {}"),
+            CoreDependencyScan.Source(folder: "AI", text: "public struct Presentation {}")
+        ])
+
+        #expect(ambiguous == ["Presentation"])
+    }
 }

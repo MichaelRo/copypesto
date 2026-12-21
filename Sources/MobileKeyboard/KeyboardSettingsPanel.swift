@@ -11,7 +11,7 @@ struct KeyboardSettingsPanel: View {
     var chipTitles: [String] = []
     let theme: WidgetSnapshot.Theme
     let appIcons: [String: Data]
-    let setSize: (KeyboardSize) -> Void
+    let setSize: @MainActor @Sendable (KeyboardSize) -> Void
     let openSettings: (() -> Void)?
     let close: () -> Void
 

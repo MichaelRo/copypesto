@@ -164,4 +164,38 @@ struct SyncEpochResetTests {
 
         #expect(try c.texts().count == 120, "B's status is \(second.status)")
     }
+
+    @Test("a leftover pre-reset segment sorting after an applied post-reset segment is skipped without stalling")
+    func whenLeftoverOlderEpochSegmentFollowsAppliedCurrentEpochSegment_thenSyncContinues() async throws {
+        let (a, b) = try pair()
+        try await a.copy("before reset")
+        await settle(a, b)
+
+        let oldNames = SyncFolderService.segmentNames(in: layout.log(a.identity.deviceID))
+        let oldSegmentName = try #require(oldNames.first)
+        let oldSegmentData = try Data(contentsOf: layout.log(a.identity.deviceID)
+            .appendingPathComponent(oldSegmentName))
+
+        guard case let .ready(group) = try SyncGroupManager.open(layout: layout, keyStore: a.keyStore) else {
+            Issue.record("group did not open")
+            return
+        }
+        let next = try SyncGroupManager.reset(
+            layout: layout, from: group, identity: a.identity, keyStore: a.keyStore, now: time.now
+        )
+        try b.keyStore.saveSyncKey(next.group.key, vaultID: next.group.vault.vaultID, epoch: 2)
+        try await a.copy("first after reset")
+        await settle(a, b)
+        #expect(try b.texts().contains("first after reset"))
+
+        // Re-plant an old epoch-1 segment with a filename that sorts AFTER the applied epoch-2 segment (simulating
+        // iCloud leaving behind a higher-numbered pre-reset file after compaction/reset).
+        let staleURL = layout.segment(a.identity.deviceID, first: 999_999, last: 999_999)
+        try oldSegmentData.write(to: staleURL, options: .atomic)
+
+        try await a.copy("second after reset")
+        await settle(a, b)
+
+        #expect(try b.texts().contains("second after reset"), "B's status is \(b.service.status)")
+    }
 }

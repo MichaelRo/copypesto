@@ -72,6 +72,17 @@ final class XPCImageDecoderClient: MediaDecodeBackend, Sendable {
         }
     }
 
+    func boundedAnimatedGIF(
+        from data: Data, maxBytes: Int, tiers: [(maxPixel: Int, maxFrames: Int)]
+    ) async
+    -> Data? {
+        guard maxBytes > 0, !tiers.isEmpty else { return nil }
+        let flattened = tiers.flatMap { [$0.maxPixel, $0.maxFrames] }
+        return await channel.call(fallback: nil) { proxy, finish in
+            proxy.boundedAnimatedGIF(data: data, maxBytes: maxBytes, tiers: flattened) { finish($0) }
+        }
+    }
+
     func svgThumbnailPNG(from data: Data, maxPixel: Int) async -> Data? {
         await channel.call(fallback: nil) { proxy, finish in
             proxy.svgThumbnailPNG(data: data, maxPixel: maxPixel) { finish($0) }

@@ -82,8 +82,7 @@ struct PinboardChipView: View {
                 }
             }
             .onDrag {
-                appState.isDragging = true
-                appState.draggingPinboardID = pinboard.id
+                appState.beginPinboardDrag(pinboard.id)
                 return NSItemProvider(object: pinboard.id.uuidString as NSString)
             } preview: {
                 HStack(spacing: 4) {
@@ -287,5 +286,63 @@ struct ChipRowDropDelegate: DropDelegate {
         guard appState.draggingPinboardID != nil, let order = liveOrder, order != baseOrder else { return false }
         onCommit(order)
         return true
+    }
+}
+
+extension AppState {
+    func cancelPinboardDragWatchdog() {
+        pinboardDragWatchdog.token &+= 1
+        pinboardDragWatchdog.task?.cancel()
+        pinboardDragWatchdog.task = nil
+    }
+
+    func clearDragState() {
+        draggingPinboardID = nil
+        draggingItemID = nil
+        isDragging = false
+    }
+
+    func pinnedWindowDidHide() {
+        cancelHardSecretConfirmation(for: .pinnedWindow)
+        if !isOverlayVisible { clearDragState() }
+    }
+
+    /// Starts a collection-chip drag and watches for mouse-up cancellation: dropping a chip back onto itself or outside
+    /// a valid drop target inside the shelf never triggers `performDrop` or the global mouse-up monitor, so without a
+    /// watchdog the chip stays dimmed (`0.35` opacity) and `isDragging` stays set until the shelf closes.
+    func beginPinboardDrag(
+        _ id: UUID,
+        isButtonDown: @escaping @MainActor () -> Bool = { NSEvent.pressedMouseButtons & 1 == 1 },
+        pollInterval: Duration = .milliseconds(100),
+        settleDelay: Duration = .milliseconds(200)
+    ) {
+        pinboardDragWatchdog.token &+= 1
+        let token = pinboardDragWatchdog.token
+        pinboardDragWatchdog.task?.cancel()
+        draggingItemID = nil
+        isDragging = true
+        draggingPinboardID = id
+        pinboardDragWatchdog.task = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: pollInterval) } catch { return }
+                guard let self, self.pinboardDragWatchdog.token == token else { return }
+                switch DragStateFallback.decide(
+                    stillThisDrag: self.draggingPinboardID == id,
+                    buttonDown: isButtonDown()
+                ) {
+                case .checkAgain:
+                    continue
+                case .clear:
+                    do { try await Task.sleep(for: settleDelay) } catch { return }
+                    guard !Task.isCancelled, self.pinboardDragWatchdog.token == token,
+                          self.draggingPinboardID == id else { return }
+                    self.draggingPinboardID = nil
+                    if self.draggingItemID == nil { self.isDragging = false }
+                    return
+                case .stop:
+                    return
+                }
+            }
+        }
     }
 }

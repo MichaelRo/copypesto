@@ -85,7 +85,8 @@ enum CardMedia {
         guard let container else { return nil }
         let service = await ThumbnailServices.shared.service(for: container)
         guard let thumbnail = await service.thumbnail(for: itemID, maxPixel: maxPixel),
-              let image = await decode(thumbnail.data) else { return nil }
+              let image = await decode(thumbnail.data),
+              !Task.isCancelled else { return nil }
         if caches {
             ThumbnailCache.shared.store(
                 .init(image: image, isAnimated: thumbnail.isAnimated, byteSize: byteSize), for: itemID
@@ -114,7 +115,7 @@ enum CardMedia {
         }
         guard let decoded = await GIFDecodeGate.shared.run({
             await GIFFrames.decode(thumbnail.data, budget: budget)
-        }) else { return nil }
+        }), !Task.isCancelled else { return nil }
         animationCache.setObject(BoxedAnimation(decoded), forKey: cacheKey, cost: decoded.byteCost)
         return decoded
     }

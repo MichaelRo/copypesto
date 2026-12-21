@@ -29,7 +29,8 @@ on-device model keeps every AI feature local at the cost of platform availabilit
   previously flagged links never fetch previews (ADR 0003).
 - When an app copies an image as a still alongside HTML carrying an `https` `.gif`, `.webp` or APNG `<img src>` in the
   first 100 KB (`ImageSourceAddress`), Pesto waits for the still's screening verdict (ADR 0006), checks
-  `LinkPreviewPolicy.mayFetchGIF` (switch on, eligible, history unlocked), downloads up to 16 MB within 15 s (HTTP 200,
+  `LinkPreviewPolicy.mayFetchGIF` (switch on, eligible, history unlocked), downloads up to 32 MB on Mac (16 MB on
+  iPhone and iPad) within 15 s (HTTP 200,
   animated image header), screens the animation, and replaces the still re-encrypted bound to the clip (ADR 0002).
 
 **On-device AI only.**

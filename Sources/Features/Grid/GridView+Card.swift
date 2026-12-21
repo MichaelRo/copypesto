@@ -205,6 +205,7 @@ extension GridView {
                 appState.close()
             },
             dragStarted: { item in
+                appState.draggingPinboardID = nil
                 appState.isDragging = true
                 appState.draggingItemID = item.id
                 Task { @MainActor in
@@ -218,7 +219,7 @@ extension GridView {
                             continue
                         case .clear:
                             appState.draggingItemID = nil
-                            appState.isDragging = false
+                            if appState.draggingPinboardID == nil { appState.isDragging = false }
                             return
                         case .stop:
                             return

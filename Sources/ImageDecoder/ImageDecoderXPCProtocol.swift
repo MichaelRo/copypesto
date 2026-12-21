@@ -9,6 +9,7 @@ protocol ImageDecoderXPCProtocol {
         data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool, reply: @escaping (Data?) -> Void
     )
     func animatedGIF(data: Data, maxPixel: Int, maxFrames: Int, reply: @escaping (Data?) -> Void)
+    func boundedAnimatedGIF(data: Data, maxBytes: Int, tiers: [Int], reply: @escaping (Data?) -> Void)
     func svgThumbnailPNG(data: Data, maxPixel: Int, reply: @escaping (Data?) -> Void)
     func pixelDimensions(data: Data, reply: @escaping (Int, Int, Bool) -> Void)
     func opensAsPDF(data: Data, maxBytes: Int, reply: @escaping (Bool) -> Void)

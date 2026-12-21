@@ -217,7 +217,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Brings data from older versions up to date, one migration after another off the main actor (`LaunchMigrator`).
     private func runLaunchMigrations() {
         guard let service = storageService else { return }
-        Task(priority: .utility) { await LaunchMigrator.run(LaunchMigration.standard(service: service)) }
+        Task(priority: .utility) {
+            await StorageWork.offMain(priority: .utility) {
+                await LaunchMigrator.run(LaunchMigration.standard(service: service))
+            }
+        }
     }
 
     private func bootStorage() {

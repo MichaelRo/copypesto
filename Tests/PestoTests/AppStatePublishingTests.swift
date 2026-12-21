@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: MIT
+import Foundation
 import Observation
 import Testing
 @testable import Pesto
 
 private final class ChangeCounter: @unchecked Sendable {
     var changes = 0
+}
+
+@MainActor
+private final class ButtonState {
+    var isDown: Bool
+
+    init(_ isDown: Bool) {
+        self.isDown = isDown
+    }
 }
 
 extension HostedGlobals {
@@ -68,6 +78,102 @@ extension HostedGlobals {
             state.aiIsLoading = false
 
             #expect(loading == 1)
+        }
+
+        private func waitUntil(
+            timeout: Duration = .seconds(1),
+            condition: @MainActor () -> Bool
+        ) async
+        -> Bool {
+            let deadline = ContinuousClock.now + timeout
+            while !condition() {
+                if ContinuousClock.now >= deadline { return false }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return true
+        }
+
+        @Test("a cancelled collection-chip drag clears draggingPinboardID and isDragging after mouse-up")
+        func whenCollectionChipDragCancels_thenDragStateClears() async {
+            let state = AppState()
+            let chipID = UUID()
+            let button = ButtonState(true)
+            var polls = 0
+
+            state.beginPinboardDrag(
+                chipID,
+                isButtonDown: {
+                    polls += 1
+                    return button.isDown
+                },
+                pollInterval: .milliseconds(5),
+                settleDelay: .milliseconds(10)
+            )
+            #expect(await waitUntil { polls >= 2 })
+            #expect(state.draggingPinboardID == chipID)
+            #expect(state.isDragging)
+
+            button.isDown = false
+            #expect(await waitUntil { state.draggingPinboardID == nil && !state.isDragging })
+        }
+
+        @Test("starting a second collection-chip drag prevents the first watchdog from clearing it")
+        func whenSecondCollectionChipDragStarts_thenFirstWatchdogDoesNotClearIt() async {
+            let state = AppState()
+            let firstID = UUID()
+            let secondID = UUID()
+            let firstButton = ButtonState(false)
+            let secondButton = ButtonState(true)
+            var firstPolled = false
+            var secondPolls = 0
+
+            state.beginPinboardDrag(
+                firstID,
+                isButtonDown: {
+                    firstPolled = true
+                    return firstButton.isDown
+                },
+                pollInterval: .milliseconds(5),
+                settleDelay: .milliseconds(250)
+            )
+            #expect(await waitUntil { firstPolled })
+            // First watchdog is now inside its 250 ms settleDelay; starting the second drag must cancel it.
+            #expect(state.draggingPinboardID == firstID)
+            state.beginPinboardDrag(
+                secondID,
+                isButtonDown: {
+                    secondPolls += 1
+                    return secondButton.isDown
+                },
+                pollInterval: .milliseconds(5),
+                settleDelay: .milliseconds(10)
+            )
+            #expect(await waitUntil { secondPolls >= 4 })
+            try? await Task.sleep(for: .milliseconds(60))
+            #expect(state.draggingPinboardID == secondID)
+            #expect(state.isDragging)
+
+            secondButton.isDown = false
+            #expect(await waitUntil { state.draggingPinboardID == nil && !state.isDragging })
+        }
+
+        @Test("collection-chip drag clears stale clip drag state and closing the shelf clears drag state")
+        func whenChipDragReplacesClipDragAndShelfCloses_thenStateStaysConsistent() {
+            let state = AppState()
+            state.isOverlayVisible = true
+            state.draggingItemID = UUID()
+            state.isDragging = true
+
+            let chipID = UUID()
+            state.beginPinboardDrag(chipID, isButtonDown: { true })
+            #expect(state.draggingItemID == nil)
+            #expect(state.draggingPinboardID == chipID)
+            #expect(state.isDragging)
+
+            state.close()
+            #expect(state.draggingPinboardID == nil)
+            #expect(state.draggingItemID == nil)
+            #expect(!state.isDragging)
         }
     }
 }

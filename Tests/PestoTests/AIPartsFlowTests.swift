@@ -296,4 +296,41 @@ struct AIPartsFlowTests {
         #expect(state.aiResult == nil)
         #expect(!state.aiIsLoading)
     }
+
+    @Test("cancelling a second AI action while an earlier answer is still showing clears isAIResultOpen")
+    func whenSecondAIActionIsCancelledWhileEarlierAnswerExists_thenShelfDoesNotStayStuckOpen() async throws {
+        let gate = RunOrderGate()
+        let state = AppState()
+        state.aiCoordinator = AIActionCoordinator(
+            availability: { .available },
+            complete: { _, text in
+                if text.contains("second") {
+                    await gate.enterFirstAndWait()
+                    return "never shown"
+                }
+                return "first answer"
+            },
+            budget: { 100 }
+        )
+
+        state.runAIAction(.toneConcise, text: "first clip")
+        await settle(state)
+        #expect(state.aiResult?.result == "first answer")
+        #expect(state.isAIResultOpen)
+
+        state.runAIAction(.toneConcise, text: "second clip")
+        await gate.waitForFirstEntered()
+        #expect(state.aiIsLoading)
+        #expect(state.isAIResultOpen)
+
+        state.cancelAIWork()
+        #expect(!state.aiIsLoading)
+        #expect(state.aiResult == nil)
+        #expect(!state.isAIResultOpen)
+
+        gate.finishFirst()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(state.aiResult == nil)
+        #expect(!state.isAIResultOpen)
+    }
 }

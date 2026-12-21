@@ -246,15 +246,18 @@ extension URLMetadataFetcher {
             recordHostCooldown(for: host, error: error)
             data = nil
         }
-        // Keep only recent outcomes in memory. The history still owns the saved image bytes.
-        remoteOutcomes[url] = (data, .now + Self.remoteOutcomeTTL)
-        while remoteOutcomes.count > 12
-            || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxDownloadBytes
-        {
-            guard let oldest = remoteOutcomes.min(by: { $0.value.until < $1.value.until })?.key else { break }
-            remoteOutcomes[oldest] = nil
+        // Keep only recent outcomes in memory. Oversized payloads skip the cache rather than evicting every smaller
+        // entry (and themselves) immediately; the history still owns the saved image bytes.
+        if (data?.count ?? 0) <= Self.maxRemoteOutcomeCacheBytes {
+            remoteOutcomes[url] = (data, .now + Self.remoteOutcomeTTL)
+            while remoteOutcomes.count > 12
+                || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxRemoteOutcomeCacheBytes
+            {
+                guard let oldest = remoteOutcomes.min(by: { $0.value.until < $1.value.until })?.key else { break }
+                remoteOutcomes[oldest] = nil
+            }
+            scheduleRemoteOutcomeExpiry()
         }
-        scheduleRemoteOutcomeExpiry()
         return data
     }
 

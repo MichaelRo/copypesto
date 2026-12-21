@@ -56,10 +56,9 @@ struct AnimatedThumbnailTests {
         ))
         let item = try #require(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
 
-        let thumbnail = try #require(await ThumbnailService(modelContainer: container).thumbnail(
-            for: item.id,
-            maxPixel: 480
-        ))
+        let thumbnail = try #require(await ThumbnailService.$taskScope.withValue(.init()) {
+            await ThumbnailService(modelContainer: container).thumbnail(for: item.id, maxPixel: 480)
+        })
 
         #expect(thumbnail.isAnimated)
         #expect(thumbnail.data.count < original.count, "\(thumbnail.data.count) vs \(original.count)")

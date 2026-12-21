@@ -91,7 +91,7 @@ public extension StorageService {
             BarcodeDetector.invalidate(id: item)
         }
         PreviewTextCache.shared.clear()
-        ThumbnailService.clearAll()
+        ThumbnailService.clearAll(allowRetry: true)
         linkPreviews.delete(ids: ids)
         recognizedTexts.delete(ids: ids)
         linkPreviewCache.clear()

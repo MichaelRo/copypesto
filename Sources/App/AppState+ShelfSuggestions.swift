@@ -72,6 +72,7 @@ extension AppState {
     }
 
     func shelfDidClose() {
+        clearDragState()
         hideClickHint()
         shelfSuggestionDwellTask?.cancel()
         shelfSuggestionDwellTask = nil

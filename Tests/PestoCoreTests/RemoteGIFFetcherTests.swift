@@ -246,4 +246,44 @@ struct RemoteGIFFetcherTests {
         #expect(data == nil)
         #expect(budget.isHostInCooldown(host))
     }
+
+    @MainActor
+    @Test("downloading a GIF larger than the memory cache cap does not evict smaller cached outcomes")
+    func whenOversizedRemoteGIFDownloaded_thenSmallerCachedOutcomesSurvive() async throws {
+        let budget = URLMetadataFetcher(linkPreviewCache: nil)
+        let smallURL = try #require(URL(string: "https://cache-keep-\(UUID()).example.com/small.gif"))
+        let largeURL = try #require(URL(string: "https://cache-big-\(UUID()).example.com/large.gif"))
+        let smallData = Data(repeating: 0x47, count: 128)
+        let largeData = Data(repeating: 0x47, count: URLMetadataFetcher.maxRemoteOutcomeCacheBytes + 1)
+        let smallCalls = Counter()
+
+        let firstSmall = await budget.fetchRemotePictureOutcome(
+            from: smallURL,
+            mayFetch: { true },
+            download: { _ in
+                await smallCalls.bump()
+                return .success(smallData)
+            }
+        )
+        #expect(firstSmall == smallData)
+        #expect(await smallCalls.value == 1)
+
+        let fetchedLarge = await budget.fetchRemotePictureOutcome(
+            from: largeURL,
+            mayFetch: { true },
+            download: { _ in .success(largeData) }
+        )
+        #expect(fetchedLarge == largeData)
+
+        let secondSmall = await budget.fetchRemotePictureOutcome(
+            from: smallURL,
+            mayFetch: { true },
+            download: { _ in
+                await smallCalls.bump()
+                return .success(smallData)
+            }
+        )
+        #expect(secondSmall == smallData)
+        #expect(await smallCalls.value == 1)
+    }
 }

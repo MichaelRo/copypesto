@@ -55,12 +55,14 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **What's New (4000):**
 
-> • Share PDFs (up to 10 MB, sealed), videos, and other files from any app in a compact Share sheet
-> • Type `@` in search for smart filter tokens like `@sensitive`, `@pinned`, `@today`, `@link`, `@image`, `@code`, and `from:`
-> • Drag masked secrets and sensitive clips into collections or reorder them safely without exposing their text
-> • Export `.pesto` collections in a compact binary format with rich share previews (still compatible with older exports)
-> • Faster, reliable link previews for rich pages with built-in anti-CAPTCHA protection and an encrypted preview cache
-> • Adding a note under All always brings it to the top, plus keyboard search key polish, clearer AutoFill setup, and automatic Sync reset recovery
+> A tighter lid on the jar and a smoother ride on iPhone and iPad.
+>
+> • Faster launch and smoother scrolling: launch migrations, link preview cache loading, and sync folder startup now run off the main thread
+> • One-tap .pesto collection import straight from the Share sheet, plus clearer icons for .pesto files
+> • Hide pictures with Treat as Secret, and confirm per-clip Not a Secret overrides behind Face ID, Touch ID, or your passcode without relaxing future detection
+> • Language-agnostic Ask Pesto search (including Hebrew), newest-first AutoFill All, and a Paste button that hides automatically once a copy is added
+> • Larger animated GIF support (up to 16 MB with adaptive downsampling) and better embossed card number recognition in pictures
+> • Security and sync hardening: pinned peer post-quantum keys per epoch, stricter History Lock clock-rollback checks for AutoFill and the keyboard, immediate cache purges on lock or key loss, and cleaner Sync reset recovery
 
 Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
 

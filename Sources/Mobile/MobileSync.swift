@@ -110,16 +110,21 @@ final class MobileSync {
     }
 
     @ObservationIgnored private var holders: Set<Holder> = []
+    @ObservationIgnored private var activationGeneration: UInt64 = 0
 
     func activate(for holder: Holder = .foreground) {
+        activationGeneration &+= 1
         holders.insert(holder)
         applyResolution(env.folder.resolve())
     }
 
     func activateAsync(for holder: Holder = .foreground) async {
+        activationGeneration &+= 1
+        let generation = activationGeneration
         holders.insert(holder)
         let resolution = await env.folder.resolveAsync()
-        applyResolution(resolution)
+        guard generation == activationGeneration, holders.contains(holder) else { return }
+        await applyResolutionAsync(resolution, generation: generation)
     }
 
     private func applyResolution(_ resolution: SyncFolderResolution) {
@@ -143,7 +148,32 @@ final class MobileSync {
         }
     }
 
+    private func applyResolutionAsync(_ resolution: SyncFolderResolution, generation: UInt64) async {
+        switch resolution {
+        case .notChosen:
+            hasFolder = false
+            folderProblem = nil
+        case let .needsRepair(problem):
+            hasFolder = true
+            folderProblem = problem
+            controller?.suspend()
+        case let .ready(root):
+            hasFolder = true
+            folderProblem = nil
+            if let controller {
+                if !Self.isSameFolder(controller.folderURL, root) { controller.chooseFolder(root) }
+            } else {
+                controller = env.makeController(root)
+            }
+            await controller?.resumeIfEnabledAsync()
+            if generation != activationGeneration, holders.isEmpty {
+                controller?.suspend()
+            }
+        }
+    }
+
     func deactivate(for holder: Holder = .foreground) {
+        activationGeneration &+= 1
         holders.remove(holder)
         if holder == .foreground { controller?.endPairingCode() }
         guard holders.isEmpty else { return }

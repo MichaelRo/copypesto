@@ -545,4 +545,33 @@ extension SyncMultiDeviceMatrixTests {
             return
         }
     }
+
+    @Test("resumeIfEnabledAsync republishes a stale identity off the main actor and starts syncing")
+    func whenResumeIfEnabledAsyncRuns_thenPublishesIdentityAndSyncs() async throws {
+        let a = try SyncMac(name: "a", folder: folder, time: time)
+        await a.controller.turnOn()
+        a.controller.cancelFlow()
+
+        let currentMe = try a.controller.loadIdentity()
+        let v1Public = SyncDevicePublicKeys(
+            signing: currentMe.keys.publicKeys.signing,
+            agreement: currentMe.keys.publicKeys.agreement
+        )
+        let v1Keys = SyncDeviceKeys(signing: currentMe.keys.signing, agreement: currentMe.keys.agreement)
+        try SyncPublicIdentity(deviceID: "a", name: "a’s Mac", keys: v1Public)
+            .serialized(signedBy: v1Keys)
+            .write(to: layout.identity("a"), options: .atomic)
+
+        let a2 = a.relaunched()
+        await a2.resumeIfEnabledAsync()
+
+        let publishedData = try #require(SyncSmallFile.read(layout.identity("a")))
+        let published = try SyncPublicIdentity.parse(publishedData)
+        #expect(published.keys == currentMe.keys.publicKeys)
+        await a2.syncNow()
+        guard case .upToDate = a2.status else {
+            Issue.record("expected relaunched device to be upToDate, got \(a2.status)")
+            return
+        }
+    }
 }

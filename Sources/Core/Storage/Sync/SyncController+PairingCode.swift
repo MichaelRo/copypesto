@@ -67,9 +67,15 @@ extension SyncController {
     }
 
     func ensurePublishedIdentity(_ me: SyncIdentity, in layout: SyncFolderLayout) throws {
+        try Self.ensurePublishedIdentity(me, in: layout)
+    }
+
+    nonisolated static func ensurePublishedIdentity(_ me: SyncIdentity, in layout: SyncFolderLayout) throws {
         let expected = SyncPairingTag.fingerprint(of: me.keys.publicKeys)
-        let current = Self.publicIdentities(layout).first { $0.deviceID == me.deviceID }
-        if let current, SyncPairingTag.fingerprint(of: current.keys, matches: expected) {
+        let current = SyncSmallFile.read(layout.identity(me.deviceID)).flatMap { try? SyncPublicIdentity.parse($0) }
+        if let current, current.deviceID == me.deviceID,
+           SyncPairingTag.fingerprint(of: current.keys, matches: expected)
+        {
             return
         }
         try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)

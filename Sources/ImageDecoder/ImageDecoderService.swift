@@ -63,7 +63,7 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             sendReply(nil)
             return
         }
-        Self.heavyQueue.async {
+        Self.interactiveQueue.async {
             sendReply(ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames))
         }
     }
@@ -89,7 +89,7 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             pairs.append((maxPixel, maxFrames))
         }
         let validatedTiers = pairs
-        Self.heavyQueue.async {
+        Self.interactiveQueue.async {
             sendReply(ImageDownsampler.boundedAnimatedGIF(from: data, maxBytes: maxBytes, tiers: validatedTiers))
         }
     }

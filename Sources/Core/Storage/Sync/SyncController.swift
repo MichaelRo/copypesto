@@ -360,9 +360,11 @@ public final class SyncController {
         return me
     }
 
-    func enable() {
+    func enable(prepareFolderSynchronously: Bool = true) {
         guard let me = identity else { return }
-        try? ensurePublishedIdentity(me, in: SyncFolderLayout(root: env.folder))
+        if prepareFolderSynchronously {
+            try? ensurePublishedIdentity(me, in: SyncFolderLayout(root: env.folder))
+        }
         env.defaults.set(true, for: Setting.syncEnabled)
         isEnabled = true
         SyncJournal.enable(
@@ -393,14 +395,8 @@ public final class SyncController {
         }
         service?.stop()
         service = created
-        created.start()
+        created.start(createRootDirectory: prepareFolderSynchronously)
         refreshHeldCount()
-    }
-
-    /// Starts sync again at launch when it was on.
-    public func resumeIfEnabled() {
-        guard isEnabled, service == nil, (try? loadIdentity()) != nil else { return }
-        enable()
     }
 
     public func syncNow() async {

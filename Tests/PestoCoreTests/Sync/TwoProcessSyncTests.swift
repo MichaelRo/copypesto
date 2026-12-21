@@ -318,6 +318,7 @@ struct TwoProcessSyncTests {
         _ = try peerB?.send(["op": "syncNow"])
         let useResp = try peerB?.send(["op": "useRecoveryKey", "key": newKey])
         #expect(useResp?.error == nil, "useRecoveryKey error: \(useResp?.error ?? ""), flow: \(useResp?.flow ?? "")")
+        #expect(useResp?.flow?.hasPrefix("failed:") != true, "useRecoveryKey failed flow: \(useResp?.flow ?? "")")
         if useResp?.flow == "joinOffer" {
             _ = try peerB?.send(["op": "confirmJoin"])
         }
@@ -369,7 +370,10 @@ struct TwoProcessSyncTests {
             bAfterTamper = try peerB?.send(["op": "syncNow"])
             return bAfterTamper?.status?.hasPrefix("refused:") == true
         }
-        #expect(bAfterTamper?.status?.hasPrefix("refused:") == true)
+        #expect(
+            bAfterTamper?.status?.hasPrefix("refused:") == true,
+            "Expected refused status, got status=\(bAfterTamper?.status ?? "nil") flow=\(turnOnB?.flow ?? "nil")"
+        )
     }
 
     private func verifyRelaunchAndLeave(

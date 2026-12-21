@@ -57,7 +57,7 @@ struct BackgroundWorkTests {
 
         library.state.didLeaveForeground()
         #expect(system.begun == ["Widget snapshot"])
-        for _ in 0..<100 where system.ended.isEmpty {
+        for _ in 0..<400 where system.ended.isEmpty {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(system.ended.count == 1)

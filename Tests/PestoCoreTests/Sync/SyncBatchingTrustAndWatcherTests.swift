@@ -41,17 +41,7 @@ struct SyncBatchingTrustAndWatcherTests {
         }
     }
 
-    private func waitForAnalysis(in container: ModelContainer) async throws {
-        for _ in 0..<100 {
-            let pending = try ModelContext(container).fetchCount(
-                FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.analysisPending == true })
-            )
-            if pending == 0 { return }
-            try await Task.sleep(for: .milliseconds(25))
-        }
-    }
-
-    // MARK: PERF-004 & SYN-010
+    // MARK: Outbox byte budgets & compaction splitting
 
     @Test("buildOutbox caps payload bytes per batch and drains all dirty clips across rounds")
     func whenOutboxExceedsByteBudget_thenBuildOutboxCapsPayloadAndDrainsAcrossRounds() async throws {
@@ -62,7 +52,7 @@ struct SyncBatchingTrustAndWatcherTests {
             let text = "clip-\(idx)-" + String(repeating: "a", count: payloadSize)
             try await a.copy(text)
         }
-        try await waitForAnalysis(in: a.container)
+        await a.storage.waitForBackgroundWork()
         let budget = 2 * 1024 * 1024
         var totalSent = 0
         var rounds = 0
@@ -94,7 +84,7 @@ struct SyncBatchingTrustAndWatcherTests {
             let body = "snap-\(idx)-" + String(repeating: "z", count: 150 * 1024)
             try await a.copy(body)
         }
-        try await waitForAnalysis(in: a.container)
+        await a.storage.waitForBackgroundWork()
         // Create two segments first so compaction triggers past compactAfterSegments = 1.
         try await a.copy("trigger-1")
         time.advance()
@@ -141,7 +131,7 @@ struct SyncBatchingTrustAndWatcherTests {
         }
     }
 
-    // MARK: SYN-011
+    // MARK: Empty compaction memoization
 
     @Test("compaction with nothing sendable remembers skipped segment count and does not rescan until log grows")
     func whenCompactionHasNothingSendable_thenRepeatedPassesSkipUntilLogGrows() async throws {
@@ -176,7 +166,7 @@ struct SyncBatchingTrustAndWatcherTests {
         #expect(a.service.skippedCompactionAtCount == skippedAt)
     }
 
-    // MARK: SYN-012
+    // MARK: Vault epoch filename validation
 
     @Test("200 clips without blobs do not block a newer clip from syncing")
     func when200BrokenClipsExist_thenNewClipStillSyncs() async throws {
@@ -212,7 +202,7 @@ struct SyncBatchingTrustAndWatcherTests {
         #expect(try b.texts() == ["ready-now"])
     }
 
-    // MARK: SYN-013
+    // MARK: Stays-here eligibility parity
 
     @Test("iCloud conflict copy vault file with smaller hash does not lock out a device with the real key")
     func whenConflictCopyVaultFilePresent_thenRealVaultStillOpens() throws {
@@ -244,7 +234,7 @@ struct SyncBatchingTrustAndWatcherTests {
         }
     }
 
-    // MARK: SYN-014
+    // MARK: Unreadable payload settlement
 
     @Test("Keychain error during legacy device ID lookup does not persist a random ID")
     func whenKeychainErrorsDuringLegacyLookup_thenDefaultsStaysEmptyAndNextReadRecovers() {
@@ -268,7 +258,7 @@ struct SyncBatchingTrustAndWatcherTests {
         #expect((defaults.value(for: Setting.deviceID) as String) == "legacy-mac-uuid")
     }
 
-    // MARK: SYN-016
+    // MARK: Lookalike picture replacement
 
     #if os(macOS)
     @Test("replacing a synced picture under a known ID is not dropped when a similar picture exists")
@@ -331,7 +321,7 @@ struct SyncBatchingTrustAndWatcherTests {
     }
     #endif
 
-    // MARK: SYN-017
+    // MARK: Legacy device ID Keychain error fallback
 
     @Test("held count includes kept concealed copies filed under non-credential categories when secrets sync is on")
     func whenKeptConcealedCopyHasAPIKeyCategory_thenStaysHereCountIncludesIt() async throws {
@@ -356,7 +346,7 @@ struct SyncBatchingTrustAndWatcherTests {
         #expect(SyncEligibility.staysHereCount(in: context, includeSensitive: false) == 1)
     }
 
-    // MARK: SEC-023
+    // MARK: Per-epoch PQ key pinning
 
     @Test("pinned peer post-quantum keys cannot be replaced within an epoch, while nil to PQ upgrade is allowed")
     func whenPeerPQKeysReplacedWithinEpoch_thenHighWaterAndTrustKeepPinnedKeys() {
@@ -397,7 +387,7 @@ struct SyncBatchingTrustAndWatcherTests {
         #expect(upgradeWater.pins?["mac-c"]?.keys == oldKeys)
     }
 
-    // MARK: PLT-007
+    // MARK: FSEvents callback box retention
 
     #if os(macOS)
     @Test("SyncFolderWatcher releases its callback box cleanly on rapid start/stop under concurrent writes")

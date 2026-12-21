@@ -25,6 +25,13 @@ public enum SyncCopy {
         String(localized: "Sync needs iCloud Keychain to share its key between your devices. Nothing has been written.")
     }
 
+    public static func corruptSyncState(_ device: SyncDeviceKind = .mac) -> String {
+        [
+            String(localized: "Sync stopped because \(device.thisDevice)\u{2019}s sync progress file is damaged."),
+            String(localized: "Use Reset Sync or Leave Sync in Settings to recover.")
+        ].joined(separator: " ")
+    }
+
     public static var keychainOffLead: String {
         keychainOffLead(.mac)
     }

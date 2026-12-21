@@ -44,6 +44,8 @@ extension MobileAppState {
         guard !isHistoryLockedNow(), canUseBeforeExpiry(item) else { return }
         let offer = aiOffer(for: item)
         guard offer.isEnabled, offer.actions.contains(action) else { return }
+        aiRunGeneration &+= 1
+        let generation = aiRunGeneration
         aiTask?.cancel()
         aiResult = nil
         aiIsLoading = true
@@ -53,17 +55,20 @@ extension MobileAppState {
             let (container, id) = (historyContainer, item.id)
             aiTask = Task { [weak self] in
                 let result = await Self.describe(itemID: id, container: container, coordinator: coordinator)
-                self?.finishAI(result)
+                self?.finishAI(result, generation: generation)
             }
             return
         }
         guard let source = aiSource(for: item) else {
-            finishAI(AIResult(
-                action: action,
-                sourcePreview: item.gridPreview,
-                result: String(localized: "That clip couldn\u{2019}t be read."),
-                isError: true
-            ))
+            finishAI(
+                AIResult(
+                    action: action,
+                    sourcePreview: item.gridPreview,
+                    result: String(localized: "That clip couldn\u{2019}t be read."),
+                    isError: true
+                ),
+                generation: generation
+            )
             return
         }
         aiTask = Task { [weak self] in
@@ -72,7 +77,7 @@ extension MobileAppState {
                 text: source.text,
                 totalCharacters: source.totalCharacters
             )
-            self?.finishAI(result)
+            self?.finishAI(result, generation: generation)
         }
     }
 
@@ -104,8 +109,8 @@ extension MobileAppState {
         String(localized: "That picture couldn\u{2019}t be read.")
     }
 
-    private func finishAI(_ result: AIResult) {
-        guard !Task.isCancelled, showsAI else { return }
+    private func finishAI(_ result: AIResult, generation: UInt64) {
+        guard generation == aiRunGeneration, !Task.isCancelled, showsAI else { return }
         aiResult = result
         aiIsLoading = false
         aiTask = nil
@@ -124,6 +129,7 @@ extension MobileAppState {
 
     /// Done, or the history locking: the answer, and anything still being worked out for it, goes.
     func closeAI() {
+        aiRunGeneration &+= 1
         aiTask?.cancel()
         aiTask = nil
         aiResult = nil

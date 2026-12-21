@@ -4,6 +4,8 @@ import PestoCore
 
 extension AppState {
     func cancelAIWork() {
+        aiRunGeneration &+= 1
+        aiPartGeneration &+= 1
         aiTask?.cancel()
         aiTask = nil
         aiPartTask?.cancel()
@@ -19,10 +21,12 @@ extension AppState {
     /// Describes an image with the on-device model. Needs no key and sends nothing off this Mac.
     func runImageDescription(_ imageData: Data) {
         cancelAIWork()
+        let generation = aiRunGeneration
         aiIsLoading = true
         aiTask = Task { [weak self] in
             guard let self else { return }
             let result = await aiCoordinator.describeImage(imageData)
+            guard generation == aiRunGeneration else { return }
             guard !Task.isCancelled, !isHistoryLocked else {
                 aiIsLoading = false
                 return
@@ -39,6 +43,7 @@ extension AppState {
         sourceItemID: UUID? = nil, fullLength: Int? = nil
     ) {
         cancelAIWork()
+        let generation = aiRunGeneration
         aiIsLoading = true
         aiTask = Task { [weak self] in
             guard let self else { return }
@@ -46,11 +51,13 @@ extension AppState {
                 action: action, text: text, totalCharacters: totalCharacters, fullLength: fullLength
             ) {
                 return await startPartsRun(
-                    action: action, text: text, parts: parts, isProtected: isProtected, sourceItemID: sourceItemID
+                    action: action, text: text, parts: parts, isProtected: isProtected,
+                    sourceItemID: sourceItemID, generation: generation
                 )
             }
             let result = await aiCoordinator.run(action: action, text: text, totalCharacters: totalCharacters)
                 .protecting(isProtected).madeFrom(sourceItemID)
+            guard generation == aiRunGeneration else { return }
             guard !Task.isCancelled, !isHistoryLocked else {
                 aiIsLoading = false
                 return
@@ -62,12 +69,20 @@ extension AppState {
 
     /// The first part of a long summary is read at once, as a short text is; the rest wait for the person
     /// (`docs/design/ai-chunked-summary.md`). A failure of the first part is shown as any failure is.
-    func startPartsRun(action: AIAction, text: String, parts: AIParts, isProtected: Bool, sourceItemID: UUID?) async {
+    func startPartsRun(
+        action: AIAction, text: String, parts: AIParts, isProtected: Bool,
+        sourceItemID: UUID?, generation: UInt64? = nil
+    ) async {
+        let activeGeneration = generation ?? aiRunGeneration
         var run = AIRun(action: action, parts: parts)
         let preview = String(text.prefix(80)).replacingOccurrences(of: "\n", with: " ")
-        guard let first = run.next else { return aiIsLoading = false }
+        guard let first = run.next else {
+            if activeGeneration == aiRunGeneration { aiIsLoading = false }
+            return
+        }
         switch await aiCoordinator.summarizePart(action: action, part: first) {
         case let .answer(answer):
+            guard activeGeneration == aiRunGeneration else { return }
             guard !Task.isCancelled, !isHistoryLocked else {
                 aiIsLoading = false
                 return
@@ -79,24 +94,27 @@ extension AppState {
                 sourceItemID: sourceItemID, progress: run.progress(isReading: false, isCombining: false, failure: nil)
             ))
         case let .failure(message):
+            guard activeGeneration == aiRunGeneration else { return }
             guard !Task.isCancelled, !isHistoryLocked else {
                 aiIsLoading = false
                 return
             }
             aiResult = AIResult(action: action, sourcePreview: preview, result: message, isError: true)
         }
-        aiIsLoading = false
+        if activeGeneration == aiRunGeneration { aiIsLoading = false }
     }
 
     /// One model call for the next part, when the person asks for it. Cancel keeps the parts already read.
     func readNextAIPart() {
         guard let run = aiRun, let part = run.next, let current = aiResult, aiPartTask == nil else { return }
+        aiPartGeneration &+= 1
+        let partGeneration = aiPartGeneration
         publish(current.with(
             result: run.text, progress: run.progress(isReading: true, isCombining: false, failure: nil)
         ))
         aiPartTask = Task { [aiCoordinator] in
             let outcome = await aiCoordinator.summarizePart(action: run.action, part: part)
-            finishPart(outcome)
+            finishPart(outcome, generation: partGeneration)
         }
     }
 
@@ -104,12 +122,15 @@ extension AppState {
         guard let run = aiRun, run.isComplete, run.combined == nil, let current = aiResult, aiPartTask == nil else {
             return
         }
+        aiPartGeneration &+= 1
+        let partGeneration = aiPartGeneration
         publish(current.with(
             result: run.text, progress: run.progress(isReading: false, isCombining: true, failure: nil)
         ))
         aiPartTask = Task { [aiCoordinator] in
             let outcome = await aiCoordinator.combine(action: run.action, answers: run.answersForCombining)
-            guard !Task.isCancelled, !isHistoryLocked, var latest = aiRun, let latestResult = aiResult else { return }
+            guard partGeneration == aiPartGeneration, !Task.isCancelled, !isHistoryLocked,
+                  var latest = aiRun, let latestResult = aiResult else { return }
             aiPartTask = nil
             switch outcome {
             case let .answer(summary):
@@ -131,6 +152,7 @@ extension AppState {
     }
 
     func cancelAIPart() {
+        aiPartGeneration &+= 1
         aiPartTask?.cancel()
         aiPartTask = nil
         guard let run = aiRun, let current = aiResult else { return }
@@ -139,8 +161,9 @@ extension AppState {
         ))
     }
 
-    private func finishPart(_ outcome: AIActionCoordinator.PartOutcome) {
-        guard !Task.isCancelled, !isHistoryLocked, var run = aiRun, let current = aiResult else { return }
+    private func finishPart(_ outcome: AIActionCoordinator.PartOutcome, generation: UInt64) {
+        guard generation == aiPartGeneration, !Task.isCancelled, !isHistoryLocked,
+              var run = aiRun, let current = aiResult else { return }
         aiPartTask = nil
         switch outcome {
         case let .answer(answer):

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import PestoCore
+import SwiftData
 import Testing
 @testable import Pesto
 
@@ -98,5 +100,43 @@ struct ScreenLockClearingTests {
         try? await Task.sleep(for: .milliseconds(300))
 
         #expect(counter.times == 0)
+    }
+}
+
+extension HostedGlobals {
+    @Suite("Clear on lock and quit lowers auto-backup baseline", .serialized)
+    @MainActor
+    struct ClearHistoryBaselineTests {
+        @Test("clearing non-pinned clips on lock or quit lowers the auto-backup baseline by the count removed")
+        func whenClearNonPinnedAndTempFilesRuns_thenAutoBackupBaselineDropsByRemovedCount() async throws {
+            let settings = AutoBackupSettings()
+            let previousBaseline = settings.lastClipCount
+            defer { settings.lastClipCount = previousBaseline }
+
+            let container = try ModelContainerSetup.makeInMemory()
+            let service = StorageService(modelContainer: container, environment: .testing())
+            for text in ["one", "two", "three"] {
+                let data = Data(text.utf8)
+                try await service.ingest(PasteboardCapture(
+                    typeIdentifier: "public.utf8-plain-text",
+                    payload: data,
+                    payloadString: text,
+                    contentHash: data.sha256Hex
+                ))
+            }
+            // Pin one clip so only 2 non-pinned clips are removed.
+            let items = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+            let pinnedID = try #require(items.first).id
+            try await service.togglePinned(id: pinnedID)
+
+            settings.lastClipCount = 10
+            let delegate = AppDelegate()
+            delegate.storageService = service
+            await delegate.clearNonPinnedAndTempFiles("Screen lock test")
+
+            #expect(settings.lastClipCount == 8)
+            let remaining = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+            #expect(remaining.count == 1)
+        }
     }
 }

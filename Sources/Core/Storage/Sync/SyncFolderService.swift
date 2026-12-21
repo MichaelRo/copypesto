@@ -47,10 +47,19 @@ public final class SyncFolderService {
     /// The apps another device's clips came from (ADR 0017), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
+    enum WaterLoadFailure {
+        case unavailable
+        case corrupt
+    }
+
     private var group: SyncGroup?
     var water: SyncHighWater
     var savedWater: SyncHighWater
-    var waterUnavailable = false
+    var waterLoadFailure: WaterLoadFailure?
+    var waterUnavailable: Bool {
+        waterLoadFailure != nil
+    }
+
     private(set) var isStopped = false
 
     var ownLast: (sequence: UInt64, hash: String) = (0, SyncManifest.zeroHash)
@@ -97,7 +106,11 @@ public final class SyncFolderService {
         case .unavailable:
             water = SyncHighWater()
             savedWater = water
-            waterUnavailable = true
+            waterLoadFailure = .unavailable
+        case .corrupt:
+            water = SyncHighWater()
+            savedWater = water
+            waterLoadFailure = .corrupt
         }
         self.timing = timing
         self.includeSensitive = includeSensitive
@@ -307,9 +320,18 @@ public final class SyncFolderService {
         water.pendingRestamp = true
         if epochChanged {
             try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
+            let hadRecoveredOwnLog = ownLogRecovered
             water.resetMarks()
             ownLast.hash = SyncManifest.zeroHash
-            ownLogRecovered = false
+            if hadRecoveredOwnLog {
+                water.recordOwnLogEnd(
+                    epoch: found.epoch,
+                    sequence: ownLast.sequence,
+                    manifestHash: SyncManifest.zeroHash
+                )
+            } else {
+                ownLogRecovered = false
+            }
         }
         saveWater()
         if epochChanged || ownRecord?.keys != identity.keys.publicKeys {
@@ -470,62 +492,52 @@ private extension SyncFolderService {
         let todo = await Self.pendingSegmentsOffMain(
             logDirectory: layout.log(device), after: mark?.sequence ?? 0, holes: mark?.holes ?? []
         )
-        var (applied, pendingWater, batchRecords, batchBlobs) = (0, water, [SyncRecord](), [String: Data]())
-        var (batchHasManifests, batchBlobBytes) = (false, 0)
-
-        func flushBatch() async throws {
-            guard !batchRecords.isEmpty || batchHasManifests else { return }
-            let coalesced = SyncRecordCoalescer.coalesce(batchRecords)
-            let blobs = batchBlobs
-            let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
-            applied += summary.added + summary.updated + summary.removed
-            if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
-            guard !isStopped else { return }
-            water.adoptMark(of: device, from: pendingWater)
-            saveWater()
-            batchRecords.removeAll(keepingCapacity: true)
-            batchBlobs.removeAll(keepingCapacity: true)
-            batchHasManifests = false
-            batchBlobBytes = 0
-        }
-
-        for (index, name) in todo.enumerated() {
+        var (applied, pendingWater, batch) = (0, water, PeerBatch())
+        let context = PeerReadContext(
+            device: device, todo: todo, found: found, trust: found.trust(pinnedKeys: pinnedKeys)
+        )
+        var index = 0
+        while index < todo.count {
             if index == 0 { await prefetchPendingSegments(for: device, todo: todo) }
             try Task.checkCancellation()
             if todo.count > 1 { set(.receiving(done: index, total: todo.count)) }
-            let url = layout.log(device).appendingPathComponent(name)
-            let read = try await Self.verifySegmentOffMain(
-                url: url, found: found, trust: found.trust(pinnedKeys: pinnedKeys), isReadable: isReadable
-            )
-            guard case let .verified(segment) = read else {
-                if case .otherEpoch = read { continue }
-                try await flushBatch()
+            let segment: VerifiedSyncSegment
+            switch try await nextVerifiedSegment(at: index, context: context, water: &pendingWater) {
+            case let .segment(resolvedIndex, verified):
+                index = resolvedIndex
+                segment = verified
+            case .skip:
+                batch.hasManifests = true
+                index += 1
+                continue
+            case .wait:
+                applied += try await flushPeerBatch(&batch, device: device, pendingWater: pendingWater)
                 return (applied, true)
             }
             guard segment.manifest.deviceID == device else { throw SyncError.badSignature }
             switch try pendingWater.decide(segment.manifest, currentEpoch: found.epoch) {
-            case .duplicate: continue
+            case .duplicate:
+                index += 1
+                continue
             case .gap:
-                try await flushBatch()
+                applied += try await flushPeerBatch(&batch, device: device, pendingWater: pendingWater)
                 return (applied, true)
             case .apply: break
             }
             guard let (records, blobs) = try await Self.loadSegmentPayloadsOffMain(
                 verified: segment, layout: layout, device: device, found: found, isReadable: isReadable
             ) else {
-                try await flushBatch()
+                applied += try await flushPeerBatch(&batch, device: device, pendingWater: pendingWater)
                 return (applied, true)
             }
             try pendingWater.record(segment.manifest)
-            batchRecords.append(contentsOf: records)
-            for (key, data) in blobs {
-                batchBlobs[key] = data
-                batchBlobBytes += data.count
+            batch.append(records: records, blobs: blobs)
+            if batch.needsFlush {
+                applied += try await flushPeerBatch(&batch, device: device, pendingWater: pendingWater)
             }
-            batchHasManifests = true
-            if batchRecords.count >= 500 || batchBlobBytes >= 32 * 1024 * 1024 { try await flushBatch() }
+            index += 1
         }
-        try await flushBatch()
+        applied += try await flushPeerBatch(&batch, device: device, pendingWater: pendingWater)
         return (applied, false)
     }
 

@@ -151,9 +151,24 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
             return .duplicate
         }
         if manifest.firstSequence <= mark.sequence { throw SyncError.fork }
+        if mark.manifestHash == SyncManifest.zeroHash, manifest.previousManifestHash == SyncManifest.zeroHash {
+            return .apply
+        }
         if manifest.firstSequence > mark.sequence + 1 { return manifest.snapshot == true ? .apply : .gap }
         guard manifest.previousManifestHash == mark.manifestHash else { throw SyncError.brokenChain }
         return .apply
+    }
+
+    /// Remembers an older-epoch segment skipped before this peer wrote any segment in `epoch`, so future passes do not
+    /// re-read older-epoch files. Never overwrites a real applied mark in `epoch`.
+    public mutating func recordSkippedEpoch(deviceID: String, epoch: UInt32, throughSequence: UInt64) {
+        if let existing = marks[deviceID], existing.epoch == epoch {
+            guard existing.manifestHash == SyncManifest.zeroHash, throughSequence > existing.sequence else { return }
+        }
+        marks[deviceID] = Mark(
+            epoch: epoch, sequence: throughSequence, manifestHash: SyncManifest.zeroHash,
+            lastChange: nil, holes: nil
+        )
     }
 
     public mutating func record(_ manifest: SyncManifest) throws {
@@ -168,7 +183,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         }
         var holes = existing?.holes ?? []
         let expectedFirst = (existing?.sequence ?? 0) + 1
-        if manifest.firstSequence > expectedFirst {
+        // A segment with `previousManifestHash == zeroHash` starts this peer's log for `manifest.epoch` (e.g. after
+        // Reset Sync); earlier sequence numbers belong to older epochs and must never become holes.
+        if manifest.firstSequence > expectedFirst, manifest.previousManifestHash != SyncManifest.zeroHash {
             holes.append(SequenceHole(first: expectedFirst, last: manifest.firstSequence - 1))
             if holes.count > Self.maxHoles { holes = Array(holes.suffix(Self.maxHoles)) }
         }

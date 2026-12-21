@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import AppKit
 import Foundation
 import SwiftData
 import Testing
@@ -153,5 +154,63 @@ struct IngestSyncReentrancyTests {
         let texts = items.compactMap { $0.blob?.decryptedData().flatMap { String(data: $0, encoding: .utf8) } }
         #expect(texts.contains("first\nsecond"), "expected double-copy append to merge into 'first', got \(texts)")
         #expect(!texts.contains("second"), "double-copy echo clip should have been dropped, got \(texts)")
+    }
+
+    @Test("a newly copied lookalike picture is inserted if the matched clip is deleted mid-ingest")
+    func whenLookalikePictureIsDeletedDuringIngest_thenNewPictureIsInserted() async throws {
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else {
+            Issue.record("could not allocate bitmap")
+            return
+        }
+        for x in 0..<64 {
+            for y in 0..<64 {
+                let shade = CGFloat((x * 4 + (y > 32 ? 60 : 0)) % 256) / 255
+                rep.setColor(
+                    NSColor(calibratedRed: shade, green: 1 - shade, blue: CGFloat(y) / 64, alpha: 1),
+                    atX: x, y: y
+                )
+            }
+        }
+        let png = try #require(rep.representation(using: .png, properties: [:]))
+        let tiff = try #require(rep.tiffRepresentation)
+
+        let container = try ModelContainerSetup.makeInMemory()
+        let resolver = BlockingResolver(blockingBundleID: "com.example.SlowLookalikeApp")
+        var env = StorageEnvironment.live()
+        env.sourceApps = resolver
+        let service = StorageService(modelContainer: container, environment: env)
+
+        // Seed the first picture (PNG).
+        let firstCapture = PasteboardCapture(
+            typeIdentifier: "public.png",
+            payload: png,
+            contentHash: png.sha256Hex
+        )
+        try await service.ingest(firstCapture)
+        let original = try #require(ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
+
+        // Ingest a perceptually identical picture (TIFF) that suspends while resolving its source app.
+        let secondCapture = PasteboardCapture(
+            typeIdentifier: "public.tiff",
+            payload: tiff,
+            frontmostBundleID: "com.example.SlowLookalikeApp",
+            contentHash: tiff.sha256Hex
+        )
+        let ingestTask = Task {
+            try await service.ingest(secondCapture)
+        }
+        await resolver.waitUntilEntered()
+
+        // Delete the matched original clip while the lookalike ingest is suspended.
+        try await service.deleteItems(ids: [original.id], reason: .user)
+        resolver.release()
+        try await ingestTask.value
+
+        let remaining = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+        #expect(remaining.count == 1, "newly copied picture must not be dropped when the matched lookalike vanished")
+        #expect(remaining.first?.id != original.id)
     }
 }

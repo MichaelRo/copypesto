@@ -215,22 +215,28 @@ public actor StorageService: ModelActor {
                 )
                 var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
                 byID.fetchLimit = 1
-                guard let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted else { return nil }
-                let targetDate = options.bumpsExistingDuplicate ? now : max(liveSimilar.timestamp, capture.timestamp)
-                if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
-                    liveSimilar.bringToFront(at: targetDate)
+                if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
+                    let targetDate = options.bumpsExistingDuplicate ? now : max(
+                        liveSimilar.timestamp,
+                        capture.timestamp
+                    )
+                    if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
+                        liveSimilar.bringToFront(at: targetDate)
+                    }
+                    applyDuplicateSource(
+                        liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord
+                    )
+                    if let resolved = try validatedManualCollectionID(collectionID),
+                       try !options.assignCollectionOnlyIfUnfiled || isUnfiled(liveSimilar.collectionID)
+                    {
+                        liveSimilar.collectionID = resolved
+                    }
+                    try saveOrRollback()
+                    return nil
                 }
-                applyDuplicateSource(
-                    liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord
-                )
-                if let resolved = try validatedManualCollectionID(collectionID),
-                   try !options.assignCollectionOnlyIfUnfiled || isUnfiled(liveSimilar.collectionID)
-                {
-                    liveSimilar.collectionID = resolved
-                }
-                try saveOrRollback()
+            } else {
+                return nil
             }
-            return nil
         }
 
         // 5. Apply ingest rules to text content (URL tracking strip, whitespace normalization, etc.).

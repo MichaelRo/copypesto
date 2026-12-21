@@ -547,6 +547,8 @@ final class AppState {
     @ObservationIgnored var aiRun: AIRun?
     @ObservationIgnored var aiTask: Task<Void, Never>?
     @ObservationIgnored var aiPartTask: Task<Void, Never>?
+    @ObservationIgnored var aiRunGeneration: UInt64 = 0
+    @ObservationIgnored var aiPartGeneration: UInt64 = 0
     @ObservationIgnored var onAIResultCleared: (() -> Void)?
 
     var aiIsLoading = false {

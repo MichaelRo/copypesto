@@ -183,6 +183,32 @@ struct QuickInsertAndInboxHardeningTests {
         #expect(autoFillMenu.isLockedAt(expiry))
     }
 
+    @Test("KeyboardMenu and QuickInsertMenu report locked when the clock is set back before set creation")
+    func whenClockRollsBackBeforeSetCreation_thenMenusReportLocked() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let expiry = start.addingTimeInterval(60)
+        let rolledBack = start.addingTimeInterval(-10)
+        let entry = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Note", text: "Note", expandsOnInsert: false
+        )
+        let set = QuickInsertSet(createdAt: start, entries: [entry], expiresAt: expiry)
+
+        // Initialized after the clock was set back: immediately locked.
+        let lockedKeyboard = KeyboardMenu(hasFullAccess: true, now: rolledBack) { set }
+        #expect(lockedKeyboard.state == .locked)
+        let lockedAutoFill = QuickInsertMenu(set: set, now: rolledBack)
+        #expect(lockedAutoFill.state == .locked)
+
+        // Initialized while unlocked, then checked after the clock moves backwards: locked.
+        let keyboardMenu = KeyboardMenu(hasFullAccess: true, now: start) { set }
+        #expect(keyboardMenu.state == .ready)
+        #expect(keyboardMenu.isLockedAt(rolledBack))
+
+        let autoFillMenu = QuickInsertMenu(set: set, now: start)
+        #expect(autoFillMenu.state == .ready)
+        #expect(autoFillMenu.isLockedAt(rolledBack))
+    }
+
     @Test("KeyboardMenu fast byte search handles 1,200 large entries, Hebrew folding, and prefix priority")
     func whenSearchingLargeKeyboardSet_thenMatchesAreFastAndOrdered() {
         let filler = String(repeating: "lorem ipsum dolor sit amet ", count: 45)

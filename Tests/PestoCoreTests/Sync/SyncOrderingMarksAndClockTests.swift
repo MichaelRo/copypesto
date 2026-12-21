@@ -50,7 +50,7 @@ struct SyncOrderingMarksAndClockTests {
         )
     }
 
-    // MARK: SYN-003
+    // MARK: Out-of-order segments on first contact
 
     @Test("segments that arrive after a later one are still read on first contact")
     func whenLaterSegmentArrivesFirstOnFirstContact_thenEarlierSegmentsAreStillApplied() async throws {
@@ -111,7 +111,7 @@ struct SyncOrderingMarksAndClockTests {
         #expect(try water.decide(firstSnapshot, currentEpoch: 1) == .duplicate)
     }
 
-    // MARK: SYN-009
+    // MARK: Own log recovery across restarts
 
     @Test("a relaunch that sees an empty log folder waits instead of restarting sequence numbers")
     func whenRelaunchSeesEmptyLogFolder_thenItWaitsAndPreservesSequenceNumbers() async throws {
@@ -166,7 +166,7 @@ struct SyncOrderingMarksAndClockTests {
         #expect(try b.texts() == ["first", "second"])
     }
 
-    // MARK: SYN-005 & SYN-015
+    // MARK: High-water durability and corruption handling
 
     @Test("SealedFile keeps the file intact when it cannot be read due to permissions, and marks stay unavailable")
     func whenSealedFileCannotBeRead_thenFileIsNotDeletedAndHighWaterWaits() throws {
@@ -209,7 +209,7 @@ struct SyncOrderingMarksAndClockTests {
         try await a.storage.clearEverything()
         #expect(try a.texts().isEmpty)
 
-        // Simulate a rotated install key by sealing the file under an unrelated key: loadChecked reports unavailable
+        // Simulate a rotated install key by sealing the file under an unrelated key: loadChecked reports corrupt
         // without deleting the file, and resealing the snapshotted marks restores rollback protection cleanly.
         let otherKey = SymmetricKey(size: .bits256)
         let box = try AES.GCM.seal(
@@ -222,7 +222,7 @@ struct SyncOrderingMarksAndClockTests {
             "ciphertext": (Data(box.ciphertext) + Data(box.tag)).base64EncodedString()
         ])
         try foreignPayload.write(to: fileURL)
-        #expect(store.loadChecked() == .unavailable)
+        #expect(store.loadChecked() == .corrupt)
         #expect(FileManager.default.fileExists(atPath: fileURL.path))
 
         store.save(snapshot)
@@ -236,7 +236,7 @@ struct SyncOrderingMarksAndClockTests {
         #expect(store.load().vaultFloor == snapshot.vaultFloor)
     }
 
-    // MARK: SYN-008
+    // MARK: Far-ahead clock recovery
 
     @Test("a device whose clock was once far ahead recovers once its clock is corrected")
     func whenClockWasFarAheadAndReturnsToNormal_thenDeviceRecoversAndPeersReceiveClips() async throws {
@@ -255,5 +255,138 @@ struct SyncOrderingMarksAndClockTests {
         #expect(try b.texts().contains("after the fix"), "B status \(b.service.status)")
         #expect(try b.texts().contains("while wrong"), "B status \(b.service.status)")
         if case .upToDate = b.service.status {} else { Issue.record("expected B upToDate, got \(b.service.status)") }
+    }
+
+    // MARK: Post-Reset Sync old-epoch segments & corrupt high-water refusal
+
+    @Test("after Reset Sync, a peer skips readable old-epoch segments without creating holes or re-reading them")
+    func whenResetSyncLeavesOldEpochSegments_thenPeerSkipsWithoutHolesOrRereads() async throws {
+        let (a, b) = try pair()
+        try await a.copy("before-1")
+        time.advance()
+        await a.service.syncNow()
+        try await a.copy("before-2")
+        time.advance()
+        await a.service.syncNow()
+        await settle(b)
+        let oldSegments = try segments("mac-a")
+        #expect(oldSegments.count >= 2)
+
+        guard case let .ready(group) = try SyncGroupManager.open(layout: layout, keyStore: a.keyStore) else {
+            Issue.record("group did not open")
+            return
+        }
+        let next = try SyncGroupManager.reset(
+            layout: layout, from: group, identity: a.identity, keyStore: a.keyStore, now: time.now
+        )
+        try b.keyStore.saveSyncKey(next.group.key, vaultID: next.group.vault.vaultID, epoch: 2)
+
+        // Sync B before A writes epoch 2: B sees A's old-epoch segments and records a skipped-epoch floor mark.
+        await settle(b)
+        let skippedMark = try #require(b.highWater.load().mark(for: "mac-a"))
+        #expect(skippedMark.epoch == 2)
+        #expect(skippedMark.manifestHash == SyncManifest.zeroHash)
+        #expect(skippedMark.holes == nil)
+
+        // Now A writes epoch 2; B applies it cleanly with no bogus holes.
+        try await a.copy("after-reset")
+        await settle(a, b)
+        #expect(try b.texts().contains("after-reset"), "B status \(b.service.status)")
+        let appliedMark = try #require(b.highWater.load().mark(for: "mac-a"))
+        #expect(appliedMark.epoch == 2)
+        #expect(appliedMark.manifestHash != SyncManifest.zeroHash)
+        #expect(appliedMark.holes == nil)
+
+        // Relaunch B with a counting probe and confirm old-epoch segments are never inspected again.
+        final class ReadProbe: @unchecked Sendable {
+            private let lock = NSLock()
+            private var seen: [String] = []
+            var names: [String] {
+                lock.withLock { seen }
+            }
+
+            func record(_ url: URL) -> Bool {
+                lock.withLock { seen.append(url.lastPathComponent) }
+                return SyncFileAvailability.isReadable(url)
+            }
+        }
+        let probe = ReadProbe()
+        let time = time
+        let bAgain = SyncFolderService(
+            container: b.container, storage: b.storage, layout: layout, identity: b.identity,
+            keyStore: b.keyStore, highWater: b.highWater, timing: .init(), includeSensitive: { false },
+            isLocked: { false }, isReadable: { probe.record($0) }, now: { time.now }
+        )
+        time.advance()
+        await bAgain.syncNow()
+        for old in oldSegments {
+            #expect(!probe.names.contains(old), "old epoch segment \(old) should not be re-read")
+        }
+        if case .upToDate = bAgain.status {} else { Issue.record("expected B upToDate, got \(bAgain.status)") }
+    }
+
+    @Test("after Reset Sync, an evicted old-epoch placeholder does not stall once epoch 2 starts")
+    func whenOldEpochSegmentIsEvictedAfterResetSync_thenPeerSkipsPlaceholderToEpochStart() async throws {
+        let (a, b) = try pair()
+        try await a.copy("epoch-1-clip")
+        await settle(a, b)
+        let oldNames = try Set(segments("mac-a"))
+        #expect(!oldNames.isEmpty)
+
+        guard case let .ready(group) = try SyncGroupManager.open(layout: layout, keyStore: a.keyStore) else {
+            Issue.record("group did not open")
+            return
+        }
+        let next = try SyncGroupManager.reset(
+            layout: layout, from: group, identity: a.identity, keyStore: a.keyStore, now: time.now
+        )
+        try b.keyStore.saveSyncKey(next.group.key, vaultID: next.group.vault.vaultID, epoch: 2)
+
+        try await a.copy("epoch-2-clip")
+        await settle(a)
+
+        // Simulate iCloud evicting A's epoch-1 log file(s) while epoch-2 segments are present on disk.
+        let time = time
+        let bWithEvictedOld = SyncFolderService(
+            container: b.container, storage: b.storage, layout: layout, identity: b.identity,
+            keyStore: b.keyStore, highWater: b.highWater, timing: .init(), includeSensitive: { false },
+            isLocked: { false },
+            isReadable: { url in
+                if oldNames.contains(url.lastPathComponent) { return false }
+                return SyncFileAvailability.isReadable(url)
+            },
+            now: { time.now }
+        )
+        for _ in 0..<2 {
+            time.advance()
+            await bWithEvictedOld.syncNow()
+        }
+
+        #expect(try b.texts().contains("epoch-2-clip"), "status \(bWithEvictedOld.status)")
+        #expect(b.highWater.load().mark(for: "mac-a")?.holes == nil)
+        if case .upToDate = bWithEvictedOld.status {} else {
+            Issue.record("expected B upToDate, got \(bWithEvictedOld.status)")
+        }
+    }
+
+    @Test("a corrupt local sync progress file refuses sync with a clear message and keeps the file intact")
+    func whenHighWaterFileIsCorrupt_thenSyncRefusesWithoutDeletingFile() async throws {
+        let (a, _) = try pair()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-corrupt-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fileURL = dir.appendingPathComponent("sync-highwater.sealed")
+        let corruptBytes = Data("not-valid-sealed-json".utf8)
+        try corruptBytes.write(to: fileURL)
+
+        let store = SealedHighWaterStore(url: fileURL)
+        #expect(store.loadChecked() == .corrupt)
+
+        let service = relaunch(a, water: store)
+        time.advance()
+        await service.syncNow()
+
+        #expect(service.status == .refused(SyncCopy.corruptSyncState(.mac)))
+        #expect(try Data(contentsOf: fileURL) == corruptBytes)
     }
 }

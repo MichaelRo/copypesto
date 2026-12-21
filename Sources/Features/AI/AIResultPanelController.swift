@@ -92,6 +92,7 @@ extension AppState {
         } else {
             // The panel closed, or the history locked: what was left of a long text is dropped with it.
             aiRun = nil
+            aiPartGeneration &+= 1
             aiPartTask?.cancel()
             aiPartTask = nil
             onAIResultCleared?()

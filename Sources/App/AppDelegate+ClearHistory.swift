@@ -11,7 +11,8 @@ extension AppDelegate {
         guard let service = storageService else { return }
         appState.cancelActiveStack?()
         do {
-            try await service.clearNonPinned(in: .all)
+            let ids = try await service.clearNonPinned(in: .all)
+            AutoBackupSettings().lowerBaseline(by: ids.count)
             await forgetClearedClips(.all)
         } catch {
             Self.logger.error("\(context, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")

@@ -17,6 +17,84 @@ private final class ModelLog: @unchecked Sendable {
     }
 }
 
+private final class RunOrderGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var enteredFirst: CheckedContinuation<Void, Never>?
+    private var releaseFirst: CheckedContinuation<Void, Never>?
+    private var releaseSecond: CheckedContinuation<Void, Never>?
+    private var firstDidEnter = false
+    private var firstDidRelease = false
+    private var secondDidRelease = false
+    private var calls = 0
+
+    func nextCall() -> Int {
+        lock.withLock {
+            calls += 1
+            return calls
+        }
+    }
+
+    func enterFirstAndWait() async {
+        let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            firstDidEnter = true
+            let c = enteredFirst
+            enteredFirst = nil
+            return c
+        }
+        waiting?.resume()
+        await withCheckedContinuation { cont in
+            let already = lock.withLock { () -> Bool in
+                if firstDidRelease { return true }
+                releaseFirst = cont
+                return false
+            }
+            if already { cont.resume() }
+        }
+    }
+
+    func waitForFirstEntered() async {
+        await withCheckedContinuation { cont in
+            let already = lock.withLock { () -> Bool in
+                if firstDidEnter { return true }
+                enteredFirst = cont
+                return false
+            }
+            if already { cont.resume() }
+        }
+    }
+
+    func finishFirst() {
+        let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            firstDidRelease = true
+            let c = releaseFirst
+            releaseFirst = nil
+            return c
+        }
+        waiting?.resume()
+    }
+
+    func waitForSecond() async {
+        await withCheckedContinuation { cont in
+            let already = lock.withLock { () -> Bool in
+                if secondDidRelease { return true }
+                releaseSecond = cont
+                return false
+            }
+            if already { cont.resume() }
+        }
+    }
+
+    func finishSecond() {
+        let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            secondDidRelease = true
+            let c = releaseSecond
+            releaseSecond = nil
+            return c
+        }
+        waiting?.resume()
+    }
+}
+
 @Suite("A long summary read a part at a time")
 @MainActor
 struct AIPartsFlowTests {
@@ -148,5 +226,46 @@ struct AIPartsFlowTests {
             #expect(state.aiResult?.progress == nil)
             #expect(state.aiRun == nil)
         }
+    }
+
+    @Test("starting a second AI run cancels the first without clearing loading or closing the panel")
+    func whenSecondRunReplacesSuspendedFirstRun_thenCancelledFirstRunDoesNotClosePanel() async throws {
+        let gate = RunOrderGate()
+        let state = AppState()
+        state.aiCoordinator = AIActionCoordinator(
+            availability: { .available },
+            complete: { _, _ in
+                let call = gate.nextCall()
+                if call == 1 {
+                    await gate.enterFirstAndWait()
+                    return "stale first"
+                }
+                await gate.waitForSecond()
+                return "fresh second"
+            },
+            budget: { 100 }
+        )
+
+        state.runAIAction(.toneConcise, text: "first clip")
+        await gate.waitForFirstEntered()
+        #expect(state.aiIsLoading)
+        #expect(state.isAIResultOpen)
+
+        // Start a second run while the first is suspended, then let the cancelled first run finish.
+        state.runAIAction(.toneConcise, text: "second clip")
+        gate.finishFirst()
+        try await Task.sleep(for: .milliseconds(50))
+
+        // First run must NOT clear loading or close the panel belonging to the second run.
+        #expect(state.aiIsLoading)
+        #expect(state.isAIResultOpen)
+        #expect(state.aiResult == nil)
+
+        gate.finishSecond()
+        await settle(state)
+
+        #expect(!state.aiIsLoading)
+        #expect(state.isAIResultOpen)
+        #expect(state.aiResult?.result == "fresh second")
     }
 }

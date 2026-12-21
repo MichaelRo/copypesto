@@ -81,6 +81,13 @@ extension SyncFolderService {
             return expectedSequence > 0 ? .notHere : .empty
         }
         if last.last < expectedSequence { return .notHere }
+        if let knownEnd,
+           knownEnd.epoch == found.epoch,
+           knownEnd.manifestHash == SyncManifest.zeroHash,
+           last.last == knownEnd.sequence
+        {
+            return .end(sequence: last.last, hash: SyncManifest.zeroHash)
+        }
 
         let url = logDir.appendingPathComponent(last.name)
         guard isReadable(url) else { return .notHere }

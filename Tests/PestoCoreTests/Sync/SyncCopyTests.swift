@@ -98,7 +98,7 @@ struct SyncCopyTests {
         return [
             SyncCopy.intro(device), SyncCopy.offDetail(device), SyncCopy.keychainOffLead(device),
             SyncCopy.noOtherDevice(device), SyncCopy.grantDidNotOpen(device), SyncCopy.couldNotLeave(device),
-            SyncCopy.keychainLocked(device)
+            SyncCopy.keychainLocked(device), SyncCopy.corruptSyncState(device)
         ] + modes.flatMap { mode in
             [
                 SyncCopy.keyLine(mode, device: device), SyncCopy.resetMessage(mode, device: device),

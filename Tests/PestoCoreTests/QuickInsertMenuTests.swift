@@ -25,7 +25,12 @@ struct QuickInsertMenuTests {
     func whenLoaded_thenTheStateSaysWhatThereIs() {
         #expect(QuickInsertMenu(set: nil).state == .unavailable)
         #expect(QuickInsertMenu(set: .locked()).state == .locked)
-        let expiring = set.withExpiresAt(Date(timeIntervalSince1970: 1000))
+        let expiring = QuickInsertSet(
+            createdAt: Date(timeIntervalSince1970: 900),
+            entries: set.entries,
+            expiresAt: Date(timeIntervalSince1970: 1000)
+        )
+        #expect(QuickInsertMenu(set: expiring, now: Date(timeIntervalSince1970: 899)).state == .locked)
         #expect(QuickInsertMenu(set: expiring, now: Date(timeIntervalSince1970: 999)).state == .ready)
         #expect(QuickInsertMenu(set: expiring, now: Date(timeIntervalSince1970: 1000)).state == .locked)
         #expect(QuickInsertMenu(set: .empty).state == .empty)

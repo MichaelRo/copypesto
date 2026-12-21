@@ -43,8 +43,12 @@ struct MobileSimilarityTests {
         #expect(matches.contains { $0.id == first.id })
 
         library.state.lockHistory()
-        try await Task.sleep(for: .milliseconds(50))
-        let afterDrop = await library.service.lookalikes(of: second.id)
+        let deadline = ContinuousClock.now + .seconds(2)
+        var afterDrop = await library.service.lookalikes(of: second.id)
+        while !afterDrop.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+            afterDrop = await library.service.lookalikes(of: second.id)
+        }
         #expect(afterDrop.isEmpty)
     }
 }

@@ -3,7 +3,8 @@ import Foundation
 import Testing
 
 /// Extensions (`PestoAutoFill`, `PestoShare`, `PestoWidget`, `PestoKeyboard`) link the iOS `PestoCoreFramework` and
-/// `PestoControls` links `PestoCoreExtension` (both the slim `PestoCore` sources), and never `PestoCoreNetworking`.
+/// `PestoControls` links the macOS `PestoCoreMacFramework` (both the slim `PestoCore` sources), never
+/// `PestoCoreNetworking`.
 /// Proving "no network code" requires inspecting the built binary/object symbols, not just source text.
 @Suite("Extension Core binary carries no network symbols")
 struct ExtensionBinaryNetworkTests {
@@ -18,6 +19,7 @@ struct ExtensionBinaryNetworkTests {
     ]
 
     private static let extensionTargets = [
+        "PestoImageDecoder",
         "PestoControls",
         "PestoShare",
         "PestoAutoFill",
@@ -113,14 +115,25 @@ struct ExtensionBinaryNetworkTests {
             let targetBlock = nextRange.map { nsAfter.substring(to: $0.location) } ?? afterTarget
             let linksSlimCore = targetBlock.contains("product: PestoCoreExtension")
                 || targetBlock.contains("target: PestoCoreFramework")
+                || targetBlock.contains("target: PestoCoreMacFramework")
             #expect(
                 linksSlimCore,
-                "\(target) must depend on product: PestoCoreExtension (Mac) or target: PestoCoreFramework (iOS)"
+                "\(target) must depend on PestoCoreMacFramework/PestoCoreExtension (Mac) or PestoCoreFramework (iOS)"
             )
             if targetBlock.contains("target: PestoCoreFramework") {
                 #expect(
                     targetBlock.contains("target: PestoCoreFramework\n        embed: false"),
                     "\(target) must not embed PestoCoreFramework: the app embeds it once (ADR 0020)"
+                )
+                #expect(
+                    !targetBlock.contains("path: Sources/Core\n"),
+                    "\(target) must not compile Core's sources into itself"
+                )
+            }
+            if targetBlock.contains("target: PestoCoreMacFramework") {
+                #expect(
+                    targetBlock.contains("target: PestoCoreMacFramework\n        embed: false"),
+                    "\(target) must not embed PestoCoreMacFramework: the app embeds it once"
                 )
                 #expect(
                     !targetBlock.contains("path: Sources/Core\n"),

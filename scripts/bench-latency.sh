@@ -28,6 +28,7 @@ xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Profile -destin
 APP="$OUT/Pesto.app"
 ditto .build/xcode-profile/Build/Products/Profile/Pesto.app "$APP"
 rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
+codesign -f -s "$IDENTITY" "$APP/Contents/Frameworks/PestoCore.framework" >/dev/null 2>&1
 codesign -f -s "$IDENTITY" --entitlements Sources/MediaHelper/PestoMediaHelper.entitlements "$APP/Contents/XPCServices/PestoMediaHelper.xpc" >/dev/null 2>&1
 codesign -f -s "$IDENTITY" --entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements "$APP/Contents/XPCServices/PestoImageDecoder.xpc" >/dev/null 2>&1
 codesign -f -s "$IDENTITY" --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex" >/dev/null 2>&1

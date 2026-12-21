@@ -87,10 +87,9 @@ targets:
       - path: Sources/Resources/Pesto.sdef
       - path: Sources/Resources/Pesto.icon
     dependencies:
-      - package: PestoCore
-        product: PestoCore
-      - package: PestoCore
-        product: PestoCoreNetworking
+      - target: PestoCoreMacFramework
+        embed: true
+      - target: PestoCoreNetworkingMacLibrary
       - package: Sparkle
         product: Sparkle
       - target: PestoControls
@@ -114,6 +113,53 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
         LSUIElement: "YES"
 
+  PestoCoreMacFramework:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/Core
+        excludes: ["**/CLAUDE.md"]
+    settings:
+      base:
+        PRODUCT_NAME: PestoCore
+        PRODUCT_MODULE_NAME: PestoCore
+        PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.core
+        MARKETING_VERSION: "1.13.0"
+        CURRENT_PROJECT_VERSION: "15"
+        GENERATE_INFOPLIST_FILE: "YES"
+        DEFINES_MODULE: "YES"
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+        SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+        Profile:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+
+  PestoCoreNetworkingMacLibrary:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Sources/CoreNetworking
+    dependencies:
+      - target: PestoCoreMacFramework
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: PestoCoreNetworking
+        PRODUCT_MODULE_NAME: PestoCoreNetworking
+        SKIP_INSTALL: "YES"
+        SWIFT_INSTALL_OBJC_HEADER: "NO"
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+        SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+        Profile:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+
   PestoMediaHelper:
     type: xpc-service
     platform: macOS
@@ -121,10 +167,10 @@ targets:
       - path: Sources/MediaHelper
         excludes: ["Info.plist", "*.entitlements"]
     dependencies:
-      - package: PestoCore
-        product: PestoCore
-      - package: PestoCore
-        product: PestoCoreNetworking
+      - target: PestoCoreMacFramework
+        embed: false
+      - target: PestoCoreNetworkingMacLibrary
+        link: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.media-helper
@@ -133,8 +179,14 @@ targets:
         CURRENT_PROJECT_VERSION: "15"
         INFOPLIST_FILE: Sources/MediaHelper/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/MediaHelper/PestoMediaHelper.entitlements
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
         SWIFT_STRICT_CONCURRENCY: complete
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+        Profile:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   PestoImageDecoder:
     type: xpc-service
@@ -143,8 +195,8 @@ targets:
       - path: Sources/ImageDecoder
         excludes: ["Info.plist", "*.entitlements"]
     dependencies:
-      - package: PestoCore
-        product: PestoCore
+      - target: PestoCoreMacFramework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.image-decoder
@@ -153,14 +205,19 @@ targets:
         CURRENT_PROJECT_VERSION: "15"
         INFOPLIST_FILE: Sources/ImageDecoder/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/ImageDecoder/PestoImageDecoder.entitlements
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
         SWIFT_STRICT_CONCURRENCY: complete
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+        Profile:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   # The Mac's WidgetKit extension: the Control Center button (macOS 26), and the Recent Clips widget, which only a
   # release signed with both provisioning profiles compiles in (PESTO_MAC_WIDGET) and entitles (ADR 0023). Every
   # other build is sandboxed with nothing else, carries no widget and stays at macOS 26 (PESTO_CONTROLS_MIN_MACOS).
-  # PestoCore is linked in every build: a package dependency cannot depend on a build setting, and Sources/Widget
-  # needs it to compile.
+  # PestoCore is linked via the app's shared PestoCore.framework (embed: false) so it is never duplicated.
   PestoControls:
     type: app-extension
     platform: macOS
@@ -172,8 +229,8 @@ targets:
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
-      - package: PestoCore
-        product: PestoCoreExtension
+      - target: PestoCoreMacFramework
+        embed: false
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
     settings:
@@ -190,8 +247,14 @@ targets:
         PESTO_WIDGET_CONDITION: ""
         CODE_SIGN_ENTITLEMENTS: $(PESTO_CONTROLS_ENTITLEMENTS)
         PROVISIONING_PROFILE_SPECIFIER: $(PESTO_CONTROLS_PROFILE)
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PESTO_WIDGET_CONDITION)
         SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+        Profile:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   # The iPhone and iPad app (ADR 0020): one target, both device families, the Mac app's bundle identifier so the sync
   # key in iCloud Keychain reaches it. Its module is PestoMobile; the product is named Pesto.
@@ -261,7 +324,8 @@ targets:
   # The Core the iPhone and iPad app and all four of its extensions share (ADR 0020): one dynamic framework, embedded
   # once in the app's Frameworks folder and found by an extension through @rpath. Linking the package product
   # statically put a copy of Core in the app and in each extension. It has no networking code: link previews live in
-  # PestoCoreNetworkingLibrary, which only the app links. The Mac builds Core through Package.swift, unchanged.
+  # PestoCoreNetworkingLibrary, which only the app links. The Mac app shares the same split through
+  # PestoCoreMacFramework and PestoCoreNetworkingMacLibrary; Package.swift remains for swift test and PestoCLI.
   PestoCoreFramework:
     type: framework
     platform: iOS
@@ -519,8 +583,10 @@ targets:
       - Tests/PestoTests
     dependencies:
       - target: Pesto
-      - package: PestoCore
-        product: PestoCore
+      - target: PestoCoreMacFramework
+        embed: false
+      - target: PestoCoreNetworkingMacLibrary
+        link: false
     settings:
       base:
         BUNDLE_LOADER: $(TEST_HOST)
@@ -535,8 +601,8 @@ targets:
       - Tests/PestoSnapshotTests
     dependencies:
       - target: Pesto
-      - package: PestoCore
-        product: PestoCore
+      - target: PestoCoreMacFramework
+        embed: false
       - package: SnapshotTesting
         product: SnapshotTesting
     settings:

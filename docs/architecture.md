@@ -18,6 +18,8 @@ Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) c
 flowchart TB
     subgraph MacTargets["macOS Targets (Pesto.yml / Package.swift)"]
         Pesto["Pesto.app<br/>Sources/App + Features + Shared"]
+        PestoMediaHelper["PestoMediaHelper.xpc<br/>Sources/MediaHelper"]
+        PestoImageDecoder["PestoImageDecoder.xpc<br/>Sources/ImageDecoder"]
         PestoControls["PestoControls.appex<br/>Sources/Controls"]
         PestoCLI["PestoCLI (pesto)<br/>Sources/CLI"]
         PestoTests["PestoTests / PestoSnapshotTests / PestoUITests"]
@@ -92,7 +94,12 @@ flowchart TB
 
     Pesto -. "embeds" .-> PestoCoreMacFramework
     Pesto --> PestoCoreNetworkingMacLibrary
+    Pesto -. "embeds" .-> PestoMediaHelper
+    Pesto -. "embeds" .-> PestoImageDecoder
     Pesto -. "embeds" .-> PestoControls
+    PestoMediaHelper --> PestoCoreMacFramework
+    PestoMediaHelper --> PestoCoreNetworkingMacLibrary
+    PestoImageDecoder --> PestoCoreMacFramework
     PestoControls --> WidgetSrc
     PestoControls --> PestoCoreMacFramework
     PestoCLI --> PestoCore
@@ -115,9 +122,10 @@ flowchart TB
     PestoMobileTests --> PestoMobile
     PestoMobileTests --> WidgetSrc
     PestoMobileTests --> MobileSharedSrc
-    PestoMobileTests --> PestoCoreNetworking
+    PestoMobileTests --> PestoCoreNetworkingLibrary
 
     PestoCoreNetworking --> PestoCore
+    PestoCoreNetworkingMacLibrary --> PestoCoreMacFramework
     PestoCoreNetworkingLibrary --> PestoCoreFramework
     PestoCore --> Import
     PestoCore --> Security

@@ -32,7 +32,7 @@ No third-party analytics or telemetry. Ever. This is a hard invariant.
 
 **Rules enforced by tests (and `swiftlint` custom rules):**
 - `Core/` must not `import SwiftUI`.
-- `CoreNetworking/` (`PestoCoreNetworking`, `PestoCoreNetworkingLibrary` on iOS) isolates network code (`URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, `RemoteGIFFetcher`) and is linked only by host apps and test targets, never by extensions (`ExtensionBoundaryTests`, `ExtensionBinaryNetworkTests`).
+- `CoreNetworking/` (`PestoCoreNetworking`, `PestoCoreNetworkingMacLibrary` on macOS, `PestoCoreNetworkingLibrary` on iOS) isolates network code (`URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, `RemoteGIFFetcher`) and is linked only by host apps, `PestoMediaHelper.xpc`, and test targets, never by `PestoCore.framework`, `PestoImageDecoder.xpc`, or extensions (`ExtensionBoundaryTests`, `ExtensionBinaryNetworkTests`).
 - `Features/` may import `Core/` but not vice versa.
 - `Shared/` may not import either `Core/` or `Features/`.
 - Inside `Core/`, the directories form a one-way graph (`CoreDirectoryCycleTests`, ADR 0007; its `allowedEdges` list is the exact graph): `Model` imports nothing; `Runtime`, `Imaging` and `Predicate` only `Model`; `Crypto`, `Backup`, `AI` (on `Imaging`) and `Intelligence` (on `Predicate`) sit on those; `Sync` on `Crypto`; `Pasteboard`, `Search` and `Storage` above them; `Import`, `Security` and `Paste` above `Storage`; `Seeding` on `Pasteboard`. A type that a lower directory needs moves down or behind a protocol (`AutomationHost`); no cycles and no new edge between existing directories (splitting a catch-all directory into a focused subject directory whose outgoing edges are a subset of its parent's is permitted).

@@ -323,7 +323,7 @@ check-mobile-size: generate ## [Develop] Archive the iOS app unsigned (Release, 
 	MOBILE_SIZE_DIR=$(MOBILE_SIZE_DIR) scripts/check-ios-size.sh
 
 .PHONY: check-macos-size
-check-macos-size: generate ## [Develop] Archive the macOS app unsigned (Release) and check its size budget and networkless image decoder
+check-macos-size: generate ## [Develop] Archive the macOS app unsigned (Release) and check size budget, shared PestoCore.framework, and networkless helpers
 	rm -rf $(MACOS_SIZE_DIR)/Pesto.xcarchive
 	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Release \
 		-archivePath $(MACOS_SIZE_DIR)/Pesto.xcarchive \

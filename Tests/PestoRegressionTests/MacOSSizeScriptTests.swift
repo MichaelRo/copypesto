@@ -3,7 +3,9 @@ import Foundation
 import Testing
 
 /// `scripts/check-macos-size.sh`, run on a small fixture archive with stand-in `nm`, `otool`, and `dyld_info`,
-/// covering stripped executables paired with unstripped `.dSYM` files, `@rpath` linkage, and networkless checks.
+/// covering `-arch all` scanning, stripped executables paired with unstripped `.dSYM` files, required nested bundles,
+/// exact `@rpath` linkage, and networkless checks across `PestoCore.framework`, `PestoImageDecoder.xpc`, and
+/// `PestoControls.appex`.
 @Suite("The macOS size check")
 struct MacOSSizeScriptTests {
     private struct Fixture {
@@ -25,9 +27,16 @@ struct MacOSSizeScriptTests {
         var frameworkNetworkSymbol = false
         var frameworkNetworkLibrary = false
         var controlsNetworkSymbol = false
+        var decoderNetworkImport = false
         var decoderMissingCoreLink = false
-        var decoderBadRpath = false
+        var decoderMissingCoreImport = false
+        var decoderPrefixSpoofedRpath = false
         var decoderDsymCoreCopy = false
+        var appDsymCoreCopy = false
+        var omitControlsBundle = false
+        var omitMediaHelperBundle = false
+        var omitDecoderDsym = false
+        var omitAllDsymsDir = false
         var duplicateFramework = false
     }
 
@@ -47,21 +56,30 @@ struct MacOSSizeScriptTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     }
 
-    private func writeToolStubs(in binDir: URL, options: Options) throws {
+    private func writeNmStub(in binDir: URL, options: Options) throws {
         let fwSymbol = options.frameworkNetworkSymbol
             ? "0000 T _$s9PestoCore18URLMetadataFetcherV"
             : "0000 T _$s9PestoCore9ClipModelC"
+        let appDsymSymbol = options.appDsymCoreCopy
+            ? "0000 T _$s9PestoCore9ClipModelC"
+            : "0000 T _$s5Pesto4mainyyF"
         let decoderDsymSymbol = options.decoderDsymCoreCopy
             ? "0000 T _$s9PestoCore9ClipModelC"
             : "0000 T _$s17PestoImageDecoder4mainyyF"
         let controlsDsymSymbol = options.controlsNetworkSymbol
             ? "0000 T _$s19PestoCoreNetworking18URLMetadataFetcherC"
             : "0000 T _$s13PestoControls4mainyyF"
-        // Simulate stripped Release executables (only __mh_execute_header) paired with unstripped DWARF dSYMs.
+        // Require `-arch all` so universal x86_64+arm64 archives are never scanned for one slice only.
         let nmStub = """
         #!/bin/sh
+        case " $* " in
+            *" -arch all "*) ;;
+            *) echo "stub nm: missing -arch all" >&2; exit 2 ;;
+        esac
         for arg in "$@"; do last="$arg"; done
         case "$last" in
+            */DWARF/Pesto) printf '%s\\n' '\(appDsymSymbol)' ;;
+            */DWARF/PestoCore) printf '%s\\n' '\(fwSymbol)' ;;
             */DWARF/PestoImageDecoder) printf '%s\\n' '\(decoderDsymSymbol)' ;;
             */DWARF/PestoControls) printf '%s\\n' '\(controlsDsymSymbol)' ;;
             *PestoCore) printf '%s\\n' '\(fwSymbol)' ;;
@@ -69,20 +87,31 @@ struct MacOSSizeScriptTests {
         esac
         """
         try writeExecutable(nmStub, to: binDir.appendingPathComponent("nm"))
+    }
 
+    private func writeOtoolAndDyldStubs(in binDir: URL, options: Options) throws {
         let fwLib = options.frameworkNetworkLibrary
             ? "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
             : "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
         let decoderLink = options.decoderMissingCoreLink
             ? "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
             : "@rpath/PestoCore.framework/Versions/A/PestoCore"
-        let decoderRpath = options.decoderBadRpath
-            ? "@executable_path/../Frameworks"
+        let decoderRpath = options.decoderPrefixSpoofedRpath
+            ? "@executable_path/../../../../Frameworks/Wrong"
             : "@executable_path/../../../../Frameworks"
         let otoolStub = """
         #!/bin/sh
-        flag="$1"
-        target="$2"
+        case " $* " in
+            *" -arch all "*) ;;
+            *) echo "stub otool: missing -arch all" >&2; exit 2 ;;
+        esac
+        flag=""
+        for arg in "$@"; do
+            case "$arg" in
+                -L|-l) flag="$arg" ;;
+            esac
+            target="$arg"
+        done
         if [ "$flag" = "-L" ]; then
             case "$target" in
                 *PestoCore) printf '\\t%s\\n' '\(fwLib)' ;;
@@ -99,15 +128,44 @@ struct MacOSSizeScriptTests {
         """
         try writeExecutable(otoolStub, to: binDir.appendingPathComponent("otool"))
 
+        // Use a CFNetwork-only import (without NSURLSession in the symbol name) to prove library-origin matching works.
+        let decoderImport = if options.decoderNetworkImport {
+            "  0x0000 _CFHTTPMessageCreateEmpty (from CFNetwork)\n  0x0001 _$s9PestoCore9ClipModelCMa (from PestoCore)"
+        } else if options.decoderMissingCoreImport {
+            "  0x0000 _NSLog (from Foundation)"
+        } else {
+            "  0x0000 _$s9PestoCore9ClipModelCMa (from PestoCore)"
+        }
         let dyldStub = """
         #!/bin/sh
         for arg in "$@"; do last="$arg"; done
         case "$last" in
             *PestoCore) printf '  0x0000 _NSLog (from Foundation)\\n' ;;
+            *PestoImageDecoder) printf '%s\\n' '\(decoderImport)' ;;
             *) printf '  0x0000 _$s9PestoCore9ClipModelCMa (from PestoCore)\\n' ;;
         esac
         """
         try writeExecutable(dyldStub, to: binDir.appendingPathComponent("dyld_info"))
+    }
+
+    private func createNestedBundle(
+        _ relativeBundle: String,
+        executable: String,
+        in fixture: Fixture,
+        createDsym: Bool = true
+    ) throws {
+        let fileManager = FileManager.default
+        let contents = fixture.app.appendingPathComponent(relativeBundle).appendingPathComponent("Contents")
+        let macOSDir = contents.appendingPathComponent("MacOS")
+        try fileManager.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+        try Data("bin".utf8).write(to: macOSDir.appendingPathComponent(executable))
+        try writeInfoPlist(executable: executable, to: contents)
+        if createDsym {
+            let bundleName = URL(fileURLWithPath: relativeBundle).lastPathComponent
+            let dwarfDir = fixture.dsyms.appendingPathComponent("\(bundleName).dSYM/Contents/Resources/DWARF")
+            try fileManager.createDirectory(at: dwarfDir, withIntermediateDirectories: true)
+            try Data("dwarf".utf8).write(to: dwarfDir.appendingPathComponent(executable))
+        }
     }
 
     private func makeFixture(_ options: Options = Options()) throws -> Fixture {
@@ -116,38 +174,54 @@ struct MacOSSizeScriptTests {
             .appendingPathComponent("macos-size-\(UUID().uuidString)"))
         let macOSDir = fixture.app.appendingPathComponent("Contents/MacOS")
         let frameworkDir = fixture.app.appendingPathComponent("Contents/Frameworks/PestoCore.framework/Versions/A")
-        let decoderContents = fixture.app.appendingPathComponent("Contents/XPCServices/PestoImageDecoder.xpc/Contents")
-        let decoderDir = decoderContents.appendingPathComponent("MacOS")
-        let controlsContents = fixture.app.appendingPathComponent("Contents/PlugIns/PestoControls.appex/Contents")
-        let controlsDir = controlsContents.appendingPathComponent("MacOS")
-        let decoderDsymDir = fixture.dsyms.appendingPathComponent("PestoImageDecoder.xpc.dSYM/Contents/Resources/DWARF")
-        let controlsDsymDir = fixture.dsyms.appendingPathComponent("PestoControls.appex.dSYM/Contents/Resources/DWARF")
+        let appDsymDir = fixture.dsyms.appendingPathComponent("Pesto.app.dSYM/Contents/Resources/DWARF")
+        let fwDsymDir = fixture.dsyms.appendingPathComponent("PestoCore.framework.dSYM/Contents/Resources/DWARF")
 
-        for dir in [macOSDir, frameworkDir, decoderDir, controlsDir, decoderDsymDir, controlsDsymDir, fixture.bin] {
+        for dir in [macOSDir, frameworkDir, appDsymDir, fwDsymDir, fixture.bin] {
             try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         }
+        try Data("app".utf8).write(to: macOSDir.appendingPathComponent("Pesto"))
+        try Data("fw".utf8).write(to: frameworkDir.appendingPathComponent("PestoCore"))
+        try Data("dwarf".utf8).write(to: appDsymDir.appendingPathComponent("Pesto"))
+        try Data("dwarf".utf8).write(to: fwDsymDir.appendingPathComponent("PestoCore"))
+
+        if !options.omitMediaHelperBundle {
+            try createNestedBundle(
+                "Contents/XPCServices/PestoMediaHelper.xpc",
+                executable: "PestoMediaHelper",
+                in: fixture
+            )
+        }
+        try createNestedBundle(
+            "Contents/XPCServices/PestoImageDecoder.xpc",
+            executable: "PestoImageDecoder",
+            in: fixture,
+            createDsym: !options.omitDecoderDsym
+        )
+        if !options.omitControlsBundle {
+            try createNestedBundle("Contents/PlugIns/PestoControls.appex", executable: "PestoControls", in: fixture)
+        }
         if options.duplicateFramework {
-            let nested = decoderContents.appendingPathComponent("Frameworks/PestoCore.framework")
+            let nested = fixture.app
+                .appendingPathComponent(
+                    "Contents/XPCServices/PestoImageDecoder.xpc/Contents/Frameworks/PestoCore.framework"
+                )
             try fileManager.createDirectory(at: nested, withIntermediateDirectories: true)
         }
 
-        try Data("app".utf8).write(to: macOSDir.appendingPathComponent("Pesto"))
-        try Data("fw".utf8).write(to: frameworkDir.appendingPathComponent("PestoCore"))
-        try Data("xpc".utf8).write(to: decoderDir.appendingPathComponent("PestoImageDecoder"))
-        try Data("appex".utf8).write(to: controlsDir.appendingPathComponent("PestoControls"))
-        try Data("dwarf".utf8).write(to: decoderDsymDir.appendingPathComponent("PestoImageDecoder"))
-        try Data("dwarf".utf8).write(to: controlsDsymDir.appendingPathComponent("PestoControls"))
-        try writeInfoPlist(executable: "PestoImageDecoder", to: decoderContents)
-        try writeInfoPlist(executable: "PestoControls", to: controlsContents)
-        try writeToolStubs(in: fixture.bin, options: options)
+        if options.omitAllDsymsDir {
+            try? fileManager.removeItem(at: fixture.dsyms)
+        }
 
+        try writeNmStub(in: fixture.bin, options: options)
+        try writeOtoolAndDyldStubs(in: fixture.bin, options: options)
         return fixture
     }
 
-    private func run(on fixture: Fixture) throws -> (status: Int32, output: String) {
+    private func run(on fixture: Fixture, budgetMB: String = "50") throws -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = SourceTree.repositoryRoot.appendingPathComponent("scripts/check-macos-size.sh")
-        process.arguments = [fixture.app.path, "50"]
+        process.arguments = [fixture.app.path, budgetMB]
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = fixture.bin.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
         process.environment = environment
@@ -169,66 +243,83 @@ struct MacOSSizeScriptTests {
         #expect(result.output.contains("ok:"))
     }
 
-    @Test("network symbols in PestoCore.framework fail the check")
-    func whenFrameworkCarriesNetworkSymbols_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(frameworkNetworkSymbol: true))
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("PestoCore.framework carries network symbols"))
+    @Test("network symbols or frameworks in PestoCore.framework fail the check")
+    func whenFrameworkCarriesNetworkCode_thenCheckFails() throws {
+        for (opts, expected) in [
+            (Options(frameworkNetworkSymbol: true), "PestoCore.framework carries network symbols"),
+            (Options(frameworkNetworkLibrary: true), "PestoCore.framework links a network framework")
+        ] {
+            let fixture = try makeFixture(opts)
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let result = try run(on: fixture)
+            #expect(result.status == 1)
+            #expect(result.output.contains(expected))
+        }
     }
 
-    @Test("a network framework linked into PestoCore.framework fails the check")
-    func whenFrameworkLinksNetworkFramework_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(frameworkNetworkLibrary: true))
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("PestoCore.framework links a network framework"))
+    @Test("network symbols in PestoControls.appex dSYM or dyld_info imports fail the check")
+    func whenHelpersCarryNetworkCode_thenCheckFails() throws {
+        for (opts, expected) in [
+            (Options(controlsNetworkSymbol: true), "PestoControls.appex dSYM carries network symbols"),
+            (Options(decoderNetworkImport: true), "PestoImageDecoder.xpc imports network symbols")
+        ] {
+            let fixture = try makeFixture(opts)
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let result = try run(on: fixture)
+            #expect(result.status == 1)
+            #expect(result.output.contains(expected))
+        }
     }
 
-    @Test("network symbols in PestoControls.appex dSYM fail the check even on a stripped binary")
-    func whenControlsCarriesNetworkSymbols_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(controlsNetworkSymbol: true))
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("PestoControls.appex dSYM carries network symbols"))
+    @Test("missing PestoCore link, missing PestoCore import, or prefix-spoofed LC_RPATH fail the check")
+    func whenCoreLinkageIsBroken_thenCheckFails() throws {
+        for (opts, expected) in [
+            (Options(decoderMissingCoreLink: true), "does not link @rpath/PestoCore.framework"),
+            (Options(decoderMissingCoreImport: true), "imports no symbols from PestoCore.framework"),
+            (Options(decoderPrefixSpoofedRpath: true), "missing expected LC_RPATH")
+        ] {
+            let fixture = try makeFixture(opts)
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let result = try run(on: fixture)
+            #expect(result.status == 1)
+            #expect(result.output.contains(expected))
+        }
     }
 
-    @Test("an XPC helper not linking PestoCore.framework fails the check")
-    func whenXPCMissingCoreLink_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(decoderMissingCoreLink: true))
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("does not link @rpath/PestoCore.framework"))
+    @Test("defined PestoCore symbols in a stripped app or XPC dSYM fail the check")
+    func whenDsymCarriesCoreCopy_thenCheckFails() throws {
+        for opts in [Options(decoderDsymCoreCopy: true), Options(appDsymCoreCopy: true)] {
+            let fixture = try makeFixture(opts)
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let result = try run(on: fixture)
+            #expect(result.status == 1)
+            #expect(result.output.contains("carries 1 PestoCore symbols of its own"))
+        }
     }
 
-    @Test("an XPC helper with wrong LC_RPATH fails the check")
-    func whenXPCHasWrongRpath_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(decoderBadRpath: true))
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("missing expected LC_RPATH"))
-    }
+    @Test("missing required bundles, missing archive dSYM, duplicate framework, or over-budget fail the check")
+    func whenBundleStructureOrBudgetIsInvalid_thenCheckFails() throws {
+        for (opts, expected) in [
+            (Options(omitControlsBundle: true), "required bundle missing: Contents/PlugIns/PestoControls.appex"),
+            (
+                Options(omitMediaHelperBundle: true),
+                "required bundle missing: Contents/XPCServices/PestoMediaHelper.xpc"
+            ),
+            (Options(omitDecoderDsym: true), "missing companion dSYM for PestoImageDecoder.xpc"),
+            (Options(omitAllDsymsDir: true), "missing companion dSYM"),
+            (Options(duplicateFramework: true), "expected PestoCore.framework once")
+        ] {
+            let fixture = try makeFixture(opts)
+            defer { try? FileManager.default.removeItem(at: fixture.root) }
+            let result = try run(on: fixture)
+            #expect(result.status == 1)
+            #expect(result.output.contains(expected))
+        }
 
-    @Test("defined PestoCore symbols in a stripped XPC helper's dSYM fail the check")
-    func whenXPCDsymCarriesCoreCopy_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(decoderDsymCoreCopy: true))
+        let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("carries 1 PestoCore symbols of its own"))
-    }
-
-    @Test("a second embedded PestoCore.framework fails the check")
-    func whenFrameworkIsDuplicated_thenCheckFails() throws {
-        let fixture = try makeFixture(Options(duplicateFramework: true))
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let result = try run(on: fixture)
-        #expect(result.status == 1)
-        #expect(result.output.contains("expected PestoCore.framework once"))
+        let over = try run(on: fixture, budgetMB: "0")
+        #expect(over.status == 1)
+        #expect(over.output.contains("over the 0 MB budget"))
     }
 }

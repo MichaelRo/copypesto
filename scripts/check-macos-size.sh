@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Reports the size of a built macOS app and fails when it is over budget, when PestoCore.framework is duplicated or
-# unlinked, or when PestoCore.framework, PestoImageDecoder.xpc, or PestoControls.appex carry network code
-# (docs/development.md).
+# unlinked, when required helpers/extensions are missing, or when PestoCore.framework, PestoImageDecoder.xpc, or
+# PestoControls.appex carry network code (docs/development.md).
 #
 #   scripts/check-macos-size.sh [path/to/Pesto.app] [budget-megabytes]
 set -euo pipefail
@@ -29,10 +29,19 @@ fi
 
 failed=0
 
-NETWORK_SYMBOLS='URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession|NSURLConnection|nw_connection_|URLSession'
+NETWORK_SYMBOLS='URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|LPMetadataProvider|NSURLSession|NSURLConnection|nw_connection_|URLSession'
 NETWORK_FRAMEWORKS='CFNetwork\.framework|Network\.framework|LinkPresentation\.framework'
+NETWORK_IMPORT_LIBS='\(from (CFNetwork|Network|LinkPresentation|libnetwork)\)'
 CORE_INSTALL_NAME='@rpath/PestoCore.framework/Versions/A/PestoCore'
-DSYM_DIR="$(dirname "$(dirname "$(dirname "$APP")")")/dSYMs"
+ARCHIVE_ROOT="$(dirname "$(dirname "$(dirname "$APP")")")"
+ARCHIVE_DSYM_DIR="$ARCHIVE_ROOT/dSYMs"
+SIBLING_DSYM_DIR="$(dirname "$APP")"
+REQUIRE_DSYMS=0
+DSYM_DIR="$SIBLING_DSYM_DIR"
+if [[ "$ARCHIVE_ROOT" == *.xcarchive ]] || [ -d "$ARCHIVE_DSYM_DIR" ]; then
+    REQUIRE_DSYMS=1
+    DSYM_DIR="$ARCHIVE_DSYM_DIR"
+fi
 
 dsym_dwarf_for() {
     local bundle_name="$1"
@@ -53,16 +62,19 @@ check_networkless() {
         return
     fi
     local syms
-    if ! syms=$(nm "$bin" 2>&1); then
+    if ! syms=$(nm -arch all "$bin" 2>&1); then
         echo "error: nm failed on $label: $syms" >&2
         failed=1
     elif grep -Eq "$NETWORK_SYMBOLS" <<<"$syms"; then
         echo "error: $label carries network symbols" >&2
         failed=1
     fi
-    if [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
+    if [ "$REQUIRE_DSYMS" -eq 1 ] && [ -z "$dsym_bin" ]; then
+        echo "error: missing companion dSYM for $label in $DSYM_DIR" >&2
+        failed=1
+    elif [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
         local dsym_syms
-        if ! dsym_syms=$(nm "$dsym_bin" 2>&1); then
+        if ! dsym_syms=$(nm -arch all "$dsym_bin" 2>&1); then
             echo "error: nm failed on $label dSYM: $dsym_syms" >&2
             failed=1
         elif grep -Eq "$NETWORK_SYMBOLS" <<<"$dsym_syms"; then
@@ -71,7 +83,7 @@ check_networkless() {
         fi
     fi
     local libs
-    if ! libs=$(otool -L "$bin" 2>&1); then
+    if ! libs=$(otool -arch all -L "$bin" 2>&1); then
         echo "error: otool -L failed on $label: $libs" >&2
         failed=1
     elif grep -Eq "$NETWORK_FRAMEWORKS" <<<"$libs"; then
@@ -82,7 +94,7 @@ check_networkless() {
     if ! imports=$(dyld_info -imports "$bin" 2>&1); then
         echo "error: dyld_info -imports failed on $label: $imports" >&2
         failed=1
-    elif grep -Eq "$NETWORK_SYMBOLS|$NETWORK_FRAMEWORKS" <<<"$imports"; then
+    elif grep -Eq "$NETWORK_SYMBOLS|$NETWORK_IMPORT_LIBS" <<<"$imports"; then
         echo "error: $label imports network symbols" >&2
         failed=1
     fi
@@ -99,7 +111,7 @@ check_shared_core_link() {
         return
     fi
     local libs
-    if ! libs=$(otool -L "$bin" 2>&1); then
+    if ! libs=$(otool -arch all -L "$bin" 2>&1); then
         echo "error: otool -L failed on $label: $libs" >&2
         failed=1
     elif ! grep -Fq "$CORE_INSTALL_NAME" <<<"$libs"; then
@@ -107,10 +119,10 @@ check_shared_core_link() {
         failed=1
     fi
     local load_cmds
-    if ! load_cmds=$(otool -l "$bin" 2>&1); then
+    if ! load_cmds=$(otool -arch all -l "$bin" 2>&1); then
         echo "error: otool -l failed on $label: $load_cmds" >&2
         failed=1
-    elif ! grep -Fq "path $expected_rpath" <<<"$load_cmds"; then
+    elif ! grep -Fq "path $expected_rpath (" <<<"$load_cmds"; then
         echo "error: $label is missing expected LC_RPATH $expected_rpath" >&2
         failed=1
     fi
@@ -123,13 +135,17 @@ check_shared_core_link() {
         failed=1
     fi
     # Release archives strip executables (STRIP_INSTALLED_PRODUCT=YES), so inspect the unstripped companion dSYM
-    # when present; fall back to the binary itself for standalone .app checks.
+    # (mandatory inside an .xcarchive) across all architectures.
     local sym_target="$bin"
-    if [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
+    if [ "$REQUIRE_DSYMS" -eq 1 ] && [ -z "$dsym_bin" ]; then
+        echo "error: missing companion dSYM for $label in $DSYM_DIR" >&2
+        failed=1
+        return
+    elif [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
         sym_target="$dsym_bin"
     fi
     local defined
-    if ! defined=$(nm -U "$sym_target" 2>&1); then
+    if ! defined=$(nm -U -arch all "$sym_target" 2>&1); then
         echo "error: nm -U failed on $label ($sym_target): $defined" >&2
         failed=1
         return
@@ -155,6 +171,16 @@ else
     check_networkless "PestoCore.framework" "$fw_bin" "$(dsym_dwarf_for PestoCore.framework PestoCore)"
 fi
 
+for required_bundle in \
+    "Contents/XPCServices/PestoMediaHelper.xpc" \
+    "Contents/XPCServices/PestoImageDecoder.xpc" \
+    "Contents/PlugIns/PestoControls.appex"; do
+    if [ ! -d "$APP/$required_bundle" ]; then
+        echo "error: required bundle missing: $required_bundle" >&2
+        failed=1
+    fi
+done
+
 check_shared_core_link "Pesto" "$APP/Contents/MacOS/Pesto" "@executable_path/../Frameworks" \
     "$(dsym_dwarf_for Pesto.app Pesto)"
 
@@ -170,11 +196,9 @@ check_networkless "PestoImageDecoder.xpc" \
     "$APP/Contents/XPCServices/PestoImageDecoder.xpc/Contents/MacOS/PestoImageDecoder" \
     "$(dsym_dwarf_for PestoImageDecoder.xpc PestoImageDecoder)"
 
-controls_bin="$APP/Contents/PlugIns/PestoControls.appex/Contents/MacOS/PestoControls"
-if [ -f "$controls_bin" ]; then
-    check_networkless "PestoControls.appex" "$controls_bin" \
-        "$(dsym_dwarf_for PestoControls.appex PestoControls)"
-fi
+check_networkless "PestoControls.appex" \
+    "$APP/Contents/PlugIns/PestoControls.appex/Contents/MacOS/PestoControls" \
+    "$(dsym_dwarf_for PestoControls.appex PestoControls)"
 
 limit=$((BUDGET_MB * 1048576))
 if [ "$total" -gt "$limit" ]; then

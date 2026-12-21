@@ -268,4 +268,32 @@ struct AIPartsFlowTests {
         #expect(state.isAIResultOpen)
         #expect(state.aiResult?.result == "fresh second")
     }
+
+    @Test("cancelling an in-flight AI run directly clears loading and closes the panel")
+    func whenCancelAIWorkCalledDirectly_thenLoadingClears() async throws {
+        let gate = RunOrderGate()
+        let state = AppState()
+        state.aiCoordinator = AIActionCoordinator(
+            availability: { .available },
+            complete: { _, _ in
+                await gate.enterFirstAndWait()
+                return "never shown"
+            },
+            budget: { 100 }
+        )
+
+        state.runAIAction(.toneConcise, text: "cancel me")
+        await gate.waitForFirstEntered()
+        #expect(state.aiIsLoading)
+        #expect(state.isAIResultOpen)
+
+        state.cancelAIWork()
+        #expect(!state.aiIsLoading)
+        #expect(!state.isAIResultOpen)
+
+        gate.finishFirst()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(state.aiResult == nil)
+        #expect(!state.aiIsLoading)
+    }
 }

@@ -212,9 +212,6 @@ extension StorageService {
             summary.ignored += 1
             return
         }
-        for row in dead {
-            modelContext.delete(row)
-        }
         var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == meta.id })
         descriptor.fetchLimit = 1
         let board: Pinboard
@@ -223,9 +220,15 @@ extension StorageService {
                 summary.ignored += 1
                 return
             }
+            for row in dead {
+                modelContext.delete(row)
+            }
             board = existing
             summary.updated += 1
         } else {
+            for row in dead {
+                modelContext.delete(row)
+            }
             board = Pinboard(
                 id: meta.id,
                 name: meta.name,

@@ -84,7 +84,8 @@ exposing an attackable device-management surface.
 - The folder provider sees only existence of sync, device count, file sizes and timing — never clip content, names or
   deduped blob identity.
 - A compromised enrolled member holding the sync key can still write arbitrary clips; per-device key pinning on first
-  sight and per-device removal remain future work.
+  sight within an epoch is enforced by `SyncHighWater.pins` and `SyncGroup.trust(pinnedKeys:)` (ADR 0018), while
+  per-device removal without rotating the group key remains future work.
 - Tests: `SyncFormatTests`, `SyncMergeTests`, `SyncSmallFileTests`, `SyncSmallFileScanTests`, `SyncFolderServiceTests`,
   `SyncControllerTests`, `SyncFileAvailabilityTests`, `SyncTextEditTests`, `SyncCancellationTests`,
   `SyncFolderBookmarkTests`, `SyncPairingOfferTests`, `SyncPairingCodeControllerTests`, `SyncPairingCodeGuardTests`,

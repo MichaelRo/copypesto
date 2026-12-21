@@ -5,6 +5,31 @@ import PestoCore
 import PestoCoreNetworking
 
 extension AppDelegate {
+    func setupAIResultHandlers() {
+        appState.onAILoading = { [weak self] in
+            self?.aiResultController.showLoading { [weak self] in
+                self?.appState.cancelAIWork()
+                self?.aiResultController.hide()
+            }
+        }
+        appState.onAIResult = { [weak self] result in
+            guard let self else { return }
+            aiResultController.showResult(
+                result,
+                onClose: { [weak self] in
+                    self?.appState.aiResult = nil
+                    self?.aiResultController.hide()
+                },
+                onPaste: { [weak self] in self?.pasteAIResult(result) },
+                onCopy: { [weak self] in self?.appState.copyAIResult(result) },
+                onReadNext: { [weak self] in self?.appState.readNextAIPart() },
+                onCancelPart: { [weak self] in self?.appState.cancelAIPart() },
+                onCombine: { [weak self] in self?.appState.combineAIParts() }
+            )
+        }
+        appState.onAIResultCleared = { [weak self] in self?.aiResultController.hide() }
+    }
+
     /// Clears all non-pinned clips and any staged temporary preview or copy-as-file files, logging failures under
     /// `context`.
     func clearNonPinnedAndTempFiles(_ context: String) async {

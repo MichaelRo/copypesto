@@ -163,7 +163,7 @@ final class SyncMultiDeviceMatrixTests: PairingCodeSuite {
         }
         try await a.site.copy("after-reset")
         await settle(a, b)
-        #expect(try b.clips().contains("after-reset"))
+        #expect(try b.clips().contains("after-reset"), "A: \(a.controller.status), B: \(b.controller.status)")
     }
 
     @Test("reset from active: peer sees needsKey and rejoins via Pairing Code Flow A and Flow B")

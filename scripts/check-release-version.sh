@@ -129,6 +129,9 @@ def main() -> int:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 xml_text = resp.read().decode("utf-8")
         live_build = highest_appcast_build(xml_text)
+        if live_build <= 0:
+            print("check-release-version: appcast contained no valid <sparkle:version> build number", file=sys.stderr)
+            return 1
         if effective_build <= live_build:
             print(
                 f"check-release-version: macOS build {effective_build} ({marketing}) must be greater than live appcast build {live_build}",

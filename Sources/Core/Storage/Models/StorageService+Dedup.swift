@@ -26,11 +26,13 @@ extension StorageService {
         onlyAdvanceTimestamp: Bool = false,
         collectionID: UUID? = nil,
         assignCollectionOnlyIfUnfiled: Bool = false,
-        recordsLocalCapture: Bool = true
+        recordsLocalCapture: Bool = true,
+        wipeGeneration: UInt64? = nil
     ) async throws
     -> Bool {
         guard let matchedID = try modelContext.fetch(descriptor).first?.id else { return false }
         let appRecord = await resolveDuplicateSource(isRemote: isRemote, bundleID: bundleID)
+        if let wipeGeneration { try checkHistoryWipe(wipeGeneration) }
         var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == matchedID })
         byID.fetchLimit = 1
         guard let existing = try modelContext.fetch(byID).first, !existing.isDeleted else { return false }
@@ -87,6 +89,13 @@ extension StorageService {
         return try pinboard(id: existingID) == nil
     }
 
+    private struct PerceptualCandidate {
+        let id: UUID
+        let blobData: Data
+        let pixelWidth: Int?
+        let pixelHeight: Int?
+    }
+
     func perceptualDuplicate(
         of candidateHash: String,
         payload: Data,
@@ -94,7 +103,7 @@ extension StorageService {
         pixelWidth: Int? = nil,
         pixelHeight: Int? = nil
     ) async
-    -> ClipboardItem? {
+    -> UUID? {
         let imageTypeRaw = ClipboardType.image.rawValue
         var descriptor = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { $0.typeRaw == imageTypeRaw },
@@ -110,28 +119,33 @@ extension StorageService {
         let nominatedIDs = Set(PerceptualHasher.nominees(
             for: candidateHash, among: dimensionMatched.map { (id: $0.id, hash: $0.perceptualHash) }
         ))
-        let comparable = dimensionMatched.filter { item in
-            guard nominatedIDs.contains(item.id) else { return false }
-            guard let fingerprint, let stored = item.metadata.pictureFingerprint else { return true }
-            return !fingerprint.rulesOut(stored)
+        // Extract plain value snapshots before any XPC `await` so concurrent deletes cannot invalidate models.
+        let candidates: [PerceptualCandidate] = dimensionMatched.compactMap { item in
+            guard nominatedIDs.contains(item.id) else { return nil }
+            if let fingerprint, let stored = item.metadata.pictureFingerprint, fingerprint.rulesOut(stored) {
+                return nil
+            }
+            guard let existingData = item.blob?.decryptedData() else { return nil }
+            return PerceptualCandidate(
+                id: item.id, blobData: existingData, pixelWidth: item.pixelWidth, pixelHeight: item.pixelHeight
+            )
         }
-        guard !comparable.isEmpty else { return nil }
+        guard !candidates.isEmpty else { return nil }
         let isXPC = !MediaDecoding.current.decodesInProcess
         let safePayload = isXPC ? await MediaDecoding.current.boundedPNG(from: payload, maxPixel: 0) : payload
         let digest = safePayload.flatMap { pixelDigest($0) }
-        for item in comparable {
-            guard let existingData = item.blob?.decryptedData() else { continue }
+        for candidate in candidates {
             let safeExisting = isXPC
-                ? await MediaDecoding.current.boundedPNG(from: existingData, maxPixel: 0)
-                : existingData
+                ? await MediaDecoding.current.boundedPNG(from: candidate.blobData, maxPixel: 0)
+                : candidate.blobData
             if let digest, let safeExisting, pixelDigest(safeExisting) == digest {
-                return item
+                return candidate.id
             }
-            guard let width = item.pixelWidth, let height = item.pixelHeight,
+            guard let width = candidate.pixelWidth, let height = candidate.pixelHeight,
                   width == pixelWidth, height == pixelHeight,
-                  Self.hasLossyEncoding(payload) || Self.hasLossyEncoding(existingData) else { continue }
+                  Self.hasLossyEncoding(payload) || Self.hasLossyEncoding(candidate.blobData) else { continue }
             if let safePayload, let safeExisting, Self.isCrossFormatNearMatch(safePayload, safeExisting) {
-                return item
+                return candidate.id
             }
         }
         return nil

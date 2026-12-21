@@ -281,12 +281,9 @@ struct SyncOrderingMarksAndClockTests {
         )
         try b.keyStore.saveSyncKey(next.group.key, vaultID: next.group.vault.vaultID, epoch: 2)
 
-        // Sync B before A writes epoch 2: B sees A's old-epoch segments and records a skipped-epoch floor mark.
+        // Sync B before A writes epoch 2: B skips A's old-epoch segments in memory without advancing persisted marks.
         await settle(b)
-        let skippedMark = try #require(b.highWater.load().mark(for: "mac-a"))
-        #expect(skippedMark.epoch == 2)
-        #expect(skippedMark.manifestHash == SyncManifest.zeroHash)
-        #expect(skippedMark.holes == nil)
+        #expect(b.highWater.load().mark(for: "mac-a") == nil)
 
         // Now A writes epoch 2; B applies it cleanly with no bogus holes.
         try await a.copy("after-reset")
@@ -323,6 +320,58 @@ struct SyncOrderingMarksAndClockTests {
             #expect(!probe.names.contains(old), "old epoch segment \(old) should not be re-read")
         }
         if case .upToDate = bAgain.status {} else { Issue.record("expected B upToDate, got \(bAgain.status)") }
+    }
+
+    @Test("a forged max-sequence older-epoch decoy file never blackholes a peer")
+    func whenAttackerPlantsForgedMaxSequenceOtherEpochSegment_thenPeerIsNotBlackholed() async throws {
+        let (a, b) = try pair()
+        try await a.copy("epoch-1")
+        await settle(a, b)
+
+        guard case let .ready(group) = try SyncGroupManager.open(layout: layout, keyStore: a.keyStore) else {
+            Issue.record("group did not open")
+            return
+        }
+        let next = try SyncGroupManager.reset(
+            layout: layout, from: group, identity: a.identity, keyStore: a.keyStore, now: time.now
+        )
+        try b.keyStore.saveSyncKey(next.group.key, vaultID: next.group.vault.vaultID, epoch: 2)
+
+        // Plant an unauthenticated 29-byte decoy with epochHint = 1 and sequence = UInt64.max.
+        var decoy = Data(SyncSegmentFormat.magic)
+        decoy.append(Data(repeating: 0xAA, count: SyncSegmentFormat.fileIDLength))
+        var oldEpoch = UInt32(1).bigEndian
+        withUnsafeBytes(of: &oldEpoch) { decoy.append(contentsOf: $0) }
+        decoy.append(0x00)
+        let decoyURL = layout.log("mac-a").appendingPathComponent("000001-\(UInt64.max).pestolog")
+        try decoy.write(to: decoyURL)
+
+        await settle(b)
+        #expect(b.highWater.load().mark(for: "mac-a") == nil)
+
+        // Real epoch-2 clip from A must still arrive cleanly on B.
+        try await a.copy("real-epoch-2")
+        await settle(a, b)
+        #expect(try b.texts().contains("real-epoch-2"), "B status \(b.service.status)")
+    }
+
+    @Test("a renamed copy of this device's own segment with a forged max sequence never overflows recovery")
+    func whenAttackerRenamesOwnSegmentToMaxSequence_thenRecoveryIgnoresDecoyAndContinuesCleanly() async throws {
+        let (a, b) = try pair()
+        try await a.copy("first")
+        await settle(a, b)
+        let realName = try #require(segments("mac-a").first)
+        let realData = try Data(contentsOf: layout.log("mac-a").appendingPathComponent(realName))
+        let decoyURL = layout.log("mac-a").appendingPathComponent("000001-\(UInt64.max).pestolog")
+        try realData.write(to: decoyURL)
+
+        let aAgain = relaunch(a, water: a.highWater)
+        try await a.copy("second")
+        time.advance()
+        await aAgain.syncNow()
+        await settle(b)
+
+        #expect(try b.texts() == ["first", "second"], "A: \(aAgain.status), B: \(b.service.status)")
     }
 
     @Test("after Reset Sync, an evicted old-epoch placeholder does not stall once epoch 2 starts")
@@ -369,9 +418,12 @@ struct SyncOrderingMarksAndClockTests {
         }
     }
 
-    @Test("a corrupt local sync progress file refuses sync with a clear message and keeps the file intact")
-    func whenHighWaterFileIsCorrupt_thenSyncRefusesWithoutDeletingFile() async throws {
+    @Test("a corrupt local sync progress file refuses sync and recovers cleanly when Reset Sync runs")
+    func whenHighWaterFileIsCorrupt_thenSyncRefusesAndResetSyncRecovers() async throws {
         let (a, _) = try pair()
+        try await a.copy("kept-clip")
+        await settle(a)
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-corrupt-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -385,8 +437,33 @@ struct SyncOrderingMarksAndClockTests {
         let service = relaunch(a, water: store)
         time.advance()
         await service.syncNow()
-
         #expect(service.status == .refused(SyncCopy.corruptSyncState(.mac)))
         #expect(try Data(contentsOf: fileURL) == corruptBytes)
+
+        // Now run Reset Sync through SyncController: it must reseal high-water and recover sync cleanly.
+        let defaults = ThrowawayDefaults.make()
+        defaults.set(true, for: Setting.syncEnabled)
+        let time = time
+        var env = SyncController.Environment(
+            container: a.container, storage: a.storage, folder: layout.root, keyStore: a.keyStore,
+            deviceKeys: KeychainDeviceKeyStore(secrets: a.secrets), highWater: store, defaults: defaults,
+            deviceID: a.identity.deviceID, deviceName: "Mac A"
+        )
+        env.now = { time.now }
+        env.timing.batchWindow = .milliseconds(20)
+        env.timing.pollInterval = .seconds(3600)
+        let controller = SyncController(env)
+        controller.resumeIfEnabled()
+        defer { controller.suspend() }
+        await controller.syncNow()
+        #expect(controller.status == .refused(SyncCopy.corruptSyncState(.mac)))
+
+        await controller.reset()
+        if case .loaded = store.loadChecked() {} else {
+            Issue.record("expected high-water file to be resealed after Reset Sync, got \(store.loadChecked())")
+        }
+        if case .upToDate = controller.status {} else {
+            Issue.record("expected Reset Sync to recover to upToDate, got \(controller.status)")
+        }
     }
 }

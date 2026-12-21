@@ -220,7 +220,11 @@ actor XPCHelperChannel<Proxy> {
                     state.continuation = continuation
                     return false
                 }
-                if alreadyFinished || Task.isCancelled {
+                if alreadyFinished {
+                    continuation.resume(returning: .failed)
+                    return
+                }
+                if Task.isCancelled {
                     finish(.failed)
                     return
                 }

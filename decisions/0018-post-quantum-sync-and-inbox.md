@@ -39,11 +39,11 @@ refusing silent downgrades between OS 26+ devices.
   - When a trusted device has published an ML-DSA-65 public key, an OS 26+ verifier refuses any artifact missing its
     ML-DSA-65 signature (`SyncError.downgradeRefused`, or `false` for `SyncDeparture.verifies`).
   - A v1-only reader refuses v2 grants and v2 inbox envelopes (`unsupportedVersion`).
-  - `SyncHighWater.pins` and `SyncGroup.trust(pinnedKeys:)` pin a peer's post-quantum keys for the duration of an
-    epoch: once a peer is seen with post-quantum keys, a replacement record for that peer in the same epoch can neither
-    drop them nor substitute different post-quantum keys. Upgrading from classical-only (`nil`) to post-quantum
-    (`non-nil`) remains allowed; recovery from Keychain loss uses Leave Sync + rejoin (new device ID) or Reset Sync
-    (new epoch).
+  - `SyncHighWater.pins` and `SyncGroup.trust(pinnedKeys:)` pin both a peer's classical (`signing`, `agreement`) and
+    post-quantum (`pqSigning`, `pqAgreement`) keys for the duration of an epoch: once a peer is seen, a replacement
+    record for that peer in the same epoch cannot substitute its keys or drop its post-quantum keys. Upgrading from
+    classical-only (`nil`) to post-quantum (`non-nil`) while classical keys remain unchanged is allowed; recovery from
+    Keychain loss uses Leave Sync + rejoin (new device ID) or Reset Sync (new epoch).
 - **Pairing Commitment:**
   - When post-quantum public keys are present on either side, the 8-word pairing code (`SyncPairingCode`, via
     `pairingKeyMaterial` under `pesto.pair.keys.v2`) and the QR pairing fingerprint (`SyncPairingTag.fingerprint` under

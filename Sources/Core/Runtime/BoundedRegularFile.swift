@@ -18,6 +18,7 @@ enum BoundedRegularFile {
     }
 
     static func read(at url: URL, maxBytes: Int) -> Read {
+        guard url.isFileURL, maxBytes >= 0 else { return .unavailable }
         let descriptor = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { return .unavailable }
         defer { close(descriptor) }

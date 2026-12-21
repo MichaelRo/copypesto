@@ -8,15 +8,18 @@ public extension SyncController {
     func leave() {
         cancelInFlightTurnOn()
         cancelPairingCode()
+        // Stop background sync work before removing this device's folder so an in-flight write cannot recreate it.
+        let runningService = service
+        runningService?.stop()
         if let me = identity ?? (try? loadIdentity()) {
             if let message = removeThisMacFromFolder(me.deviceID) {
+                if isEnabled { runningService?.start() }
                 lastFailureRetryAction = .none
                 lastFailureCanReset = false
                 flow = .failed(message)
                 return
             }
         }
-        service?.stop()
         service = nil
         peerDeviceNames = [:]
         devices = []
@@ -129,6 +132,9 @@ public extension SyncController {
         cancelPairingCode()
         let generation = turnOnGeneration
         isResetting = true
+        let runningService = service
+        let priorSequence = runningService?.ownLast.sequence ?? 0
+        runningService?.stop()
         defer {
             if generation == turnOnGeneration { isResetting = false }
         }
@@ -154,19 +160,42 @@ public extension SyncController {
                 }
             }.value
             guard generation == turnOnGeneration else { return }
-            guard let next else { return }
+            guard let next else {
+                if isEnabled { runningService?.start() }
+                return
+            }
+            try resetHighWaterIfNeeded(for: next.group, priorSequence: priorSequence)
             flow = .recoveryKey(next.recoveryKey)
             try? FileManager.default.removeItem(at: SyncFolderLayout(root: folder).joinRequest(me.deviceID))
             if !isEnabled || service == nil {
                 enable()
+            } else {
+                service?.start()
             }
             await syncNow()
         } catch {
             guard generation == turnOnGeneration else { return }
+            if isEnabled { runningService?.start() }
             lastFailureRetryAction = .reset
             lastFailureCanReset = false
             flow = .failed(Self.describe(error, device: env.deviceKind))
         }
+    }
+
+    private func resetHighWaterIfNeeded(for group: SyncGroup, priorSequence: UInt64) throws {
+        let needsFreshWater: Bool = switch env.highWater.loadChecked() {
+        case .corrupt: true
+        case let .loaded(existing): existing.vaultFloor == nil
+        case .unavailable: service?.waterLoadFailure == .corrupt
+        }
+        guard needsFreshWater || service?.waterLoadFailure == .corrupt else { return }
+        var fresh = SyncHighWater()
+        try fresh.admit(vaultID: group.vault.vaultID, epoch: group.epoch)
+        fresh.pendingRestamp = true
+        if priorSequence > 0 {
+            fresh.recordOwnLogEnd(epoch: group.epoch, sequence: priorSequence, manifestHash: SyncManifest.zeroHash)
+        }
+        resealHighWater(fresh)
     }
 
     internal static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {

@@ -32,6 +32,7 @@ public final class SyncFolderService {
     let includeSensitive: @MainActor () -> Bool
     private let isLocked: @MainActor () -> Bool
     let isReadable: @Sendable (URL) -> Bool
+    let isLocallyReadable: @Sendable (URL) -> Bool
     let folderProbe: FolderProbe
     let now: @Sendable () -> Date
     let timing: Timing
@@ -81,6 +82,9 @@ public final class SyncFolderService {
     var catalogEpoch: UInt32?
     /// When each other device's catalog file last changed, so an idle pass reads none of them again.
     var readCatalogDates: [String: Date] = [:]
+    /// Ephemeral in-memory cache of verified older-epoch peer segment files (never persisted to `SyncHighWater`),
+    /// keyed by file metadata so idle polls do not re-read obsolete pre-reset files.
+    var skippedOldEpochSegments: Set<SkippedSegmentKey> = []
 
     public init(
         container: ModelContainer, storage: StorageService, layout: SyncFolderLayout, identity: SyncIdentity,
@@ -116,6 +120,7 @@ public final class SyncFolderService {
         self.includeSensitive = includeSensitive
         self.isLocked = isLocked
         self.isReadable = isReadable ?? { SyncFileAvailability.isReadable($0) }
+        isLocallyReadable = isReadable ?? { SyncFileAvailability.isReadable($0, startUbiquitousDownload: { _ in }) }
         self.folderProbe = folderProbe
         self.now = now
     }
@@ -309,7 +314,8 @@ public final class SyncFolderService {
                 try SyncGroupManager.writeDeviceRecord(
                     layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
                 )
-                group = try await reloadGroupOffMain(preferring: found.vault.vaultID) ?? found
+                let reloaded = try await reloadGroupOffMain(preferring: found.vault.vaultID)
+                group = reloaded?.epoch == found.epoch ? reloaded : found
             } else {
                 group = found
             }
@@ -319,6 +325,7 @@ public final class SyncFolderService {
         }
         water.pendingRestamp = true
         if epochChanged {
+            skippedOldEpochSegments.removeAll()
             try? FileManager.default.removeItem(at: layout.grants(identity.deviceID))
             let hadRecoveredOwnLog = ownLogRecovered
             water.resetMarks()
@@ -343,7 +350,8 @@ public final class SyncFolderService {
         water.pendingRestamp = false
         water.sentUnstampedHistory = true
         saveWater()
-        let updated = try await reloadGroupOffMain(preferring: found.vault.vaultID) ?? found
+        let reloaded = try await reloadGroupOffMain(preferring: found.vault.vaultID)
+        let updated = reloaded?.epoch == found.epoch ? (reloaded ?? found) : found
         group = updated
         publishPeerDevices(updated)
     }
@@ -458,6 +466,8 @@ extension SyncFolderService {
                 drained = true
                 break
             }
+            guard !isStopped else { return }
+            try Task.checkCancellation()
             let writeContext = WriteContext(
                 found: found, layout: layout, identity: identity, folderProbe: folderProbe, now: now
             )
@@ -473,6 +483,8 @@ extension SyncFolderService {
             wrote = true
         }
         if wrote {
+            guard !isStopped else { return }
+            try Task.checkCancellation()
             let writeContext = WriteContext(
                 found: found, layout: layout, identity: identity, folderProbe: folderProbe, now: now
             )
@@ -502,12 +514,11 @@ private extension SyncFolderService {
             try Task.checkCancellation()
             if todo.count > 1 { set(.receiving(done: index, total: todo.count)) }
             let segment: VerifiedSyncSegment
-            switch try await nextVerifiedSegment(at: index, context: context, water: &pendingWater) {
+            switch try await nextVerifiedSegment(at: index, context: context, water: pendingWater) {
             case let .segment(resolvedIndex, verified):
                 index = resolvedIndex
                 segment = verified
             case .skip:
-                batch.hasManifests = true
                 index += 1
                 continue
             case .wait:

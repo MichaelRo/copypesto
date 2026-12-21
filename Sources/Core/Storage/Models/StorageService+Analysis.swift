@@ -329,13 +329,13 @@ extension StorageService {
         if item.syncOrigin != nil, item.syncFingerprint == item.syncFingerprintValue(analysisPending: true) {
             item.syncFingerprint = item.syncFingerprintValue()
         }
-        keepRecognizedText(analysis.recognizedText, for: item)
         do {
             try saveOrRollback()
         } catch {
             Self.analysisLogger.error("Analysis not saved: \(error.localizedDescription, privacy: .public)")
             return
         }
+        keepRecognizedText(analysis.recognizedText, for: item)
         mirrorToLastItemFile(item)
         startEmbedding(for: item, text: input.text)
     }

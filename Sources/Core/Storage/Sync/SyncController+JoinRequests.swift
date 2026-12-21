@@ -89,7 +89,9 @@ public extension SyncController {
         let url = layout.grants(approverID).appendingPathComponent("\(request.deviceID).pestogrant")
         guard let data = SyncSmallFile.read(url),
               let grant = try? SyncGrant.parse(data),
-              case let .ready(group) = try? openGroup() else { return false }
-        return grant.vaultID == request.vaultID && grant.epoch == group.epoch
+              case let .ready(group) = try? openGroup(),
+              grant.vaultID == request.vaultID,
+              grant.epoch == group.epoch else { return false }
+        return grant.verifySignature(against: group.trust, deviceID: approverID)
     }
 }

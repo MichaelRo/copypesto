@@ -63,21 +63,46 @@ public actor ThumbnailService {
         !Task.isCancelled && generations.withLock { $0.token(for: id) == token }
     }
 
+    private nonisolated static func storeStillIfCurrent(
+        _ data: Data, forKey key: NSString, token: InvalidationGenerations.Token, id: UUID
+    )
+    -> Bool {
+        guard !Task.isCancelled else { return false }
+        return generations.withLock { state in
+            guard state.token(for: id) == token else { return false }
+            stillPreviews.setObject(data as NSData, forKey: key, cost: data.count)
+            return true
+        }
+    }
+
+    private nonisolated static func storeAnimatedIfCurrent(
+        _ data: Data, token: InvalidationGenerations.Token, id: UUID
+    )
+    -> Bool {
+        guard !Task.isCancelled else { return false }
+        return generations.withLock { state in
+            guard state.token(for: id) == token else { return false }
+            animatedPreviews.setObject(data as NSData, forKey: id as NSUUID, cost: data.count)
+            return true
+        }
+    }
+
     public nonisolated static func prewarm(id: UUID, imageData: Data, maxPixel: Int) async {
         let key = "\(id.uuidString):\(maxPixel)" as NSString
         guard stillPreviews.object(forKey: key) == nil, !imageData.isGIF else { return }
         let token = currentToken(for: id)
-        guard let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel),
-              isCurrent(token, for: id) else { return }
-        stillPreviews.setObject(png as NSData, forKey: key, cost: png.count)
+        guard let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel) else { return }
+        _ = storeStillIfCurrent(png, forKey: key, token: token, id: id)
     }
 
     public nonisolated static func invalidate(id: UUID) {
-        generations.withLock { $0.invalidate(id: id) }
-        animatedPreviews.removeObject(forKey: id as NSUUID)
-        for maxPixel in [480, 600, 768, 1024, 2048] {
-            let cacheKey: NSString = "\(id.uuidString):\(maxPixel)" as NSString
-            stillPreviews.removeObject(forKey: cacheKey)
+        generations.withLock { state in
+            state.invalidate(id: id)
+            animatedPreviews.removeObject(forKey: id as NSUUID)
+            for maxPixel in [480, 600, 768, 1024, 2048] {
+                let cacheKey: NSString = "\(id.uuidString):\(maxPixel)" as NSString
+                stillPreviews.removeObject(forKey: cacheKey)
+            }
         }
         Task { @MainActor in
             ThumbnailCache.shared.remove(for: id)
@@ -85,9 +110,11 @@ public actor ThumbnailService {
     }
 
     public nonisolated static func clearAll() {
-        generations.withLock { $0.invalidateAll() }
-        animatedPreviews.removeAllObjects()
-        stillPreviews.removeAllObjects()
+        generations.withLock { state in
+            state.invalidateAll()
+            animatedPreviews.removeAllObjects()
+            stillPreviews.removeAllObjects()
+        }
         if Thread.isMainThread {
             MainActor.assumeIsolated { ThumbnailCache.shared.clear() }
         } else {
@@ -126,19 +153,17 @@ public actor ThumbnailService {
                 maxPixel: maxPixel,
                 maxFrames: Self.maxAnimatedFrames
             ) {
-                if Self.isCurrent(token, for: itemID) {
-                    Self.animatedPreviews.setObject(gif as NSData, forKey: itemID as NSUUID, cost: gif.count)
-                }
+                guard Self.storeAnimatedIfCurrent(gif, token: token, id: itemID) else { return nil }
                 return Thumbnail(data: gif, isAnimated: true)
             }
         }
         if let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel) {
-            if Self.isCurrent(token, for: itemID) {
-                Self.stillPreviews.setObject(png as NSData, forKey: stillKey, cost: png.count)
-            }
+            guard Self.storeStillIfCurrent(png, forKey: stillKey, token: token, id: itemID) else { return nil }
             return Thumbnail(data: png, isAnimated: false)
         }
-        guard let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel) else {
+        guard let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel),
+              Self.isCurrent(token, for: itemID) else
+        {
             return nil
         }
         return Thumbnail(data: svg, isAnimated: false)

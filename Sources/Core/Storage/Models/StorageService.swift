@@ -174,7 +174,8 @@ public actor StorageService: ModelActor {
             onlyAdvanceTimestamp: !options.bumpsExistingDuplicate,
             collectionID: validCollectionID,
             assignCollectionOnlyIfUnfiled: options.assignCollectionOnlyIfUnfiled,
-            recordsLocalCapture: options.recordsLocalCapture
+            recordsLocalCapture: options.recordsLocalCapture,
+            wipeGeneration: generation
         ) {
             return nil
         }
@@ -203,16 +204,17 @@ public actor StorageService: ModelActor {
         let perceptualHash = readings.hash
         if options.checksLookalikePicture,
            let pHash = perceptualHash,
-           let similar = await perceptualDuplicate(
+           let similarID = await perceptualDuplicate(
                of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight
            )
         {
+            try checkHistoryWipe(generation)
             if options.popsLookalikePicture {
-                let similarID = similar.id
                 let appRecord = await resolveDuplicateSource(
                     isRemote: capture.isRemote, bundleID: capture.sourceBundleID
                 )
+                try checkHistoryWipe(generation)
                 var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
                 byID.fetchLimit = 1
                 if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
@@ -235,7 +237,11 @@ public actor StorageService: ModelActor {
                     return nil
                 }
             } else {
-                return nil
+                var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
+                byID.fetchLimit = 1
+                if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
+                    return nil
+                }
             }
         }
 

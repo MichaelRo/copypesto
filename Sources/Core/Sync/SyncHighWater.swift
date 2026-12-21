@@ -89,6 +89,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     public private(set) var departed: Set<String>?
     /// This device's own highest written log segment in the current epoch.
     public private(set) var ownLogEnd: OwnLogEnd?
+    /// Monotonic highest sequence this device has written across epochs, preserved across Reset Sync so this device
+    /// never trusts unauthenticated filenames to pick its next sequence number.
+    public private(set) var ownSequenceFloor: UInt64?
 
     private static let maxHoles = 64
 
@@ -119,6 +122,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     }
 
     public mutating func recordOwnLogEnd(epoch: UInt32, sequence: UInt64, manifestHash: String) {
+        if sequence > (ownSequenceFloor ?? 0) {
+            ownSequenceFloor = sequence
+        }
         if let existing = ownLogEnd, existing.epoch == epoch, existing.sequence > sequence { return }
         ownLogEnd = OwnLogEnd(epoch: epoch, sequence: sequence, manifestHash: manifestHash)
     }
@@ -151,24 +157,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
             return .duplicate
         }
         if manifest.firstSequence <= mark.sequence { throw SyncError.fork }
-        if mark.manifestHash == SyncManifest.zeroHash, manifest.previousManifestHash == SyncManifest.zeroHash {
-            return .apply
-        }
         if manifest.firstSequence > mark.sequence + 1 { return manifest.snapshot == true ? .apply : .gap }
         guard manifest.previousManifestHash == mark.manifestHash else { throw SyncError.brokenChain }
         return .apply
-    }
-
-    /// Remembers an older-epoch segment skipped before this peer wrote any segment in `epoch`, so future passes do not
-    /// re-read older-epoch files. Never overwrites a real applied mark in `epoch`.
-    public mutating func recordSkippedEpoch(deviceID: String, epoch: UInt32, throughSequence: UInt64) {
-        if let existing = marks[deviceID], existing.epoch == epoch {
-            guard existing.manifestHash == SyncManifest.zeroHash, throughSequence > existing.sequence else { return }
-        }
-        marks[deviceID] = Mark(
-            epoch: epoch, sequence: throughSequence, manifestHash: SyncManifest.zeroHash,
-            lastChange: nil, holes: nil
-        )
     }
 
     public mutating func record(_ manifest: SyncManifest) throws {

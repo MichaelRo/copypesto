@@ -309,24 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installSleepWakeObservers()
 
         setupUserDefaultsObserver()
-
-        appState.onAILoading = { [weak self] in self?.aiResultController.showLoading() }
-        appState.onAIResult = { [weak self] result in
-            guard let self else { return }
-            aiResultController.showResult(
-                result,
-                onClose: { [weak self] in
-                    self?.appState.aiResult = nil
-                    self?.aiResultController.hide()
-                },
-                onPaste: { [weak self] in self?.pasteAIResult(result) },
-                onCopy: { [weak self] in self?.appState.copyAIResult(result) },
-                onReadNext: { [weak self] in self?.appState.readNextAIPart() },
-                onCancelPart: { [weak self] in self?.appState.cancelAIPart() },
-                onCombine: { [weak self] in self?.appState.combineAIParts() }
-            )
-        }
-        appState.onAIResultCleared = { [weak self] in self?.aiResultController.hide() }
+        setupAIResultHandlers()
     }
 
     private func setupHotkeyHandlers() {

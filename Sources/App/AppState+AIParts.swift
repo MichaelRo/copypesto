@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import PestoCore
+import SwiftData
 
 extension AppState {
-    func cancelAIWork() {
+    func cancelAIWork(clearLoading: Bool = true) {
         aiRunGeneration &+= 1
         aiPartGeneration &+= 1
         aiTask?.cancel()
         aiTask = nil
         aiPartTask?.cancel()
         aiPartTask = nil
+        if clearLoading, aiIsLoading {
+            aiIsLoading = false
+        }
     }
 
     func shouldRecordSearchQuery(_ query: String) -> Bool {
@@ -20,13 +24,53 @@ extension AppState {
 
     /// Describes an image with the on-device model. Needs no key and sends nothing off this Mac.
     func runImageDescription(_ imageData: Data) {
-        cancelAIWork()
+        cancelAIWork(clearLoading: false)
         let generation = aiRunGeneration
         aiIsLoading = true
         aiTask = Task { [weak self] in
             guard let self else { return }
             let result = await aiCoordinator.describeImage(imageData)
             guard generation == aiRunGeneration else { return }
+            aiTask = nil
+            guard !Task.isCancelled, !isHistoryLocked else {
+                aiIsLoading = false
+                return
+            }
+            publish(result)
+            aiIsLoading = false
+        }
+    }
+
+    /// Renders a bounded thumbnail for `itemID` and describes it inside the tracked AI task so History Lock or a
+    /// newer action cancels thumbnail decoding cleanly.
+    func runImageDescription(itemID: UUID, container: ModelContainer) {
+        cancelAIWork(clearLoading: false)
+        let generation = aiRunGeneration
+        aiIsLoading = true
+        aiTask = Task { [weak self] in
+            guard let self else { return }
+            let service = await ThumbnailServices.shared.service(for: container)
+            let image = await service.thumbnail(for: itemID, maxPixel: 1024)
+            guard generation == aiRunGeneration else { return }
+            guard !Task.isCancelled, !isHistoryLocked else {
+                aiTask = nil
+                aiIsLoading = false
+                return
+            }
+            guard let image else {
+                aiTask = nil
+                publish(AIResult(
+                    action: .describeImage,
+                    sourcePreview: "Image",
+                    result: String(localized: "That picture couldn\u{2019}t be read."),
+                    isError: true
+                ))
+                aiIsLoading = false
+                return
+            }
+            let result = await aiCoordinator.describeImage(image.data)
+            guard generation == aiRunGeneration else { return }
+            aiTask = nil
             guard !Task.isCancelled, !isHistoryLocked else {
                 aiIsLoading = false
                 return
@@ -42,7 +86,7 @@ extension AppState {
         _ action: AIAction, text: String, totalCharacters: Int? = nil, isProtected: Bool = false,
         sourceItemID: UUID? = nil, fullLength: Int? = nil
     ) {
-        cancelAIWork()
+        cancelAIWork(clearLoading: false)
         let generation = aiRunGeneration
         aiIsLoading = true
         aiTask = Task { [weak self] in
@@ -50,14 +94,17 @@ extension AppState {
             if let parts = aiCoordinator.parts(
                 action: action, text: text, totalCharacters: totalCharacters, fullLength: fullLength
             ) {
-                return await startPartsRun(
+                await startPartsRun(
                     action: action, text: text, parts: parts, isProtected: isProtected,
                     sourceItemID: sourceItemID, generation: generation
                 )
+                if generation == aiRunGeneration { aiTask = nil }
+                return
             }
             let result = await aiCoordinator.run(action: action, text: text, totalCharacters: totalCharacters)
                 .protecting(isProtected).madeFrom(sourceItemID)
             guard generation == aiRunGeneration else { return }
+            aiTask = nil
             guard !Task.isCancelled, !isHistoryLocked else {
                 aiIsLoading = false
                 return
@@ -112,9 +159,9 @@ extension AppState {
         publish(current.with(
             result: run.text, progress: run.progress(isReading: true, isCombining: false, failure: nil)
         ))
-        aiPartTask = Task { [aiCoordinator] in
+        aiPartTask = Task { [weak self, aiCoordinator] in
             let outcome = await aiCoordinator.summarizePart(action: run.action, part: part)
-            finishPart(outcome, generation: partGeneration)
+            self?.finishPart(outcome, generation: partGeneration)
         }
     }
 
@@ -127,9 +174,9 @@ extension AppState {
         publish(current.with(
             result: run.text, progress: run.progress(isReading: false, isCombining: true, failure: nil)
         ))
-        aiPartTask = Task { [aiCoordinator] in
+        aiPartTask = Task { [weak self, aiCoordinator] in
             let outcome = await aiCoordinator.combine(action: run.action, answers: run.answersForCombining)
-            guard partGeneration == aiPartGeneration, !Task.isCancelled, !isHistoryLocked,
+            guard let self, partGeneration == aiPartGeneration, !Task.isCancelled, !isHistoryLocked,
                   var latest = aiRun, let latestResult = aiResult else { return }
             aiPartTask = nil
             switch outcome {

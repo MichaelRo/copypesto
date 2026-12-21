@@ -500,7 +500,7 @@ public actor StorageService: ModelActor {
         linkPreviews.delete(ids: deletedIDs)
         recognizedTexts.delete(ids: deletedIDs)
         linkPreviewCache.remove(pages)
-        deletedIDs.forEach { lastItemStore.clear(ifItemID: $0) }
+        lastItemStore.clear(ifItemIDIn: Set(deletedIDs))
         return deletedIDs.count
     }
 

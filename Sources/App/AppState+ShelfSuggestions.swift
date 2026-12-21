@@ -13,6 +13,12 @@ extension AppState {
             AppDefaults.store.set(Int(Date.now.timeIntervalSince1970), for: Setting.shelfSuggestionsArmedAt)
         }
 
+        guard AppDefaults.store.value(for: Setting.shelfSuggestionsEnabled) else {
+            shelfSuggestionFacts = nil
+            await pruneShelfSuggestionLedger()
+            return
+        }
+
         let facts: ShelfSuggestionFacts? = if let provider = shelfFactsProvider {
             await provider()
         } else {
@@ -157,7 +163,8 @@ extension AppState {
               !isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)),
               !isSearching,
               !otherBannerVisible,
-              shelfSuggestion == nil else { return }
+              shelfSuggestion == nil,
+              AppDefaults.store.value(for: Setting.shelfSuggestionsEnabled) else { return }
 
         shelfSuggestionDwellTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(450))

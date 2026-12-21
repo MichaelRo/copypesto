@@ -279,10 +279,7 @@ public enum WidgetSnapshotSelection {
         for item in pinned where pins.count < WidgetSnapshotPolicy.maxPinned
             && item.isPinned
             && item.collectionID == nil
-            && mayInclude(
-                item,
-                reader: reader
-            )
+            && (chosen[item.id] != nil || mayInclude(item, reader: reader))
         {
             if let known = chosen[item.id] {
                 pins.append(known)
@@ -296,10 +293,9 @@ public enum WidgetSnapshotSelection {
         var extra: [WidgetClip] = []
         for members in collections.prefix(WidgetSnapshotPolicy.maxCollections) {
             var listed: [UUID] = []
-            for item in members.items where listed.count < WidgetSnapshotPolicy.maxClips && mayInclude(
-                item,
-                reader: reader
-            ) {
+            for item in members.items where listed.count < WidgetSnapshotPolicy.maxClips
+                && (chosen[item.id] != nil || mayInclude(item, reader: reader))
+            {
                 guard !listed.contains(item.id) else { continue }
                 if chosen[item.id] == nil {
                     let made = clip(for: item, reader: reader, budget: &budget)

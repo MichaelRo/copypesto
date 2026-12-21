@@ -53,7 +53,10 @@ public enum StorageWork {
     ) async
     -> [UUID] {
         let idContext = ModelContext(container)
-        guard let ids = try? idContext.fetchIdentifiers(FetchDescriptor<ClipboardItem>()) else { return [] }
+        let withVector = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.embeddingCiphertext != nil || $0.legacyEmbeddingData != nil }
+        )
+        guard let ids = try? idContext.fetchIdentifiers(withVector) else { return [] }
         var scored: [(UUID, Float)] = []
         for start in stride(from: 0, to: ids.count, by: pageSize) {
             if Task.isCancelled { return [] }

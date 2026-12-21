@@ -129,7 +129,10 @@ public final class WidgetSnapshotKeeper {
     /// Starts following saves in `container` without asking WidgetKit yet.
     public func observeHistory() {
         if observer == nil {
-            observer = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in self?.historyChanged() }
+            observer = ModelSaveObserver.observeChanges(in: container) { [weak self] change in
+                if let change, change.touchesNoClip, !change.touchesPinboard { return }
+                self?.historyChanged()
+            }
         }
     }
 

@@ -226,8 +226,7 @@ extension SyncFolderService {
     -> SegmentStep {
         let name = context.todo[index]
         let url = layout.log(context.device).appendingPathComponent(name)
-        let hasAppliedMark = water.mark(for: context.device)?.epoch == context.found.epoch
-        let cacheKey = hasAppliedMark ? nil : skippedKey(
+        let cacheKey = skippedKey(
             device: context.device, epoch: context.found.epoch, name: name, url: url
         )
         if let cacheKey, skippedOldEpochSegments.contains(cacheKey) { return .skip }
@@ -238,7 +237,6 @@ extension SyncFolderService {
         case let .verified(verified):
             return .segment(index: index, verified)
         case .olderEpoch:
-            if hasAppliedMark { throw SyncError.wrongEpoch }
             rememberSkippedOldEpoch(cacheKey)
             return .skip
         case .notHere:

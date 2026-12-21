@@ -17,6 +17,10 @@ struct InvalidationGenerations {
         Token(global: global, item: perItem[id] ?? 0)
     }
 
+    func wasGloballyInvalidated(since prior: Token) -> Bool {
+        global != prior.global
+    }
+
     mutating func invalidate(id: UUID) {
         if perItem.count >= Self.maxItems, perItem[id] == nil {
             invalidateAll()

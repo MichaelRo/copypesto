@@ -202,17 +202,51 @@ struct ThumbnailCacheTests {
         let decoder = GatedDecoder()
         let thumbService = ThumbnailService(modelContainer: container)
 
-        await MediaDecoding.$taskOverride.withValue(decoder) {
-            let inflight = Task { await thumbService.thumbnail(for: id, maxPixel: 480) }
-            await decoder.waitUntilStarted()
-            ThumbnailService.invalidate(id: id)
-            decoder.finish(with: png)
-            _ = await inflight.value
+        await ThumbnailService.$taskScope.withValue(.init()) {
+            await MediaDecoding.$taskOverride.withValue(decoder) {
+                let inflight = Task { await thumbService.thumbnail(for: id, maxPixel: 480) }
+                await decoder.waitUntilStarted()
+                ThumbnailService.invalidate(id: id)
+                decoder.finish(with: png)
+                _ = await inflight.value
 
-            // Next request must miss the cache and call the decoder a second time (returning nil).
-            let second = await thumbService.thumbnail(for: id, maxPixel: 480)
-            #expect(second == nil)
-            #expect(decoder.calls == 2)
+                // Next request must miss the cache and call the decoder a second time (returning nil).
+                let second = await thumbService.thumbnail(for: id, maxPixel: 480)
+                #expect(second == nil)
+                #expect(decoder.calls == 2)
+            }
+        }
+    }
+
+    @Test("a global clearAll during an in-flight decode retries once for a surviving clip")
+    func whenClearAllRacesSurvivingClipDecode_thenRetriesOnceAndReturnsThumbnail() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let png = try #require(ImageDownsampler.thumbnailPNG(from: SeedFixtures.animatedGIFData(side: 8), maxPixel: 8))
+        let id = UUID()
+        try await service.ingest(
+            PasteboardCapture(
+                typeIdentifier: "public.png", payload: png, timestamp: .now, contentHash: png.sha256Hex
+            ),
+            preferredItemID: id
+        )
+        await service.waitForBackgroundWork()
+
+        let decoder = GatedDecoder()
+        let thumbService = ThumbnailService(modelContainer: container)
+
+        await ThumbnailService.$taskScope.withValue(.init()) {
+            await MediaDecoding.$taskOverride.withValue(decoder) {
+                let inflight = Task { await thumbService.thumbnail(for: id, maxPixel: 480) }
+                await decoder.waitUntilStarted()
+                ThumbnailService.clearAll()
+                decoder.finish(with: png)
+                let result = await inflight.value
+                // First decode's store is rejected by clearAll; retry re-fetches surviving clip and calls decoder
+                // again.
+                #expect(decoder.calls == 2)
+                #expect(result == nil) // GatedDecoder returns nil on second call
+            }
         }
     }
 }

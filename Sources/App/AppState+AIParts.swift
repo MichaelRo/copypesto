@@ -11,8 +11,13 @@ extension AppState {
         aiTask = nil
         aiPartTask?.cancel()
         aiPartTask = nil
-        if clearLoading, aiIsLoading {
-            aiIsLoading = false
+        if clearLoading {
+            if aiIsLoading {
+                aiIsLoading = false
+            }
+            if aiResult != nil {
+                aiResult = nil
+            }
         }
     }
 

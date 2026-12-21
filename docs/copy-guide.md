@@ -59,6 +59,16 @@ spelling. Search keywords may list both spellings ("colour", "sanitise") so eith
 - Errors say what failed and what to do next: "Couldn't delete the clip." plus a next step when there is one.
 - Numbers with units and plurals go through the localization system, never string concatenation.
 
+## Release notes (going forward)
+Release notes are one of the few places where the maker's voice can show through (`CHANGELOG.md`, website `/releases/` and Sparkle updates, and App Store *What's New*). Keep them unmistakably Pesto:
+- **One dry wink per release, never a pun parade.** Put the Pesto touch in a single short opener (or quiet closing line), then let the bullets stay crisp, calm, and scannable.
+- **Jar, shelf, lid, fresh batch: never Italian caricatures or hype.** No exclamation marks, no "Fresh out of the kitchen!", no fake enthusiasm. Dry, understated, human.
+- **Security, privacy, and cryptography bullets stay completely plain.** Readers checking sync encryption, locks, or secret handling want exact facts, never jokes.
+- **Tailor the three surfaces:**
+  - `CHANGELOG.md`: Keep a Changelog sections (`Added`, `Changed`, `Fixed`), with an optional one-line dry summary under the version heading and factual bullets.
+  - Website `/releases/` and Sparkle (`copypesto-website/src/content/releases/<version>.md`): Lead with one dry Pesto line, followed by plain, human-paced paragraphs (less internal jargon than `CHANGELOG.md`).
+  - App Store *What's New* (`docs/app-store-ios.md`): One short opener or closer plus tight, scannable bullets (no em-dashes, within `validate-app-store-metadata.mjs` limits).
+
 ## Localization
 - Counted words go through `CountText` or `String(localized: "\(count) clips …")`, with the one and other forms in
   `Sources/Resources/Localizable.xcstrings`; `VocabularyTests` fails on `(s)` and on a count ternary.

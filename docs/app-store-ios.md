@@ -62,6 +62,8 @@ Check each line against the build being submitted: a feature that is not in it c
 > • Faster, reliable link previews for rich pages with built-in anti-CAPTCHA protection and an encrypted preview cache
 > • Adding a note under All always brings it to the top, plus keyboard search key polish, clearer AutoFill setup, and automatic Sync reset recovery
 
+Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
+
 Parked since ADR 0001 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
 
 ## App Privacy (the "nutrition label")

@@ -144,7 +144,11 @@ struct MobileQuickInsertThumbnailTests {
         defer { try? FileManager.default.removeItem(at: fixture.target.file.root) }
         library.state.quickInsert = fixture.target
         await library.state.writeQuickInsertAsync()
+        // Suppress the 1 s foreground debounce while seeding the clip so CI slowness cannot rewrite the set before
+        // `refreshQuickInsertAfterBackgroundSync` runs.
+        fixture.setting.isOn = false
         try await library.add("pulled in the background")
+        fixture.setting.isOn = true
         #expect(try fixture.read().entries.isEmpty)
 
         await library.state.refreshQuickInsertAfterBackgroundSync(exchanged: false)

@@ -428,7 +428,8 @@ struct TwoProcessSyncTests {
 
         let turnedOn = try peer.send(["op": "turnOn"])
         #expect(turnedOn.ok && turnedOn.isEnabled == true)
-        _ = try peer.send(["op": "copy", "text": "cloud-status-probe"])
+        let copied = try peer.send(["op": "copy", "text": "cloud-status-probe"])
+        #expect(copied.ok)
         try await pollUntil {
             _ = try peer.send(["op": "syncNow"])
             let status = try peer.send(["op": "cloudStatus"])
@@ -449,6 +450,11 @@ struct TwoProcessSyncTests {
 
         let traversal = try peer.send(["op": "evict", "relativePath": "../outside.txt"])
         #expect(traversal.ok == false)
+
+        let symlinkURL = syncDir.appendingPathComponent("sneaky-link")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: root)
+        let symlinkEvict = try peer.send(["op": "evict", "relativePath": "sneaky-link"])
+        #expect(symlinkEvict.ok == false)
     }
 }
 #endif

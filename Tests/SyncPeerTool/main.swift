@@ -352,7 +352,9 @@ final class PeerHost {
     @MainActor
     private func cloudStatusResponse() throws -> PeerResponse {
         var resp = baseResponse()
-        let folderVals = try? syncDir.resourceValues(forKeys: [.isUbiquitousItemKey])
+        var freshSyncDir = URL(fileURLWithPath: syncDir.path, isDirectory: true)
+        freshSyncDir.removeAllCachedResourceValues()
+        let folderVals = try? freshSyncDir.resourceValues(forKeys: [.isUbiquitousItemKey])
         resp.folderIsUbiquitous = folderVals?.isUbiquitousItem == true
 
         let keys: Set<URLResourceKey> = [
@@ -398,6 +400,17 @@ final class PeerHost {
             let resolved = candidate.resolvingSymlinksInPath().standardizedFileURL
             guard resolved.path.hasPrefix(rootPrefix) else {
                 return PeerResponse(ok: false, error: "relativePath escapes syncDir")
+            }
+            var info = stat()
+            guard lstat(candidate.path, &info) == 0 else {
+                return PeerResponse(ok: false, error: "relativePath does not exist")
+            }
+            let fileType = info.st_mode & S_IFMT
+            guard fileType == S_IFREG else {
+                return PeerResponse(
+                    ok: false,
+                    error: "relativePath must be a regular file (not a symlink or directory)"
+                )
             }
             targets = [(resolved, relativePath)]
         } else {

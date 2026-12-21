@@ -6,34 +6,47 @@ Guardrails:
 - Refuses to run unless PESTO_ICLOUD_TEST_ACCOUNT_ACK=1 and PESTO_ICLOUD_TEST_FOLDER
   resolves inside com~apple~CloudDocs with isUbiquitous == true.
 - --allow-local-dry-run exercises the full orchestration protocol against a temporary
-  local folder without touching iCloud Drive.
+  local folder without touching iCloud Drive (and rejects --folder).
 - Always operates inside a unique per-run subfolder and cleans it up on exit.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import contextlib
 import json
 import os
+import posixpath
 import re
+import selectors
 import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Iterator
 
 REMOTE_TARGET_RE = re.compile(r"^[A-Za-z0-9._-]+(@[A-Za-z0-9._:-]+)?$")
+SESSION_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 CLOUD_DOCS_COMPONENT = "com~apple~CloudDocs"
+SENSITIVE_RESPONSE_KEYS = frozenset({"recoveryKey", "key"})
 
 
 class GuardrailError(ValueError):
     """Raised when safety guardrails prevent touching a non-test or unsafe target."""
+
+
+def redact_response(resp: dict[str, Any]) -> dict[str, Any]:
+    return {
+        k: ("<redacted>" if k in SENSITIVE_RESPONSE_KEYS and v is not None else v)
+        for k, v in resp.items()
+    }
 
 
 def validate_guardrails(
@@ -42,7 +55,9 @@ def validate_guardrails(
     allow_local_dry_run: bool,
 ) -> Path | None:
     if allow_local_dry_run:
-        return folder.resolve() if folder is not None else None
+        if folder is not None:
+            raise GuardrailError("--folder cannot be used with --allow-local-dry-run")
+        return None
 
     if env.get("PESTO_ICLOUD_TEST_ACCOUNT_ACK") != "1":
         raise GuardrailError(
@@ -75,10 +90,38 @@ def validate_guardrails(
     return resolved
 
 
+def validate_remote_folder(remote_base_folder: str) -> str:
+    if not remote_base_folder or not remote_base_folder.startswith("/"):
+        raise GuardrailError(
+            f"Remote folder must be an absolute path inside {CLOUD_DOCS_COMPONENT}: {remote_base_folder!r}"
+        )
+    raw_parts = PurePosixPath(remote_base_folder).parts
+    if ".." in raw_parts:
+        raise GuardrailError(f"Remote folder must not contain '..': {remote_base_folder!r}")
+    normalized = posixpath.normpath(remote_base_folder)
+    norm_parts = PurePosixPath(normalized).parts
+    if CLOUD_DOCS_COMPONENT not in norm_parts:
+        raise GuardrailError(
+            f"Remote folder must be inside {CLOUD_DOCS_COMPONENT}: {normalized!r}"
+        )
+    if norm_parts[-1] == CLOUD_DOCS_COMPONENT:
+        raise GuardrailError(
+            f"Refusing to run directly in the root of {CLOUD_DOCS_COMPONENT} on remote host; "
+            "pass a dedicated test subfolder."
+        )
+    return normalized
+
+
 def validate_remote_target(remote: str) -> str:
     if not remote or remote.startswith("-") or not REMOTE_TARGET_RE.match(remote):
         raise GuardrailError(f"Invalid --remote target: {remote!r}")
     return remote
+
+
+def validate_session_id(session: str) -> str:
+    if not session or not SESSION_ID_RE.match(session):
+        raise GuardrailError(f"Invalid session identifier: {session!r}")
+    return session
 
 
 @contextlib.contextmanager
@@ -89,7 +132,14 @@ def managed_run_folder(base_folder: Path) -> Iterator[Path]:
     try:
         yield run_dir
     finally:
-        shutil.rmtree(run_dir, ignore_errors=True)
+        for attempt in range(3):
+            shutil.rmtree(run_dir, ignore_errors=True)
+            if not run_dir.exists():
+                break
+            if attempt < 2:
+                time.sleep(0.5)
+        if run_dir.exists():
+            print(f"warning: failed to remove temporary run folder: {run_dir}", file=sys.stderr)
 
 
 def find_sync_peer_tool(repo_root: Path) -> Path | None:
@@ -114,19 +164,30 @@ def build_remote_ssh_command(
     device_name: str,
 ) -> list[str]:
     validated = validate_remote_target(remote)
-    remote_tmp = f"/tmp/pesto-icloud-peer-{session}"
+    validated_session = validate_session_id(session)
+    remote_tmp = f"/tmp/pesto-icloud-peer-{validated_session}"
     remote_cmd = (
-        f"mkdir -p {shlex.quote(remote_tmp)}/ui {shlex.quote(remote_tmp)}/store && "
-        f"XCTestSessionIdentifier={shlex.quote(session)} "
+        f"umask 077 && mkdir -p -m 700 {shlex.quote(remote_tmp)} "
+        f"{shlex.quote(remote_tmp + '/ui')} {shlex.quote(remote_tmp + '/store')} && "
+        f"XCTestSessionIdentifier={shlex.quote(validated_session)} "
         f"PESTO_UITEST_DIR={shlex.quote(remote_tmp + '/ui')} "
-        f"PESTO_UITEST_SESSION={shlex.quote(session)} "
+        f"PESTO_UITEST_SESSION={shlex.quote(validated_session)} "
         f"{shlex.quote(remote_tool)} -UITestMode "
         f"--store-dir {shlex.quote(remote_tmp + '/store')} "
         f"--sync-dir {shlex.quote(remote_run_dir)} "
         f"--device-id {shlex.quote(device_id)} "
         f"--device-name {shlex.quote(device_name)}"
     )
-    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", validated, remote_cmd]
+    return [
+        "ssh",
+        "-o", "BatchMode=yes",
+        "-o", "ConnectTimeout=15",
+        "-o", "ServerAliveInterval=15",
+        "-o", "ServerAliveCountMax=3",
+        "--",
+        validated,
+        remote_cmd,
+    ]
 
 
 class PeerClient:
@@ -136,30 +197,75 @@ class PeerClient:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
+            bufsize=0,
             env=env,
         )
+        self._buf = bytearray()
+        self._stderr_lines: collections.deque[str] = collections.deque(maxlen=200)
+        self._stderr_thread = threading.Thread(target=self._drain_stderr, daemon=True)
+        self._stderr_thread.start()
 
-    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _drain_stderr(self) -> None:
+        stderr = self._proc.stderr
+        if stderr is None:
+            return
+        try:
+            for raw_line in iter(stderr.readline, b""):
+                self._stderr_lines.append(raw_line.decode("utf-8", errors="replace").rstrip())
+        except Exception:
+            pass
+
+    def _stderr_summary(self) -> str:
+        return "\n".join(self._stderr_lines).strip()
+
+    def send(self, payload: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
         assert self._proc.stdin is not None and self._proc.stdout is not None
-        self._proc.stdin.write(json.dumps(payload) + "\n")
+        encoded = (json.dumps(payload) + "\n").encode("utf-8")
+        self._proc.stdin.write(encoded)
         self._proc.stdin.flush()
-        line = self._proc.stdout.readline()
-        if not line:
-            stderr = self._proc.stderr.read() if self._proc.stderr else ""
-            raise RuntimeError(f"SyncPeerTool exited unexpectedly (rc={self._proc.poll()}): {stderr.strip()}")
-        return json.loads(line)
 
-    def close(self) -> None:
+        deadline = time.monotonic() + timeout
+        stdout_fd = self._proc.stdout.fileno()
+        while True:
+            nl = self._buf.find(b"\n")
+            if nl != -1:
+                raw_line = bytes(self._buf[:nl])
+                del self._buf[: nl + 1]
+                return json.loads(raw_line.decode("utf-8"))
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(
+                    f"SyncPeerTool timed out after {timeout:.1f}s waiting for response to op={payload.get('op')!r}"
+                )
+
+            with selectors.DefaultSelector() as sel:
+                sel.register(stdout_fd, selectors.EVENT_READ)
+                events = sel.select(timeout=remaining)
+            if not events:
+                raise TimeoutError(
+                    f"SyncPeerTool timed out after {timeout:.1f}s waiting for response to op={payload.get('op')!r}"
+                )
+            chunk = os.read(stdout_fd, 65536)
+            if not chunk:
+                self._stderr_thread.join(timeout=1.0)
+                raise RuntimeError(
+                    f"SyncPeerTool exited unexpectedly (rc={self._proc.poll()}): {self._stderr_summary()}"
+                )
+            self._buf.extend(chunk)
+
+    def close(self, wait_timeout: float = 10.0) -> None:
         try:
             if self._proc.poll() is None:
+                if self._proc.stdin is not None:
+                    try:
+                        self._proc.stdin.write(b'{"op":"quit"}\n')
+                        self._proc.stdin.flush()
+                        self._proc.stdin.close()
+                    except Exception:
+                        pass
                 try:
-                    self.send({"op": "quit"})
-                except Exception:
-                    pass
-                try:
-                    self._proc.wait(timeout=10)
+                    self._proc.wait(timeout=wait_timeout)
                 except subprocess.TimeoutExpired:
                     self._proc.terminate()
                     try:
@@ -174,6 +280,7 @@ class PeerClient:
                         pipe.close()
                     except Exception:
                         pass
+            self._stderr_thread.join(timeout=1.0)
 
 
 def start_local_peer(
@@ -212,13 +319,57 @@ def poll_until(timeout_seconds: float, interval_seconds: float, fn) -> Any:
         if last_val:
             return last_val
         time.sleep(interval_seconds)
-    raise TimeoutError(f"Timed out after {timeout_seconds:.1f}s (last={last_val!r})")
+    display = redact_response(last_val) if isinstance(last_val, dict) else last_val
+    raise TimeoutError(f"Timed out after {timeout_seconds:.1f}s (last={display!r})")
 
 
 def _assert_ok(resp: dict[str, Any], label: str) -> dict[str, Any]:
     if not resp.get("ok"):
-        raise RuntimeError(f"{label} failed: {resp}")
+        raise RuntimeError(f"{label} failed: {redact_response(resp)}")
     return resp
+
+
+def _require_ubiquitous_folder(peer: PeerClient, label: str, folder_display: str, wait_seconds: float) -> None:
+    try:
+        poll_until(
+            wait_seconds,
+            0.5,
+            lambda: _assert_ok(peer.send({"op": "cloudStatus"}), f"{label}.cloudStatus").get("folderIsUbiquitous"),
+        )
+    except TimeoutError as exc:
+        raise GuardrailError(
+            f"Folder is not ubiquitous according to macOS iCloud Drive: {folder_display}"
+        ) from exc
+
+
+def _wait_for_remote_run_dir(*, remote: str, remote_run_dir: str, timeout_seconds: float) -> None:
+    probe_cmd = (
+        f"test -d {shlex.quote(remote_run_dir)} && "
+        f"[ -n \"$(ls -A {shlex.quote(remote_run_dir)} 2>/dev/null)\" ]"
+    )
+    ssh_probe = [
+        "ssh",
+        "-o", "BatchMode=yes",
+        "-o", "ConnectTimeout=15",
+        "--",
+        remote,
+        probe_cmd,
+    ]
+
+    def _ready() -> bool:
+        try:
+            res = subprocess.run(
+                ssh_probe,
+                check=False,
+                timeout=15,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return res.returncode == 0
+        except subprocess.TimeoutExpired:
+            return False
+
+    poll_until(timeout_seconds, 1.0, _ready)
 
 
 def run_single_host_check(
@@ -247,17 +398,13 @@ def run_single_host_check(
             )
             peer_b: PeerClient | None = None
             try:
+                if not allow_local_dry_run:
+                    _require_ubiquitous_folder(peer_a, "peer_a", str(run_dir), min(10.0, timeout_seconds))
+
                 turned_on = _assert_ok(peer_a.send({"op": "turnOn"}), "peer_a.turnOn")
                 recovery_key = turned_on.get("recoveryKey")
                 if not recovery_key:
-                    raise RuntimeError(f"peer_a.turnOn returned no recoveryKey: {turned_on}")
-
-                if not allow_local_dry_run:
-                    init_cloud = _assert_ok(peer_a.send({"op": "cloudStatus"}), "peer_a.cloudStatus")
-                    if not init_cloud.get("folderIsUbiquitous"):
-                        raise GuardrailError(
-                            f"Folder is not ubiquitous according to macOS iCloud Drive: {run_dir}"
-                        )
+                    raise RuntimeError(f"peer_a.turnOn returned no recoveryKey: {redact_response(turned_on)}")
 
                 _assert_ok(peer_a.send({"op": "copy", "text": marker}), "peer_a.copy")
 
@@ -273,8 +420,12 @@ def run_single_host_check(
                 evict_resp = _assert_ok(peer_a.send({"op": "evict"}), "peer_a.evict")
                 evicted_count = int(evict_resp.get("evictedCount") or 0)
                 if not allow_local_dry_run:
-                    if evicted_count == 0:
-                        raise RuntimeError(f"Expected ubiquitous files to evict, got: {evict_resp}")
+                    expected_files = int(upload_status.get("fileCount") or 1)
+                    if evict_resp.get("evictErrors") or evicted_count < expected_files:
+                        raise RuntimeError(
+                            f"Expected all {expected_files} ubiquitous files to evict cleanly, "
+                            f"got: {redact_response(evict_resp)}"
+                        )
                     poll_until(
                         timeout_seconds,
                         0.5,
@@ -294,7 +445,7 @@ def run_single_host_check(
                     "peer_b.useRecoveryKey",
                 )
                 if (use_resp.get("flow") or "").startswith("failed:"):
-                    raise RuntimeError(f"peer_b.useRecoveryKey failed flow: {use_resp}")
+                    raise RuntimeError(f"peer_b.useRecoveryKey failed flow: {redact_response(use_resp)}")
                 if use_resp.get("flow") == "joinOffer":
                     _assert_ok(peer_b.send({"op": "confirmJoin"}), "peer_b.confirmJoin")
 
@@ -328,8 +479,14 @@ def run_single_host_check(
                 }
             finally:
                 if peer_b is not None:
-                    peer_b.close()
-                peer_a.close()
+                    try:
+                        peer_b.close()
+                    except Exception:
+                        pass
+                try:
+                    peer_a.close()
+                except Exception:
+                    pass
 
 
 def run_two_host_check(
@@ -344,9 +501,8 @@ def run_two_host_check(
 ) -> dict[str, Any]:
     validated = validate_guardrails(base_folder, env, allow_local_dry_run=False)
     assert validated is not None
-    validate_remote_target(remote)
-    if CLOUD_DOCS_COMPONENT not in Path(remote_base_folder).parts:
-        raise GuardrailError(f"Remote folder must be inside {CLOUD_DOCS_COMPONENT}: {remote_base_folder}")
+    validated_remote = validate_remote_target(remote)
+    validated_remote_folder = validate_remote_folder(remote_base_folder)
 
     marker = f"iCloud-TwoHost-{uuid.uuid4().hex[:12]}"
     session_b = uuid.uuid4().hex
@@ -354,7 +510,7 @@ def run_two_host_check(
     with tempfile.TemporaryDirectory(prefix="pesto-icloud-work-") as work_tmp:
         work_dir = Path(work_tmp)
         with managed_run_folder(validated) as run_dir:
-            remote_run_dir = f"{remote_base_folder.rstrip('/')}/{run_dir.name}"
+            remote_run_dir = posixpath.join(validated_remote_folder, run_dir.name)
             peer_a = start_local_peer(
                 tool_path=tool_path,
                 work_dir=work_dir,
@@ -364,14 +520,12 @@ def run_two_host_check(
             )
             peer_b: PeerClient | None = None
             try:
+                _require_ubiquitous_folder(peer_a, "peer_a", str(run_dir), min(10.0, timeout_seconds))
+
                 turned_on = _assert_ok(peer_a.send({"op": "turnOn"}), "peer_a.turnOn")
                 recovery_key = turned_on.get("recoveryKey")
                 if not recovery_key:
-                    raise RuntimeError(f"peer_a.turnOn returned no recoveryKey: {turned_on}")
-
-                init_cloud = _assert_ok(peer_a.send({"op": "cloudStatus"}), "peer_a.cloudStatus")
-                if not init_cloud.get("folderIsUbiquitous"):
-                    raise GuardrailError(f"Folder is not ubiquitous: {run_dir}")
+                    raise RuntimeError(f"peer_a.turnOn returned no recoveryKey: {redact_response(turned_on)}")
 
                 _assert_ok(peer_a.send({"op": "copy", "text": marker}), "peer_a.copy")
                 poll_until(
@@ -383,8 +537,14 @@ def run_two_host_check(
                     )[1],
                 )
 
+                _wait_for_remote_run_dir(
+                    remote=validated_remote,
+                    remote_run_dir=remote_run_dir,
+                    timeout_seconds=timeout_seconds,
+                )
+
                 ssh_argv = build_remote_ssh_command(
-                    remote=remote,
+                    remote=validated_remote,
                     remote_tool=remote_tool,
                     remote_run_dir=remote_run_dir,
                     session=session_b,
@@ -392,13 +552,15 @@ def run_two_host_check(
                     device_name="iCloud Host B",
                 )
                 peer_b = PeerClient(ssh_argv)
+                _require_ubiquitous_folder(peer_b, "peer_b", remote_run_dir, min(10.0, timeout_seconds))
+
                 _assert_ok(peer_b.send({"op": "turnOn"}), "peer_b.turnOn")
                 use_resp = _assert_ok(
                     peer_b.send({"op": "useRecoveryKey", "key": recovery_key}),
                     "peer_b.useRecoveryKey",
                 )
                 if (use_resp.get("flow") or "").startswith("failed:"):
-                    raise RuntimeError(f"peer_b.useRecoveryKey failed flow: {use_resp}")
+                    raise RuntimeError(f"peer_b.useRecoveryKey failed flow: {redact_response(use_resp)}")
                 if use_resp.get("flow") == "joinOffer":
                     _assert_ok(peer_b.send({"op": "confirmJoin"}), "peer_b.confirmJoin")
 
@@ -426,20 +588,38 @@ def run_two_host_check(
                     "ok": True,
                     "mode": "two-host",
                     "dry_run": False,
-                    "remote": remote,
+                    "remote": validated_remote,
                     "marker": marker,
                     "delivered": True,
                     "deletion_propagated": True,
                 }
             finally:
                 if peer_b is not None:
-                    peer_b.close()
-                peer_a.close()
+                    try:
+                        peer_b.close()
+                    except Exception:
+                        pass
+                try:
+                    peer_a.close()
+                except Exception:
+                    pass
                 cleanup_cmd = [
                     "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-                    remote, f"rm -rf {shlex.quote(f'/tmp/pesto-icloud-peer-{session_b}')}",
+                    "--", validated_remote, f"rm -rf {shlex.quote(f'/tmp/pesto-icloud-peer-{session_b}')}",
                 ]
-                subprocess.run(cleanup_cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    subprocess.run(
+                        cleanup_cmd,
+                        check=False,
+                        timeout=30,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                except subprocess.TimeoutExpired:
+                    print(
+                        f"warning: timed out cleaning up remote temp dir on {validated_remote}",
+                        file=sys.stderr,
+                    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -459,8 +639,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
     args = parser.parse_args(argv)
 
+    terminated_signal: list[int] = []
+
     def _handle_signal(signum: int, _frame: Any) -> None:
-        raise KeyboardInterrupt(f"Interrupted by signal {signum}")
+        if not terminated_signal:
+            terminated_signal.append(signum)
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            raise KeyboardInterrupt(f"Interrupted by signal {signum}")
 
     signal.signal(signal.SIGTERM, _handle_signal)
 
@@ -493,6 +678,10 @@ def main(argv: list[str] | None = None) -> int:
                 timeout_seconds=args.timeout,
                 env=dict(os.environ),
             )
+    except KeyboardInterrupt:
+        sig = terminated_signal[0] if terminated_signal else signal.SIGINT
+        print(f"INTERRUPTED (signal {sig})", file=sys.stderr)
+        return 128 + int(sig)
     except (GuardrailError, TimeoutError, RuntimeError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1

@@ -54,7 +54,9 @@ extension StorageService {
         let payload: Data
         let type: String
         if !received.isGIF,
-           let gif = await MediaDecoding.current.animatedGIF(from: received, maxPixel: 600, maxFrames: 60)
+           let gif = await MediaDecoding.current.boundedAnimatedGIF(
+               from: received, maxBytes: Self.largestUpgradedGIFBytes
+           )
         {
             payload = gif
             type = UTType.gif.identifier

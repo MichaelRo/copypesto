@@ -322,10 +322,11 @@ final class MobileAppState: ClipboardShortcutHandling {
         startQuickInsert(container: container)
         startWidget(container: container)
         launchWork = Task(priority: .utility) {
-            _ = LinkPreviewCache.shared
-            await LaunchMigrator.run(LaunchMigration.standard(service: service))
-            // A clip saved before it was judged, when Pesto was last stopped, is judged now, as the Mac does at launch.
+            // Keep LinkPreviewCache disk/Keychain load, launch sealing migrations, and pending analysis completely off
+            // `@MainActor` so upgrading over an existing history never freezes the main thread on launch.
             await StorageWork.offMain(priority: .utility) {
+                _ = LinkPreviewCache.shared
+                await LaunchMigrator.run(LaunchMigration.standard(service: service))
                 await service.resumePendingAnalysis()
                 try? await service.ensureSnippetsCollection()
             }

@@ -43,7 +43,7 @@ public actor ThumbnailService {
     /// `NSCache` is documented thread-safe by Foundation; configured once at initialization.
     private nonisolated(unsafe) static let animatedPreviews: NSCache<NSUUID, NSData> = {
         let cache = NSCache<NSUUID, NSData>()
-        cache.totalCostLimit = 24 * 1024 * 1024
+        cache.totalCostLimit = 48 * 1024 * 1024
         return cache
     }()
 

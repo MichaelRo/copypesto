@@ -2,6 +2,7 @@
 import PestoCore
 import UIKit
 
+@MainActor
 enum MobileSetupText {
     static var isPad: Bool {
         UIDevice.current.userInterfaceIdiom == .pad

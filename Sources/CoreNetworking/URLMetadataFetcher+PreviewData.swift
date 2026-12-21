@@ -327,9 +327,7 @@ public extension URLMetadataFetcher {
     ) async
     -> Data? {
         let mediaDecoder = decoder ?? MediaDecoding.current
-        if let small = await mediaDecoder.animatedGIF(from: raw, maxPixel: 600, maxFrames: 60),
-           small.count <= maxAnimatedGIFBytes
-        {
+        if let small = await mediaDecoder.boundedAnimatedGIF(from: raw, maxBytes: maxAnimatedGIFBytes) {
             return small
         }
         return await mediaDecoder.thumbnailJPEG(from: raw, maxPixel: 600, maxBytes: 49_152)

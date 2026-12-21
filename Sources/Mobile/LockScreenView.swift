@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import LocalAuthentication
 import PestoCore
 import SwiftUI
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import Foundation
 import Observation
 import Testing
 @testable import Pesto
@@ -68,6 +69,60 @@ extension HostedGlobals {
             state.aiIsLoading = false
 
             #expect(loading == 1)
+        }
+
+        @Test("a cancelled collection-chip drag clears draggingPinboardID and isDragging after mouse-up")
+        func whenCollectionChipDragCancels_thenDragStateClears() async {
+            let state = AppState()
+            let chipID = UUID()
+            var buttonDown = true
+
+            state.beginPinboardDrag(
+                chipID,
+                isButtonDown: { buttonDown },
+                pollInterval: .milliseconds(10),
+                settleDelay: .milliseconds(20)
+            )
+            try? await Task.sleep(for: .milliseconds(35))
+            #expect(state.draggingPinboardID == chipID)
+            #expect(state.isDragging)
+
+            buttonDown = false
+            try? await Task.sleep(for: .milliseconds(80))
+            #expect(state.draggingPinboardID == nil)
+            #expect(!state.isDragging)
+        }
+
+        @Test("starting a second collection-chip drag prevents the first watchdog from clearing it")
+        func whenSecondCollectionChipDragStarts_thenFirstWatchdogDoesNotClearIt() async {
+            let state = AppState()
+            let firstID = UUID()
+            let secondID = UUID()
+            var firstButtonDown = false
+            var secondButtonDown = true
+
+            state.beginPinboardDrag(
+                firstID,
+                isButtonDown: { firstButtonDown },
+                pollInterval: .milliseconds(10),
+                settleDelay: .milliseconds(60)
+            )
+            try? await Task.sleep(for: .milliseconds(25))
+            state.beginPinboardDrag(
+                secondID,
+                isButtonDown: { secondButtonDown },
+                pollInterval: .milliseconds(10),
+                settleDelay: .milliseconds(20)
+            )
+            try? await Task.sleep(for: .milliseconds(90))
+            #expect(state.draggingPinboardID == secondID)
+            #expect(state.isDragging)
+
+            firstButtonDown = false
+            secondButtonDown = false
+            try? await Task.sleep(for: .milliseconds(80))
+            #expect(state.draggingPinboardID == nil)
+            #expect(!state.isDragging)
         }
     }
 }

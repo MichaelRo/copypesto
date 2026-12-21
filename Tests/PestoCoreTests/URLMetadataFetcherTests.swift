@@ -68,6 +68,90 @@ struct URLMetadataFetcherTests {
         // PNG header is not a GIF, so the GIF passthrough must not return it.
         #expect(processed != pngHeader)
     }
+
+    @Test("boundedAnimatedGIF steps down dimensions and frames when the first tier exceeds maxBytes")
+    func whenFirstAnimatedGIFTierExceedsCap_thenStepsDownAndKeepsAnimation() async {
+        let calls = Mutex<[(Int, Int)]>([])
+        let decoder = TieredGIFDecoder(
+            animatedResult: { maxPixel, maxFrames in
+                calls.withLock { $0.append((maxPixel, maxFrames)) }
+                if maxPixel >= 600 { return Data(repeating: 0x47, count: 1024) }
+                return Self.tinyGIF
+            },
+            jpegResult: Data([0xFF, 0xD8, 0xFF, 0xD9])
+        )
+        let result = await decoder.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: 256)
+        #expect(result == Self.tinyGIF)
+        let recorded = calls.withLock { $0 }
+        #expect(recorded.count == 2)
+        #expect(recorded[0] == (600, 60))
+        #expect(recorded[1] == (420, 45))
+    }
+
+    @Test("processOGImageData falls back to JPEG only when every animated GIF tier exceeds maxAnimatedGIFBytes")
+    func whenAllAnimatedGIFTiersExceedCap_thenFallsBackToJPEG() async {
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let calls = Mutex<[(Int, Int)]>([])
+        let decoder = TieredGIFDecoder(
+            animatedResult: { maxPixel, maxFrames in
+                calls.withLock { $0.append((maxPixel, maxFrames)) }
+                return Data(repeating: 0x47, count: URLMetadataFetcher.maxAnimatedGIFBytes + 1)
+            },
+            jpegResult: jpeg
+        )
+        let processed = await URLMetadataFetcher.processOGImageData(Self.tinyGIF, decoder: decoder)
+        #expect(processed == jpeg)
+        #expect(calls.withLock { $0.count } == 3)
+    }
+}
+
+private struct TieredGIFDecoder: MediaDecodeBackend {
+    let animatedResult: @Sendable (Int, Int) -> Data?
+    let jpegResult: Data?
+
+    func thumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+        nil
+    }
+
+    func thumbnailJPEG(from _: Data, maxPixel _: Int, maxBytes _: Int) async -> Data? {
+        jpegResult
+    }
+
+    func snapshotThumbnail(from _: Data, maxPixel _: Int, maxBytes _: Int, keepsTransparency _: Bool) async -> Data? {
+        nil
+    }
+
+    func animatedGIF(from _: Data, maxPixel: Int, maxFrames: Int) async -> Data? {
+        animatedResult(maxPixel, maxFrames)
+    }
+
+    func svgThumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
+        nil
+    }
+
+    func pixelDimensions(of _: Data) async -> (width: Int, height: Int)? {
+        nil
+    }
+
+    func opensAsPDF(_: Data, maxBytes _: Int) async -> Bool {
+        false
+    }
+
+    func boundedPNG(from _: Data, maxPixel _: Int) async -> Data? {
+        nil
+    }
+
+    func pictureSignals(from _: Data) async -> PictureSignals? {
+        nil
+    }
+
+    func screeningFrames(from _: Data, maxPixel _: Int, maxFrames _: Int) async -> [Data]? {
+        nil
+    }
+
+    func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
+        nil
+    }
 }
 
 private final class StubURLProtocol: URLProtocol {

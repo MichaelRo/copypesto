@@ -11,7 +11,7 @@ struct FileCardBody: View {
     /// Whether an animated picture plays (the card is in focus or under the pointer, or auto-play is allowed).
     var animates = false
     /// A GIF file is read at most this big to be played on the card; a larger one keeps its still icon.
-    private nonisolated static let maxAnimatedBytes = 10 * 1024 * 1024
+    private nonisolated static let maxAnimatedBytes = 32 * 1024 * 1024
     @State private var animatedPicture: NSImage?
     @State private var thumbnail: NSImage?
     /// Which files are gone and the icon of a single file: both are read off the main thread by `.task`, never while
@@ -113,7 +113,7 @@ struct FileCardBody: View {
             return raw
         }.value
         guard let data,
-              let safeGIF = await MediaDecoding.current.animatedGIF(from: data, maxPixel: 600, maxFrames: 60) else
+              let safeGIF = await MediaDecoding.current.boundedAnimatedGIF(from: data, maxBytes: maxAnimatedBytes) else
         {
             return nil
         }

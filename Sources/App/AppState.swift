@@ -180,7 +180,11 @@ final class AppState {
     /// Set by the shelf's window controller: a clip drag began, so the shelf gets out of its way.
     @ObservationIgnored var onClipDragStarted: (() -> Void)?
     /// UUID of the pinboard collection chip currently being dragged horizontally to reorder.
-    var draggingPinboardID: UUID?
+    var draggingPinboardID: UUID? {
+        didSet { if draggingPinboardID == nil { cancelPinboardDragWatchdog() } }
+    }
+
+    @ObservationIgnored var pinboardDragWatchdog: (token: UInt64, task: Task<Void, Never>?) = (0, nil)
 
     /// `true` while the inline collection name editor in CommandBarView is active.
     /// Gates the global key monitor so typing routes to the editor, not search.

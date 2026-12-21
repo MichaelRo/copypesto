@@ -4,8 +4,8 @@ import os
 import SwiftData
 
 extension StorageService {
-    /// Largest GIF kept in place of a still picture (the same bound a link preview uses).
-    static let largestUpgradedGIFBytes = 16 * 1024 * 1024
+    /// Largest GIF kept in place of a still picture (the same bound a link preview download uses).
+    static let largestUpgradedGIFBytes = 32 * 1024 * 1024
 
     /// Saves a deferred GIF source address locally on a flagged still so an explicit Show can fetch and animate it.
     func storePendingGIFSource(_ address: URL, for itemID: UUID) {
@@ -67,7 +67,9 @@ extension StorageService {
         let data: Data
         if fetched.isGIF {
             data = fetched
-        } else if let converted = await MediaDecoding.current.animatedGIF(from: fetched, maxPixel: 600, maxFrames: 60) {
+        } else if let converted = await MediaDecoding.current.boundedAnimatedGIF(
+            from: fetched, maxBytes: Self.largestUpgradedGIFBytes
+        ) {
             data = converted
         } else {
             return

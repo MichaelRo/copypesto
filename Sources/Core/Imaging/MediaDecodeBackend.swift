@@ -50,6 +50,26 @@ public extension MediaDecodeBackend {
     var decodesInProcess: Bool {
         false
     }
+
+    /// Re-encodes an animated picture into a GIF that fits within `maxBytes`, stepping down pixel size and frame count
+    /// before giving up so large GIFs and animated WebPs keep animating instead of collapsing to a still frame.
+    func boundedAnimatedGIF(
+        from data: Data,
+        maxBytes: Int,
+        tiers: [(maxPixel: Int, maxFrames: Int)] = [(600, 60), (420, 45), (300, 30)]
+    ) async
+    -> Data? {
+        for tier in tiers {
+            guard !Task.isCancelled else { return nil }
+            guard let encoded = await animatedGIF(from: data, maxPixel: tier.maxPixel, maxFrames: tier.maxFrames) else {
+                return nil
+            }
+            if encoded.count <= maxBytes {
+                return encoded
+            }
+        }
+        return nil
+    }
 }
 
 public struct InProcessMediaDecodeBackend: MediaDecodeBackend {

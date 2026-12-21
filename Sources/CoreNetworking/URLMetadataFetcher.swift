@@ -46,15 +46,15 @@ public final class URLMetadataFetcher {
         #endif
     }()
 
-    /// Upper bound for animated GIFs stored on the model. Larger payloads fall
-    /// back to a static JPEG thumbnail to keep memory + SwiftData blobs sane.
-    public nonisolated static let maxAnimatedGIFBytes = 8 * 1024 * 1024
+    /// Upper bound for animated GIFs stored as link previews. Larger payloads step down dimensions/frames first and
+    /// fall back to a static JPEG thumbnail only if the smallest tier still exceeds this cap.
+    public nonisolated static let maxAnimatedGIFBytes = 24 * 1024 * 1024
     /// At most this many pages are fetched at once, and this many results / bytes are kept in memory.
     public nonisolated static let maxConcurrentFetches = 3
     public nonisolated static let maxCachedPreviews = 100
     public nonisolated static let maxCachedBytes = 10 * 1024 * 1024
     nonisolated static let maxSingleMemoryCacheBytes = 4 * 1024 * 1024
-    public nonisolated static let maxDownloadBytes = 16 * 1024 * 1024
+    public nonisolated static let maxDownloadBytes = 32 * 1024 * 1024
 
     public nonisolated static let defaultUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +

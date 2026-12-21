@@ -348,22 +348,6 @@ jobs:
             --notes "$NOTES" \
             --target "${{ github.sha }}"
 
-      - name: Trigger downstream website docs update (optional)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_DISPATCH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "RELEASE_DISPATCH_TOKEN secret not set; skipping downstream dispatch."
-            exit 0
-          fi
-          # Homebrew cask bump runs manually after /appcast.xml is live (scripts/bump-cask.sh).
-          gh api repos/MichaelRo/copypesto-website/dispatches \
-            -f event_type=app-docs-updated \
-            -f "client_payload[tag]=v${VERSION}" \
-            -f "client_payload[sha]=${GITHUB_SHA}"
-
       - name: Summarize dry run
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
         run: |
@@ -377,7 +361,7 @@ jobs:
             else
               echo "- **Sparkle EdDSA:** skipped (no key)"
             fi
-            echo "- **Artifacts / Release / Dispatches:** skipped (\`dry_run=true\`)"
+            echo "- **Artifacts / Release:** skipped (\`dry_run=true\`)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up ephemeral credentials

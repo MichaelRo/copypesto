@@ -96,7 +96,8 @@ struct KeyboardSettingsView: View {
                 KeyboardSizePreview(
                     size: KeyboardSize(rawValue: keyboardSize) ?? .system, entries: previewEntries,
                     chipTitles: previewChipTitles,
-                    theme: WidgetSnapshot.Theme.current(), showsKeys: true
+                    theme: WidgetSnapshot.Theme.current(), showsKeys: true,
+                    allowsHorizontalScroll: true
                 )
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 Picker("Keyboard size", selection: $keyboardSize) {

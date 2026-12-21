@@ -40,11 +40,10 @@ struct PhoneLibraryView: View {
                     .onTapGesture(perform: closeSettings)
                     .zIndex(1)
                     .transition(.opacity)
-                SettingsSheet(onClose: closeSettings)
+                SettingsSheet(onClose: closeSettings, allowsSwipeClose: true)
                     .offset(x: settingsSlideOffset)
                     .zIndex(2)
                     .transition(reduceMotion ? .opacity : .move(edge: .leading))
-                    .simultaneousGesture(settingsCloseGesture)
             }
         }
         .animation(Motion.animation(.pestoQuick), value: library.showsSettings)
@@ -142,19 +141,6 @@ struct PhoneLibraryView: View {
             }
     }
 
-    private var settingsCloseGesture: some Gesture {
-        DragGesture(minimumDistance: 20, coordinateSpace: .local)
-            .onEnded { value in
-                guard library.showsSettings else { return }
-                if SettingsEdgeSwipe.shouldClose(
-                    translation: value.translation,
-                    isRTL: layoutDirection == .rightToLeft
-                ) {
-                    closeSettings()
-                }
-            }
-    }
-
     private var detailBinding: Binding<Bool> {
         Binding(get: { library.openClipID != nil }, set: { if !$0 { library.openClipID = nil } })
     }
@@ -189,8 +175,31 @@ enum SettingsEdgeSwipe {
         return inwardPull >= minimumPull && abs(translation.width) > abs(translation.height) * horizontalDominance
     }
 
-    static func shouldClose(translation: CGSize, isRTL: Bool) -> Bool {
+    static func shouldClose(translation: CGSize, isRTL: Bool, isAtRoot: Bool = true) -> Bool {
+        guard isAtRoot else { return false }
         let outwardPull = isRTL ? translation.width : -translation.width
         return outwardPull >= minimumPull && abs(translation.width) > abs(translation.height) * horizontalDominance
+    }
+}
+
+struct SettingsRootSwipeCloseModifier: ViewModifier {
+    let enabled: Bool
+    let isAtRoot: Bool
+    let onClose: (() -> Void)?
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 20, coordinateSpace: .local).onEnded { value in
+                guard enabled, let onClose else { return }
+                if SettingsEdgeSwipe.shouldClose(
+                    translation: value.translation,
+                    isRTL: layoutDirection == .rightToLeft,
+                    isAtRoot: isAtRoot
+                ) {
+                    onClose()
+                }
+            }
+        )
     }
 }

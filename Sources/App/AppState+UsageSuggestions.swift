@@ -10,9 +10,7 @@ struct UsageHabits {
 extension AppState {
     /// A suggestion about the app rather than a clip: recorded as accepted at once, so it is never offered again.
     func acceptSystemSuggestion(_ suggestion: ShelfSuggestion) {
-        var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
-        ledger.resolve(suggestion.kind, suggestion.ledgerID, as: .accepted)
-        AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+        shelfSuggestionLedger.resolve(suggestion.kind, suggestion.ledgerID, as: .accepted)
         if case .syncPostQuantumUpgrade = suggestion {
             pendingSettingsSection = SettingsSection.data.rawValue
             close()

@@ -42,28 +42,18 @@ public enum GenericFileReader {
     /// Reads at most `limit` non-empty preview strings directly from the first rows without converting the whole file.
     public static func sampleTexts(from file: GenericFile, mapping: GenericFileMapping, limit: Int = 3) -> [String] {
         guard limit > 0 else { return [] }
+        func sample(_ texts: some Sequence<String>) -> [String] {
+            Array(texts.lazy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && $0.count <= maxClipCharacters }
+                .prefix(limit))
+        }
         switch file.format {
         case .text:
-            var out: [String] = []
-            for block in blocks(of: file.text, separator: mapping.separator) {
-                let trimmed = block.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty, trimmed.count <= maxClipCharacters {
-                    out.append(trimmed)
-                    if out.count == limit { break }
-                }
-            }
-            return out
+            return sample(blocks(of: file.text, separator: mapping.separator))
         case .csv, .json:
-            var out: [String] = []
-            for row in file.rows {
-                guard row.indices.contains(mapping.textColumn) else { continue }
-                let trimmed = row[mapping.textColumn].trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty, trimmed.count <= maxClipCharacters {
-                    out.append(trimmed)
-                    if out.count == limit { break }
-                }
-            }
-            return out
+            return sample(file.rows.lazy.compactMap { row in
+                row.indices.contains(mapping.textColumn) ? row[mapping.textColumn] : nil
+            })
         }
     }
 

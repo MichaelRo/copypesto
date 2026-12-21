@@ -6,6 +6,11 @@ import PestoCore
 private let shelfSuggestionsLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "ShelfSuggestions")
 
 extension AppState {
+    var shelfSuggestionLedger: SuggestionLedger {
+        get { SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger)) }
+        set { AppDefaults.store.set(newValue.serialized, for: Setting.shelfSuggestionLedger) }
+    }
+
     func refreshShelfSuggestionFacts() async {
         if AppDefaults.store.value(for: Setting.hasOnboarded),
            AppDefaults.store.value(for: Setting.shelfSuggestionsArmedAt) == 0
@@ -32,12 +37,12 @@ extension AppState {
 
     private func pruneShelfSuggestionLedger() async {
         guard let storageService else { return }
-        var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
+        var ledger = shelfSuggestionLedger
         let ids = ledger.clipIDs
         guard !ids.isEmpty, let existing = try? await storageService.existingClipIDs(among: ids),
               existing.count < ids.count else { return }
         ledger.prune(existingClipIDs: existing)
-        AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+        shelfSuggestionLedger = ledger
     }
 
     func shelfDidOpen() {
@@ -73,12 +78,12 @@ extension AppState {
         isShelfOpenDwellPending = false
 
         if let suggestion = shelfSuggestion?.suggestion {
-            var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
+            var ledger = shelfSuggestionLedger
             let pastes = suggestion.clipID.flatMap { id in
                 shelfSuggestionFacts?.clips.first(where: { $0.id == id })?.pasteCount
             } ?? 0
             let muted = ledger.noteShown(suggestion.kind, suggestion.ledgerID, pastes: pastes, now: Date())
-            AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+            shelfSuggestionLedger = ledger
             if muted, suggestion.kind.countsTowardAutoDisable {
                 let declines = AppDefaults.store.value(for: Setting.shelfSuggestionDeclines) + 1
                 AppDefaults.store.set(declines, for: Setting.shelfSuggestionDeclines)
@@ -129,7 +134,7 @@ extension AppState {
 
         let context = makeShelfSuggestionContext()
 
-        let ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
+        let ledger = shelfSuggestionLedger
 
         guard let suggestion = ShelfSuggestionPolicy.next(context: context, facts: facts, ledger: ledger) else {
             return
@@ -267,12 +272,12 @@ extension AppState {
         guard let suggestion = shelfSuggestion?.suggestion else { return }
         shelfSuggestion = nil
 
-        var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
+        var ledger = shelfSuggestionLedger
 
         switch suggestion {
         case let .snippet(clip, _):
             ledger.resolve(.snippet, clip, as: .accepted)
-            AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+            shelfSuggestionLedger = ledger
             AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
             pendingSnippetSeed = clip
             pendingSettingsSection = SettingsSection.snippets.rawValue
@@ -338,9 +343,7 @@ extension AppState {
     }
 
     private func markSuggestionAccepted(_ kind: ShelfSuggestionKind, id: UUID) {
-        var updatedLedger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
-        updatedLedger.resolve(kind, id, as: .accepted)
-        AppDefaults.store.set(updatedLedger.serialized, for: Setting.shelfSuggestionLedger)
+        shelfSuggestionLedger.resolve(kind, id, as: .accepted)
         AppDefaults.store.set(0, for: Setting.shelfSuggestionDeclines)
     }
 
@@ -350,12 +353,12 @@ extension AppState {
             return
         }
 
-        var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
+        var ledger = shelfSuggestionLedger
         let currentPastes = suggestion.clipID.flatMap { id in
             shelfSuggestionFacts?.clips.first(where: { $0.id == id })?.pasteCount
         } ?? 0
         ledger.resolve(suggestion.kind, suggestion.ledgerID, as: .declined(atPasteCount: currentPastes), now: Date())
-        AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+        shelfSuggestionLedger = ledger
 
         guard suggestion.kind.countsTowardAutoDisable else {
             shelfSuggestion = nil
@@ -384,9 +387,7 @@ extension AppState {
             shelfSuggestion = nil
             return
         }
-        var ledger = SuggestionLedger(serialized: AppDefaults.store.value(for: Setting.shelfSuggestionLedger))
-        ledger.resolve(suggestion.kind, suggestion.ledgerID, as: .acknowledged)
-        AppDefaults.store.set(ledger.serialized, for: Setting.shelfSuggestionLedger)
+        shelfSuggestionLedger.resolve(suggestion.kind, suggestion.ledgerID, as: .acknowledged)
         shelfSuggestion = nil
     }
 

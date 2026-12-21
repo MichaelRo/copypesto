@@ -179,10 +179,7 @@ public final class WidgetSnapshotKeeper {
     public func stateMayHaveChanged() async {
         let gate = inputs.gate()
         if gate == .disabled {
-            if target.file.exists || lastWritten != nil {
-                remove()
-            }
-            return
+            return removeIfKept()
         }
         guard isInstalled else {
             if target.file.exists, gate != .clips { dropFile() }
@@ -233,11 +230,7 @@ public final class WidgetSnapshotKeeper {
         lastSnapshot = nil
         lastWritten = nil
         let gate = inputs.gate()
-        guard gate != .disabled else {
-            if target.file.exists { remove() }
-            return
-        }
-        guard isInstalled else {
+        guard gate != .disabled, isInstalled else {
             if target.file.exists { remove() }
             return
         }
@@ -266,11 +259,14 @@ public final class WidgetSnapshotKeeper {
         target.reload()
     }
 
+    private func removeIfKept() {
+        if target.file.exists || lastWritten != nil { remove() }
+    }
+
     private func performWrite() async {
         let gate = inputs.gate()
         if gate == .disabled {
-            if target.file.exists || lastWritten != nil { remove() }
-            return
+            return removeIfKept()
         }
         guard isInstalled else { return }
         guard inputs.canRead() else { return dropFile() }
@@ -292,8 +288,7 @@ public final class WidgetSnapshotKeeper {
             // The lock, cover, or disabled setting may have changed while the clips were read.
             let after = inputs.gate()
             if after == .disabled {
-                if target.file.exists || lastWritten != nil { remove() }
-                return
+                return removeIfKept()
             }
             guard after == .clips else {
                 return store(after.placeholder(theme: theme, at: inputs.now()), as: Written(gate: after, theme: theme))

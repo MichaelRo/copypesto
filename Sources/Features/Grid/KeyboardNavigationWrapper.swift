@@ -71,33 +71,20 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         let binding = $focusedIndex
         let count = itemCount
         let arrowKey = onArrowKey
-        coordinator.onLeft = { [weak coord = coordinator] in
+        func move(_ coordinator: KeyNavCoordinator?, to target: (Int) -> Int) {
             guard count > 0 else { return }
-            binding.wrappedValue = max(0, binding.wrappedValue - 1)
-            arrowKey?(coord?.isCurrentEventRepeat ?? false)
+            binding.wrappedValue = target(binding.wrappedValue)
+            arrowKey?(coordinator?.isCurrentEventRepeat ?? false)
         }
-        coordinator.onRight = { [weak coord = coordinator] in
-            guard count > 0 else { return }
-            binding.wrappedValue = min(count - 1, binding.wrappedValue + 1)
-            arrowKey?(coord?.isCurrentEventRepeat ?? false)
-        }
+        coordinator.onLeft = { [weak coordinator] in move(coordinator) { max(0, $0 - 1) } }
+        coordinator.onRight = { [weak coordinator] in move(coordinator) { min(count - 1, $0 + 1) } }
         coordinator.cardSpan = cardSpan
         coordinator.usesRightToLeft = layoutDirection == .rightToLeft
-        coordinator.onPage = { [weak coord = coordinator] pages in
-            guard count > 0 else { return }
-            binding.wrappedValue = min(max(0, binding.wrappedValue + pages), count - 1)
-            arrowKey?(coord?.isCurrentEventRepeat ?? false)
+        coordinator.onPage = { [weak coordinator] pages in
+            move(coordinator) { min(max(0, $0 + pages), count - 1) }
         }
-        coordinator.onFirst = { [weak coord = coordinator] in
-            guard count > 0 else { return }
-            binding.wrappedValue = 0
-            arrowKey?(coord?.isCurrentEventRepeat ?? false)
-        }
-        coordinator.onLast = { [weak coord = coordinator] in
-            guard count > 0 else { return }
-            binding.wrappedValue = count - 1
-            arrowKey?(coord?.isCurrentEventRepeat ?? false)
-        }
+        coordinator.onFirst = { [weak coordinator] in move(coordinator) { _ in 0 } }
+        coordinator.onLast = { [weak coordinator] in move(coordinator) { _ in count - 1 } }
     }
 
     private func bindFilterChips() {

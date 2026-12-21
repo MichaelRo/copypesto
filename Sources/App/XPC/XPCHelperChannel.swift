@@ -180,9 +180,8 @@ actor XPCHelperChannel<Proxy> {
     }
 
     private func releaseSlot() {
-        while !waiters.isEmpty {
-            let next = waiters.removeFirst()
-            next.continuation.resume(returning: true)
+        if !waiters.isEmpty {
+            waiters.removeFirst().continuation.resume(returning: true)
             return
         }
         inFlight = max(0, inFlight - 1)

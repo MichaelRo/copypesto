@@ -180,12 +180,12 @@ public actor StorageService: ModelActor {
         }
 
         stages.next("classify")
-        // 2. Classify type from pasteboard UTI, then ContentClassifier for text.
+        // 3. Classify type from pasteboard UTI, then ContentClassifier for text.
         let (clipType, classifiedLanguage) = clipboardType(
             for: capture.typeIdentifier, payloadString: capture.payloadString
         )
 
-        // 3. For images, compute pHash and skip if visually identical to a recent capture
+        // 4. For images, compute pHash and skip if visually identical to a recent capture
         //    (runs before OCR so duplicates are never OCR-processed twice)
         //    (Hamming ≤ 5 against the last 50 stored images). This deduplicates screenshots
         //    taken milliseconds apart that differ only in timestamp metadata.
@@ -233,7 +233,7 @@ public actor StorageService: ModelActor {
             return nil
         }
 
-        // 4. Apply ingest rules to text content (URL tracking strip, whitespace normalization, etc.).
+        // 5. Apply ingest rules to text content (URL tracking strip, whitespace normalization, etc.).
         stages.next("rules")
         let isLargeText = capture.payload.count > IngestAnalysisInput.backgroundTextBytes
         let (effectivePayload, effectiveString) = options.rewritesText && !isLargeText
@@ -241,7 +241,7 @@ public actor StorageService: ModelActor {
             : (capture.payload, capture.payloadString)
         let payloadString = effectiveString ?? ""
 
-        // 5. Judge the copy: the text in a picture (so it is searchable and a key in a screenshot is masked), the
+        // 6. Judge the copy: the text in a picture (so it is searchable and a key in a screenshot is masked), the
         //    on-device model's verdict on a picture, the link check, and the scan of text for secrets. A picture or a
         //    very large text is saved first and judged afterwards, covered meanwhile (`analysisPending`); the rest is
         //    judged here, as before. OCR is skipped under UI test: the Vision model's cold start would delay every
@@ -265,7 +265,7 @@ public actor StorageService: ModelActor {
         let detectedNSFW = options.knownNSFW ?? analysis.isNSFW
         let detectedSensitivity = analysis.sensitivity
 
-        // 6. Resolve source app (bundle ID → name + icon + dominant color).
+        // 7. Resolve source app (bundle ID → name + icon + dominant color).
         stages.next("resolveSourceApp")
         let appRecord: SourceAppRecord? = if let bundleID = capture.sourceBundleID {
             await resolver.resolve(bundleID: bundleID)
@@ -300,7 +300,7 @@ public actor StorageService: ModelActor {
         ) { return nil }
 
         stages.next("encrypt")
-        // 7. Encrypt raw payload (use effectivePayload so rule-transformed text is stored).
+        // 8. Encrypt raw payload (use effectivePayload so rule-transformed text is stored).
         let itemID = preferredItemID ?? UUID()
         let blobAAD = BlobEncryption.associatedData(itemID: itemID, field: .blob)
         let envelope = try encryption.encrypt(effectivePayload, associatedData: blobAAD)
@@ -310,10 +310,8 @@ public actor StorageService: ModelActor {
             nil
         }
 
-        // 8. Build and insert models. If the pasteboard UTI didn't tag this as a GIF but the
-        //    raw bytes start with a GIF magic header, normalize the stored mimeType so the
-        //    grid's fast-path animation check succeeds. NSBitmapImageRep is AppKit-only and
-        //    unsafe off-main, so we match the magic header inline.
+        // 9. Build and insert models. A GIF the pasteboard did not name as one is stored as a GIF, so the grid plays
+        // it.
         let storedMimeType: String = {
             if clipType == .image, capture.payload.isGIF { return "com.compuserve.gif" }
             return capture.typeIdentifier

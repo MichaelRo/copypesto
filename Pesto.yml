@@ -135,6 +135,9 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Sources/MediaHelper/PestoMediaHelper.entitlements
         SWIFT_STRICT_CONCURRENCY: complete
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   PestoImageDecoder:
     type: xpc-service
@@ -155,6 +158,9 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Sources/ImageDecoder/PestoImageDecoder.entitlements
         SWIFT_STRICT_CONCURRENCY: complete
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   # The Mac's WidgetKit extension: the Control Center button (macOS 26), and the Recent Clips widget, which only a
   # release signed with both provisioning profiles compiles in (PESTO_MAC_WIDGET) and entitles (ADR 0023). Every
@@ -192,6 +198,9 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: $(PESTO_CONTROLS_PROFILE)
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PESTO_WIDGET_CONDITION)
         SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   # The iPhone and iPad app (ADR 0020): one target, both device families, the Mac app's bundle identifier so the sync
   # key in iCloud Keychain reaches it. Its module is PestoMobile; the product is named Pesto.

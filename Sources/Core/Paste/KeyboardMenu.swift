@@ -35,7 +35,10 @@ public struct KeyboardMenu: Equatable, Sendable {
     private let searchIndex: KeyboardSearchIndex
 
     public func isLockedAt(_ now: Date) -> Bool {
-        state == .locked || (expiresAt.map { now >= $0 } ?? false)
+        if state == .locked { return true }
+        guard let expiresAt else { return false }
+        if let setCreatedAt, now < setCreatedAt { return true }
+        return now >= expiresAt
     }
 
     public init(hasFullAccess: Bool, loadSet: () -> QuickInsertSet?) {
@@ -60,8 +63,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         }
         let set = loadSet()
         let activeSet = (set?.keyboardEnabled == true) ? set : nil
-        let isExpired = activeSet?.expiresAt.map { now >= $0 } ?? false
-        let isLocked = activeSet?.isLocked == true || isExpired
+        let isLocked = activeSet?.isLockedAt(now) == true
         entries = isLocked ? [] : (activeSet?.entries ?? []).filter {
             !$0.expandsOnInsert || TemplateExpander.fillsWithoutSystemContext($0.text)
         }

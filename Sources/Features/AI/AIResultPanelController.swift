@@ -92,6 +92,7 @@ extension AppState {
         } else {
             // The panel closed, or the history locked: what was left of a long text is dropped with it.
             aiRun = nil
+            aiPartGeneration &+= 1
             aiPartTask?.cancel()
             aiPartTask = nil
             onAIResultCleared?()
@@ -312,8 +313,8 @@ final class AIResultPanelController {
     var onStateChanged: (@MainActor (Bool) -> Void)?
     var onClose: (@MainActor () -> Void)?
 
-    func showLoading() {
-        show(content: SafeHostingView(pesto: AILoadingView()), size: NSSize(width: 340, height: 60))
+    func showLoading(onEscape: (() -> Void)? = nil) {
+        show(content: SafeHostingView(pesto: AILoadingView()), size: NSSize(width: 340, height: 60), onEscape: onEscape)
     }
 
     func showResult(

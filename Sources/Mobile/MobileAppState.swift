@@ -124,6 +124,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var questionNamer: SnippetNaming.Completion = AIActionCoordinator.onDevice
     @ObservationIgnored var aiSupportsVision: @Sendable () -> Bool = { AppleIntelligenceClient.supportsVision }
     @ObservationIgnored var aiTask: Task<Void, Never>?
+    @ObservationIgnored var aiRunGeneration: UInt64 = 0
     @ObservationIgnored let similarityBackfill = SimilarityBackfill()
     /// A snippet that asks for values before it is copied (`MobileAppState+Snippets.swift`).
     var pendingFill: SnippetFillRequest?

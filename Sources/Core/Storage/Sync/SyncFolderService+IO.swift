@@ -12,7 +12,8 @@ extension SyncFolderService {
     enum SegmentRead {
         /// Still a placeholder in iCloud: wait for it.
         case notHere
-        case otherEpoch
+        /// Header carries an epoch hint strictly older than the current epoch.
+        case olderEpoch
         case verified(VerifiedSyncSegment)
     }
 
@@ -43,64 +44,111 @@ extension SyncFolderService {
         try SyncGroupManager.open(layout: layout, keyStore: keyStore, preferring: joined)
     }
 
+    private enum OwnCandidateCheck {
+        case verified(sequence: UInt64, hash: String)
+        case unreadable
+        case olderEpoch(last: UInt64)
+        case ignore
+    }
+
+    private nonisolated static func checkOwnSegmentCandidate(
+        _ candidate: SegmentFile,
+        in logDir: URL,
+        deviceID: String,
+        found: SyncGroup,
+        isReadable: @Sendable (URL) -> Bool
+    ) throws
+    -> OwnCandidateCheck {
+        let url = logDir.appendingPathComponent(candidate.name)
+        guard isReadable(url) else { return .unreadable }
+        let data: Data
+        switch readBoundedRegularFileChecked(at: url, maxBytes: maxSyncFileBytes) {
+        case let .data(bytes): data = bytes
+        case .unavailable: return .unreadable
+        case .tooLarge: throw SyncError.malformed("segment exceeds size limit")
+        }
+        do {
+            let verified = try SyncSegmentReader.verify(
+                data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
+            )
+            guard verified.manifest.deviceID == deviceID,
+                  verified.manifest.firstSequence == candidate.first,
+                  verified.manifest.lastSequence == candidate.last else { return .ignore }
+            return try .verified(sequence: verified.manifest.lastSequence, hash: verified.manifest.hash())
+        } catch SyncError.wrongEpoch {
+            guard let hint = SyncSegmentReader.epochHint(of: data), hint < found.epoch else {
+                throw SyncError.wrongEpoch
+            }
+            return .olderEpoch(last: candidate.last)
+        }
+    }
+
+    private nonisolated static func readOwnHeadSequence(
+        layout: SyncFolderLayout, deviceID: String, found: SyncGroup, isReadable: @Sendable (URL) -> Bool
+    )
+    -> UInt64 {
+        let headURL = layout.head(deviceID)
+        guard FileManager.default.fileExists(atPath: headURL.path), isReadable(headURL),
+              let headData = SyncSmallFile.read(headURL),
+              let head = try? SyncHead.open(
+                  headData, syncKey: found.key, trust: found.trust, deviceID: deviceID, epoch: found.epoch
+              ) else { return 0 }
+        return head.lastSequence
+    }
+
     @concurrent
     static func recoverOwnLogOffMain(
         layout: SyncFolderLayout,
         deviceID: String,
         found: SyncGroup,
-        knownEnd: SyncHighWater.OwnLogEnd?,
+        water: SyncHighWater,
         isReadable: @Sendable (URL) -> Bool
     ) async throws
     -> OwnLogRead {
         let logDir = layout.log(deviceID)
-        let rawNames: [String] = if FileManager.default.fileExists(atPath: logDir.path) {
-            try FileManager.default.contentsOfDirectory(atPath: logDir.path)
-        } else {
-            []
-        }
+        let rawNames = FileManager.default.fileExists(atPath: logDir.path)
+            ? try FileManager.default.contentsOfDirectory(atPath: logDir.path)
+            : []
         let parsed = rawNames
             .filter { $0.hasSuffix(".pestolog") }
             .compactMap { name -> SegmentFile? in
-                guard let range = sequenceRange(of: name) else { return nil }
+                guard let range = sequenceRange(of: name), range.first > 0, range.first <= range.last else {
+                    return nil
+                }
                 return SegmentFile(name: name, first: range.first, last: range.last)
             }
             .sorted { ($0.first, $0.last, $0.name) < ($1.first, $1.last, $1.name) }
 
-        var expectedSequence = (knownEnd?.epoch == found.epoch ? knownEnd?.sequence : nil) ?? 0
-        let headURL = layout.head(deviceID)
-        if FileManager.default.fileExists(atPath: headURL.path), isReadable(headURL),
-           let headData = SyncSmallFile.read(headURL),
-           let head = try? SyncHead.open(
-               headData, syncKey: found.key, trust: found.trust, deviceID: deviceID, epoch: found.epoch
-           )
-        {
-            expectedSequence = max(expectedSequence, head.lastSequence)
-        }
+        let knownEnd = water.ownLogEnd
+        let knownEpochSeq: UInt64 = (knownEnd?.epoch == found.epoch && knownEnd?.manifestHash != SyncManifest.zeroHash)
+            ? (knownEnd?.sequence ?? 0) : 0
+        let expectedEpochSequence = max(
+            knownEpochSeq, readOwnHeadSequence(layout: layout, deviceID: deviceID, found: found, isReadable: isReadable)
+        )
+        let persistedFloor = max(
+            water.ownSequenceFloor ?? 0, knownEnd?.epoch == found.epoch ? (knownEnd?.sequence ?? 0) : 0
+        )
 
-        guard let last = parsed.last else {
-            return expectedSequence > 0 ? .notHere : .empty
+        var sawUnreadableAtOrAboveExpected = false
+        var safeOlderEpochMax: UInt64 = 0
+        for candidate in parsed.reversed() {
+            switch try checkOwnSegmentCandidate(
+                candidate, in: logDir, deviceID: deviceID, found: found, isReadable: isReadable
+            ) {
+            case let .verified(sequence, hash):
+                return sequence < expectedEpochSequence ? .notHere : .end(sequence: sequence, hash: hash)
+            case .unreadable:
+                if candidate.last >= expectedEpochSequence { sawUnreadableAtOrAboveExpected = true }
+            case let .olderEpoch(last):
+                if last < UInt64.max / 2 { safeOlderEpochMax = max(safeOlderEpochMax, last) }
+            case .ignore:
+                continue
+            }
         }
-        if last.last < expectedSequence { return .notHere }
-
-        let url = logDir.appendingPathComponent(last.name)
-        guard isReadable(url) else { return .notHere }
-        let data: Data
-        switch readBoundedRegularFileChecked(at: url, maxBytes: maxSyncFileBytes) {
-        case let .data(bytes): data = bytes
-        case .unavailable: return .notHere
-        case .tooLarge: throw SyncError.malformed("segment exceeds size limit")
-        }
-        var hash = SyncManifest.zeroHash
-        do {
-            let verified = try SyncSegmentReader.verify(
-                data, syncKey: found.key, trust: found.trust, vaultID: found.vault.vaultID, epoch: found.epoch
-            )
-            hash = try verified.manifest.hash()
-        } catch SyncError.wrongEpoch {
-            if expectedSequence > 0 { return .notHere }
-            hash = SyncManifest.zeroHash
-        }
-        return .end(sequence: last.last, hash: hash)
+        if expectedEpochSequence > 0 { return .notHere }
+        if persistedFloor > 0 { return .end(sequence: persistedFloor, hash: SyncManifest.zeroHash) }
+        if sawUnreadableAtOrAboveExpected { return .notHere }
+        return safeOlderEpochMax > 0 ? .end(sequence: safeOlderEpochMax, hash: SyncManifest.zeroHash) : .empty
     }
 
     @concurrent
@@ -115,8 +163,12 @@ extension SyncFolderService {
             outbox.blobs, context.found, layout: context.layout,
             deviceID: context.identity.deviceID, folderProbe: context.folderProbe
         )
-        let first = ownLast.sequence + 1
-        let last = first + UInt64(outbox.records.count) - 1
+        let (first, firstOverflow) = ownLast.sequence.addingReportingOverflow(1)
+        let countMinusOne = UInt64(max(0, outbox.records.count - 1))
+        let (last, lastOverflow) = first.addingReportingOverflow(countMinusOne)
+        guard !firstOverflow, !lastOverflow else {
+            throw SyncError.malformed("sequence number overflow")
+        }
         let url = context.layout.segment(context.identity.deviceID, first: first, last: last)
         try FileManager.default.createDirectory(
             at: context.layout.log(context.identity.deviceID),
@@ -242,7 +294,10 @@ extension SyncFolderService {
                 data, syncKey: found.key, trust: trust, vaultID: found.vault.vaultID, epoch: found.epoch
             ))
         } catch SyncError.wrongEpoch {
-            return .otherEpoch
+            if let hint = SyncSegmentReader.epochHint(of: data), hint < found.epoch {
+                return .olderEpoch
+            }
+            throw SyncError.wrongEpoch
         }
     }
 

@@ -89,6 +89,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     public private(set) var departed: Set<String>?
     /// This device's own highest written log segment in the current epoch.
     public private(set) var ownLogEnd: OwnLogEnd?
+    /// Monotonic highest sequence this device has written across epochs, preserved across Reset Sync so this device
+    /// never trusts unauthenticated filenames to pick its next sequence number.
+    public private(set) var ownSequenceFloor: UInt64?
 
     private static let maxHoles = 64
 
@@ -119,6 +122,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     }
 
     public mutating func recordOwnLogEnd(epoch: UInt32, sequence: UInt64, manifestHash: String) {
+        if sequence > (ownSequenceFloor ?? 0) {
+            ownSequenceFloor = sequence
+        }
         if let existing = ownLogEnd, existing.epoch == epoch, existing.sequence > sequence { return }
         ownLogEnd = OwnLogEnd(epoch: epoch, sequence: sequence, manifestHash: manifestHash)
     }
@@ -168,7 +174,9 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
         }
         var holes = existing?.holes ?? []
         let expectedFirst = (existing?.sequence ?? 0) + 1
-        if manifest.firstSequence > expectedFirst {
+        // A segment with `previousManifestHash == zeroHash` starts this peer's log for `manifest.epoch` (e.g. after
+        // Reset Sync); earlier sequence numbers belong to older epochs and must never become holes.
+        if manifest.firstSequence > expectedFirst, manifest.previousManifestHash != SyncManifest.zeroHash {
             holes.append(SequenceHole(first: expectedFirst, last: manifest.firstSequence - 1))
             if holes.count > Self.maxHoles { holes = Array(holes.suffix(Self.maxHoles)) }
         }

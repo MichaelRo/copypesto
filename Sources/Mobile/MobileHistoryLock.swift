@@ -71,7 +71,7 @@ final class MobileHistoryLock {
         guard !isLocked, let leftForegroundAt else { return false }
         let minutes = timeoutMinutes()
         if minutes <= 0 {
-            guard isEnabled, date >= leftForegroundAt else { return false }
+            guard isEnabled else { return false }
             lock()
             return true
         }

@@ -174,7 +174,8 @@ public actor StorageService: ModelActor {
             onlyAdvanceTimestamp: !options.bumpsExistingDuplicate,
             collectionID: validCollectionID,
             assignCollectionOnlyIfUnfiled: options.assignCollectionOnlyIfUnfiled,
-            recordsLocalCapture: options.recordsLocalCapture
+            recordsLocalCapture: options.recordsLocalCapture,
+            wipeGeneration: generation
         ) {
             return nil
         }
@@ -203,34 +204,45 @@ public actor StorageService: ModelActor {
         let perceptualHash = readings.hash
         if options.checksLookalikePicture,
            let pHash = perceptualHash,
-           let similar = await perceptualDuplicate(
+           let similarID = await perceptualDuplicate(
                of: pHash, payload: capture.payload, fingerprint: readings.fingerprint,
                pixelWidth: pixelWidth, pixelHeight: pixelHeight
            )
         {
+            try checkHistoryWipe(generation)
             if options.popsLookalikePicture {
-                let similarID = similar.id
                 let appRecord = await resolveDuplicateSource(
                     isRemote: capture.isRemote, bundleID: capture.sourceBundleID
                 )
+                try checkHistoryWipe(generation)
                 var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
                 byID.fetchLimit = 1
-                guard let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted else { return nil }
-                let targetDate = options.bumpsExistingDuplicate ? now : max(liveSimilar.timestamp, capture.timestamp)
-                if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
-                    liveSimilar.bringToFront(at: targetDate)
+                if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
+                    let targetDate = options.bumpsExistingDuplicate ? now : max(
+                        liveSimilar.timestamp,
+                        capture.timestamp
+                    )
+                    if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
+                        liveSimilar.bringToFront(at: targetDate)
+                    }
+                    applyDuplicateSource(
+                        liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord
+                    )
+                    if let resolved = try validatedManualCollectionID(collectionID),
+                       try !options.assignCollectionOnlyIfUnfiled || isUnfiled(liveSimilar.collectionID)
+                    {
+                        liveSimilar.collectionID = resolved
+                    }
+                    try saveOrRollback()
+                    return nil
                 }
-                applyDuplicateSource(
-                    liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord
-                )
-                if let resolved = try validatedManualCollectionID(collectionID),
-                   try !options.assignCollectionOnlyIfUnfiled || isUnfiled(liveSimilar.collectionID)
-                {
-                    liveSimilar.collectionID = resolved
+            } else {
+                var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
+                byID.fetchLimit = 1
+                if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
+                    return nil
                 }
-                try saveOrRollback()
             }
-            return nil
         }
 
         // 5. Apply ingest rules to text content (URL tracking strip, whitespace normalization, etc.).

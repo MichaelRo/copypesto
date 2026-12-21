@@ -217,6 +217,7 @@ extension GridView {
     func runAIAction(_ action: AIAction, on item: ClipboardItem) {
         guard action == .describeImage else {
             guard let source = aiSource(for: item) else {
+                appState.cancelAIWork()
                 appState.aiResult = AIResult(
                     action: action, sourcePreview: item.gridPreview,
                     result: String(localized: "That clip couldn\u{2019}t be read."),
@@ -231,18 +232,7 @@ extension GridView {
             )
             return
         }
-        let (container, id) = (modelContext.container, item.id)
-        Task {
-            let service = await ThumbnailServices.shared.service(for: container)
-            guard let image = await service.thumbnail(for: id, maxPixel: 1024) else {
-                appState.aiResult = AIResult(
-                    action: action, sourcePreview: "Image", result: "That picture couldn\u{2019}t be read.",
-                    isError: true
-                )
-                return
-            }
-            appState.runImageDescription(image.data)
-        }
+        appState.runImageDescription(itemID: item.id, container: modelContext.container)
     }
 
     /// No results offers Ask Pesto as the iPhone does (ADR 0009).

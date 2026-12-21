@@ -201,6 +201,16 @@ public struct VerifiedSyncSegment: Sendable {
 }
 
 public enum SyncSegmentReader {
+    /// Returns the cleartext epoch hint from the segment header, or nil if the header is missing/malformed.
+    public static func epochHint(of data: Data) -> UInt32? {
+        let header = SyncSegmentFormat.headerLength
+        guard data.count > header, data.prefix(SyncSegmentFormat.magic.count) == SyncSegmentFormat.magic else {
+            return nil
+        }
+        var hint = ByteReader(data.subdata(in: header - 4..<header))
+        return try? hint.u32()
+    }
+
     /// Opens and authenticates a segment. A wrong key, a changed byte, a truncated file, a chunk moved from another
     /// file, a manifest signed by a device that is not trusted, or one for another vault or epoch, all throw.
     public static func verify(

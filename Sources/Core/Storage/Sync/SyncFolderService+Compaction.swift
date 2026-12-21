@@ -51,10 +51,13 @@ extension SyncFolderService {
             skippedCompactionAtCount = ownSegmentNames().count
             return
         }
+        guard !isStopped else { return }
+        try Task.checkCancellation()
         for name in existingNames {
             guard let last = Self.sequenceRange(of: name)?.last, last < snapshotStart else { continue }
             try? FileManager.default.removeItem(at: layout.log(identity.deviceID).appendingPathComponent(name))
         }
+        guard !isStopped else { return }
         await Self.removeUnreferencedBlobsOffMain(
             layout: layout,
             deviceID: identity.deviceID,
@@ -77,7 +80,7 @@ extension SyncFolderService {
             layout: layout,
             deviceID: identity.deviceID,
             found: found,
-            knownEnd: water.ownLogEnd,
+            water: water,
             isReadable: isReadable
         ) {
         case .notHere: return false
@@ -92,16 +95,22 @@ extension SyncFolderService {
     }
 
     func ensureWaterLoaded() -> Bool {
-        guard waterUnavailable else { return true }
+        guard waterLoadFailure != nil else { return true }
         switch highWaterStore.loadChecked() {
         case let .loaded(loaded):
             water = loaded
             savedWater = loaded
-            waterUnavailable = false
+            waterLoadFailure = nil
             return true
         case .unavailable:
+            waterLoadFailure = .unavailable
             onDevicesChange?([])
             set(.waitingForFolder)
+            return false
+        case .corrupt:
+            waterLoadFailure = .corrupt
+            onDevicesChange?([])
+            set(.refused(SyncCopy.corruptSyncState(deviceKind)))
             return false
         }
     }
@@ -109,9 +118,9 @@ extension SyncFolderService {
     func resealWater(_ replacement: SyncHighWater? = nil) {
         if let replacement {
             water = replacement
-            waterUnavailable = false
+            waterLoadFailure = nil
         }
-        guard !waterUnavailable else { return }
+        guard waterLoadFailure == nil else { return }
         highWaterStore.save(water)
         savedWater = water
     }
@@ -121,6 +130,161 @@ extension SyncFolderService {
             layout: layout, keyStore: keyStore, preferring: joined
         ) {
             return reloaded
+        }
+        return nil
+    }
+
+    struct PeerBatch {
+        var records: [SyncRecord] = []
+        var blobs: [String: Data] = [:]
+        var hasManifests = false
+        var blobBytes = 0
+
+        var needsFlush: Bool {
+            records.count >= 500 || blobBytes >= 32 * 1024 * 1024
+        }
+
+        mutating func append(records newRecords: [SyncRecord], blobs newBlobs: [String: Data]) {
+            records.append(contentsOf: newRecords)
+            for (key, data) in newBlobs {
+                blobs[key] = data
+                blobBytes += data.count
+            }
+            hasManifests = true
+        }
+
+        mutating func reset() {
+            records.removeAll(keepingCapacity: true)
+            blobs.removeAll(keepingCapacity: true)
+            hasManifests = false
+            blobBytes = 0
+        }
+    }
+
+    struct SkippedSegmentKey: Hashable {
+        let deviceID: String
+        let epoch: UInt32
+        let name: String
+        let size: Int64
+        let modifiedAt: TimeInterval
+    }
+
+    func flushPeerBatch(
+        _ batch: inout PeerBatch, device: String, pendingWater: SyncHighWater
+    ) async throws
+    -> Int {
+        guard !batch.records.isEmpty || batch.hasManifests else { return 0 }
+        let coalesced = SyncRecordCoalescer.coalesce(batch.records)
+        var appliedCount = 0
+        if !coalesced.isEmpty {
+            let blobs = batch.blobs
+            let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
+            if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
+            appliedCount = summary.added + summary.updated + summary.removed
+        }
+        guard !isStopped else { return appliedCount }
+        water.adoptMark(of: device, from: pendingWater)
+        saveWater()
+        batch.reset()
+        return appliedCount
+    }
+
+    struct PeerReadContext {
+        let device: String
+        let todo: [String]
+        let found: SyncGroup
+        let trust: SyncTrust
+    }
+
+    enum SegmentStep {
+        case segment(index: Int, VerifiedSyncSegment)
+        case skip
+        case wait
+    }
+
+    private func skippedKey(device: String, epoch: UInt32, name: String, url: URL) -> SkippedSegmentKey? {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
+              let size = values.fileSize,
+              let modified = values.contentModificationDate else { return nil }
+        return SkippedSegmentKey(
+            deviceID: device, epoch: epoch, name: name, size: Int64(size), modifiedAt: modified.timeIntervalSince1970
+        )
+    }
+
+    private func rememberSkippedOldEpoch(_ key: SkippedSegmentKey?) {
+        guard let key else { return }
+        if skippedOldEpochSegments.count >= 2048 { skippedOldEpochSegments.removeAll() }
+        skippedOldEpochSegments.insert(key)
+    }
+
+    /// Reads and authenticates `context.todo[index]`, skipping older-epoch files (cached in memory only, never
+    /// advancing persisted high-water marks) and, before any current-epoch segment is applied, skipping evicted
+    /// pre-epoch placeholders when a later current-epoch start segment is ready locally.
+    func nextVerifiedSegment(
+        at index: Int, context: PeerReadContext, water: SyncHighWater
+    ) async throws
+    -> SegmentStep {
+        let name = context.todo[index]
+        let url = layout.log(context.device).appendingPathComponent(name)
+        let hasAppliedMark = water.mark(for: context.device)?.epoch == context.found.epoch
+        let cacheKey = hasAppliedMark ? nil : skippedKey(
+            device: context.device, epoch: context.found.epoch, name: name, url: url
+        )
+        if let cacheKey, skippedOldEpochSegments.contains(cacheKey) { return .skip }
+        let read = try await Self.verifySegmentOffMain(
+            url: url, found: context.found, trust: context.trust, isReadable: isReadable
+        )
+        switch read {
+        case let .verified(verified):
+            return .segment(index: index, verified)
+        case .olderEpoch:
+            if hasAppliedMark { throw SyncError.wrongEpoch }
+            rememberSkippedOldEpoch(cacheKey)
+            return .skip
+        case .notHere:
+            if let epochStart = try await findEpochStartAfterPlaceholder(
+                context: context, from: index + 1, water: water
+            ) {
+                return .segment(index: epochStart.index, epochStart.segment)
+            }
+            return .wait
+        }
+    }
+
+    /// Before any current-epoch segment has been applied for `device`, an unreadable segment may be an iCloud-evicted
+    /// file from an older epoch. Probes locally present later segments (without triggering iCloud downloads) and skips
+    /// the pre-epoch placeholder(s) only when an authenticated `found.epoch` start segment (`previousManifestHash ==
+    /// zeroHash`) is already ready.
+    func findEpochStartAfterPlaceholder(
+        context: PeerReadContext,
+        from startIndex: Int,
+        water: SyncHighWater
+    ) async throws
+    -> (index: Int, segment: VerifiedSyncSegment)? {
+        if water.mark(for: context.device)?.epoch == context.found.epoch { return nil }
+        guard startIndex < context.todo.count else { return nil }
+        let probeLimit = min(context.todo.count, startIndex + 256)
+        for probe in startIndex..<probeLimit {
+            try Task.checkCancellation()
+            let name = context.todo[probe]
+            let url = layout.log(context.device).appendingPathComponent(name)
+            let cacheKey = skippedKey(device: context.device, epoch: context.found.epoch, name: name, url: url)
+            if let cacheKey, skippedOldEpochSegments.contains(cacheKey) { continue }
+            switch try await Self.verifySegmentOffMain(
+                url: url, found: context.found, trust: context.trust, isReadable: isLocallyReadable
+            ) {
+            case .notHere:
+                continue
+            case .olderEpoch:
+                rememberSkippedOldEpoch(cacheKey)
+                continue
+            case let .verified(segment):
+                guard segment.manifest.deviceID == context.device else { throw SyncError.badSignature }
+                if segment.manifest.previousManifestHash == SyncManifest.zeroHash {
+                    return (probe, segment)
+                }
+                return nil
+            }
         }
         return nil
     }

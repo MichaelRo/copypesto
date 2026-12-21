@@ -283,12 +283,12 @@ extension StorageService {
     ) async throws
     -> Bool {
         let (meta, payload, stampR) = (remote.meta, remote.payload, remote.stamp)
-        guard let lookalike = try await remoteLookalikePicture(meta: meta, payload: payload) else { return false }
-        let lookalikeID = lookalike.id
-        let willUpgradeGIF = stampR > stamp(lookalike.changeClock)
-            && lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
+        guard let lookalikeID = try await remoteLookalikePicture(meta: meta, payload: payload),
+              let initialLookalike = try item(id: lookalikeID), !initialLookalike.isDeleted else { return false }
+        let willUpgradeGIF = stampR > stamp(initialLookalike.changeClock)
+            && initialLookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
             && meta.mimeType == "com.compuserve.gif"
-            && Self.canReplaceStill(lookalike, with: payload)
+            && Self.canReplaceStill(initialLookalike, with: payload)
         let gifSignals = willUpgradeGIF ? await MediaDecoding.current.pictureSignals(from: payload) : nil
         let gifDimensions = willUpgradeGIF ? await MediaDecoding.current.pixelDimensions(of: payload) : nil
 
@@ -464,7 +464,7 @@ extension StorageService {
         item.updateMetadata { $0.foldedSyncIDs = existing }
     }
 
-    private func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) async throws -> ClipboardItem? {
+    private func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) async throws -> UUID? {
         guard clipboardType(for: meta.mimeType, payloadString: nil).0 == .image,
               let probed = await PictureFingerprint.ingestImage(payload, readingSignals: false) else { return nil }
         let (pixelWidth, pixelHeight, readings) = (probed.width, probed.height, probed.readings)
@@ -477,7 +477,7 @@ extension StorageService {
             })
             if let keeper = try modelContext.fetch(sameFirstFrame).first(where: {
                 $0.metadata.foldedSyncIDs?.contains(meta.id) == true
-            }) { return keeper }
+            }) { return keeper.id }
         }
         return await perceptualDuplicate(
             of: perceptualHash, payload: payload, fingerprint: fingerprint,

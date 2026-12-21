@@ -234,4 +234,34 @@ struct XPCHelperChannelTests {
         #expect(await holder.value == Data("hold".utf8))
         #expect(!sentQueued.withLock { $0 })
     }
+
+    @Test("rapidly cancelling tasks never leaks continuations or concurrency slots")
+    func whenTasksCancelImmediatelyAndConcurrently_thenNoSlotOrContinuationLeaks() async {
+        let client = XPCImageDecoderClient(
+            maxConcurrent: 2,
+            requestTimeout: .seconds(1),
+            connectionFactory: {
+                FakeDecoderConnection(id: 1) { connID in
+                    FakeDecoderProxy(connectionID: connID) { _, data, reply in
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(5))
+                            reply(data)
+                        }
+                    }
+                }
+            }
+        )
+
+        for index in 0..<24 {
+            let task = Task { await client.thumbnailPNG(from: Data("req-\(index)".utf8), maxPixel: 32) }
+            task.cancel()
+            _ = await task.value
+        }
+
+        // All concurrency slots must still be available afterwards.
+        async let first = client.thumbnailPNG(from: Data("after-1".utf8), maxPixel: 32)
+        async let second = client.thumbnailPNG(from: Data("after-2".utf8), maxPixel: 32)
+        #expect(await first == Data("after-1".utf8))
+        #expect(await second == Data("after-2".utf8))
+    }
 }

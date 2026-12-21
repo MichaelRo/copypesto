@@ -8,6 +8,7 @@ public final class SearchHistoryStore: Sendable {
     public static let didChangeNotification = Notification.Name("net.copypesto.pesto.searchHistoryDidChange")
     public static let shared = SearchHistoryStore()
 
+    private let lock = NSLock()
     private let file: SealedFile
     private let removeLegacyPlaintext: @Sendable () -> Void
 
@@ -25,6 +26,10 @@ public final class SearchHistoryStore: Sendable {
     }
 
     public func load() -> [String] {
+        lock.withLock { loadLocked() }
+    }
+
+    private func loadLocked() -> [String] {
         removeLegacyPlaintext()
         guard let data = file.read(),
               let decoded = try? JSONDecoder().decode([String].self, from: data) else
@@ -36,20 +41,25 @@ public final class SearchHistoryStore: Sendable {
 
     @discardableResult
     public func record(_ query: String) -> [String] {
-        removeLegacyPlaintext()
-        let current = load()
-        let updated = SearchHistory.recording(query, in: current)
-        guard updated != current else { return updated }
-        if let data = try? JSONEncoder().encode(updated) {
+        let (updated, changed): ([String], Bool) = lock.withLock {
+            let current = loadLocked()
+            let next = SearchHistory.recording(query, in: current)
+            guard next != current else { return (next, false) }
+            guard let data = try? JSONEncoder().encode(next) else { return (next, false) }
             try? file.write(data)
+            return (next, true)
+        }
+        if changed {
             NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)
         }
         return updated
     }
 
     public func clear() {
-        removeLegacyPlaintext()
-        file.remove()
+        lock.withLock {
+            removeLegacyPlaintext()
+            file.remove()
+        }
         NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)
     }
 }

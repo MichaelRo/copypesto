@@ -20,9 +20,12 @@ public enum SyncStatus: Equatable, Sendable {
 
 public enum SyncHighWaterLoad: Equatable, Sendable {
     case loaded(SyncHighWater)
-    /// The marks file exists on disk but could not be read or opened; sync waits rather than overwriting it with empty
-    /// marks.
+    /// The marks file exists on disk but could not be opened right now (e.g. locked Keychain); sync waits rather than
+    /// overwriting it with empty marks.
     case unavailable
+    /// The marks file exists on disk but failed authentication or decoding; sync refuses to run without user repair so
+    /// the epoch floor and peer key pins are never silently discarded.
+    case corrupt
 }
 
 /// Where the marks of how far each other Mac's log has been applied are kept: sealed in this Mac's own store.
@@ -51,11 +54,13 @@ public struct SealedHighWaterStore: SyncHighWaterStoring {
             return .loaded(SyncHighWater())
         case let .ok(data):
             guard let decoded = try? JSONDecoder().decode(SyncHighWater.self, from: data) else {
-                return .unavailable
+                return .corrupt
             }
             return .loaded(decoded)
-        case .unavailable, .corrupt:
+        case .unavailable:
             return .unavailable
+        case .corrupt:
+            return .corrupt
         }
     }
 

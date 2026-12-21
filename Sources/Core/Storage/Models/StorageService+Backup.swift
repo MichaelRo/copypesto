@@ -330,10 +330,12 @@ extension StorageService {
         let forms = ContentHash.candidates(for: plainHash, key: try? encryption.loadOrCreateKey())
         let byID = try modelContext
             .fetchCount(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID }))
-        let byHash = try modelContext.fetchCount(FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { forms.contains($0.contentHash) && !restored.contains($0.id) }
-        ))
-        return byID > 0 || byHash > 0
+        if byID > 0 { return true }
+        var hashDescriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { forms.contains($0.contentHash) }
+        )
+        hashDescriptor.propertiesToFetch = [\.id]
+        return try modelContext.fetch(hashDescriptor).contains { !restored.contains($0.id) }
     }
 
     private static func capture(from meta: BackupItemMetadata, payload: Data) -> PasteboardCapture {

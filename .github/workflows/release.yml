@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       skip_verify:
-        description: "Skip verify.sh --no-ui (only when main already passed verify)"
+        description: "Skip verify.sh --no-ui and full-gate receipt check (only when main already passed verify)"
         type: boolean
         default: false
       sync_profile:
@@ -48,6 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # The full gate (UI tests included) runs only on the maintainer's Mac; its receipt is a git note on the
       # released commit (`git push origin refs/notes/verify`). Checked first, so a missing one fails in seconds.
@@ -96,6 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Fetch the full gate's receipt, which make archive checks

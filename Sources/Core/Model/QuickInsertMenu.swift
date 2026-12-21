@@ -56,6 +56,8 @@ public struct QuickInsertMenu: Equatable, Sendable {
     public let state: State
     public let accent: WidgetSnapshot.Theme?
     public let chips: [ChipLabel]
+    /// When the set was written, so clock rollback locks it the same way `QuickInsertSet.isLockedAt` does.
+    public let setCreatedAt: Date?
     /// When the set's unlock grace window runs out; nil when no timed lock is active.
     public let expiresAt: Date?
     /// The icons of the listed clips' apps (ADR 0022); none while locked.
@@ -64,7 +66,10 @@ public struct QuickInsertMenu: Equatable, Sendable {
     private let collections: [QuickInsertCollection]
 
     public func isLockedAt(_ now: Date) -> Bool {
-        state == .locked || (expiresAt.map { now >= $0 } ?? false)
+        if state == .locked { return true }
+        guard let expiresAt else { return false }
+        if let setCreatedAt, now < setCreatedAt { return true }
+        return now >= expiresAt
     }
 
     public init(set: QuickInsertSet?) {
@@ -73,9 +78,9 @@ public struct QuickInsertMenu: Equatable, Sendable {
 
     public init(set: QuickInsertSet?, now: Date) {
         let activeSet = (set?.autoFillEnabled == true) ? set : nil
-        let isExpired = activeSet?.expiresAt.map { now >= $0 } ?? false
-        let isLocked = activeSet?.isLocked == true || isExpired
+        let isLocked = activeSet?.isLockedAt(now) == true
         accent = set?.accent
+        setCreatedAt = isLocked ? nil : activeSet?.createdAt
         expiresAt = isLocked ? nil : activeSet?.expiresAt
         let loadedEntries = isLocked ? [] : (activeSet?.entries ?? []).filter { $0.kind != .image }
         let loadedCollections = isLocked ? [] : (activeSet?.collections ?? [])

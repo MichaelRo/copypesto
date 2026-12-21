@@ -124,21 +124,42 @@ extension MobilePasteboardGlobals {
         func whenBulkShowRuns_thenRevealsAllOrNoneAndHidesCleanly() async {
             let auth = StubUserAuthenticator(available: true, grants: true)
             let reveal = SecretReveal(authenticator: auth, grace: AuthenticationGrace())
-            let a = UUID(), b = UUID(), nsfw = UUID()
+            let a = UUID(), b = UUID(), nsfw = UUID(), covered = UUID()
 
+            #expect(await !reveal.show([], reason: "empty"))
             #expect(await reveal.show([a, b], reason: "test"))
             #expect(reveal.isShown(a) && reveal.isShown(b))
 
+            var upgraded: [UUID] = []
+            reveal.onShowNSFW = { upgraded.append($0) }
             reveal.showNSFW([nsfw])
             #expect(reveal.isNSFWShown(nsfw))
+            #expect(upgraded == [nsfw])
+
+            reveal.isHiddenByHand = true
+            reveal.showUnderCover([covered])
+            #expect(!reveal.isCoveredForPrivacy(covered))
+            reveal.hideUnderCover([covered])
+            #expect(reveal.isCoveredForPrivacy(covered))
 
             reveal.hide([a, b])
             reveal.hideNSFW([nsfw])
             #expect(!reveal.isShown(a) && !reveal.isShown(b) && !reveal.isNSFWShown(nsfw))
 
+            let genBefore = reveal.hideGeneration
+            reveal.hideAll()
+            #expect(reveal.hideGeneration == genBefore + 1)
+
             let blocked = await reveal.show([a, b], reason: "test", allowReveal: { false })
             #expect(!blocked)
             #expect(!reveal.isShown(a) && !reveal.isShown(b))
+
+            let refused = SecretReveal(
+                authenticator: StubUserAuthenticator(available: true, grants: false),
+                grace: AuthenticationGrace()
+            )
+            #expect(await !refused.show([a, b], reason: "test"))
+            #expect(!refused.isShown(a) && !refused.isShown(b))
         }
     }
 }

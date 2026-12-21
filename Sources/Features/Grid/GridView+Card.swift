@@ -273,6 +273,11 @@ extension GridView {
         actions.newCollection = { beginNewCollection(withCard: $0.id) }
         actions.willPin = { willPin(forCard: $0.id) }
         actions.sensitivityPlan = { sensitivityPlan(forCard: $0.id) }
+        actions.bulkRevealPlan = { item in
+            let ids = targets(ofCard: item.id)
+            return ids.count > 1 ? revealPlan(ids) : nil
+        }
+        actions.bulkToggleReveal = { toggleReveal(targets(ofCard: $0.id)) }
         actions.showDetails = { showDetails(of: $0) }
         if copyOnly {
             actions.paste = nil

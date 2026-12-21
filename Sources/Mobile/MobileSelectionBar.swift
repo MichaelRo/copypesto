@@ -19,6 +19,7 @@ struct MobileSelectionBar: View {
         guard let store, !library.selectedClipIDs.isEmpty else { return [] }
         let indexByID = listing.indexByID
         return library.selectedClipIDs
+            .filter { indexByID[$0] != nil }
             .sorted { (indexByID[$0] ?? .max) < (indexByID[$1] ?? .max) }
             .compactMap { store.item(for: $0) }
     }
@@ -171,7 +172,8 @@ struct MobileSelectionBar: View {
                 isCoverShown: !appState.secretReveal.isCoveredForPrivacy($0.id),
                 isSecretShown: appState.secretReveal.isShown($0.id),
                 isSensitiveShown: appState.secretReveal.isNSFWShown($0.id),
-                canAuthenticate: appState.secretReveal.canAuthenticate
+                canAuthenticate: appState.secretReveal.canAuthenticate,
+                isPending: $0.analysisPending
             )
         })
     }
@@ -203,10 +205,10 @@ struct MobileSelectionBar: View {
             Menu {
                 if !reveal.isEmpty {
                     Button(
-                        reveal.willShow ? "Show" : "Hide",
+                        reveal.willShow ? "Show" : "Hide Again",
                         systemImage: reveal.willShow ? "eye" : "eye.slash"
                     ) {
-                        applyReveal(reveal)
+                        applyReveal()
                     }
                     if !plan.targets.isEmpty || !secrets.isEmpty {
                         Divider()
@@ -243,30 +245,46 @@ struct MobileSelectionBar: View {
         }
     }
 
-    private func applyReveal(_ plan: ShelfBulk.RevealPlan) {
+    private func applyReveal() {
+        let selected = orderedSelectedItems(in: appState.historyStore)
+        let plan = revealPlan(for: selected, mode: .current())
         guard !appState.isHistoryLockedNow(), !plan.isEmpty else { return }
         if !plan.willShow {
             appState.secretReveal.hide(plan.secretTargets)
             appState.secretReveal.hideNSFW(plan.sensitiveTargets)
             appState.secretReveal.hideUnderCover(plan.coverTargets)
+            Announcer.announce(String(localized: "Hidden"))
             return
         }
         guard plan.needsAuthentication else {
             appState.secretReveal.showUnderCover(plan.coverTargets)
             appState.secretReveal.showNSFW(plan.sensitiveTargets)
+            Announcer.announce(
+                !plan.coverTargets.isEmpty && plan.sensitiveTargets.isEmpty
+                    ? String(localized: "Privacy cover lifted")
+                    : String(localized: "Shown")
+            )
             return
         }
         Task {
             let reason = String(localized: "Show hidden clips")
-            let shown = await appState.secretReveal.show(plan.secretTargets, reason: reason) {
+            let allowedSecrets = plan.secretTargets.filter { listing.indexByID[$0] != nil }
+            let shown = await appState.secretReveal.show(allowedSecrets, reason: reason) {
                 guard !appState.isHistoryLockedNow(), appState.isActivated else { return false }
+                let stillVisible = allowedSecrets.allSatisfy { listing.indexByID[$0] != nil }
+                guard stillVisible else { return false }
                 if appState.secretReveal.isContentCovered {
-                    return plan.secretTargets.allSatisfy { !appState.secretReveal.isCoveredForPrivacy($0) }
+                    return allowedSecrets.allSatisfy { !appState.secretReveal.isCoveredForPrivacy($0) }
                 }
                 return true
             }
             if shown {
-                appState.secretReveal.showNSFW(plan.sensitiveTargets)
+                let allowedSensitive = plan.sensitiveTargets.filter { id in
+                    listing.indexByID[id] != nil
+                        && (!appState.secretReveal.isContentCovered || !appState.secretReveal.isCoveredForPrivacy(id))
+                }
+                appState.secretReveal.showNSFW(allowedSensitive)
+                Announcer.announce(String(localized: "Shown"))
             }
         }
     }

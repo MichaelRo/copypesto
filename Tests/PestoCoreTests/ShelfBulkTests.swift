@@ -175,4 +175,47 @@ struct ShelfBulkTests {
         let plan = ShelfBulk.revealPlan([revealCandidate(), revealCandidate()])
         #expect(plan.isEmpty)
     }
+
+    @Test("pending clips are never shown under privacy cover or as secrets/sensitive until analysis finishes")
+    func whenPendingClipsInSelection_thenExcludedFromShow() {
+        let pendingCovered = ShelfBulk.RevealCandidate(
+            id: UUID(), isSecret: false, isSensitive: true, isCoveredByPrivacy: true,
+            isCoverShown: false, isSecretShown: false, isSensitiveShown: false,
+            canAuthenticate: true, isPending: true
+        )
+        let pendingSecret = ShelfBulk.RevealCandidate(
+            id: UUID(), isSecret: true, isSensitive: false, isCoveredByPrivacy: false,
+            isCoverShown: false, isSecretShown: false, isSensitiveShown: false,
+            canAuthenticate: true, isPending: true
+        )
+        #expect(ShelfBulk.revealPlan([pendingCovered, pendingSecret]).isEmpty)
+    }
+
+    @Test("partial cover lifts remaining cover first, and 3rd pass hides both cover and shown secrets")
+    func whenPartialCoverAndThirdPass_thenLiftsCoverFirstThenHidesAll() {
+        let coveredA = revealCandidate(covered: true, coverShown: false)
+        let uncoveredSecret = revealCandidate(secret: true, covered: true, coverShown: true, secretShown: false)
+        let partial = ShelfBulk.revealPlan([coveredA, uncoveredSecret])
+        #expect(partial.willShow && !partial.needsAuthentication)
+        #expect(partial.coverTargets == [coveredA.id])
+        #expect(partial.secretTargets.isEmpty)
+
+        let shownCover = revealCandidate(covered: true, coverShown: true)
+        let shownSecret = revealCandidate(secret: true, covered: true, coverShown: true, secretShown: true)
+        let hidePass = ShelfBulk.revealPlan([shownCover, shownSecret])
+        #expect(!hidePass.willShow && !hidePass.needsAuthentication)
+        #expect(hidePass.secretTargets == [shownSecret.id])
+        #expect(hidePass.coverTargets == [shownCover.id, shownSecret.id])
+    }
+
+    @Test("when auth is unavailable, only hidden secrets yield empty plan while already-shown secrets still offer Hide")
+    func whenAuthUnavailableWithSecretsOnly_thenHiddenEmptyAndShownHides() {
+        let hiddenOnly = ShelfBulk.revealPlan([revealCandidate(secret: true, canAuth: false)])
+        #expect(hiddenOnly.isEmpty)
+
+        let shownSecret = revealCandidate(secret: true, secretShown: true, canAuth: false)
+        let hidePlan = ShelfBulk.revealPlan([shownSecret])
+        #expect(!hidePlan.isEmpty && !hidePlan.willShow)
+        #expect(hidePlan.secretTargets == [shownSecret.id])
+    }
 }

@@ -183,10 +183,11 @@ struct SelectionActionBar: View {
                 if !revealPlan.isEmpty {
                     Button(action: onReveal) {
                         Label(
-                            revealPlan.willShow ? "Show" : "Hide",
+                            revealPlan.willShow ? "Show" : "Hide Again",
                             systemImage: revealPlan.willShow ? "eye" : "eye.slash"
                         )
                     }
+                    .keyboardShortcut("e", modifiers: .command)
                     if !sensitivityPlan.targets.isEmpty || canTreatAsSecret {
                         Divider()
                     }

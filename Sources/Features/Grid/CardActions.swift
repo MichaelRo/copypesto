@@ -98,6 +98,10 @@ struct CardActions: Equatable {
     var willPin: (@MainActor (ClipboardItem) -> Bool)?
     /// What Mark as Sensitive does for this card and the selection it is part of.
     var sensitivityPlan: (@MainActor (ClipboardItem) -> ShelfBulk.SensitivityPlan)?
+    /// When this card is part of a multi-selection, what Show / Hide Again does for the whole selection.
+    var bulkRevealPlan: (@MainActor (ClipboardItem) -> ShelfBulk.RevealPlan?)?
+    /// Shows or hides the whole multi-selection containing this card.
+    var bulkToggleReveal: (@MainActor (ClipboardItem) -> Void)?
     /// Marks a clip, or the selection it is part of, with a color; `nil` removes the mark (ADR 0015).
     var setMark: (@MainActor (ClipboardItem, ClipMark?) -> Void)?
     /// Asks to delete. The shelf shows the confirmation, so every path to a delete shares one alert.

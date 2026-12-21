@@ -25,6 +25,8 @@ final class SecretReveal {
 
     private(set) var shownUnderCover: Set<UUID> = []
     private(set) var shownNSFW: Set<UUID> = []
+    /// Incremented whenever `hideAll()` runs so an in-flight biometric prompt cannot reveal stale pre-background clips.
+    private(set) var hideGeneration = 0
     /// Locked collections opened since the app last left the foreground or locked (ADR 0003).
     private(set) var openedCollections: Set<UUID> = []
     @ObservationIgnored private let authenticator: any UserAuthenticating
@@ -90,10 +92,11 @@ final class SecretReveal {
     @discardableResult
     func show(_ ids: [UUID], reason: String, allowReveal: @MainActor () -> Bool = { true }) async -> Bool {
         guard !ids.isEmpty else { return false }
+        let generation = hideGeneration
         let permitted = await HiddenClipReveal.permitted(
             isHidden: true, using: authenticator, reason: reason, grace: grace
         )
-        guard permitted, allowReveal() else { return false }
+        guard permitted, hideGeneration == generation, allowReveal() else { return false }
         shown.formUnion(ids)
         return true
     }
@@ -155,6 +158,7 @@ final class SecretReveal {
     }
 
     func hideAll() {
+        hideGeneration += 1
         openedCollections = []
         if !shown.isEmpty { shown = [] }
         if !shownUnderCover.isEmpty { shownUnderCover = [] }

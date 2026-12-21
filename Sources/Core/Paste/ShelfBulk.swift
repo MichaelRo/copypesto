@@ -91,6 +91,7 @@ public enum ShelfBulk {
         public var isSecretShown: Bool
         public var isSensitiveShown: Bool
         public var canAuthenticate: Bool
+        public var isPending: Bool
 
         public init(
             id: UUID,
@@ -100,7 +101,8 @@ public enum ShelfBulk {
             isCoverShown: Bool,
             isSecretShown: Bool,
             isSensitiveShown: Bool,
-            canAuthenticate: Bool
+            canAuthenticate: Bool,
+            isPending: Bool = false
         ) {
             self.id = id
             self.isSecret = isSecret
@@ -110,6 +112,7 @@ public enum ShelfBulk {
             self.isSecretShown = isSecretShown
             self.isSensitiveShown = isSensitiveShown
             self.canAuthenticate = canAuthenticate
+            self.isPending = isPending
         }
     }
 
@@ -146,7 +149,8 @@ public enum ShelfBulk {
     /// Otherwise, if any revealable clip is still hidden, Show reveals the hidden ones (authenticating once if any
     /// hidden secret is included); once all revealable clips are shown, Hide covers them again.
     public static func revealPlan(_ candidates: [RevealCandidate]) -> RevealPlan {
-        let coveredHidden = candidates.filter { $0.isCoveredByPrivacy && !$0.isCoverShown }.map(\.id)
+        let ready = candidates.filter { !$0.isPending }
+        let coveredHidden = ready.filter { $0.isCoveredByPrivacy && !$0.isCoverShown }.map(\.id)
         if !coveredHidden.isEmpty {
             return RevealPlan(
                 secretTargets: [],
@@ -157,8 +161,8 @@ public enum ShelfBulk {
             )
         }
 
-        let hiddenSecrets = candidates.filter { $0.isSecret && !$0.isSecretShown && $0.canAuthenticate }.map(\.id)
-        let hiddenSensitive = candidates.filter { $0.isSensitive && !$0.isSensitiveShown }.map(\.id)
+        let hiddenSecrets = ready.filter { $0.isSecret && !$0.isSecretShown && $0.canAuthenticate }.map(\.id)
+        let hiddenSensitive = ready.filter { $0.isSensitive && !$0.isSensitiveShown }.map(\.id)
         if !hiddenSecrets.isEmpty || !hiddenSensitive.isEmpty {
             return RevealPlan(
                 secretTargets: hiddenSecrets,

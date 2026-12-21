@@ -444,3 +444,54 @@ struct MobileWidgetTests {
         #expect(WidgetSnapshotReader.read(file: fixture.file, keys: reader) == nil)
     }
 }
+
+extension MobileWidgetTests {
+    @Test("a widget removed while a write is running leaves no file and no key behind")
+    func whenTheWidgetGoesDuringAWrite_thenNothingIsRecreated() async throws {
+        final class ReadGate: @unchecked Sendable {
+            /// Coordinates blocking the off-main snapshot read with the main-actor test.
+            private let lock = NSLock()
+            private var armed = false
+            let started = DispatchSemaphore(value: 0)
+            let proceed = DispatchSemaphore(value: 0)
+
+            func waitUntilStarted() {
+                started.wait()
+            }
+
+            func arm() {
+                lock.withLock { armed = true }
+            }
+
+            func pass() {
+                let shouldWait = lock.withLock {
+                    defer { armed = false }
+                    return armed
+                }
+                guard shouldWait else { return }
+                started.signal()
+                proceed.wait()
+            }
+        }
+
+        let fixture = try fixture(installed: true)
+        defer { try? FileManager.default.removeItem(at: fixture.file.root) }
+        let library = try await library(with: fixture)
+        let gate = ReadGate()
+        library.state.widgetReadHook = { gate.pass() }
+        try await library.add("lunch at noon")
+        await library.state.refreshWidgetPresence()
+        #expect(fixture.file.exists)
+
+        gate.arm()
+        let running = Task { await library.state.writeWidget() }
+        await Task.detached { gate.waitUntilStarted() }.value
+        fixture.home.installed = false
+        await library.state.refreshWidgetPresence()
+        gate.proceed.signal()
+        await running.value
+
+        #expect(!fixture.file.exists)
+        #expect(try fixture.target.keys.key() == nil)
+    }
+}

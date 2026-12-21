@@ -5,10 +5,7 @@ extension AppState {
     func apply(_ query: AskPestoQuery) {
         searchText = query.keywords
         lastAsk = query
-        searchTypeFilter = Set(query.types.map(\.rawValue))
-        searchDateFilter = query.range
-        searchSensitiveOnly = query.sensitiveOnly
-        searchRemoteOnly = query.remoteOnly
+        searchFilters.apply(query)
         isSearchActive = true
         Announcer.announce(query.hasFilters || !query.keywords.isEmpty
             ? "Filters applied: \(query.summary)"
@@ -24,12 +21,7 @@ extension AppState {
     }
 
     var offersAsk: Bool {
-        let stillApplied = lastAsk.map {
-            Set($0.types.map(\.rawValue)) == searchTypeFilter
-                && $0.range == searchDateFilter
-                && $0.sensitiveOnly == searchSensitiveOnly
-                && $0.remoteOnly == searchRemoteOnly
-        } ?? false
+        let stillApplied = lastAsk.map(searchFilters.matches) ?? false
         return AskHeuristic.offersAsk(text: searchText, lastAppliedKeywords: stillApplied ? lastAsk?.keywords : nil)
     }
 
@@ -74,7 +66,6 @@ extension AppState {
     /// The recent searches are offered on an empty, focused field, but never on top of filters that Ask or a chip has
     /// already set.
     func offersRecentSearches(_ isFocused: Bool, history: [String]) -> Bool {
-        isFocused && searchText.isEmpty && !history.isEmpty && searchTypeFilter.isEmpty && searchDateFilter == .all
-            && !searchSensitiveOnly && !searchRemoteOnly
+        isFocused && searchText.isEmpty && !history.isEmpty && searchFilters.isEmpty
     }
 }

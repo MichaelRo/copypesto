@@ -25,7 +25,8 @@ extension StorageService {
         isRemote: Bool? = nil,
         onlyAdvanceTimestamp: Bool = false,
         collectionID: UUID? = nil,
-        assignCollectionOnlyIfUnfiled: Bool = false
+        assignCollectionOnlyIfUnfiled: Bool = false,
+        recordsLocalCapture: Bool = true
     ) async throws
     -> Bool {
         guard let existing = try modelContext.fetch(descriptor).first else { return false }
@@ -36,8 +37,10 @@ extension StorageService {
         if let collectionID, try !assignCollectionOnlyIfUnfiled || isUnfiled(existing.collectionID) {
             existing.collectionID = collectionID
         }
-        lastIngestedHash = (hash, now)
-        lastInsertedClip = nil
+        if recordsLocalCapture {
+            lastIngestedHash = (hash, now)
+            lastInsertedClip = nil
+        }
         if let isRemote {
             if !isRemote {
                 existing.isRemote = false

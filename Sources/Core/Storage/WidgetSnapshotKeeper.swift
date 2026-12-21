@@ -35,9 +35,13 @@ public final class WidgetSnapshotKeeper {
         public var theme: @MainActor () -> WidgetSnapshot.Theme
         /// False while the history cannot be read (the key is missing): no snapshot is kept then.
         public var canRead: @MainActor () -> Bool
-        /// The source line a clip's card shows (its app, or Another device), read off the main actor.
-        public var source: @Sendable (ClipboardItem) -> String?
+        /// Captures the source-line resolver on `@MainActor` before crossing off-main to read clips.
+        public var sourceProvider: @MainActor () -> (@Sendable (ClipboardItem) -> String?)
+        /// Captures the source-app look resolver on `@MainActor` before crossing off-main.
+        public var sourceAppProvider: @MainActor () -> (@Sendable (ClipboardItem) -> SourceAppLook)
         public var now: @MainActor () -> Date
+        /// Optional expiry stamped on the snapshot (e.g. iOS History Lock grace window).
+        public var expiresAt: @MainActor (Date) -> Date?
         /// An app's icon as a PNG, read on the main actor once the clips are chosen (ADR 0023).
         public var appIcon: @MainActor (String) -> Data?
 
@@ -50,8 +54,32 @@ public final class WidgetSnapshotKeeper {
             self.gate = gate
             self.theme = theme
             self.canRead = canRead
-            self.source = source
+            sourceProvider = { source }
+            sourceAppProvider = { { $0.sourceAppLook } }
             self.now = now
+            expiresAt = { _ in nil }
+            self.appIcon = appIcon
+        }
+
+        public init(
+            gate: @escaping @MainActor () -> WidgetSnapshotGate,
+            theme: @escaping @MainActor () -> WidgetSnapshot.Theme,
+            canRead: @escaping @MainActor () -> Bool = { true },
+            sourceProvider: @escaping @MainActor () -> (@Sendable (ClipboardItem) -> String?),
+            sourceAppProvider: @escaping @MainActor () -> (@Sendable (ClipboardItem) -> SourceAppLook) = {
+                { $0.sourceAppLook }
+            },
+            now: @escaping @MainActor () -> Date = { Date() },
+            expiresAt: @escaping @MainActor (Date) -> Date? = { _ in nil },
+            appIcon: @escaping @MainActor (String) -> Data? = { _ in nil }
+        ) {
+            self.gate = gate
+            self.theme = theme
+            self.canRead = canRead
+            self.sourceProvider = sourceProvider
+            self.sourceAppProvider = sourceAppProvider
+            self.now = now
+            self.expiresAt = expiresAt
             self.appIcon = appIcon
         }
     }
@@ -92,11 +120,16 @@ public final class WidgetSnapshotKeeper {
         rewrite = nil
     }
 
-    /// Follows the history's saves and asks WidgetKit once.
-    public func start() async {
+    /// Starts following saves in `container` without asking WidgetKit yet.
+    public func observeHistory() {
         if observer == nil {
             observer = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in self?.historyChanged() }
         }
+    }
+
+    /// Follows the history's saves and asks WidgetKit once.
+    public func start() async {
+        observeHistory()
         await refreshPresence()
     }
 
@@ -105,11 +138,19 @@ public final class WidgetSnapshotKeeper {
     /// Keychain read, seal or reload on the shelf's way open. None installed, the file and the key go (and with no file
     /// left, the Keychain is not touched). WidgetKit failing to answer changes nothing: it is not a removed widget.
     public func refreshPresence() async {
+        if inputs.gate() == .disabled {
+            isInstalled = false
+            await enqueue { keeper in
+                if keeper.target.file.exists { keeper.remove() }
+            }
+            return
+        }
         guard let installed = await target.isInstalled() else { return }
         let appeared = installed && !isInstalled
         isInstalled = installed
         if installed {
-            if appeared || lastWritten == nil { await write() }
+            let expected = Written(gate: inputs.gate(), theme: inputs.theme())
+            if appeared || lastWritten != expected { await write() }
         } else if target.file.exists {
             remove()
         }
@@ -131,7 +172,7 @@ public final class WidgetSnapshotKeeper {
         let gate = inputs.gate()
         if gate == .disabled {
             if target.file.exists || lastWritten != nil {
-                dropFile()
+                remove()
             }
             return
         }
@@ -143,13 +184,61 @@ public final class WidgetSnapshotKeeper {
     public func write() async {
         rewrite?.cancel()
         rewrite = nil
+        await enqueue { keeper in await keeper.performWrite() }
+    }
+
+    /// Clear History: writes an empty (or locked) snapshot immediately after any in-flight write, so cleared clips
+    /// cannot linger on the Home Screen.
+    public func empty() async {
+        rewrite?.cancel()
+        rewrite = nil
+        guard isInstalled || target.file.exists else { return }
+        await enqueue { keeper in keeper.performEmpty() }
+    }
+
+    /// Synchronous lock/clear fast-path: replaces any existing snapshot immediately with Locked or Empty.
+    public func emptyNow() {
+        rewrite?.cancel()
+        rewrite = nil
+        guard isInstalled || target.file.exists else { return }
+        performEmpty()
+    }
+
+    private func enqueue(_ body: @escaping @MainActor (WidgetSnapshotKeeper) async -> Void) async {
         let previous = writes
         let next = Task { [weak self] in
             await previous?.value
-            await self?.performWrite()
+            guard let self else { return }
+            await body(self)
         }
         writes = next
         await next.value
+    }
+
+    private func performEmpty() {
+        lastSnapshot = nil
+        lastWritten = nil
+        let gate = inputs.gate()
+        guard gate != .disabled else {
+            if target.file.exists { remove() }
+            return
+        }
+        guard isInstalled else {
+            if target.file.exists { remove() }
+            return
+        }
+        let theme = inputs.theme()
+        let now = inputs.now()
+        let snapshot = gate == .locked ? WidgetSnapshot.locked(theme: theme, at: now)
+            : WidgetSnapshot.empty(theme: theme, at: now)
+        do {
+            try target.file.write(snapshot, with: target.keys.loadOrCreate())
+            lastWritten = Written(gate: gate, theme: theme)
+        } catch {
+            Self.logger.error("The widget snapshot was not emptied: \(error.localizedDescription, privacy: .public)")
+            target.file.remove()
+        }
+        target.reload()
     }
 
     public func remove() {
@@ -163,24 +252,39 @@ public final class WidgetSnapshotKeeper {
     }
 
     private func performWrite() async {
+        let gate = inputs.gate()
+        if gate == .disabled {
+            if target.file.exists || lastWritten != nil { remove() }
+            return
+        }
         guard isInstalled else { return }
         guard inputs.canRead() else { return dropFile() }
-        let gate = inputs.gate()
-        guard gate != .disabled else { return dropFile() }
         let theme = inputs.theme()
         if let placeholder = gate.placeholder(theme: theme, at: inputs.now()) {
             return store(placeholder, as: Written(gate: gate, theme: theme))
         }
+        let now = inputs.now()
+        let expiresAt = inputs.expiresAt(now)
+        let source = inputs.sourceProvider()
+        let sourceApp = inputs.sourceAppProvider()
+        let request = SnapshotRequest(
+            now: now, theme: theme, previous: lastSnapshot, sourceApp: sourceApp, source: source
+        )
         do {
-            let snapshot = try await Self.snapshot(
-                container: container, now: inputs.now(), theme: theme, previous: lastSnapshot, source: inputs.source
-            )
-            // The lock or the cover may have come on while the clips were read.
+            let snapshot = try await Self.snapshot(container: container, request: request)
+            // The lock, cover, or disabled setting may have changed while the clips were read.
             let after = inputs.gate()
+            if after == .disabled {
+                if target.file.exists || lastWritten != nil { remove() }
+                return
+            }
             guard after == .clips else {
                 return store(after.placeholder(theme: theme, at: inputs.now()), as: Written(gate: after, theme: theme))
             }
-            store(snapshot.attachingAppIcons(inputs.appIcon), as: Written(gate: gate, theme: theme))
+            store(
+                snapshot.withExpiresAt(expiresAt).attachingAppIcons(inputs.appIcon),
+                as: Written(gate: gate, theme: theme)
+            )
         } catch {
             Self.logger.error("The widget snapshot was not read: \(error.localizedDescription, privacy: .public)")
             dropFile()
@@ -213,16 +317,23 @@ public final class WidgetSnapshotKeeper {
         target.reload()
     }
 
+    private struct SnapshotRequest {
+        let now: Date
+        let theme: WidgetSnapshot.Theme
+        let previous: WidgetSnapshot?
+        let sourceApp: @Sendable (ClipboardItem) -> SourceAppLook
+        let source: @Sendable (ClipboardItem) -> String?
+    }
+
     /// Off the main actor, with a context of its own, so decoding a picture's thumbnail does not hold up the shelf.
     @concurrent
     private static func snapshot(
-        container: ModelContainer, now: Date, theme: WidgetSnapshot.Theme, previous: WidgetSnapshot?,
-        source: @escaping @Sendable (ClipboardItem) -> String?
+        container: ModelContainer, request: SnapshotRequest
     ) async throws
     -> WidgetSnapshot {
         try await WidgetSnapshotSelection.snapshotAsync(
-            in: container, now: now, theme: theme, previous: previous,
-            lockedCollections: LockedCollections.current(), source: source
+            in: container, now: request.now, theme: request.theme, previous: request.previous,
+            sourceApp: request.sourceApp, lockedCollections: LockedCollections.current(), source: request.source
         )
     }
 }

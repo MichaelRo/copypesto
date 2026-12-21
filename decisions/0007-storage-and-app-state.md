@@ -39,13 +39,24 @@ or memory pressure). No view holds an unbounded `@Query` (`UnboundedQueryTests`)
 `HistoryRow` entries with folded search text built in 250-row slices (4 ms apart) in memory only, dropped on History
 Lock or clear (`HistoryStore.dropSearchText`).
 
-**One-way `PestoCore` directory graph.** Enforced by `CoreDirectoryCycleTests` (`allowedEdges` may shrink and never
-grow): `Model` imports nothing; `Runtime`, `Imaging` and `Predicate` sit on `Model`; `Crypto` and `Backup` on `Runtime`;
-`AI` on `Imaging` and `Runtime`; `Sync` on `Crypto` and `Runtime`; `Pasteboard` on `Imaging` and `Runtime`; `Search` on
-`AI`; `Intelligence` on `Predicate`; `Storage` above all of those except `Intelligence`; `Paste` on `Storage`,
-`Pasteboard` and `Runtime`; `Security` on `Storage` and `Runtime`; `Import` on `Storage`, `Paste`, `Pasteboard`,
-`Crypto` and `Runtime`; `Seeding` on `Pasteboard` and `Runtime`. `Core/` never imports `SwiftUI`, `Features/` never flows back to `Core/`, and
-`Shared/` imports neither (`ModuleBoundaryTests`).
+**One-way `PestoCore` directory graph.** Enforced by `CoreDirectoryCycleTests` (no cycles, and no new edges between
+existing directories; splitting a large directory into a focused subject directory whose outgoing edges are a subset of
+its parent's is allowed): `Model` imports nothing; `Runtime`, `Imaging` and `Predicate` sit on `Model`; `Crypto` and
+`Backup` on `Runtime`; `AI` on `Imaging` and `Runtime`; `Sync` on `Crypto` and `Runtime`; `Pasteboard` on `Imaging` and
+`Runtime`; `Search` on `AI`; `Intelligence` on `Predicate`; `Storage` above all of those except `Intelligence`; `Paste`
+on `Storage`, `Pasteboard` and `Runtime`; `Security` on `Storage` and `Runtime`; `Import` on `Storage`, `Paste`,
+`Pasteboard`, `Crypto` and `Runtime`; `Seeding` on `Pasteboard` and `Runtime`. `Core/` never imports `SwiftUI`,
+`Features/` never flows back to `Core/`, and `Shared/` imports neither (`ModuleBoundaryTests`).
+
+## Amendment (2026-12)
+- **Splitting catch-all directories.** Clarified the directory-graph rule above: the invariant is **acyclic graph + no
+  new edge between existing directories**. Splitting a catch-all directory (`Core/Paste`, `Core/Runtime`) into a focused
+  subject directory (e.g. `Core/TextTools`, `Core/Appearance`, `Core/Snippets`, `Core/QuickInsert`) whose outgoing edges
+  are a subset of its parent's is permitted.
+- **Extension-member coverage.** `CoreDependencyScan` now also detects cross-directory calls to non-private members
+  declared in extensions on external/system types (`Data`, `String`, `UserDefaults`, etc.) and flags duplicate top-level
+  type names across Core directories instead of skipping them silently. `Data+SHA256Hex.swift` moved from `Core/Storage`
+  to `Core/Model` so `Pasteboard` and `Seeding` do not depend back on `Storage`.
 
 ## Consequences
 - Two models stay in step; every payload access goes through sealed blobs.

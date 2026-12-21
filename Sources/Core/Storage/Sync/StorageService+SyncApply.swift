@@ -387,32 +387,24 @@ extension StorageService {
         keepsSameText: Bool = false,
         checksLookalikePicture: Bool = true
     ) async throws {
-        // The two-second echo guard and the double ⌘C echo are about this device's own copies: what sync puts in is
-        // neither swallowed by them nor counted as the latest local copy afterwards.
-        let localIngest = (hash: lastIngestedHash, clip: lastInsertedClip)
-        lastIngestedHash = nil
-        defer {
-            lastIngestedHash = localIngest.hash
-            lastInsertedClip = localIngest.clip
-            pendingRemotePostIngest = nil
-        }
+        // Remote inserts run with `recordsLocalCapture: false` so they never read or touch `lastIngestedHash` or
+        // `lastInsertedClip`, even when a local copy interleaves across `await`s inside `insert`.
         let textual: Set = ["public.utf8-plain-text", "public.url", "public.file-url"]
-        try await ingest(
+        let insertedClip = try await insert(
             PasteboardCapture(
                 typeIdentifier: meta.mimeType, payload: payload,
                 payloadString: textual.contains(meta.mimeType) ? String(data: payload, encoding: .utf8) : nil,
                 frontmostBundleID: meta.sourceBundleID, timestamp: meta.timestamp, contentHash: meta.plainHash,
                 isRemote: meta.isRemote, isConcealed: false
             ),
-            preferredItemID: meta.id, rewritesText: false, popsLookalikePicture: false,
-            checksLookalikePicture: checksLookalikePicture,
-            bumpsExistingDuplicate: false, keepsSameText: keepsSameText,
-            knownNSFW: meta.curation.isNSFW, commit: false
+            preferredItemID: meta.id,
+            options: .remote(
+                knownNSFW: meta.curation.isNSFW,
+                keepsSameText: keepsSameText,
+                checksLookalikePicture: checksLookalikePicture
+            )
         )
-        let inserted = modelContext.insertedModelsArray.lazy
-            .compactMap { $0 as? ClipboardItem }
-            .first { $0.id == meta.id }
-        guard let inserted = try inserted ?? item(id: meta.id) else { return }
+        guard let inserted = try insertedClip?.item ?? item(id: meta.id) else { return }
         if let arrived = meta.sourceAppName, !arrived.isEmpty,
            inserted.sourceAppName == nil || inserted.sourceAppName == SourceAppRecord.unknownDisplayName
         {
@@ -427,7 +419,7 @@ extension StorageService {
         inserted.syncArrived = true
         markApplied(inserted, stamp: stamp)
         try saveOrRollback()
-        pendingRemotePostIngest?()
+        insertedClip?.finish()
     }
 
     private func recordFoldedSyncID(_ remoteID: UUID, on item: ClipboardItem) {

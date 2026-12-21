@@ -107,13 +107,7 @@ extension AppState {
     }
 
     func clearSearchFilters() {
-        searchTypeFilter = []
-        searchDateFilter = .all
-        showsCustomDateRange = false
-        searchSourceFilter = []
-        showHiddenNSFW = false
-        searchSensitiveOnly = false
-        searchRemoteOnly = false
+        searchFilters.clear()
     }
 
     func noResultsChipAction() -> FilterChipAction? {

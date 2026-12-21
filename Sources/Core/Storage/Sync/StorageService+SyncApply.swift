@@ -288,10 +288,7 @@ extension StorageService {
         let willUpgradeGIF = stampR > stamp(lookalike.changeClock)
             && lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
             && meta.mimeType == "com.compuserve.gif"
-            && lookalike.type == .image
-            && lookalike.blob?.mimeType != "com.compuserve.gif"
-            && payload.isGIF
-            && payload.count <= Self.largestUpgradedGIFBytes
+            && Self.canReplaceStill(lookalike, with: payload)
         let gifSignals = willUpgradeGIF ? await MediaDecoding.current.pictureSignals(from: payload) : nil
         let gifDimensions = willUpgradeGIF ? await MediaDecoding.current.pixelDimensions(of: payload) : nil
 
@@ -357,11 +354,7 @@ extension StorageService {
             return
         }
         let knownID = known.id
-        let willUpgradeGIF = meta.mimeType == "com.compuserve.gif"
-            && known.type == .image
-            && known.blob?.mimeType != "com.compuserve.gif"
-            && payload.isGIF
-            && payload.count <= Self.largestUpgradedGIFBytes
+        let willUpgradeGIF = meta.mimeType == "com.compuserve.gif" && Self.canReplaceStill(known, with: payload)
         let gifSignals = willUpgradeGIF ? await MediaDecoding.current.pictureSignals(from: payload) : nil
         let gifDimensions = willUpgradeGIF ? await MediaDecoding.current.pixelDimensions(of: payload) : nil
         guard let liveKnown = try item(id: knownID), !liveKnown.isDeleted else { return }

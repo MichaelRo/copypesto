@@ -8,10 +8,9 @@ enum SyncGroupSurvey {
         var added: [String: SyncStamp] = [:]
         var removed: [String: SyncStamp] = [:]
         for id in layout.deviceIDs() where id != device {
-            let names = ((try? FileManager.default.contentsOfDirectory(atPath: layout.log(id).path)) ?? [])
-                .filter { $0.hasSuffix(".pestolog") }.sorted()
-            for name in names {
-                let url = layout.log(id).appendingPathComponent(name)
+            let logDirectory = layout.log(id)
+            for name in SyncFolderService.segmentNames(in: logDirectory) {
+                let url = logDirectory.appendingPathComponent(name)
                 guard let data = SyncFolderService.readBoundedRegularFile(at: url),
                       let segment = try? SyncSegmentReader.verify(
                           data, syncKey: group.key, trust: group.trust, vaultID: group.vault.vaultID, epoch: group.epoch

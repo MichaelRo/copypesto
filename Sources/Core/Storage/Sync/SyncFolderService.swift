@@ -51,10 +51,7 @@ public final class SyncFolderService {
     var water: SyncHighWater
     var savedWater: SyncHighWater
     var waterUnavailable = false
-    private var stopped = false
-    var isStopped: Bool {
-        stopped
-    }
+    private(set) var isStopped = false
 
     var ownLast: (sequence: UInt64, hash: String) = (0, SyncManifest.zeroHash)
     var ownLogRecovered = false
@@ -120,7 +117,7 @@ public final class SyncFolderService {
 
     public func start() {
         guard loop == nil else { return }
-        stopped = false
+        isStopped = false
         observer = ModelSaveObserver.observeChanges(in: container) { [weak self] _ in self?.scheduleSoon() }
         watcher = SyncFolderWatcher(url: layout.root) { [weak self] in
             Task { @MainActor in self?.scheduleSoon() }
@@ -137,7 +134,7 @@ public final class SyncFolderService {
 
     /// Also ends a pass that is running: an iPhone stops when its folder's security scope is about to end.
     public func stop() {
-        stopped = true
+        isStopped = true
         current?.cancel()
         loop?.cancel()
         pending?.cancel()
@@ -157,17 +154,17 @@ public final class SyncFolderService {
     /// A pass that was in flight when the person left sync or changed the folder must not write its marks back over
     /// the fresh ones the controller saved, and an unchanged mark is not written again.
     func saveWater() {
-        guard !stopped, water != savedWater else { return }
+        guard !isStopped, water != savedWater else { return }
         highWaterStore.save(water)
         savedWater = water
     }
 
     func scheduleSoon() {
-        guard !stopped else { return }
+        guard !isStopped else { return }
         pending?.cancel()
         pending = Task { [weak self] in
             try? await Task.sleep(for: self?.timing.batchWindow ?? .seconds(1))
-            guard !Task.isCancelled, let self, !self.stopped else { return }
+            guard !Task.isCancelled, let self, !self.isStopped else { return }
             await self.syncNow()
         }
     }
@@ -183,7 +180,7 @@ public final class SyncFolderService {
     /// Writes what is waiting, then reads what arrived. Returns the state it ended in.
     @discardableResult
     public func syncNow() async -> SyncStatus {
-        guard !stopped else { return status }
+        guard !isStopped else { return status }
         if let current {
             // A pass is running: ask for one more after it, and wait for the whole run so the caller sees its result.
             again = true
@@ -196,7 +193,7 @@ public final class SyncFolderService {
             repeat {
                 again = false
                 await pass()
-            } while again && !stopped && !Task.isCancelled
+            } while again && !isStopped && !Task.isCancelled
             current = nil
         }
         current = run
@@ -217,7 +214,7 @@ public final class SyncFolderService {
         }
         // Only a pass that opened the group lists it: a stale one would show devices a Reset Sync removed.
         let reached = await exchange()
-        guard !stopped, !Task.isCancelled, !isLocked() else { return }
+        guard !isStopped, !Task.isCancelled, !isLocked() else { return }
         if let reached {
             await listDevices(reached)
         } else {
@@ -293,7 +290,7 @@ public final class SyncFolderService {
         let hasStaleMarks = water.marks.values.contains { $0.epoch != found.epoch }
         let epochChanged = epochAdvanced || hasStaleMarks || (group.map { $0.epoch != found.epoch } ?? false)
         let needsRestamp = !announced || epochChanged || water.pendingRestamp == true
-        if announced, !epochChanged, !needsRestamp {
+        if !needsRestamp {
             if let ownRecord, ownRecord.keys != identity.keys.publicKeys {
                 // Device upgraded from OS 15/18 to OS 26+: re-publish PQ public keys without re-stamping history.
                 try SyncGroupManager.writeDeviceRecord(
@@ -315,7 +312,7 @@ public final class SyncFolderService {
             ownLogRecovered = false
         }
         saveWater()
-        if !announced || epochChanged || ownRecord?.keys != identity.keys.publicKeys {
+        if epochChanged || ownRecord?.keys != identity.keys.publicKeys {
             try SyncGroupManager.writeDeviceRecord(
                 layout: layout, vault: found.vault, key: found.key, identity: identity, now: now()
             )
@@ -349,7 +346,7 @@ public final class SyncFolderService {
         Task.detached(priority: .utility) { [weak self] in
             let readiness = SyncPostQuantumReadiness.evaluate(group: current, layout: capturedLayout)
             await MainActor.run {
-                guard let self, !self.stopped, self.group?.epoch == capturedEpoch else { return }
+                guard let self, !self.isStopped, self.group?.epoch == capturedEpoch else { return }
                 self.onPostQuantumReadinessChange?(readiness)
             }
         }
@@ -471,7 +468,7 @@ private extension SyncFolderService {
     func readDevice(_ device: String, _ found: SyncGroup) async throws -> (applied: Int, waiting: Bool) {
         let mark = water.mark(for: device)
         let todo = await Self.pendingSegmentsOffMain(
-            logDirectory: layout.log(device).path, after: mark?.sequence ?? 0, holes: mark?.holes ?? []
+            logDirectory: layout.log(device), after: mark?.sequence ?? 0, holes: mark?.holes ?? []
         )
         var (applied, pendingWater, batchRecords, batchBlobs) = (0, water, [SyncRecord](), [String: Data]())
         var (batchHasManifests, batchBlobBytes) = (false, 0)
@@ -483,7 +480,7 @@ private extension SyncFolderService {
             let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
             applied += summary.added + summary.updated + summary.removed
             if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
-            guard !stopped else { return }
+            guard !isStopped else { return }
             water.adoptMark(of: device, from: pendingWater)
             saveWater()
             batchRecords.removeAll(keepingCapacity: true)
@@ -497,14 +494,14 @@ private extension SyncFolderService {
             try Task.checkCancellation()
             if todo.count > 1 { set(.receiving(done: index, total: todo.count)) }
             let url = layout.log(device).appendingPathComponent(name)
-            guard let verified = try await Self.verifySegmentOffMain(
+            let read = try await Self.verifySegmentOffMain(
                 url: url, found: found, trust: found.trust(pinnedKeys: pinnedKeys), isReadable: isReadable
-            ) else {
-                // Waiting on iCloud placeholder or wrongEpoch? verifySegmentOffMain distinguishes via enum.
+            )
+            guard case let .verified(segment) = read else {
+                if case .otherEpoch = read { continue }
                 try await flushBatch()
                 return (applied, true)
             }
-            guard let segment = verified else { continue }
             guard segment.manifest.deviceID == device else { throw SyncError.badSignature }
             switch try pendingWater.decide(segment.manifest, currentEpoch: found.epoch) {
             case .duplicate: continue

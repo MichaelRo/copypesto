@@ -51,21 +51,12 @@ public extension StorageService {
         guard let clock = SyncJournal.clock(for: modelContainer) else { return 0 }
         if case .unstamped = scope { return try await stampUnstamped(clock: clock) }
         var count = 0
-        func isMine(_ encoded: String?, _ deviceID: String) -> Bool {
-            encoded.flatMap(SyncStamp.init(encoded:))?.deviceID == deviceID
-        }
-        func reassigned(_ encoded: String?, to deviceID: String) -> String {
-            if let old = encoded.flatMap(SyncStamp.init(encoded:)) {
-                return SyncStamp(wallMillis: old.wallMillis, counter: old.counter, deviceID: deviceID).encoded
-            }
-            return clock.next().encoded
-        }
         try await forEachClip { item in
             switch scope {
             case let .notFrom(deviceID):
-                if !isMine(item.changeClock, deviceID) {
+                if !Self.isStamp(item.changeClock, from: deviceID) {
                     item.syncFingerprint = item.syncFingerprintValue()
-                    item.changeClock = reassigned(item.changeClock, to: deviceID)
+                    item.changeClock = Self.reassigned(item.changeClock, to: deviceID, clock: clock)
                 }
             case .sensitive:
                 guard item.sensitivityRaw != nil else { return }
@@ -84,21 +75,21 @@ public extension StorageService {
         return count
     }
 
+    private static func isStamp(_ encoded: String?, from deviceID: String) -> Bool {
+        encoded.flatMap(SyncStamp.init(encoded:))?.deviceID == deviceID
+    }
+
+    private static func reassigned(_ encoded: String?, to deviceID: String, clock: SyncClock) -> String {
+        guard let old = encoded.flatMap(SyncStamp.init(encoded:)) else { return clock.next().encoded }
+        return SyncStamp(wallMillis: old.wallMillis, counter: old.counter, deviceID: deviceID).encoded
+    }
+
     private func restampCollectionsAndTombstones(deviceID: String, clock: SyncClock, now: Date) throws -> Int {
-        func isMine(_ encoded: String?) -> Bool {
-            encoded.flatMap(SyncStamp.init(encoded:))?.deviceID == deviceID
-        }
-        func reassigned(_ encoded: String?) -> String {
-            if let old = encoded.flatMap(SyncStamp.init(encoded:)) {
-                return SyncStamp(wallMillis: old.wallMillis, counter: old.counter, deviceID: deviceID).encoded
-            }
-            return clock.next().encoded
-        }
         var count = 0
         for board in try modelContext.fetch(FetchDescriptor<Pinboard>()) {
-            if !isMine(board.changeClock) {
+            if !Self.isStamp(board.changeClock, from: deviceID) {
                 board.syncFingerprint = board.syncFingerprintValue()
-                board.changeClock = reassigned(board.changeClock)
+                board.changeClock = Self.reassigned(board.changeClock, to: deviceID, clock: clock)
             }
             board.syncDirty = true
             count += 1
@@ -106,8 +97,8 @@ public extension StorageService {
         let oldest = now.addingTimeInterval(-Self.tombstoneLifetime)
         for row in try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()) {
             guard row.changeClock != nil, row.deletedAt > oldest else { continue }
-            if !isMine(row.changeClock) {
-                row.changeClock = reassigned(row.changeClock)
+            if !Self.isStamp(row.changeClock, from: deviceID) {
+                row.changeClock = Self.reassigned(row.changeClock, to: deviceID, clock: clock)
             }
             row.syncDirty = true
             count += 1
@@ -255,29 +246,26 @@ public extension StorageService {
         case .waitForJudgment:
             return true
         case .staysHere:
-            var withdrew: String?
-            if SyncEligibility.needsWithdrawal(item, includeSensitive: context.includeSensitive) {
-                // By id alone: the text it holds now is what must stay here, so not even its hash leaves.
-                let withdrawalStamp = context.clock.next()
-                let body = SyncTombstoneRecord(id: item.id, kind: .item, plainHash: nil)
-                try outbox.records.append(SyncRecord(
-                    kind: .tombstone, sequence: 0, stamp: withdrawalStamp, metadata: SyncRecord.encode(body)
-                ))
-                withdrew = withdrawalStamp.encoded
-            } else if let prior = item.syncWithdrawnClock.flatMap(SyncStamp.init(encoded:)) {
+            let withdrawal: SyncStamp? = if SyncEligibility.needsWithdrawal(
+                item, includeSensitive: context.includeSensitive
+            ) {
+                context.clock.next()
+            } else {
                 // Re-emit a previously committed withdrawal across compaction or Reset Sync, keeping its age.
-                let reemitted = SyncStamp(
-                    wallMillis: prior.wallMillis,
-                    counter: prior.counter,
-                    deviceID: context.clock.deviceID
-                )
+                item.syncWithdrawnClock.flatMap(SyncStamp.init(encoded:)).map { prior in
+                    SyncStamp(
+                        wallMillis: prior.wallMillis, counter: prior.counter, deviceID: context.clock.deviceID
+                    )
+                }
+            }
+            if let withdrawal {
+                // By id alone: the text it holds now is what must stay here, so not even its hash leaves.
                 let body = SyncTombstoneRecord(id: item.id, kind: .item, plainHash: nil)
                 try outbox.records.append(SyncRecord(
-                    kind: .tombstone, sequence: 0, stamp: reemitted, metadata: SyncRecord.encode(body)
+                    kind: .tombstone, sequence: 0, stamp: withdrawal, metadata: SyncRecord.encode(body)
                 ))
-                withdrew = reemitted.encoded
             }
-            outbox.settled.append(.init(row: .item, id: item.id, stamp: stamp.encoded, withdrew: withdrew))
+            outbox.settled.append(.init(row: .item, id: item.id, stamp: stamp.encoded, withdrew: withdrawal?.encoded))
             return true
         case .send:
             let estimatedBytes = max(item.byteSize, 0)
@@ -380,15 +368,20 @@ public extension StorageService {
     /// changed again meanwhile stays dirty and goes out next time. Returns the number of rows marked clean.
     @discardableResult
     func commitOutbox(_ outbox: SyncOutbox) throws -> Int {
+        func ids(_ row: SyncOutboxRow) -> [UUID] {
+            outbox.settled.filter { $0.row == row }.map(\.id)
+        }
+        let (itemIDs, boardIDs, tombstoneIDs) = (ids(.item), ids(.collection), ids(.tombstone))
+        let items = try rows(itemIDs, by: \.id, matching: #Predicate<ClipboardItem> { itemIDs.contains($0.id) })
+        let boards = try rows(boardIDs, by: \.id, matching: #Predicate<Pinboard> { boardIDs.contains($0.id) })
+        let tombstones = try rows(
+            tombstoneIDs, by: \.id, matching: #Predicate<DeletedItemTombstone> { tombstoneIDs.contains($0.id) }
+        )
         var cleared = 0
         for entry in outbox.settled {
-            let id = entry.id
             switch entry.row {
             case .item:
-                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-                descriptor.fetchLimit = 1
-                guard let item = try modelContext.fetch(descriptor).first,
-                      item.changeClock == entry.stamp else { continue }
+                guard let item = items[entry.id], item.changeClock == entry.stamp else { continue }
                 item.syncDirty = false
                 if entry.sent {
                     item.syncEmittedClock = entry.stamp
@@ -397,24 +390,25 @@ public extension StorageService {
                     item.syncEmittedClock = nil
                     item.syncWithdrawnClock = withdrew
                 }
-                cleared += 1
             case .collection:
-                var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == id })
-                descriptor.fetchLimit = 1
-                guard let board = try modelContext.fetch(descriptor).first,
-                      board.changeClock == entry.stamp else { continue }
+                guard let board = boards[entry.id], board.changeClock == entry.stamp else { continue }
                 board.syncDirty = false
-                cleared += 1
             case .tombstone:
-                var descriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id })
-                descriptor.fetchLimit = 1
-                guard let row = try modelContext.fetch(descriptor).first,
-                      row.changeClock == entry.stamp else { continue }
+                guard let row = tombstones[entry.id], row.changeClock == entry.stamp else { continue }
                 row.syncDirty = false
-                cleared += 1
             }
+            cleared += 1
         }
         try saveOrRollback()
         return cleared
+    }
+
+    private func rows<Row: PersistentModel>(
+        _ ids: [UUID], by id: (Row) -> UUID, matching predicate: Predicate<Row>
+    ) throws
+    -> [UUID: Row] {
+        guard !ids.isEmpty else { return [:] }
+        let found = try modelContext.fetch(FetchDescriptor<Row>(predicate: predicate))
+        return Dictionary(found.map { (id($0), $0) }) { first, _ in first }
     }
 }

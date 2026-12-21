@@ -573,14 +573,4 @@ public extension URLMetadataFetcher {
             return .success(nil)
         }
     }
-
-    nonisolated static func downloadPictureDirectly(
-        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
-    ) async
-    -> Data? {
-        if case let .success(data) = await downloadPictureOutcomeDirectly(from: url, accept: accept, session: session) {
-            return data
-        }
-        return nil
-    }
 }

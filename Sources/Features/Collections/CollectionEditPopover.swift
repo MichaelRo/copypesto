@@ -6,7 +6,6 @@ import SwiftUI
 /// Compact popover for editing an existing collection directly from the overlay chip bar.
 /// Presents inline without distorting the overlay panel (unlike .sheet).
 struct CollectionEditPopover: View {
-    @Environment(\.pestoAccent) private var accent
     var existing: Pinboard
     var onSave: (String, String, String) -> Void
     var onDelete: () -> Void

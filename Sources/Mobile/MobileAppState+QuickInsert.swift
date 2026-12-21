@@ -275,17 +275,6 @@ extension MobileAppState {
         }
     }
 
-    /// Extracts up to `QuickInsertGIFStore.maxGIFCount` decrypted GIF payloads for animated entries in `set`.
-    nonisolated static func collectAnimatedGIFs(
-        for set: QuickInsertSet,
-        in context: ModelContext
-    )
-    -> [(id: UUID, data: Data)] {
-        wantedAnimatedGIFs(for: set, in: context).compactMap { wanted in
-            wanted.make().map { (id: wanted.id, data: $0) }
-        }
-    }
-
     struct QuickInsertOrigin {
         let device: CardFootLine.Device
         let peerDeviceNames: [String: String]

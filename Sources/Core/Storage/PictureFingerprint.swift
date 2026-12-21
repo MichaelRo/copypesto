@@ -116,25 +116,6 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         )
     }
 
-    static func withCoarseHashAsync(imageData: Data, readingSignals: Bool = true) async -> Readings {
-        if MediaDecoding.current is InProcessMediaDecodeBackend {
-            return withCoarseHash(imageData: imageData, readingSignals: readingSignals)
-        }
-        guard let probe = await MediaDecoding.current.ingestProbe(
-            from: imageData, readingSignals: readingSignals
-        ) else {
-            return Readings()
-        }
-        let fingerprint: PictureFingerprint? = if let reading = probe.fingerprintReading,
-                                                  let pixels = probe.fingerprintPixels
-        {
-            PictureFingerprint(reading: reading, pixels: pixels)
-        } else {
-            nil
-        }
-        return Readings(hash: probe.perceptualHash, fingerprint: fingerprint, signals: probe.signals)
-    }
-
     public static func ingestProbeInProcess(from imageData: Data, readingSignals: Bool) -> MediaIngestProbe {
         let dims = ImageDownsampler.pixelDimensions(of: imageData)
         let readings = withCoarseHash(imageData: imageData, readingSignals: readingSignals)

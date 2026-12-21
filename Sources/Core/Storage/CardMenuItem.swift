@@ -9,7 +9,6 @@ public enum CardMenuItem: CaseIterable, Sendable {
     case copyLinkPreview
     case copyRecognizedText
     case quickLook
-    case revealSecret
     case decodeJWT
     case saveImage
     case colorCopyFormats
@@ -27,7 +26,6 @@ public enum CardMenuItem: CaseIterable, Sendable {
     case copyAsFile
     case pasteAsFile
     case entityActions
-    case barcodeActions
     case aiActions
     case markSensitive
     case secretChoice

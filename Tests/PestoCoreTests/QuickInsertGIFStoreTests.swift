@@ -12,6 +12,10 @@ struct QuickInsertGIFStoreTests {
         return root
     }
 
+    private func wanted(_ blobs: [(id: UUID, data: Data)]) -> [QuickInsertGIFStore.Wanted] {
+        blobs.map { blob in QuickInsertGIFStore.Wanted(id: blob.id, revision: "rev1") { blob.data } }
+    }
+
     @Test("sync seals and opens GIFs, prunes removed IDs, and removeAll wipes the directory")
     func whenSyncedAndRemoved_thenGIFsLifecycleIsEnforced() throws {
         let root = try makeRoot()
@@ -23,16 +27,16 @@ struct QuickInsertGIFStoreTests {
         let gif1 = Data("GIF89a-one".utf8)
         let gif2 = Data("GIF89a-two".utf8)
 
-        try store.sync(blobs: [(id1, gif1), (id2, gif2)], with: key)
-        #expect(try store.read(id: id1, with: key) == gif1)
-        #expect(try store.read(id: id2, with: key) == gif2)
+        try store.sync(wanted: wanted([(id1, gif1), (id2, gif2)]), with: key)
+        #expect(try store.read(id: id1, revision: "rev1", with: key) == gif1)
+        #expect(try store.read(id: id2, revision: "rev1", with: key) == gif2)
 
-        try store.sync(blobs: [(id2, gif2)], with: key)
-        #expect(try store.read(id: id1, with: key) == nil)
-        #expect(try store.read(id: id2, with: key) == gif2)
+        try store.sync(wanted: wanted([(id2, gif2)]), with: key)
+        #expect(try store.read(id: id1, revision: "rev1", with: key) == nil)
+        #expect(try store.read(id: id2, revision: "rev1", with: key) == gif2)
 
         store.removeAll()
-        #expect(try store.read(id: id2, with: key) == nil)
+        #expect(try store.read(id: id2, revision: "rev1", with: key) == nil)
         #expect(!FileManager.default.fileExists(atPath: store.directory.path))
     }
 
@@ -51,11 +55,11 @@ struct QuickInsertGIFStoreTests {
             blobs.append((id, small))
         }
 
-        try store.sync(blobs: blobs, with: key)
-        #expect(try store.read(id: blobs[0].id, with: key) == nil)
+        try store.sync(wanted: wanted(blobs), with: key)
+        #expect(try store.read(id: blobs[0].id, revision: "rev1", with: key) == nil)
         for index in 0..<QuickInsertGIFStore.maxGIFCount {
-            #expect(try store.read(id: validIDs[index], with: key) == small)
+            #expect(try store.read(id: validIDs[index], revision: "rev1", with: key) == small)
         }
-        #expect(try store.read(id: validIDs[QuickInsertGIFStore.maxGIFCount], with: key) == nil)
+        #expect(try store.read(id: validIDs[QuickInsertGIFStore.maxGIFCount], revision: "rev1", with: key) == nil)
     }
 }

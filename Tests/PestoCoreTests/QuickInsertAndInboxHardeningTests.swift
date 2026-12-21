@@ -107,9 +107,13 @@ struct QuickInsertAndInboxHardeningTests {
         let gif = Data("GIF89a-test-payload".utf8)
 
         // Plant a legacy-named file that should be pruned by revisioned sync.
-        try store.sync(blobs: [(id: id, data: gif)], with: key)
         let legacyURL = store.fileURL(for: id)
-        #expect(FileManager.default.fileExists(atPath: legacyURL.path))
+        let legacyBox = try AES.GCM.seal(
+            gif, using: key, authenticating: Data("quick-insert-gif:\(id.uuidString)".utf8)
+        )
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        try #require(legacyBox.combined).write(to: legacyURL)
+        #expect(try store.read(id: id, with: key) == gif)
 
         var makeCalls = 0
         let wanted = [QuickInsertGIFStore.Wanted(id: id, revision: "rev1") {

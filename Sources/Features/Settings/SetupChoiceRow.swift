@@ -19,7 +19,6 @@ struct SetupChoiceRow: View {
     var openInSettings: (SettingsSection, String) -> Void = { _, _ in }
 
     @Environment(AppState.self) private var appState: AppState
-    @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.keepsRemoteCopies) private var keepsRemoteCopies: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
     @AppStorage(Setting.retentionDays) private var retentionDays: Int

@@ -33,15 +33,6 @@ public enum ShelfSuggestionKind: String, CaseIterable, Sendable {
         scope == .clip
     }
 
-    public var requiresHotkeysAndAccessibility: Bool {
-        switch self {
-        case .shortcutOffer, .shortcutReminder, .shortcutRelease: true
-        case .snippet, .syncPostQuantumUpgrade, .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned,
-             .previousClipShortcut, .plainTextShortcut, .pasteOneByOne:
-            false
-        }
-    }
-
     /// Temporary suggestions (such as migration notices) are retired once the transition window closes.
     /// Deleting a retired case is safe because `SuggestionLedger` ignores unknown `ShelfSuggestionKind` raw values.
     public var isTemporary: Bool {

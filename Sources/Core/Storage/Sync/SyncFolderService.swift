@@ -465,23 +465,6 @@ extension SyncFolderService {
         }
         if !drained { again = true }
     }
-
-    func writeBlobs(_ blobs: [String: Data], _ found: SyncGroup) throws {
-        try Self.writeBlobsOffMain(
-            blobs, found, layout: layout, deviceID: identity.deviceID, folderProbe: folderProbe
-        )
-    }
-
-    func writeHead(_ found: SyncGroup) throws {
-        let head = SyncHead(
-            deviceID: identity.deviceID, epoch: found.epoch, lastSequence: ownLast.sequence,
-            lastManifestHash: ownLast.hash, cursors: water.marks.mapValues(\.sequence), writtenAt: now(),
-            signerKeyID: identity.keys.publicKeys.keyID
-        )
-        let url = layout.head(identity.deviceID)
-        try folderProbe.willWrite(url)
-        try folderProbe.writeData(head.sealed(syncKey: found.key, signedBy: identity.keys), url)
-    }
 }
 
 private extension SyncFolderService {

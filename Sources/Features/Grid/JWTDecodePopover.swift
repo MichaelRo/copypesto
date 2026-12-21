@@ -16,7 +16,6 @@ struct JWTDecodePopover: View {
     var now = Date()
     var onCopyPayload: (String) -> Void = { _ in }
 
-    @Environment(\.pestoAccent) private var accent
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
     @FocusState private var copyFocused: Bool

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import ImageIO
 import SwiftData
@@ -139,27 +138,6 @@ extension StorageService {
         similarity.remove(item.id)
         lastItemStore.clear(ifItemID: item.id)
         PreviewTextCache.shared.clear()
-    }
-
-    private func curation(of item: ClipboardItem) -> SyncCuration {
-        var curation = SyncCuration()
-        let metadata = item.metadata
-        curation.customTitle = metadata.customTitle
-        curation.userNote = metadata.userNote
-        curation.tags = metadata.tags
-        curation.customSymbolName = metadata.customSymbolName
-        curation.mark = metadata.mark
-        curation.collectionOrder = metadata.collectionOrder
-        curation.collectionID = item.collectionID
-        curation.isPinned = item.isPinned
-        curation.expiresAt = item.expiresAt
-        curation.isNSFW = item.isNSFW
-        curation.sensitivity = item.syncSensitivity
-        return curation
-    }
-
-    private func plainHash(of item: ClipboardItem) -> String? {
-        item.blob?.decryptedData().map { Data(SHA256.hash(data: $0)).hexString }
     }
 
     /// A clip this device holds under the record's id is that clip, whatever its text: an edit can give two clips one

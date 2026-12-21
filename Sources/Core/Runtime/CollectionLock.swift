@@ -40,9 +40,4 @@ public struct CollectionLock: Hashable, Sendable {
     public mutating func closeAll() {
         opened = []
     }
-
-    public mutating func relock(to ids: Set<UUID>) {
-        locked = ids
-        opened.formIntersection(ids)
-    }
 }

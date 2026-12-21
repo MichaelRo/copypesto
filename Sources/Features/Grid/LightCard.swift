@@ -12,7 +12,6 @@ struct LightCard: View {
     var isFocused = false
     @AppStorage(Setting.cardSize) private var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) private var cardWidth: Int
-    @Environment(\.pestoAccent) private var accent
 
     private static let cornerRadius: CGFloat = 12
     private static let lineWidths: [CGFloat] = [1, 0.9, 0.96, 0.55]

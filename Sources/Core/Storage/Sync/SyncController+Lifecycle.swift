@@ -119,16 +119,8 @@ public extension SyncController {
     }
 
     internal func refreshHeldCount() {
-        let secrets = includesSecrets
         let context = ModelContext(env.container)
-        let big = AutoBackupSettings.largestClipBytes
-        let descriptor = secrets
-            ?
-            FetchDescriptor<ClipboardItem>(predicate: #Predicate {
-                $0.sensitivityRaw == "credential" || $0.byteSize > big
-            })
-            : FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.sensitivityRaw != nil || $0.byteSize > big })
-        keepsHere = (try? context.fetchCount(descriptor)) ?? 0
+        keepsHere = SyncEligibility.staysHereCount(in: context, includeSensitive: includesSecrets)
     }
 
     func reset() async {

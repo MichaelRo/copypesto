@@ -18,6 +18,7 @@ public final class SyncFolderService {
         public var quietAfter: TimeInterval = 6 * 3600
         public var compactAfterSegments = 100
         public var batchesPerPass = 20
+        public var outboxByteBudget = SyncFolderService.defaultOutboxByteBudget
 
         public init() {}
     }
@@ -60,6 +61,7 @@ public final class SyncFolderService {
     private var lastReceived: Date?
     private var current: Task<Void, Never>?
     var segmentsAfterCompaction = 0
+    var skippedCompactionAtCount: Int?
     private var again = false
     private var pending: Task<Void, Never>?
     private var loop: Task<Void, Never>?
@@ -370,6 +372,46 @@ public final class SyncFolderService {
         }
     }
 
+    // MARK: Reading
+
+    private func read(_ found: SyncGroup) async throws {
+        NotificationCenter.default.post(name: SyncJournal.syncBatchDidBeginNotification, object: container)
+        defer { NotificationCenter.default.post(name: SyncJournal.syncBatchDidEndNotification, object: container) }
+        let others = found.devices.filter { $0.deviceID != identity.deviceID }.map(\.deviceID)
+        var waiting = false
+        var received = 0
+        var firstFailure: (any Error)?
+        for device in others {
+            do {
+                let outcome = try await readDevice(device, found)
+                waiting = waiting || outcome.waiting
+                received += outcome.applied
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // One Mac's damaged or refused file must not stop the others from being read.
+                firstFailure = firstFailure ?? error
+            }
+        }
+        if received > 0 { lastReceived = now() }
+        readAppCatalogs(of: others, found)
+        if await hasUploadQuotaError() { return set(.storageFull(isICloud: true)) }
+        if let firstFailure { throw firstFailure }
+        if waiting { return set(.waitingForFolder) }
+        if !others.isEmpty, let since = lastReceived ?? group?.devices.map(\.createdAt).max(),
+           now().timeIntervalSince(since) > timing.quietAfter
+        {
+            return set(.nothingNew(since: since))
+        }
+        set(.upToDate(now()))
+    }
+
+    static func reason(_ error: SyncError) -> String {
+        SyncCopy.refusal(error)
+    }
+}
+
+extension SyncFolderService {
     // MARK: Writing
 
     nonisolated static func sequenceRange(of name: String) -> (first: UInt64, last: UInt64)? {
@@ -384,10 +426,16 @@ public final class SyncFolderService {
         for _ in 0..<(snapshot ? Int.max : timing.batchesPerPass) {
             try Task.checkCancellation()
             let outbox = try await storage.buildOutbox(
-                includeSensitive: includeSensitive(), syncKey: found.key, limit: snapshot ? 500 : 200
+                includeSensitive: includeSensitive(),
+                syncKey: found.key,
+                limit: snapshot ? 500 : 200,
+                maxBytes: timing.outboxByteBudget
             )
             guard !outbox.records.isEmpty else {
-                if !outbox.settled.isEmpty { try await storage.commitOutbox(outbox) }
+                if !outbox.settled.isEmpty {
+                    let cleared = try await storage.commitOutbox(outbox)
+                    if cleared > 0 { continue }
+                }
                 drained = true
                 break
             }
@@ -433,44 +481,6 @@ public final class SyncFolderService {
         let url = layout.head(identity.deviceID)
         try folderProbe.willWrite(url)
         try folderProbe.writeData(head.sealed(syncKey: found.key, signedBy: identity.keys), url)
-    }
-
-    // MARK: Reading
-
-    private func read(_ found: SyncGroup) async throws {
-        NotificationCenter.default.post(name: SyncJournal.syncBatchDidBeginNotification, object: container)
-        defer { NotificationCenter.default.post(name: SyncJournal.syncBatchDidEndNotification, object: container) }
-        let others = found.devices.filter { $0.deviceID != identity.deviceID }.map(\.deviceID)
-        var waiting = false
-        var received = 0
-        var firstFailure: (any Error)?
-        for device in others {
-            do {
-                let outcome = try await readDevice(device, found)
-                waiting = waiting || outcome.waiting
-                received += outcome.applied
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // One Mac's damaged or refused file must not stop the others from being read.
-                firstFailure = firstFailure ?? error
-            }
-        }
-        if received > 0 { lastReceived = now() }
-        readAppCatalogs(of: others, found)
-        if await hasUploadQuotaError() { return set(.storageFull(isICloud: true)) }
-        if let firstFailure { throw firstFailure }
-        if waiting { return set(.waitingForFolder) }
-        if !others.isEmpty, let since = lastReceived ?? group?.devices.map(\.createdAt).max(),
-           now().timeIntervalSince(since) > timing.quietAfter
-        {
-            return set(.nothingNew(since: since))
-        }
-        set(.upToDate(now()))
-    }
-
-    static func reason(_ error: SyncError) -> String {
-        SyncCopy.refusal(error)
     }
 }
 

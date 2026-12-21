@@ -12,7 +12,7 @@ enum SyncSegmentFormat {
     /// `PSTOSEG1`, the file id, then the epoch in the clear: a hint that lets a Mac skip a segment from an older epoch
     /// (written under a key it no longer uses) without calling it damaged. The signed manifest holds the real epoch.
     static let headerLength = 8 + fileIDLength + 4
-    static let maximumChunk = 64 << 20
+    static let maximumChunk = SyncSegmentWriter.maximumSegmentBytes
 
     static func key(_ syncKey: SyncKey, fileID: Data) -> SymmetricKey {
         syncKey.subkey(salt: fileID, info: "pesto.sync.file.v1")
@@ -117,9 +117,17 @@ public final class SyncSegmentWriter {
         count += 1
     }
 
+    /// Single source of truth for the maximum sync segment size accepted by both writer and reader.
+    public static let maximumSegmentBytes = 64 * 1024 * 1024
+
     /// Seals the manifest, flushes, and moves the file to `finalURL`. Returns the manifest, whose hash chains the next.
     @discardableResult
-    public func finish(to finalURL: URL, now: Date = .now) throws -> SyncManifest {
+    public func finish(
+        to finalURL: URL,
+        now: Date = .now,
+        maxBytes: Int = SyncSegmentWriter.maximumSegmentBytes
+    ) throws
+    -> SyncManifest {
         guard let first = firstSequence else { throw SyncError.malformed("empty segment") }
         let manifest = try SyncManifest(
             vaultID: context.vaultID.hexString, deviceID: context.deviceID, epoch: context.epoch,
@@ -132,6 +140,10 @@ public final class SyncSegmentWriter {
             SyncManifest.canonical(manifest), key: key, fileID: fileID, index: UInt32(count), isManifest: true
         )
         try handle.write(contentsOf: sealed.chunk)
+        let totalBytes = try handle.offset()
+        guard totalBytes <= UInt64(maxBytes) else {
+            throw SyncError.malformed("segment exceeds size limit")
+        }
         try handle.synchronize()
         try handle.close()
         #if os(macOS)

@@ -3,10 +3,10 @@ import CryptoKit
 import Foundation
 
 /// `vault-<epoch>.pestosync`: written once by the Mac that makes the sync group (or that resets it), never rewritten.
-/// It
-/// names the group (a random vault id) and its epoch, holds a check value of the sync key so a Mac can tell it has the
-/// right key without anything in the folder opening, and is signed by its creator, so two resets that race resolve to
-/// the one an enrolled device made.
+/// It names the group (a random vault id) and its epoch, holds a check value of the sync key so a Mac can tell it has
+/// the right key without anything in the folder opening, and is self-signed by its creator's device keys (nothing
+/// checks that the creator was previously enrolled; `SyncGroupManager.open` accepts only canonical
+/// `vault-<epoch>.pestosync` files whose epoch matches the filename).
 public struct SyncVault: Equatable, Sendable {
     public static let magic = Data("PSTOSYNC".utf8)
     public static let version: UInt16 = 1

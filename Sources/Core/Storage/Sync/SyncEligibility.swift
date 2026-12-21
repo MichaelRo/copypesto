@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import SwiftData
 
 /// Which clips may leave this Mac (ADR 0017). A clip that holds a secret stays unless the person opted in to syncing
 /// those; a credential (a password manager's copy kept under an allowance, ADR 0004) never goes; a clip over 10 MB
@@ -35,5 +36,32 @@ public enum SyncEligibility {
         }
         if case .staysHere = verdict(for: item, includeSensitive: includeSensitive) { return true }
         return false
+    }
+
+    /// Counts clips currently held back from sync, using the same rules as `verdict(for:includeSensitive:)`.
+    public static func staysHereCount(in context: ModelContext, includeSensitive: Bool) -> Int {
+        let big = AutoBackupSettings.largestClipBytes
+        if !includeSensitive {
+            let descriptor = FetchDescriptor<ClipboardItem>(
+                predicate: #Predicate { $0.sensitivityRaw != nil || $0.byteSize > big }
+            )
+            return (try? context.fetchCount(descriptor)) ?? 0
+        }
+        let alwaysHeld = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.sensitivityRaw == "credential" || $0.byteSize > big }
+        )
+        let baseCount = (try? context.fetchCount(alwaysHeld)) ?? 0
+        // Concealed copies kept under an allowance can carry a non-credential category (e.g. apiKey);
+        // `isKeptConcealedCopy` lives inside sealed metadata, so check only the remaining sensitive rows.
+        let otherSensitive = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate {
+                $0.sensitivityRaw != nil && $0.sensitivityRaw != "credential" && $0.byteSize <= big
+            }
+        )
+        let concealedOther = ((try? context.fetch(otherSensitive)) ?? []).count { item in
+            if case .staysHere = verdict(for: item, includeSensitive: true) { return true }
+            return false
+        }
+        return baseCount + concealedOther
     }
 }

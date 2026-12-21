@@ -130,6 +130,11 @@ extension SyncFolderService {
                 addedByCode: added?.admission.byCode ?? old?.addedByCode,
                 keys: record.keys
             ))
+            if water.pins?[record.deviceID]?.keys != record.keys {
+                logger.warning(
+                    "Ignored post-quantum key change for device \(record.deviceID, privacy: .public) in current epoch"
+                )
+            }
         }
     }
 
@@ -163,12 +168,8 @@ extension SyncFolderService {
         var files = DeviceFiles()
         for record in found.devices {
             var effectiveRecord = record
-            if let pinned = pinnedKeys[record.deviceID],
-               pinned.keyID == record.keys.keyID,
-               (pinned.pqSigning != nil && record.keys.pqSigning == nil)
-               || (pinned.pqAgreement != nil && record.keys.pqAgreement == nil)
-            {
-                effectiveRecord.keys = pinned
+            if let pinned = pinnedKeys[record.deviceID] {
+                effectiveRecord.keys = record.keys.enforcingPostQuantumPin(from: pinned)
             }
             guard let data = SyncSmallFile.read(context.layout.about(record.deviceID)),
                   let about = try? SyncDeviceAbout.open(

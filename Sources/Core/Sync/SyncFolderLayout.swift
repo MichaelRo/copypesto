@@ -64,8 +64,20 @@ public struct SyncFolderLayout: Sendable, Equatable {
 
     public func vaultFiles() -> [URL] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        return names.filter { $0.hasPrefix("vault-") && $0.hasSuffix(".pestosync") }.sorted()
+        return names.filter { Self.vaultEpoch(fromFileName: $0) != nil }.sorted()
             .map { root.appendingPathComponent($0) }
+    }
+
+    /// Parses the canonical `vault-<epoch>.pestosync` name and rejects iCloud conflict copies or extra suffixes.
+    public static func vaultEpoch(fromFileName name: String) -> UInt32? {
+        guard name.hasPrefix("vault-"), name.hasSuffix(".pestosync") else { return nil }
+        let middle = name.dropFirst("vault-".count).dropLast(".pestosync".count)
+        guard !middle.isEmpty,
+              middle.allSatisfy(\.isASCII),
+              middle.allSatisfy(\.isNumber),
+              let epoch = UInt32(middle),
+              SyncVault.fileName(epoch: epoch) == name else { return nil }
+        return epoch
     }
 
     /// `left/<device id>`: written by a Mac that used Leave Sync before it removes its own folder. An absent folder

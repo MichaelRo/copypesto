@@ -273,6 +273,14 @@ struct UsageSuggestionShelfTests {
         #expect(next(context { $0.armedAt = now.addingTimeInterval(-86_400) }) == nil)
         #expect(next(context { $0.lastShownAt = now.addingTimeInterval(-3600) }) == nil)
     }
+
+    @Test("backUpPinned banner copy says saved clips because it counts collections and snippets too")
+    func whenBackUpPinnedTitleRequested_thenUsesSavedClips() {
+        let title = ShelfSuggestionCopy.usageTitle(.backUpPinned(clips: 20)) ?? ""
+        #expect(title.contains("20 saved clips"))
+        #expect(!title.contains("pinned clips"))
+        #expect(SuggestionStats.name(of: .backUpPinned) == "Backing up saved clips")
+    }
 }
 
 @Suite("Which Macs never chose about copies from other devices and link previews (ADR 0012)")

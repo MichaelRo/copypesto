@@ -90,8 +90,8 @@ struct MobileQuickInsertThumbnailTests {
         let options = QuickInsertTarget.options(from: defaults)
 
         #expect(options.lockedCollectionIDs == [locked])
-        #expect(options.accent == MobileAppState.widgetTheme(from: defaults))
-        #expect(options.accent != MobileAppState.widgetTheme(from: ThrowawayDefaults.make()))
+        #expect(options.accent == WidgetSnapshot.Theme.current(in: defaults))
+        #expect(options.accent != WidgetSnapshot.Theme.current(in: ThrowawayDefaults.make()))
     }
 
     @Test("emptying the set, which the History Lock does, removes the thumbnail sidecars")

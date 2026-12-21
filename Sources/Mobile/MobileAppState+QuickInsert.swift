@@ -303,27 +303,19 @@ extension MobileAppState {
     /// Removes deleted or expired clips from disk immediately without rebuilding the full store on the main actor,
     /// then schedules a full off-main rebuild so replacements can backfill.
     func removeClipsFromQuickInsert(ids: Set<UUID>) {
-        guard keyRecoveryState == nil, !ids.isEmpty else { return }
-        quickInsertRewrite?.cancel()
-        quickInsertRewrite = nil
-        guard let target = quickInsert else { return }
-        _ = isHistoryLockedNow()
-        if historyLock.holdsOutsideSurfaces, target.isEnabled() { return emptyQuickInsert() }
-        guard target.isEnabled(), historyContainer != nil else {
-            if target.file.exists { removeQuickInsert() }
-            return
-        }
-        if let cached = lastQuickInsertSet {
-            let filtered = cached.removing(entryIDs: ids)
-            writeFilteredQuickInsert(filtered, target: target, removedIDs: ids)
-        } else {
-            emptyQuickInsert()
-        }
-        _ = startQuickInsertWrite()
+        guard !ids.isEmpty else { return }
+        narrowQuickInsert { ($0.removing(entryIDs: ids), ids) }
     }
 
     /// Removes a newly locked collection and its carried clips from disk immediately, then schedules a full rebuild.
     func removeCollectionFromQuickInsert(collectionID: UUID) {
+        narrowQuickInsert { set in
+            let dropped = set.collections.first { $0.id == collectionID }?.entryIDs ?? []
+            return (set.removing(collectionID: collectionID), Set(dropped))
+        }
+    }
+
+    private func narrowQuickInsert(_ narrowed: (QuickInsertSet) -> (set: QuickInsertSet, removedIDs: Set<UUID>)) {
         guard keyRecoveryState == nil else { return }
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
@@ -335,9 +327,8 @@ extension MobileAppState {
             return
         }
         if let cached = lastQuickInsertSet {
-            let dropped = Set(cached.collections.first { $0.id == collectionID }?.entryIDs ?? [])
-            let filtered = cached.removing(collectionID: collectionID)
-            writeFilteredQuickInsert(filtered, target: target, removedIDs: dropped)
+            let (filtered, removedIDs) = narrowed(cached)
+            writeFilteredQuickInsert(filtered, target: target, removedIDs: removedIDs)
         } else {
             emptyQuickInsert()
         }

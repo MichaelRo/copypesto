@@ -103,6 +103,32 @@ public enum DetailPopoverContent {
             self.pasteCount = pasteCount
             self.mediaFormat = mediaFormat
         }
+
+        public init(
+            _ item: ClipboardItem, collectionName: String?, shownText: String, wasCut: Bool, isRevealed: Bool,
+            rgb: RGB?
+        ) {
+            self.init(
+                type: item.type,
+                secretKind: isRevealed ? nil : item.sensitivity?.badgeLabel,
+                isRemote: item.isRemote,
+                copiedAt: item.copiedAt,
+                byteSize: item.byteSize,
+                characterCount: item.textLength,
+                shownText: shownText,
+                wasCut: wasCut,
+                language: item.detectedLanguage,
+                fileCount: item.type == .file ? FileClip.urls(from: item.displayPreviewText).count : 0,
+                rgb: rgb,
+                collectionName: collectionName,
+                pixelWidth: item.pixelWidth,
+                pixelHeight: item.pixelHeight,
+                pasteCount: item.pasteCount,
+                mediaFormat: DetailPopoverContent.mediaFormat(
+                    type: item.type, mimeType: item.mimeType, isTemplate: item.isTemplate
+                )
+            )
+        }
     }
 
     /// The short format label shown in hover and detail footers for specialized clip subtypes (GIF, PDF, SVG, Snippet).

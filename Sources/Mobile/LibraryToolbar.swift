@@ -91,24 +91,7 @@ struct LibraryToolbar: ToolbarContent {
     private var browsingItems: some ToolbarContent {
         if showsSettings {
             ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    Button("Keyboard & AutoFill", systemImage: "keyboard") {
-                        library.settingsDestination = .keyboard
-                        library.showsSettings = true
-                    }
-                    Button("Set Up Keyboard & AutoFill\u{2026}", systemImage: "text.badge.checkmark") {
-                        library.showsQuickInsertSetup = true
-                    }
-                    Button("Sync", systemImage: "arrow.triangle.2.circlepath") {
-                        library.settingsDestination = .sync
-                        library.showsSettings = true
-                    }
-                } label: {
-                    Label("Settings", systemImage: "gearshape")
-                } primaryAction: {
-                    library.showsSettings = true
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.settingsButton)
+                LibrarySettingsMenu()
             }
         }
         ToolbarItem(placement: .topBarLeading) {
@@ -177,15 +160,7 @@ struct LibraryToolbar: ToolbarContent {
     private var titleView: some View {
         let sidebarVisible = !showsSettings
         if LibraryTitle.showsWordmark(for: library.filter.scope, sidebarVisible: sidebarVisible) {
-            let size = WordmarkMetrics.size(scaledHeight: wordmarkHeight)
-            Image("PestoWordmark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size.width, height: size.height)
-                .fixedSize()
-                .foregroundStyle(accent)
-                .accessibilityLabel(Text("Pesto"))
+            WordmarkView(scaledHeight: wordmarkHeight, accent: accent)
         } else {
             let title = LibraryTitle.text(
                 for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible

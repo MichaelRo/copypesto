@@ -27,7 +27,7 @@ extension MobileAppState {
                 guard let self, let current = self.widget, current.isEnabled() else { return .disabled }
                 return self.historyLock.holdsOutsideSurfaces ? .locked : .clips
             },
-            theme: { Self.widgetTheme() },
+            theme: { WidgetSnapshot.Theme.current() },
             canRead: { [weak self] in self?.keyRecoveryState == nil },
             sourceProvider: { [weak self] in
                 let peers = self?.peerDeviceNames ?? [:]
@@ -57,10 +57,14 @@ extension MobileAppState {
         widgetKeeper = keeper
     }
 
+    private func readyWidgetKeeper() -> WidgetSnapshotKeeper? {
+        if widgetKeeper == nil { rebuildWidgetKeeper() }
+        return widgetKeeper
+    }
+
     /// Asks iOS whether a Pesto widget is installed and updates or removes the snapshot and key.
     func refreshWidgetPresence() async {
-        if widgetKeeper == nil { rebuildWidgetKeeper() }
-        await widgetKeeper?.refreshPresence()
+        await readyWidgetKeeper()?.refreshPresence()
     }
 
     func widgetHistoryChanged() {
@@ -69,31 +73,20 @@ extension MobileAppState {
 
     /// Writes the snapshot of what the store holds now, after any write still running.
     func writeWidget() async {
-        if widgetKeeper == nil { rebuildWidgetKeeper() }
-        await widgetKeeper?.write()
+        await readyWidgetKeeper()?.write()
     }
 
     /// Clear History: nothing it removed may stay on the Home Screen, so an empty snapshot is written before anything
     /// is chosen again.
     func emptyWidget() async {
-        if widgetKeeper == nil { rebuildWidgetKeeper() }
-        await widgetKeeper?.empty()
+        await readyWidgetKeeper()?.empty()
     }
 
     func performWidgetEmpty() {
-        if widgetKeeper == nil { rebuildWidgetKeeper() }
-        widgetKeeper?.emptyNow()
+        readyWidgetKeeper()?.emptyNow()
     }
 
     func removeWidget() {
-        if widgetKeeper == nil { rebuildWidgetKeeper() }
-        widgetKeeper?.remove()
-    }
-
-    static func widgetTheme(from defaults: UserDefaults = AppDefaults.store) -> WidgetSnapshot.Theme {
-        WidgetSnapshot.Theme.resolve(
-            accent: defaults.value(for: Setting.accentColorHex), theme: defaults.value(for: Setting.appTheme),
-            darkTheme: defaults.value(for: Setting.appThemeDark)
-        )
+        readyWidgetKeeper()?.remove()
     }
 }

@@ -284,27 +284,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     -> KeyStartupDecision {
         if let override { return override(context) }
         guard LaunchMode.current.usesSystemIntegrations else { return .ready }
-        let blobCount = (try? context.fetchCount(FetchDescriptor<ClipboardBlob>())) ?? 0
-        let previewCount = (try? context.fetchCount(FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.previewCiphertext != nil }
-        ))) ?? 0
-        let presence = BlobEncryption.keyPresence()
-        let canaryOpens: Bool? = presence == .present ? Self.keyOpensSomeHistory(in: context) : nil
-        return KeyStartupDecision.evaluate(
-            presence: presence, encryptedRowCount: blobCount + previewCount, canaryOpens: canaryOpens
-        )
-    }
-
-    private static func keyOpensSomeHistory(in context: ModelContext) -> Bool? {
-        var descriptor = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.blob != nil },
-            sortBy: [SortDescriptor(\.byteSize)]
-        )
-        descriptor.fetchLimit = 5
-        guard let items = try? context.fetch(descriptor) else { return nil }
-        let blobs = items.compactMap(\.blob)
-        guard !blobs.isEmpty else { return nil }
-        return blobs.contains { $0.decryptedData() != nil }
+        return KeyStartupDecision.current(in: context)
     }
 
     private func finishBoot(container: ModelContainer, environment: (() -> StorageEnvironment)?) {

@@ -33,7 +33,7 @@ struct QuickInsertTarget {
             lockedCollectionIDs: LockedCollections.current(from: defaults),
             returnsAfterInsert: defaults.value(for: Setting.keyboardReturnsAfterInsert),
             keyboardSize: KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)) ?? .system,
-            accent: MobileAppState.widgetTheme(from: defaults),
+            accent: WidgetSnapshot.Theme.current(in: defaults),
             keyboardEnabled: defaults.value(for: Setting.keyboardEnabled),
             autoFillEnabled: defaults.value(for: Setting.autoFillEnabled),
             rememberFillIns: defaults.value(for: Setting.rememberFillIns),

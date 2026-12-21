@@ -17,24 +17,8 @@ enum DetailFactsText {
     )
     -> [DetailFact] {
         DetailPopoverContent.facts(.init(
-            type: item.type,
-            secretKind: isRevealed ? nil : item.sensitivity?.badgeLabel,
-            isRemote: item.isRemote,
-            copiedAt: item.copiedAt,
-            byteSize: item.byteSize,
-            characterCount: item.textLength,
-            shownText: shownText,
-            wasCut: wasCut,
-            language: item.detectedLanguage,
-            fileCount: item.type == .file ? FileClip.urls(from: item.displayPreviewText).count : 0,
-            rgb: item.type == .color ? colorComponents(of: item.gridPreview) : nil,
-            collectionName: collectionName,
-            pixelWidth: item.pixelWidth,
-            pixelHeight: item.pixelHeight,
-            pasteCount: item.pasteCount,
-            mediaFormat: DetailPopoverContent.mediaFormat(
-                type: item.type, mimeType: item.mimeType, isTemplate: item.isTemplate
-            )
+            item, collectionName: collectionName, shownText: shownText, wasCut: wasCut, isRevealed: isRevealed,
+            rgb: item.type == .color ? colorComponents(of: item.gridPreview) : nil
         ))
     }
 

@@ -32,15 +32,8 @@ extension KeyboardRootView {
     func copyPicture(_ entry: QuickInsertEntry) {
         guard ensureUnlockedBeforeUse() else { return }
         let setKey = KeyboardThumbnails.shared.setKey
-        let gifData: Data? = if entry.isAnimated {
-            if let setKey {
-                QuickInsertGIFStore.current?.open(id: entry.id, revision: entry.thumbnailRevision, key: setKey)
-            } else {
-                QuickInsertGIFStore.current?.open(id: entry.id, revision: entry.thumbnailRevision, keys: .shared())
-            }
-        } else {
-            nil
-        }
+        let gifData = entry.isAnimated
+            ? KeyboardThumbnails.openGIF(id: entry.id, revision: entry.thumbnailRevision, setKey: setKey) : nil
         let still = QuickInsertThumbStore.current?.thumbnail(for: entry, key: setKey) ?? entry.thumbnail
         guard let data = gifData ?? still else { return }
         AppPasteboard.general.setItems(

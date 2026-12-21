@@ -34,10 +34,7 @@ struct KeyboardClipKey: View {
                 let revision = entry.thumbnailRevision
                 let key = KeyboardThumbnails.shared.setKey
                 loadedGIF = await Task.detached(priority: .userInitiated) {
-                    if let key {
-                        return QuickInsertGIFStore.current?.open(id: id, revision: revision, key: key)
-                    }
-                    return QuickInsertGIFStore.current?.open(id: id, revision: revision, keys: .shared())
+                    KeyboardThumbnails.openGIF(id: id, revision: revision, setKey: key)
                 }.value
             } else {
                 loadedGIF = nil

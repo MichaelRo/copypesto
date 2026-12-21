@@ -28,38 +28,13 @@ struct LibrarySidebar: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                let size = WordmarkMetrics.size(scaledHeight: wordmarkHeight)
-                Image("PestoWordmark")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size.width, height: size.height)
-                    .fixedSize()
+                WordmarkView(scaledHeight: wordmarkHeight, accent: accent)
                     .padding(.leading, 21)
-                    .foregroundStyle(accent)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(Text("Pesto"))
             }
             .libraryTitleBackgroundHidden()
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Keyboard & AutoFill", systemImage: "keyboard") {
-                        library.settingsDestination = .keyboard
-                        library.showsSettings = true
-                    }
-                    Button("Set Up Keyboard & AutoFill\u{2026}", systemImage: "text.badge.checkmark") {
-                        library.showsQuickInsertSetup = true
-                    }
-                    Button("Sync", systemImage: "arrow.triangle.2.circlepath") {
-                        library.settingsDestination = .sync
-                        library.showsSettings = true
-                    }
-                } label: {
-                    Label("Settings", systemImage: "gearshape")
-                } primaryAction: {
-                    library.showsSettings = true
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.settingsButton)
+                LibrarySettingsMenu()
             }
         }
     }

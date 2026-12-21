@@ -166,24 +166,30 @@ extension MobileAppState {
         guard !isHistoryLockedNow() else { return }
         collectionImportPreparationTask?.cancel()
         collectionImportPreparationTask = Task { [weak self] in
-            await self?.prepareCollectionImport(
-                fromData: data,
-                name: name,
-                inbox: inbox,
-                inboxFileName: inboxFileName
-            )
+            await self?.prepareCollectionImport(name: name, inbox: inbox, inboxFileName: inboxFileName) { data }
         }
     }
 
-    func prepareCollectionImport(
-        fromData data: Data,
+    func prepareCollectionImport(from url: URL, alreadyScoped: Bool = false) async {
+        guard !isHistoryLockedNow(), historyContainer != nil else { return }
+        let localScoped = alreadyScoped ? false : url.startAccessingSecurityScopedResource()
+        defer { if localScoped { url.stopAccessingSecurityScopedResource() } }
+        await prepareCollectionImport(name: url.deletingPathExtension().lastPathComponent) {
+            try await Task.detached { try Self.readCoordinatedContents(of: url) }.value
+        }
+    }
+
+    private func prepareCollectionImport(
         name: String,
         inbox: SharedInbox? = nil,
-        inboxFileName: String? = nil
+        inboxFileName: String? = nil,
+        read: () async throws -> Data
     ) async {
         guard !isHistoryLockedNow(), let container = historyContainer else { return }
         var tempURL: URL?
         do {
+            let data = try await read()
+            guard !Task.isCancelled, !isHistoryLockedNow() else { return }
             let staged = try Self.stageImportFile(data, name: name)
             tempURL = staged
             let preview = try await HistoryExporter(modelContainer: container).importPreview(
@@ -219,47 +225,6 @@ extension MobileAppState {
             if let inboxFileName, let inbox {
                 inbox.remove(named: inboxFileName)
             }
-            guard !isHistoryLockedNow() else { return }
-            Self.transferLogger.error("Shared collection unreadable: \(error.localizedDescription, privacy: .public)")
-            tell(CollectionTransferText.unreadable(error), isProblem: true)
-        }
-    }
-
-    func prepareCollectionImport(from url: URL, alreadyScoped: Bool = false) async {
-        guard !isHistoryLockedNow(), let container = historyContainer else { return }
-        let localScoped = alreadyScoped ? false : url.startAccessingSecurityScopedResource()
-        defer { if localScoped { url.stopAccessingSecurityScopedResource() } }
-
-        var tempURL: URL?
-        do {
-            let data = try await Task.detached { try Self.readCoordinatedContents(of: url) }.value
-            guard !Task.isCancelled, !isHistoryLockedNow() else { return }
-            let stem = url.deletingPathExtension().lastPathComponent
-            let staged = try Self.stageImportFile(data, name: stem)
-            tempURL = staged
-            let preview = try await HistoryExporter(modelContainer: container).importPreview(
-                fromFile: staged, policy: retentionPolicy()
-            )
-            guard !Task.isCancelled, !isHistoryLockedNow() else {
-                Self.removeImportStagedFile(staged)
-                return
-            }
-            if let existing = pendingCollectionImport {
-                pendingCollectionImport = nil
-                if let existingCleanup = existing.cleanupURL {
-                    Self.removeImportStagedFile(existingCleanup)
-                }
-                await Task.yield()
-                guard !Task.isCancelled, !isHistoryLockedNow() else {
-                    Self.removeImportStagedFile(staged)
-                    return
-                }
-            }
-            pendingCollectionImport = PendingCollectionImport(url: staged, preview: preview, cleanupURL: staged)
-        } catch is CancellationError {
-            if let tempURL { Self.removeImportStagedFile(tempURL) }
-        } catch {
-            if let tempURL { Self.removeImportStagedFile(tempURL) }
             guard !isHistoryLockedNow() else { return }
             Self.transferLogger.error("Collection file unreadable: \(error.localizedDescription, privacy: .public)")
             tell(CollectionTransferText.unreadable(error), isProblem: true)

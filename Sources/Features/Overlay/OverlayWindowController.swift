@@ -104,7 +104,7 @@ final class OverlayWindowController {
             guard let self else { return }
             if let endedDragID, appState.draggingItemID == endedDragID {
                 appState.draggingItemID = nil
-                appState.isDragging = false
+                if appState.draggingPinboardID == nil { appState.isDragging = false }
             }
             guard dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else { return }
             panel.alphaValue = 1
@@ -365,7 +365,7 @@ final class OverlayWindowController {
             guard self.shouldDismissForClick(at: mouse) else { return }
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.appState.isDragging = false // clear stale drag state if any
+                self.appState.clearDragState() // clear stale drag state if any
                 self.onClickOutside?()
             }
         }

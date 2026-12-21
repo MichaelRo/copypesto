@@ -5,19 +5,19 @@ import Foundation
 /// Reads a file another app or device may have put in place: only a regular file, never through a symlink, never
 /// waiting on a FIFO, and never more than `maxBytes`, judged on the open descriptor so the file cannot change in
 /// between.
-enum BoundedRegularFile {
-    enum Read {
+public enum BoundedRegularFile {
+    public enum Read: Sendable {
         case data(Data)
         case unavailable
         case tooLarge
     }
 
-    static func data(at url: URL, maxBytes: Int) -> Data? {
+    public static func data(at url: URL, maxBytes: Int) -> Data? {
         if case let .data(data) = read(at: url, maxBytes: maxBytes) { return data }
         return nil
     }
 
-    static func read(at url: URL, maxBytes: Int) -> Read {
+    public static func read(at url: URL, maxBytes: Int) -> Read {
         guard url.isFileURL, maxBytes >= 0 else { return .unavailable }
         let descriptor = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { return .unavailable }

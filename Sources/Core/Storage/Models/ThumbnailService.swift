@@ -20,6 +20,13 @@ public actor ThumbnailService {
 
     static let maxAnimatedFrames = 90
     static let hoverMediaMaxPixel = 1024
+    #if os(macOS)
+    private static let maxCardAnimatedBytes = 12 * 1024 * 1024
+    private static let maxHoverAnimatedBytes = 16 * 1024 * 1024
+    #else
+    private static let maxCardAnimatedBytes = 6 * 1024 * 1024
+    private static let maxHoverAnimatedBytes = 8 * 1024 * 1024
+    #endif
 
     static func sanitizedHoverMedia(
         from raw: Data, isSVG: Bool, isMimeAnimated: Bool
@@ -30,8 +37,10 @@ public actor ThumbnailService {
             return (png, false)
         }
         if isMimeAnimated || raw.isGIF {
-            if let gif = await MediaDecoding.current.animatedGIF(
-                from: raw, maxPixel: hoverMediaMaxPixel, maxFrames: maxAnimatedFrames
+            if let gif = await MediaDecoding.current.boundedAnimatedGIF(
+                from: raw,
+                maxBytes: maxHoverAnimatedBytes,
+                tiers: [(hoverMediaMaxPixel, maxAnimatedFrames), (720, 60), (480, 45)]
             ) {
                 return (gif, true)
             }
@@ -43,7 +52,11 @@ public actor ThumbnailService {
     /// `NSCache` is documented thread-safe by Foundation; configured once at initialization.
     private nonisolated(unsafe) static let animatedPreviews: NSCache<NSUUID, NSData> = {
         let cache = NSCache<NSUUID, NSData>()
+        #if os(macOS)
         cache.totalCostLimit = 48 * 1024 * 1024
+        #else
+        cache.totalCostLimit = 24 * 1024 * 1024
+        #endif
         return cache
     }()
 
@@ -148,10 +161,14 @@ public actor ThumbnailService {
             if let cached = Self.animatedPreviews.object(forKey: itemID as NSUUID) {
                 return Thumbnail(data: cached as Data, isAnimated: true)
             }
-            if let gif = await MediaDecoding.current.animatedGIF(
+            if let gif = await MediaDecoding.current.boundedAnimatedGIF(
                 from: imageData,
-                maxPixel: maxPixel,
-                maxFrames: Self.maxAnimatedFrames
+                maxBytes: Self.maxCardAnimatedBytes,
+                tiers: [
+                    (maxPixel, Self.maxAnimatedFrames),
+                    (min(maxPixel, 360), 60),
+                    (min(maxPixel, 280), 40)
+                ]
             ) {
                 guard Self.storeAnimatedIfCurrent(gif, token: token, id: itemID) else { return nil }
                 return Thumbnail(data: gif, isAnimated: true)

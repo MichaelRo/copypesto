@@ -92,6 +92,10 @@ private final class FakeDecoderProxy: NSObject, ImageDecoderXPCProtocol, @unchec
         reply(nil)
     }
 
+    func boundedAnimatedGIF(data _: Data, maxBytes _: Int, tiers _: [Int], reply: @escaping (Data?) -> Void) {
+        reply(nil)
+    }
+
     func svgThumbnailPNG(data _: Data, maxPixel _: Int, reply: @escaping (Data?) -> Void) {
         reply(nil)
     }

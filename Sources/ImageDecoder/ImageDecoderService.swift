@@ -68,6 +68,32 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         }
     }
 
+    func boundedAnimatedGIF(data: Data, maxBytes: Int, tiers: [Int], reply: @escaping (Data?) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
+        guard data.count <= Self.maxInputBytes,
+              maxBytes > 0, maxBytes <= Self.maxInputBytes,
+              tiers.count >= 2, tiers.count <= 12, tiers.count.isMultiple(of: 2) else
+        {
+            sendReply(nil)
+            return
+        }
+        var pairs: [(maxPixel: Int, maxFrames: Int)] = []
+        pairs.reserveCapacity(tiers.count / 2)
+        for index in stride(from: 0, to: tiers.count, by: 2) {
+            let maxPixel = tiers[index]
+            let maxFrames = tiers[index + 1]
+            guard maxPixel > 0, maxPixel <= 4096, maxFrames > 0, maxFrames <= 200 else {
+                sendReply(nil)
+                return
+            }
+            pairs.append((maxPixel, maxFrames))
+        }
+        let validatedTiers = pairs
+        Self.heavyQueue.async {
+            sendReply(ImageDownsampler.boundedAnimatedGIF(from: data, maxBytes: maxBytes, tiers: validatedTiers))
+        }
+    }
+
     func svgThumbnailPNG(data: Data, maxPixel: Int, reply: @escaping (Data?) -> Void) {
         let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?) -> Void).self)
         guard data.count <= Self.maxInputBytes, maxPixel > 0 else {

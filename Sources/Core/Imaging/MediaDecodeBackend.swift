@@ -37,6 +37,10 @@ public protocol MediaDecodeBackend: Sendable {
     func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) async -> Data?
     func snapshotThumbnail(from data: Data, maxPixel: Int, maxBytes: Int, keepsTransparency: Bool) async -> Data?
     func animatedGIF(from data: Data, maxPixel: Int, maxFrames: Int) async -> Data?
+    func boundedAnimatedGIF(
+        from data: Data, maxBytes: Int, tiers: [(maxPixel: Int, maxFrames: Int)]
+    ) async
+        -> Data?
     func svgThumbnailPNG(from data: Data, maxPixel: Int) async -> Data?
     func pixelDimensions(of data: Data) async -> (width: Int, height: Int)?
     func opensAsPDF(_ data: Data, maxBytes: Int) async -> Bool
@@ -59,6 +63,7 @@ public extension MediaDecodeBackend {
         tiers: [(maxPixel: Int, maxFrames: Int)] = [(600, 60), (420, 45), (300, 30)]
     ) async
     -> Data? {
+        guard maxBytes > 0, !tiers.isEmpty else { return nil }
         for tier in tiers {
             guard !Task.isCancelled else { return nil }
             guard let encoded = await animatedGIF(from: data, maxPixel: tier.maxPixel, maxFrames: tier.maxFrames) else {
@@ -96,6 +101,13 @@ public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
 
     public func animatedGIF(from data: Data, maxPixel: Int, maxFrames: Int) async -> Data? {
         ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames)
+    }
+
+    public func boundedAnimatedGIF(
+        from data: Data, maxBytes: Int, tiers: [(maxPixel: Int, maxFrames: Int)]
+    ) async
+    -> Data? {
+        ImageDownsampler.boundedAnimatedGIF(from: data, maxBytes: maxBytes, tiers: tiers)
     }
 
     public func svgThumbnailPNG(from data: Data, maxPixel: Int) async -> Data? {

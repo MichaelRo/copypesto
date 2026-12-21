@@ -296,6 +296,17 @@ extension AppState {
         pinboardDragWatchdog.task = nil
     }
 
+    func clearDragState() {
+        draggingPinboardID = nil
+        draggingItemID = nil
+        isDragging = false
+    }
+
+    func pinnedWindowDidHide() {
+        cancelHardSecretConfirmation(for: .pinnedWindow)
+        if !isOverlayVisible { clearDragState() }
+    }
+
     /// Starts a collection-chip drag and watches for mouse-up cancellation: dropping a chip back onto itself or outside
     /// a valid drop target inside the shelf never triggers `performDrop` or the global mouse-up monitor, so without a
     /// watchdog the chip stays dimmed (`0.35` opacity) and `isDragging` stays set until the shelf closes.
@@ -308,6 +319,7 @@ extension AppState {
         pinboardDragWatchdog.token &+= 1
         let token = pinboardDragWatchdog.token
         pinboardDragWatchdog.task?.cancel()
+        draggingItemID = nil
         isDragging = true
         draggingPinboardID = id
         pinboardDragWatchdog.task = Task { @MainActor [weak self] in
@@ -325,7 +337,7 @@ extension AppState {
                     guard !Task.isCancelled, self.pinboardDragWatchdog.token == token,
                           self.draggingPinboardID == id else { return }
                     self.draggingPinboardID = nil
-                    self.isDragging = false
+                    if self.draggingItemID == nil { self.isDragging = false }
                     return
                 case .stop:
                     return

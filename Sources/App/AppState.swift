@@ -61,7 +61,7 @@ final class AppState {
     var isPinnedWindowVisible = false {
         didSet {
             historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked)
-            if !isPinnedWindowVisible { cancelHardSecretConfirmation(for: .pinnedWindow) }
+            if !isPinnedWindowVisible { pinnedWindowDidHide() }
         }
     }
 
@@ -575,6 +575,7 @@ final class AppState {
     }
 
     isolated deinit {
+        pinboardDragWatchdog.task?.cancel()
         hardSecretConfirmationContinuation?.resume(returning: false)
         hardSecretConfirmationContinuation = nil
         shelfAuthenticationContinuation?.resume(returning: false)

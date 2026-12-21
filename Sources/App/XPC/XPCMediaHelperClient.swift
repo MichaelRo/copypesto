@@ -4,7 +4,7 @@ import PestoCore
 import PestoCoreNetworking
 
 final class XPCMediaHelperClient: MediaFetchBackend, Sendable {
-    private static let defaultTimeout: Duration = .seconds(25)
+    private static let defaultTimeout: Duration = .seconds(35)
 
     private struct PreviewOutcome {
         let title: String?

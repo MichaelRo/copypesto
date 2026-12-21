@@ -55,7 +55,6 @@ struct NetworkGuardTests {
         "Sources/Core/Storage/LinkPreviewImageStore.swift", // local sealed link preview image
         "Sources/Core/Storage/RecognizedTextStore.swift", // local sealed OCR text
         "Sources/Core/Storage/SourceAppCatalogStore.swift", // local source app catalog
-        "Sources/Features/Grid/FileCardBody.swift", // local animated file preview on disk
         "Sources/Mobile/PairingScanStep.swift", // UI-test local pairing fixture file
         "Sources/MobileShare/InboxItemReader.swift" // local share-extension file URLs & offline AVURLAsset
     ]

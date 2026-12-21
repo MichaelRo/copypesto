@@ -91,17 +91,39 @@ struct URLMetadataFetcherTests {
     @Test("processOGImageData falls back to JPEG only when every animated GIF tier exceeds maxAnimatedGIFBytes")
     func whenAllAnimatedGIFTiersExceedCap_thenFallsBackToJPEG() async {
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let oversized = Data(repeating: 0x47, count: URLMetadataFetcher.maxAnimatedGIFBytes + 1)
         let calls = Mutex<[(Int, Int)]>([])
         let decoder = TieredGIFDecoder(
             animatedResult: { maxPixel, maxFrames in
                 calls.withLock { $0.append((maxPixel, maxFrames)) }
-                return Data(repeating: 0x47, count: URLMetadataFetcher.maxAnimatedGIFBytes + 1)
+                return oversized
             },
             jpegResult: jpeg
         )
         let processed = await URLMetadataFetcher.processOGImageData(Self.tinyGIF, decoder: decoder)
         #expect(processed == jpeg)
         #expect(calls.withLock { $0.count } == 3)
+    }
+
+    @Test("boundedAnimatedGIF short-circuits on non-positive cap, empty tiers, or non-animated input")
+    func whenBoundedAnimatedGIFHasInvalidCapOrNonAnimatedInput_thenShortCircuits() async {
+        let calls = Mutex(0)
+        let decoder = TieredGIFDecoder(
+            animatedResult: { _, _ in
+                calls.withLock { $0 += 1 }
+                return nil
+            },
+            jpegResult: nil
+        )
+        #expect(await decoder.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: 0) == nil)
+        #expect(await decoder.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: -1) == nil)
+        #expect(await decoder.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: 1024, tiers: []) == nil)
+        #expect(calls.withLock { $0 } == 0)
+
+        #expect(await decoder.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: 1024) == nil)
+        #expect(calls.withLock { $0 } == 1)
+        #expect(ImageDownsampler.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: 0, tiers: [(600, 60)]) == nil)
+        #expect(ImageDownsampler.boundedAnimatedGIF(from: Self.tinyGIF, maxBytes: 1024, tiers: [(600, 60)]) != nil)
     }
 }
 

@@ -80,26 +80,41 @@ extension HostedGlobals {
             #expect(loading == 1)
         }
 
+        private func waitUntil(
+            timeout: Duration = .seconds(1),
+            condition: @MainActor () -> Bool
+        ) async
+        -> Bool {
+            let deadline = ContinuousClock.now + timeout
+            while !condition() {
+                if ContinuousClock.now >= deadline { return false }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return true
+        }
+
         @Test("a cancelled collection-chip drag clears draggingPinboardID and isDragging after mouse-up")
         func whenCollectionChipDragCancels_thenDragStateClears() async {
             let state = AppState()
             let chipID = UUID()
             let button = ButtonState(true)
+            var polls = 0
 
             state.beginPinboardDrag(
                 chipID,
-                isButtonDown: { button.isDown },
-                pollInterval: .milliseconds(10),
-                settleDelay: .milliseconds(20)
+                isButtonDown: {
+                    polls += 1
+                    return button.isDown
+                },
+                pollInterval: .milliseconds(5),
+                settleDelay: .milliseconds(10)
             )
-            try? await Task.sleep(for: .milliseconds(35))
+            #expect(await waitUntil { polls >= 2 })
             #expect(state.draggingPinboardID == chipID)
             #expect(state.isDragging)
 
             button.isDown = false
-            try? await Task.sleep(for: .milliseconds(80))
-            #expect(state.draggingPinboardID == nil)
-            #expect(!state.isDragging)
+            #expect(await waitUntil { state.draggingPinboardID == nil && !state.isDragging })
         }
 
         @Test("starting a second collection-chip drag prevents the first watchdog from clearing it")
@@ -109,28 +124,55 @@ extension HostedGlobals {
             let secondID = UUID()
             let firstButton = ButtonState(false)
             let secondButton = ButtonState(true)
+            var firstPolled = false
+            var secondPolls = 0
 
             state.beginPinboardDrag(
                 firstID,
-                isButtonDown: { firstButton.isDown },
-                pollInterval: .milliseconds(10),
-                settleDelay: .milliseconds(60)
+                isButtonDown: {
+                    firstPolled = true
+                    return firstButton.isDown
+                },
+                pollInterval: .milliseconds(5),
+                settleDelay: .milliseconds(250)
             )
-            try? await Task.sleep(for: .milliseconds(25))
+            #expect(await waitUntil { firstPolled })
+            // First watchdog is now inside its 250 ms settleDelay; starting the second drag must cancel it.
+            #expect(state.draggingPinboardID == firstID)
             state.beginPinboardDrag(
                 secondID,
-                isButtonDown: { secondButton.isDown },
-                pollInterval: .milliseconds(10),
-                settleDelay: .milliseconds(20)
+                isButtonDown: {
+                    secondPolls += 1
+                    return secondButton.isDown
+                },
+                pollInterval: .milliseconds(5),
+                settleDelay: .milliseconds(10)
             )
-            try? await Task.sleep(for: .milliseconds(90))
+            #expect(await waitUntil { secondPolls >= 4 })
+            try? await Task.sleep(for: .milliseconds(60))
             #expect(state.draggingPinboardID == secondID)
             #expect(state.isDragging)
 
-            firstButton.isDown = false
             secondButton.isDown = false
-            try? await Task.sleep(for: .milliseconds(80))
+            #expect(await waitUntil { state.draggingPinboardID == nil && !state.isDragging })
+        }
+
+        @Test("collection-chip drag clears stale clip drag state and closing the shelf clears drag state")
+        func whenChipDragReplacesClipDragAndShelfCloses_thenStateStaysConsistent() {
+            let state = AppState()
+            state.isOverlayVisible = true
+            state.draggingItemID = UUID()
+            state.isDragging = true
+
+            let chipID = UUID()
+            state.beginPinboardDrag(chipID, isButtonDown: { true })
+            #expect(state.draggingItemID == nil)
+            #expect(state.draggingPinboardID == chipID)
+            #expect(state.isDragging)
+
+            state.close()
             #expect(state.draggingPinboardID == nil)
+            #expect(state.draggingItemID == nil)
             #expect(!state.isDragging)
         }
     }

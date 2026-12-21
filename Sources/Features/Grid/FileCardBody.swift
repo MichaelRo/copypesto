@@ -10,8 +10,9 @@ struct FileCardBody: View {
     let text: String
     /// Whether an animated picture plays (the card is in focus or under the pointer, or auto-play is allowed).
     var animates = false
-    /// A GIF file is read at most this big to be played on the card; a larger one keeps its still icon.
+    /// A GIF file is read at most this big from disk; its card preview is further bounded to `maxCardAnimatedBytes`.
     private nonisolated static let maxAnimatedBytes = 32 * 1024 * 1024
+    private nonisolated static let maxCardAnimatedBytes = 12 * 1024 * 1024
     @State private var animatedPicture: NSImage?
     @State private var thumbnail: NSImage?
     /// Which files are gone and the icon of a single file: both are read off the main thread by `.task`, never while
@@ -105,15 +106,16 @@ struct FileCardBody: View {
         return NSWorkspace.shared.icon(for: .init(filenameExtension: url.pathExtension) ?? .data)
     }
 
-    /// Read off the main thread: a file on a stalled volume must not freeze the shelf.
+    /// Read off the main thread via `BoundedRegularFile` (regular file only, no symlink/FIFO TOCTOU): a file on a
+    /// stalled volume must not freeze the shelf.
     private static func loadAnimated(_ url: URL) async -> NSImage? {
         let data = await Task.detached(priority: .utility) { () -> Data? in
-            guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-                  size <= maxAnimatedBytes, let raw = try? Data(contentsOf: url) else { return nil }
-            return raw
+            BoundedRegularFile.data(at: url, maxBytes: maxAnimatedBytes)
         }.value
         guard let data,
-              let safeGIF = await MediaDecoding.current.boundedAnimatedGIF(from: data, maxBytes: maxAnimatedBytes) else
+              let safeGIF = await MediaDecoding.current.boundedAnimatedGIF(
+                  from: data, maxBytes: maxCardAnimatedBytes
+              ) else
         {
             return nil
         }

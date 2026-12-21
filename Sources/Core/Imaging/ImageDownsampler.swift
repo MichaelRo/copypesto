@@ -135,6 +135,31 @@ public enum ImageDownsampler {
     /// a GIF or has a single frame.
     public static func animatedGIF(from data: Data, maxPixel: Int, maxFrames: Int) -> Data? {
         guard let source = imageSource(data) else { return nil }
+        return encodeAnimatedGIF(from: source, maxPixel: maxPixel, maxFrames: maxFrames)
+    }
+
+    /// Opens the source container once and re-encodes into the first `(maxPixel, maxFrames)` tier whose GIF output fits
+    /// within `maxBytes`, avoiding repeated container parsing and large IPC transfers when stepping down oversized
+    /// GIFs.
+    public static func boundedAnimatedGIF(
+        from data: Data,
+        maxBytes: Int,
+        tiers: [(maxPixel: Int, maxFrames: Int)]
+    )
+    -> Data? {
+        guard maxBytes > 0, !tiers.isEmpty, let source = imageSource(data) else { return nil }
+        for tier in tiers {
+            guard let encoded = encodeAnimatedGIF(
+                from: source, maxPixel: tier.maxPixel, maxFrames: tier.maxFrames
+            ) else { return nil }
+            if encoded.count <= maxBytes {
+                return encoded
+            }
+        }
+        return nil
+    }
+
+    private static func encodeAnimatedGIF(from source: CGImageSource, maxPixel: Int, maxFrames: Int) -> Data? {
         let total = CGImageSourceGetCount(source)
         let isGIF = CGImageSourceGetType(source) as String? == UTType.gif.identifier
         guard total > 0, total <= 2000, isGIF || total > 1 else { return nil }

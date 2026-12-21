@@ -249,7 +249,7 @@ extension URLMetadataFetcher {
         // Keep only recent outcomes in memory. The history still owns the saved image bytes.
         remoteOutcomes[url] = (data, .now + Self.remoteOutcomeTTL)
         while remoteOutcomes.count > 12
-            || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxDownloadBytes
+            || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxRemoteOutcomeCacheBytes
         {
             guard let oldest = remoteOutcomes.min(by: { $0.value.until < $1.value.until })?.key else { break }
             remoteOutcomes[oldest] = nil

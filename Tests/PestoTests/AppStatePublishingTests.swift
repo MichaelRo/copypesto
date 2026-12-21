@@ -8,6 +8,15 @@ private final class ChangeCounter: @unchecked Sendable {
     var changes = 0
 }
 
+@MainActor
+private final class ButtonState {
+    var isDown: Bool
+
+    init(_ isDown: Bool) {
+        self.isDown = isDown
+    }
+}
+
 extension HostedGlobals {
     @Suite("App state only notifies a view about what it reads, and only on a change")
     @MainActor
@@ -75,11 +84,11 @@ extension HostedGlobals {
         func whenCollectionChipDragCancels_thenDragStateClears() async {
             let state = AppState()
             let chipID = UUID()
-            var buttonDown = true
+            let button = ButtonState(true)
 
             state.beginPinboardDrag(
                 chipID,
-                isButtonDown: { buttonDown },
+                isButtonDown: { button.isDown },
                 pollInterval: .milliseconds(10),
                 settleDelay: .milliseconds(20)
             )
@@ -87,7 +96,7 @@ extension HostedGlobals {
             #expect(state.draggingPinboardID == chipID)
             #expect(state.isDragging)
 
-            buttonDown = false
+            button.isDown = false
             try? await Task.sleep(for: .milliseconds(80))
             #expect(state.draggingPinboardID == nil)
             #expect(!state.isDragging)
@@ -98,19 +107,19 @@ extension HostedGlobals {
             let state = AppState()
             let firstID = UUID()
             let secondID = UUID()
-            var firstButtonDown = false
-            var secondButtonDown = true
+            let firstButton = ButtonState(false)
+            let secondButton = ButtonState(true)
 
             state.beginPinboardDrag(
                 firstID,
-                isButtonDown: { firstButtonDown },
+                isButtonDown: { firstButton.isDown },
                 pollInterval: .milliseconds(10),
                 settleDelay: .milliseconds(60)
             )
             try? await Task.sleep(for: .milliseconds(25))
             state.beginPinboardDrag(
                 secondID,
-                isButtonDown: { secondButtonDown },
+                isButtonDown: { secondButton.isDown },
                 pollInterval: .milliseconds(10),
                 settleDelay: .milliseconds(20)
             )
@@ -118,8 +127,8 @@ extension HostedGlobals {
             #expect(state.draggingPinboardID == secondID)
             #expect(state.isDragging)
 
-            firstButtonDown = false
-            secondButtonDown = false
+            firstButton.isDown = false
+            secondButton.isDown = false
             try? await Task.sleep(for: .milliseconds(80))
             #expect(state.draggingPinboardID == nil)
             #expect(!state.isDragging)

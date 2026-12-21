@@ -109,6 +109,52 @@ extension GridView {
         appState.treatAsSecret(ids: treatAsSecretTargets(ids))
     }
 
+    // MARK: Show / Hide
+
+    func revealPlan(_ ids: [UUID]) -> ShelfBulk.RevealPlan {
+        let coveredByCover = isPrivacyBlurred
+        let canAuth = appState.authenticationAvailability == .available
+        return ShelfBulk.revealPlan(clips(ids).map {
+            let isShownOutside = revealedIDs.contains($0.id)
+            return ShelfBulk.RevealCandidate(
+                id: $0.id,
+                isSecret: $0.sensitivity != nil,
+                isSensitive: $0.isCoveredByContentFilter(in: nsfwMode),
+                isCoveredByPrivacy: coveredByCover,
+                isCoverShown: isShownOutside,
+                isSecretShown: appState.revealedSecretIDs.contains($0.id),
+                isSensitiveShown: isShownOutside,
+                canAuthenticate: canAuth
+            )
+        })
+    }
+
+    func toggleReveal(_ ids: [UUID]) {
+        guard !appState.isHistoryLockedNow(), !ids.isEmpty else { return }
+        let plan = revealPlan(ids)
+        guard !plan.isEmpty else { return }
+        if !plan.willShow {
+            appState.revealedSecretIDs.subtract(plan.secretTargets)
+            appState.revealedCoverIDs.subtract(plan.sensitiveTargets)
+            appState.revealedCoverIDs.subtract(plan.coverTargets)
+            return
+        }
+        guard plan.needsAuthentication else {
+            appState.revealedCoverIDs.formUnion(plan.coverTargets)
+            appState.revealedCoverIDs.formUnion(plan.sensitiveTargets)
+            return
+        }
+        Task {
+            guard await appState.authenticateInShelf(reason: "Show hidden clips on the shelf") else { return }
+            guard !appState.isHistoryLockedNow(), copyOnly || appState.isOverlayVisible else { return }
+            if isPrivacyBlurred {
+                guard plan.secretTargets.allSatisfy({ appState.revealedCoverIDs.contains($0) }) else { return }
+            }
+            appState.revealedSecretIDs.formUnion(plan.secretTargets)
+            appState.revealedCoverIDs.formUnion(plan.sensitiveTargets)
+        }
+    }
+
     /// Mark as Sensitive or Not Sensitive on clips; the ones that cannot be marked are left alone, and the person is
     /// told how many (a hidden secret changes with Show and Not a Secret, where Touch ID is asked).
     func markSensitive(_ ids: [UUID]) {

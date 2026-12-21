@@ -52,6 +52,14 @@ final class SecretReveal {
         if isContentCovered { shownUnderCover.insert(id) }
     }
 
+    func showUnderCover(_ ids: [UUID]) {
+        if isContentCovered { shownUnderCover.formUnion(ids) }
+    }
+
+    func hideUnderCover(_ ids: [UUID]) {
+        shownUnderCover.subtract(ids)
+    }
+
     /// Told when the content cover goes up, so what was opened in a sheet from a hidden clip closes with it.
     @ObservationIgnored var coverWasRaised: (@MainActor () -> Void)?
     /// Told when the person explicitly reveals a blurred sensitive clip, so a deferred GIF can upgrade on demand.
@@ -77,6 +85,17 @@ final class SecretReveal {
         )
         if permitted { shown.insert(id) }
         return permitted
+    }
+
+    @discardableResult
+    func show(_ ids: [UUID], reason: String, allowReveal: @MainActor () -> Bool = { true }) async -> Bool {
+        guard !ids.isEmpty else { return false }
+        let permitted = await HiddenClipReveal.permitted(
+            isHidden: true, using: authenticator, reason: reason, grace: grace
+        )
+        guard permitted, allowReveal() else { return false }
+        shown.formUnion(ids)
+        return true
     }
 
     /// The same question Show asks, for an action that reads a hidden clip without showing it (Decode JWT).
@@ -112,12 +131,27 @@ final class SecretReveal {
         onShowNSFW?(id)
     }
 
+    func showNSFW(_ ids: [UUID]) {
+        for id in ids {
+            shownNSFW.insert(id)
+            onShowNSFW?(id)
+        }
+    }
+
     func hideNSFW(_ id: UUID) {
         shownNSFW.remove(id)
     }
 
+    func hideNSFW(_ ids: [UUID]) {
+        shownNSFW.subtract(ids)
+    }
+
     func hide(_ id: UUID) {
         shown.remove(id)
+    }
+
+    func hide(_ ids: [UUID]) {
+        shown.subtract(ids)
     }
 
     func hideAll() {

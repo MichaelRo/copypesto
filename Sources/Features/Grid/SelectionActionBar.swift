@@ -12,10 +12,12 @@ struct SelectionActionBar: View {
     let onPasteOneByOne: () -> Void
     let onDelete: () -> Void
     let pinPins: Bool
+    let revealPlan: ShelfBulk.RevealPlan
     let sensitivityPlan: ShelfBulk.SensitivityPlan
     let canTreatAsSecret: Bool
     let collections: [CollectionRef]
     let onPin: () -> Void
+    let onReveal: () -> Void
     let onSensitive: () -> Void
     let onTreatAsSecret: () -> Void
     let onMark: (ClipMark?) -> Void
@@ -176,8 +178,19 @@ struct SelectionActionBar: View {
         .menuIndicator(.hidden)
         .help("Color the selected clips")
         .accessibilityIdentifier(AccessibilityID.markSelectedMenu)
-        if !sensitivityPlan.targets.isEmpty || canTreatAsSecret {
+        if !revealPlan.isEmpty || !sensitivityPlan.targets.isEmpty || canTreatAsSecret {
             Menu {
+                if !revealPlan.isEmpty {
+                    Button(action: onReveal) {
+                        Label(
+                            revealPlan.willShow ? "Show" : "Hide",
+                            systemImage: revealPlan.willShow ? "eye" : "eye.slash"
+                        )
+                    }
+                    if !sensitivityPlan.targets.isEmpty || canTreatAsSecret {
+                        Divider()
+                    }
+                }
                 if !sensitivityPlan.targets.isEmpty {
                     Button(action: onSensitive) {
                         Label(

@@ -119,5 +119,26 @@ extension MobilePasteboardGlobals {
             item.analysisPending = false
             #expect(!library.state.secretReveal.concealment(for: item, nsfwMode: .show).isConcealed)
         }
+
+        @Test("multi-select show reveals several secrets after one authentication and hides all on hide or background")
+        func whenBulkShowRuns_thenRevealsAllOrNoneAndHidesCleanly() async {
+            let auth = StubUserAuthenticator(available: true, grants: true)
+            let reveal = SecretReveal(authenticator: auth, grace: AuthenticationGrace())
+            let a = UUID(), b = UUID(), nsfw = UUID()
+
+            #expect(await reveal.show([a, b], reason: "test"))
+            #expect(reveal.isShown(a) && reveal.isShown(b))
+
+            reveal.showNSFW([nsfw])
+            #expect(reveal.isNSFWShown(nsfw))
+
+            reveal.hide([a, b])
+            reveal.hideNSFW([nsfw])
+            #expect(!reveal.isShown(a) && !reveal.isShown(b) && !reveal.isNSFWShown(nsfw))
+
+            let blocked = await reveal.show([a, b], reason: "test", allowReveal: { false })
+            #expect(!blocked)
+            #expect(!reveal.isShown(a) && !reveal.isShown(b))
+        }
     }
 }

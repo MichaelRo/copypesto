@@ -81,4 +81,103 @@ public enum ShelfBulk {
                 == .treatAsSecret
         }.map(\.id)
     }
+
+    public struct RevealCandidate: Equatable, Sendable {
+        public var id: UUID
+        public var isSecret: Bool
+        public var isSensitive: Bool
+        public var isCoveredByPrivacy: Bool
+        public var isCoverShown: Bool
+        public var isSecretShown: Bool
+        public var isSensitiveShown: Bool
+        public var canAuthenticate: Bool
+
+        public init(
+            id: UUID,
+            isSecret: Bool,
+            isSensitive: Bool,
+            isCoveredByPrivacy: Bool,
+            isCoverShown: Bool,
+            isSecretShown: Bool,
+            isSensitiveShown: Bool,
+            canAuthenticate: Bool
+        ) {
+            self.id = id
+            self.isSecret = isSecret
+            self.isSensitive = isSensitive
+            self.isCoveredByPrivacy = isCoveredByPrivacy
+            self.isCoverShown = isCoverShown
+            self.isSecretShown = isSecretShown
+            self.isSensitiveShown = isSensitiveShown
+            self.canAuthenticate = canAuthenticate
+        }
+    }
+
+    public struct RevealPlan: Equatable, Sendable {
+        public var secretTargets: [UUID]
+        public var sensitiveTargets: [UUID]
+        public var coverTargets: [UUID]
+        /// True offers "Show"; false offers "Hide".
+        public var willShow: Bool
+        /// True when showing at least one hidden secret (asks Touch ID / Face ID once, ADR 0003).
+        public var needsAuthentication: Bool
+
+        public var isEmpty: Bool {
+            secretTargets.isEmpty && sensitiveTargets.isEmpty && coverTargets.isEmpty
+        }
+
+        public init(
+            secretTargets: [UUID] = [],
+            sensitiveTargets: [UUID] = [],
+            coverTargets: [UUID] = [],
+            willShow: Bool = true,
+            needsAuthentication: Bool = false
+        ) {
+            self.secretTargets = secretTargets
+            self.sensitiveTargets = sensitiveTargets
+            self.coverTargets = coverTargets
+            self.willShow = willShow
+            self.needsAuthentication = needsAuthentication
+        }
+    }
+
+    /// Show / Hide across a multi-clip selection (ADR 0003).
+    /// Under screen-share / manual cover, the first Show lifts only the privacy cover without unmasking secrets.
+    /// Otherwise, if any revealable clip is still hidden, Show reveals the hidden ones (authenticating once if any
+    /// hidden secret is included); once all revealable clips are shown, Hide covers them again.
+    public static func revealPlan(_ candidates: [RevealCandidate]) -> RevealPlan {
+        let coveredHidden = candidates.filter { $0.isCoveredByPrivacy && !$0.isCoverShown }.map(\.id)
+        if !coveredHidden.isEmpty {
+            return RevealPlan(
+                secretTargets: [],
+                sensitiveTargets: [],
+                coverTargets: coveredHidden,
+                willShow: true,
+                needsAuthentication: false
+            )
+        }
+
+        let hiddenSecrets = candidates.filter { $0.isSecret && !$0.isSecretShown && $0.canAuthenticate }.map(\.id)
+        let hiddenSensitive = candidates.filter { $0.isSensitive && !$0.isSensitiveShown }.map(\.id)
+        if !hiddenSecrets.isEmpty || !hiddenSensitive.isEmpty {
+            return RevealPlan(
+                secretTargets: hiddenSecrets,
+                sensitiveTargets: hiddenSensitive,
+                coverTargets: [],
+                willShow: true,
+                needsAuthentication: !hiddenSecrets.isEmpty
+            )
+        }
+
+        let shownSecrets = candidates.filter { $0.isSecret && $0.isSecretShown }.map(\.id)
+        let shownSensitive = candidates.filter { $0.isSensitive && $0.isSensitiveShown }.map(\.id)
+        let shownCovers = candidates.filter { $0.isCoveredByPrivacy && $0.isCoverShown }.map(\.id)
+        return RevealPlan(
+            secretTargets: shownSecrets,
+            sensitiveTargets: shownSensitive,
+            coverTargets: shownCovers,
+            willShow: false,
+            needsAuthentication: false
+        )
+    }
 }

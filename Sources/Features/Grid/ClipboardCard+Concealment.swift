@@ -5,11 +5,11 @@ import SwiftUI
 extension ClipboardCard {
     var concealment: CardConcealment {
         CardConcealment(
-            screenShareBlur: isCoveredForPrivacy,
-            nsfwBlurred: isBlurredAsSensitive,
-            maskedSecret: item.sensitivity != nil,
-            secretShown: revealedSecret != nil,
-            pendingAnalysis: waitsForVerdict
+            item: item,
+            nsfwMode: nsfwMode,
+            screenShare: isCoveredForPrivacy,
+            nsfwShown: isNSFWRevealed || revealedFromOutside,
+            secretShown: revealedSecret != nil
         )
     }
 

@@ -32,7 +32,7 @@ Sources/
 ├── MobileAutoFill/ — iOS AutoFill extension (`PestoAutoFill`, text insertion from `QuickInsertFile`, ADR 0022)
 ├── MobileKeyboard/ — optional iOS keyboard extension (`PestoKeyboard`, ADR 0022)
 ├── MobileShare/    — iOS share extension (`PestoShare`, HPKE-sealed `SharedInbox`, ADR 0021)
-├── MobileShared/   — iOS card & layout views shared across `PestoMobile`, `PestoKeyboard`, and `PestoMobileTests`
+├── MobileShared/   — iOS card & layout views shared across `PestoMobile`, `PestoAutoFill`, `PestoKeyboard`, and `PestoMobileTests`
 ├── MobileWidget/   — iOS WidgetKit extensions (`RecentClipsWidget`, `LockScreenClipsWidget`, `CopyClipIntent`, ADR 0023)
 ├── Widget/         — shared Recent Clips widget views and `WidgetSnapshotReader` (`PestoWidget` + `PestoControls`)
 ├── CLI/            — the `pesto` command-line tool (`make build-cli`)
@@ -117,11 +117,10 @@ To bring a language back:
 ## CI
 
 The gate is `scripts/verify.sh`. The GitHub Actions workflow runs the Linux analytics
-check on every push and pull request; the macOS gate (three parts, summed up by the `verify` check) runs on a pull request that changes code, tests, scripts or project files and whose base is `main`
-(a stacked pull request runs it once retargeted; a docs-only one runs only the repository scans, `repo-scans`), and by hand (Actions tab, CI, Run workflow), on the
-Xcode 27 runner image. A green run leaves a marker keyed by the pull request's tree, so a rebase or re-run that changed no
-file skips the twenty minutes and reports success. The branch ruleset does not require branches to be up to date, so a merge
-never re-runs another pull request's check. There the card snapshots, text recognition and a few hardware budgets are skipped (named in
+check on every push and pull request; the macOS gate (five parts, summed up by the `verify` check) runs on every pull request that changes code, tests, scripts or project files (including stacked branches), on pushes to `main` (when the merged code tree has not already passed), and by hand (Actions tab, CI, Run workflow), on the
+Xcode 27 runner image. A docs-only pull request runs only the repository scans (`repo-scans`). A green run leaves a marker keyed by the code-tree hash, so a clean merge, rebase, or re-run that changed no
+code skips the macOS runners and reports success. The branch ruleset does not require branches to be up to date, so a merge
+never re-runs another pull request's check; if two pull requests combine into a new tree on `main`, the push run verifies it automatically. There the card snapshots, text recognition and a few hardware budgets are skipped (named in
 `scripts/verify-allowed-skips.txt`); `scripts/verify.sh` on a Mac runs all of them. Its jobs (actions pinned to commit SHAs, lint tools
 pinned in `scripts/tool-versions.env`):
 
@@ -148,9 +147,9 @@ The UI tests and snapshot tests drive real windows, so they run locally (`script
 ## Merging
 
 `main`'s ruleset ("Branch protection") requires a pull request and the `verify` and `no-analytics` checks, with no
-bypass. A skipped check reports success, and `verify` skips a pull request stacked on another branch, so retargeting
-one to `main` starts CI by hand on its branch (`.github/workflows/retarget.yml`); that run's `verify` lands on the same
-commit and is the check the ruleset waits for. A title or description edit adds no `verify` result. (A merge queue
+bypass. Retargeting a stacked pull request to `main` also triggers `.github/workflows/retarget.yml` so `main`'s ruleset
+gets a fresh `verify` check on the head commit (hitting the `seen` marker if the tree already passed). A title or
+description edit adds no `verify` result. (A merge queue
 would also test each pull request against the newest `main`, but GitHub offers it only to repositories owned by an
 organization.) `gh pr merge --squash --auto` merges a pull request the moment its checks pass.
 

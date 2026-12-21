@@ -44,6 +44,40 @@ public struct CardConcealment: Equatable, Sendable {
         allowsUnblockedDrag = !screenShareBlur && !pendingAnalysis
     }
 
+    /// Standard surface concealment for a stored clip. Uses `sensitivityRaw != nil` so an unknown future category
+    /// synced from a newer version still stays concealed.
+    public init(
+        item: ClipboardItem,
+        nsfwMode: NSFWMode,
+        screenShare: Bool = false,
+        nsfwShown: Bool = false,
+        secretShown: Bool = false,
+        readsPictureText: Bool = StorageService.readsImages(in: RuntimeConfiguration.current)
+    ) {
+        self.init(
+            screenShareBlur: screenShare,
+            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode) && !nsfwShown,
+            maskedSecret: item.sensitivityRaw != nil,
+            secretShown: secretShown,
+            pendingAnalysis: Self.waitsForVerdict(
+                type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode,
+                readsPictureText: readsPictureText
+            )
+        )
+    }
+
+    /// Stricter concealment for exits outside Pesto (Shortcuts, Quick Insert, Widgets): never reveals secrets or
+    /// content-filtered clips, and holds every clip whose analysis is still pending regardless of picture-OCR settings.
+    public static func forOutsideExit(item: ClipboardItem, nsfwMode: NSFWMode) -> CardConcealment {
+        CardConcealment(
+            screenShareBlur: false,
+            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode),
+            maskedSecret: item.sensitivityRaw != nil,
+            secretShown: false,
+            pendingAnalysis: item.analysisPending
+        )
+    }
+
     /// A clip saved before it was judged stays covered until its verdict (ADR 0006). A picture waits while the content
     /// filter screens pictures and while its text will be read for secrets (ADR 0003): a photo of a card is not
     /// known for what it is until that reading ends, so it never draws first. Only a picture that nothing can hide

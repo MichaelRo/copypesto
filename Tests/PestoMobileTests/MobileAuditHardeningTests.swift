@@ -46,7 +46,7 @@ struct MobileAuditHardeningTests {
         }
     }
 
-    @Test("SEC-002: locking during an in-flight quick-insert thumbnail sync never overwrites the locked set")
+    @Test("locking during an in-flight quick-insert thumbnail sync never overwrites the locked set")
     func whenLockedDuringInFlightThumbSync_thenLockedSetAndEmptySidecarsWin() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-sec002-\(UUID().uuidString)", isDirectory: true)
@@ -98,7 +98,7 @@ struct MobileAuditHardeningTests {
         #expect(leftoverGIFs.isEmpty)
     }
 
-    @Test("CRA-005: writeQuickInsert does nothing and touches no key while keyRecoveryState is set")
+    @Test("writeQuickInsert does nothing and touches no key while keyRecoveryState is set")
     func whenInKeyRecovery_thenWriteQuickInsertDoesNothing() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-cra005-\(UUID().uuidString)", isDirectory: true)
@@ -125,7 +125,7 @@ struct MobileAuditHardeningTests {
         #expect(try keys.key() == nil)
     }
 
-    @Test("PERF-006: deleting a clip removes it from the quick-insert file immediately without blocking main actor")
+    @Test("deleting a clip removes it from the quick-insert file immediately without blocking main actor")
     func whenDeletingClip_thenClipLeavesQuickInsertImmediately() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-perf006-\(UUID().uuidString)", isDirectory: true)
@@ -154,7 +154,7 @@ struct MobileAuditHardeningTests {
         #expect(immediate.entries.contains { $0.text == "keep-me" })
     }
 
-    @Test("PLT-002: activate retries keychainUnavailable automatically once the Keychain is reachable")
+    @Test("activate retries keychainUnavailable automatically once the Keychain is reachable")
     func whenBootSawKeychainUnavailable_thenActivateRecovers() async {
         let state = MobileAppState(defaults: ThrowawayDefaults.make())
         state.boot(
@@ -171,7 +171,7 @@ struct MobileAuditHardeningTests {
         #expect(state.historyStore != nil)
     }
 
-    @Test("PLT-003: unreadable widget snapshot schedules a 15-minute retry instead of .never")
+    @Test("unreadable widget snapshot schedules a 15-minute retry instead of .never")
     func whenWidgetSnapshotUnreadable_thenTimelineRetriesAfter15Minutes() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-plt003-\(UUID().uuidString)", isDirectory: true)
@@ -197,7 +197,7 @@ struct MobileAuditHardeningTests {
         #expect(lockTimeline.policy == .after(expectedRetry))
     }
 
-    @Test("PLT-012: oversized text file representation fails with tooLarge without loading full Data")
+    @Test("oversized text file representation fails with tooLarge without loading full Data")
     func whenTextFileProviderExceedsLimit_thenFailsTooLargeWithoutDataLoad() async throws {
         let tempFile = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-plt012-\(UUID().uuidString).txt")
@@ -219,7 +219,7 @@ struct MobileAuditHardeningTests {
         }
     }
 
-    @Test("PLT-013 & CRA-010: HostURLOpener refuses non-Pesto schemes and completes safely without UIApplication")
+    @Test("HostURLOpener refuses non-Pesto schemes and completes safely without UIApplication")
     func whenHostURLOpenerReceivesNonPestoScheme_thenRefuses() throws {
         var results: [Bool] = []
         let badURL = try #require(URL(string: "https://example.com"))
@@ -233,7 +233,7 @@ struct MobileAuditHardeningTests {
         #expect(results == [false, false])
     }
 
-    @Test("PLT-014: stopping KeyboardClipboardCapture preserves queued copies without announcing while hidden")
+    @Test("stopping KeyboardClipboardCapture preserves queued copies without announcing while hidden")
     func whenCaptureStopsWithQueuedSaves_thenAllCompleteSilently() async {
         let capture = KeyboardClipboardCapture()
         let firstGate = Gate()
@@ -266,7 +266,7 @@ struct MobileAuditHardeningTests {
         #expect(announcements.isEmpty)
     }
 
-    @Test("PLT-016: Done on an empty keyboard search leaves the existing shelf filter intact")
+    @Test("Done on an empty keyboard search leaves the existing shelf filter intact")
     func whenFinishingEmptySearch_thenExistingShelfFilterStays() {
         let model = KeyboardModel()
         model.openSearch(starting: "invoice")
@@ -278,7 +278,7 @@ struct MobileAuditHardeningTests {
         #expect(model.shelfFilter == .words("invoice"))
     }
 
-    @Test("PLT-017: Lock Screen widget VoiceOver hint reflects each configured action")
+    @Test("Lock Screen widget VoiceOver hint reflects each configured action")
     func whenCheckingLockScreenWidgetHints_thenEachActionMatchesBehavior() {
         let copyHint = LockScreenClipsView.voiceOverHint(for: .copy)
         let openClipHint = LockScreenClipsView.voiceOverHint(for: .openClip)
@@ -291,7 +291,7 @@ struct MobileAuditHardeningTests {
         #expect(openPestoHint.lowercased().contains("pesto"))
     }
 
-    @Test("SEC-021: KeyboardModel transitions to locked and drops search once expiresAt passes")
+    @Test("KeyboardModel transitions to locked and drops search once expiresAt passes")
     func whenKeyboardLockExpires_thenModelTransitionsToLocked() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let expiry = start.addingTimeInterval(60)
@@ -311,7 +311,7 @@ struct MobileAuditHardeningTests {
         #expect(!model.isSearching)
     }
 
-    @Test("PERF-008: KeyboardViewController caches keyboard size across textDidChange calls")
+    @Test("KeyboardViewController caches keyboard size across textDidChange calls")
     func whenTextChangesRepeatedly_thenKeyboardSizeStoreIsNotReRead() {
         let controller = KeyboardViewController()
         var reads = 0

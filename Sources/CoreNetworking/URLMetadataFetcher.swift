@@ -88,6 +88,7 @@ public final class URLMetadataFetcher {
     var hostCooldowns: [String: HostCooldown] = [:]
     var running = 0
     var waiting: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
+    /// Set once in `init` and cancelled only in nonisolated `deinit` (macOS 15 / iOS 18 deployment target).
     private nonisolated(unsafe) var memoryPressureSource: (any DispatchSourceMemoryPressure)?
     let isEnabled: @MainActor () -> Bool
     let linkPreviewCache: LinkPreviewCache?

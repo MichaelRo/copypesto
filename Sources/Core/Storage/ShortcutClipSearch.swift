@@ -38,10 +38,9 @@ public enum ShortcutClipSearch {
         _ item: ClipboardItem, nsfwMode: NSFWMode, locked: Set<UUID>, now: Date = .now
     )
     -> Bool {
-        item.timedExpiry.map { $0 > now } != false && !isInLockedCollection(item, locked: locked) && !CardConcealment(
-            screenShareBlur: false, nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode),
-            maskedSecret: item.sensitivityRaw != nil, secretShown: false, pendingAnalysis: item.analysisPending
-        ).isConcealed && item.sensitivityRaw == nil
+        item.timedExpiry.map { $0 > now } != false && !isInLockedCollection(item, locked: locked)
+            && !CardConcealment.forOutsideExit(item: item, nsfwMode: nsfwMode).isConcealed
+            && item.sensitivityRaw == nil
     }
 
     /// What may be kept ready for another app to insert without Pesto on screen (AutoFill, ADR 0022): what Shortcuts

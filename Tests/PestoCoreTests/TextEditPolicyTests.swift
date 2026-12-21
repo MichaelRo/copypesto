@@ -184,4 +184,20 @@ struct TextEditPolicyTests {
             == TextEditPolicy.snippetResult(for: .notConvertible))
         #expect(TextEditPolicy.commit(for: .stale).revision == nil)
     }
+
+    @Test("policyRefusal maps known size/media errors and returns nil for unexpected errors")
+    func whenMappingSaveErrors_thenPolicyErrorsSurfaceAndOthersFallback() {
+        struct Unexpected: Error {}
+        let tooLarge = ClipSizePolicy.TooLarge(message: "Too large to keep.")
+        #expect(TextEditPolicy.policyRefusal(for: tooLarge) == tooLarge.message)
+        #expect(TextEditPolicy.refusal(for: tooLarge) == tooLarge.message)
+
+        let mediaErr = MediaAdmissionError.explicitLink
+        #expect(TextEditPolicy.policyRefusal(for: mediaErr) == mediaErr.localizedDescription)
+        #expect(TextEditPolicy.refusal(for: mediaErr) == mediaErr.localizedDescription)
+
+        #expect(TextEditPolicy.policyRefusal(for: Unexpected()) == nil)
+        #expect(TextEditPolicy.refusal(for: Unexpected()) == TextEditPolicy.failedMessage)
+        #expect(TextEditPolicy.refusal(for: Unexpected(), fallback: "Custom") == "Custom")
+    }
 }

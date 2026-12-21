@@ -28,11 +28,10 @@ extension AppState {
             } else {
                 result = try await TextEditPolicy.result(for: service.updateText(id: id, text: text))
             }
-        } catch let refusal as ClipSizePolicy.TooLarge {
-            return refused(refusal.message)
-        } catch let refusal as MediaAdmissionError {
-            return refused(refusal.localizedDescription)
         } catch {
+            if let refusal = TextEditPolicy.policyRefusal(for: error) {
+                return refused(refusal)
+            }
             Self.textEditLogger.error("Editing a clip failed: \(error.localizedDescription, privacy: .public)")
             return refused(TextEditPolicy.failedMessage)
         }
@@ -59,11 +58,10 @@ extension AppState {
             conversion = try await service.convertToSnippet(
                 id: id, title: trimmed.isEmpty ? nil : trimmed, text: text, ifStillAt: revision
             )
-        } catch let refusal as ClipSizePolicy.TooLarge {
-            return refused(refusal.message)
-        } catch let refusal as MediaAdmissionError {
-            return refused(refusal.localizedDescription)
         } catch {
+            if let refusal = TextEditPolicy.policyRefusal(for: error) {
+                return refused(refusal)
+            }
             Self.textEditLogger.error("Making a snippet failed: \(error.localizedDescription, privacy: .public)")
             return refused(TextEditPolicy.failedMessage)
         }

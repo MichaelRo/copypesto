@@ -116,18 +116,20 @@ extension MobileAppState {
             )
             let commit = TextEditPolicy.commit(for: conversion)
             if let refusal = commit.result.refusal {
-                tell(conversion == .stale ? Self.changedElsewhere : refusal, isProblem: true)
+                tell(refusal, isProblem: true)
                 return false
             }
             await drawAgain(item, after: before)
             offerUndo(since: mark)
             clipWasKept()
             return true
-        } catch let refusal as ClipSizePolicy.TooLarge {
-            tell(refusal.message, isProblem: true)
         } catch {
-            Self.snippetLogger.error("Making a snippet failed: \(error.localizedDescription, privacy: .public)")
-            tell(String(localized: "Couldn\u{2019}t save the snippet."), isProblem: true)
+            if let refusal = TextEditPolicy.policyRefusal(for: error) {
+                tell(refusal, isProblem: true)
+            } else {
+                Self.snippetLogger.error("Making a snippet failed: \(error.localizedDescription, privacy: .public)")
+                tell(String(localized: "Couldn\u{2019}t save the snippet."), isProblem: true)
+            }
         }
         return false
     }

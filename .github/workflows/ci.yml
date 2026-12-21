@@ -1,10 +1,10 @@
 name: CI
 
-# The Linux analytics check runs on every push and pull request. The macOS gate (three parts on the Xcode 27 runner
-# image, each re-runnable alone, and the `verify` job that sums them up) runs on a pull request that changes code, whose
-# base is main, and not again for a tree that already passed; also by hand, not on every push to main. On a hosted
-# runner the card snapshots, text recognition and a few hardware budgets are skipped; `scripts/verify.sh` locally runs
-# all of them.
+# The Linux analytics check runs on every push and pull request. The macOS gate (five parts on the Xcode 27 runner
+# image, each re-runnable alone, and the `verify` job that sums them up) runs on every pull request that changes code
+# (including stacked branches), on pushes to `main`, and by hand — never repeating for a code tree that already passed
+# (`seen` cache marker). On a hosted runner the card snapshots, text recognition and a few hardware budgets are skipped;
+# `scripts/verify.sh` locally runs all of them.
 on:
   pull_request:
   push:
@@ -124,19 +124,18 @@ jobs:
   # (lint and the Core tests), `--stage=app` (the Debug build and the hosted tests) and `--stage=mobile` (the iPhone
   # app's unit tests). `verify` below is the check main's ruleset waits for.
   #
-  # The parts do not run on a pull request stacked on another branch (its base is not main), and a skip reports
-  # success: retargeting it to main starts this workflow by hand on its branch (`retarget.yml`), and that run is the
-  # check main's ruleset waits for. They do not run again on code that already passed: a green `verify` leaves a marker
-  # keyed by a hash of the merge's code paths, `detect-changes` finds it from a Linux runner, and every part is skipped.
+  # Every pull request (including stacked branches) and every push to `main` runs the parts unless `detect-changes`
+  # finds a green `seen` marker for the exact code-tree hash on Linux (so a clean merge of an already-verified PR skips
+  # all macOS runners, while a merge that combines two PRs into a new tree re-verifies automatically).
+  # Retargeting a stacked pull request to `main` still triggers `retarget.yml` so `main`'s ruleset gets a fresh check.
   # SwiftPM's download store (`~/Library/Caches/org.swift.swiftpm`: git clones of the pinned packages) is cached under a
   # key made of the files that pin them. It holds no build product, and SwiftPM checks out the revision the pin names,
   # so no result can come from it: it saves cloning, never compiling.
   lint-core:
     needs: [detect-changes]
     if: >-
-      github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'
+      needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.seen != 'true'
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -191,9 +190,8 @@ jobs:
   build-hosted:
     needs: [detect-changes]
     if: >-
-      github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'
+      needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.seen != 'true'
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -250,9 +248,8 @@ jobs:
   ios-unit:
     needs: [detect-changes]
     if: >-
-      github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'
+      needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.ios == 'true' && needs.detect-changes.outputs.seen != 'true'
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -305,9 +302,8 @@ jobs:
   ios-size:
     needs: [detect-changes]
     if: >-
-      github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'
+      needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.ios == 'true' && needs.detect-changes.outputs.seen != 'true'
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -351,9 +347,8 @@ jobs:
   macos-size:
     needs: [detect-changes]
     if: >-
-      github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'
+      needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.seen != 'true'
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -399,9 +394,8 @@ jobs:
   repo-scans:
     needs: [detect-changes]
     if: >-
-      github.event_name != 'push' && needs.detect-changes.outputs.docs == 'true'
+      needs.detect-changes.outputs.docs == 'true'
       && (needs.detect-changes.outputs.code != 'true' || needs.detect-changes.outputs.seen == 'true')
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -421,15 +415,14 @@ jobs:
   # The check main's ruleset waits for. It runs whenever a part could have (and when `detect-changes` itself failed,
   # which must not read as a skip), and fails unless every part that was meant to run succeeded: a part that failed or
   # was cancelled fails it, and a part that was skipped passes only because nothing it checks changed (iOS) or because
-  # this exact content already passed (`seen`). On a pull request that is stacked, or changes neither code nor docs,
-  # it is skipped like the old single job was, which reports success. A part re-run on its own turns this red check green.
+  # this exact content already passed (`seen`). On a pull request that changes neither code nor docs, it is skipped
+  # which reports success. A part re-run on its own turns this red check green.
   verify:
     needs: [detect-changes, lint-core, build-hosted, ios-unit, ios-size, macos-size, repo-scans]
     if: >-
       always() && (needs.detect-changes.result != 'success'
-      || (github.event_name != 'push'
-      && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.docs == 'true')
-      && (github.event_name == 'workflow_dispatch' || github.base_ref == github.event.repository.default_branch)))
+      || needs.detect-changes.outputs.code == 'true'
+      || needs.detect-changes.outputs.docs == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -14,6 +14,8 @@ protocol XPCConnectionHandle: AnyObject, Sendable {
     func proxy(errorHandler: @escaping @Sendable (any Error) -> Void) -> Any?
 }
 
+/// Wraps an `NSXPCConnection`, which Apple documents as thread-safe once configured; lifecycle mutations are serialized
+/// by `XPCHelperChannel`.
 final class LiveXPCConnection: XPCConnectionHandle, @unchecked Sendable {
     private let connection: NSXPCConnection
 

@@ -6,7 +6,8 @@ import SwiftUI
 /// horizontal scroll offset to the perf timeline, so `scripts/profile-scroll.sh` can fail a run in
 /// which the shelf never moved: hitches are counted only while frames are produced, so a shelf that did not scroll
 /// would otherwise read as a pass (P-06). The report is written only in a bench launch (`PerfTimeline` is recording).
-private final class ScrollReport: @unchecked Sendable {
+@MainActor
+private final class ScrollReport {
     private var last = -Double.infinity
 
     func note(_ offset: Double) {

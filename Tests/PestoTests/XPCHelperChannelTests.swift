@@ -129,9 +129,7 @@ private final class FakeDecoderProxy: NSObject, ImageDecoderXPCProtocol, @unchec
 
 @Suite("XPC helper channel lifecycle and concurrency")
 struct XPCHelperChannelTests {
-    // MARK: - PLT-008
-
-    @Test("PLT-008: interrupted connection is invalidated before being dropped and next call spawns a new one")
+    @Test("interrupted connection is invalidated before being dropped and next call spawns a new one")
     func whenConnectionInterrupted_thenInvalidatedOnceAndNextCallRespawns() async throws {
         let connections = Mutex<[FakeDecoderConnection]>([])
         let client = XPCImageDecoderClient(
@@ -163,9 +161,7 @@ struct XPCHelperChannelTests {
         #expect(connections.withLock { $0.count } == 2)
     }
 
-    // MARK: - PERF-015
-
-    @Test("PERF-015: one hanging request does not fail sibling or queued good requests")
+    @Test("one hanging request does not fail sibling or queued good requests")
     func whenOneRequestHangs_thenOtherThreeSucceed() async {
         let nextID = Mutex(0)
         let client = XPCImageDecoderClient(
@@ -205,7 +201,7 @@ struct XPCHelperChannelTests {
         #expect(rB == Data("good-b".utf8))
     }
 
-    @Test("PERF-015: cancelling a queued request drops it before it reaches the helper")
+    @Test("cancelling a queued request drops it before it reaches the helper")
     func whenQueuedRequestCancelled_thenNeverSentToHelper() async {
         let sentQueued = Mutex(false)
         let client = XPCImageDecoderClient(

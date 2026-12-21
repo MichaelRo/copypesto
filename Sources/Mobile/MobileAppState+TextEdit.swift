@@ -47,12 +47,10 @@ extension MobileAppState {
         let mark = service.undoHistory.recordedCount
         let before = TextArrival.drawnKey(of: item)
         do {
-            let result: TextEditSaveResult
-            if let revision {
-                let write = try await service.updateText(id: item.id, text: text, ifStillAt: revision)
-                result = write == .stale ? .refused(Self.changedElsewhere) : TextEditPolicy.result(for: write)
+            let result: TextEditSaveResult = if let revision {
+                try await TextEditPolicy.result(for: service.updateText(id: item.id, text: text, ifStillAt: revision))
             } else {
-                result = try await TextEditPolicy.result(for: service.updateText(id: item.id, text: text))
+                try await TextEditPolicy.result(for: service.updateText(id: item.id, text: text))
             }
             switch result {
             case .saved:
@@ -64,19 +62,15 @@ extension MobileAppState {
             case let .refused(words):
                 tell(words, isProblem: true)
             }
-        } catch let refusal as ClipSizePolicy.TooLarge {
-            tell(refusal.message, isProblem: true)
-        } catch let refusal as MediaAdmissionError {
-            tell(refusal.localizedDescription, isProblem: true)
         } catch {
-            Self.editLogger.error("Editing a clip failed: \(error.localizedDescription, privacy: .public)")
-            tell(String(localized: "Couldn\u{2019}t save the change."), isProblem: true)
+            if let refusal = TextEditPolicy.policyRefusal(for: error) {
+                tell(refusal, isProblem: true)
+            } else {
+                Self.editLogger.error("Editing a clip failed: \(error.localizedDescription, privacy: .public)")
+                tell(TextEditPolicy.failedMessage, isProblem: true)
+            }
         }
         return false
-    }
-
-    static var changedElsewhere: String {
-        String(localized: "The clip changed on another device, so your edit wasn\u{2019}t saved.")
     }
 
     /// The actor's save reaches this context's copy of the clip a moment later, and neither that merge nor a new read

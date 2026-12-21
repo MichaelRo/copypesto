@@ -52,6 +52,8 @@ final class SyncFolderWatcher {
     private let url: URL
     private let latency: TimeInterval
     private let onChange: @Sendable () -> Void
+    /// Mutated only on `@MainActor`; marked `nonisolated(unsafe)` solely so nonisolated `deinit` (macOS 15 deployment
+    /// target) can release the FSEvents stream once the last reference drops.
     private nonisolated(unsafe) var stream: FSEventStreamRef?
     private weak var activeCallbackBox: WatcherCallbackBox?
     var isWatching: Bool {

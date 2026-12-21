@@ -461,7 +461,7 @@ extension ClipboardCard {
                     }])
                 } label: {
                     HStack(spacing: 4) {
-                        Circle().fill(tagColor(for: tag)).frame(width: 6, height: 6)
+                        Circle().fill(TagColor.color(for: tag)).frame(width: 6, height: 6)
                         Text(tag)
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(onDark ? over.ink : Color.primary)
@@ -469,7 +469,7 @@ extension ClipboardCard {
                     .padding(.horizontal, 6)
                     .frame(minHeight: 20)
                     .background(
-                        onDark ? surface.opacity(PictureScrim.pillOpacity) : tagColor(for: tag).opacity(0.18),
+                        onDark ? surface.opacity(PictureScrim.pillOpacity) : TagColor.color(for: tag).opacity(0.18),
                         in: Capsule()
                     )
                     .contentShape(Capsule())
@@ -481,16 +481,6 @@ extension ClipboardCard {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipped()
-    }
-
-    func tagColor(for tag: String) -> Color {
-        // FNV-1a 32-bit: stable across processes (unlike Swift's per-process hashValue).
-        // This ensures the same tag always gets the same hue across app launches.
-        var h: UInt32 = 2_166_136_261
-        for byte in tag.utf8 {
-            h = (h ^ UInt32(byte)) &* 16_777_619
-        }
-        return Color(hue: Double(h & 0xFFFF) / 65_536.0, saturation: 0.7, brightness: 0.85)
     }
 
     var detectedColor: Color? {

@@ -104,28 +104,24 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     private func bindFilterChips() {
         coordinator.decodePopoverKeys = { [appState] in appState.decodePopoverKeys }
         coordinator.onFilterChipMove = { [appState] delta in
-            MainActor.assumeIsolated { appState.moveFilterChipCursor(by: delta) }
+            appState.moveFilterChipCursor(by: delta)
         }
         coordinator.onFilterChipToggle = { [appState] in
-            MainActor.assumeIsolated { appState.toggleFilterChipAtCursor() }
+            appState.toggleFilterChipAtCursor()
         }
         coordinator.onFilterChipRelease = { [appState] in
-            MainActor.assumeIsolated { appState.releaseFilterChipCursor() }
+            appState.releaseFilterChipCursor()
         }
         coordinator.isCustomDateRangeOpen = { [appState] in
-            MainActor.assumeIsolated { appState.showsCustomDateRange }
+            appState.showsCustomDateRange
         }
         coordinator.onCustomDateRangeDismiss = { [appState] in
-            MainActor.assumeIsolated {
-                guard appState.showsCustomDateRange else { return false }
-                appState.showsCustomDateRange = false
-                return true
-            }
+            guard appState.showsCustomDateRange else { return false }
+            appState.showsCustomDateRange = false
+            return true
         }
         coordinator.onTokenAutocompleteKey = { [appState] keyCode in
-            MainActor.assumeIsolated {
-                appState.handleTokenAutocompleteKey?(keyCode) == true
-            }
+            appState.handleTokenAutocompleteKey?(keyCode) == true
         }
     }
 

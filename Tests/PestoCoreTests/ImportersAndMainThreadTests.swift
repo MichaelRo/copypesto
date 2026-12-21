@@ -41,9 +41,7 @@ struct ImportersAndMainThreadTests {
         )
     }
 
-    // MARK: - COR-011
-
-    @Test("COR-011: an imported pinboard never lands inside a smart collection of the same name")
+    @Test("an imported pinboard never lands inside a smart collection of the same name")
     func whenSmartCollectionHasSameName_thenImportedPinboardCreatesPlainCollection() async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let context = ModelContext(container)
@@ -59,9 +57,7 @@ struct ImportersAndMainThreadTests {
         #expect(item.collectionID != smart.id)
     }
 
-    // MARK: - COR-012
-
-    @Test("COR-012: re-importing an existing clip leaves its collection untouched and counts it skipped")
+    @Test("re-importing an existing clip leaves its collection untouched and counts it skipped")
     func whenExistingClipReimportedUnderNewPinboard_thenSkippedAndUnmoved() async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let migrator = PasteMigrator(modelContainer: container)
@@ -83,9 +79,7 @@ struct ImportersAndMainThreadTests {
         #expect(!boards.contains { $0.name == "Theirs" })
     }
 
-    // MARK: - COR-013
-
-    @Test("COR-013: CSV, JSON, and Flycut rows beyond maxRecords are counted in skipped")
+    @Test("CSV, JSON, and Flycut rows beyond maxRecords are counted in skipped")
     func whenRowsExceedMaxRecords_thenOverflowIsCountedInSkipped() throws {
         let csv = "text\n" + (0..<20_010).map { "row \($0)" }.joined(separator: "\n")
         let csvFile = try GenericFileReader.read(Data(csv.utf8), fileExtension: "csv")
@@ -111,10 +105,8 @@ struct ImportersAndMainThreadTests {
         #expect(flycutLib.skipped == 4)
     }
 
-    // MARK: - COR-014
-
     @Test(
-        "COR-014: JSON with thousands of unique keys is refused with tooLarge instead of allocating millions of cells"
+        "JSON with thousands of unique keys is refused with tooLarge instead of allocating millions of cells"
     )
     func whenJSONHasTooManyUniqueKeys_thenThrowsTooLarge() {
         let objects = (0..<2000).map { "{\"k\($0)\":\"v\"}" }.joined(separator: ",")
@@ -124,9 +116,7 @@ struct ImportersAndMainThreadTests {
         }
     }
 
-    // MARK: - PERF-012
-
-    @Test("PERF-012: sampleTexts reads only the first rows and library caches matched date layout")
+    @Test("sampleTexts reads only the first rows and library caches matched date layout")
     func whenBuildingLargeCSVPreview_thenSampleTextsIsInstantAndDatesParse() throws {
         let csv = "text,date\n" + (0..<5000).map { "row \($0),12/19/2026" }.joined(separator: "\n")
         let file = try GenericFileReader.read(Data(csv.utf8), fileExtension: "csv")
@@ -142,9 +132,7 @@ struct ImportersAndMainThreadTests {
         #expect(lib.records.count == 5000)
     }
 
-    // MARK: - COR-017
-
-    @Test("COR-017: cancelling migrate(records:) mid-run throws Interrupted with partial summary and Undo entry")
+    @Test("cancelling migrate(records:) mid-run throws Interrupted with partial summary and Undo entry")
     func whenMigrateRecordsCancelledMidRun_thenThrowsInterruptedWithUndo() async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let migrator = PasteMigrator(modelContainer: container)
@@ -172,9 +160,7 @@ struct ImportersAndMainThreadTests {
         }
     }
 
-    // MARK: - COR-018
-
-    @Test("COR-018: Paste archive with multiple file items preserves every file path")
+    @Test("Paste archive with multiple file items preserves every file path")
     func whenPasteArchiveHasMultipleFileItems_thenAllFileURLsPreserved() throws {
         let item1 = TestPasteArchiveItem(
             types: ["public.file-url"],
@@ -197,9 +183,7 @@ struct ImportersAndMainThreadTests {
         #expect(urls.map(\.path) == ["/tmp/first.pdf", "/tmp/second.pdf"])
     }
 
-    // MARK: - SEC-018
-
-    @Test("SEC-018: snippet, generic file, and SQLite sidecar readers enforce size and regular-file bounds upfront")
+    @Test("snippet, generic file, and SQLite sidecar readers enforce size and regular-file bounds upfront")
     func whenSparseOversizedFileOrFIFOOrLargeWAL_thenRefusedWithoutFullRead() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sec018-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

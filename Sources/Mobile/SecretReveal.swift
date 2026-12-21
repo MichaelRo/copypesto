@@ -131,13 +131,11 @@ final class SecretReveal {
     /// picture or GIF never flashes before screening finishes (ADR 0006).
     func concealment(for item: ClipboardItem, nsfwMode: NSFWMode = .current()) -> CardConcealment {
         CardConcealment(
-            screenShareBlur: isCoveredForPrivacy(item.id),
-            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode) && !isNSFWShown(item.id),
-            maskedSecret: item.sensitivityRaw != nil,
-            secretShown: isShown(item.id),
-            pendingAnalysis: CardConcealment.waitsForVerdict(
-                type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode
-            )
+            item: item,
+            nsfwMode: nsfwMode,
+            screenShare: isCoveredForPrivacy(item.id),
+            nsfwShown: isNSFWShown(item.id),
+            secretShown: isShown(item.id)
         )
     }
 }

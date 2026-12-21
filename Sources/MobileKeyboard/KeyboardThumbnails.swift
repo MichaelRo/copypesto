@@ -8,6 +8,7 @@ import UIKit
 /// card sits on rendered once beside it. Scrolling the row back used to decode each picture again and blur it live.
 @MainActor
 final class KeyboardThumbnails {
+    /// Immutable decoded `UIImage` pair created once off-main and read only by UIKit/SwiftUI views on `@MainActor`.
     final class Picture: @unchecked Sendable {
         let image: UIImage
         let backdrop: UIImage?

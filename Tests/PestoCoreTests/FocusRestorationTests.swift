@@ -262,6 +262,6 @@ struct FocusRestorationTests {
 
         #expect(await restoration.currentSelectedText() == "selected snippet")
         #expect(spy.requestedPIDs == [other.processIdentifier])
-        #expect(spy.ranOnMainThread == [false], "PLT-009: AX selection reads must run off the main thread")
+        #expect(spy.ranOnMainThread == [false], "AX selection reads must run off the main thread")
     }
 }

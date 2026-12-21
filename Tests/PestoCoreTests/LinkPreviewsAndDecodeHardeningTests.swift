@@ -12,9 +12,7 @@ import UniformTypeIdentifiers
 
 @Suite("Link previews and decode hardening")
 struct LinkPreviewsAndDecodeHardeningTests {
-    // MARK: - COR-009
-
-    @Test("COR-009: transport failure with no remote address returns .transport instead of permanent .ssrfBlocked")
+    @Test("transport failure with no remote address returns .transport instead of permanent .ssrfBlocked")
     func whenTransportErrorWithMissingRemoteAddress_thenReturnsTransport() async throws {
         let download = BoundedDownload(limit: 4096, mode: .prefixUntilHeadEnd)
         let url = try #require(URL(string: "https://example.com/offline"))
@@ -35,7 +33,7 @@ struct LinkPreviewsAndDecodeHardeningTests {
         }
     }
 
-    @Test("COR-009: private remote address still blocks with .ssrfBlocked even when transport errors")
+    @Test("private remote address still blocks with .ssrfBlocked even when transport errors")
     func whenPrivatePeerSeenWithTransportError_thenStillBlocksSSRF() async throws {
         let download = BoundedDownload(limit: 4096, mode: .prefixUntilHeadEnd)
         let url = try #require(URL(string: "https://example.com/rebind"))
@@ -56,7 +54,7 @@ struct LinkPreviewsAndDecodeHardeningTests {
         }
     }
 
-    @Test("COR-009: successful response with missing remote address still fails closed as .ssrfBlocked")
+    @Test("successful response with missing remote address still fails closed as .ssrfBlocked")
     func whenSuccessWithoutRemoteAddress_thenFailsClosed() async throws {
         let download = BoundedDownload(limit: 4096, mode: .rejectOverLimit)
         let url = try #require(URL(string: "https://example.com/missing-ip"))
@@ -77,9 +75,7 @@ struct LinkPreviewsAndDecodeHardeningTests {
         }
     }
 
-    // MARK: - COR-010
-
-    @Test("COR-010: hostile unclosed meta padding parses in linear time and caps oversized titles")
+    @Test("hostile unclosed meta padding parses in linear time and caps oversized titles")
     func whenHostileMetaPadding_thenExtractionIsLinearAndCapsTitleLength() {
         let small = "<meta " + String(repeating: " ", count: 4000) + "property=\"og:title\" content=\"x\""
         let large = "<meta " + String(repeating: " ", count: 16_000) + "property=\"og:title\" content=\"x\""
@@ -106,9 +102,7 @@ struct LinkPreviewsAndDecodeHardeningTests {
         #expect(extracted?.count == 1000)
     }
 
-    // MARK: - COR-016
-
-    @Test("COR-016: NAT64 evaluates embedded IPv4 address and .blocked does not permanently mark clips fetched")
+    @Test("NAT64 evaluates embedded IPv4 address and .blocked does not permanently mark clips fetched")
     func whenNAT64AddressEvaluated_thenPublicAllowedAndPrivateBlocked() {
         #expect(!LinkPreviewEligibility.isPrivateIPAddress("64:ff9b::8.8.8.8"))
         #expect(!LinkPreviewEligibility.isPrivateIPAddress("64:ff9b::93.184.216.34"))
@@ -123,9 +117,7 @@ struct LinkPreviewsAndDecodeHardeningTests {
         #expect(LinkPreviewLoader.marksClipAsFetched(after: URLMetadataFetcher.FetchError.permanentHTTP(404)))
     }
 
-    // MARK: - COR-021
-
-    @Test("COR-021: SVG detection succeeds when byte 512 splits a multibyte UTF-8 character")
+    @Test("SVG detection succeeds when byte 512 splits a multibyte UTF-8 character")
     @MainActor
     func whenByte512SplitsUTF8Character_thenLooksLikeSVGStillTrue() {
         let prefix = "<!-- " + String(repeating: "a", count: 506) + "é" // 'é' is 2 bytes at 511..512
@@ -139,9 +131,7 @@ struct LinkPreviewsAndDecodeHardeningTests {
         #expect(SVGThumbnail.looksLikeSVG(earlyData))
     }
 
-    // MARK: - COR-022
-
-    @Test("COR-022: picture backend rate-limit and blocked outcomes trigger host cooldown")
+    @Test("picture backend rate-limit and blocked outcomes trigger host cooldown")
     @MainActor
     func whenPictureBackendReportsRateLimitOrBlocked_thenHostCooldownRecorded() async throws {
         let calls = Mutex(0)
@@ -228,7 +218,7 @@ private struct FailingSEC012Backend: MediaDecodeBackend {
 }
 
 extension CoreGlobals {
-    @Suite("SEC-012 untrusted image decode fail-closed")
+    @Suite("untrusted image decode fail-closed")
     struct SEC012DecodeBoundaryTests {
         private static func samplePNG() throws -> Data {
             let context = try #require(CGContext(
@@ -245,7 +235,7 @@ extension CoreGlobals {
             return out as Data
         }
 
-        @Test("SEC-012: when decode helper fails, ingest leaves perceptualHash nil and paste writes stored type only")
+        @Test("when decode helper fails, ingest leaves perceptualHash nil and paste writes stored type only")
         @MainActor
         func whenDecodeBackendFails_thenNoInProcessPerceptualHashOrCompanionFlavors() async throws {
             let png = try Self.samplePNG()

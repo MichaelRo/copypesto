@@ -25,9 +25,7 @@ struct CapturePasteLinksAndQRTests {
         return encoded as Data
     }
 
-    // MARK: - COR-001 & COR-005
-
-    @Test("COR-001: HTML-only copy reads .html once and drops oversized HTML without decoding")
+    @Test("HTML-only copy reads .html once and drops oversized HTML without decoding")
     func whenHTMLCopyRead_thenSingleBoundedReadAndOversizedDropped() async {
         let board = FakePasteboard()
         let watcher = PasteboardWatcher(
@@ -48,7 +46,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(collector.count == 1)
     }
 
-    @Test("COR-005: HTML with text and an img tag keeps the text instead of capturing image-only")
+    @Test("HTML with text and an img tag keeps the text instead of capturing image-only")
     func whenHTMLHasTextAndImage_thenCapturesTextNotImageOnly() async {
         let board = FakePasteboard()
         let watcher = PasteboardWatcher(
@@ -73,9 +71,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(collector.all.last?.sourceImageURL?.absoluteString == "https://example.com/only.png")
     }
 
-    // MARK: - COR-002 & PERF-013
-
-    @Test("COR-002 & PERF-013: unclosed style/script tags stay linear in HTMLText and HTMLMarkdown")
+    @Test("unclosed style/script tags stay linear in HTMLText and HTMLMarkdown")
     func whenHTMLHasUnclosedStyleTags_thenPlainTextAndMarkdownStayLinear() {
         let small = Data((String(repeating: "<style>", count: 2000) + "<p>ok</p>").utf8)
         let large = Data((String(repeating: "<style>", count: 8000) + "<p>ok</p>").utf8)
@@ -96,9 +92,7 @@ struct CapturePasteLinksAndQRTests {
         }
     }
 
-    // MARK: - COR-006
-
-    @Test("COR-006: adversarial classifier inputs finish quickly without backtracking stalls")
+    @Test("adversarial classifier inputs finish quickly without backtracking stalls")
     func whenAdversarialClassifierInputs_thenClassificationFinishesPromptly() {
         let inputs = [
             "rgb(" + String(repeating: " ", count: 2000) + "1,2,3",
@@ -114,9 +108,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(elapsed < .seconds(1))
     }
 
-    // MARK: - PLT-001
-
-    @Test("PLT-001: purgeMemoryCache resumes all in-flight remote picture waiters with nil")
+    @Test("purgeMemoryCache resumes all in-flight remote picture waiters with nil")
     @MainActor
     func whenPurgeMemoryCacheDuringRemotePictureFetch_thenWaitersResumeWithNil() async throws {
         let fetcher = URLMetadataFetcher(
@@ -153,9 +145,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(resultB == nil)
     }
 
-    // MARK: - SEC-019
-
-    @Test("SEC-019: watcher blocks copy arriving inside grace window after leaving an excluded app")
+    @Test("watcher blocks copy arriving inside grace window after leaving an excluded app")
     func whenCopyArrivesRightAfterLeavingExcludedApp_thenWatcherBlocksIt() async {
         let board = FakePasteboard()
         let history = FrontmostHistory()
@@ -177,9 +167,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(collector.isEmpty)
     }
 
-    // MARK: - COR-020
-
-    @Test("COR-020: DoubleCopyPolicy matches plain Cmd+C using the active layout key code")
+    @Test("DoubleCopyPolicy matches plain Cmd+C using the active layout key code")
     func whenCheckingDoubleCopyKeystroke_thenMatchesConfiguredLayoutKeyCode() {
         let qwertyC = DoubleCopyPolicy.ansiKeyCodeForC
         let dvorakC: UInt16 = 31
@@ -192,9 +180,7 @@ struct CapturePasteLinksAndQRTests {
         ))
     }
 
-    // MARK: - SEC-020
-
-    @Test("SEC-020: otpauth and API-key QR codes copy as secrets and redact displaySummary")
+    @Test("otpauth and API-key QR codes copy as secrets and redact displaySummary")
     func whenQRCodeContainsSecret_thenCopiesAsSecretAndRedactsSummary() throws {
         let totp = try #require(
             BarcodePayload(rawValue: "otpauth://totp/Pesto:alice@example.com?secret=JBSWY3DPEHPK3PXP", kind: .qr)
@@ -220,9 +206,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(publicURL.displaySummary == "copypesto.net")
     }
 
-    // MARK: - SEC-024
-
-    @Test("SEC-024: late barcode scan finishing after invalidate or clearCache never refills cache")
+    @Test("late barcode scan finishing after invalidate or clearCache never refills cache")
     func whenInvalidatedOrClearedDuringScan_thenCacheRemainsEmpty() async throws {
         guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
         let qrPNG = try renderQRPNG(message: "https://copypesto.net/sec024")
@@ -242,9 +226,7 @@ struct CapturePasteLinksAndQRTests {
         #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
     }
 
-    // MARK: - PERF-003
-
-    @Test("PERF-003: image analysis produces a single bounded PNG reusable by BarcodeDetector")
+    @Test("image analysis produces a single bounded PNG reusable by BarcodeDetector")
     func whenAnalyzingImageWithOCR_thenPredecodedBoundedPNGIsReusedForBarcodes() async throws {
         guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
         let qrPNG = try renderQRPNG(message: "https://copypesto.net/perf003")

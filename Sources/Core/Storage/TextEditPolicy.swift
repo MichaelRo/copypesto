@@ -133,4 +133,17 @@ public enum TextEditPolicy {
     public static var failedMessage: String {
         String(localized: "Couldn\u{2019}t save the change.")
     }
+
+    /// Returns the user-facing refusal for a known policy error, or `nil` for an unexpected error that callers should
+    /// log before falling back to `failedMessage`.
+    public static func policyRefusal(for error: any Error) -> String? {
+        if let refusal = error as? ClipSizePolicy.TooLarge { return refusal.message }
+        if let refusal = error as? MediaAdmissionError { return refusal.localizedDescription }
+        return nil
+    }
+
+    /// Maps any save error to user-facing refusal text, falling back to `fallback` (default `failedMessage`).
+    public static func refusal(for error: any Error, fallback: String = failedMessage) -> String {
+        policyRefusal(for: error) ?? fallback
+    }
 }

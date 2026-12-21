@@ -268,7 +268,7 @@ extension HostedGlobals {
             #expect(AppPasteboard.general.changeCount == before)
         }
 
-        @Test("idle lock clears an open AI answer and cancels any active paste stack (ARC-001, SEC-026)")
+        @Test("idle lock clears an open AI answer and cancels any active paste stack")
         func lock_whenIdleTimeoutPasses_clearsAIResultAndCancelsStack() {
             AppDefaults.store.set(true, forKey: key)
             defer {
@@ -298,7 +298,7 @@ extension HostedGlobals {
             #expect(stackCancelled)
         }
 
-        @Test("locking history while an AI action is running prevents the answer from opening (ARC-001)")
+        @Test("locking history while an AI action is running prevents the answer from opening")
         func lock_whileAIActionInFlight_dropsLateResult() async throws {
             AppDefaults.store.set(true, forKey: key)
             defer {
@@ -335,7 +335,7 @@ extension HostedGlobals {
             #expect(!state.aiIsLoading)
         }
 
-        @Test("a programmatic search from a widget or link is not saved to recent searches until edited (SEC-010)")
+        @Test("a programmatic search from a widget or link is not saved to recent searches until edited")
         func programmaticSearch_isSkippedUntilUserEdits() {
             let state = AppState()
             state.programmaticSearchText = "Offer for J. Smith, 140k base"

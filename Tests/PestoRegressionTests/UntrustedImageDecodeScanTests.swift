@@ -9,7 +9,6 @@ struct UntrustedImageDecodeScanTests {
     private static let allowedNonImagingFiles: Set<String> = [
         "AppleIntelligenceClient.swift",
         "BarcodeDetector.swift",
-        "Data+PNG.swift",
         "OCRService.swift",
         "PerceptualHasher.swift",
         "PictureFingerprint.swift",

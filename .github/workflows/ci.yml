@@ -29,7 +29,7 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       ios: ${{ steps.filter.outputs.ios }}
       tree: ${{ steps.filter.outputs.tree }}
-      seen: ${{ steps.seen.outputs.cache-hit }}
+      seen: ${{ steps.seen-full.outputs.cache-hit == 'true' || steps.seen-mac.outputs.cache-hit == 'true' }}
       docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +38,8 @@ jobs:
           fetch-depth: 0
       - name: Detect code changes
         id: filter
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -e
           # What `verify` judges, as it would be merged (a manual run hashes its branch): the code paths of the merge with main, hashed. A rebase that
@@ -56,7 +58,7 @@ jobs:
           fi
 
           # Compare against the PR base branch.
-          base_ref="origin/${{ github.base_ref }}"
+          base_ref="origin/$BASE_REF"
           diff_files=$(git diff --name-only "$base_ref"...HEAD || true)
 
           # If git diff fails or is empty, fall back to running verify.
@@ -89,13 +91,25 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Has this exact content already passed?
-        id: seen
+      - name: Has this exact content already passed a full run?
+        id: seen-full
         if: steps.filter.outputs.tree != ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .verified
-          key: verified-${{ steps.filter.outputs.tree }}
+          key: verified-full-${{ steps.filter.outputs.tree }}
+          lookup-only: true
+
+      - name: Has this exact content already passed a macOS-only run?
+        id: seen-mac
+        if: >-
+          steps.filter.outputs.tree != ''
+          && steps.filter.outputs.ios != 'true'
+          && steps.seen-full.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .verified
+          key: verified-mac-${{ steps.filter.outputs.tree }}
           lookup-only: true
 
   # A text search, so a Linux runner does it (macOS minutes cost several times as much).
@@ -119,14 +133,15 @@ jobs:
           exit $fail
 
   # The same gate as `scripts/verify.sh` on a developer machine, minus the UI tests (they drive real windows and need
-  # a Mac that has granted the runner automation permission; run them locally, see docs/testing.md), in three parts
-  # that run side by side and re-run alone ("Re-run failed jobs" repeats only the part that failed): `--stage=core`
-  # (lint and the Core tests), `--stage=app` (the Debug build and the hosted tests) and `--stage=mobile` (the iPhone
-  # app's unit tests). `verify` below is the check main's ruleset waits for.
+  # a Mac that has granted the runner automation permission; run them locally, see docs/testing.md), in five parts
+  # that run side by side and re-run alone ("Re-run failed jobs" repeats only the part that failed): `lint-core`
+  # (`--stage=core`), `build-hosted` (`--stage=app`), `ios-unit` (`--stage=mobile`), `ios-size`, and `macos-size`.
+  # `verify` below is the check main's ruleset waits for.
   #
   # Every pull request (including stacked branches) and every push to `main` runs the parts unless `detect-changes`
-  # finds a green `seen` marker for the exact code-tree hash on Linux (so a clean merge of an already-verified PR skips
-  # all macOS runners, while a merge that combines two PRs into a new tree re-verifies automatically).
+  # finds a green `seen` marker in the current or base ref's cache scope for the exact code-tree hash and iOS coverage
+  # (`verified-full-` or `verified-mac-`), so a re-run or docs-only push on the same tree skips macOS runners while a
+  # new merged tree on `main` or a PR that newly touches iOS files runs full verification automatically.
   # Retargeting a stacked pull request to `main` still triggers `retarget.yml` so `main`'s ruleset gets a fresh check.
   # SwiftPM's download store (`~/Library/Caches/org.swift.swiftpm`: git clones of the pinned packages) is cached under a
   # key made of the files that pin them. It holds no build product, and SwiftPM checks out the revision the pin names,
@@ -460,4 +475,4 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .verified
-          key: verified-${{ needs.detect-changes.outputs.tree }}
+          key: verified-${{ needs.detect-changes.outputs.ios == 'true' && 'full' || 'mac' }}-${{ needs.detect-changes.outputs.tree }}

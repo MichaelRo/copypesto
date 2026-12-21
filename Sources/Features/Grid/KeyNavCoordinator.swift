@@ -114,6 +114,10 @@ final class KeyNavCoordinator {
         monitor = nil
     }
 
+    isolated deinit {
+        stop()
+    }
+
     /// `internal` (not `private`) so tests can drive it directly without a real event loop.
     func handle(_ event: NSEvent) -> NSEvent? {
         isCurrentEventRepeat = event.isARepeat

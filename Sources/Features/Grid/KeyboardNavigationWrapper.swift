@@ -71,33 +71,32 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         let binding = $focusedIndex
         let count = itemCount
         let arrowKey = onArrowKey
-        let coord = coordinator
-        coordinator.onLeft = {
+        coordinator.onLeft = { [weak coord = coordinator] in
             guard count > 0 else { return }
             binding.wrappedValue = max(0, binding.wrappedValue - 1)
-            arrowKey?(coord.isCurrentEventRepeat)
+            arrowKey?(coord?.isCurrentEventRepeat ?? false)
         }
-        coordinator.onRight = {
+        coordinator.onRight = { [weak coord = coordinator] in
             guard count > 0 else { return }
             binding.wrappedValue = min(count - 1, binding.wrappedValue + 1)
-            arrowKey?(coord.isCurrentEventRepeat)
+            arrowKey?(coord?.isCurrentEventRepeat ?? false)
         }
         coordinator.cardSpan = cardSpan
         coordinator.usesRightToLeft = layoutDirection == .rightToLeft
-        coordinator.onPage = { pages in
+        coordinator.onPage = { [weak coord = coordinator] pages in
             guard count > 0 else { return }
             binding.wrappedValue = min(max(0, binding.wrappedValue + pages), count - 1)
-            arrowKey?(coord.isCurrentEventRepeat)
+            arrowKey?(coord?.isCurrentEventRepeat ?? false)
         }
-        coordinator.onFirst = {
+        coordinator.onFirst = { [weak coord = coordinator] in
             guard count > 0 else { return }
             binding.wrappedValue = 0
-            arrowKey?(coord.isCurrentEventRepeat)
+            arrowKey?(coord?.isCurrentEventRepeat ?? false)
         }
-        coordinator.onLast = {
+        coordinator.onLast = { [weak coord = coordinator] in
             guard count > 0 else { return }
             binding.wrappedValue = count - 1
-            arrowKey?(coord.isCurrentEventRepeat)
+            arrowKey?(coord?.isCurrentEventRepeat ?? false)
         }
     }
 

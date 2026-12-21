@@ -188,13 +188,15 @@ public struct SyncDevicePublicKeys: Codable, Equatable, Sendable {
         }
     }
 
-    /// Enforces the per-epoch post-quantum key pin (ADR 0018): once a peer has published post-quantum keys in the
-    /// current epoch, neither stripping them nor replacing them with different keys is accepted. Upgrading from
-    /// classical-only (`nil`) to post-quantum (`non-nil`) remains allowed.
+    /// Enforces the per-epoch device key pin (ADR 0018): once a peer is pinned in the current epoch, swapping its
+    /// classical keys or stripping/replacing its post-quantum keys is rejected. Upgrading from classical-only (`nil`)
+    /// to
+    /// post-quantum (`non-nil`) while preserving the classical keys remains allowed.
     public func enforcingPostQuantumPin(from pinned: SyncDevicePublicKeys) -> SyncDevicePublicKeys {
+        let classicalChanged = signing != pinned.signing || agreement != pinned.agreement
         let signingChanged = pinned.pqSigning != nil && pqSigning != pinned.pqSigning
         let agreementChanged = pinned.pqAgreement != nil && pqAgreement != pinned.pqAgreement
-        return (signingChanged || agreementChanged) ? pinned : self
+        return (classicalChanged || signingChanged || agreementChanged) ? pinned : self
     }
 }
 

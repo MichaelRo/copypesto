@@ -29,7 +29,11 @@ extension StorageService {
         recordsLocalCapture: Bool = true
     ) async throws
     -> Bool {
-        guard let existing = try modelContext.fetch(descriptor).first else { return false }
+        guard let matchedID = try modelContext.fetch(descriptor).first?.id else { return false }
+        let appRecord = await resolveDuplicateSource(isRemote: isRemote, bundleID: bundleID)
+        var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == matchedID })
+        byID.fetchLimit = 1
+        guard let existing = try modelContext.fetch(byID).first, !existing.isDeleted else { return false }
         existing.contentHash = hash // upgrades an item stored under the old plain hash
         if !onlyAdvanceTimestamp || now > existing.timestamp {
             existing.bringToFront(at: now)
@@ -41,26 +45,22 @@ extension StorageService {
             lastIngestedHash = (hash, now)
             lastInsertedClip = nil
         }
-        if let isRemote {
-            if !isRemote {
-                existing.isRemote = false
-            } else if existing.isRemote {
-                existing.sourceBundleID = nil
-                existing.sourceAppName = PasteboardCapture.remoteSourceName
-                existing.sourceDominantColorHex = nil
-            }
-        }
-        if let bundleID, isRemote != true {
-            let appRecord = await resolver.resolve(bundleID: bundleID)
-            existing.sourceBundleID = bundleID
-            existing.sourceAppName = appRecord.displayName
-            existing.sourceDominantColorHex = appRecord.dominantColorHex
-        }
+        applyDuplicateSource(existing, isRemote: isRemote, bundleID: bundleID, appRecord: appRecord)
         try saveOrRollback()
         return true
     }
 
-    func updateDuplicateSource(_ item: ClipboardItem, isRemote: Bool?, bundleID: String?) async {
+    func resolveDuplicateSource(isRemote: Bool?, bundleID: String?) async -> SourceAppRecord? {
+        guard let bundleID, isRemote != true else { return nil }
+        return await resolver.resolve(bundleID: bundleID)
+    }
+
+    func applyDuplicateSource(
+        _ item: ClipboardItem,
+        isRemote: Bool?,
+        bundleID: String?,
+        appRecord: SourceAppRecord?
+    ) {
         if let isRemote {
             if !isRemote {
                 item.isRemote = false
@@ -70,8 +70,7 @@ extension StorageService {
                 item.sourceDominantColorHex = nil
             }
         }
-        if let bundleID, isRemote != true {
-            let appRecord = await resolver.resolve(bundleID: bundleID)
+        if let bundleID, isRemote != true, let appRecord {
             item.sourceBundleID = bundleID
             item.sourceAppName = appRecord.displayName
             item.sourceDominantColorHex = appRecord.dominantColorHex

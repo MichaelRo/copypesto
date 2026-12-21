@@ -231,7 +231,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         )
         appState.historyContainer = boot.container
-        appState.historyStore = boot.container.map { HistoryStore(container: $0) }
+        appState.historyStore = boot.container.map { container in
+            HistoryStore(container: container, isHistoryLocked: { [weak appState] in
+                appState?.isHistoryLockedNow() ?? true
+            })
+        }
         appState.storeIsOnDisk = boot.isOnDisk
 
         // Expose stable references for NSScriptCommand subclasses (NSApp.delegate cast fails

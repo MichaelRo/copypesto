@@ -142,6 +142,11 @@ final class KeyboardViewController: UIInputViewController {
         capture.stop()
     }
 
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        KeyboardThumbnails.shared.removeAll()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         // A keyboard process can stay warm in the background: keep no opened clips in it.

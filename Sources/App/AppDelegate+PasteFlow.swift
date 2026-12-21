@@ -228,12 +228,14 @@ extension AppDelegate {
     /// Pastes what is on the clipboard now, stripped of formatting. It reads the live pasteboard rather than the
     /// history: the newest history entry may be missing (excluded source) or not what the user just copied.
     func triggerPastePlainText() {
-        guard let plaintext = AppPasteboard.general.string(forType: .string), !plaintext.isEmpty else {
+        let (plaintext, keepsProtection) = AppPasteboard.withBoardLock {
+            (AppPasteboard.general.string(forType: .string), AppState.isProtected(AppPasteboard.general))
+        }
+        guard let plaintext, !plaintext.isEmpty else {
             Self.pasteLogger.notice("[end] source=paste-plain-text outcome=no-plain-text-on-clipboard")
             NSSound.beep()
             return
         }
-        let keepsProtection = AppState.isProtected(AppPasteboard.general)
         UsageEvidenceStore().record(.plainTextShortcutPaste)
         runPasteTask(.pastePlainText) { delegate in
             delegate.appState.writeText(plaintext, protected: keepsProtection)

@@ -71,7 +71,7 @@ public extension StorageService {
     func hoverClip(
         id: UUID, collectionLock: CollectionLock = .none, scope: UUID? = nil, secretShown: Bool = false,
         showsNSFW: Bool = false, needsMedia: Bool = true
-    ) throws
+    ) async throws
     -> HoverClip? {
         guard !Task.isCancelled,
               let item = try hoverItem(id: id, collectionLock: collectionLock, scope: scope) else { return nil }
@@ -83,18 +83,36 @@ public extension StorageService {
         guard item.sensitivityRaw == nil else { return HoverClip(item: item) }
         let canRead = DetailPopoverContent.canRead(byteSize: item.byteSize)
         let text = canRead && item.type != .image && item.type != .color ? ClipText.full(of: item) : nil
+        let offersRecognizedText = RecognizedText.isOffered(for: item, store: recognizedTexts)
+        let fullRecognized = offersRecognizedText ? RecognizedText.text(of: item, store: recognizedTexts) : nil
+
+        let rawBlobData: Data?
+        let isMimeAnimated: Bool
+        let isSVG = item.isSVGSource
         var media: Data?
         var animated = false
         if needsMedia {
-            if canRead, item.type == .image || item.isSVGSource, let blob = item.blob {
-                media = blob.decryptedData()
-                animated = blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif"
-            } else if item.type == .url, LinkPreviewPolicy.isEnabled() {
-                media = item.ogImageThumbnail ?? linkPreviews.load(for: id)
+            if canRead, item.type == .image || isSVG, let blob = item.blob {
+                rawBlobData = blob.decryptedData()
+                isMimeAnimated = blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif"
+            } else {
+                rawBlobData = nil
+                isMimeAnimated = false
+                if item.type == .url, LinkPreviewPolicy.isEnabled() {
+                    media = item.ogImageThumbnail ?? linkPreviews.load(for: id)
+                }
             }
+        } else {
+            rawBlobData = nil
+            isMimeAnimated = false
         }
-        let offersRecognizedText = RecognizedText.isOffered(for: item, store: recognizedTexts)
-        let fullRecognized = offersRecognizedText ? RecognizedText.text(of: item, store: recognizedTexts) : nil
+
+        if let rawBlobData {
+            (media, animated) = await ThumbnailService.sanitizedHoverMedia(
+                from: rawBlobData, isSVG: isSVG, isMimeAnimated: isMimeAnimated
+            )
+            guard !Task.isCancelled, !item.isDeleted else { return nil }
+        }
         return HoverClip(
             item: item, text: text, media: media, mediaIsAnimated: animated || media?.isGIF == true,
             canCopyRecognizedText: RecognizedText.isOffered(for: item, store: recognizedTexts),
@@ -107,7 +125,8 @@ public extension StorageService {
     ) throws
     -> String? {
         guard !Task.isCancelled,
-              let item = try hoverItem(id: id, collectionLock: collectionLock, scope: scope) else { return nil }
+              let item = try hoverItem(id: id, collectionLock: collectionLock, scope: scope),
+              item.sensitivityRaw == nil, !item.analysisPending else { return nil }
         return RecognizedText.text(of: item, store: recognizedTexts)
     }
 

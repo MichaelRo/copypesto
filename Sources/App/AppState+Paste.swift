@@ -201,7 +201,9 @@ extension AppState {
         let data = plaintext.flatMap(\.self)
         clipboardBeforeLastItemWrite = ""
         if Self.needsLiveClipboard(item, data: data) {
-            clipboardBeforeLastItemWrite = AppPasteboard.general.string(forType: .string) ?? ""
+            clipboardBeforeLastItemWrite = AppPasteboard.withBoardLock {
+                AppPasteboard.general.string(forType: .string) ?? ""
+            }
         }
         if deferTemplatePlaceholders,
            let deferred = ClipPasteboardWriter.deferredTemplatePayload(

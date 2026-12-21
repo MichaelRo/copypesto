@@ -55,27 +55,34 @@ extension StorageService {
         return summary
     }
 
-    private func stamp(_ encoded: String?) -> SyncStamp {
+    func stamp(_ encoded: String?) -> SyncStamp {
         encoded.flatMap(SyncStamp.init(encoded:)) ?? .origin
     }
 
-    private func tombstoneStamp(_ row: DeletedItemTombstone) -> SyncStamp {
+    func tombstoneStamp(_ row: DeletedItemTombstone) -> SyncStamp {
         row.changeClock.flatMap(SyncStamp.init(encoded:))
             ?? SyncStamp(wallMillis: SyncStamp.millis(row.deletedAt), counter: 0, deviceID: "")
     }
 
-    private func item(id: UUID) throws -> ClipboardItem? {
+    func item(id: UUID) throws -> ClipboardItem? {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try modelContext.fetch(descriptor).first
     }
 
-    private func twins(plainHash: String, except id: UUID) throws -> [ClipboardItem] {
+    func twins(plainHash: String, except id: UUID) throws -> [ClipboardItem] {
         let forms = ContentHash.candidates(for: plainHash, key: try? encryption.loadOrCreateKey())
         return try modelContext.fetch(FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { forms.contains($0.contentHash) && $0.id != id },
             sortBy: [SortDescriptor(\.timestamp, order: .reverse), SortDescriptor(\.sequenceNumber, order: .reverse)]
         ))
+    }
+
+    private struct RemoteApply {
+        let meta: SyncItemRecord
+        let payload: Data
+        let stamp: SyncStamp
+        let clearsOwnTombstone: Bool
     }
 
     private func markApplied(_ item: ClipboardItem, stamp: SyncStamp) {
@@ -189,11 +196,7 @@ extension StorageService {
             summary.ignored += 1
             return
         }
-        // A later record undoes this clip's own deletion; a deletion of the same text under another id stays, so an
-        // older record of that text cannot come back.
-        for row in dead where row.id == meta.id {
-            modelContext.delete(row)
-        }
+        let hasOwnTombstone = dead.contains(where: { $0.id == meta.id })
 
         let known = try item(id: meta.id)
         let same: ClipboardItem? = if let known {
@@ -202,6 +205,7 @@ extension StorageService {
             try twins(plainHash: meta.plainHash, except: meta.id).first
         }
         if let same {
+            if hasOwnTombstone { try deleteOwnTombstones(id: meta.id) }
             try foldExactDuplicate(same, meta: meta, stampR: stampR, summary: &summary)
             return
         }
@@ -210,15 +214,16 @@ extension StorageService {
             summary.failed += 1
             return
         }
-        if known == nil,
-           try await foldRemoteLookalike(meta: meta, payload: payload, stampR: stampR, summary: &summary)
-        {
+        let remote = RemoteApply(
+            meta: meta, payload: payload, stamp: stampR, clearsOwnTombstone: hasOwnTombstone
+        )
+        if known == nil, try await foldRemoteLookalike(remote, summary: &summary) {
             return
         }
         if let known {
-            try await updateEditedItem(known, meta: meta, payload: payload, stampR: stampR, summary: &summary)
+            try await updateEditedItem(known, remote, summary: &summary)
         } else {
-            try await insertRemote(meta, payload: payload, stamp: stampR)
+            try await insertRemote(remote)
             summary.added += 1
         }
     }
@@ -285,33 +290,61 @@ extension StorageService {
         summary.updated += 1
     }
 
+    private func deleteOwnTombstones(id: UUID) throws {
+        // A later record undoes this clip's own deletion; a deletion of the same text under another id stays, so an
+        // older record of that text cannot come back.
+        let descriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id })
+        for row in try modelContext.fetch(descriptor) {
+            modelContext.delete(row)
+        }
+    }
+
     private func foldRemoteLookalike(
-        meta: SyncItemRecord,
-        payload: Data,
-        stampR: SyncStamp,
+        _ remote: RemoteApply,
         summary: inout SyncApplySummary
     ) async throws
     -> Bool {
+        let (meta, payload, stampR) = (remote.meta, remote.payload, remote.stamp)
         guard let lookalike = try await remoteLookalikePicture(meta: meta, payload: payload) else { return false }
-        let wasFolded = lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
-        recordFoldedSyncID(meta.id, on: lookalike)
-        lookalike.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-        reconcileStaleRemoteCapture(lookalike, with: meta)
-        var replacedStill = false
-        if stampR > stamp(lookalike.changeClock) {
-            if wasFolded, meta.mimeType == "com.compuserve.gif" {
-                replacedStill = try await replaceStillWithGIF(lookalike, data: payload)
+        let lookalikeID = lookalike.id
+        let willUpgradeGIF = stampR > stamp(lookalike.changeClock)
+            && lookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
+            && meta.mimeType == "com.compuserve.gif"
+            && lookalike.type == .image
+            && lookalike.blob?.mimeType != "com.compuserve.gif"
+            && payload.isGIF
+            && payload.count <= Self.largestUpgradedGIFBytes
+        let gifSignals = willUpgradeGIF ? await MediaDecoding.current.pictureSignals(from: payload) : nil
+        let gifDimensions = willUpgradeGIF ? await MediaDecoding.current.pixelDimensions(of: payload) : nil
+
+        guard let liveLookalike = try item(id: lookalikeID), !liveLookalike.isDeleted else { return false }
+        do {
+            if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
+            let wasFolded = liveLookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
+            recordFoldedSyncID(meta.id, on: liveLookalike)
+            liveLookalike.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+            reconcileStaleRemoteCapture(liveLookalike, with: meta)
+            var replacedStill = false
+            if stampR > stamp(liveLookalike.changeClock) {
+                if wasFolded, meta.mimeType == "com.compuserve.gif" {
+                    replacedStill = try replaceStillWithGIF(
+                        liveLookalike, data: payload, signals: gifSignals, dimensions: gifDimensions
+                    )
+                }
+                try apply(meta.curation, to: liveLookalike)
+                markApplied(liveLookalike, stamp: stampR)
             }
-            try apply(meta.curation, to: lookalike)
-            markApplied(lookalike, stamp: stampR)
+            if modelContext.hasChanges { try saveOrRollback() }
+            if replacedStill {
+                ThumbnailService.invalidate(id: liveLookalike.id)
+                BarcodeDetector.invalidate(id: liveLookalike.id)
+            }
+            summary.folded += 1
+            return true
+        } catch {
+            modelContext.rollback()
+            throw error
         }
-        if modelContext.hasChanges { try saveOrRollback() }
-        if replacedStill {
-            ThumbnailService.invalidate(id: lookalike.id)
-            BarcodeDetector.invalidate(id: lookalike.id)
-        }
-        summary.folded += 1
-        return true
     }
 
     /// If this device only held a stale Universal Clipboard copy stamped at app-open time, restore the original
@@ -331,39 +364,64 @@ extension StorageService {
 
     private func updateEditedItem(
         _ known: ClipboardItem,
-        meta: SyncItemRecord,
-        payload: Data,
-        stampR: SyncStamp,
+        _ remote: RemoteApply,
         summary: inout SyncApplySummary
     ) async throws {
+        let (meta, payload, stampR) = (remote.meta, remote.payload, remote.stamp)
         // The same clip with new text (an edit, a snippet edited, text appended): the old text goes, the new text
         // comes, even when another clip here holds it.
         guard stampR > stamp(known.changeClock) else {
+            if remote.clearsOwnTombstone {
+                try deleteOwnTombstones(id: meta.id)
+                try saveOrRollback()
+            }
             summary.ignored += 1
             return
         }
-        if meta.mimeType == "com.compuserve.gif", try await replaceStillWithGIF(known, data: payload) {
-            known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-            try apply(meta.curation, to: known)
-            markApplied(known, stamp: stampR)
-            try saveOrRollback()
-            ThumbnailService.invalidate(id: known.id)
-            BarcodeDetector.invalidate(id: known.id)
-        } else if let text = Self.editableText(payload, mimeType: meta.mimeType, of: known) {
+        let knownID = known.id
+        let willUpgradeGIF = meta.mimeType == "com.compuserve.gif"
+            && known.type == .image
+            && known.blob?.mimeType != "com.compuserve.gif"
+            && payload.isGIF
+            && payload.count <= Self.largestUpgradedGIFBytes
+        let gifSignals = willUpgradeGIF ? await MediaDecoding.current.pictureSignals(from: payload) : nil
+        let gifDimensions = willUpgradeGIF ? await MediaDecoding.current.pixelDimensions(of: payload) : nil
+        guard let liveKnown = try item(id: knownID), !liveKnown.isDeleted else { return }
+
+        if meta.mimeType == "com.compuserve.gif",
+           try replaceStillWithGIF(liveKnown, data: payload, signals: gifSignals, dimensions: gifDimensions)
+        {
+            do {
+                if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
+                liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+                try apply(meta.curation, to: liveKnown)
+                markApplied(liveKnown, stamp: stampR)
+                try saveOrRollback()
+            } catch {
+                modelContext.rollback()
+                throw error
+            }
+            ThumbnailService.invalidate(id: liveKnown.id)
+            BarcodeDetector.invalidate(id: liveKnown.id)
+        } else if let text = Self.editableText(payload, mimeType: meta.mimeType, of: liveKnown) {
             // Replaced in place, so what only this device holds about the clip stays with it.
-            known.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-            try replaceText(
-                of: known, with: text, plainHash: meta.plainHash, key: try? encryption.loadOrCreateKey(),
-                mimeType: meta.mimeType
-            ) { item in
-                try apply(meta.curation, to: item)
-                markApplied(item, stamp: stampR)
+            do {
+                if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
+                liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+                try replaceText(
+                    of: liveKnown, with: text, plainHash: meta.plainHash, key: try? encryption.loadOrCreateKey(),
+                    mimeType: meta.mimeType
+                ) { item in
+                    try apply(meta.curation, to: item)
+                    markApplied(item, stamp: stampR)
+                }
+            } catch {
+                modelContext.rollback()
+                throw error
             }
         } else {
             try deleteItems(ids: [meta.id], reason: .merged)
-            try await insertRemote(
-                meta, payload: payload, stamp: stampR, keepsSameText: true, checksLookalikePicture: false
-            )
+            try await insertRemote(remote, keepsSameText: true, checksLookalikePicture: false)
         }
         summary.updated += 1
     }
@@ -381,12 +439,11 @@ extension StorageService {
     }
 
     private func insertRemote(
-        _ meta: SyncItemRecord,
-        payload: Data,
-        stamp: SyncStamp,
+        _ remote: RemoteApply,
         keepsSameText: Bool = false,
         checksLookalikePicture: Bool = true
     ) async throws {
+        let (meta, payload, stamp) = (remote.meta, remote.payload, remote.stamp)
         // Remote inserts run with `recordsLocalCapture: false` so they never read or touch `lastIngestedHash` or
         // `lastInsertedClip`, even when a local copy interleaves across `await`s inside `insert`.
         let textual: Set = ["public.utf8-plain-text", "public.url", "public.file-url"]
@@ -405,20 +462,26 @@ extension StorageService {
             )
         )
         guard let inserted = try insertedClip?.item ?? item(id: meta.id) else { return }
-        if let arrived = meta.sourceAppName, !arrived.isEmpty,
-           inserted.sourceAppName == nil || inserted.sourceAppName == SourceAppRecord.unknownDisplayName
-        {
-            // This device cannot name the app (iOS, or a Mac without it): keep the name the sender knew.
-            inserted.sourceAppName = arrived
+        do {
+            if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
+            if let arrived = meta.sourceAppName, !arrived.isEmpty,
+               inserted.sourceAppName == nil || inserted.sourceAppName == SourceAppRecord.unknownDisplayName
+            {
+                // This device cannot name the app (iOS, or a Mac without it): keep the name the sender knew.
+                inserted.sourceAppName = arrived
+            }
+            inserted.sourceDominantColorHex = Self.adoptedSourceColor(
+                current: inserted.sourceDominantColorHex, arrived: meta.sourceColorHex
+            )
+            try apply(meta.curation, to: inserted)
+            inserted.adoptFirstCopy(meta.curation.copiedAt)
+            inserted.syncArrived = true
+            markApplied(inserted, stamp: stamp)
+            try saveOrRollback()
+        } catch {
+            modelContext.rollback()
+            throw error
         }
-        inserted.sourceDominantColorHex = Self.adoptedSourceColor(
-            current: inserted.sourceDominantColorHex, arrived: meta.sourceColorHex
-        )
-        try apply(meta.curation, to: inserted)
-        inserted.adoptFirstCopy(meta.curation.copiedAt)
-        inserted.syncArrived = true
-        markApplied(inserted, stamp: stamp)
-        try saveOrRollback()
         insertedClip?.finish()
     }
 
@@ -449,139 +512,5 @@ extension StorageService {
             of: perceptualHash, payload: payload, fingerprint: fingerprint,
             pixelWidth: pixelWidth, pixelHeight: pixelHeight
         )
-    }
-
-    private func applyTombstone(
-        _ record: SyncRecord, pictureAliases: inout [UUID: Set<UUID>]?, summary: inout SyncApplySummary
-    ) throws {
-        guard let meta = try? record.decodeMetadata(SyncTombstoneRecord.self) else {
-            summary.failed += 1
-            return
-        }
-        let stampT = record.stamp
-        switch meta.kind {
-        case .collection:
-            var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == meta.id })
-            descriptor.fetchLimit = 1
-            if let board = try modelContext.fetch(descriptor).first, stamp(board.changeClock) <= stampT {
-                modelContext.delete(board)
-                summary.removed += 1
-            }
-        case .item:
-            try applyItemDeletion(meta, stamp: stampT, pictureAliases: &pictureAliases, summary: &summary)
-        }
-        try rememberDeletion(id: meta.id, kind: meta.kind, hash: meta.plainHash, stamp: stampT)
-        try saveOrRollback()
-    }
-
-    private func applyItemDeletion(
-        _ meta: SyncTombstoneRecord, stamp stampT: SyncStamp,
-        pictureAliases: inout [UUID: Set<UUID>]?, summary: inout SyncApplySummary
-    ) throws {
-        var candidates: [ClipboardItem] = []
-        if let local = try item(id: meta.id) { candidates.append(local) }
-        if let hash = meta.plainHash {
-            candidates += try twins(plainHash: hash, except: meta.id)
-            if pictureAliases == nil { pictureAliases = try indexFoldedPictures() }
-            for id in pictureAliases?[meta.id] ?? [] where id != meta.id {
-                if let keeper = try item(id: id) { candidates.append(keeper) }
-            }
-        }
-        let removed = candidates.filter { stamp($0.changeClock) <= stampT }
-        let ids = Set(removed.map(\.id))
-        let aliases = Set(removed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
-        guard !ids.isEmpty else { return }
-        // Id-only withdrawals must not propagate to independently captured clips.
-        if meta.plainHash != nil {
-            for id in ids.union(aliases).subtracting([meta.id]) {
-                try rememberDeletion(id: id, kind: .item, hash: nil, stamp: stampT)
-            }
-        }
-        summary.removed += try deleteItems(ids: Array(ids), reason: .merged)
-    }
-
-    private func indexFoldedPictures() throws -> [UUID: Set<UUID>] {
-        let imageType = ClipboardType.image.rawValue
-        let pictures = try modelContext.fetch(FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.typeRaw == imageType }
-        ))
-        var aliases: [UUID: Set<UUID>] = [:]
-        for picture in pictures {
-            for alias in picture.metadata.foldedSyncIDs ?? [] {
-                aliases[alias, default: []].insert(picture.id)
-            }
-        }
-        return aliases
-    }
-
-    private func rememberDeletion(
-        id: UUID, kind: SyncTombstoneRecord.Kind, hash: String?, stamp stampT: SyncStamp
-    ) throws {
-        let known = try tombstones(id: id, plainHash: nil).first
-        if let known {
-            guard stampT > tombstoneStamp(known) else { return }
-            known.changeClock = stampT.encoded
-            if let hash { known.storePlainHash(hash, encryption: encryption) }
-            known.kindRaw = kind.rawValue
-            known.syncDirty = false
-        } else {
-            applyMayHaveTombstones = true
-            let row = DeletedItemTombstone(id: id)
-            row.changeClock = stampT.encoded
-            row.storePlainHash(hash, encryption: encryption)
-            row.kindRaw = kind.rawValue
-            row.syncDirty = false
-            modelContext.insert(row)
-        }
-    }
-
-    private func applyCollection(_ record: SyncRecord, summary: inout SyncApplySummary) throws {
-        guard let meta = try? record.decodeMetadata(SyncCollectionRecord.self) else {
-            summary.failed += 1
-            return
-        }
-        let stampR = record.stamp
-        let dead = try tombstones(id: meta.id, plainHash: nil)
-        if dead.contains(where: { tombstoneStamp($0) >= stampR }) {
-            summary.ignored += 1
-            return
-        }
-        for row in dead {
-            modelContext.delete(row)
-        }
-        var descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == meta.id })
-        descriptor.fetchLimit = 1
-        let board: Pinboard
-        if let existing = try modelContext.fetch(descriptor).first {
-            guard stampR > stamp(existing.changeClock) else {
-                summary.ignored += 1
-                return
-            }
-            board = existing
-            summary.updated += 1
-        } else {
-            board = Pinboard(
-                id: meta.id,
-                name: meta.name,
-                symbolName: meta.symbolName,
-                colorHex: meta.colorHex,
-                sortOrder: meta.sortOrder
-            )
-            modelContext.insert(board)
-            summary.added += 1
-        }
-        board.name = meta.name
-        board.symbolName = meta.symbolName
-        board.colorHex = meta.colorHex
-        board.sortOrder = meta.sortOrder
-        board.isSmart = meta.isSmart
-        board.smartPredicateData = meta.smartPredicateData
-        board.schemaVersion = meta.schemaVersion
-        board.triggerBundleID = meta.triggerBundleID
-        board.changeClock = stampR.encoded
-        board.syncOrigin = stampR.deviceID
-        board.syncFingerprint = board.syncFingerprintValue()
-        board.syncDirty = false
-        try saveOrRollback()
     }
 }

@@ -100,6 +100,7 @@ public final class WidgetSnapshotKeeper {
     private var writes: Task<Void, Never>?
     private var lastSnapshot: WidgetSnapshot?
     private var lastWritten: Written?
+    private var writeGeneration: UInt64 = 0
     public private(set) var isInstalled = false
 
     public init(
@@ -110,6 +111,11 @@ public final class WidgetSnapshotKeeper {
         self.container = container
         self.inputs = inputs
         self.rewriteDelay = rewriteDelay
+    }
+
+    isolated deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        rewrite?.cancel()
     }
 
     /// Stops following the history; the file stays as it is.
@@ -168,12 +174,15 @@ public final class WidgetSnapshotKeeper {
 
     /// The lock, the cover or the theme may have moved: a snapshot that no longer matches them is written again now.
     public func stateMayHaveChanged() async {
-        guard isInstalled else { return }
         let gate = inputs.gate()
         if gate == .disabled {
             if target.file.exists || lastWritten != nil {
                 remove()
             }
+            return
+        }
+        guard isInstalled else {
+            if target.file.exists, gate != .clips { dropFile() }
             return
         }
         guard lastWritten != Written(gate: gate, theme: inputs.theme()) else { return }
@@ -198,6 +207,7 @@ public final class WidgetSnapshotKeeper {
 
     /// Synchronous lock/clear fast-path: replaces any existing snapshot immediately with Locked or Empty.
     public func emptyNow() {
+        writeGeneration &+= 1
         rewrite?.cancel()
         rewrite = nil
         guard isInstalled || target.file.exists else { return }
@@ -216,6 +226,7 @@ public final class WidgetSnapshotKeeper {
     }
 
     private func performEmpty() {
+        writeGeneration &+= 1
         lastSnapshot = nil
         lastWritten = nil
         let gate = inputs.gate()
@@ -242,6 +253,7 @@ public final class WidgetSnapshotKeeper {
     }
 
     public func remove() {
+        writeGeneration &+= 1
         rewrite?.cancel()
         rewrite = nil
         lastSnapshot = nil
@@ -270,8 +282,10 @@ public final class WidgetSnapshotKeeper {
         let request = SnapshotRequest(
             now: now, theme: theme, previous: lastSnapshot, sourceApp: sourceApp, source: source
         )
+        let generation = writeGeneration
         do {
             let snapshot = try await Self.snapshot(container: container, request: request)
+            guard writeGeneration == generation else { return }
             // The lock, cover, or disabled setting may have changed while the clips were read.
             let after = inputs.gate()
             if after == .disabled {

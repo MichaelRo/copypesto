@@ -81,11 +81,16 @@ extension StorageService {
                 return
             }
         }
+        let generation = historyWipeGeneration
+        let signals = await MediaDecoding.current.pictureSignals(from: data)
+        let dimensions = await MediaDecoding.current.pixelDimensions(of: data)
+        guard !Task.isCancelled, (try? checkHistoryWipe(generation)) != nil else { return }
+
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first else { return }
+        guard let item = try? modelContext.fetch(descriptor).first, !item.isDeleted else { return }
         do {
-            guard try await replaceStillWithGIF(item, data: data) else { return }
+            guard try replaceStillWithGIF(item, data: data, signals: signals, dimensions: dimensions) else { return }
             if flagged { item.isNSFW = true }
             SyncJournal.stampPayloadChange(item, in: modelContext)
             ThumbnailService.invalidate(id: itemID)
@@ -96,11 +101,15 @@ extension StorageService {
         }
     }
 
-    func replaceStillWithGIF(_ item: ClipboardItem, data: Data) async throws -> Bool {
+    func replaceStillWithGIF(
+        _ item: ClipboardItem,
+        data: Data,
+        signals: PictureSignals?,
+        dimensions: (width: Int, height: Int)?
+    ) throws
+    -> Bool {
         guard item.type == .image, let blob = item.blob, blob.mimeType != "com.compuserve.gif",
               data.isGIF, data.count <= Self.largestUpgradedGIFBytes else { return false }
-        let signals = await MediaDecoding.current.pictureSignals(from: data)
-        let dimensions = await MediaDecoding.current.pixelDimensions(of: data)
         let envelope = try encryption.encrypt(
             data, associatedData: BlobEncryption.associatedData(itemID: item.id, field: .blob)
         )

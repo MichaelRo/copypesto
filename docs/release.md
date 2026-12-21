@@ -140,7 +140,7 @@ build that `scripts/check-widget-signing.sh` refuses.
 1. Set `MARKETING_VERSION` and bump `CURRENT_PROJECT_VERSION` (an integer that only goes up) in `Pesto.yml`. Move the `## [Unreleased]` entries of `CHANGELOG.md` under a `## [<version>] - <date>` heading and add what is missing; the website's release notes (step 5) say the same in the same words. `ChangelogCoversReleaseTests` fails until the heading exists.
 2. Run `/fact-check-docs` (`python3 scripts/docs_fact_check_packet.py` + two-way audit in `.claude/skills/fact-check-docs/SKILL.md`) to verify `README.md`, `docs/guide/`, `docs/feature-reference.md`, and `copypesto-website` have no missing features or stale claims.
 3. `make check-packages` shows no line starting `!!!`: it compares the two SwiftPM pins in `Pesto.yml` (Sparkle, swift-snapshot-testing) with their latest releases and with GitHub's Swift advisories, and prints the table. Dependabot cannot see `Pesto.yml`, so this is the only reminder. Keep each pin at the newest release that carries no known vulnerability; after a bump run `make update-resolved`, review `Pesto.resolved`, and do the Sparkle local update test below, and delete the stale module caches first (`rm -rf .build/*/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules`): after the 2.10.1 bump `make install` and both benches failed with "Sparkle.framework/Headers/SUAppcastItem.h has been modified since the module file ... was built".
-3. `scripts/verify.sh` is green, and the manual checklist in `docs/testing.md` is done.
+4. `scripts/verify.sh` is green, and the manual checklist in `docs/testing.md` is done.
    **Pictures and film, after the version bump and before the release, in this order:**
    - `make pictures` retakes the README, guide and website pictures from one build and stamps the app commit
      (`docs/pictures.md`). It includes the Glass picture (`DocScreenshotTests.test_shelf_glass` -> `shelf-glass.png`), so
@@ -148,20 +148,17 @@ build that `scripts/check-widget-signing.sh` refuses.
    - In the website repo, from the merged app commit: `scripts/marketing/copy-from-app.sh` (the website pictures) and
      `scripts/sync-from-app.sh` (the guide text and the guide pictures, `src/content/guide` and `src/assets/guide`),
      then `npm run verify`. The website's pictures must carry the same app commit as `docs/images/SOURCE`.
-   - `make teaser TEASER_MUSIC=<track>` (the film and the share card `og.png`), then **always the poster too**: in the
-     website repo `npm run build && npm run poster` (it draws the shelf frames the film just retook). Look at both
-     films and both posters, then commit `public/video`, `public/og.png` and `design/social` in the website pull request
-     (`docs/teaser.md`).
-4. `make release` (archive, export, notarize the app, build a DMG, sign, notarize and staple it). The pre-check `check-verify-receipt` verifies that no code or build configuration files (`Sources/`, `Tests/`, `Package.swift`, `Package.resolved`, `Pesto.yml`, `Pesto.entitlements`, `PestoSync.entitlements`, `exportOptions.plist`, `Makefile`) have changed since `make verify` ran.
+   - `make teaser TEASER_MUSIC=<track>` renders the teaser film, then in the website repo run `npm run build && npm run poster` (to redraw the poster frames) and `npm run og` if the brand social cards need regenerating. Inspect the desktop and mobile films and posters, then commit `public/video` (and `public/og.png` / `design/social` if updated) in the website pull request (`docs/teaser.md`).
+5. `make release` (archive, export, notarize the app, build a DMG, sign, notarize and staple it). The pre-check `check-verify-receipt` verifies that no code or build configuration files (`Sources/`, `Tests/`, `Package.swift`, `Package.resolved`, `Pesto.yml`, `Pesto.resolved`, `scripts/`, `Makefile`) have changed since `make verify` ran.
    **Without a gate run (an explicit choice, never the default):** `PESTO_SKIP_VERIFY_RECEIPT=1 make release` skips the receipt check and prints a warning. Use it only when the tree differs from a gated one in nothing a person can run (documentation, pictures), or when the maintainer decides to ship without the hour-long gate; say so in the release notes of the pull request, because the proof that the shipped tree passed is then missing.
-5. Sparkle signature: `sign_update <dmg>` prints `sparkle:edSignature` and `length`. Check the artifact with `make verify-download DMG=.build/xcode/export/Pesto-<version>.dmg`. In the website repo, add
+6. Sparkle signature: `sign_update <dmg>` prints `sparkle:edSignature` and `length`. Check the artifact with `make verify-download DMG=.build/xcode/export/Pesto-<version>.dmg`. In the website repo, add
    `src/content/releases/<version>.md`: front matter `version` (`MARKETING_VERSION`), `build` (`CURRENT_PROJECT_VERSION`),
    `date`, `dmgURL` (the GitHub release asset), `length`, `edSignature`, `sha256` (`shasum -a 256 <dmg>`) and
    `minimumSystemVersion`, and the release notes as the body (note: write UI paths as prose without literal arrows `→`, and avoid forbidden terms like "pinboard"). The same file feeds the changelog page and `/appcast.xml`, and
    `npm run verify` there checks the URL and the shape of every field. Merge that pull request into the website repo.
-6. Create the GitHub release: upload `Pesto-<version>.dmg` and `Pesto-<version>.dmg.sha256` to the GitHub release `v<version>`, and publish it.
-7. Deploy the website: `npm run deploy` from clean `main`, then `npm run check-live -- https://copypesto.net` to verify headers, CSP, and `/appcast.xml`.
-8. Homebrew: once the GitHub release is live and `/appcast.xml` offers the version, run `scripts/bump-cask.sh <version>` (or `make release-cask`). The tap's bump workflow verifies the downloaded DMG (hash, signature, notarization) and opens a PR on `MichaelRo/homebrew-copypesto`. Merge that pull request, then test `brew upgrade --cask --greedy pesto`. The release is complete once the cask PR is merged.
+7. Create the GitHub release: upload `Pesto-<version>.dmg` and `Pesto-<version>.dmg.sha256` to the GitHub release `v<version>`, and publish it.
+8. Deploy the website: `npm run deploy` from clean `main`, then `npm run check-live -- https://copypesto.net` to verify headers, CSP, and `/appcast.xml`.
+9. Homebrew: once the GitHub release is live and `/appcast.xml` offers the version, run `scripts/bump-cask.sh <version>` (or `make release-cask`). The tap's bump workflow verifies the downloaded DMG (hash, signature, notarization) and opens a PR on `MichaelRo/homebrew-copypesto`. Merge that pull request, then test `brew upgrade --cask --greedy pesto`. The release is complete once the cask PR is merged.
 
 ## Checks that prove the artifact is right
 ```bash

@@ -108,7 +108,7 @@ public final class HistoryStore {
         )
         let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
         pressure.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.trim() }
+            MainActor.assumeIsolated { self?.handleMemoryPressure() }
         }
         pressure.resume()
         memoryPressure = pressure
@@ -169,6 +169,7 @@ public final class HistoryStore {
             if fromSync { syncRevision &+= 1 }
             return true
         }
+        var applied = false
         if !pendingInserted.isEmpty || !pendingUpdated.isEmpty || !pendingDeleted.isEmpty {
             guard build == nil, index != nil else {
                 refresh()
@@ -187,16 +188,25 @@ public final class HistoryStore {
             pendingDeleted.removeAll()
             apply(inserted: inserted, updated: updated, deleted: deleted)
             if fromSync { syncRevision &+= 1 }
-            return true
+            applied = true
         } else if pendingTouchesPinboard {
             pendingTouchesPinboard = false
             refreshPinboards()
-            return true
-        } else if build == nil, index?.hasSearchText == false {
-            startIndexBuild()
-            return true
+            applied = true
         }
-        return false
+        if build == nil, index?.hasSearchText == false {
+            startIndexBuild()
+            applied = true
+        }
+        return applied
+    }
+
+    func handleMemoryPressure() {
+        if isVisible {
+            dropSearchText()
+        } else {
+            trim()
+        }
     }
 
     /// Loads the history before anyone asks for it, so the first show finds it ready. Does nothing once loaded.

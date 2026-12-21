@@ -308,7 +308,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     }
 
     private func finishBoot(container: ModelContainer, environment: (() -> StorageEnvironment)?) {
-        let store = HistoryStore(container: container)
+        let store = HistoryStore(container: container, isHistoryLocked: { [weak self] in
+            self?.isHistoryLockedNow() ?? true
+        })
         store.setVisible(!historyLock.isLocked)
         historyStore = store
         var storageEnvironment = environment?() ?? .live(
@@ -342,8 +344,10 @@ final class MobileAppState: ClipboardShortcutHandling {
             _ = LinkPreviewCache.shared
             await LaunchMigrator.run(LaunchMigration.standard(service: service))
             // A clip saved before it was judged, when Pesto was last stopped, is judged now, as the Mac does at launch.
-            await service.resumePendingAnalysis()
-            try? await service.ensureSnippetsCollection()
+            await StorageWork.offMain(priority: .utility) {
+                await service.resumePendingAnalysis()
+                try? await service.ensureSnippetsCollection()
+            }
             await self.pruneHistory(force: true)
             #if DEBUG
             await MobileSeed.runIfAsked(state: self)

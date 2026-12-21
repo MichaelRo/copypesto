@@ -187,6 +187,7 @@ struct ReleaseJobGraphTests {
         #expect(!raw.contains("tags:\n"), "unused v* tag trigger should not bypass main-only environment rules")
         let gate = try release().job("verify-gate")
         #expect(gate.contains("scripts/check-release-version.sh --platform macos"))
+        #expect(gate.contains("scripts/check-release-version.sh --platform macos --skip-appcast"))
         let job = try release().job("release")
         #expect(job.contains("scripts/check-release-version.sh --platform macos"))
         #expect(job.contains("Pesto-${VERSION}.dmg.sparkle"))

@@ -152,25 +152,29 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
 
     private func buildTempFile(for item: ClipboardItem) -> URL? {
         let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pesto-ql-\(item.id.uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(
+            .appendingPathComponent("\(PestoTempFolders.quickLookPrefix)\(UUID().uuidString)", isDirectory: true)
+        guard (try? FileManager.default.createDirectory(
             at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
-        )
+        )) != nil else { return nil }
 
         if let blob = item.blob,
            let plain = blob.decryptedData()
         {
             let ext = QuickLookFileExtension.forTypeIdentifier(blob.mimeType)
             let url = tmp.appendingPathComponent("preview.\(ext)")
-            FileManager.default.createFile(atPath: url.path, contents: plain, attributes: [.posixPermissions: 0o600])
+            guard (try? PrivateFile.write(plain, to: url)) != nil else {
+                try? FileManager.default.removeItem(at: tmp)
+                return nil
+            }
             return url
         }
 
         // Fallback: plain-text preview.
         let url = tmp.appendingPathComponent("preview.txt")
-        FileManager.default.createFile(
-            atPath: url.path, contents: Data(item.displayPreviewText.utf8), attributes: [.posixPermissions: 0o600]
-        )
+        guard (try? PrivateFile.write(Data(item.displayPreviewText.utf8), to: url)) != nil else {
+            try? FileManager.default.removeItem(at: tmp)
+            return nil
+        }
         return url
     }
 

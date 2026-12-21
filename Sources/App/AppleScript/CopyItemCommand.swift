@@ -11,8 +11,10 @@ final class CopyItemCommand: NSScriptCommand {
         guard let text = directParameter as? String else { return nil }
         let concealed = (evaluatedArguments?["concealed"] as? Bool) == true
         MainActor.assumeIsolated {
-            PasteboardProtection.beginWrite(on: AppPasteboard.general, protected: concealed)
-            AppPasteboard.general.setString(text, forType: .string)
+            AppPasteboard.withBoardLock {
+                PasteboardProtection.beginWrite(on: AppPasteboard.general, protected: concealed)
+                AppPasteboard.general.setString(text, forType: .string)
+            }
         }
         return text
     }

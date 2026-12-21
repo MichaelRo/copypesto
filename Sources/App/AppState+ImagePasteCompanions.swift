@@ -15,7 +15,7 @@ extension AppState {
               PasteFlavors.needsCompanionImageFlavor(forStoredType: blob.mimeType),
               let data = blob.decryptedData() else { return }
 
-        let expectedChangeCount = AppPasteboard.general.changeCount
+        let expectedChangeCount = AppPasteboard.withBoardLock { AppPasteboard.general.changeCount }
         let mimeType = blob.mimeType
         let isProtected = item.sensitivityRaw != nil
         let companions = await PasteFlavors.companionImageFlavorsAsync(forStoredType: mimeType, data: data)
@@ -23,7 +23,7 @@ extension AppState {
         guard !companions.isEmpty,
               !Task.isCancelled,
               !isHistoryLockedNow(),
-              AppPasteboard.general.changeCount == expectedChangeCount else { return }
+              AppPasteboard.withBoardLock({ AppPasteboard.general.changeCount }) == expectedChangeCount else { return }
 
         writeToPasteboard { pb in
             Self.beginWrite(on: pb, protected: isProtected)

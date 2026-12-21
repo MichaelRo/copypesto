@@ -27,7 +27,7 @@ extension ClipboardCard {
     /// A picture that holds a secret draws its pixels only after Show: the prewarmed thumbnail in the cache is not
     /// read for it, and none is loaded (ADR 0003).
     var secretPictureStaysCovered: Bool {
-        item.type == .image && item.sensitivity != nil && revealedSecret != .picture
+        item.type == .image && item.sensitivityRaw != nil && revealedSecret != .picture
     }
 
     /// Covered for a screen share or by hand, until the person shows this card with its Show. Showing it is not
@@ -39,7 +39,7 @@ extension ClipboardCard {
     /// Anything that keeps the card's text from being drawn: a content-filter blur, a secret's mask, or the cover for a
     /// screen share.
     var hidesItsContent: Bool {
-        isBlurredAsSensitive || isCoveredForPrivacy || item.sensitivity != nil
+        isBlurredAsSensitive || isCoveredForPrivacy || item.sensitivityRaw != nil
     }
 
     /// Asked when the menu opens: a covered card offers nothing, a masked secret only while it is shown (ADR 0016).

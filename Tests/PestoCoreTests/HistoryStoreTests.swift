@@ -445,6 +445,46 @@ struct HistoryStoreTests {
         #expect(store.revision == startRevision + 1)
         #expect(store.items.map(\.displayPreviewText) == ["third", "second", "first", "initial"])
     }
+
+    @Test("memory pressure while visible preserves loaded items and only drops search text")
+    func whenMemoryPressureFiresWhileVisible_thenItemsStayLoadedAndSearchTextDrops() async throws {
+        try await ingest("visible clip survives pressure", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        _ = store.searchIndex()
+        #expect(store.items.count == 1)
+        #expect(store.hasSearchText)
+
+        store.handleMemoryPressure()
+        #expect(store.items.count == 1)
+        #expect(!store.hasSearchText)
+
+        store.setVisible(false)
+        store.handleMemoryPressure()
+        #expect(store.items.isEmpty)
+    }
+
+    @Test("catchUpIfNeeded rebuilds search text even when pending hidden saves also apply")
+    func whenSearchTextDroppedAndPendingSaveArrives_thenCatchUpRebuildsIndex() async throws {
+        try await ingest("first clip", at: 1000)
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        _ = store.searchIndex()
+        store.setVisible(false)
+        store.dropSearchText()
+        #expect(!store.hasSearchText)
+
+        try await ingest("second clip", at: 2000)
+        try await store.waitForRefresh()
+
+        store.setVisible(true)
+        try await store.waitForRefresh()
+        #expect(store.items.count == 2)
+        for _ in 0..<50 where !store.hasSearchText {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(store.hasSearchText)
+    }
 }
 
 @Suite("HistoryStore media revision")

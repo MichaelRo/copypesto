@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 /// Presents an exported file (`.pesto` collection, `.pestobackup`, `.json`) with clean title and icon metadata in the
 /// iOS share sheet so messaging apps render a document tile instead of raw bytes.
+/// Thread-safety: `url` and `title` are immutable; `cachedShareCard` is guarded by `cacheLock`.
 final class FileActivityItemSource: NSObject, UIActivityItemSource, @unchecked Sendable {
     let url: URL
     let title: String
@@ -36,6 +37,7 @@ final class FileActivityItemSource: NSObject, UIActivityItemSource, @unchecked S
         return UTType(filenameExtension: url.pathExtension)?.identifier ?? UTType.data.identifier
     }
 
+    private let cacheLock = NSLock()
     private var cachedShareCard: UIImage?
 
     func activityViewControllerLinkMetadata(_: UIActivityViewController) -> LPLinkMetadata? {
@@ -46,8 +48,12 @@ final class FileActivityItemSource: NSObject, UIActivityItemSource, @unchecked S
         if let icon = UIImage(named: "WelcomeJar") {
             metadata.iconProvider = NSItemProvider(object: icon)
             if url.pathExtension.lowercased() == CollectionFileType.fileExtension {
-                let card = cachedShareCard ?? Self.collectionShareCard(title: title, icon: icon)
-                cachedShareCard = card
+                let card = cacheLock.withLock {
+                    if let cached = cachedShareCard { return cached }
+                    let rendered = Self.collectionShareCard(title: title, icon: icon)
+                    cachedShareCard = rendered
+                    return rendered
+                }
                 metadata.imageProvider = NSItemProvider(object: card)
             }
         }
@@ -105,6 +111,8 @@ final class FileActivityItemSource: NSObject, UIActivityItemSource, @unchecked S
     }
 }
 
+/// Immutable share-sheet payload (`String`, `URL`, `UIImage`, or `FileActivityItemSource`) built once on a worker
+/// task by `prepare(_:)` and handed off read-only to `@MainActor` UIKit presentation.
 struct ClipShare: Identifiable, @unchecked Sendable {
     static let maxSharePixels = InboxPolicy.maxConvertedPixel * InboxPolicy.maxConvertedPixel
 

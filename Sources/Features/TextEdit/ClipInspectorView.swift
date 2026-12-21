@@ -124,13 +124,11 @@ struct ClipInspectorView: View {
     )
     -> Bool {
         CardConcealment(
-            screenShareBlur: false,
-            nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode) && !nsfwShown,
-            maskedSecret: item.sensitivity != nil, secretShown: secretShown,
-            pendingAnalysis: CardConcealment.waitsForVerdict(
-                type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode,
-                readsPictureText: readsPictureText
-            )
+            item: item,
+            nsfwMode: nsfwMode,
+            nsfwShown: nsfwShown,
+            secretShown: secretShown,
+            readsPictureText: readsPictureText
         ).allowsHoverDetail
     }
 

@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-@Suite("No DispatchQueue.main.sync in Sources (PLT-009)")
+@Suite("No DispatchQueue.main.sync in Sources")
 struct NoMainSyncScanTests {
     @Test("no source file calls DispatchQueue.main.sync")
     func whenScanningSources_thenNoMainSyncExists() throws {

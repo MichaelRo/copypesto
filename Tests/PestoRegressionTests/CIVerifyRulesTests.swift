@@ -2,8 +2,9 @@
 import Foundation
 import Testing
 
-/// The macOS `verify` job costs about twenty minutes a pull request. It must not run for a pull request stacked on
-/// another branch, and not again for content that already passed (a rebase that changed no file, a re-run).
+/// The macOS `verify` job costs about twenty minutes a run. It runs on every pull request (including stacked ones)
+/// and on pushes to `main`, but never repeats for content that already passed (a merge or rebase whose code tree
+/// matches a previous green run hits the `seen` marker on Linux and skips every macOS part).
 @Suite("CI verify skips what it need not repeat")
 struct CIVerifyRulesTests {
     private func workflow() throws -> String {
@@ -18,15 +19,13 @@ struct CIVerifyRulesTests {
         return try ["lint-core", "build-hosted", "ios-unit"].map { try jobs.job($0) }
     }
 
-    @Test("verify runs only for a pull request whose base is the default branch")
-    func whenStacked_thenVerifyDoesNotRun() throws {
+    @Test("verify runs on stacked pull requests and pushes to main, skipping only unchanged or already-seen trees")
+    func whenStackedOrPushedToMain_thenVerifyStillRuns() throws {
         for job in try partJobs() {
-            #expect(job.contains("github.base_ref == github.event.repository.default_branch"))
-            #expect(job.contains("github.event_name != 'push'"))
-            #expect(
-                job.contains("github.event_name == 'workflow_dispatch' ||"),
-                "a manual run has no base_ref and must still run"
-            )
+            #expect(!job.contains("github.base_ref == github.event.repository.default_branch"))
+            #expect(!job.contains("github.event_name != 'push'"))
+            #expect(job.contains("needs.detect-changes.outputs.code == 'true'"))
+            #expect(job.contains("needs.detect-changes.outputs.seen != 'true'"))
         }
     }
 

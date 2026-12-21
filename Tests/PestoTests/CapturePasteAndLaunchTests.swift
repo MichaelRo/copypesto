@@ -31,9 +31,7 @@ extension HostedGlobals {
             return (container, item)
         }
 
-        // MARK: - COR-019
-
-        @Test("COR-019: cancelling a fill-in snippet leaves the clipboard completely untouched")
+        @Test("cancelling a fill-in snippet leaves the clipboard completely untouched")
         func whenFillInPromptCancelled_thenClipboardIsUnchanged() async throws {
             let (container, item) = try makeInMemoryStore()
             let delegate = AppDelegate()
@@ -71,9 +69,7 @@ extension HostedGlobals {
             #expect(AppPasteboard.general.string(forType: .string) == "original clipboard value")
         }
 
-        // MARK: - PLT-018
-
-        @Test("PLT-018: pesto:// URLs arriving before launch finishes are queued (max 8) and drained on finish")
+        @Test("pesto:// URLs arriving before launch finishes are queued (max 8) and drained on finish")
         func whenPestoURLsArriveBeforeLaunchFinishes_thenQueuedAndDrained() throws {
             let delegate = AppDelegate()
             #expect(!delegate.launchFinished)

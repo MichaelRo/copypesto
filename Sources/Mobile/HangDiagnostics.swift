@@ -8,6 +8,8 @@ import PestoCore
 
 /// Subscribes to iOS hang diagnostics (`MetricKit`) and logs slow main-actor operations to OSLog so field-test freezes
 /// can be inspected in Console / Xcode Organizer without telemetry or third-party SDKs.
+/// Thread-safety: all mutable state (`isStarted`, `watchdogTask`, `throttle`) is `@MainActor`-isolated; `MetricKit`
+/// callbacks only log immutable payload summaries via `os.Logger`.
 final class HangDiagnostics: NSObject, @unchecked Sendable {
     static let shared = HangDiagnostics()
 
@@ -22,7 +24,7 @@ final class HangDiagnostics: NSObject, @unchecked Sendable {
         .appendingPathComponent("hang-diagnostics.log")
 
     @MainActor private var isStarted = false
-    private var watchdogTask: Task<Void, Never>?
+    @MainActor private var watchdogTask: Task<Void, Never>?
 
     @MainActor
     func start() {
@@ -35,6 +37,7 @@ final class HangDiagnostics: NSObject, @unchecked Sendable {
         if LaunchMode.current != .uiTest { startWatchdog() }
     }
 
+    @MainActor
     private func startWatchdog() {
         watchdogTask = Task.detached(priority: .utility) {
             while !Task.isCancelled {

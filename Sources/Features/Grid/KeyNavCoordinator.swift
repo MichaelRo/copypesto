@@ -2,6 +2,7 @@
 import AppKit
 import PestoCore
 
+@MainActor
 final class KeyNavCoordinator {
     var isSearchActive = false
     var isOverlayVisible = false
@@ -12,8 +13,7 @@ final class KeyNavCoordinator {
     var isConfirming = false {
         didSet {
             if isConfirming, !oldValue {
-                let window = hostWindow
-                MainActor.assumeIsolated { _ = window?.makeFirstResponder(nil) }
+                _ = hostWindow?.makeFirstResponder(nil)
             }
         }
     }
@@ -169,7 +169,6 @@ final class KeyNavCoordinator {
         event.modifierFlags.contains(.command) && !event.modifierFlags.contains(.option)
     }
 
-    @MainActor
     private static func fieldEditor(of event: NSEvent) -> NSText? {
         event.window?.firstResponder as? NSText
     }
@@ -177,14 +176,13 @@ final class KeyNavCoordinator {
     /// The shelf is a non-activating panel that never sees the Edit menu's ⌘A, so the field editor is told directly.
     /// ⌘A selects the typed text first; with all of it selected (or none typed) it selects the clips shown.
     private func selectSearchTextThenClips(_ event: NSEvent) -> Bool {
-        nonisolated(unsafe) let unsafeEvent = event
-        let selectsClips = MainActor.assumeIsolated { () -> Bool in
-            guard let editor = Self.fieldEditor(of: unsafeEvent) else { return true }
+        let selectsClips: Bool = {
+            guard let editor = Self.fieldEditor(of: event) else { return true }
             let length = (editor.string as NSString).length
             guard length > 0, editor.selectedRange != NSRange(location: 0, length: length) else { return true }
             editor.selectAll(nil)
             return false
-        }
+        }()
         if selectsClips { onSelectAll?() }
         return true
     }
@@ -195,19 +193,16 @@ final class KeyNavCoordinator {
               let command = FieldEditCommand.resolve(
                   characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
                   shift: event.modifierFlags.contains(.shift)
-              ) else { return false }
-        nonisolated(unsafe) let unsafeEvent = event
-        return MainActor.assumeIsolated {
-            guard let editor = Self.fieldEditor(of: unsafeEvent) else { return false }
-            switch command {
-            case .cut: editor.cut(nil)
-            case .copy: editor.copy(nil)
-            case .paste: editor.paste(nil)
-            case .undo: editor.undoManager?.undo()
-            case .redo: editor.undoManager?.redo()
-            }
-            return true
+              ),
+              let editor = Self.fieldEditor(of: event) else { return false }
+        switch command {
+        case .cut: editor.cut(nil)
+        case .copy: editor.copy(nil)
+        case .paste: editor.paste(nil)
+        case .undo: editor.undoManager?.undo()
+        case .redo: editor.undoManager?.redo()
         }
+        return true
     }
 
     private func perform(_ command: ShelfCommand) {
@@ -296,12 +291,9 @@ final class KeyNavCoordinator {
     }
 
     private func controlHasFocus(_ event: NSEvent) -> Bool {
-        nonisolated(unsafe) let event = event
-        return MainActor.assumeIsolated {
-            switch event.window?.firstResponder {
-            case is NSControl, is NSText: true
-            default: false
-            }
+        switch event.window?.firstResponder {
+        case is NSControl, is NSText: true
+        default: false
         }
     }
 
@@ -326,12 +318,8 @@ final class KeyNavCoordinator {
     }
 
     private func isEditingCustomDateControl(_ event: NSEvent) -> Bool {
-        guard isCustomDateRangeOpen?() == true else { return false }
-        nonisolated(unsafe) let unsafeEvent = event
-        return MainActor.assumeIsolated {
-            guard let focus = unsafeEvent.window?.firstResponder else { return false }
-            return focus is NSDatePicker || focus is NSButton
-        }
+        guard isCustomDateRangeOpen?() == true, let focus = event.window?.firstResponder else { return false }
+        return focus is NSDatePicker || focus is NSButton
     }
 
     private func handleSearchMode(_ event: NSEvent) -> NSEvent? {
@@ -363,14 +351,13 @@ final class KeyNavCoordinator {
     private func handleTypedKeyInSearch(_ event: NSEvent) -> NSEvent? {
         // Search is open but its field has no focus yet (it takes a moment): a typed key joins the query instead
         // of reaching a window with nowhere to put it. Never steal keystrokes from date pickers or buttons.
-        nonisolated(unsafe) let unsafeEvent = event
-        let focus = MainActor.assumeIsolated { unsafeEvent.window?.firstResponder }
+        let focus = event.window?.firstResponder
         if focus is NSDatePicker || focus is NSButton { return event }
         if !(focus is NSText), let typed = plainCharacters(of: event) {
             onCharacterTyped?(typed)
             return nil
         }
-        if let editor = focus as? NSTextView { MainActor.assumeIsolated { SearchFieldCaret.settle(editor) } }
+        if let editor = focus as? NSTextView { SearchFieldCaret.settle(editor) }
         return performFieldEdit(event) ? nil : event
     }
 
@@ -396,8 +383,7 @@ final class KeyNavCoordinator {
     }
 
     private func handleGridMode(_ event: NSEvent, flags: NSEvent.ModifierFlags) -> NSEvent? {
-        nonisolated(unsafe) let unsafeEvent = event
-        if MainActor.assumeIsolated({ unsafeEvent.window?.firstResponder is NSText }) { return event }
+        if event.window?.firstResponder is NSText { return event }
         if flags == .command, consumeGridCommand(event) { return nil }
         if let forward = pagingDirection(of: event) {
             page(forward: forward)
@@ -467,8 +453,7 @@ final class KeyNavCoordinator {
 
     /// The clips that fit the window, less one so the last clip seen stays in view; at least one.
     private func page(forward: Bool) {
-        let window = hostWindow
-        let width = MainActor.assumeIsolated { window?.frame.width ?? 0 }
+        let width = hostWindow?.frame.width ?? 0
         let fitting = cardSpan > 0 ? Int(width / cardSpan) : 0
         let size = max(1, fitting - 1)
         onPage?(forward ? size : -size)
@@ -518,10 +503,10 @@ private extension KeyNavCoordinator {
         }
         switch event.keyCode {
         case 53:
-            MainActor.assumeIsolated { keys.close() }
+            keys.close()
             return .swallow
         case 36, 76:
-            MainActor.assumeIsolated { keys.copy() }
+            keys.copy()
             return .swallow
         default:
             return nil
@@ -531,8 +516,7 @@ private extension KeyNavCoordinator {
     /// Routes text-editing shortcuts (`⌘A`/`⌘X`/`⌘C`/`⌘V`/`⌘Z`) to non-search field editors (card rename, note/tag
     /// popovers) before shelf-level `⌘` shortcuts steal them.
     func nonSearchFieldDisposition(_ event: NSEvent) -> FieldDisposition? {
-        nonisolated(unsafe) let unsafeEvent = event
-        guard !isSearchActive, MainActor.assumeIsolated({ unsafeEvent.window?.firstResponder is NSText }) else {
+        guard !isSearchActive, event.window?.firstResponder is NSText else {
             return nil
         }
         if isCommandWithoutOption(event),
@@ -541,7 +525,7 @@ private extension KeyNavCoordinator {
                shift: event.modifierFlags.contains(.shift), option: event.modifierFlags.contains(.option)
            ) == .selectAll
         {
-            MainActor.assumeIsolated { Self.fieldEditor(of: unsafeEvent)?.selectAll(nil) }
+            Self.fieldEditor(of: event)?.selectAll(nil)
             return .swallow
         }
         return performFieldEdit(event) ? .swallow : .passThrough(event)

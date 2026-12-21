@@ -106,7 +106,7 @@ extension CommandBarView {
             AppChipsRow(
                 recent: suggestionsModel.suggestions.recentApps, frontmost: suggestionsModel.frontmost,
                 allApps: suggestionsModel.suggestions.allApps,
-                collapsesLabels: !shownPinboards.isEmpty
+                collapsesLabels: !pinboards.isEmpty
             )
         }
         .fixedSize(horizontal: true, vertical: false)

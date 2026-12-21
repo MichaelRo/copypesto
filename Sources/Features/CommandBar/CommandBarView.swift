@@ -153,7 +153,7 @@ struct CommandBarView: View {
             allCollectionChip
             if showsPinnedChip { pinnedCollectionChip }
 
-            ForEach(shownPinboards) { pinboard in
+            ForEach(pinboards) { pinboard in
                 PinboardChipView(
                     pinboard: pinboard,
                     isSelected: appState.selectedCollectionID == pinboard.id,
@@ -282,7 +282,7 @@ struct CommandBarView: View {
         let isSelected = selectedTag?.lowercased() == tag.lowercased()
         return PestoChip(
             label: "@\(tag)",
-            tint: Color(hue: stableHue(for: tag), saturation: 0.7, brightness: 0.85),
+            tint: TagColor.color(for: tag),
             isActive: isSelected,
             helpText: String(localized: "Filter by tag: \(tag)")
         ) {
@@ -564,19 +564,6 @@ struct CommandBarView: View {
         }
         appState.clipEditor(context: modelContext).edit(item) { $0.collectionID = collectionID }
     }
-
-    /// Collection chips stay in place while one is dragged; `chipInsertionBar` marks where it will land.
-    var shownPinboards: [Pinboard] {
-        pinboards
-    }
-}
-
-// MARK: - Helpers
-
-/// FNV-1a fold — deterministic, stable across process launches (unlike String.hashValue).
-private func stableHue(for tag: String) -> Double {
-    let hash = tag.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-    return Double(hash & 0xFFFF) / 65_536.0
 }
 
 // MARK: - Search button style

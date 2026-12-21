@@ -87,6 +87,8 @@ final class UpdateReminders: NSObject, SPUStandardUserDriverDelegate, SPUUpdater
     )
     -> Bool {
         guard Thread.isMainThread else { return false }
+        // Sparkle guarantees this delegate method runs on the main thread (verified above); `install` is invoked only
+        // on MainActor.
         nonisolated(unsafe) let install = install
         let checked = MainActor.assumeIsolated { updater.lastUpdateCheckDate }
         let version = item.displayVersionString

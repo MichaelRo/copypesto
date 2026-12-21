@@ -108,8 +108,8 @@ public final class ClipboardItem {
     /// 12-byte nonce paired with `metadataCiphertext`.
     public var metadataNonce: Data?
 
-    /// Set at ingest by the link and image screening, or by hand (Mark as Sensitive). `false` default is CloudKit-safe
-    /// (property has a default).
+    /// Set at ingest by the link and image screening, or by hand (Mark as Sensitive). Defaults to `false` so migrated
+    /// rows stay unflagged.
     public var isNSFW: Bool = false
     /// True from the moment a picture or a very large text is saved until it has been judged (read, screened, scanned
     /// for secrets). The card is covered meanwhile and no preview is stored (`StorageService.finishAnalysis`).

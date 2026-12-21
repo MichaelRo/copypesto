@@ -29,6 +29,7 @@ public extension FrontmostAppProviding {
 
 public final class SystemFrontmostAppProvider: FrontmostAppProviding {
     private let history = FrontmostHistory()
+    /// Notification token written once in `init` and removed only in `deinit` after all references are gone.
     private nonisolated(unsafe) var observer: (any NSObjectProtocol)?
 
     public convenience init() {

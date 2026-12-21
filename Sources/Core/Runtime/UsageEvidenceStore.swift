@@ -9,6 +9,8 @@ public final class UsageEvidenceStore: Sendable {
     private let calendar: Calendar
 
     /// `UserDefaults` is documented as thread-safe; the lock orders our read-modify-write sequences, not its storage.
+    /// `UserDefaults` is documented thread-safe; callers also hold the outer `Mutex` to order read-modify-write
+    /// sequences.
     private struct Box: @unchecked Sendable {
         let defaults: UserDefaults
     }

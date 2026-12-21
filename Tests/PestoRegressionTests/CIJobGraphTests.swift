@@ -84,14 +84,14 @@ struct CIJobGraphTests {
         #expect(try !(workflow.job("ios-unit")).contains("PESTO_SKIP_MOBILE"), "the iOS part is the one that runs it")
     }
 
-    @Test("every part keeps the old verify's run rule, and the iOS part also needs its own path filter")
+    @Test("every part checks code/seen, runs on stacked PRs and main pushes, and iOS parts keep their path filter")
     func partsKeepTheRunRule() throws {
         let workflow = try ci()
         for part in Self.parts {
             let job = try workflow.job(part)
-            #expect(job.contains("github.event_name != 'push' && needs.detect-changes.outputs.code == 'true'"))
-            #expect(job.contains("github.base_ref == github.event.repository.default_branch"))
-            #expect(job.contains("github.event_name == 'workflow_dispatch'"))
+            #expect(job.contains("needs.detect-changes.outputs.code == 'true'"))
+            #expect(!job.contains("github.event_name != 'push'"))
+            #expect(!job.contains("github.base_ref == github.event.repository.default_branch"))
             #expect(job.contains("needs.detect-changes.outputs.seen != 'true'"), "\(part) ignores the pass marker")
         }
         #expect(try workflow.job("ios-unit").contains("needs.detect-changes.outputs.ios == 'true'"))

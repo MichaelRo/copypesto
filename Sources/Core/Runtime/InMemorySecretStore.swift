@@ -2,6 +2,7 @@
 import Foundation
 
 /// Secrets that live only in this process, for a UI-test launch that must not touch the Keychain.
+/// Thread-safety: all reads and writes of `items` are serialized by `lock`.
 public final class InMemorySecretStore: SecretStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [String: Data] = [:]

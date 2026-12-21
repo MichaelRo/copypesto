@@ -135,4 +135,41 @@ struct CardConcealmentTests {
             #expect(!CardConcealment.waitsForVerdict(type: .text, analysisPending: false, nsfwMode: mode))
         }
     }
+
+    @Test("item-based factory covers secrets (including unknown raw values), NSFW, screen-share, and pending verdicts")
+    func whenBuiltFromItem_thenAllSurfacesFollowSharedRules() {
+        func makeItem(
+            type: ClipboardType = .text, preview: String = "x", sensitivity: SensitivityCategory? = nil
+        )
+        -> ClipboardItem {
+            ClipboardItem(
+                type: type, previewText: preview, sensitivity: sensitivity,
+                contentHash: "h-\(preview)", byteSize: 4, deviceID: "dev", sequenceNumber: 1
+            )
+        }
+
+        let secret = makeItem(preview: "masked", sensitivity: .apiKey)
+        #expect(CardConcealment(item: secret, nsfwMode: .show).isConcealed)
+        #expect(!CardConcealment(item: secret, nsfwMode: .show, secretShown: true).isConcealed)
+        #expect(CardConcealment(item: secret, nsfwMode: .show, screenShare: true, secretShown: true).isConcealed)
+
+        // Unknown future sensitivity raw values still stay concealed via `sensitivityRaw != nil`.
+        let unknownSecret = makeItem(preview: "future")
+        unknownSecret.sensitivityRaw = "futureCategory"
+        #expect(CardConcealment(item: unknownSecret, nsfwMode: .show).isConcealed)
+        #expect(CardConcealment.forOutsideExit(item: unknownSecret, nsfwMode: .show).isConcealed)
+
+        let nsfw = makeItem(type: .image, preview: "")
+        nsfw.isNSFW = true
+        #expect(CardConcealment(item: nsfw, nsfwMode: .blur, readsPictureText: false).isConcealed)
+        #expect(!CardConcealment(item: nsfw, nsfwMode: .blur, nsfwShown: true, readsPictureText: false).isConcealed)
+        #expect(CardConcealment.forOutsideExit(item: nsfw, nsfwMode: .blur).isConcealed)
+
+        // Pending image: interactive surfaces follow waitsForVerdict, while outside-exit always holds pending clips.
+        let pendingImage = makeItem(type: .image, preview: "")
+        pendingImage.analysisPending = true
+        #expect(!CardConcealment(item: pendingImage, nsfwMode: .show, readsPictureText: false).isConcealed)
+        #expect(CardConcealment(item: pendingImage, nsfwMode: .show, readsPictureText: true).isConcealed)
+        #expect(CardConcealment.forOutsideExit(item: pendingImage, nsfwMode: .show).isConcealed)
+    }
 }

@@ -294,11 +294,6 @@ extension GridView {
         )
     }
 
-    var isStaticCollectionSelected: Bool {
-        guard let pid = appState.selectedCollectionID else { return false }
-        return pinboards.first { $0.id == pid }?.isSmart == false
-    }
-
     var cardRow: some View {
         // Subscribe only to in-place media state changes (`analysisPending`, `byteSize`), never broad metadata saves.
         _ = appState.historyStore?.mediaRevision

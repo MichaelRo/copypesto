@@ -71,8 +71,8 @@ public struct AccessibilityWriter: Sendable {
     }
 }
 
+/// `AXUIElement` is not `Sendable`, but the target lives only for one synchronous insertion on the caller's thread.
 private struct AXElementTextTarget: AXTextTarget, @unchecked Sendable {
-    /// AXUIElement is not Sendable, but the target lives only for one synchronous insertion.
     let element: AXUIElement
 
     func selectedRange() -> CFRange? {

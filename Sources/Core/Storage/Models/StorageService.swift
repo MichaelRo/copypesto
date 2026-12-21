@@ -309,7 +309,7 @@ public actor StorageService: ModelActor {
         //    grid's fast-path animation check succeeds. NSBitmapImageRep is AppKit-only and
         //    unsafe off-main, so we match the magic header inline.
         let storedMimeType: String = {
-            if clipType == .image, hasGIFMagicHeader(capture.payload) { return "com.compuserve.gif" }
+            if clipType == .image, capture.payload.isGIF { return "com.compuserve.gif" }
             return capture.typeIdentifier
         }()
         let blob = ClipboardBlob(
@@ -377,7 +377,7 @@ public actor StorageService: ModelActor {
 
         // A browser's GIF is fetched only once the picture's verdict is in (ADR 0006): by the analysis when the
         // picture is judged afterwards, here when its verdict is already known.
-        let gifSource = clipType == .image && !hasGIFMagicHeader(capture.payload) ? capture.sourceImageURL : nil
+        let gifSource = clipType == .image && !capture.payload.isGIF ? capture.sourceImageURL : nil
         let finish = { self.finishIngest(
             item: item, payloadString: payloadString, gifSource: gifSource,
             judgedLater: judgedLater, analysisInput: analysisInput
@@ -423,8 +423,7 @@ public actor StorageService: ModelActor {
     }
 
     /// The preview as it is stored. It IS the content for short items (and OCR text, URLs and file paths can carry
-    /// secrets), so every type except a parsed colour stores it only as ciphertext: the CloudKit-mirrored record
-    /// carries
+    /// secrets), so every type except a parsed colour stores it only as ciphertext: the local store on disk carries
     /// nothing readable. Masked (sensitive) previews are safe by construction and stay plain. See ADR 0002.
     func storedPreview(
         for itemID: UUID, clipType: ClipboardType, sensitivity: SensitiveContentDetector.Result?, preview: String
@@ -522,16 +521,6 @@ private extension StorageService {
         ) }
         let transformed = rules.apply(to: raw)
         return (Data(transformed.utf8), transformed)
-    }
-
-    /// GIF87a / GIF89a magic-byte check. Inlined here because `Data+GIF.swift` lives in the
-    /// App-target `Shared/` module which `Core/` cannot import.
-    func hasGIFMagicHeader(_ data: Data) -> Bool {
-        guard data.count >= 6 else { return false }
-        let prefix = Array(data.prefix(6))
-        let gif87a: [UInt8] = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]
-        let gif89a: [UInt8] = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
-        return prefix == gif87a || prefix == gif89a
     }
 }
 

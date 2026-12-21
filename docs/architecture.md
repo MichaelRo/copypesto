@@ -11,7 +11,7 @@ Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) c
 - **`PestoCore` (`Sources/Core`)** holds the UI-free engine (models, CryptoKit encryption, pasteboard watching, SwiftData storage, search, sync, backup, and runtime seams). It never imports `SwiftUI` (`ModuleBoundaryTests`) and builds for both macOS and iOS (`PlatformFenceTests`).
 - **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols; the Mac's `PestoControls` links it. On iOS, Core is one dynamic framework, `PestoCoreFramework` (the same `Sources/Core`, module `PestoCore`, ADR 0020), embedded once in `PestoMobile` and linked without embedding by `PestoShare`, `PestoAutoFill`, `PestoKeyboard` and `PestoWidget`. No extension links `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).
 - **`PestoCoreNetworking` (`Sources/CoreNetworking`; on iOS the static `PestoCoreNetworkingLibrary`)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`) and test targets link network code (ADR 0005).
-- **Host apps, shared UI, and extensions**: `Pesto` (`Sources/App`, `Sources/Features`, `Sources/Shared`) embeds `PestoControls`; `PestoMobile` (`Sources/Mobile`, `Sources/MobileShared`, `Sources/Shared`) embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`. `Sources/MobileShared` provides iOS card and grid layout views compiled into `PestoMobile`, `PestoKeyboard`, and `PestoMobileTests`. `Sources/Widget` provides `RecentClipsWidget` views, timeline provider, and `WidgetSnapshotReader`, compiled into `PestoWidget`, `PestoControls`, and `PestoMobileTests`.
+- **Host apps, shared UI, and extensions**: `Pesto` (`Sources/App`, `Sources/Features`, `Sources/Shared`) embeds `PestoControls`; `PestoMobile` (`Sources/Mobile`, `Sources/MobileShared`, `Sources/Shared`) embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`. `Sources/MobileShared` provides iOS card and grid layout views compiled into `PestoMobile`, `PestoAutoFill`, `PestoKeyboard`, and `PestoMobileTests`. `Sources/Widget` provides `RecentClipsWidget` views, timeline provider, and `WidgetSnapshotReader`, compiled into `PestoWidget`, `PestoControls`, and `PestoMobileTests`.
 - **Internal `PestoCore` DAG**: `CoreDirectoryCycleTests` enforces `allowedEdges` so directories under `Sources/Core/` form a strict directed acyclic graph with `Model` as a dependency-free leaf.
 
 ```mermaid
@@ -101,6 +101,7 @@ flowchart TB
     PestoMobile -. "embeds" .-> PestoKeyboard
     PestoMobile -. "embeds" .-> PestoWidget
     PestoShare --> PestoCoreFramework
+    PestoAutoFill --> MobileSharedSrc
     PestoAutoFill --> PestoCoreFramework
     PestoKeyboard --> MobileSharedSrc
     PestoKeyboard --> PestoCoreFramework
@@ -136,7 +137,7 @@ Pesto separates its per-device history encryption key from extension and sync ke
 ```mermaid
 flowchart LR
     subgraph Keychain["Keychain Access Isolation"]
-        KC_Own["App-Only Keychain (ThisDeviceOnly)<br/>blobKey | inboxKey (PestoMobile)<br/>syncDeviceKeys | backupKey (Mac)"]
+        KC_Own["App-Only Keychain (ThisDeviceOnly)<br/>blobKey | inboxKey (PestoMobile)<br/>syncDeviceKeys | backupKey"]
         KC_QI["Quick-Insert Group (ThisDeviceOnly)<br/>prefix.net.copypesto.pesto.quick-insert<br/>quickInsertKey"]
         KC_WGT["Widget Group (ThisDeviceOnly)<br/>prefix.net.copypesto.pesto.widget<br/>widgetKey"]
     end

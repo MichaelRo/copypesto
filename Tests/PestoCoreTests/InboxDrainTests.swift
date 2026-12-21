@@ -270,7 +270,7 @@ struct InboxDrainTests {
         let firstReport = await fixture.drain.run(into: fixture.service, maxCollectionFiles: 1)
         #expect(firstReport.pendingCollectionFiles.count == 1)
         #expect(firstReport.kept == 1)
-        // Both stay sealed on disk until the first is confirmed or declined (PLT-015).
+        // Both stay sealed on disk until the first is confirmed or declined.
         #expect(fixture.inbox.pendingFiles().count == 2)
 
         let firstFile = try #require(firstReport.pendingCollectionFiles.first)

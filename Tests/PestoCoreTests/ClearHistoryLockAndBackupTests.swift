@@ -112,8 +112,6 @@ struct ClearHistoryLockAndBackupTests {
         ))
     }
 
-    // MARK: COR-008
-
     @Test("Clear History removes clips whose collection was deleted locally, while Undo still refiles them")
     func whenCollectionDeletedLocally_thenClearHistoryRemovesItsClipsAndUndoStillRefiles() async throws {
         let container = try ModelContainerSetup.makeInMemory()
@@ -129,7 +127,7 @@ struct ClearHistoryLockAndBackupTests {
         clip.collectionID = board.id
         try context.save()
 
-        // While collection exists, Clear History keeps the clip (SEC-015).
+        // While collection exists, Clear History keeps the clip.
         #expect(try await service.nonPinnedCount(in: .all) == 0)
         #expect(try await service.clearNonPinned(in: .all).isEmpty)
         #expect(try context.fetchCount(FetchDescriptor<ClipboardItem>()) == 1)
@@ -176,8 +174,6 @@ struct ClearHistoryLockAndBackupTests {
         #expect(try context.fetchCount(FetchDescriptor<ClipboardItem>()) == 0)
     }
 
-    // MARK: SEC-013
-
     @Test("Clear History cancels an in-flight ingest so the copy is not saved afterwards")
     func whenClearNonPinnedRunsDuringIngest_thenInFlightIngestCancelsAndStoreStaysEmpty() async throws {
         let resolver = BlockingSourceAppResolver()
@@ -223,8 +219,6 @@ struct ClearHistoryLockAndBackupTests {
     }
     #endif
 
-    // MARK: SEC-015
-
     @Test("ClearRange confirmation message names both pinned clips and clips in collections")
     func whenClearRangeFormatsConfirmation_thenPinnedAndCollectionsAreBothNamed() {
         for range in ClearRange.allCases {
@@ -233,8 +227,6 @@ struct ClearHistoryLockAndBackupTests {
             #expect(text.contains("clips in collections"))
         }
     }
-
-    // MARK: SEC-010
 
     @Test("Recent searches are sealed on disk, never written to preferences, and cleared by Clear History")
     func whenSearchRecorded_thenSealedOnDiskNotInDefaultsAndClearedByClearNonPinned() async throws {
@@ -269,8 +261,6 @@ struct ClearHistoryLockAndBackupTests {
         #expect(!FileManager.default.fileExists(atPath: fileURL.path))
     }
 
-    // MARK: SEC-022
-
     @Test("Clock setback locks HistoryLockPolicy, AuthenticationGrace, WidgetSnapshot, and QuickInsertSet")
     func whenClockMovesBackward_thenLockAndGraceEngageImmediately() {
         let unlocked = Date(timeIntervalSinceReferenceDate: 1_000_000)
@@ -300,8 +290,6 @@ struct ClearHistoryLockAndBackupTests {
         )
         #expect(set.isLockedAt(earlier))
     }
-
-    // MARK: SEC-025
 
     #if os(macOS)
     @Test("Clear Everything with Delete Backup leaves no backup file even when a backup is in flight")
@@ -402,8 +390,6 @@ struct ClearHistoryLockAndBackupTests {
         #expect(settings.pausedAfterClear)
     }
     #endif
-
-    // MARK: COR-015
 
     @Test("Restoring an older backup preserves a clip brought back via Undo after that backup")
     func whenClipUndoneAfterBackup_thenRestoringBackupKeepsClipAndInsertsNoTombstone() async throws {

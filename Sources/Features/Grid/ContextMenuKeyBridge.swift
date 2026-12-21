@@ -15,6 +15,8 @@ final class ContextMenuKeyBridge {
     }
 
     private var trackedMenus: [TrackedMenu] = []
+    /// AppKit event monitor token; mutated only on `@MainActor`, marked `nonisolated(unsafe)` solely so nonisolated
+    /// `deinit` (macOS 15 deployment target) can unregister it once the last reference drops.
     private nonisolated(unsafe) var monitor: Any?
 
     deinit {
@@ -47,12 +49,8 @@ final class ContextMenuKeyBridge {
         stopMonitor()
     }
 
-    nonisolated func handle(_ event: NSEvent) -> NSEvent? {
-        nonisolated(unsafe) let unsafeEvent = event
-        let shouldConsume = MainActor.assumeIsolated {
-            handleOnMain(unsafeEvent)
-        }
-        return shouldConsume ? nil : event
+    func handle(_ event: NSEvent) -> NSEvent? {
+        handleOnMain(event) ? nil : event
     }
 
     private func handleOnMain(_ event: NSEvent) -> Bool {

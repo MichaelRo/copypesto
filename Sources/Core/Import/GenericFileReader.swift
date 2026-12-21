@@ -363,6 +363,7 @@ public enum GenericFileReader {
         return formatter
     }()
 
+    /// Foundation `ISO8601DateFormatter` is immutable after init and safe to share for parsing.
     private nonisolated(unsafe) static let iso = ISO8601DateFormatter()
     private static let layouts: [DateFormatter] = [
         "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "MM/dd/yyyy HH:mm:ss", "MM/dd/yyyy HH:mm", "MM/dd/yyyy"

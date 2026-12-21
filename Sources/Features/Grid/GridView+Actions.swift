@@ -217,12 +217,13 @@ extension GridView {
     func runAIAction(_ action: AIAction, on item: ClipboardItem) {
         guard action == .describeImage else {
             guard let source = aiSource(for: item) else {
-                appState.cancelAIWork()
+                appState.cancelAIWork(clearLoading: false)
                 appState.aiResult = AIResult(
                     action: action, sourcePreview: item.gridPreview,
                     result: String(localized: "That clip couldn\u{2019}t be read."),
                     isError: true
                 )
+                appState.aiIsLoading = false
                 return
             }
             appState.runAIAction(

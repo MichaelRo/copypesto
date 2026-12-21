@@ -53,6 +53,7 @@ enum ShelfPrewarm {
                 if let result = await service.thumbnail(for: item.id, maxPixel: 480),
                    let image = await PreparedImage.image(from: result.data, animated: result.isAnimated)
                 {
+                    guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }
                     ThumbnailCache.shared.store(
                         .init(image: image, isAnimated: result.isAnimated, byteSize: item.byteSize), for: item.id
                     )

@@ -5,20 +5,24 @@ import Foundation
 /// changed item is not cached. Past `maxItems` tracked items every item is invalidated instead.
 struct InvalidationGenerations {
     struct Token: Equatable {
-        fileprivate let global: UInt64
+        fileprivate let purgeGlobal: UInt64
+        fileprivate let retryableGlobal: UInt64
         fileprivate let item: UInt64
     }
 
     private static let maxItems = 1024
-    private var global: UInt64 = 0
+    private var purgeGlobal: UInt64 = 0
+    private var retryableGlobal: UInt64 = 0
     private var perItem: [UUID: UInt64] = [:]
 
     func token(for id: UUID) -> Token {
-        Token(global: global, item: perItem[id] ?? 0)
+        Token(purgeGlobal: purgeGlobal, retryableGlobal: retryableGlobal, item: perItem[id] ?? 0)
     }
 
-    func wasGloballyInvalidated(since prior: Token) -> Bool {
-        global != prior.global
+    /// True only when a retryable clear (such as Clear History keeping pinned clips) occurred since `prior` and no
+    /// non-retryable purge (History Lock, Clear Everything, Key Recovery) occurred.
+    func shouldRetryAfterGlobalClear(since prior: Token) -> Bool {
+        purgeGlobal == prior.purgeGlobal && retryableGlobal != prior.retryableGlobal
     }
 
     mutating func invalidate(id: UUID) {
@@ -29,8 +33,12 @@ struct InvalidationGenerations {
         }
     }
 
-    mutating func invalidateAll() {
-        global &+= 1
+    mutating func invalidateAll(retryable: Bool = false) {
+        if retryable {
+            retryableGlobal &+= 1
+        } else {
+            purgeGlobal &+= 1
+        }
         perItem.removeAll(keepingCapacity: true)
     }
 }

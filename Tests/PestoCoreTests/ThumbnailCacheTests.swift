@@ -119,12 +119,18 @@ struct ThumbnailCacheTests {
             cont?.resume(returning: data)
         }
 
+        private let secondCallResult: Data?
+
+        init(secondCallResult: Data? = nil) {
+            self.secondCallResult = secondCallResult
+        }
+
         func thumbnailPNG(from _: Data, maxPixel _: Int) async -> Data? {
             let count = lock.withLock {
                 callCount += 1
                 return callCount
             }
-            if count > 1 { return nil }
+            if count > 1 { return secondCallResult }
             return await withCheckedContinuation { cont in
                 let started = lock.withLock { () -> CheckedContinuation<Void, Never>? in
                     resumeContinuation = cont
@@ -197,7 +203,6 @@ struct ThumbnailCacheTests {
             preferredItemID: id
         )
         await service.waitForBackgroundWork()
-        ThumbnailService.clearAll()
 
         let decoder = GatedDecoder()
         let thumbService = ThumbnailService(modelContainer: container)
@@ -218,8 +223,8 @@ struct ThumbnailCacheTests {
         }
     }
 
-    @Test("a global clearAll during an in-flight decode retries once for a surviving clip")
-    func whenClearAllRacesSurvivingClipDecode_thenRetriesOnceAndReturnsThumbnail() async throws {
+    @Test("a retryable clearAll during an in-flight decode retries once and caches the surviving clip's thumbnail")
+    func whenRetryableClearAllRacesSurvivingClipDecode_thenRetriesOnceAndCachesThumbnail() async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let service = StorageService(modelContainer: container, environment: .testing())
         let png = try #require(ImageDownsampler.thumbnailPNG(from: SeedFixtures.animatedGIFData(side: 8), maxPixel: 8))
@@ -232,7 +237,41 @@ struct ThumbnailCacheTests {
         )
         await service.waitForBackgroundWork()
 
-        let decoder = GatedDecoder()
+        let decoder = GatedDecoder(secondCallResult: png)
+        let thumbService = ThumbnailService(modelContainer: container)
+
+        await ThumbnailService.$taskScope.withValue(.init()) {
+            await MediaDecoding.$taskOverride.withValue(decoder) {
+                let inflight = Task { await thumbService.thumbnail(for: id, maxPixel: 480) }
+                await decoder.waitUntilStarted()
+                ThumbnailService.clearAll(allowRetry: true)
+                decoder.finish(with: png)
+                let result = await inflight.value
+                #expect(result?.data == png)
+                #expect(decoder.calls == 2)
+
+                let cached = await thumbService.thumbnail(for: id, maxPixel: 480)
+                #expect(cached?.data == png)
+                #expect(decoder.calls == 2)
+            }
+        }
+    }
+
+    @Test("a lock purge clearAll during an in-flight decode never retries or refills the cache")
+    func whenLockPurgeClearAllRacesDecode_thenDoesNotRetryOrRefillCache() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let png = try #require(ImageDownsampler.thumbnailPNG(from: SeedFixtures.animatedGIFData(side: 8), maxPixel: 8))
+        let id = UUID()
+        try await service.ingest(
+            PasteboardCapture(
+                typeIdentifier: "public.png", payload: png, timestamp: .now, contentHash: png.sha256Hex
+            ),
+            preferredItemID: id
+        )
+        await service.waitForBackgroundWork()
+
+        let decoder = GatedDecoder(secondCallResult: png)
         let thumbService = ThumbnailService(modelContainer: container)
 
         await ThumbnailService.$taskScope.withValue(.init()) {
@@ -242,10 +281,8 @@ struct ThumbnailCacheTests {
                 ThumbnailService.clearAll()
                 decoder.finish(with: png)
                 let result = await inflight.value
-                // First decode's store is rejected by clearAll; retry re-fetches surviving clip and calls decoder
-                // again.
-                #expect(decoder.calls == 2)
-                #expect(result == nil) // GatedDecoder returns nil on second call
+                #expect(result == nil)
+                #expect(decoder.calls == 1)
             }
         }
     }

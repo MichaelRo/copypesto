@@ -84,8 +84,8 @@ public actor ThumbnailService {
         scope.generations.withLock { $0.token(for: id) }
     }
 
-    private nonisolated static func wasGloballyInvalidated(since prior: InvalidationGenerations.Token) -> Bool {
-        scope.generations.withLock { $0.wasGloballyInvalidated(since: prior) }
+    private nonisolated static func shouldRetryAfterGlobalClear(since prior: InvalidationGenerations.Token) -> Bool {
+        scope.generations.withLock { $0.shouldRetryAfterGlobalClear(since: prior) }
     }
 
     private nonisolated static func isCurrent(_ token: InvalidationGenerations.Token, for id: UUID) -> Bool {
@@ -136,18 +136,24 @@ public actor ThumbnailService {
                 active.stillPreviews.removeObject(forKey: cacheKey)
             }
         }
-        Task { @MainActor in
-            ThumbnailCache.shared.remove(for: id)
+        if active === CacheScope.shared {
+            Task { @MainActor in
+                ThumbnailCache.shared.remove(for: id)
+            }
         }
     }
 
-    public nonisolated static func clearAll() {
+    /// Clears cached thumbnails. Pass `allowRetry: true` only for non-pinned history clears where surviving pinned
+    /// clips may safely retry once; History Lock and full wipes keep `allowRetry: false` so in-flight decodes never
+    /// repopulate decrypted thumbnails after a lock or wipe.
+    public nonisolated static func clearAll(allowRetry: Bool = false) {
         let active = scope
         active.generations.withLock { state in
-            state.invalidateAll()
+            state.invalidateAll(retryable: allowRetry)
             active.animatedPreviews.removeAllObjects()
             active.stillPreviews.removeAllObjects()
         }
+        guard active === CacheScope.shared else { return }
         if Thread.isMainThread {
             MainActor.assumeIsolated { ThumbnailCache.shared.clear() }
         } else {
@@ -163,9 +169,9 @@ public actor ThumbnailService {
             if let result = await loadThumbnail(for: itemID, maxPixel: maxPixel, token: token) {
                 return result
             }
-            // Retry once if a global cache clear (e.g. Clear History while a pinned clip is loading) raced the decode.
-            // Per-item invalidations do not retry, and deleted clips return nil immediately on the re-fetch.
-            guard attempt == 0, !Task.isCancelled, Self.wasGloballyInvalidated(since: token) else {
+            // Retry once only if a retryable clear (Clear History keeping pinned clips) raced the decode. History Lock,
+            // Clear Everything, and per-item invalidations never retry.
+            guard attempt == 0, !Task.isCancelled, Self.shouldRetryAfterGlobalClear(since: token) else {
                 return nil
             }
         }

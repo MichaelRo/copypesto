@@ -13,6 +13,16 @@ struct PeerCommand: Decodable {
     var copiedAt: Double?
     var pastedAt: Double?
     var path: String?
+    var relativePath: String?
+}
+
+struct CloudFileStatus: Encodable {
+    let relativePath: String
+    let isUbiquitous: Bool
+    let isUploaded: Bool
+    let downloadingStatus: String
+    let isDataless: Bool
+    let sizeBytes: Int64
 }
 
 struct PeerResponse: Encodable {
@@ -29,6 +39,13 @@ struct PeerResponse: Encodable {
     var collectionOrder: [String]?
     var restored: Int?
     var removedByTombstone: Int?
+    var folderIsUbiquitous: Bool?
+    var files: [CloudFileStatus]?
+    var fileCount: Int?
+    var allUploaded: Bool?
+    var anyDataless: Bool?
+    var evictedCount: Int?
+    var evictErrors: [String]?
 }
 
 private struct FileSecretStore: SecretStoring {
@@ -99,10 +116,12 @@ final class PeerHost {
     let controller: SyncController
     let deviceID: String
     let storeDir: URL
+    let syncDir: URL
 
     @MainActor
     init(storeDir: URL, syncDir: URL, deviceID: String, deviceName: String) throws {
         self.storeDir = storeDir
+        self.syncDir = syncDir
         self.deviceID = deviceID
         try FileManager.default.createDirectory(at: storeDir, withIntermediateDirectories: true)
         let storeURL = storeDir.appendingPathComponent("clips.store")
@@ -144,6 +163,7 @@ final class PeerHost {
             if let clipResp = try await handleClipOp(cmd) { return clipResp }
             if let backupResp = try await handleBackupOp(cmd) { return backupResp }
             if let secretResp = try await handleSecretOp(cmd) { return secretResp }
+            if let cloudResp = try handleCloudOp(cmd) { return cloudResp }
             return PeerResponse(ok: false, error: "unknown op \(cmd.op)")
         } catch {
             return PeerResponse(ok: false, error: error.localizedDescription)
@@ -266,6 +286,138 @@ final class PeerHost {
         default:
             return nil
         }
+    }
+
+    @MainActor
+    private func handleCloudOp(_ cmd: PeerCommand) throws -> PeerResponse? {
+        switch cmd.op {
+        case "cloudStatus":
+            try cloudStatusResponse()
+        case "evict":
+            try evictResponse(relativePath: cmd.relativePath)
+        default:
+            nil
+        }
+    }
+
+    private func isDatalessFile(_ url: URL) -> Bool {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return false }
+        return (info.st_flags & 0x4000_0000) != 0
+    }
+
+    private func describeDownloadingStatus(_ status: URLUbiquitousItemDownloadingStatus?) -> String {
+        switch status {
+        case .current: "current"
+        case .downloaded: "downloaded"
+        case .notDownloaded: "notDownloaded"
+        default: "none"
+        }
+    }
+
+    private func enumeratedSyncFiles() -> [(url: URL, relativePath: String)] {
+        let rootResolved = syncDir.resolvingSymlinksInPath().standardizedFileURL
+        let rootPrefix = rootResolved.path.hasSuffix("/") ? rootResolved.path : rootResolved.path + "/"
+        let keys: [URLResourceKey] = [
+            .isRegularFileKey,
+            .isSymbolicLinkKey,
+            .fileSizeKey,
+            .isUbiquitousItemKey,
+            .ubiquitousItemIsUploadedKey,
+            .ubiquitousItemDownloadingStatusKey
+        ]
+        guard let enumerator = FileManager.default.enumerator(
+            at: rootResolved,
+            includingPropertiesForKeys: keys,
+            options: []
+        ) else { return [] }
+
+        var results: [(url: URL, relativePath: String)] = []
+        for case let fileURL as URL in enumerator {
+            let name = fileURL.lastPathComponent
+            if name == ".DS_Store" || name == ".Spotlight-V100" || name == ".fseventsd" {
+                continue
+            }
+            guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isSymbolicLink != true,
+                  values.isRegularFile == true else { continue }
+            let resolvedPath = fileURL.resolvingSymlinksInPath().standardizedFileURL.path
+            guard resolvedPath.hasPrefix(rootPrefix) else { continue }
+            let rel = String(resolvedPath.dropFirst(rootPrefix.count))
+            results.append((fileURL, rel))
+        }
+        return results.sorted { $0.relativePath < $1.relativePath }
+    }
+
+    @MainActor
+    private func cloudStatusResponse() throws -> PeerResponse {
+        var resp = baseResponse()
+        let folderVals = try? syncDir.resourceValues(forKeys: [.isUbiquitousItemKey])
+        resp.folderIsUbiquitous = folderVals?.isUbiquitousItem == true
+
+        let keys: Set<URLResourceKey> = [
+            .fileSizeKey,
+            .isUbiquitousItemKey,
+            .ubiquitousItemIsUploadedKey,
+            .ubiquitousItemDownloadingStatusKey
+        ]
+        var fileStatuses: [CloudFileStatus] = []
+        for entry in enumeratedSyncFiles() {
+            let vals = try? entry.url.resourceValues(forKeys: keys)
+            let isUbiquitous = vals?.isUbiquitousItem == true
+            let isUploaded = vals?.ubiquitousItemIsUploaded == true
+            let statusStr = describeDownloadingStatus(vals?.ubiquitousItemDownloadingStatus)
+            let dataless = isDatalessFile(entry.url)
+            let size = Int64(vals?.fileSize ?? 0)
+            fileStatuses.append(CloudFileStatus(
+                relativePath: entry.relativePath,
+                isUbiquitous: isUbiquitous,
+                isUploaded: isUploaded,
+                downloadingStatus: statusStr,
+                isDataless: dataless,
+                sizeBytes: size
+            ))
+        }
+        resp.files = fileStatuses
+        resp.fileCount = fileStatuses.count
+        resp.allUploaded = !fileStatuses.isEmpty && fileStatuses.allSatisfy { $0.isUbiquitous && $0.isUploaded }
+        resp.anyDataless = fileStatuses.contains {
+            $0.isDataless || $0.downloadingStatus == "notDownloaded" || $0.relativePath.hasSuffix(".icloud")
+        }
+        return resp
+    }
+
+    @MainActor
+    private func evictResponse(relativePath: String?) throws -> PeerResponse {
+        let rootResolved = syncDir.resolvingSymlinksInPath().standardizedFileURL
+        let rootPrefix = rootResolved.path.hasSuffix("/") ? rootResolved.path : rootResolved.path + "/"
+
+        let targets: [(url: URL, relativePath: String)]
+        if let relativePath {
+            let candidate = rootResolved.appendingPathComponent(relativePath).standardizedFileURL
+            let resolved = candidate.resolvingSymlinksInPath().standardizedFileURL
+            guard resolved.path.hasPrefix(rootPrefix) else {
+                return PeerResponse(ok: false, error: "relativePath escapes syncDir")
+            }
+            targets = [(resolved, relativePath)]
+        } else {
+            targets = enumeratedSyncFiles()
+        }
+
+        var evicted = 0
+        var errors: [String] = []
+        for entry in targets {
+            do {
+                try FileManager.default.evictUbiquitousItem(at: entry.url)
+                evicted += 1
+            } catch {
+                errors.append("\(entry.relativePath): \(error.localizedDescription)")
+            }
+        }
+        var resp = baseResponse()
+        resp.evictedCount = evicted
+        resp.evictErrors = errors
+        return resp
     }
 
     @MainActor

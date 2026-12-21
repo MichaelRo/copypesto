@@ -19,6 +19,12 @@ private struct PeerReply: Decodable {
     let collectionOrder: [String]?
     let restored: Int?
     let removedByTombstone: Int?
+    let folderIsUbiquitous: Bool?
+    let fileCount: Int?
+    let allUploaded: Bool?
+    let anyDataless: Bool?
+    let evictedCount: Int?
+    let evictErrors: [String]?
 }
 
 private final class PeerProcess: @unchecked Sendable {
@@ -396,6 +402,59 @@ struct TwoProcessSyncTests {
         #expect(left?.isEnabled == false && left?.status == "off")
         #expect(!FileManager.default.fileExists(atPath: layout.device(peerBID).path))
         #expect(try (peerB?.send(["op": "state"]).clips?.contains("after-reset")) == true)
+    }
+
+    @Test("SyncPeerTool cloudStatus inspects sync files and evict rejects path traversal")
+    func whenCloudStatusAndEvictOpsRun_thenReportFileStateAndRejectTraversal() async throws {
+        let exe = try syncPeerToolURL()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pesto-twoproc-cloud-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let syncDir = root.appendingPathComponent("sync", isDirectory: true)
+        try FileManager.default.createDirectory(at: syncDir, withIntermediateDirectories: true)
+
+        let peer = try PeerProcess(
+            executable: exe,
+            uiTestDir: root.appendingPathComponent("ui", isDirectory: true),
+            session: UUID().uuidString,
+            storeDir: root.appendingPathComponent("store", isDirectory: true),
+            syncDir: syncDir,
+            deviceID: "peer-cloud",
+            deviceName: "Peer Cloud"
+        )
+        defer { peer.terminateIfRunning() }
+
+        let turnedOn = try peer.send(["op": "turnOn"])
+        #expect(turnedOn.ok && turnedOn.isEnabled == true)
+        let copied = try peer.send(["op": "copy", "text": "cloud-status-probe"])
+        #expect(copied.ok)
+        try await pollUntil {
+            _ = try peer.send(["op": "syncNow"])
+            let status = try peer.send(["op": "cloudStatus"])
+            return status.ok && (status.fileCount ?? 0) > 0
+        }
+
+        let cloud = try peer.send(["op": "cloudStatus"])
+        #expect(cloud.ok)
+        #expect(cloud.folderIsUbiquitous == false)
+        #expect((cloud.fileCount ?? 0) > 0)
+        #expect(cloud.allUploaded == false)
+        #expect(cloud.anyDataless == false)
+
+        let evicted = try peer.send(["op": "evict"])
+        #expect(evicted.ok)
+        #expect(evicted.evictedCount == 0)
+        #expect(!(evicted.evictErrors ?? []).isEmpty)
+
+        let traversal = try peer.send(["op": "evict", "relativePath": "../outside.txt"])
+        #expect(traversal.ok == false)
+
+        let symlinkURL = syncDir.appendingPathComponent("sneaky-link")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: root)
+        let symlinkEvict = try peer.send(["op": "evict", "relativePath": "sneaky-link"])
+        #expect(symlinkEvict.ok == false)
     }
 }
 #endif

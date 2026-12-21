@@ -720,6 +720,11 @@ verify-fast: ## [Test] Lint, Core tests and a Debug build only (scripts/verify.s
 test-cross-platform-sync: ## [Test] Live folder sync relay across real Mac, iPhone, and iPad UI builds
 	scripts/test-cross-platform-sync.sh
 
+.PHONY: test-icloud-delivery
+test-icloud-delivery: ## [Test] Real iCloud Drive delivery & deletion check (requires PESTO_ICLOUD_TEST_ACCOUNT_ACK=1)
+	DEVELOPER_DIR="$(DEVELOPER_DIR)" swift build --product SyncPeerTool
+	python3 scripts/icloud_delivery_check.py $(ICLOUD_CHECK_ARGS)
+
 .PHONY: clean
 clean: ## [Maintenance] Delete local build artifacts (.build/xcode, xcode-release, xcode-profile)
 	rm -rf $(BUILD_DIR) .build/xcode-release .build/xcode-profile

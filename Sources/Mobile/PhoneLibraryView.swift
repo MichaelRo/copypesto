@@ -199,7 +199,8 @@ struct SettingsRootSwipeCloseModifier: ViewModifier {
                 ) {
                     onClose()
                 }
-            }
+            },
+            isEnabled: enabled && isAtRoot
         )
     }
 }

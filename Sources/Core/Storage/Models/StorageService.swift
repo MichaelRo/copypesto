@@ -250,7 +250,7 @@ public actor StorageService: ModelActor {
             for: clipType, image: clipType == .image ? capture.payload : nil, text: payloadString,
             link: capture.payloadString, sourceURL: capture.sourceImageURL,
             needsPerceptualHash: clipType == .image && perceptualHash == nil
-                && (MediaDecoding.current is InProcessMediaDecodeBackend),
+                && MediaDecoding.current.decodesInProcess,
             knownNSFW: options.knownNSFW, contentHash: hash
         )
         let judgedLater = analysisInput.runsInTheBackground

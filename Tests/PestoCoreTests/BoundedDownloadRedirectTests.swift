@@ -14,12 +14,12 @@ struct BoundedDownloadRedirectTests {
         ("https://example.com/reset?token=abc", false),
         ("file:///etc/passwd", false)
     ])
-    func whenRedirected_thenTheTargetIsJudged(url: String, allowed: Bool) {
-        #expect(BoundedDownload.allowsRedirect(to: URL(string: url)) == allowed, "\(url)")
+    func whenRedirected_thenTheTargetIsJudged(url: String, allowed: Bool) async {
+        #expect(await BoundedDownload.allowsRedirect(to: URL(string: url)) == allowed, "\(url)")
     }
 
     @Test("a redirect with no address is refused")
-    func whenNoTarget_thenRefused() {
-        #expect(!BoundedDownload.allowsRedirect(to: nil))
+    func whenNoTarget_thenRefused() async {
+        #expect(await !BoundedDownload.allowsRedirect(to: nil))
     }
 }

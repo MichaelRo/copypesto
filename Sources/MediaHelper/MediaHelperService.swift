@@ -59,18 +59,8 @@ final class MediaHelperService: NSObject, MediaHelperXPCProtocol, NSXPCListenerD
                 let image = result.ogImageData.flatMap { $0.count <= Self.maxReplyBytes ? $0 : nil }
                 sendReply(result.title, result.siteName, image, 0, 200, 0)
             } catch let fetchError as URLMetadataFetcher.FetchError {
-                switch fetchError {
-                case let .transient(code):
-                    sendReply(nil, nil, nil, 1, code.rawValue, 0)
-                case let .rateLimited(statusCode, retryAfter):
-                    sendReply(nil, nil, nil, 3, statusCode, retryAfter ?? -1)
-                case .blocked:
-                    sendReply(nil, nil, nil, 4, 403, 0)
-                case .noMetadata:
-                    sendReply(nil, nil, nil, 2, 0, 0)
-                case let .permanentHTTP(code):
-                    sendReply(nil, nil, nil, 2, code, 0)
-                }
+                let failure = fetchError.reply
+                sendReply(nil, nil, nil, failure.kind, failure.statusCode, failure.retryAfterSeconds)
             } catch is CancellationError {
                 sendReply(nil, nil, nil, 1, URLError.cancelled.rawValue, 0)
             } catch {
@@ -103,18 +93,8 @@ final class MediaHelperService: NSObject, MediaHelperXPCProtocol, NSXPCListenerD
                 let bounded = data.flatMap { $0.count <= Self.maxReplyBytes ? $0 : nil }
                 sendReply(bounded, 0, 200, 0)
             case let .failure(fetchError):
-                switch fetchError {
-                case let .transient(code):
-                    sendReply(nil, 1, code.rawValue, 0)
-                case let .rateLimited(statusCode, retryAfter):
-                    sendReply(nil, 3, statusCode, retryAfter ?? -1)
-                case .blocked:
-                    sendReply(nil, 4, 403, 0)
-                case .noMetadata:
-                    sendReply(nil, 2, 0, 0)
-                case let .permanentHTTP(code):
-                    sendReply(nil, 2, code, 0)
-                }
+                let failure = fetchError.reply
+                sendReply(nil, failure.kind, failure.statusCode, failure.retryAfterSeconds)
             }
         }
     }

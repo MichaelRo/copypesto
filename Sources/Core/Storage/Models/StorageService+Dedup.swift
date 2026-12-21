@@ -116,7 +116,7 @@ extension StorageService {
             return !fingerprint.rulesOut(stored)
         }
         guard !comparable.isEmpty else { return nil }
-        let isXPC = !(MediaDecoding.current is InProcessMediaDecodeBackend)
+        let isXPC = !MediaDecoding.current.decodesInProcess
         let safePayload = isXPC ? await MediaDecoding.current.boundedPNG(from: payload, maxPixel: 0) : payload
         let digest = safePayload.flatMap { pixelDigest($0) }
         for item in comparable {

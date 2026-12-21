@@ -27,7 +27,7 @@ public enum PasteImageCompanions {
     /// Synchronous in-process fallback only when `MediaDecoding.current` is in-process; fails closed when an XPC
     /// decoder is installed.
     public static func inProcessFlavors(forStoredType typeIdentifier: String, data: Data) -> [Flavor] {
-        guard MediaDecoding.current is InProcessMediaDecodeBackend,
+        guard MediaDecoding.current.decodesInProcess,
               needsCompanion(forStoredType: typeIdentifier),
               let sanitizedPNG = ImageDownsampler.boundedPNG(from: data, maxPixel: 0) else { return [] }
         return flavors(forStoredType: typeIdentifier, sanitizedPNG: sanitizedPNG)

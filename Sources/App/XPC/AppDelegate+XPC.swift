@@ -9,8 +9,11 @@ private struct FailingMediaFetchBackend: MediaFetchBackend {
         throw URLError(.cannotLoadFromNetwork)
     }
 
-    func downloadPicture(from _: URL, accept _: String) async -> Data? {
-        nil
+    func downloadPictureOutcome(
+        from _: URL, accept _: String
+    ) async
+    -> Result<Data?, URLMetadataFetcher.FetchError> {
+        .success(nil)
     }
 }
 

@@ -91,7 +91,7 @@ struct BrowserGIFDumpTests {
         }
     }
 
-    @Test("HTTPS GIF download succeeds via URLProtocol stub and re-encodes through MediaDecoding")
+    @Test("an HTTPS GIF is downloaded as it was sent")
     func whenHTTPSGIF_thenDownloaded() async throws {
         BrowserGIFStubURLProtocol.response = .init(
             status: 200,
@@ -99,8 +99,8 @@ struct BrowserGIFDumpTests {
             body: Self.tinyGIF
         )
         let url = try #require(URL(string: "https://media.giphy.com/media/abc123/giphy.gif"))
-        let data = await URLMetadataFetcher.downloadGIF(from: url, session: session)
-        #expect(data?.isGIF == true)
+        let outcome = await URLMetadataFetcher.downloadPictureOutcome(from: url, session: session)
+        #expect(outcome == .success(Self.tinyGIF))
     }
 
     @Test("loopback and non-HTTPS URLs are rejected by LinkPreviewEligibility and ImageSourceAddress")
@@ -116,21 +116,20 @@ struct BrowserGIFDumpTests {
         #expect(ImageSourceAddress.animatedPictureURL(inHTML: html) == nil)
     }
 
-    @Test("404 status, non-GIF body, and oversized payload (> maxDownloadBytes) are refused")
-    func when404NonGIFOrOversized_thenNil() async throws {
+    @Test("404 status and oversized payload (> maxDownloadBytes) are refused")
+    func when404OrOversized_thenRefused() async throws {
         let url = try #require(URL(string: "https://media.giphy.com/media/abc123/giphy.gif"))
 
         BrowserGIFStubURLProtocol.response = .init(status: 404, body: Self.tinyGIF)
-        #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
-
-        BrowserGIFStubURLProtocol.response = .init(status: 200, body: Data("<html>not a gif</html>".utf8))
-        #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
+        let missing = await URLMetadataFetcher.downloadPictureOutcome(from: url, session: session)
+        #expect(missing == .failure(.permanentHTTP(404)))
 
         BrowserGIFStubURLProtocol.response = .init(
             status: 200,
             headers: ["Content-Length": "\(URLMetadataFetcher.maxDownloadBytes + 1)"],
             body: Self.tinyGIF
         )
-        #expect(await URLMetadataFetcher.downloadGIF(from: url, session: session) == nil)
+        let oversized = await URLMetadataFetcher.downloadPictureOutcome(from: url, session: session)
+        #expect(oversized == .failure(.noMetadata))
     }
 }

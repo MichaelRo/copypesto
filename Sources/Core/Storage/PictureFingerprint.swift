@@ -139,7 +139,7 @@ public struct PictureFingerprint: Codable, Equatable, Sendable {
         _ data: Data, readingSignals: Bool
     ) async
     -> ProbedImage? {
-        if MediaDecoding.current is InProcessMediaDecodeBackend {
+        if MediaDecoding.current.decodesInProcess {
             let dims = ImageDownsampler.pixelDimensions(of: data)
             return ProbedImage(
                 width: dims?.width,

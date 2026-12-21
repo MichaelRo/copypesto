@@ -304,21 +304,6 @@ public final class URLMetadataFetcher {
         return url.pathExtension.lowercased() == "gif" || path.hasSuffix(".gif") || path.contains(".gif/")
     }
 
-    public nonisolated static func downloadGIF(from url: URL, session: URLSession = .shared) async -> Data? {
-        guard let data = await downloadPicture(
-            from: url, accept: "image/gif,image/webp,image/*;q=0.8", session: session
-        ) else {
-            return nil
-        }
-        return await animatedGIFData(from: data)
-    }
-
-    private nonisolated static func animatedGIFData(from data: Data) async -> Data? {
-        guard let small = await MediaDecoding.current.animatedGIF(from: data, maxPixel: 480, maxFrames: 60),
-              small.count <= maxAnimatedGIFBytes else { return nil }
-        return small
-    }
-
     public nonisolated static func ephemeralConfiguration(
         from base: URLSessionConfiguration = .ephemeral
     )
@@ -496,9 +481,10 @@ extension URLMetadataFetcher {
         _ html: String, pageURL: URL, session: URLSession, authorize: @Sendable (URL) async -> Bool
     ) async
     -> ScrapedPageHead {
-        let title = extractTitle(from: html)
-        let siteName = extractSiteName(from: html)
-        guard let imageURL = extractOGImageURL(from: html, baseURL: pageURL), imageURL != pageURL else {
+        let head = scanHeadMetadata(in: html)
+        let title = extractTitle(from: head)
+        let siteName = extractSiteName(from: head)
+        guard let imageURL = extractOGImageURL(from: head, baseURL: pageURL), imageURL != pageURL else {
             return ScrapedPageHead(title: title, siteName: siteName, ogImageData: nil)
         }
 
@@ -527,16 +513,6 @@ extension URLMetadataFetcher {
 }
 
 public extension URLMetadataFetcher {
-    nonisolated static func downloadPicture(
-        from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
-    ) async
-    -> Data? {
-        if case let .success(data) = await downloadPictureOutcome(from: url, accept: accept, session: session) {
-            return data
-        }
-        return nil
-    }
-
     nonisolated static func downloadPictureOutcome(
         from url: URL, accept: String = "image/gif,image/webp,image/*;q=0.8", session: URLSession = .shared
     ) async

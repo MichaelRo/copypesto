@@ -5,16 +5,13 @@ import UniformTypeIdentifiers
 
 public enum ImageDownsampler {
     public static func pixelDimensions(of data: Data) -> (width: Int, height: Int)? {
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData,
-            [kCGImageSourceShouldCache: false] as CFDictionary
-        ),
-            let properties = CGImageSourceCopyPropertiesAtIndex(
-                source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
-            ) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? Int,
-            let height = properties[kCGImagePropertyPixelHeight] as? Int,
-            width > 0, height > 0 else { return nil }
+        guard let source = imageSource(data),
+              let properties = CGImageSourceCopyPropertiesAtIndex(
+                  source, 0, [kCGImageSourceShouldCache: false] as CFDictionary
+              ) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else { return nil }
         let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
         return (5...8).contains(orientation) ? (height, width) : (width, height)
     }
@@ -44,35 +41,18 @@ public enum ImageDownsampler {
         } else {
             Int(Double(max(width, height)) * (Double(maxDecodedPixels) / (Double(width) * Double(height))).squareRoot())
         }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(1, maxSide)
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        let options = thumbnailOptions(maxPixel: max(1, maxSide))
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
     /// Decodes straight to the target size, never materialising the full-resolution bitmap the way `NSImage(data:)`
     /// does.
     public static func thumbnailPNG(from data: Data, maxPixel: Int) -> Data? {
         if data.starts(with: Data("%PDF".utf8)) { return pdfThumbnailPNG(from: data, maxPixel: maxPixel) }
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData,
-            [kCGImageSourceShouldCache: false] as CFDictionary
-        ) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let output = NSMutableData()
-        let png = UTType.png.identifier as CFString
-        guard let destination = CGImageDestinationCreateWithData(output, png, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        return CGImageDestinationFinalize(destination) ? output as Data : nil
+        guard let source = imageSource(data) else { return nil }
+        let options = thumbnailOptions(maxPixel: maxPixel)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return encoded(image, as: .png)
     }
 
     /// The thumbnail a widget or keyboard snapshot carries: a JPEG, or for a transparent picture (ADR 0006) a PNG that
@@ -92,17 +72,9 @@ public enum ImageDownsampler {
     /// A small JPEG of the first image, at most `maxPixel` on its longer side and `maxBytes` long: the quality steps
     /// down until it fits, and there is none when even the lowest does not. Transparency is lost.
     public static func thumbnailJPEG(from data: Data, maxPixel: Int, maxBytes: Int) -> Data? {
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData,
-            [kCGImageSourceShouldCache: false] as CFDictionary
-        ) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        guard let source = imageSource(data) else { return nil }
+        let options = thumbnailOptions(maxPixel: maxPixel)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
         for quality in [0.75, 0.55, 0.35] {
             let output = NSMutableData()
             guard let destination = CGImageDestinationCreateWithData(
@@ -121,18 +93,9 @@ public enum ImageDownsampler {
     public static func thumbnailPNG(contentsOf url: URL, maxPixel: Int) -> Data? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let output = NSMutableData()
-        let png = UTType.png.identifier as CFString
-        guard let destination = CGImageDestinationCreateWithData(output, png, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        return CGImageDestinationFinalize(destination) ? output as Data : nil
+        let options = thumbnailOptions(maxPixel: maxPixel)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return encoded(image, as: .png)
     }
 
     public static let maxPDFBytes = 16 * 1024 * 1024
@@ -162,11 +125,7 @@ public enum ImageDownsampler {
         context.translateBy(x: -box.minX, y: -box.minY)
         context.drawPDFPage(page)
         guard let image = context.makeImage() else { return nil }
-        let output = NSMutableData()
-        let png = UTType.png.identifier as CFString
-        guard let destination = CGImageDestinationCreateWithData(output, png, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        return CGImageDestinationFinalize(destination) ? output as Data : nil
+        return encoded(image, as: .png)
     }
 
     /// A smaller GIF for showing on a card: every frame scaled to `maxPixel`, and at most `maxFrames` of them (frames
@@ -175,10 +134,7 @@ public enum ImageDownsampler {
     /// as their link picture, come out as GIFs because `NSImageView` only plays those. Nil for anything that is not
     /// a GIF or has a single frame.
     public static func animatedGIF(from data: Data, maxPixel: Int, maxFrames: Int) -> Data? {
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData,
-            [kCGImageSourceShouldCache: false] as CFDictionary
-        ) else { return nil }
+        guard let source = imageSource(data) else { return nil }
         let total = CGImageSourceGetCount(source)
         let isGIF = CGImageSourceGetType(source) as String? == UTType.gif.identifier
         guard total > 0, total <= 2000, isGIF || total > 1 else { return nil }
@@ -199,19 +155,13 @@ public enum ImageDownsampler {
         CGImageDestinationSetProperties(
             destination, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary
         )
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel
-        ]
-        let thumbnailOptions = options as CFDictionary
+        let options = thumbnailOptions(maxPixel: maxPixel)
         var written = 0
         for position in kept.indices {
             let index = kept[position]
             let nextIndex = position + 1 < kept.count ? kept[position + 1] : total
             // A frame that will not decode is skipped; the rest still play.
-            guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, thumbnailOptions) else { continue }
+            guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options) else { continue }
             let delay = (index..<nextIndex).reduce(0.0) { $0 + frameDelay(source, index: $1) }
             CGImageDestinationAddImage(
                 destination, frame,
@@ -258,42 +208,23 @@ public enum ImageDownsampler {
     /// Decodes the first frame within `maxDecodedPixels` (or `maxPixel` when positive) and encodes it as PNG so callers
     /// (OCR, barcode detection, perceptual digest) never parse raw untrusted containers directly.
     public static func boundedPNG(from data: Data, maxPixel: Int = 0) -> Data? {
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
-        ) else { return nil }
+        guard let source = imageSource(data) else { return nil }
         let image: CGImage?
         if maxPixel > 0 {
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixel
-            ]
-            image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            let options = thumbnailOptions(maxPixel: maxPixel)
+            image = CGImageSourceCreateThumbnailAtIndex(source, 0, options)
         } else {
             image = boundedImage(from: source)
         }
         guard let image else { return nil }
-        let output = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(
-            output, UTType.png.identifier as CFString, 1, nil
-        ) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        return CGImageDestinationFinalize(destination) ? output as Data : nil
+        return encoded(image, as: .png)
     }
 
     /// Encodes an already-sanitized PNG produced by `boundedPNG` into uncompressed TIFF for Cocoa pasteboards.
     public static func tiffFromSanitizedPNG(_ pngData: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(
-            pngData as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
-        ),
-            let image = boundedImage(from: source) else { return nil }
-        let output = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(
-            output, UTType.tiff.identifier as CFString, 1, nil
-        ) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        return CGImageDestinationFinalize(destination) ? output as Data : nil
+        guard let source = imageSource(pngData),
+              let image = boundedImage(from: source) else { return nil }
+        return encoded(image, as: .tiff)
     }
 
     /// Extracts up to `maxFrames` frames as bounded PNG thumbnails for content screening.
@@ -303,26 +234,39 @@ public enum ImageDownsampler {
               CGImageSourceGetStatus(source) == .statusComplete else { return nil }
         let count = CGImageSourceGetCount(source)
         guard (1...maxFrames).contains(count) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel
-        ]
+        let options = thumbnailOptions(maxPixel: maxPixel)
         var frames: [Data] = []
         frames.reserveCapacity(count)
         for index in 0..<count {
-            guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
+            guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options) else {
                 return nil
             }
-            let output = NSMutableData()
-            guard let destination = CGImageDestinationCreateWithData(
-                output, UTType.png.identifier as CFString, 1, nil
-            ) else { return nil }
-            CGImageDestinationAddImage(destination, frame, nil)
-            guard CGImageDestinationFinalize(destination) else { return nil }
-            frames.append(output as Data)
+            guard let png = encoded(frame, as: .png) else { return nil }
+            frames.append(png)
         }
         return frames
+    }
+
+    private static func imageSource(_ data: Data) -> CGImageSource? {
+        CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+    }
+
+    private static func thumbnailOptions(maxPixel: Int) -> CFDictionary {
+        [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel
+        ] as [CFString: Any] as CFDictionary
+    }
+
+    private static func encoded(_ image: CGImage, as type: UTType) -> Data? {
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            output, type.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 
     private static func frameDelay(_ source: CGImageSource, index: Int) -> Double {

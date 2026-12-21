@@ -131,22 +131,7 @@ public enum PasteNowLibraryReader {
     ) throws
     -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
-        var records: [PasteImportRecord] = []
-        var skipped = 0
-        var seen = 0
-        var status = sqlite3_step(rows)
-        while status == SQLITE_ROW {
-            defer { status = sqlite3_step(rows) }
-            seen += 1
-            guard seen <= Reader.maxRecords else { throw Reader.ReadError.tooLarge }
-            guard let record = record(from: rows, externalFolder: externalFolder) else {
-                skipped += 1
-                continue
-            }
-            records.append(record)
-        }
-        guard status == SQLITE_DONE else { throw Reader.ReadError.unreadable }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
+        return try Reader.collect(from: rows) { record(from: $0, externalFolder: externalFolder) }
     }
 
     private static func record(from rows: OpaquePointer, externalFolder: URL) -> PasteImportRecord? {

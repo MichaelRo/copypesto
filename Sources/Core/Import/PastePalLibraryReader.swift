@@ -43,23 +43,7 @@ public enum PastePalLibraryReader {
         let query = makeModernQuery(cols: cols, tables: tables, db: db)
         let rows = try Reader.prepare(db, query)
         defer { sqlite3_finalize(rows) }
-
-        var records: [PasteImportRecord] = []
-        var skipped = 0
-        var seen = 0
-        var status = sqlite3_step(rows)
-        while status == SQLITE_ROW {
-            defer { status = sqlite3_step(rows) }
-            seen += 1
-            guard seen <= Reader.maxRecords else { throw Reader.ReadError.tooLarge }
-            guard let record = modernRecord(from: rows, dbDir: dbDir, externalFolder: externalFolder) else {
-                skipped += 1
-                continue
-            }
-            records.append(record)
-        }
-        guard status == SQLITE_DONE else { throw Reader.ReadError.unreadable }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
+        return try Reader.collect(from: rows) { modernRecord(from: $0, dbDir: dbDir, externalFolder: externalFolder) }
     }
 
     private static func makeModernQuery(
@@ -241,21 +225,10 @@ public enum PastePalLibraryReader {
         FROM ZPASTEDITEM \(orderClause) LIMIT \(Reader.maxRecords + 1)
         """)
         defer { sqlite3_finalize(rows) }
-
-        var records: [PasteImportRecord] = []
-        var skipped = 0
-        var seen = 0
-        var status = sqlite3_step(rows)
-        while status == SQLITE_ROW {
-            defer { status = sqlite3_step(rows) }
-            seen += 1
-            guard seen <= Reader.maxRecords else { throw Reader.ReadError.tooLarge }
-            guard let text = Reader.text(rows, 1), !text.isEmpty else {
-                skipped += 1
-                continue
-            }
+        return try Reader.collect(from: rows) { rows in
+            guard let text = Reader.text(rows, 1), !text.isEmpty else { return nil }
             let isPinned = sqlite3_column_int(rows, 4) != 0
-            records.append(PasteImportRecord(
+            return PasteImportRecord(
                 pinboard: isPinned ? "Pinned in PastePal" : nil,
                 title: nil,
                 timestamp: Reader.date(from: sqlite3_column_double(rows, 2)),
@@ -264,10 +237,8 @@ public enum PastePalLibraryReader {
                     uti: "public.utf8-plain-text",
                     dataBase64: Data(text.utf8).base64EncodedString()
                 )]
-            ))
+            )
         }
-        guard status == SQLITE_DONE else { throw Reader.ReadError.unreadable }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
     }
 }
 #endif

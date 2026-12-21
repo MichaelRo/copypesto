@@ -198,12 +198,6 @@ extension SyncFolderService {
     public nonisolated static let maxSyncFileBytes = SyncSegmentWriter.maximumSegmentBytes
     public nonisolated static let defaultOutboxByteBudget = 32 * 1024 * 1024
 
-    enum BoundedFileRead {
-        case data(Data)
-        case unavailable
-        case tooLarge
-    }
-
     nonisolated static func isValidBlobName(_ name: String) -> Bool {
         name.count == 64 && name.unicodeScalars.allSatisfy {
             ($0.value >= 0x30 && $0.value <= 0x39) || ($0.value >= 0x61 && $0.value <= 0x66)
@@ -211,41 +205,14 @@ extension SyncFolderService {
     }
 
     nonisolated static func readBoundedRegularFile(at url: URL, maxBytes: Int = maxSyncFileBytes) -> Data? {
-        if case let .data(data) = readBoundedRegularFileChecked(at: url, maxBytes: maxBytes) { return data }
-        return nil
+        BoundedRegularFile.data(at: url, maxBytes: maxBytes)
     }
 
     nonisolated static func readBoundedRegularFileChecked(
         at url: URL, maxBytes: Int = maxSyncFileBytes
     )
-    -> BoundedFileRead {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW)
-        guard fd >= 0 else { return .unavailable }
-        defer { close(fd) }
-        var info = stat()
-        guard fstat(fd, &info) == 0,
-              (info.st_mode & S_IFMT) == S_IFREG,
-              info.st_size >= 0 else { return .unavailable }
-        guard info.st_size <= Int64(maxBytes) else { return .tooLarge }
-        let size = Int(info.st_size)
-        guard size > 0 else { return .data(Data()) }
-        var buffer = Data(count: size)
-        let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
-            guard let base = raw.baseAddress else { return false }
-            var offset = 0
-            while offset < size {
-                let n = Darwin.read(fd, base.advanced(by: offset), size - offset)
-                if n > 0 {
-                    offset += n
-                } else if n < 0, errno == EINTR {
-                    continue
-                } else {
-                    return false
-                }
-            }
-            return true
-        }
-        return ok ? .data(buffer) : .unavailable
+    -> BoundedRegularFile.Read {
+        BoundedRegularFile.read(at: url, maxBytes: maxBytes)
     }
 
     @concurrent

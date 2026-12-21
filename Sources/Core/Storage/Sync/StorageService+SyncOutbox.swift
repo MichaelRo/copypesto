@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import os
 import SwiftData
@@ -325,7 +324,7 @@ public extension StorageService {
     -> (SyncRecord, (name: String, data: Data)?)? {
         guard let blob = item.blob, let payload = blob.decryptedData() else { return nil }
         var meta = SyncItemRecord(
-            id: item.id, plainHash: Data(SHA256.hash(data: payload)).hexString, mimeType: blob.mimeType,
+            id: item.id, plainHash: payload.sha256Hex, mimeType: blob.mimeType,
             timestamp: item.timestamp
         )
         meta.sourceBundleID = item.sourceBundleID

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import PestoCore
 import UniformTypeIdentifiers
@@ -50,6 +49,6 @@ enum ClipCapture {
 
     /// The plain SHA-256 the watcher hands over; ingest keys it before it is stored (`ContentHash`).
     static func hash(of data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        data.sha256Hex
     }
 }

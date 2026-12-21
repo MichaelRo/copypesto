@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import SwiftData
 
@@ -11,7 +10,7 @@ extension StorageService {
         let tombstone = stampedTombstone(id: item.id, kind: .item)
         guard tombstone.changeClock != nil else { return tombstone }
         if item.sensitivityRaw == nil || item.syncEmittedClock != nil, !textStays {
-            let plain = item.blob?.decryptedData().map { Data(SHA256.hash(data: $0)).hexString }
+            let plain = item.blob?.decryptedData().map(\.sha256Hex)
             tombstone.storePlainHash(plain, encryption: encryption)
         }
         return tombstone

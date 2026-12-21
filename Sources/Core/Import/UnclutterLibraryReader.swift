@@ -45,7 +45,7 @@ public enum UnclutterLibraryReader {
         )
         let favLoaded: (dict: [String: Any], baseDir: URL)? = {
             for candidateURL in [favURL, altFavURL] {
-                if let candidateData = readBoundedRegularFile(at: candidateURL, maxBytes: Reader.maxDatabaseBytes),
+                if let candidateData = BoundedRegularFile.data(at: candidateURL, maxBytes: Reader.maxDatabaseBytes),
                    let dict = (try? PropertyListSerialization.propertyList(
                        from: candidateData, options: [], format: nil
                    )) as? [String: Any]
@@ -88,7 +88,7 @@ public enum UnclutterLibraryReader {
                 continue
             }
             guard let resolvedURL = confinedURL(contentPath: contentPath, baseDir: baseDir),
-                  let fileData = readBoundedRegularFile(at: resolvedURL, maxBytes: Reader.maxValueBytes),
+                  let fileData = BoundedRegularFile.data(at: resolvedURL, maxBytes: Reader.maxValueBytes),
                   !fileData.isEmpty else
             {
                 skipped += 1
@@ -140,36 +140,6 @@ public enum UnclutterLibraryReader {
         let candidate = resolvedBase.appendingPathComponent(contentPath).standardizedFileURL
         guard candidate.path.hasPrefix(resolvedBase.path + "/") else { return nil }
         return candidate
-    }
-
-    private static func readBoundedRegularFile(at url: URL, maxBytes: Int) -> Data? {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW)
-        guard fd >= 0 else { return nil }
-        defer { close(fd) }
-        var info = stat()
-        guard fstat(fd, &info) == 0,
-              (info.st_mode & S_IFMT) == S_IFREG,
-              info.st_size >= 0,
-              info.st_size <= Int64(maxBytes) else { return nil }
-        let size = Int(info.st_size)
-        guard size > 0 else { return Data() }
-        var buffer = Data(count: size)
-        let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
-            guard let base = raw.baseAddress else { return false }
-            var offset = 0
-            while offset < size {
-                let n = Darwin.read(fd, base.advanced(by: offset), size - offset)
-                if n > 0 {
-                    offset += n
-                } else if n < 0, errno == EINTR {
-                    continue
-                } else {
-                    return false
-                }
-            }
-            return true
-        }
-        return ok ? buffer : nil
     }
 
     private static func extractText(from data: Data) async -> String? {

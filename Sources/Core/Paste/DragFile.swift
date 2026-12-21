@@ -5,7 +5,7 @@ import Foundation
 /// not the data representations a text field or an editor accepts. The file is written when the drop asks for it, owner
 /// only, in a folder the launch and the history lock sweep (`QuickLookPreviewController.sweepStaleTempFiles`).
 public enum DragFile {
-    public static let folderPrefix = "pesto-drag-"
+    public static let folderPrefix = PestoTempFolders.dragPrefix
 
     public static func fileName(title: String?, date: Date, fileExtension: String) -> String {
         let prefix = fileExtension == "txt" ? "Pesto clip" : "Pesto picture"

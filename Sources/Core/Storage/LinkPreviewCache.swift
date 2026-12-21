@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import Synchronization
 
@@ -161,7 +160,7 @@ public final class LinkPreviewCache: Sendable {
 
     private func key(for url: URL) -> String {
         let canonical = URLCanonicalizer.canonicalize(url).absoluteString
-        let plain = SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
+        let plain = Data(canonical.utf8).sha256Hex
         return ContentHash.stored(plain, key: try? encryption.loadOrCreateKey())
     }
 

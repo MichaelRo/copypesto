@@ -32,32 +32,11 @@ public enum RemoteFileClip {
                   !ClipSizePolicy.isTooLarge(byteCount: size, typeIdentifier: utType.identifier) else { return nil }
             data = read(url)
         } else {
-            data = readBoundedRegularFile(at: url, maxBytes: ClipSizePolicy.maxOtherBytes)
+            data = BoundedRegularFile.data(at: url, maxBytes: ClipSizePolicy.maxOtherBytes)
         }
         guard let data, !data.isEmpty,
               !ClipSizePolicy.isTooLarge(byteCount: data.count, typeIdentifier: utType.identifier) else { return nil }
         return Picture(type: type, data: data)
-    }
-
-    /// Reads a regular, non-symlink file bounded by `maxBytes` via `O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC` and `fstat`,
-    /// preventing symlink escapes, FIFO stalls, and `lstat` size-cap bypasses.
-    private static func readBoundedRegularFile(at url: URL, maxBytes: Int) -> Data? {
-        guard url.isFileURL, maxBytes > 0 else { return nil }
-        let fd = url.withUnsafeFileSystemRepresentation { path -> Int32 in
-            guard let path else { return -1 }
-            return Darwin.open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
-        }
-        guard fd >= 0 else { return nil }
-        defer { Darwin.close(fd) }
-        var info = stat()
-        guard Darwin.fstat(fd, &info) == 0,
-              (info.st_mode & S_IFMT) == S_IFREG,
-              info.st_size > 0,
-              info.st_size <= Int64(maxBytes) else { return nil }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-        guard let bytes = try? handle.read(upToCount: maxBytes + 1),
-              !bytes.isEmpty, bytes.count <= maxBytes else { return nil }
-        return bytes
     }
 
     /// True when `url` points directly (never via symlink) inside a system temporary or user `Library/Caches`

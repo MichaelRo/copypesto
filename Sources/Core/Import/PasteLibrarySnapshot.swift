@@ -16,7 +16,7 @@ public actor PasteLibrarySnapshot {
     public static let batchRecords = 64
     public static let batchBytes = 16_000_000
 
-    private static let folderPrefix = "pesto-paste-"
+    private static let folderPrefix = PestoTempFolders.pasteImportPrefix
     private static let staleAfter: TimeInterval = 86_400
 
     private let folder: URL

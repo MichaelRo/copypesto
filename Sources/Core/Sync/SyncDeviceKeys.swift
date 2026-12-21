@@ -128,7 +128,7 @@ public struct SyncDevicePublicKeys: Codable, Equatable, Sendable {
 
     /// Names a signer in a manifest without carrying the key.
     public var keyID: String {
-        Data(SHA256.hash(data: signing)).hexString
+        signing.sha256Hex
     }
 
     var pairingKeyMaterial: Data {

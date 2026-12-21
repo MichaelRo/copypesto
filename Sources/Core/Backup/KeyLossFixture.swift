@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 
 /// A small backup the app writes for a UI test of the lost-key flow (`RuntimeConfiguration.keyLossFixture`): one clip,
@@ -12,7 +11,7 @@ public enum KeyLossFixture {
 
     public static func write(to url: URL, now: Date = .now) throws {
         let payload = Data(clipText.utf8)
-        let hash = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+        let hash = payload.sha256Hex
         let metadata = BackupItemMetadata(
             id: UUID(), timestamp: now, typeRaw: "text", mimeType: "public.utf8-plain-text", plainHash: hash
         )

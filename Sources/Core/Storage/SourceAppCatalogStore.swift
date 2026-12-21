@@ -76,8 +76,7 @@ public final class SourceAppCatalogStore {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
             )
-            try JSONEncoder().encode(list).write(to: fileURL, options: [.atomic])
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+            try PrivateFile.write(JSONEncoder().encode(list), to: fileURL)
         } catch {
             logger.error("The source apps were not saved: \(String(describing: error), privacy: .public)")
         }

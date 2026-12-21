@@ -19,12 +19,7 @@ public enum BarcodeDetector {
 
     private struct CacheState {
         var entries: [CacheKey: [BarcodePayload]] = [:]
-        var globalGeneration: UInt64 = 0
-        var itemGenerations: [UUID: UInt64] = [:]
-
-        func version(for id: UUID) -> (UInt64, UInt64) {
-            (globalGeneration, itemGenerations[id] ?? 0)
-        }
+        var generations = InvalidationGenerations()
     }
 
     private static let cache = Mutex<CacheState>(CacheState())
@@ -79,7 +74,7 @@ public enum BarcodeDetector {
     -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
         let (hit, startVersion) = cache.withLock { state in
-            (state.entries[key], state.version(for: id))
+            (state.entries[key], state.generations.token(for: id))
         }
         if let hit { return hit }
         guard let data = imageData() else { return [] }
@@ -98,7 +93,7 @@ public enum BarcodeDetector {
     -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
         let (hit, startVersion) = cache.withLock { state in
-            (state.entries[key], state.version(for: id))
+            (state.entries[key], state.generations.token(for: id))
         }
         if let hit { return hit }
         let detected = await detectInBoundedPNG(boundedPNG)
@@ -108,10 +103,10 @@ public enum BarcodeDetector {
     }
 
     private static func storeIfCurrent(
-        _ detected: [BarcodePayload], key: CacheKey, id: UUID, startVersion: (UInt64, UInt64)
+        _ detected: [BarcodePayload], key: CacheKey, id: UUID, startVersion: InvalidationGenerations.Token
     ) {
         cache.withLock { state in
-            guard state.version(for: id) == startVersion else { return }
+            guard state.generations.token(for: id) == startVersion else { return }
             if state.entries.count > 128 { state.entries.removeAll() }
             state.entries[key] = detected
         }
@@ -152,21 +147,15 @@ public enum BarcodeDetector {
 
     public static func invalidate(id: UUID) {
         cache.withLock { state in
-            if state.itemGenerations.count > 1024 {
-                state.globalGeneration &+= 1
-                state.itemGenerations.removeAll()
-            } else {
-                state.itemGenerations[id, default: 0] &+= 1
-            }
+            state.generations.invalidate(id: id)
             state.entries = state.entries.filter { $0.key.id != id }
         }
     }
 
     public static func clearCache() {
         cache.withLock { state in
-            state.globalGeneration &+= 1
+            state.generations.invalidateAll()
             state.entries.removeAll()
-            state.itemGenerations.removeAll()
         }
     }
 

@@ -12,30 +12,7 @@ public actor ThumbnailService {
         public let isAnimated: Bool
     }
 
-    private struct GenerationState {
-        var global: UInt64 = 0
-        var perItem: [UUID: UInt64] = [:]
-
-        mutating func invalidate(id: UUID) {
-            if perItem.count >= 256, perItem[id] == nil {
-                global &+= 1
-                perItem.removeAll(keepingCapacity: true)
-            } else {
-                perItem[id, default: 0] &+= 1
-            }
-        }
-
-        mutating func clearAll() {
-            global &+= 1
-            perItem.removeAll(keepingCapacity: true)
-        }
-
-        func token(for id: UUID) -> (global: UInt64, item: UInt64) {
-            (global, perItem[id, default: 0])
-        }
-    }
-
-    private static let generations = Mutex(GenerationState())
+    private static let generations = Mutex(InvalidationGenerations())
 
     public func isRunningOnMainThread() -> Bool {
         Thread.isMainThread
@@ -78,11 +55,11 @@ public actor ThumbnailService {
         return cache
     }()
 
-    private nonisolated static func currentToken(for id: UUID) -> (global: UInt64, item: UInt64) {
+    private nonisolated static func currentToken(for id: UUID) -> InvalidationGenerations.Token {
         generations.withLock { $0.token(for: id) }
     }
 
-    private nonisolated static func isCurrent(_ token: (global: UInt64, item: UInt64), for id: UUID) -> Bool {
+    private nonisolated static func isCurrent(_ token: InvalidationGenerations.Token, for id: UUID) -> Bool {
         !Task.isCancelled && generations.withLock { $0.token(for: id) == token }
     }
 
@@ -108,7 +85,7 @@ public actor ThumbnailService {
     }
 
     public nonisolated static func clearAll() {
-        generations.withLock { $0.clearAll() }
+        generations.withLock { $0.invalidateAll() }
         animatedPreviews.removeAllObjects()
         stillPreviews.removeAllObjects()
         if Thread.isMainThread {

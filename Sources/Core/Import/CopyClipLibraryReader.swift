@@ -32,23 +32,13 @@ public enum CopyClipLibraryReader {
                     : "SELECT content, created_at FROM clips ORDER BY created_at LIMIT \(Reader.maxRecords + 1)")
             let rows = try Reader.prepare(db, query)
             defer { sqlite3_finalize(rows) }
-            var records: [PasteImportRecord] = []
-            var skipped = 0
-            var seen = 0
-            var status = sqlite3_step(rows)
-            while status == SQLITE_ROW {
-                defer { status = sqlite3_step(rows) }
-                seen += 1
-                guard seen <= Reader.maxRecords else { throw Reader.ReadError.tooLarge }
-                guard let text = Reader.text(rows, 0), !text.isEmpty else {
-                    skipped += 1
-                    continue
-                }
+            return try Reader.collect(from: rows) { rows in
+                guard let text = Reader.text(rows, 0), !text.isEmpty else { return nil }
                 let rawTime = sqlite3_column_double(rows, 1)
                 let date = rawTime > 1_000_000_000
                     ? Date(timeIntervalSince1970: rawTime)
                     : (rawTime > 0 ? Date(timeIntervalSinceReferenceDate: rawTime) : .now)
-                records.append(PasteImportRecord(
+                return PasteImportRecord(
                     pinboard: nil,
                     title: nil,
                     timestamp: date,
@@ -57,10 +47,8 @@ public enum CopyClipLibraryReader {
                         uti: "public.utf8-plain-text",
                         dataBase64: Data(text.utf8).base64EncodedString()
                     )]
-                ))
+                )
             }
-            guard status == SQLITE_DONE else { throw Reader.ReadError.unreadable }
-            return ClipboardAppLibrary(records: records, skipped: skipped)
         }
     }
 }

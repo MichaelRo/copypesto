@@ -37,10 +37,9 @@ public final class SearchHistoryStore: Sendable {
     @discardableResult
     public func record(_ query: String) -> [String] {
         removeLegacyPlaintext()
-        let currentRaw = load().joined(separator: SearchHistory.separator)
-        let updatedRaw = SearchHistory.recording(query, in: currentRaw)
-        let updated = SearchHistory.entries(from: updatedRaw)
-        guard updated != SearchHistory.entries(from: currentRaw) else { return updated }
+        let current = load()
+        let updated = SearchHistory.recording(query, in: current)
+        guard updated != current else { return updated }
         if let data = try? JSONEncoder().encode(updated) {
             try? file.write(data)
             NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)

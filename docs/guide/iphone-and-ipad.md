@@ -4,7 +4,7 @@ Pesto for iPhone and iPad (iOS 18 or iPadOS 18 and later) keeps an encrypted cli
 turn sync on, keeps it in step with your Mac and your other devices through a folder you choose. Every feature is free,
 with no account and no subscription.
 
-iOS does not let an app watch the clipboard in the background, so you add clips yourself: with Paste, the Share sheet,
+Pesto does not watch the clipboard in the background on iPhone or iPad, so you add clips yourself: with Paste, the Share sheet,
 Shortcuts or the Pesto keyboard. You put them back with AutoFill, the keyboard or a widget.
 
 ## Your library

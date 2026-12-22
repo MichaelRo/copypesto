@@ -11,6 +11,12 @@ runtime="$(scripts/pick-ios-simulator.sh --runtime)"
 architecture="$(uname -m)"
 sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 copy="Meet at Gate B7 at noon"
+# PESTO_PREVIEW_DATE=2026-11-04 shows that day in the iPad's status bar, for a film whose Mac shows the same day.
+status_time='9:41'
+if [[ -n "${PESTO_PREVIEW_DATE:-}" ]]; then
+    status_time="$(date -j -f '%Y-%m-%d %H:%M:%S' "$PESTO_PREVIEW_DATE 09:41:00" '+%Y-%m-%dT%H:%M:%S.000%z' | sed -E 's/([0-9]{2})$/:\1/')" \
+        || { echo "app-store-preview.sh: PESTO_PREVIEW_DATE must look like 2026-11-04" >&2; exit 2; }
+fi
 devices=()
 recording_pid=""
 test_pid=""
@@ -125,9 +131,16 @@ capture() {
     devices+=("$device")
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b
+    # A new simulator takes the host's region, so its status bar could say "4 Nov" beside an en_US app.
+    xcrun simctl spawn "$device" defaults write -g AppleLocale en_US
+    xcrun simctl shutdown "$device"
+    xcrun simctl boot "$device"
+    xcrun simctl bootstatus "$device" -b
     xcrun simctl ui "$device" appearance "$appearance"
-    xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    xcrun simctl status_bar "$device" override --dataNetwork wifi --wifiMode active --wifiBars 3 \
         --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+    # A call of its own, last: with any other argument the simulator (iOS 27.2) shows the wrong weekday for a date.
+    xcrun simctl status_bar "$device" override --time "$status_time"
 
     if [[ "$layout" == iphone && "$mode" != trip ]]; then
         # UIKit's system Paste control reads this disposable simulator's clipboard. The app's test seam separately

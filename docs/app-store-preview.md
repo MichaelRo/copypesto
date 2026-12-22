@@ -29,6 +29,8 @@ Review each export in its intended orientation. The search story ends on the pas
 
 Run `scripts/app-store-preview.sh all --web` with `cwebp` installed to record both layouts in Light and Dark. Use `iphone` or `ipad` for one layout, and add `light` or `dark` after `--web` for one appearance. Each take sets the simulator and Pesto to the requested appearance. On iPhone, the nine-second web cut follows the saved note. It searches for “noon” one character at a time and verifies that the new note is the only result. The iPad cut keeps the Trip search and inspector. The Store cuts still end on the boarding pass.
 
+Set `PESTO_PREVIEW_DATE=2026-11-04` to show that day in the iPad's status bar. The website film uses it so the iPad and the Mac show the same day. The clips' own dates still come from the real clock, so end the cut before the inspector opens.
+
 The silent H.264 editions in `.build/motion/web-<layout>-<appearance>.mp4` preserve the simulator’s full display at 880 × 1912 for iPhone and 1440 × 1080 for iPad. The editor shortens still holds and preserves the original speed of each action. It checks the source timestamps and decodes the 60 fps output to confirm that the images change at that cadence during motion. Each companion WebP poster uses the opening frame of its own take.
 
 To edit a web take again, run `python3 scripts/preview_edit.py <take>/iphone-dark.raw.mov <output>.mp4 iphone --web`. Review the opening, actions and ending in each appearance before copying the web editions to the website. [Apple’s preview specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/) limit the Store files to 30 fps.

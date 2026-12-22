@@ -37,8 +37,8 @@ Pesto is a free, open-source clipboard manager for macOS 15 and later. Press ⇧
 > from [copypesto.net/download](https://copypesto.net/download), with its SHA-256. Requires **macOS 15 or later**. Some
 > features use Apple Intelligence and say so where they do. Signed with an Apple Developer ID and notarized by Apple.
 
-> **Official downloads from Michael Roytman:** Use [copypesto.net/download](https://copypesto.net/download/) for the
-> native Mac app and the [App Store](https://apps.apple.com/app/id6836985597) for iPhone and iPad.
+> **Official downloads:** Use [copypesto.net/download](https://copypesto.net/download/) for the native Mac app and the
+> [App Store](https://apps.apple.com/app/id6836985597) for iPhone and iPad.
 
 ## Why Pesto
 

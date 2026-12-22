@@ -9,6 +9,10 @@ extension ClipboardCard {
     /// Whether the clip is hidden and can be shown, or shown and can be hidden again. One state, so Show and Hide
     /// Again are never both in the menu and only the one that is there takes ⌘E.
     var menuReveal: CardMenuFacts.Reveal {
+        if let bulk = actions.bulkRevealPlan?(item) {
+            if bulk.isEmpty { return .none }
+            return bulk.willShow ? .canShow : .canHide
+        }
         if isCoveredForPrivacy { return .canShow }
         if item.sensitivity != nil {
             guard canRevealHidden else { return .none }
@@ -21,10 +25,18 @@ extension ClipboardCard {
     }
 
     func performShow() {
+        if actions.bulkRevealPlan?(item) != nil {
+            actions.bulkToggleReveal?(item)
+            return
+        }
         if item.sensitivity != nil, !isCoveredForPrivacy { toggleReveal() } else { reveal() }
     }
 
     func performHide() {
+        if actions.bulkRevealPlan?(item) != nil {
+            actions.bulkToggleReveal?(item)
+            return
+        }
         if revealedSecret != nil { toggleReveal() } else { hideAgain() }
     }
 

@@ -109,6 +109,77 @@ extension GridView {
         appState.treatAsSecret(ids: treatAsSecretTargets(ids))
     }
 
+    // MARK: Show / Hide
+
+    func revealPlan(_ ids: [UUID]) -> ShelfBulk.RevealPlan {
+        let coveredByCover = isPrivacyBlurred
+        let canAuth = appState.authenticationAvailability == .available
+        return ShelfBulk.revealPlan(clips(ids).map {
+            let isShownOutside = revealedIDs.contains($0.id)
+            return ShelfBulk.RevealCandidate(
+                id: $0.id,
+                isSecret: $0.sensitivityRaw != nil,
+                isSensitive: $0.isCoveredByContentFilter(in: nsfwMode),
+                isCoveredByPrivacy: coveredByCover,
+                isCoverShown: isShownOutside,
+                isSecretShown: appState.revealedSecretIDs.contains($0.id),
+                isSensitiveShown: isShownOutside,
+                canAuthenticate: canAuth,
+                isPending: $0.analysisPending
+            )
+        })
+    }
+
+    private func revealSensitive(_ ids: [UUID]) {
+        guard !ids.isEmpty else { return }
+        appState.revealedCoverIDs.formUnion(ids)
+        Task {
+            for id in ids {
+                await appState.storageService?.upgradePendingGIFIfNeeded(id: id)
+            }
+        }
+    }
+
+    func toggleReveal(_ ids: [UUID]) {
+        guard !appState.isHistoryLockedNow(), !ids.isEmpty else { return }
+        let plan = revealPlan(ids)
+        guard !plan.isEmpty else { return }
+        if !plan.willShow {
+            appState.revealedSecretIDs.subtract(plan.secretTargets)
+            appState.revealedCoverIDs.subtract(plan.sensitiveTargets)
+            appState.revealedCoverIDs.subtract(plan.coverTargets)
+            Announcer.announce(String(localized: "Hidden"))
+            return
+        }
+        guard plan.needsAuthentication else {
+            appState.revealedCoverIDs.formUnion(plan.coverTargets)
+            revealSensitive(plan.sensitiveTargets)
+            Announcer.announce(
+                !plan.coverTargets.isEmpty && plan.sensitiveTargets.isEmpty
+                    ? String(localized: "Privacy cover lifted")
+                    : String(localized: "Shown")
+            )
+            return
+        }
+        let generation = hideSecretsGeneration
+        Task {
+            let reason = String(localized: "Show hidden clips on the shelf")
+            guard await appState.authenticateInShelf(reason: reason) else { return }
+            guard !appState.isHistoryLockedNow(), isHostVisible, hideSecretsGeneration == generation else { return }
+            let visible = Set(cachedFilteredIDs)
+            let allowedSecrets = plan.secretTargets.filter { visible.contains($0) }
+            let allowedSensitive = plan.sensitiveTargets.filter { visible.contains($0) }
+            if isPrivacyBlurred {
+                let allTargets = allowedSecrets + allowedSensitive
+                guard allTargets.allSatisfy({ appState.revealedCoverIDs.contains($0) }) else { return }
+            }
+            guard !allowedSecrets.isEmpty || !allowedSensitive.isEmpty else { return }
+            appState.revealedSecretIDs.formUnion(allowedSecrets)
+            revealSensitive(allowedSensitive)
+            Announcer.announce(String(localized: "Shown"))
+        }
+    }
+
     /// Mark as Sensitive or Not Sensitive on clips; the ones that cannot be marked are left alone, and the person is
     /// told how many (a hidden secret changes with Show and Not a Secret, where Touch ID is asked).
     func markSensitive(_ ids: [UUID]) {

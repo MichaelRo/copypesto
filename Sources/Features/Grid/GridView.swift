@@ -395,6 +395,16 @@ struct GridView: View {
             if !visible {
                 pendingDelete = nil
                 hideSecretsGeneration += 1
+                if let openID = appState.openTextEditClipID, appState.revealedSecretIDs.contains(openID) {
+                    appState.revealedSecretIDs = [openID]
+                } else {
+                    appState.revealedSecretIDs = []
+                }
+                if let openID = appState.openTextEditClipID, appState.revealedCoverIDs.contains(openID) {
+                    appState.revealedCoverIDs = [openID]
+                } else {
+                    appState.revealedCoverIDs = []
+                }
             }
             if visible {
                 setDisplayLimit(Self.initialDisplayLimit)

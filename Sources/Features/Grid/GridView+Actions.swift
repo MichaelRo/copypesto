@@ -414,6 +414,10 @@ extension GridView {
 
     /// ⌘Return: Show or Hide the focused clip when it is covered.
     func showFocusedHidden() {
+        if selection.count > 1 {
+            toggleReveal(orderedSelection)
+            return
+        }
         guard displayedItems.indices.contains(focusedIndex) else { return }
         showRequest = ShowRequest(itemID: displayedItems[focusedIndex].id)
     }

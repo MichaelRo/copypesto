@@ -23,12 +23,14 @@ extension GridView {
             onPasteOneByOne: pasteSelectedOneByOne,
             onDelete: { pendingDelete = selectedItems.map(\.id) },
             pinPins: willPin(orderedSelection),
+            revealPlan: revealPlan(orderedSelection),
             sensitivityPlan: sensitivityPlan(orderedSelection),
             canTreatAsSecret: !treatAsSecretTargets(orderedSelection).isEmpty,
             collections: pinboards.filter(CollectionTargets.accepts).map {
                 CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName)
             },
             onPin: { togglePin(orderedSelection) },
+            onReveal: { toggleReveal(orderedSelection) },
             onSensitive: { markSensitive(orderedSelection) },
             onTreatAsSecret: { treatAsSecret(orderedSelection) },
             onMark: { setMark($0, on: orderedSelection) },

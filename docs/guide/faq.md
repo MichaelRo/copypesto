@@ -10,7 +10,7 @@ macOS 26 or later has one built in: press **⌘Space** to open Spotlight, then *
 
 ## What is the Mac clipboard history shortcut?
 
-The default shortcut is **⇧⌘V** (Shift-Command-V). Change it to any key combination in *Settings → Shortcuts*.
+Spotlight's is **⌘Space**, then **⌘4**, on macOS 26 or later. Pesto's is **⇧⌘V** (Shift-Command-V). Change it to any key combination in *Settings → Shortcuts*. The website [compares the two](https://copypesto.net/compare/spotlight/).
 
 ## Does it sync between my Mac, iPhone and iPad?
 

@@ -238,4 +238,23 @@ struct CardMenuModelTests {
             #expect(!CardMenuModel.privacyEntries(state).contains(.coverApp), "never on a covered clip")
         }
     }
+
+    @Test("URL clip with link preview offers Copy As in the Use group and omits it when covered")
+    func whenURLHasLinkPreview_thenCopyAsAppearsInUseGroupUnlessCovered() {
+        var visible = facts(.mac, .url)
+        visible.hasLinkPreview = true
+        let layout = CardMenuModel.layout(for: visible).all
+        let copyIndex = layout.firstIndex(of: .copy)
+        let pasteAsIndex = layout.firstIndex(of: .pasteAs)
+        let copyAsIndex = layout.firstIndex(of: .copyAs)
+        #expect(copyIndex != nil && pasteAsIndex != nil && copyAsIndex != nil)
+        if let copyIndex, let pasteAsIndex, let copyAsIndex {
+            #expect(pasteAsIndex == copyIndex + 1)
+            #expect(copyAsIndex == pasteAsIndex + 1)
+        }
+
+        var covered = visible
+        covered.isCovered = true
+        #expect(!CardMenuModel.layout(for: covered).all.contains(.copyAs))
+    }
 }

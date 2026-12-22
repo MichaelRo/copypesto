@@ -6,7 +6,7 @@ Yes. Pesto is free and open source under the MIT license, with no paid tiers or 
 
 ## How to see clipboard history on a Mac
 
-Press **⇧⌘V** to open Pesto's shelf along the bottom of the screen. Scroll through recent clips with the arrow keys or trackpad, or start typing to search. Press **Return** or double-click a card to paste it into your active app.
+macOS 26 or later has one built in: press **⌘Space** to open Spotlight, then **⌘4**. macOS 15 has none. With Pesto, press **⇧⌘V** to open Pesto's shelf along the bottom of the screen. Scroll through recent clips with the arrow keys or trackpad, or start typing to search. Press **Return** or double-click a card to paste it into your active app.
 
 ## What is the Mac clipboard history shortcut?
 

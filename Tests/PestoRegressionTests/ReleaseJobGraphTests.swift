@@ -80,7 +80,7 @@ struct ReleaseJobGraphTests {
         }
         for secret in [
             "APPLE_DEVELOPER_ID_P12", "APPLE_DEVELOPER_ID_PASSWORD", "APP_STORE_CONNECT_PRIVATE_KEY",
-            "SPARKLE_PRIVATE_KEY", "RELEASE_DISPATCH_TOKEN"
+            "SPARKLE_PRIVATE_KEY"
         ] {
             #expect(release.contains("secrets.\(secret)"), "\(secret) is no longer used: drop it from this list")
         }
@@ -127,8 +127,8 @@ struct ReleaseJobGraphTests {
         let job = try release().job("release")
         let gate = "!(github.event_name == 'workflow_dispatch' && inputs.dry_run == true)"
         #expect(
-            job.components(separatedBy: gate).count == 6,
-            "version check, checkpoint uploads, release creation, and dispatch must all check dry_run"
+            job.components(separatedBy: gate).count == 5,
+            "version check, checkpoint uploads, and release creation must all check dry_run"
         )
         #expect(
             job.contains("Summarize dry run"),
@@ -178,8 +178,8 @@ struct ReleaseJobGraphTests {
         #expect(signBlock.contains(".dmg.sparkle"), "must write .dmg.sparkle artifact alongside the DMG")
     }
 
-    @Test("release checks version consistency and avoids racing Homebrew or swallowing dispatch failures")
-    func whenReleasing_thenVersionCheckedAndDownstreamDispatchHardened() throws {
+    @Test("release checks version consistency and avoids racing Homebrew or dispatching unused docs sync")
+    func whenReleasing_thenVersionCheckedAndNoUnusedDownstreamDispatch() throws {
         let raw = try String(
             contentsOf: SourceTree.repositoryRoot.appendingPathComponent(".github/workflows/release.yml"),
             encoding: .utf8
@@ -192,8 +192,8 @@ struct ReleaseJobGraphTests {
         #expect(job.contains("scripts/check-release-version.sh --platform macos"))
         #expect(job.contains("Pesto-${VERSION}.dmg.sparkle"))
         #expect(!job.contains("homebrew-copypesto"), "Homebrew cask bump must not race /appcast.xml")
-        #expect(!job.contains("copypesto-website/dispatches || true"), "website dispatch failures must surface")
-        #expect(job.contains("client_payload[tag]=v${VERSION}"), "website dispatch must pass the released tag")
+        #expect(!job.contains("copypesto-website/dispatches"), "unused app-docs-updated dispatch was dropped (WEB-006)")
+        #expect(!job.contains("RELEASE_DISPATCH_TOKEN"), "unused dispatch PAT should not be referenced")
     }
 
     @Test("the Makefile's notarize and DMG steps run alone, and the full release still chains them")

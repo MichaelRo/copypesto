@@ -1,19 +1,19 @@
 # The iPhone and iPad app on the App Store
 
-What App Store Connect asks for, answered for Pesto, and what still needs the maintainer. The Mac app is not on the
-App Store and does not change (Developer ID, notarized). Signing and the developer portal are in
-[ios-signing.md](ios-signing.md). The website keeps its rule of never claiming an iPhone app until one is released.
+This is the source for the English listing on App Store Connect. The [iPhone and iPad app](https://apps.apple.com/app/id6836985597)
+is available on the App Store. Get the native Mac app from [copypesto.net/download](https://copypesto.net/download/).
+Signing and the developer portal are in [ios-signing.md](ios-signing.md).
 
-## Before the first upload
+## Release setup
 
-- [ ] An App Store Connect record for `net.copypesto.pesto`, platform iOS (the maintainer; the bundle ID is the Mac
+- [x] An App Store Connect record for `net.copypesto.pesto`, platform iOS (the bundle ID is the Mac
       app's on purpose, ADR 0020, so the sync key can arrive through iCloud Keychain).
-- [ ] A distribution certificate and an App Store profile for the app and its four extensions
+- [x] A distribution certificate and an App Store profile for the app and its four extensions
       (`.share`, `.autofill`, `.widget`, `.keyboard`), each with the app group `group.net.copypesto.pesto` and the Keychain groups
       in [ios-signing.md](ios-signing.md).
 - [x] A privacy policy URL (`https://copypesto.net/privacy/`, including `#ios` "On iPhone and iPad"). App Store Connect requires one even for an app that collects nothing.
 - [x] The export compliance answer, confirmed by the maintainer (`ITSAppUsesNonExemptEncryption = NO` in `Pesto.yml`).
-- [ ] The screenshots below.
+- [x] The iPhone and iPad listing is live with screenshots. Review them for each new version as described below.
 - [x] A privacy manifest in every bundle and a Face ID purpose string (`MobileSubmissionTests`).
 
 ## Listing
@@ -26,26 +26,28 @@ App Store and does not change (Developer ID, notarized). Signing and the develop
 | Price | Free. Every feature, no in-app purchase (ADR 0001) |
 | Age rating | 4+ (no web browser, no user-to-user content, nothing from a server) |
 | Support URL | `https://copypesto.net/docs/` |
-| Marketing URL | `https://copypesto.net/` |
+| Marketing URL | `https://copypesto.net/iphone-and-ipad/` |
 
-**Promotional text (170):** Search everything you copy, even text in pictures. Encrypted on your device, with AutoFill, a keyboard, widgets, and optional Mac folder sync. No account, no server.
+**Promotional text (170):** Save clips on iPhone and iPad. Find text, even inside pictures, and paste clips with AutoFill or the optional keyboard. Encrypted on your device.
 
 **Description:**
 
-> Everything you copy, encrypted on your iPhone or iPad. Optionally sync with your Mac and other devices through a folder you choose, such as iCloud Drive. Pesto seals your clips so only your devices can open them; there is no Pesto server and no account.
+> Save a link, a piece of text, or a picture now and find it when you need it again. Pesto keeps saved clip content encrypted on your iPhone or iPad.
 >
-> iOS does not allow background clipboard watching. Add clips with Paste, capture on open, the Share sheet, drag and drop, or the Add Clipboard to Pesto shortcut. Search, pin, edit, and organize clips into collections.
+> Save clips with Paste, the Share sheet, drag and drop, the Add Clipboard to Pesto shortcut, or capture on open. Background clipboard watching is unavailable on iPhone and iPad. Search, pin, edit, and organize saved clips into collections.
 >
-> Pesto masks secrets (passwords, keys, and card numbers) until you ask to see them. Pesto never keeps copies an app marks as private.
+> Use Pesto on its own, or turn on encrypted sync with your Mac and other devices through a folder you choose, such as iCloud Drive. Get the native Mac app at copypesto.net/download. Pesto requires no account.
+>
+> Pesto masks detected secrets until you choose to see them and skips copies that other apps mark as private.
 >
 > • Search text, titles, notes, tags, and words inside pictures, or use Ask Pesto to turn a sentence into type and date filters
 > • Keep pinned clips, color-code clips, and sort them in collections and smart collections
 > • Expand snippets with fill-in fields as you paste
 > • Edit a clip's text, or format clips with Copy As (letter case, JSON, Markdown, encoding, colors, and hashes)
-> • Paste clips into any app with AutoFill (text only, never passwords) or the optional Pesto keyboard, which makes no network requests
+> • Paste saved text with AutoFill, or use the optional Pesto keyboard in apps that support third-party keyboards
 > • Check recent clips and collections from Home Screen and Lock Screen widgets
 > • Lock your history with Face ID or Touch ID, and back up anytime with encrypted `.pestobackup` files
-> • On iPad: browse with a sidebar, keyboard shortcuts, drag and drop, and every multitasking size
+> • On iPad: browse collections in a sidebar, use keyboard shortcuts, and drag clips between apps while multitasking
 >
 > Pesto is free, with no subscription, no analytics, and no tracking. Link previews ask the linked site for its title and picture, and you can turn them off.
 
@@ -57,16 +59,17 @@ Check each line against the build being submitted: a feature that is not in it c
 
 > A tighter lid on the jar and a smoother ride on iPhone and iPad.
 >
-> • Faster launch and smoother scrolling: launch migrations, link preview cache loading, and sync folder startup now run off the main thread
+> • Faster launch and smoother scrolling
 > • One-tap .pesto collection import straight from the Share sheet, plus clearer icons for .pesto files
-> • Hide pictures with Treat as Secret, and confirm per-clip Not a Secret overrides behind Face ID, Touch ID, or your passcode without relaxing future detection
-> • Language-agnostic Ask Pesto search (including Hebrew), newest-first AutoFill All, and a Paste button that hides automatically once a copy is added
-> • Larger animated GIF support (up to 16 MB with adaptive downsampling) and better embossed card number recognition in pictures
-> • Security and sync hardening: pinned peer post-quantum keys per epoch, stricter History Lock clock-rollback checks for AutoFill and the keyboard, immediate cache purges on lock or key loss, and cleaner Sync reset recovery
+> • Hide pictures with Treat as Secret, and if Pesto masks a clip by mistake, Not a Secret can show it after Face ID, Touch ID, or your passcode. Card numbers and known key formats ask you to confirm first, and later copies stay covered
+> • Ask Pesto understands more languages (including Hebrew), AutoFill’s All list shows newest first, and the Paste button hides once a copy is added
+> • Larger animated GIFs (up to 16 MB) and better reading of raised card numbers in pictures
+> • Stronger security: AutoFill and the keyboard now lock if the device clock is set back to before their list was last updated, and cached previews are removed as soon as you lock. Reset Sync recovers more cleanly
 
 Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
 
-Parked since ADR 0001 (Pesto ships in English only): localized App Store metadata for Spanish (`es`), French (`fr`), German (`de`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Portuguese (`pt-BR`), Hebrew (`he`), Russian (`ru`), Ukrainian (`uk`), Korean (`ko`), Italian (`it`), and Czech (`cs`) is kept in [app-store-localizations.md](app-store-localizations.md).
+The default upload updates only `en-US`. Other Store listing copy lives in [app-store-localizations.md](app-store-localizations.md).
+Verify each storefront separately. The listing language and the language of the app interface can differ.
 
 ## App Privacy (the "nutrition label")
 
@@ -125,9 +128,8 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   device (iPhone, iPad, or Mac) running Pesto; sync can also be skipped on the welcome screen.
 > - The History Lock (Settings, or the welcome's second step) asks for Face ID before clips show.
 > - The widget: add "Recent Clips" from the Home Screen's widget gallery. Tap a clip to copy it.
-> - Privacy / Network: Pesto has no server, no analytics, and no telemetry. The only outbound network request the app
->   can make is optional, user-toggleable link preview fetching directly to a URL the user copied (for title and
->   thumbnail), which is not developer data collection.
+> - Privacy / Network: Pesto has no server, analytics, or telemetry. With Link Previews on, the device may contact the
+>   site linked by a clip for a title, picture, or animated image. Optional sync uses a folder the user chooses.
 
 ## Screenshots
 

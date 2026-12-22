@@ -10,7 +10,7 @@ A tighter lid on the jar, smoother motion on the shelf, and a few hundred corner
 
 ### Added
 - **Per-clip Not a Secret confirmation and Treat as Secret for pictures**: right-click a picture (or open **More** in iOS Clip Details) to hide it as a secret with **Treat as Secret**, and unmask a false-positive hard match (such as a card-like number or token) per clip after an explicit in-shelf or alert warning and Touch ID, Face ID, or your password without relaxing future detection. Revealing a clip on the shelf stays in sync with Clip Details.
-- **Drag-to-pin, embossed card OCR, and one-tap iOS `.pesto` import**: drop clips onto the **Pinned** chip on Mac to pin them, read recognized text in a scrollable Clip Details section, detect embossed card numbers on pictures more reliably, and open shared `.pesto` collection files straight into the importer from the iOS Share sheet.
+- **Drag to pin, raised card numbers, and one-tap iOS `.pesto` import**: drop clips onto the **Pinned** chip on Mac to pin them, read recognized text in a scrollable Clip Details section, read raised card numbers in pictures better, and open shared `.pesto` collection files straight into the importer from the iOS Share sheet.
 - **Language-agnostic Ask Pesto and larger animated GIF support**: Ask Pesto grounds filter keywords across languages (including Hebrew), and animated GIFs now scale adaptively up to 32 MB on Mac and 16 MB on iPhone and iPad instead of collapsing to stills.
 
 ### Changed
@@ -18,7 +18,7 @@ A tighter lid on the jar, smoother motion on the shelf, and a few hundred corner
 - **Faster GIF decoding and backup baseline parity**: GIF card re-encoding runs on the interactive queue inside the sandboxed image decoder, and Clear History on Lock or Quit now lowers the automatic backup baseline to match a manual Clear History.
 
 ### Fixed
-- **Security, cryptography, and sync hardening**: pinned peer post-quantum keys per sync epoch, verified signed departure markers, handled out-of-order and stale post-reset sync segments cleanly, surfaced corrupt sync progress files instead of stalling, tightened History Lock clock-rollback enforcement for AutoFill and the keyboard, purged thumbnail and preview caches immediately on lock or key loss with no post-lock decode retries, routed all untrusted media decoding and widget thumbnails through sandboxed helpers on Mac, and hardened importer and archive bounds.
+- **Security and sync**: sync checks your other devices’ keys and messages more strictly and tells you if a progress file is damaged instead of stalling. AutoFill and the keyboard now lock if the device clock is set back to before their list was last updated. Cached previews are removed as soon as you lock or if the history key is lost. Pictures, GIFs, and widget thumbnails are decoded in sandboxed helpers on Mac, and importers have tighter size limits.
 - **Shelf, drag-and-drop, and AI reliability**: fixed picture drag crashes and dropping text clips as files into Notes, fixed canceled collection-chip drags leaving chips dimmed, fixed pressing Escape during an in-flight AI action leaving the shelf open, fixed deep-scroll shelf resets, fixed concurrent lookalike picture deletion races, and fixed deferred GIF upgrades when revealing blurred clips.
 
 ## [1.12.0] - 2026-12-18

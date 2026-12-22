@@ -126,8 +126,8 @@ You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9
 
 ## AI actions (optional)
 Right-click a text clip (or press **⌘K**) for *Summarize*, *Concise*, *Key Points*, *Professional*, *Translate* (into English, or English into Spanish) or *Extract*. They run on your Mac with Apple Intelligence: no
-account, no key, nothing sent anywhere. They need macOS 26 or later. On a Mac without Apple Intelligence they are grayed
-out and the menu says why; *Settings → General → Apple Intelligence* shows whether this Mac is ready, and turns every AI
+account, no key, nothing sent anywhere. They need macOS 26 or later. On a Mac that cannot run Apple Intelligence they are hidden.
+Where a setting or a download would fix it, they are grayed out and the menu says why; *Settings → General → Apple Intelligence* shows whether this Mac is ready, and turns every AI
 feature off with one switch. The model reads as much of a long text as fits its window; when it could not read all of it,
 the answer says "Based on the first N of M characters." **Summarize** and **Key Points** on a text longer than that read it a part at a time: the first part comes at once, then the panel asks "Read the next part?" and each click is one more request on your Mac, never made ahead of the click. Each part's answer stays on screen under the characters it covers, *Cancel* ends the request in flight and keeps what was read, a part that fails offers *Try Again*, and after the last one *Combine Into One Summary* makes one more request over the part summaries. Pesto reads at most the first 100,000 characters, and what is left of the text is forgotten when you close the panel. Picture cards offer **Describe Image** on macOS 27 with Apple Intelligence.
 
@@ -177,7 +177,7 @@ AutoFill inserts the expanded text and iOS places the cursor.
 **Snippets from your own clips.** When you have copied three or more clips that differ only in a few words (a name, an
 order number) on at least two days, and you paste one from the shelf, Pesto offers *Make Snippet…*: the editor opens
 with the shared text and a field where they differ. *Suggest Names* asks Apple's on-device model for better field names
-(it needs Apple Intelligence and is grayed out with the reason when it is unavailable).
+(it needs Apple Intelligence: hidden on a Mac that cannot run it, grayed out with the reason where you can fix that).
 For text you paste the same way over and over, Pesto offers a shortcut instead.
 
 Snippets come in from Raycast and TextExpander exports: their fill-ins (`{argument}`, `%filltext`, `%fillpopup`, `%fillpart`) become

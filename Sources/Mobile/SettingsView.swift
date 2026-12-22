@@ -480,26 +480,27 @@ private extension SettingsView {
 
 struct SettingsSheet: View {
     var onClose: (() -> Void)?
+    var allowsSwipeClose = false
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.pestoSurface) private var ground
     @State private var path: [LibraryModel.SettingsDestination] = []
+    @State private var isRootVisible = true
 
     var body: some View {
         NavigationStack(path: $path) {
             SettingsView(onClose: onClose)
                 .scrollContentBackground(.hidden)
                 .background(ground.ignoresSafeArea())
+                .onAppear { isRootVisible = true }
+                .onDisappear { isRootVisible = false }
+                .modifier(SettingsRootSwipeCloseModifier(
+                    enabled: allowsSwipeClose, isAtRoot: isRootVisible && path.isEmpty, onClose: onClose
+                ))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") {
-                            if let onClose {
-                                onClose()
-                            } else {
-                                dismiss()
-                            }
-                        }
+                        Button("Done") { onClose?() ?? dismiss() }
                     }
                 }
                 .navigationDestination(for: LibraryModel.SettingsDestination.self) { destination in
@@ -517,16 +518,10 @@ struct SettingsSheet: View {
         .overlay(alignment: .bottom) { LibraryBanners(messagesOnly: true) }
         .modifier(MobileAccent())
         .onAppear {
-            if let destination = library.settingsDestination {
-                path = [destination]
-            }
+            if let destination = library.settingsDestination { path = [destination] }
         }
         .onChange(of: library.settingsDestination) { _, destination in
-            if let destination {
-                path = [destination]
-            } else {
-                path = []
-            }
+            path = destination.map { [$0] } ?? []
         }
     }
 }

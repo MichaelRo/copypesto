@@ -122,5 +122,11 @@ struct MobileThemeTests {
         #expect(!SettingsEdgeSwipe.shouldClose(translation: CGSize(width: -60, height: 80), isRTL: false))
         #expect(SettingsEdgeSwipe.shouldClose(translation: CGSize(width: 72, height: 6), isRTL: true))
         #expect(!SettingsEdgeSwipe.shouldClose(translation: CGSize(width: -72, height: 0), isRTL: true))
+        #expect(!SettingsEdgeSwipe.shouldClose(
+            translation: CGSize(width: -72, height: 6), isRTL: false, isAtRoot: false
+        ))
+        #expect(!SettingsEdgeSwipe.shouldClose(
+            translation: CGSize(width: 72, height: 6), isRTL: true, isAtRoot: false
+        ))
     }
 }

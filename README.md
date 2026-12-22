@@ -6,13 +6,17 @@
   </picture>
 </h1>
 
-<p align="center"><b>Everything you copy. Readable only by you.</b></p>
+<p align="center"><b>Find and paste what you copied earlier.</b></p>
 
 <p align="center">
-Pesto is a native clipboard manager for the Mac. It remembers the text, code, links, pictures, files and colors you copy, and brings them back with one shortcut. Free and open source under the MIT license, for macOS 15 and later. The history is encrypted on disk and in backups; a program running as you can still ask for it, which <a href="docs/guide/privacy-and-security.md">Privacy and security</a> spells out.
+Pesto is a free, open-source clipboard manager for macOS 15 and later. Press ⇧⌘V to bring up a visual shelf of the text, links, pictures and files you copied. Pick a clip and press Return to paste it. Saved clip content is <a href="docs/guide/privacy-and-security.md">encrypted on disk</a>.
 </p>
 
-<p align="center">The iPhone and iPad app requires iOS 18 or iPadOS 18 or later.</p>
+<p align="center">
+  <a href="https://copypesto.net/download/"><strong>Download for Mac</strong></a> ·
+  <a href="https://apps.apple.com/app/id6836985597">Get for iPhone &amp; iPad</a> ·
+  <a href="https://copypesto.net/docs/">Read the guide</a>
+</p>
 
 <p align="center">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2F7A49">
@@ -33,19 +37,24 @@ Pesto is a native clipboard manager for the Mac. It remembers the text, code, li
 > from [copypesto.net/download](https://copypesto.net/download), with its SHA-256. Requires **macOS 15 or later**. Some
 > features use Apple Intelligence and say so where they do. Signed with an Apple Developer ID and notarized by Apple.
 
-> **Official downloads:** Pesto is published only at [copypesto.net](https://copypesto.net). Any other site that
-> offers Pesto is not ours.
+> **Official downloads from Michael Roytman:** Use [copypesto.net/download](https://copypesto.net/download/) for the
+> native Mac app and the [App Store](https://apps.apple.com/app/id6836985597) for iPhone and iPad.
 
 ## Why Pesto
 
-I used Paste and had paid for it. Then it required a recurring subscription, and what I had bought no longer covered it.
-I did not want to rent access to my own clipboard history, so I built the one I wanted: native to the Mac, free for
-everyone, open source, and private by design.
+I had paid for Paste, and my purchase stopped covering new versions when it moved to a subscription. When it looked like
+my old version would stop working with a macOS update, I looked for a replacement. I wanted a visual shelf, an encrypted
+history on my Mac, and a way to keep the clips I use again. I tried other apps and ended up building the one I wanted
+from scratch.
+
+I made Pesto free and open source so anyone looking for a Mac clipboard manager could use it. Later I built the iPhone
+and iPad companion so I could save and reuse clips away from my Mac, with optional sync between my devices.
 
 ## What it does
 
 Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a clip and press Return, or press **⌘1** to
-**⌘9**. It lands in the app you were using, a fraction of a second later; a copy is on the shelf before you reach for it.
+**⌘9**. With Accessibility access, Pesto pastes into the app you were using. Otherwise it copies the clip so you can
+press **⌘V** yourself.
 
 - **Paste All** (**⌘P**) joins the selected text clips with a blank line and pastes them at once.
 - **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.

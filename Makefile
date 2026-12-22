@@ -116,6 +116,8 @@ check-other-pesto:
 .PHONY: run
 run: check-signing check-other-pesto build ## [Develop] Build, sign for stable Accessibility permission, and launch Pesto.app
 	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
+		"$(APP)/Contents/Frameworks/PestoCore.framework"
+	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
 		--entitlements Sources/MediaHelper/PestoMediaHelper.entitlements \
 		"$(APP)/Contents/XPCServices/PestoMediaHelper.xpc"
 	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
@@ -140,6 +142,8 @@ install: check-signing check-other-pesto generate ## [Develop] Build an optimise
 		-destination 'platform=macOS' -derivedDataPath $(RELEASE_BUILD_DIR) \
 		PESTO_DEV_BUILD=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 	rm -rf "$(RELEASE_APP)"/Contents/PlugIns/*.xctest "$(RELEASE_APP)"/Contents/PlugIns/*.xctest.dSYM
+	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
+		"$(RELEASE_APP)/Contents/Frameworks/PestoCore.framework"
 	codesign -f -s "$(DEV_SIGN_IDENTITY)" \
 		--entitlements Sources/MediaHelper/PestoMediaHelper.entitlements \
 		"$(RELEASE_APP)/Contents/XPCServices/PestoMediaHelper.xpc"
@@ -319,7 +323,7 @@ check-mobile-size: generate ## [Develop] Archive the iOS app unsigned (Release, 
 	MOBILE_SIZE_DIR=$(MOBILE_SIZE_DIR) scripts/check-ios-size.sh
 
 .PHONY: check-macos-size
-check-macos-size: generate ## [Develop] Archive the macOS app unsigned (Release) and check its size budget and networkless image decoder
+check-macos-size: generate ## [Develop] Archive the macOS app unsigned (Release) and check size budget, shared PestoCore.framework, and networkless helpers
 	rm -rf $(MACOS_SIZE_DIR)/Pesto.xcarchive
 	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Release \
 		-archivePath $(MACOS_SIZE_DIR)/Pesto.xcarchive \

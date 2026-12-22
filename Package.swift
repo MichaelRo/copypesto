@@ -6,7 +6,8 @@ import PackageDescription
 // predicate.
 // It builds and tests independently of Xcode — useful for CI and fast local iteration. Swift 6 language mode
 // (tools 6.0) already checks concurrency strictly in every target, so no StrictConcurrency flag is set.
-// The full Pesto.app target (in Pesto.yml / Pesto.xcodeproj) depends on this package.
+// PestoCLI and swift test consume this package; Pesto.app and PestoMobile build the same Sources/Core as one dynamic
+// framework per platform in Pesto.yml (PestoCoreMacFramework / PestoCoreFramework).
 
 let package = Package(
     name: "PestoCore",

@@ -9,8 +9,8 @@ This document maps Pesto's module structure, trust and encryption boundaries, ca
 Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) consumed by an `xcodegen`-generated Xcode project (`Pesto.yml`) for macOS 15+ and iOS/iPadOS 18+.
 
 - **`PestoCore` (`Sources/Core`)** holds the UI-free engine (models, CryptoKit encryption, pasteboard watching, SwiftData storage, search, sync, backup, and runtime seams). It never imports `SwiftUI` (`ModuleBoundaryTests`) and builds for both macOS and iOS (`PlatformFenceTests`).
-- **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols; the Mac's `PestoControls` links it. On iOS, Core is one dynamic framework, `PestoCoreFramework` (the same `Sources/Core`, module `PestoCore`, ADR 0020), embedded once in `PestoMobile` and linked without embedding by `PestoShare`, `PestoAutoFill`, `PestoKeyboard` and `PestoWidget`. No extension links `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`).
-- **`PestoCoreNetworking` (`Sources/CoreNetworking`; on iOS the static `PestoCoreNetworkingLibrary`)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`) and test targets link network code (ADR 0005).
+- **`PestoCoreExtension`** is a SwiftPM library product backed by `PestoCore` with zero networking symbols. In the app bundles, Core is one dynamic framework per platform — `PestoCoreMacFramework` on macOS and `PestoCoreFramework` on iOS (the same `Sources/Core`, module `PestoCore`, ADR 0020) — embedded once in the host app (`Pesto` / `PestoMobile`) and linked without embedding by every XPC helper and app extension (`PestoMediaHelper`, `PestoImageDecoder`, `PestoControls`, `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, `PestoWidget`). Neither `PestoCore.framework` nor any extension links `PestoCoreNetworking` (`ExtensionBinaryNetworkTests`, `check-macos-size.sh`, `check-ios-size.sh`).
+- **`PestoCoreNetworking` (`Sources/CoreNetworking`; static `PestoCoreNetworkingMacLibrary` on macOS and `PestoCoreNetworkingLibrary` on iOS)** isolates `LPMetadataProvider`, `URLMetadataFetcher`, `BoundedDownload`, `LinkPreviewLoader`, and `RemoteGIFFetcher` so only the host apps (`Pesto` and `PestoMobile`), `PestoMediaHelper.xpc`, and test targets link network code (ADR 0005).
 - **Host apps, shared UI, XPC helpers, and extensions**: `Pesto` (`Sources/App`, `Sources/Features`, `Sources/Shared`) embeds `PestoControls`, `PestoMediaHelper.xpc` (network/preview parsing), and `PestoImageDecoder.xpc` (sandboxed image/SVG/GIF decoding, ADR 0019); `PestoMobile` (`Sources/Mobile`, `Sources/MobileShared`, `Sources/Shared`) embeds `PestoShare`, `PestoAutoFill`, `PestoKeyboard`, and `PestoWidget`. `Sources/MobileShared` provides iOS card and grid layout views compiled into `PestoMobile`, `PestoAutoFill`, `PestoKeyboard`, and `PestoMobileTests`. `Sources/Widget` provides `RecentClipsWidget` views, timeline provider, and `WidgetSnapshotReader`, compiled into `PestoWidget`, `PestoControls`, and `PestoMobileTests`.
 - **Internal `PestoCore` DAG**: `CoreDirectoryCycleTests` enforces `allowedEdges` so directories under `Sources/Core/` form a strict directed acyclic graph with `Model` as a dependency-free leaf.
 
@@ -18,6 +18,8 @@ Pesto is organized around one cross-platform SwiftPM package (`Package.swift`) c
 flowchart TB
     subgraph MacTargets["macOS Targets (Pesto.yml / Package.swift)"]
         Pesto["Pesto.app<br/>Sources/App + Features + Shared"]
+        PestoMediaHelper["PestoMediaHelper.xpc<br/>Sources/MediaHelper"]
+        PestoImageDecoder["PestoImageDecoder.xpc<br/>Sources/ImageDecoder"]
         PestoControls["PestoControls.appex<br/>Sources/Controls"]
         PestoCLI["PestoCLI (pesto)<br/>Sources/CLI"]
         PestoTests["PestoTests / PestoSnapshotTests / PestoUITests"]
@@ -41,6 +43,11 @@ flowchart TB
         PestoCore["PestoCore<br/>Sources/Core (no SwiftUI)"]
         PestoCoreExtension["PestoCoreExtension<br/>alias of PestoCore, no networking"]
         PestoCoreNetworking["PestoCoreNetworking<br/>Sources/CoreNetworking"]
+    end
+
+    subgraph MacCore["macOS Core (Pesto.yml)"]
+        PestoCoreMacFramework["PestoCoreMacFramework<br/>Sources/Core as one dynamic framework"]
+        PestoCoreNetworkingMacLibrary["PestoCoreNetworkingMacLibrary<br/>static, app + MediaHelper only"]
     end
 
     subgraph IOSCore["iOS Core (Pesto.yml, ADR 0020)"]
@@ -85,11 +92,16 @@ flowchart TB
         Predicate -. "shared value types" .-> Model
     end
 
-    Pesto --> PestoCore
-    Pesto --> PestoCoreNetworking
+    Pesto -. "embeds" .-> PestoCoreMacFramework
+    Pesto --> PestoCoreNetworkingMacLibrary
+    Pesto -. "embeds" .-> PestoMediaHelper
+    Pesto -. "embeds" .-> PestoImageDecoder
     Pesto -. "embeds" .-> PestoControls
+    PestoMediaHelper --> PestoCoreMacFramework
+    PestoMediaHelper --> PestoCoreNetworkingMacLibrary
+    PestoImageDecoder --> PestoCoreMacFramework
     PestoControls --> WidgetSrc
-    PestoControls --> PestoCoreExtension
+    PestoControls --> PestoCoreMacFramework
     PestoCLI --> PestoCore
     PestoTests --> Pesto
 
@@ -110,9 +122,10 @@ flowchart TB
     PestoMobileTests --> PestoMobile
     PestoMobileTests --> WidgetSrc
     PestoMobileTests --> MobileSharedSrc
-    PestoMobileTests --> PestoCoreNetworking
+    PestoMobileTests --> PestoCoreNetworkingLibrary
 
     PestoCoreNetworking --> PestoCore
+    PestoCoreNetworkingMacLibrary --> PestoCoreMacFramework
     PestoCoreNetworkingLibrary --> PestoCoreFramework
     PestoCore --> Import
     PestoCore --> Security

@@ -15,9 +15,12 @@ make generate >/dev/null
 xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Release -destination 'platform=macOS' \
   -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
+[[ -d "$APP/Contents/Frameworks/Sparkle.framework" ]] || { echo "check-release-build: Sparkle is not embedded" >&2; exit 1; }
+[[ -d "$APP/Contents/Frameworks/PestoCore.framework" ]] || { echo "check-release-build: PestoCore.framework is not embedded" >&2; exit 1; }
 [[ -d "$APP/Contents/XPCServices/PestoMediaHelper.xpc" ]] || { echo "check-release-build: PestoMediaHelper.xpc is not embedded" >&2; exit 1; }
 [[ -d "$APP/Contents/XPCServices/PestoImageDecoder.xpc" ]] || { echo "check-release-build: PestoImageDecoder.xpc is not embedded" >&2; exit 1; }
 codesign --force --deep --sign - --options runtime "$APP/Contents/Frameworks/Sparkle.framework"
+codesign --force --sign - --options runtime "$APP/Contents/Frameworks/PestoCore.framework"
 codesign --force --sign - --options runtime --entitlements Sources/MediaHelper/PestoMediaHelper.entitlements "$APP/Contents/XPCServices/PestoMediaHelper.xpc"
 codesign --force --sign - --options runtime --entitlements Sources/ImageDecoder/PestoImageDecoder.entitlements "$APP/Contents/XPCServices/PestoImageDecoder.xpc"
 codesign --force --sign - --options runtime --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex"
@@ -33,5 +36,4 @@ if [[ "$hooks" != "NO" ]]; then
   echo "check-release-build: the Release app allows test hooks (PestoAllowsTestHooks is '$hooks'), so -UITestMode would work in it" >&2
   exit 1
 fi
-[[ -d "$APP/Contents/Frameworks/Sparkle.framework" ]] || { echo "check-release-build: Sparkle is not embedded" >&2; exit 1; }
 echo "release build ok: $flags"

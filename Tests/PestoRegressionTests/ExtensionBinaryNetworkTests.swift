@@ -3,7 +3,8 @@ import Foundation
 import Testing
 
 /// Extensions (`PestoAutoFill`, `PestoShare`, `PestoWidget`, `PestoKeyboard`) link the iOS `PestoCoreFramework` and
-/// `PestoControls` links `PestoCoreExtension` (both the slim `PestoCore` sources), and never `PestoCoreNetworking`.
+/// `PestoControls` links the macOS `PestoCoreMacFramework` (both the slim `PestoCore` sources), never
+/// `PestoCoreNetworking`.
 /// Proving "no network code" requires inspecting the built binary/object symbols, not just source text.
 @Suite("Extension Core binary carries no network symbols")
 struct ExtensionBinaryNetworkTests {
@@ -14,16 +15,26 @@ struct ExtensionBinaryNetworkTests {
         "BoundedDownload",
         "LPMetadataProvider",
         "NSURLSession",
+        "NSURLConnection",
+        "nw_connection_",
         "URLSession"
     ]
 
-    private static let extensionTargets = [
-        "PestoControls",
+    private static let macExtensionTargets = [
+        "PestoImageDecoder",
+        "PestoControls"
+    ]
+
+    private static let iosExtensionTargets = [
         "PestoShare",
         "PestoAutoFill",
         "PestoKeyboard",
         "PestoWidget"
     ]
+
+    private static var extensionTargets: [String] {
+        macExtensionTargets + iosExtensionTargets
+    }
 
     private static func coreObjectFiles() throws -> [URL] {
         let buildRoot = SourceTree.repositoryRoot.appendingPathComponent(".build")
@@ -111,32 +122,47 @@ struct ExtensionBinaryNetworkTests {
                 range: NSRange(location: 0, length: nsAfter.length)
             )?.range
             let targetBlock = nextRange.map { nsAfter.substring(to: $0.location) } ?? afterTarget
-            let linksSlimCore = targetBlock.contains("product: PestoCoreExtension")
-                || targetBlock.contains("target: PestoCoreFramework")
+            let expectedFramework = Self.macExtensionTargets.contains(target)
+                ? "PestoCoreMacFramework"
+                : "PestoCoreFramework"
             #expect(
-                linksSlimCore,
-                "\(target) must depend on product: PestoCoreExtension (Mac) or target: PestoCoreFramework (iOS)"
+                targetBlock.contains("target: \(expectedFramework)\n        embed: false"),
+                "\(target) must link \(expectedFramework) with embed: false so the host app embeds Core once"
             )
-            if targetBlock.contains("target: PestoCoreFramework") {
-                #expect(
-                    targetBlock.contains("target: PestoCoreFramework\n        embed: false"),
-                    "\(target) must not embed PestoCoreFramework: the app embeds it once (ADR 0020)"
-                )
-                #expect(
-                    !targetBlock.contains("path: Sources/Core\n"),
-                    "\(target) must not compile Core's sources into itself"
-                )
-            }
+            #expect(
+                !targetBlock.contains("path: Sources/Core\n"),
+                "\(target) must not compile Core's sources into itself"
+            )
             #expect(
                 !targetBlock.contains("PestoCoreNetworking"),
                 "\(target) must not depend on PestoCoreNetworking"
+            )
+        }
+
+        for frameworkTarget in ["PestoCoreMacFramework", "PestoCoreFramework"] {
+            let marker = "\n  \(frameworkTarget):\n"
+            let afterTarget = try #require(
+                ("\n" + targetsSection).components(separatedBy: marker).dropFirst().first,
+                "missing target \(frameworkTarget) in Pesto.yml"
+            )
+            let nextTargetPattern = try NSRegularExpression(pattern: #"\n  [A-Za-z]"#)
+            let nsAfter = afterTarget as NSString
+            let nextRange = nextTargetPattern.firstMatch(
+                in: afterTarget,
+                range: NSRange(location: 0, length: nsAfter.length)
+            )?.range
+            let targetBlock = nextRange.map { nsAfter.substring(to: $0.location) } ?? afterTarget
+            #expect(
+                !targetBlock.contains("CoreNetworking"),
+                "\(frameworkTarget) must not depend on or compile CoreNetworking"
             )
         }
     }
 
     @Test("when scanning extension sources, none import PestoCoreNetworking")
     func whenScanningExtensionSources_thenNoneImportNetworking() throws {
-        let files = try SourceTree.swiftFiles(in: "Widget", minimum: 10)
+        let files = try SourceTree.swiftFiles(in: "ImageDecoder", minimum: 1)
+            + SourceTree.swiftFiles(in: "Widget", minimum: 10)
             + SourceTree.swiftFiles(in: "Controls", minimum: 1)
             + SourceTree.swiftFiles(in: "MobileShare", minimum: 3)
             + SourceTree.swiftFiles(in: "MobileAutoFill", minimum: 2)

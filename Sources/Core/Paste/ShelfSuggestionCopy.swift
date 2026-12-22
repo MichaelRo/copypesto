@@ -67,7 +67,7 @@ public enum ShelfSuggestionCopy {
                 localized: "You opened the shelf from the menu bar \(opens) times. A shortcut opens it from any app."
             )
         case let .backUpPinned(clips):
-            String(localized: "\(clips) pinned clips are only on this Mac. Back them up?")
+            String(localized: "\(clips) saved clips are only on this Mac. Back them up?")
         case let .previousClipShortcut(pastes):
             String(localized: "You pasted the clip before the last \(pastes) times. A shortcut pastes it from any app.")
         case let .plainTextShortcut(pastes, keys):

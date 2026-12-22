@@ -51,11 +51,9 @@ would rather have ⇧⌘V for something else, record a different shortcut for *O
 
 ## Is it on the Mac App Store?
 
-No. Pesto is not on the Mac App Store.
-
-Mac App Store apps run in a sandbox that prohibits monitoring the clipboard in the background while other applications are active. Pasting clips directly into the frontmost app also requires Accessibility access, which App Store apps cannot use for keystroke synthesis.
-
-Pesto is distributed directly and notarized by Apple so macOS Gatekeeper accepts it without sandbox limitations.
+No. Pesto for Mac is not on the Mac App Store. Download it from [copypesto.net](https://copypesto.net/download/). It is
+signed with an Apple Developer ID and notarized by Apple. The iPhone and iPad app is on the
+[App Store](https://apps.apple.com/app/id6836985597).
 
 ## Does Pesto send my clipboard anywhere?
 

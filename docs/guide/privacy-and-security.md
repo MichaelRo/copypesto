@@ -51,7 +51,7 @@ Without the permission, Pesto still keeps your history, and pasting from the she
 press ⌘V yourself.
 
 ## Encryption
-The content of everything you copy, its preview, and the titles, notes, tags and marks you add are encrypted with AES-256-GCM before it is written to disk. The
+The content of everything you copy (colors aside), its preview, and the titles, notes, tags and marks you add are encrypted with AES-256-GCM before it is written to disk. The
 key is random, created on first launch and kept in your login Keychain for this Mac only; it is never sent anywhere.
 To notice clips that look alike, Pesto keeps a small fingerprint of each ordinary text clip's words (never a secret, a clip that
 expires, or a picture) and the days it was pasted, sealed with the clip's titles and notes. It is not in a backup, it is

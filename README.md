@@ -9,7 +9,7 @@
 <p align="center"><b>Find and paste what you copied earlier.</b></p>
 
 <p align="center">
-Pesto is a free, open-source clipboard manager for macOS 15 and later. Press ⇧⌘V to bring up a visual shelf of the text, links, pictures and files you copied. Pick a clip and press Return to paste it. Saved clip content is <a href="docs/guide/privacy-and-security.md">encrypted on disk</a>.
+Pesto is a free, open-source clipboard manager for macOS 15 and later. Press ⇧⌘V to bring up a visual shelf of the text, links, pictures and files you copied. Pick a clip and press Return to paste it. Saved clip content is <a href="docs/guide/privacy-and-security.md">encrypted on disk</a>; color values are the exception.
 </p>
 
 <p align="center">
@@ -93,17 +93,18 @@ has it, and simple rules when it does not.
 
 More in [Using Pesto](docs/guide/using-pesto.md).
 
-## A clipboard that remembers, and tells no one
+## A clipboard that remembers, and shows what it sends
 
 - Your history is **encrypted on your Mac** with AES-256-GCM, under a key kept in your login Keychain. No account, no
   analytics, and no server that receives your clips. Remote link/GIF fetches and untrusted image, SVG, and PDF decoding run in separate App-Sandboxed Mac helper processes (`PestoMediaHelper.xpc` and networkless `PestoImageDecoder.xpc`) isolated from your Keychain keys and encrypted store. Backup is off until you turn it on, and it is one encrypted file
-  only you can open, even in iCloud Drive. Optional folder sync uses quantum-resistant hybrid key exchange (X-Wing:
+  that opens with your passphrase or recovery key, even in iCloud Drive. Optional folder sync uses quantum-resistant hybrid key exchange (X-Wing:
   ML-KEM-768 + X25519) on macOS 26 and iOS and iPadOS 26 or later. Sync files carry hybrid Ed25519 + ML-DSA-65
   signatures, with X25519 and Ed25519 fallback on macOS 15 and iOS and iPadOS 18.
-- **Secrets** (card numbers, keys, tokens, passwords) are masked on the shelf and never indexed. Copies that an app
+- **Secrets** (card numbers, keys, tokens, password lines) are masked on the shelf and never indexed, though a bare
+  password can look like ordinary text. Copies that an app
   marks as concealed, such as those from password managers, are ignored.
 - **No clip is sent to an AI service.** On-device AI runs with Apple Intelligence on your Mac, and only there.
-- Pesto makes only a few requests: update checks (switchable in Settings) and link previews (on from setup for a new install, switchable in Privacy) and links you open.
+- Pesto makes only a few requests: update checks and downloads, link previews and GIF fetches (on from setup for a new install, switchable in Privacy), and links you open.
 - Optional Touch ID lock, and **Clear Everything** in Settings, under Data.
 
 The full list of what is stored and sent, including what encryption does *not* protect, is in
@@ -132,7 +133,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
 - **Only this Mac, unless you say otherwise.** Copies from your iPhone or another Mac reach Pesto through Universal
   Clipboard. Setup keeps them on for a new install (you can switch them off in Privacy); find them with the Other Devices filter.
 - **On-device AI** (needs Apple Intelligence on macOS 26 or later; Describe Image needs macOS 27): summarize,
-  translate (into English, or English into Spanish), extract, describe a picture. Grayed out with the reason when your Mac cannot.
+  translate (into English, or English into Spanish), extract, describe a picture. Hidden on a Mac that cannot run them; grayed out with the reason when a setting or a download would fix it.
 - **Encrypted backup.** One encrypted file for this Mac in iCloud Drive or a folder you choose, protected by a
   passphrase or a recovery key you can show again later. The *Back up this Mac* switch is off until you turn it on, and
   per Mac. Restoring on another Mac is a manual step that counts what it would add before you confirm it. On iPhone and

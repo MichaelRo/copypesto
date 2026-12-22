@@ -59,12 +59,12 @@ Check each line against the build being submitted: a feature that is not in it c
 
 > A tighter lid on the jar and a smoother ride on iPhone and iPad.
 >
-> • Faster launch and smoother scrolling: launch migrations, link preview cache loading, and sync folder startup now run off the main thread
+> • Faster launch and smoother scrolling
 > • One-tap .pesto collection import straight from the Share sheet, plus clearer icons for .pesto files
-> • Hide pictures with Treat as Secret, and confirm per-clip Not a Secret overrides behind Face ID, Touch ID, or your passcode without relaxing future detection
-> • Language-agnostic Ask Pesto search (including Hebrew), newest-first AutoFill All, and a Paste button that hides automatically once a copy is added
-> • Larger animated GIF support (up to 16 MB with adaptive downsampling) and better embossed card number recognition in pictures
-> • Security and sync hardening: pinned peer post-quantum keys per epoch, stricter History Lock clock-rollback checks for AutoFill and the keyboard, immediate cache purges on lock or key loss, and cleaner Sync reset recovery
+> • Hide pictures with Treat as Secret, and if Pesto masks a clip by mistake, Not a Secret can show it after Face ID, Touch ID, or your passcode. Card numbers and known key formats ask you to confirm first, and later copies stay covered
+> • Ask Pesto understands more languages (including Hebrew), AutoFill’s All list shows newest first, and the Paste button hides once a copy is added
+> • Larger animated GIFs (up to 16 MB) and better reading of raised card numbers in pictures
+> • Stronger security: AutoFill and the keyboard now lock if the device clock is set back to before their list was last updated, and cached previews are removed as soon as you lock. Reset Sync recovers more cleanly
 
 Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
 

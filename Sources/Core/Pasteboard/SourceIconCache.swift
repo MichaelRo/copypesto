@@ -17,8 +17,10 @@ public final class SourceIconCache {
     #if DEBUG
     private var nameOnlyFixtures: Set<String> = []
 
-    public func installFixtureRecords(_ fixtureRecords: [SourceAppRecord]) {
-        for record in fixtureRecords {
+    /// With `drawingIcons`, an app that this Mac has shows its own icon, and keeps the fixture's name and color.
+    public func installFixtureRecords(_ fixtureRecords: [SourceAppRecord], drawingIcons: Bool = false) {
+        for fixture in fixtureRecords {
+            let record = drawingIcons ? Self.withIcon(fixture) : fixture
             records[record.bundleID] = record
             images[record.bundleID] = nil
             if record.iconData.isEmpty {
@@ -27,6 +29,15 @@ public final class SourceIconCache {
                 nameOnlyFixtures.remove(record.bundleID)
             }
         }
+    }
+
+    private static func withIcon(_ fixture: SourceAppRecord) -> SourceAppRecord {
+        let found = SourceAppResolver.computeRecord(bundleID: fixture.bundleID)
+        guard found.displayName != SourceAppRecord.unknownDisplayName else { return fixture }
+        return SourceAppRecord(
+            bundleID: fixture.bundleID, displayName: fixture.displayName, iconData: found.iconData,
+            dominantColorHex: fixture.dominantColorHex
+        )
     }
 
     public func isNameOnlyFixture(forBundleID bundleID: String?) -> Bool {

@@ -49,7 +49,6 @@ struct FillInPromptView: View {
         .frame(width: 340, alignment: .leading)
         .background { shape.fill(Color.opaqueSurface.opacity(0.94)).adaptiveMaterialBackground(in: shape) }
         .overlay { shape.strokeBorder(.primary.opacity(0.14), lineWidth: 1) }
-        .shadow(color: .black.opacity(0.25), radius: 14, y: 5)
         .defaultFocus($focused, model.fields.first(where: { isTyped($0) })?.label)
         .task {
             // The panel becomes key a moment after the view appears, so the first request alone does not stick.

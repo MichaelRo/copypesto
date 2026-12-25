@@ -42,7 +42,7 @@ extension ShowcaseArt {
             draw(Line(text: "BOARDING PASS", y: passHeight - 152, size: 34, bold: true, hex: "FAF7EE"))
             draw(Line(text: "PS 142  GENOA", y: 196, size: 40, bold: true, hex: "2B2F2A"))
             draw(Line(text: "GATE B7", y: 126, size: 54, bold: true, hex: "2F7A49"))
-            draw(Line(text: "MAMMA MIA  2:05 PM", y: 78, size: 26, bold: false, hex: "2B2F2A"))
+            draw(Line(text: "SEAT 14A  6:05 AM", y: 78, size: 26, bold: false, hex: "2B2F2A"))
         }
     }
 }

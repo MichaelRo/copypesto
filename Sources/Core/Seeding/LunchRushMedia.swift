@@ -8,18 +8,16 @@ import Foundation
 import ImageIO
 import Synchronization
 
-/// The GIF, the PDF and the short video of the Lunch Rush shelf, drawn in code by `ShowcaseArt`, so the demo shows
-/// every
-/// kind of clip without shipping or borrowing a file. The PDF and the video are written to a temporary folder
-/// because
-/// Pesto keeps those as file clips.
+/// The GIF, the PDF and the short video of the Lunch Rush shelf. The GIF and the video are the mortar of
+/// `design/sample-clips`, or a drawn jar in a build without that folder. The PDF and the video are written to a
+/// temporary folder because Pesto keeps those as file clips.
 enum LunchRushMedia {
     private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-lunch-rush")
 
     /// Made once: the seed is read more than once per run, and two writers on one file fail.
-    static let pestoGIF = makeGIF()
+    static let pestoGIF = SampleClipFile.data("pounding.gif") ?? makeGIF()
     static let recipePDF = makePDF()
-    static let jarVideo = makeVideo()
+    static let jarVideo = sampleVideo() ?? makeVideo()
 
     /// The shelf shows a GIF at its own size, cropped to the middle, so it is made about as large as a card.
     private static let gifSize = (width: 320, height: 214)
@@ -97,6 +95,19 @@ enum LunchRushMedia {
         "A pinch of salt, her pinch"
     ]
 
+    private static let videoFile = folder.appendingPathComponent("pesto-spoon.mp4")
+
+    private static func sampleVideo() -> URL? {
+        guard let video = SampleClipFile.data("pounding.mp4") else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try video.write(to: videoFile, options: .atomic)
+            return videoFile
+        } catch {
+            return nil
+        }
+    }
+
     /// Two seconds of the jar being stirred, as an H.264 file. The writer runs on a queue of its own and the wait
     /// has an
     /// end: a test that asks for the video from a Swift-concurrency thread (the test runner fills that pool with
@@ -113,7 +124,7 @@ enum LunchRushMedia {
     }
 
     private static func writeVideo() -> URL? {
-        let url = folder.appendingPathComponent("pesto-spoon.mp4")
+        let url = videoFile
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: url)
         guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return nil }

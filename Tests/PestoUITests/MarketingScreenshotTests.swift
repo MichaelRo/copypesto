@@ -26,7 +26,7 @@ final class MarketingScreenshotTests: PestoUITestCase {
             if mode == "dark" { app.terminate() }
             var launchDefaults = [
                 "hasOnboarded": "true", "cardSize": "large", "accentColorHex": "brand",
-                "linkPreviewsEnabled": "false", "appearanceMode": mode
+                "linkPreviewsEnabled": "true", "appearanceMode": mode
             ]
             launchDefaults.merge(defaults) { _, new in new }
             launch(seed: "marketing", defaults: launchDefaults, backdrop: backdrop)
@@ -163,7 +163,7 @@ final class MarketingScreenshotTests: PestoUITestCase {
         try inBothAppearances { mode in
             showOverlay()
             parkPointer()
-            for _ in 0..<8 {
+            for _ in 0..<5 {
                 overlay.typeKey(.rightArrow, modifierFlags: [])
             }
             let secret = card(containing: "card number")

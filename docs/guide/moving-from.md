@@ -17,6 +17,8 @@ Bring your clipboard history, pinned clips or snippets into Pesto from other app
   older part of a big import is removed at the next cleanup (the import tells you how many clips that is). Paste's import leaves those clips out instead.
 
 ## How Pesto finds and imports your history
+[Watch an import](https://copypesto.net/features/#import). You see what the other app holds before anything comes over.
+
 If another supported clipboard manager is installed when you finish setup, the shelf shows a one-time line offering to bring its history
 over. With one app, *Import…* opens *Settings → Data* at that app's import. With several ("You have Paste and Maccy"), *Choose…* opens
 *Settings → Data* at **Found on this Mac**, a card with a row for each app and its own *Import…* button; you import them one at a

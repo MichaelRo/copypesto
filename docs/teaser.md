@@ -31,7 +31,7 @@ make teaser TEASER_MUSIC=~/Downloads/morning_in_the_piazza.mp4   # frames, then 
 - `scripts/teaser.sh` writes the app commit it took the frames from to `video/teaser/FRAMES-SOURCE` in the website repo.
 - After `make teaser`, in the website repo: `npm run build`, then `npm run poster` (the poster is remade every time the film is:
   it draws the same shelf frames), then `npx vitest run`, look at both films and both posters, then commit the changed files
-  (`public/video`, `public/og.png`, `design/social`) in the website pull request.
+  (`public/video`, `public/og.jpg`, `design/social`) in the website pull request.
 
 ## What the frame test does
 

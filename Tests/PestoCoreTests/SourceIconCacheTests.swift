@@ -41,5 +41,15 @@ struct SourceIconCacheTests {
         #expect(cache.isNameOnlyFixture(forBundleID: notes.bundleID))
         #expect(!cache.isNameOnlyFixture(forBundleID: "com.apple.finder"))
     }
+
+    @Test("a fixture that draws icons shows the app's own, with the fixture's name and color")
+    func whenFixtureDrawsIcons_thenTheAppShowsItsOwn() throws {
+        let cache = SourceIconCache()
+        let finder = try #require(MarketingSeed.sourceApps.first { $0.displayName == "Finder" })
+        cache.installFixtureRecords([finder], drawingIcons: true)
+        #expect(cache.image(forBundleID: finder.bundleID) != nil)
+        #expect(!cache.isNameOnlyFixture(forBundleID: finder.bundleID))
+        #expect(cache.record(for: finder.bundleID).dominantColorHex == finder.dominantColorHex)
+    }
     #endif
 }

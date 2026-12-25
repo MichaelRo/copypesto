@@ -79,6 +79,8 @@ public enum MarketingBackdropStyle: String, Equatable, Sendable {
     #if DEBUG
     case white
     case busy
+    /// `plain`, with a page that shows what the test pasted (`MarketingPage`).
+    case page
     #endif
 }
 
@@ -211,11 +213,12 @@ public struct RuntimeConfiguration: Equatable, Sendable {
             )
         }
         let session = environment["PESTO_UITEST_SESSION"].flatMap { $0.isEmpty ? nil : $0 } ?? defaultSession
+        let seed = environment["PESTO_UITEST_SEED"].flatMap(SeedProfile.init(rawValue:)) ?? .basic
         return RuntimeConfiguration(
             mode: mode,
             session: session,
             seedKeySession: environment["PESTO_UITEST_KEY_SEED"].flatMap { $0.isEmpty ? nil : $0 },
-            seed: environment["PESTO_UITEST_SEED"].flatMap(SeedProfile.init(rawValue:)) ?? .basic,
+            seed: seed,
             accessibility: environment["PESTO_UITEST_ACCESSIBILITY"].flatMap(AccessibilityStub.init(rawValue:))
                 ?? .trusted,
             directory: environment["PESTO_UITEST_DIR"].flatMap(temporaryDirectory(from:)),
@@ -229,7 +232,9 @@ public struct RuntimeConfiguration: Equatable, Sendable {
             aiFixture: environment["PESTO_UITEST_AI_FIXTURE"] == "1",
             suggestionsLive: environment["PESTO_UITEST_SUGGESTIONS_LIVE"] == "1",
             fakeUpdates: environment["PESTO_UITEST_UPDATES"] == "1",
-            linkPreviewStubMillis: environment["PESTO_UITEST_LINK_STUB_MS"].flatMap(Int.init),
+            // The sample library brings its link's picture with it, and a card shows one only while previews are on.
+            linkPreviewStubMillis: environment["PESTO_UITEST_LINK_STUB_MS"].flatMap(Int.init)
+                ?? (seed == .marketing ? 50 : nil),
             menuBarIsFull: environment["PESTO_UITEST_MENUBAR_FULL"] == "1",
             menuBarHasRoom: environment["PESTO_UITEST_MENUBAR_ROOM"] == "1",
             pasteboardAccess: environment["PESTO_UITEST_PASTEBOARD_ACCESS"]

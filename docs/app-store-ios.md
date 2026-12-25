@@ -135,12 +135,13 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 
 App Store Connect needs the largest iPhone (**6.9-inch Display**, `1320 × 2868`) and largest iPad (**13-inch Display**, `2752 × 2064`) sizes, as **opaque 24-bit RGB PNGs (no alpha channel)**.
 
-`make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`, seeded with `PESTO_UITEST_SEED=marketing`) and `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`, rendering the real `KeyboardRootView`, `RecentClipsView`, and `InsertPickerView`), exports raw shots to `.build/app-store/raw/`, and runs `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) to produce captioned, opaque RGB frames in `.build/app-store/framed/`:
+The pictures are put together in the website repo, with the renderer that made Pesto's film. On a Mac with both repos side by side, in the website repo:
 
-- **iPhone (6.9-inch, `.build/app-store/framed/iphone/`):** `01-library`, `02-keyboard`, `03-search-in-pictures`, `04-widget`, `05-snippet-fill`, `06-autofill`, `07-copy-as`, `08-sync`
-- **iPad (13-inch, `.build/app-store/framed/ipad/`):** `01-library`, `02-keyboard`, `03-inspector`, `04-smart-rules`, `05-collections`
+```bash
+video/pictures/make.sh store record
+```
 
-Drop-in files in `.build/app-store/manual/` (`iphone-keyboard.png`, `iphone-widget.png`, `iphone-autofill.png`, `ipad-keyboard.png`) still override the automated extension shots if ever needed.
+It captures the app on a Simulator of its own (`scripts/store-set.sh`, `StoreSetTests`), renders the marble, sets the words and writes opaque pictures to `.build/app-store/framed/iphone` (6 pictures) and `.build/app-store/framed/ipad` (5) here, where the uploader looks for them. Leave `record` out to redo the words or the layout from the last captures. Its `README.md` says where the words and the layout are.
 
 To upload automatically via the App Store Connect API (`scripts/upload-app-store-screenshots.mjs`, `scripts/upload-app-store-metadata.mjs`, and `make upload-mobile`):
 ```bash
@@ -152,13 +153,13 @@ Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata
 
 ### Creative Assets (Header and Search)
 
-`make pictures` and `.github/workflows/ios-app-store.yml` also run `make render-app-store-artwork` (`scripts/render-app-store-artwork.mjs`) to generate opaque 24-bit RGB PNGs in `.build/app-store/artwork/`, on the release-art ground (`docs/design/release-art.md`):
+`make pictures` and `.github/workflows/ios-app-store.yml` run `make render-app-store-artwork` (`scripts/render-app-store-artwork.mjs`) to write opaque 24-bit RGB PNGs into `.build/app-store/artwork/`. The photographs are in `design/app-store/`. To make them again, run `video/pictures/make.sh artwork` in the website repo:
 
 - `universal.png` (`5244 × 2950`, 16:9, Apple Art Safe Area `x=1921, y=660, w=1402, h=962`)
 - `header.png` (`3840 × 1646`, 21:9, Apple Art Safe Area `x=1097, y=493, w=1646, h=661`)
-- `search.png` (`3840 × 2560`, 3:2, Apple Art Safe Area `x=836, y=765, w=2168, h=1030`) — rendered locally, skipped by default on upload so App Store Search shows the three framed portrait iPhone screenshots; pass `--only search` to upload explicitly.
+- `search.png` (`3840 × 2560`, 3:2, Apple Art Safe Area `x=836, y=765, w=2168, h=1030`) — rendered locally, skipped by default on upload so App Store Search shows the first three iPhone pictures; pass `--only search` to upload explicitly.
 
-Pass `DEBUG_GUIDES=1 make render-app-store-artwork` to also write safe-area and 10%-inset overlay PNGs into `.build/app-store/artwork/guides/`. To upload Creative Assets to App Store Connect's Asset Library via the ASC API (or run the `upload_artwork` job in `.github/workflows/ios-app-store.yml`):
+To see the safe areas, run `python3 video/pictures/artwork.py <folder> 24 0.3 safe` in the website repo. To upload Creative Assets to App Store Connect's Asset Library via the ASC API (or run the `upload_artwork` job in `.github/workflows/ios-app-store.yml`):
 
 ```bash
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-artwork

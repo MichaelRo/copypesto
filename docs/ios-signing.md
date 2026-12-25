@@ -77,17 +77,17 @@ Each release (locally):
    `.build/xcode-ios-app/Pesto-iOS.xcarchive`, signed for the team the `Makefile` finds (`APPLE_TEAM_ID`). Pass `MOBILE_BUILD_NUMBER=<n>` to override `CURRENT_PROJECT_VERSION` across the app and all extensions.
 2. Upload the archive automatically (`ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-mobile`), or `open .build/xcode-ios-app/Pesto-iOS.xcarchive` in Xcode's Organizer (Distribute App → App Store Connect → Upload).
 3. Regenerate and upload the App Store screenshots and metadata automatically:
-   - `make pictures` (runs `StoreScreenshotTests` + `StoreExtensionScreenshotTests` + `make frame-app-store-screenshots` into `.build/app-store/framed/`)
+   - `video/pictures/make.sh store record` in the website repo (writes to `.build/app-store/framed/` here, see `docs/app-store-ios.md`)
    - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots`
    - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-metadata`
 4. In App Store Connect, confirm App Privacy ("No, we do not collect data from this app"), Pricing (Free), and Review Contact Info, attach the processed build, and submit.
 
 ## GitHub Actions (`iOS App Store` workflow)
 
-`.github/workflows/ios-app-store.yml` (`workflow_dispatch`) runs the same pipeline on GitHub Actions using Xcode cloud-managed automatic signing (no `.p12` certificate secret in CI):
-- `screenshots` (`xcode-27`, no secrets) captures iPhone + iPad screenshots, frames them, validates them with `DRY_RUN=1`, and uploads the `app-store-framed-screenshots` artifact.
-- `upload-screenshots` (`ubuntu-24.04`, `environment: release`), `upload-metadata` (`ubuntu-24.04`, `environment: release`), `archive-build` (`xcode-27`, `environment: release`), and `upload-build` (`xcode-27`, `environment: release`) require the `release` environment secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`, `APPLE_TEAM_ID`), where the ASC API key must hold **Admin** or **App Manager** permissions for cloud-managed distribution signing.
-- Heavy capture/archive jobs are separated from fast upload jobs so GitHub Actions' **Re-run failed jobs** retries an upload without rebuilding or re-capturing.
+`.github/workflows/ios-app-store.yml` (`workflow_dispatch`) runs the artwork, metadata and build steps on GitHub Actions using Xcode cloud-managed automatic signing (no `.p12` certificate secret in CI):
+- `render-artwork` (`xcode-27`, no secrets) renders the App Store artwork, validates it with `DRY_RUN=1`, and uploads the `app-store-creative-artwork` artifact. The App Store pictures are made and uploaded from a Mac.
+- `upload-artwork` (`ubuntu-24.04`, `environment: release`), `upload-metadata` (`ubuntu-24.04`, `environment: release`), `archive-build` (`xcode-27`, `environment: release`), and `upload-build` (`xcode-27`, `environment: release`) require the `release` environment secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`, `APPLE_TEAM_ID`), where the ASC API key must hold **Admin** or **App Manager** permissions for cloud-managed distribution signing.
+- The heavy archive job is separated from fast upload jobs so GitHub Actions' **Re-run failed jobs** retries an upload without rebuilding.
 
 ## Distribution
 

@@ -90,7 +90,7 @@ public enum LunchRushSeed {
             ("Yes. The pine nut supplier passed the September audit.", messages)
         ]
         captures += chatter.map { SeedFixtures.textCapture($0.0, app: $0.1) }
-        captures.append(SeedFixtures.pictureCapture(ShowcaseArt.boardingPass()))
+        captures.append(photo("pass.jpg", otherwise: ShowcaseArt.boardingPass()))
         captures += supplierLinks.map { SeedFixtures.textCapture($0.url, app: safari) }
         // The card reaches the shelf as a copy from a message, so the card is a Messages clip in the film.
         captures += richClips().reversed().map {
@@ -105,6 +105,14 @@ public enum LunchRushSeed {
         return captures
     }
 
+    private static func photo(_ name: String, otherwise drawing: @autoclosure () -> Data) -> PasteboardCapture {
+        let picture = SampleClipFile.data(name) ?? drawing()
+        return PasteboardCapture(
+            typeIdentifier: SampleClipFile.typeIdentifier(of: picture), payload: picture,
+            frontmostBundleID: "com.apple.Preview", contentHash: SeedFixtures.hash(of: picture)
+        )
+    }
+
     /// Newest first, as the shelf shows them: the masked card opens it, then the six clips of the finale
     /// side by side (a photo, a GIF, a colour, a link, a line of code and a PDF), then the rest of the
     /// kinds.
@@ -112,7 +120,7 @@ public enum LunchRushSeed {
         let gif = LunchRushMedia.pestoGIF
         var clips: [PasteboardCapture] = [
             SeedFixtures.textCapture(cardNumber, app: safari),
-            SeedFixtures.pictureCapture(ShowcaseArt.basilInSunglasses()),
+            photo("leaf.jpg", otherwise: ShowcaseArt.basilInSunglasses()),
             PasteboardCapture(
                 typeIdentifier: "com.compuserve.gif", payload: gif, frontmostBundleID: safari,
                 contentHash: SeedFixtures.hash(of: gif)
@@ -130,13 +138,13 @@ public enum LunchRushSeed {
                     + "Toast the nuts first.",
                 app: notes
             ),
-            SeedFixtures.pictureCapture(ShowcaseArt.recipeCard()),
+            photo("mortar.jpg", otherwise: ShowcaseArt.recipeCard()),
             SeedFixtures.textCapture(
                 "func scale(_ grams: Double, by servings: Int) -> Double {\n    grams * Double(servings) / 4\n}",
                 app: "com.apple.dt.Xcode"
             ),
             SeedFixtures.textCapture("{ \"recipe\": \"pesto\",\n  \"servings\": 4 }", app: "com.apple.Terminal"),
-            SeedFixtures.pictureCapture(ShowcaseArt.pineNuts()),
+            photo("table.jpg", otherwise: ShowcaseArt.pineNuts()),
             SeedFixtures.textCapture("#2F7A49", app: "com.apple.ColorSyncUtility")
         ]
         return clips

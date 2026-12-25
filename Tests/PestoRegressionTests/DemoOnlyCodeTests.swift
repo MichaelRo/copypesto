@@ -7,6 +7,7 @@ struct DemoOnlyCodeTests {
     private let files = [
         "Sources/Core/Seeding/LunchRushSeed.swift",
         "Sources/Core/Seeding/LunchRushMedia.swift",
+        "Sources/Core/Runtime/SampleClipFile.swift",
         "Sources/Core/Runtime/ShowcaseArt+Basil.swift",
         "Sources/Core/Runtime/ShowcaseArt+BoardingPass.swift",
         "Sources/Core/Runtime/ShowcaseArt+Jar.swift",
@@ -19,6 +20,7 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Storage/TeaserDevicesSeed.swift",
         "Sources/Core/Storage/TeaserDevicesSeed+Install.swift",
         "Sources/Mobile/UITestLayout.swift",
+        "Sources/Features/Marketing/MarketingPage.swift",
         "Sources/Core/Storage/Sync/SyncUITestSeed.swift"
     ]
 

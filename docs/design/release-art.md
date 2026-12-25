@@ -1,10 +1,9 @@
 # Release art
 
-Every picture Pesto ships outside the app shares one ground. In this repository that is the installer window
-(`scripts/make-dmg-background.swift`), the App Store frames (`scripts/frame-app-store-screenshots.mjs`), the App Store
-Connect Creative Assets (`scripts/render-app-store-artwork.mjs`) and the announcement's QR code (`CompanionQRCode`, ADR 0001). On the website (`copypesto-website`) it is the App Store QR code
-(`src/components/AppStoreQR.astro`) and the social card (`scripts/make-og.mjs`). Change the recipe here and in each of
-them together.
+The drawn pictures Pesto ships outside the app share one ground. In this repository that is the installer window
+(`scripts/make-dmg-background.swift`) and the announcement's QR code (`CompanionQRCode`, ADR 0001). On the website
+(`copypesto-website`) it is the App Store QR code (`src/components/AppStoreQR.astro`). Change the recipe here and in
+each of them together.
 
 | Part | Recipe |
 |---|---|
@@ -15,5 +14,5 @@ them together.
 | Type | SF Pro bold in `#2B2F2A` for the line, the same at 68% or more for the line under it and 70% or more for small print (at least 4.5:1 on the cream). |
 | Mark | The jar with its p from `design/master/pesto-jar.svg` (ADR 0013), on its basil ground. |
 
-The pictures inside the frames come from `make pictures`. Whenever the pictures are retaken,
-`make frame-app-store-screenshots` frames them again, so every release carries the current screens on the same ground.
+The App Store pictures, its header artwork, the preview videos and the social card do not use this ground. They are photographed on the
+marble of Pesto's film, by `video/pictures/make.sh` in the website repo.

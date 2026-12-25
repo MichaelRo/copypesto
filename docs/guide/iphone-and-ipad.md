@@ -11,6 +11,8 @@ Shortcuts or the Pesto keyboard. You put them back with AutoFill, the keyboard o
 Your clips are cards in one grid. On iPad, a sidebar lists your collections on wider windows, and drag and drop and
 keyboard shortcuts work as you expect.
 
+![The Pesto library on iPad: collections in the sidebar, clips as cards beside it.](../images/ipad-light.png)
+
 - **Search and Ask Pesto.** Search matches the first 500 characters of each clip, titles, notes, link titles and the
   text inside pictures. Chips filter by kind, time, source app or *Other Devices*. **Ask** turns a sentence into
   filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
@@ -60,6 +62,8 @@ Pesto keeps copies from your Mac or another device that arrive through Apple's U
 you turn it off. Clips from your synced devices arrive either way.
 
 ## Putting clips back in other apps
+
+![Pesto on iPhone: the library, the Pesto keyboard putting an address into a message, and the widget on the Home Screen.](../images/iphone-light.png)
 
 ### AutoFill
 AutoFill inserts a text clip, a link or a snippet into a text field without leaving the app you are in. Apple groups all text-insertion providers under *AutoFill & Passwords* in iOS Settings; Pesto never stores, reads or fills passwords, passkeys or one-time codes.

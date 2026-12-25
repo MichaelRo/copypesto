@@ -54,20 +54,30 @@ public extension MarketingSeed {
         let catalog = Dictionary(uniqueKeysWithValues: sourceApps.map { ($0.bundleID, $0) })
         for entry in entries {
             guard let item = items[entry.id], item.collectionID == entry.collectionID,
-                  boards.contains(entry.collectionID),
-                  let bundleID = entry.capture.sourceBundleID, let app = catalog[bundleID],
+                  boards.contains(entry.collectionID) else { throw InstallError.incomplete(entry.id) }
+            guard let bundleID = entry.capture.sourceBundleID else { continue }
+            guard let app = catalog[bundleID],
                   item.sourceBundleID == bundleID,
                   item.sourceDominantColorHex == app.dominantColorHex else { throw InstallError.incomplete(entry.id) }
         }
 
         let guideID = Clip.guide.id
-        try service.linkPreviews.save(MarketingPicture.guidePreview, for: guideID)
+        try service.linkPreviews.save(
+            SampleClipFile.data("pine-nuts.jpg") ?? MarketingPicture.guidePreview, for: guideID
+        )
+        // The picture is here, so nothing is left to fetch: with the setting on, the card shows it.
+        AppDefaults.store.set(true, for: Setting.linkPreviews)
+        items.values.filter { $0.type == .url }.forEach {
+            $0.linkPreviewFetched = true
+            $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
+        }
         items[guideID]?.updateMetadata {
             $0.ogTitle = "Pesto User Guide"
             $0.ogSiteName = "copypesto.net"
         }
         items[Clip.gate.id]?.isPinned = true
         if showsHandoff { items[Clip.gate.id]?.syncOrigin = handoffDeviceID }
+        if storeScene == .synced { items.values.forEach { $0.syncOrigin = handoffDeviceID } }
         if let snippet = items[Clip.snippet.id] {
             // Keep the template in Dinner without asking the app to create an extra smart collection.
             snippet.customTitle = snippetTitle

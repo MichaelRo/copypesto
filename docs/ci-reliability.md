@@ -8,7 +8,7 @@ This note summarizes the December 2026 audit of the last 40 failed GitHub Action
 
 | Failure Pattern | Example Run(s) | Root Cause | Fix Applied |
 | --- | --- | --- | --- |
-| **App Store screenshot timeout** | `47817606170` (60m ceiling) | Serial iPhone + iPad `xcodebuild test` took 57m 37s before framing even finished | Split into parallel `capture-iphone` + `capture-ipad` (`build-for-testing` + `test-without-building`) + `frame-screenshots` with single-browser CDP |
+| **App Store screenshot timeout** | `47817606170` (60m ceiling) | Serial iPhone + iPad `xcodebuild test` took 57m 37s before framing even finished | Split into parallel `capture-iphone` + `capture-ipad` (`build-for-testing` + `test-without-building`) + `frame-screenshots` with single-browser CDP. These jobs are gone: the App Store pictures are made on a Mac (`docs/app-store-ios.md`) |
 | **Retarget HTTP 422** | `49046341019` | `retarget.yml` dispatched `ci.yml` on `pull_request: edited` after the PR closed or its head branch was deleted | Guard with `pull_request.state == 'open'` and check `git/ref/heads/$HEAD_REF` before dispatching |
 | **Opaque iOS unit failures** | `48514949573` | `verify.sh` grepped raw `xcodebuild` logs for `error:`, surfacing `[IPC]` simulator noise instead of the failing test | Parse `xcresulttool` JSON via `verify_failures.py --mobile-tree`, plus `$GITHUB_STEP_SUMMARY` publishing |
 | **Benchmarks desktop-session error** | `48555248349` | `benchmarks.yml` ran on headless `xcode-27` on `push` to `main` when `PESTO_BENCH_PROFILE_RUNNER` was unset | Degrade gracefully to `PESTO_BENCH_SKIP_PROFILE=1` on `push` when no self-hosted profile runner is configured |

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { ascFetch, findApp, findLibrary, listAll, tokenFromEnvironment, uploadChunked } from "./app-store-connect.mjs";
 import { ARTWORK_SPECS, assertValidOpaquePng } from "./render-app-store-artwork.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -111,74 +112,8 @@ export function buildCreateImagePayload({ libraryId, fileName, fileSize, referen
   };
 }
 
-function makeJwt({ keyId, issuerId, privateKeyPem }) {
-  const now = Math.floor(Date.now() / 1000);
-  const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
-  const header = b64url({ alg: "ES256", kid: keyId, typ: "JWT" });
-  const payload = b64url({ iss: issuerId, iat: now, exp: now + 15 * 60, aud: "appstoreconnect-v1" });
-  const signingInput = `${header}.${payload}`;
-  const sig = crypto.sign("sha256", Buffer.from(signingInput), {
-    key: privateKeyPem,
-    dsaEncoding: "ieee-p1363",
-  });
-  return `${signingInput}.${sig.toString("base64url")}`;
-}
-
-async function ascFetch(token, urlPath, init = {}) {
-  const url = urlPath.startsWith("https://") ? urlPath : `https://api.appstoreconnect.apple.com${urlPath}`;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-  });
-  if (res.status === 204) return null;
-  const text = await res.text();
-  if (!res.ok) {
-    const err = new Error(`ASC API ${init.method || "GET"} ${urlPath} -> ${res.status}: ${text}`);
-    err.status = res.status;
-    try {
-      const parsed = text ? JSON.parse(text) : null;
-      err.codes = Array.isArray(parsed?.errors) ? parsed.errors.map((e) => e?.code).filter(Boolean) : [];
-    } catch {
-      err.codes = [];
-    }
-    throw err;
-  }
-  return text ? JSON.parse(text) : null;
-}
-
-async function uploadChunked(uploadOperations, fileBuffer) {
-  for (const op of uploadOperations) {
-    const chunk = fileBuffer.subarray(op.offset, op.offset + op.length);
-    const headers = {};
-    for (const h of op.requestHeaders || []) {
-      headers[h.name] = h.value;
-    }
-    const res = await fetch(op.url, {
-      method: op.method || "PUT",
-      headers,
-      body: chunk,
-    });
-    if (!res.ok) {
-      throw new Error(`Upload chunk failed (${res.status}): ${await res.text()}`);
-    }
-  }
-}
-
 export async function listLibraryImages(fetchFn, token, libraryId) {
-  const images = [];
-  let nextUrl = `/v1/appAssetLibraries/${libraryId}/images?limit=200`;
-  while (nextUrl) {
-    const page = await fetchFn(token, nextUrl);
-    if (Array.isArray(page?.data)) {
-      images.push(...page.data);
-    }
-    nextUrl = page?.links?.next || null;
-  }
-  return images;
+  return listAll(fetchFn, token, `/v1/appAssetLibraries/${libraryId}/images?limit=200`);
 }
 
 export async function uploadArtworkItems(
@@ -200,12 +135,17 @@ export async function uploadArtworkItems(
     const state = current?.attributes?.assetDeliveryState?.state;
     const isZombie = state === "AWAITING_UPLOAD" || state === "FAILED";
 
-    if (current && !replace && !isZombie) {
+    // The library keeps a picture under its name, so new artwork would be taken for the old one.
+    const storedSize = current?.attributes?.fileSize;
+    const isOutdated = storedSize !== undefined && storedSize !== item.fileSize;
+    if (isOutdated) log(`Changed since the last upload: ${item.fileName} (${storedSize} -> ${item.fileSize} bytes)`);
+
+    if (current && !replace && !isZombie && !isOutdated) {
       log(`Already uploaded (skipping): ${item.fileName} (${referenceName}, appAssetLibraryImages/${current.id})`);
       continue;
     }
 
-    if (current && (replace || isZombie)) {
+    if (current) {
       try {
         await fetchFn(token, `/v1/appAssetLibraryImages/${current.id}`, { method: "DELETE" });
       } catch (err) {
@@ -259,7 +199,7 @@ export async function uploadArtworkItems(
         err?.status === 409 &&
         Array.isArray(err?.codes) &&
         err.codes.includes("ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE");
-      if (isDuplicate && !replace) {
+      if (isDuplicate && !replace && !isOutdated) {
         log(`Already uploaded (409 duplicate, skipping): ${item.fileName} (${referenceName})`);
         continue;
       }
@@ -306,28 +246,14 @@ async function main() {
     return;
   }
 
-  const keyId = process.env.ASC_KEY_ID;
-  const issuerId = process.env.ASC_ISSUER_ID;
-  const keyPath = process.env.ASC_PRIVATE_KEY_PATH;
-  if (!keyId || !issuerId || !keyPath) {
+  const token = tokenFromEnvironment();
+  if (!token) {
     console.error("Set ASC_KEY_ID, ASC_ISSUER_ID, and ASC_PRIVATE_KEY_PATH (or pass --dry-run).");
     process.exit(2);
   }
 
-  const privateKeyPem = fs.readFileSync(keyPath, "utf8");
-  const token = makeJwt({ keyId, issuerId, privateKeyPem });
-
-  const apps = await ascFetch(token, `/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`);
-  const app = apps.data?.[0];
-  if (!app) {
-    throw new Error(`App not found for bundleId ${bundleId}`);
-  }
-
-  const libRes = await ascFetch(token, `/v1/apps/${app.id}/assetLibrary`);
-  const library = libRes.data;
-  if (!library?.id) {
-    throw new Error(`App Asset Library not found for app ${app.id}`);
-  }
+  const app = await findApp(ascFetch, token, bundleId);
+  const library = await findLibrary(ascFetch, token, app.id);
 
   await uploadArtworkItems(items, {
     libraryId: library.id,

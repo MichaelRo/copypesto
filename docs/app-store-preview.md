@@ -25,7 +25,7 @@ For matching website source material, run `scripts/app-store-preview.sh all --st
 
 Search waits for the software keyboard and checks the field after every character. Store runs also save a screenshot per letter in the test result. Check the actual encoded video for G, Ga, Gat and Gate. A passing UI assertion cannot tell you whether the recorder dropped a state. Trim stationary waits only after confirming that every typed state and the keyboard transitions survive. Retake if a state is missing.
 
-Review each export in its intended orientation. The search story ends on the pass, and the collections story ends with “Copied”. Choose a poster frame that shows the results clearly. App Store Connect handles submission separately.
+Review each export in its intended orientation. The search story ends on the pass, and the collections story ends with “Copied”. Choose a poster frame that shows the results clearly. `make upload-app-store-previews` does not send these: it sends the previews from `video/pictures/make.sh` (see `docs/app-store-ios.md`).
 
 ## Web editions
 

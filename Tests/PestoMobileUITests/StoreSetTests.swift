@@ -79,40 +79,19 @@ final class StoreSetTests: StoreSetCase {
     /// The real widget on the real Home Screen, for the website: App Store pictures show no other app's icon.
     func test_widget() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPhone's Home Screen")
-        // Opened once, so iOS lists the widget.
-        launchLibrary("everyday", handsClipsToKeyboard: true).terminate()
-        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        XCUIDevice.shared.press(.home)
-        sleep(1)
-        let icon = board.icons["Pesto"].firstMatch
-        if !icon.isHittable { board.swipeLeft() }
-        XCTAssertTrue(waitForCondition(timeout: 5) { icon.isHittable }, board.debugDescription)
-        // The icon of the test itself goes to the App Library.
-        let runner = board.icons.matching(NSPredicate(format: "label BEGINSWITH 'PestoMobileUITests'")).firstMatch
-        runner.press(forDuration: 1.2)
-        board.buttons["Remove App"].firstMatch.tap()
-        board.alerts.buttons["Remove from Home Screen"].firstMatch.tap()
-        XCTAssertTrue(runner.waitForNonExistence(timeout: 5), board.debugDescription)
-        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 1.8)
-        board.buttons["Edit"].firstMatch.tap()
-        board.buttons["Add Widget"].firstMatch.tap()
-        let field = board.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: timeout), board.debugDescription)
-        field.tap()
-        field.typeText("Pesto")
-        let pesto = board.collectionViews.cells.matching(NSPredicate(format: "label BEGINSWITH 'Pesto'")).firstMatch
-        XCTAssertTrue(pesto.waitForExistence(timeout: timeout), board.debugDescription)
-        pesto.tap()
-        sleep(2)
-        board.swipeLeft()
-        sleep(1)
-        board.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
-        sleep(1)
-        XCUIDevice.shared.press(.home)
-        _ = launchLibrary("everyday", handsClipsToKeyboard: true)
-        XCUIDevice.shared.press(.home)
-        sleep(8)
+        addPestoWidget()
         capture("widget")
+    }
+
+    // MARK: - AutoFill
+
+    /// For the website: Pesto's clips over a new event in Calendar.
+    func test_autoFill() throws {
+        turnOnPestoAutoFill()
+        let (calendar, title) = try openNewEvent()
+        _ = openPestoAutoFill(in: calendar, title: title) { $0.tap() }
+        sleep(2)
+        capture("autofill")
     }
 
     // MARK: - Messages

@@ -69,7 +69,7 @@ you turn it off. Clips from your synced devices arrive either way.
 AutoFill inserts a text clip, a link or a snippet into a text field without leaving the app you are in. Apple groups all text-insertion providers under *AutoFill & Passwords* in iOS Settings; Pesto never stores, reads or fills passwords, passkeys or one-time codes.
 
 1. In Pesto's settings, open *Keyboard & AutoFill* and follow the setup.
-2. In any text field, touch and hold, choose **AutoFill**, then **Pesto**, and pick a clip.
+2. In any text field, tap or touch and hold, then choose **AutoFill → Passwords → Pesto** and pick a clip. iOS lists Pesto under *Passwords*, next to Apple's own app.
 
 A snippet that asks for answers asks right inside AutoFill.
 

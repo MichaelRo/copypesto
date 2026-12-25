@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Copies the website screenshots from the newest UI-test result into .build/marketing/, named as the test
-# attached them (hero-light@2x.png, 01-shelf-dark@2x.png, ...). Run by `make marketing-images`; never resamples.
+# attached them (05-secrets-light@2x.png, theme-basil-dark@2x.png, ...). Run by `make marketing-images`; never resamples.
 # The frames of the loops (loop-<scene>-<mode>-<nn>-<ms>@2x) go to .build/marketing/loops/ for encode-marketing-loops.sh.
 # The website repo takes them from there: scripts/marketing/copy-from-app.sh in that repo.
 set -euo pipefail
@@ -23,10 +23,7 @@ work, out, mode = sys.argv[1:]
 tests = json.load(open(f"{work}/manifest.json"))
 if mode == "complete":
     shots = (
-        "hero hero-narrow 01-shelf 01-shelf-narrow 01-detail-cards "
-        "02-search 02-search-parmesan 02-search-pine-nut 02-search-mortar 03-ask "
-        "04-collections 04-collections-parmesan 04-collections-pine-nut 04-collections-mortar "
-        "05-secrets 06-lock 07-privacy-pane 09-smart-clips "
+        "05-secrets "
         "theme-basil theme-parmesan theme-pine-nut theme-mortar"
     ).split()
     expected = {f"{shot}-{appearance}@2x" for shot in shots for appearance in ("light", "dark")}

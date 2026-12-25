@@ -77,8 +77,9 @@ Each release (locally):
    `.build/xcode-ios-app/Pesto-iOS.xcarchive`, signed for the team the `Makefile` finds (`APPLE_TEAM_ID`). Pass `MOBILE_BUILD_NUMBER=<n>` to override `CURRENT_PROJECT_VERSION` across the app and all extensions.
 2. Upload the archive automatically (`ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-mobile`), or `open .build/xcode-ios-app/Pesto-iOS.xcarchive` in Xcode's Organizer (Distribute App → App Store Connect → Upload).
 3. Regenerate and upload the App Store screenshots and metadata automatically:
-   - `video/pictures/make.sh store record` in the website repo (writes to `.build/app-store/framed/` here, see `docs/app-store-ios.md`)
+   - `video/pictures/make.sh store record`, then `video/pictures/make.sh previews record`, in the website repo (they write to `.build/app-store/` here, see `docs/app-store-ios.md`)
    - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots`
+   - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-previews`
    - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-metadata`
 4. In App Store Connect, confirm App Privacy ("No, we do not collect data from this app"), Pricing (Free), and Review Contact Info, attach the processed build, and submit.
 

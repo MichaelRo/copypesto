@@ -30,14 +30,42 @@ final class StoreFilmTests: StoreSetCase {
     }
 
     /// For the website: the App Store takes no picture of another app. Last by name, as it leaves Pesto's keyboard on.
-    func test_websiteKeyboard() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPhone's keyboard")
+    func test_websiteKeyboard() {
         let (messages, clip) = openChatWithPestoKeyboard()
         film("keyboard", in: messages) {
             touch(clip)
             Thread.sleep(forTimeInterval: 0.6)
             XCTAssertEqual(messageField(in: messages).value as? String, Self.address)
             touch(messages.buttons["Send"].firstMatch)
+        }
+    }
+
+    /// For the website: an event's title from AutoFill, past the choice iOS gives between Apple's Passwords and Pesto.
+    func test_websiteAutoFill() throws {
+        turnOnPestoAutoFill()
+        let (calendar, title) = try openNewEvent()
+        sleep(2)
+        film("autofill", in: calendar) {
+            let clip = openPestoAutoFill(in: calendar, title: title, tap: touch)
+            Thread.sleep(forTimeInterval: 1.2)
+            touch(clip)
+            XCTAssertTrue(
+                waitForCondition(timeout: 5) { (title.value as? String ?? "").contains(Self.train) },
+                calendar.debugDescription
+            )
+        }
+    }
+
+    /// For the website: the widget turns to its next clips and copies one in place.
+    func test_websiteHomeScreen() {
+        let board = addPestoWidget()
+        film("widget", in: board) {
+            touch(board.buttons["Next Clips"].firstMatch)
+            Thread.sleep(forTimeInterval: 1.5)
+            let clip = board.buttons.matching(NSPredicate(format: "label CONTAINS 'No blender'")).firstMatch
+            XCTAssertTrue(clip.waitForExistence(timeout: timeout), board.debugDescription)
+            touch(clip)
+            XCTAssertTrue(board.buttons["Copied"].firstMatch.waitForExistence(timeout: 5), board.debugDescription)
         }
     }
 

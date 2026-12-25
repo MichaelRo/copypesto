@@ -100,14 +100,9 @@ print(sorted(found)[-1] if found else "")')"
   xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
     -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileUITests/StoreScreenshotTests \
     -resultBundlePath "$result" test >"$raw/store-$fallback_runtime_family.log" 2>&1 || code=$?
-  local ext_result="$raw/store-ext-$fallback_runtime_family.xcresult"
-  xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
-    -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileTests/StoreExtensionScreenshotTests \
-    -resultBundlePath "$ext_result" test >"$raw/store-ext-$fallback_runtime_family.log" 2>&1 || code=$?
   xcrun simctl status_bar "$udid" clear || true
   xcrun xcresulttool export attachments --path "$result" --output-path "$raw/store-$fallback_runtime_family" >/dev/null 2>&1 || true
-  xcrun xcresulttool export attachments --path "$ext_result" --output-path "$raw/store-ext-$fallback_runtime_family" >/dev/null 2>&1 || true
-  python3 - "$raw/store-$fallback_runtime_family" "$raw/store-ext-$fallback_runtime_family" .build/app-store/raw <<'PY'
+  python3 - "$raw/store-$fallback_runtime_family" .build/app-store/raw <<'PY'
 import json, os, re, shutil, sys
 out = sys.argv[-1]
 os.makedirs(out, exist_ok=True)
@@ -121,7 +116,7 @@ for raw in sys.argv[1:-1]:
                 if name.startswith("ios-store-") and src.endswith(".png"):
                     shutil.copyfile(src, os.path.join(out, name + ".png"))
 PY
-  rm -rf "$raw/store-$fallback_runtime_family" "$raw/store-ext-$fallback_runtime_family"
+  rm -rf "$raw/store-$fallback_runtime_family"
   return "$code"
 }
 
@@ -134,15 +129,16 @@ fi
 mobile_status=0
 store_pictures "$iphone_sim" iphone || mobile_status=$?
 store_pictures "iPad Pro 13-inch (M5)" ipad || mobile_status=$?
-# The keyboard, the widget and the filled-in snippet, where a person meets them: in the Simulator's Messages and on its Home Screen.
+# AutoFill, the keyboard, the widget and the filled-in snippet, where a person meets them: in the Simulator's Calendar and Messages and on its Home Screen.
 for appearance in light dark; do
   set="$raw/set-$appearance"
-  PESTO_STORE_APPEARANCE="$appearance" scripts/store-set.sh iphone "$set" test_keyboard test_widget test_snippet \
+  PESTO_STORE_APPEARANCE="$appearance" scripts/store-set.sh iphone "$set" test_autoFill test_keyboard test_widget test_snippet \
     >"$raw/set-$appearance.log" 2>&1 || { mobile_status=$?; continue; }
   dark=""; web="-web-light"
   if [[ "$appearance" == dark ]]; then dark="-dark"; web="-dark"; fi
   cp "$set/keyboard-inserted-1.png" ".build/app-store/raw/ios-store-iphone-02-keyboard$dark.png"
   swift scripts/name-chat.swift ".build/app-store/raw/ios-store-iphone-02-keyboard$dark.png" "$appearance" Nonna || mobile_status=$?
+  cp "$set/autofill.png" ".build/app-store/raw/ios-store-iphone-06-autofill$dark.png"
   cp "$set/widget.png" ".build/app-store/raw/ios-store-iphone-04-widget$dark.png"
   cp "$set/snippet-filled.png" ".build/app-store/raw/ios-store-iphone-07-snippet-fill$web.png"
 done

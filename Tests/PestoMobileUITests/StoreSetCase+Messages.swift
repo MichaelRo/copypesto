@@ -23,9 +23,9 @@ extension StoreSetCase {
         play(Self.thread, in: messages)
         let clip = messages.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.address)).firstMatch
         var attempt = 1
-        while !showPestoKeyboard(over: messages, until: clip) {
+        while !(showPestoKeyboard(over: messages, until: clip) && shows(Self.thread, in: messages)) {
             guard attempt < 3 else {
-                XCTFail("Pesto's keyboard never showed the address: \(messages.debugDescription)")
+                XCTFail("the chat and the address never showed together: \(messages.debugDescription)")
                 break
             }
             attempt += 1
@@ -33,10 +33,20 @@ extension StoreSetCase {
             messages.terminate()
             library.activate()
             sleep(10)
+            // From the Home Screen, so the status bar offers no way back to Pesto. The Simulator's Messages forgets a
+            // chat when it is closed, so the chat is played again.
+            XCUIDevice.shared.press(.home)
             _ = openMessages()
-            if !messageField(in: messages).waitForExistence(timeout: 3) { open(Self.nonnasNumber, in: messages) }
+            play(Self.thread, in: messages)
         }
         return (messages, clip)
+    }
+
+    private func shows(_ thread: [(fromNonna: Bool, text: String)], in messages: XCUIApplication) -> Bool {
+        guard let last = thread.last?.text else { return true }
+        let line = messages.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", last))
+            .firstMatch
+        return line.waitForExistence(timeout: 5) && line.isHittable
     }
 
     private func showPestoKeyboard(over messages: XCUIApplication, until clip: XCUIElement) -> Bool {

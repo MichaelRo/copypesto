@@ -70,3 +70,6 @@ CLAUDE.local.md
 
 # Coverage output from swift test
 *.profraw
+
+# Audit reports of the pesto-qa skill: open bugs, for the maintainer to publish
+qa-reports/

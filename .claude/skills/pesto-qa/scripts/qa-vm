@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# One throwaway virtual Mac for the pesto-qa skill. State lives in .build/qa/; only a copy made here is ever changed.
+#   qa-vm start <base image>     copy a Tart image, start it, wait for it, and put the helpers in it
+#   qa-vm run <command...>       run a command inside it
+#   qa-vm send <file> <path>     copy a file into it (a path relative to its home folder)
+#   qa-vm install <dmg>          install Pesto from a disk image and allow Accessibility (needs an image with SIP off)
+#   qa-vm open                   open the installed Pesto (never the one on this Mac)
+#   qa-vm forget                 remove Pesto, its data, permissions and keys inside it: the next launch is a first launch
+#   qa-vm log <category> [age]   Pesto's own log inside it, for example: qa-vm log ShelfActions 5m
+#   qa-vm drive <steps...>       mouse, keyboard and pictures (vnc.py lists the steps)
+#   qa-vm stop | delete          stop it, or stop and delete it
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+state="$(cd "$here/../../../.." && pwd)/.build/qa"
+bundle="net.copypesto.pesto"
+mkdir -p "$state/shots"
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+name() { cat "$state/vm.name" 2>/dev/null || die "No virtual Mac yet. Run: qa-vm start <base image>"; }
+inside() { tart exec "$(name)" "$@"; }
+send() { tart exec -i "$(name)" sh -c "cat > \"\$HOME/$2\"" < "$1"; }
+
+start() {
+  local base="$1" vm
+  [[ ! -f "$state/vm.name" ]] || die "$(name) is still here. Run qa-vm delete first: one virtual Mac at a time."
+  tart list --quiet | grep -Fxq "$base" || die "No image called $base. See scripts/vm/README.md."
+  vm="pesto-qa-$(date +%Y%m%d%H%M%S)"
+  tart clone "$base" "$vm"
+  printf '%s' "$vm" > "$state/vm.name"
+  tart set "$vm" --display 1440x900
+  boot
+  inside sw_vers
+}
+
+boot() {
+  local vm
+  vm="$(name)"
+  : > "$state/tart.log"
+  # --no-clipboard keeps this Mac's clipboard out of it.
+  nohup tart run --no-clipboard --vnc-experimental --no-graphics "$vm" > "$state/tart.log" 2>&1 &
+  for _ in $(seq 60); do
+    if inside true >/dev/null 2>&1 && grep -q 'vnc://' "$state/tart.log"; then break; fi
+    sleep 2
+  done
+  inside true || die "It did not start. See $state/tart.log"
+  sed -nE 's#.*(vnc://[^ ]+).*#\1#p' "$state/tart.log" | tail -1 > "$state/vnc.url"
+  local tool
+  for tool in ax display keyboard pasteboard; do
+    if [[ ! -x "$state/$tool" || "$here/$tool.swift" -nt "$state/$tool" ]]; then
+      swiftc -O -target arm64-apple-macos15.0 "$here/$tool.swift" -o "$state/$tool"
+    fi
+    send "$state/$tool" "$tool"
+    inside sh -c "chmod +x ~/$tool"
+  done
+  inside sh -c '~/display 1440 900' || printf 'The screen kept its size: read the point size that shot prints.\n' >&2
+}
+
+install_pesto() {
+  send "$1" Downloads/Pesto-qa.dmg
+  inside sh -c 'hdiutil attach -quiet -nobrowse ~/Downloads/Pesto-qa.dmg &&
+    ditto /Volumes/Pesto/Pesto.app /Applications/Pesto.app && hdiutil detach -quiet /Volumes/Pesto'
+  inside sh -c "sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' \"INSERT OR REPLACE INTO access
+    (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags, last_modified)
+    VALUES ('kTCCServiceAccessibility', '$bundle', 0, 2, 4, 1, 'UNUSED', 0, strftime('%s','now'));\" &&
+    sudo killall tccd" || printf 'Accessibility was not allowed: this image has SIP on. Allow it by hand.\n' >&2
+}
+
+forget() {
+  inside sh -c "pkill -x Pesto; sleep 1
+    rm -rf /Applications/Pesto.app ~/Library/Application\\ Support/$bundle ~/Library/Caches/$bundle
+    defaults delete $bundle 2>/dev/null; rm -f ~/Library/Preferences/$bundle.plist; tccutil reset All $bundle >/dev/null 2>&1
+    while security delete-generic-password -s $bundle >/dev/null 2>&1; do :; done; true"
+}
+
+command="${1:-}"
+[[ $# -eq 0 ]] || shift
+case "$command" in
+  start) start "${1:?name a base image}" ;;
+  boot) boot ;;
+  run) inside "$@" ;;
+  send) send "${1:?file}" "${2:?path inside}" ;;
+  install) install_pesto "${1:?disk image}" ;;
+  open) inside open /Applications/Pesto.app ;;
+  forget) forget ;;
+  log) inside /usr/bin/log show --last "${2:-5m}" --style compact \
+    --predicate "subsystem == \"$bundle\" AND category == \"${1:?category}\"" ;;
+  drive) PESTO_QA_STATE="$state" python3 "$here/vnc.py" "$@" ;;
+  stop) tart stop "$(name)" ;;
+  delete)
+    vm="$(name)"
+    [[ "$vm" == pesto-qa-* ]] || die "$vm was not made by this script."
+    tart stop "$vm" 2>/dev/null || true
+    tart delete "$vm"
+    rm -f "$state/vm.name" "$state/vnc.url"
+    ;;
+  *) sed -n '3,14p' "$0" >&2; exit 2 ;;
+esac

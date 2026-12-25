@@ -106,9 +106,9 @@ public enum LunchRushSeed {
     }
 
     private static func photo(_ name: String, otherwise drawing: @autoclosure () -> Data) -> PasteboardCapture {
-        let picture = MarketingPicture.photo(name, otherwise: drawing())
+        let picture = SampleClipFile.data(name) ?? drawing()
         return PasteboardCapture(
-            typeIdentifier: MarketingPicture.typeIdentifier(of: picture), payload: picture,
+            typeIdentifier: SampleClipFile.typeIdentifier(of: picture), payload: picture,
             frontmostBundleID: "com.apple.Preview", contentHash: SeedFixtures.hash(of: picture)
         )
     }

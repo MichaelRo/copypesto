@@ -253,7 +253,7 @@ private extension MarketingSeed.Clip {
 
     var type: String {
         switch self {
-        case .pass, .mortar, .leaf, .nuts, .pounding: MarketingPicture.typeIdentifier(of: payload)
+        case .pass, .mortar, .leaf, .nuts, .pounding: SampleClipFile.typeIdentifier(of: payload)
         case .recipeFile, .designFile, .budgetSheet: UTType.fileURL.identifier
         default: UTType.utf8PlainText.identifier
         }
@@ -294,11 +294,11 @@ private extension MarketingSeed.Clip {
 
     var payload: Data {
         switch self {
-        case .pass: MarketingPicture.photo("pass.jpg", otherwise: ShowcaseArt.boardingPass())
-        case .mortar: MarketingPicture.photo("mortar.jpg", otherwise: MarketingPicture.jar)
-        case .leaf: MarketingPicture.photo("leaf.jpg", otherwise: ShowcaseArt.basilLeaves())
-        case .nuts: MarketingPicture.photo("table.jpg", otherwise: ShowcaseArt.pineNuts())
-        case .pounding: MarketingPicture.photo("pounding.gif", otherwise: ShowcaseArt.ingredientPalette())
+        case .pass: SampleClipFile.data("pass.jpg") ?? ShowcaseArt.boardingPass()
+        case .mortar: SampleClipFile.data("mortar.jpg") ?? MarketingPicture.jar
+        case .leaf: SampleClipFile.data("leaf.jpg") ?? ShowcaseArt.basilLeaves()
+        case .nuts: SampleClipFile.data("table.jpg") ?? ShowcaseArt.pineNuts()
+        case .pounding: SampleClipFile.data("pounding.gif") ?? ShowcaseArt.ingredientPalette()
         default: Data((text ?? "").utf8)
         }
     }

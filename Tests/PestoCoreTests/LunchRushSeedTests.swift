@@ -132,6 +132,13 @@ struct LunchRushSeedTests {
         #expect(first.width == 400 && first.height == 360)
     }
 
+    @Test("the video is the one of design/sample-clips, not the drawn jar")
+    func whenBuilt_thenTheVideoIsTheSample() throws {
+        let video = try #require(LunchRushMedia.jarVideo)
+
+        #expect(try Data(contentsOf: video) == SampleClipFile.data("pounding.mp4"))
+    }
+
     @Test("the PDF is Grandma's recipe, the fifth version of it")
     func whenBuilt_thenThePDFIsGrandmas() {
         #expect(LunchRushMedia.recipePDF?.lastPathComponent == "grandmas-recipe-final-FINAL-v3.pdf")

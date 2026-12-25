@@ -112,8 +112,8 @@ The Simulator does not offer Pesto in the AutoFill menu, even with Pesto turned 
 
 ## The sample photos
 
-The photos and the GIF in the sample library are files in `design/sample-clips/`: a leaf, a mortar, pine nuts, a table, a boarding
-pass and `pounding.gif`. We rendered them ourselves, so they are free to use. A debug build reads them from the checkout it was
+The photos, the GIF and the video in the sample library are files in `design/sample-clips/`: a leaf, a mortar, pine nuts, a table,
+a boarding pass, `pounding.gif` and `pounding.mp4`. We rendered them ourselves, so they are free to use. A debug build reads them from the checkout it was
 built in. `video/pictures/make.sh photos` in the website repo makes them again.
 
 ## The film in the README

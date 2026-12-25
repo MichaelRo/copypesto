@@ -63,7 +63,7 @@ public extension MarketingSeed {
 
         let guideID = Clip.guide.id
         try service.linkPreviews.save(
-            MarketingPicture.photo("pine-nuts.jpg", otherwise: MarketingPicture.guidePreview), for: guideID
+            SampleClipFile.data("pine-nuts.jpg") ?? MarketingPicture.guidePreview, for: guideID
         )
         // The picture is here, so nothing is left to fetch: with the setting on, the card shows it.
         AppDefaults.store.set(true, for: Setting.linkPreviews)

@@ -36,7 +36,7 @@ final class DocScreenshotTests: PestoUITestCase {
     }
 
     func test_search() {
-        showShelf(mode: "dark")
+        showShelf(mode: "dark", library: ["PESTO_UITEST_READ_PICTURES": "1"])
         element(AccessibilityID.searchButton).click()
         let field = element(AccessibilityID.searchField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))

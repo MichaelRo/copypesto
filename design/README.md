@@ -1,6 +1,7 @@
 # Design sources
 
-The app does not build from this folder. These scripts redraw the brand art so that the shipped assets can be
+The app does not build from this folder; only a debug build reads the sample photos in `sample-clips/` (see
+`docs/pictures.md`). These scripts redraw the brand art so that the shipped assets can be
 regenerated; the results live in `Sources/Resources/Assets.xcassets` and `Pesto.icon`.
 
 | File | What it does |

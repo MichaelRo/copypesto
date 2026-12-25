@@ -13,7 +13,7 @@ struct MarketingSeedTests {
         let opening = try #require(MarketingSeed.Opening(rawValue: "storePreview"))
         let entries = MarketingSeed.captures(opening: opening)
         let trip = entries.filter { $0.collectionID == MarketingSeed.collections.first?.id }
-        #expect(trip.count == 20)
+        #expect(trip.count == 19)
         #expect(!trip.contains { $0.capture.payloadString == "https://copypesto.net/docs/" })
         #expect(trip.count { $0.capture.payloadString?.contains("Gate") == true } == 4)
         #expect(Set(entries.map(\.id)).count == entries.count)
@@ -59,7 +59,7 @@ struct MarketingSeedTests {
         #expect(Set(collections.map(\.id)).count == 5)
         #expect(Set(collections.map(\.symbol)).count == 5)
         #expect(Set(collections.map(\.colorHex)).count == 5)
-        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [6, 7, 4, 5, 6])
+        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [5, 9, 4, 4, 6])
     }
 
     @Test("every marketing clip has a real source name and a color, with bounded icons where available")
@@ -107,8 +107,19 @@ struct MarketingSeedTests {
             #expect(item.sourceDominantColorHex == colors[bundle])
             #expect(item.sourceIconData == nil)
         }
+        let newest = items.sorted { $0.timestamp > $1.timestamp }.prefix(12)
+        #expect(Set(newest.map(\.type)) == Set(ClipboardType.allCases), "the first cards show every type of clip")
+        #expect(newest.contains { $0.sensitivityRaw != nil })
         #expect(items.filter(\.isTemplate).map(\.customTitle) == ["Dinner invite"])
         #expect(items.count(where: { $0.sensitivityRaw != nil }) == 1)
+    }
+
+    @Test("the sample photos come from design/sample-clips, so no picture shows a drawing in their place")
+    func whenAPictureIsSeeded_thenItIsAPhoto() {
+        let pictures = MarketingSeed.captures(opening: .web).filter { $0.capture.payloadString == nil }
+        let types = pictures.map(\.capture.typeIdentifier)
+        #expect(types.count { $0 == "public.jpeg" } == 4)
+        #expect(types.count { $0 == "com.compuserve.gif" } == 1)
     }
 
     @Test("the boarding pass is found by its printed gate")

@@ -41,9 +41,9 @@ public enum MarketingSeed {
     }
 
     enum Clip: UInt8, CaseIterable {
-        case gate = 1, guide, jar, snippet, packing, pass, basil, secret, swift, recipeFile
-        case clay, git, swiftDocs, standup, designFile, groceries, invitation, leaves, json, method
-        case hotel, ferry, focaccia, releaseNotes, budgetSheet, gold, cream, sqlQuery
+        case gate = 1, guide, mortar, snippet, packing, pass, basil, secret, swift, recipeFile
+        case clay, git, swiftDocs, standup, designFile, groceries, invitation, leaf, json, method
+        case hotel, nuts, focaccia, releaseNotes, budgetSheet, pounding, cheese, sqlQuery
         case wifi, apiKey, token
 
         var id: UUID {
@@ -56,9 +56,12 @@ public enum MarketingSeed {
     static let snippetText = "{{input:Guest}}, pesto night is on {{choice:Day options=\"Friday|Saturday\"}}. "
         + "Bring {{input:Ingredient default=\"fresh basil\"}}. Leave the blender at home."
     private static let webLead: [Clip] = [
-        .invitation, .leaves, .json, .basil, .guide, .gate, .pass, .method, .secret, .packing
+        .invitation, .leaf, .json, .pounding, .guide, .secret, .clay, .pass, .cheese, .method, .recipeFile, .gate,
+        .packing
     ]
-    private static let storeLead: [Clip] = [.gate, .pass, .basil, .packing, .secret, .jar, .guide, .swift, .snippet]
+    private static let storeLead: [Clip] = [
+        .gate, .pass, .clay, .packing, .leaf, .guide, .secret, .pounding, .swift, .mortar, .snippet
+    ]
 
     /// What an iPhone picture for the App Store is about (`PESTO_UITEST_MARKETING_SCENE`).
     enum StoreScene: String {
@@ -69,19 +72,31 @@ public enum MarketingSeed {
             switch self {
             case .everyday:
                 (
-                    [.hotel, .pass, .groceries, .guide, .basil, .packing, .secret, .jar, .snippet],
-                    [2, 190, 215, 250, 310, 370, 430, 560, 800]
+                    [.hotel, .pass, .pounding, .groceries, .clay, .guide, .json, .secret, .leaf, .packing, .snippet],
+                    [2, 190, 205, 215, 250, 310, 370, 430, 560, 620, 800]
                 )
             case .secrets:
                 (
-                    [.secret, .apiKey, .wifi, .token, .hotel, .groceries, .guide, .packing, .pass, .jar],
+                    [.secret, .apiKey, .wifi, .token, .hotel, .leaf, .guide, .groceries, .pass, .pounding],
                     [2, 25, 95, 130, 190, 215, 250, 310, 370, 430]
                 )
             // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it.
             case .synced:
                 (
-                    [.invitation, .leaves, .json, .basil, .guide, .pass, .method, .packing, .standup],
-                    [10_200, 10_260, 10_500, 11_600, 11_900, 13_100, 14_600, 15_900, 17_400]
+                    [
+                        .invitation,
+                        .leaf,
+                        .json,
+                        .pounding,
+                        .guide,
+                        .clay,
+                        .pass,
+                        .method,
+                        .recipeFile,
+                        .swift,
+                        .packing
+                    ],
+                    [10_200, 10_260, 10_500, 11_600, 11_900, 12_400, 13_100, 13_900, 14_600, 15_900, 17_400]
                 )
             }
         }
@@ -184,10 +199,10 @@ private extension MarketingSeed.Clip {
 
     var collectionID: UUID {
         let index = switch self {
-        case .gate, .guide, .packing, .pass, .hotel, .ferry, .wifi: 0
-        case .jar, .snippet, .groceries, .invitation, .leaves, .method, .focaccia: 1
+        case .gate, .guide, .packing, .pass, .hotel, .wifi: 0
+        case .mortar, .snippet, .groceries, .invitation, .leaf, .method, .focaccia, .pounding, .cheese: 1
         case .standup, .recipeFile, .releaseNotes, .budgetSheet: 2
-        case .basil, .clay, .designFile, .gold, .cream: 3
+        case .basil, .clay, .designFile, .nuts: 3
         case .secret, .swift, .git, .swiftDocs, .json, .sqlQuery, .apiKey, .token: 4
         }
         return MarketingSeed.collections[index].id
@@ -195,13 +210,13 @@ private extension MarketingSeed.Clip {
 
     var app: MarketingSourceApp {
         switch self {
-        case .guide, .swiftDocs, .secret, .ferry: .browser
-        case .invitation, .focaccia, .groceries: .messages
-        case .basil, .clay, .gold, .cream: .design
+        case .guide, .swiftDocs, .secret: .browser
+        case .invitation, .focaccia, .groceries, .pounding, .cheese: .messages
+        case .basil, .clay: .design
         case .json, .git: .terminal
         case .swift, .sqlQuery, .apiKey, .token: .editor
         case .recipeFile, .designFile, .budgetSheet: .files
-        case .pass, .jar, .leaves: .preview
+        case .pass, .mortar, .leaf, .nuts: .preview
         case .gate, .packing, .snippet, .standup, .method, .hotel, .releaseNotes, .wifi: .notes
         }
     }
@@ -209,15 +224,15 @@ private extension MarketingSeed.Clip {
     var captureMethod: CaptureMethod {
         switch self {
         case .packing, .snippet, .releaseNotes: .note
-        case .hotel, .pass, .guide, .leaves: .share
-        case .jar, .recipeFile, .designFile, .budgetSheet: .drop
+        case .hotel, .pass, .guide, .leaf: .share
+        case .mortar, .recipeFile, .designFile, .budgetSheet: .drop
         default: .paste
         }
     }
 
     var type: String {
         switch self {
-        case .pass, .jar, .leaves: UTType.png.identifier
+        case .pass, .mortar, .leaf, .nuts, .pounding: MarketingPicture.typeIdentifier(of: payload)
         case .recipeFile, .designFile, .budgetSheet: UTType.fileURL.identifier
         default: UTType.utf8PlainText.identifier
         }
@@ -233,7 +248,7 @@ private extension MarketingSeed.Clip {
         case .basil: "#2F7A49"
         case .secret: "4242 4242 4242 4242"
         case .swift: "func crush(_ basil: [Leaf]) -> Pesto {\n    Pesto(leaves: basil, oil: .olive)\n}"
-        case .recipeFile: "file:///Users/demo/Documents/genoa-pesto-recipe.pdf"
+        case .recipeFile: "file:///Users/demo/Documents/grandmas-recipe-FINAL-v3.pdf"
         case .clay: "#C85A32"
         case .git: "git log --oneline -n 10 --graph"
         case .swiftDocs: "https://copypesto.net/docs/shortcuts/"
@@ -241,28 +256,28 @@ private extension MarketingSeed.Clip {
         case .designFile: "file:///Users/demo/Design/Design-Tokens-v2.json"
         case .groceries: "No blender. She will know."
         case .invitation: "Pesto night at Dana's, Friday at 7:00 pm. Bring the basil and pecorino."
-        case .json: "{ \"recipe\": \"pesto\",\n  \"servings\": 4 }"
+        case .json: "{ \"basil\": 60,\n  \"garlic\": 3,\n  \"regrets\": 0 }"
         case .method: "Toast the pine nuts. Crush the basil, sea salt, and garlic in a mortar. Fold in the cheese last."
         case .hotel: "Vico del Basilico 7, 16123 Genoa"
-        case .ferry: "https://copypesto.net/docs/iphone-and-ipad/"
         case .focaccia: "Warm focaccia from the bakery near Piazza De Ferrari — grab extra olive oil."
         case .releaseNotes: "For Nonna: two jars, extra basil, and do not mention the blender."
         case .budgetSheet: "file:///Users/demo/Documents/Launch-Checklist.pdf"
-        case .gold: "#C9A227"
-        case .cream: "#FAF7EE"
+        case .cheese: "\u{1F9C0}"
         case .sqlQuery: "SELECT title, copied_at FROM clips WHERE pinned = 1 ORDER BY copied_at DESC LIMIT 20;"
         case .wifi: "password: no-blender-allowed"
         case .apiKey: "api_key = \"pesto-sample-key-not-real-0000\""
         case .token: "access_token = \"pesto-sample-token-not-real-0000\""
-        case .pass, .jar, .leaves: nil
+        case .pass, .mortar, .leaf, .nuts, .pounding: nil
         }
     }
 
     var payload: Data {
         switch self {
-        case .pass: ShowcaseArt.boardingPass()
-        case .jar: MarketingPicture.jar
-        case .leaves: ShowcaseArt.basilLeaves()
+        case .pass: MarketingPicture.photo("pass.jpg", otherwise: ShowcaseArt.boardingPass())
+        case .mortar: MarketingPicture.photo("mortar.jpg", otherwise: MarketingPicture.jar)
+        case .leaf: MarketingPicture.photo("leaf.jpg", otherwise: ShowcaseArt.basilLeaves())
+        case .nuts: MarketingPicture.photo("table.jpg", otherwise: ShowcaseArt.pineNuts())
+        case .pounding: MarketingPicture.photo("pounding.gif", otherwise: ShowcaseArt.ingredientPalette())
         default: Data((text ?? "").utf8)
         }
     }

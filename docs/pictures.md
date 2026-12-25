@@ -74,7 +74,7 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 | `09-smart-clips` | `test_smartClips` | features |
 | `theme-<theme>` | `test_themes` | theme try-on |
 | `scenes/loop-*` | `MarketingLoopTests` (`make marketing-loops`) | scroll scenes |
-| `public/og.png` | `scripts/marketing/compose-social-card.swift` from the pictures above (website repo) | share card on every page |
+| `public/og.jpg` | `video/pictures/make.sh share` in the website repo, from the iPad library | share card on every page |
 
 Review the website pictures at their published widths in light and dark. Open the privacy details on Features
 to check that the masked card and Show control stay in view after the zoom. In the iPhone handoff shot,
@@ -109,6 +109,12 @@ The Simulator does not offer Pesto in Notes' AutoFill menu, so `StoreExtensionSc
 
 `make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) to write App Store Connect's Creative Assets from the photographs in `design/app-store/` (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
 
+
+## The sample photos
+
+The photos and the GIF in the sample library are files in `design/sample-clips/`: a leaf, a mortar, pine nuts, a table, a boarding
+pass and `pounding.gif`. We rendered them ourselves, so they are free to use. A debug build reads them from the checkout it was
+built in. `video/pictures/make.sh photos` in the website repo makes them again.
 
 ## The film in the README
 

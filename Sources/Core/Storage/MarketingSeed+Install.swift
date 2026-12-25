@@ -62,7 +62,15 @@ public extension MarketingSeed {
         }
 
         let guideID = Clip.guide.id
-        try service.linkPreviews.save(MarketingPicture.guidePreview, for: guideID)
+        try service.linkPreviews.save(
+            MarketingPicture.photo("pine-nuts.jpg", otherwise: MarketingPicture.guidePreview), for: guideID
+        )
+        // The picture is here, so nothing is left to fetch: with the setting on, the card shows it.
+        AppDefaults.store.set(true, for: Setting.linkPreviews)
+        items.values.filter { $0.type == .url }.forEach {
+            $0.linkPreviewFetched = true
+            $0.linkPreviewVersion = ClipboardItem.currentLinkPreviewVersion
+        }
         items[guideID]?.updateMetadata {
             $0.ogTitle = "Pesto User Guide"
             $0.ogSiteName = "copypesto.net"

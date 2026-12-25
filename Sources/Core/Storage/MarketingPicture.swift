@@ -2,8 +2,25 @@
 #if DEBUG
 import CoreGraphics
 import Foundation
+import UniformTypeIdentifiers
 
 enum MarketingPicture {
+    /// A photo from `design/sample-clips`, read from the checkout this debug build was made in. Without it, a drawing.
+    static func photo(_ name: String, otherwise drawing: @autoclosure () -> Data) -> Data {
+        let checkout = URL(fileURLWithPath: #filePath).pathComponents.dropLast(4)
+        let file = URL(fileURLWithPath: NSString.path(withComponents: Array(checkout)))
+            .appendingPathComponent("design/sample-clips").appendingPathComponent(name)
+        return BoundedRegularFile.data(at: file, maxBytes: 4 * 1024 * 1024) ?? drawing()
+    }
+
+    static func typeIdentifier(of picture: Data) -> String {
+        switch picture.first {
+        case 0xFF: UTType.jpeg.identifier
+        case 0x47: UTType.gif.identifier
+        default: UTType.png.identifier
+        }
+    }
+
     static let jar = ShowcaseArt.render(width: 480, height: 432) { context in
         drawJar(in: context, width: 480, height: 432)
     }

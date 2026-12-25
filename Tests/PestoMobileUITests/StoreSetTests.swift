@@ -25,6 +25,10 @@ final class StoreSetTests: StoreSetCase {
         field.tap()
         // Typed on the keys, as a person does, so the keyboard shows its suggestions.
         if app.buttons["Continue"].waitForExistence(timeout: 2) { app.buttons["Continue"].tap() }
+        XCTAssertTrue(
+            waitForCondition(timeout: 10) { app.keys["g"].isHittable || app.keys["G"].isHittable },
+            "the keys are up"
+        )
         if app.keys["G"].exists { app.buttons["shift"].firstMatch.tap() }
         for letter in ["g", "a", "t", "e"] {
             app.keys[letter].tap()

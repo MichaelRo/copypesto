@@ -17,23 +17,40 @@ extension StoreSetCase {
     /// The chat with its field open on Pesto's keyboard, and the address among the keyboard's clips.
     func openChatWithPestoKeyboard() -> (messages: XCUIApplication, clip: XCUIElement) {
         renameContact()
-        _ = launchLibrary("everyday", handsClipsToKeyboard: true)
+        let library = launchLibrary("everyday", handsClipsToKeyboard: true)
         addPestoKeyboard()
         let messages = openMessages()
         play(Self.thread, in: messages)
+        let clip = messages.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.address)).firstMatch
+        var attempt = 1
+        while !showPestoKeyboard(over: messages, until: clip) {
+            guard attempt < 3 else {
+                XCTFail("Pesto's keyboard never showed the address: \(messages.debugDescription)")
+                break
+            }
+            attempt += 1
+            // On a busy Mac the app can be sent away before the keyboard has its clips, or the keyboard comes up empty.
+            messages.terminate()
+            library.activate()
+            sleep(10)
+            _ = openMessages()
+            if !messageField(in: messages).waitForExistence(timeout: 3) { open(Self.nonnasNumber, in: messages) }
+        }
+        return (messages, clip)
+    }
+
+    private func showPestoKeyboard(over messages: XCUIApplication, until clip: XCUIElement) -> Bool {
         let field = messageField(in: messages)
         XCTAssertTrue(field.waitForExistence(timeout: timeout), messages.debugDescription)
         field.tap()
-        let clip = messages.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.address)).firstMatch
-        if !clip.waitForExistence(timeout: 2) {
-            messages.buttons["Next keyboard"].firstMatch.press(forDuration: 0.9)
-            let pesto = messages.descendants(matching: .any)
-                .matching(NSPredicate(format: "label BEGINSWITH 'Pesto'")).firstMatch
-            XCTAssertTrue(pesto.waitForExistence(timeout: 3), messages.debugDescription)
-            pesto.tap()
-        }
-        XCTAssertTrue(clip.waitForExistence(timeout: 40), messages.debugDescription)
-        return (messages, clip)
+        if clip.waitForExistence(timeout: 4) { return true }
+        let globe = messages.buttons.matching(NSPredicate(format: "label ==[c] 'next keyboard'")).firstMatch
+        guard globe.waitForExistence(timeout: 3) else { return false }
+        globe.press(forDuration: 0.9)
+        let pesto = messages.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Pesto'")).firstMatch
+        if pesto.waitForExistence(timeout: 3) { pesto.tap() }
+        return clip.waitForExistence(timeout: 25)
     }
 
     func messageField(in messages: XCUIApplication) -> XCUIElement {

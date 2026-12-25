@@ -112,7 +112,6 @@ struct StackHUDView: View {
         .overlay(
             shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.4 : 0.14), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
         .animation(Motion.animation(.pestoMove), value: model.progress)
     }
 
@@ -258,6 +257,7 @@ final class StackHUDWindowController {
         newPanel.level = .floating
         newPanel.isOpaque = false
         newPanel.backgroundColor = .clear
+        newPanel.hasShadow = true
         newPanel.contentView = hosting
         positionPanel(newPanel)
 

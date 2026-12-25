@@ -176,7 +176,7 @@ To see the safe areas, run `python3 video/pictures/artwork.py <folder> 24 0.3 sa
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-artwork
 ```
 
-The header can also move. `video/pictures/make.sh motion` in the website repo makes `.build/app-store/motion/header.mp4` (`3840 × 1646`, 8 seconds, 30 frames a second, no sound), and `make upload-app-store-motion` checks it and sends it to the Asset Library. The workflow sends it with `upload_pictures`. Then choose it for the product page header in App Store Connect.
+The header can also move. `video/pictures/make.sh motion` in the website repo makes `.build/app-store/motion/header.mp4` (`3840 × 1646`, 18 seconds, 30 frames a second, no sound), and `make upload-app-store-motion` checks it and sends it to the Asset Library. The workflow sends it with `upload_pictures`. Then choose it for the product page header in App Store Connect.
 
 A picture that changed replaces the one stored under its name. Pass `DRY_RUN=1` to validate locally without network calls.
 

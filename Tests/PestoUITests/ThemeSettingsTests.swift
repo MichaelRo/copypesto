@@ -51,36 +51,42 @@ final class ThemeAppearancePaneTests: PestoUITestCase {
                 XCTAssertTrue(element(AccessibilityID.settingsChoice("theme", theme)).waitUntilExists(timeout: 5))
                 RunLoop.current.run(until: Date().addingTimeInterval(1))
                 capture("settings-theme-\(theme)-\(mode)", of: settingsWindow)
-                app.terminate()
-                let ready = workDirectory.appendingPathComponent(UITestSupport.readyFileName)
-                try? FileManager.default.removeItem(at: ready)
+                forgetReadyMarker()
             }
         }
+    }
+
+    private func forgetReadyMarker() {
+        app.terminate()
+        try? FileManager.default.removeItem(at: workDirectory.appendingPathComponent(UITestSupport.readyFileName))
     }
 }
 
 final class ThemeShelfTests: PestoUITestCase {
     func test_everyTheme_drawsTheShelfInLightAndDark() {
-        var isFirst = true
+        launch(seed: "marketing")
+        forgetReadyMarker()
         for theme in ["basil", "parmesan", "pineNut", "mortar"] {
             for mode in ["light", "dark"] {
                 launch(
-                    seed: isFirst ? "marketing" : "empty",
+                    seed: "empty",
                     defaults: [
                         "hasOnboarded": "true", "cardSize": "large", "accentColorHex": "brand",
-                        "linkPreviewsEnabled": "false", "appearanceMode": mode, "appTheme": theme
+                        "linkPreviewsEnabled": "true", "appearanceMode": mode, "appTheme": theme
                     ],
-                    backdrop: "plain"
+                    backdrop: "plain", linkStubMillis: 50
                 )
-                isFirst = false
                 showOverlay()
                 XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10), "\(theme) \(mode)")
                 RunLoop.current.run(until: Date().addingTimeInterval(1))
                 capture("shelf-\(theme)-\(mode)")
-                app.terminate()
-                let ready = workDirectory.appendingPathComponent(UITestSupport.readyFileName)
-                try? FileManager.default.removeItem(at: ready)
+                forgetReadyMarker()
             }
         }
+    }
+
+    private func forgetReadyMarker() {
+        app.terminate()
+        try? FileManager.default.removeItem(at: workDirectory.appendingPathComponent(UITestSupport.readyFileName))
     }
 }

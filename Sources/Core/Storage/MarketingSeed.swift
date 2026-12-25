@@ -54,6 +54,15 @@ public enum MarketingSeed {
         var id: UUID {
             makeID(group: 1, number: rawValue)
         }
+
+        /// The iPhone and iPad app draws a single emoji as small text, so the cheese is only on the Mac's shelf.
+        static func shown(_ clips: [Clip]) -> [Clip] {
+            #if os(iOS)
+            clips.filter { $0 != .cheese }
+            #else
+            clips
+            #endif
+        }
     }
 
     public static let collections = Board.allCases.map(\.style)
@@ -114,7 +123,7 @@ public enum MarketingSeed {
                 .apiKey,
                 .token
             ]
-            let newestFirst = lead + Clip.allCases.filter { !lead.contains($0) && !leftOut.contains($0) }
+            let newestFirst = Clip.shown(lead + Clip.allCases.filter { !lead.contains($0) && !leftOut.contains($0) })
             return newestFirst.enumerated().reversed().map { index, clip in
                 let age = index < minutes.count ? minutes[index] : (minutes.last ?? 0) + Double(index) * 60
                 return clip.entry(at: now.addingTimeInterval(-age * 60))
@@ -130,7 +139,9 @@ public enum MarketingSeed {
         if opening == .storeSet { return storeScene.entries(now: now) }
         let lead = opening == .web ? webLead : storeLead
         let onlyInStoreSet: Set<Clip> = [.wifi, .apiKey, .token]
-        let newestFirst = lead + Clip.allCases.filter { !lead.contains($0) && !onlyInStoreSet.contains($0) }
+        let newestFirst = Clip.shown(
+            lead + Clip.allCases.filter { !lead.contains($0) && !onlyInStoreSet.contains($0) }
+        )
         return newestFirst.enumerated().reversed().map { index, clip in
             clip.entry(at: now.addingTimeInterval(-Double(index) * 300))
         }

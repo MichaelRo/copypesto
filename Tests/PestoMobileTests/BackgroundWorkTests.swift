@@ -5,7 +5,7 @@ import UIKit
 @testable import PestoMobile
 
 @MainActor
-private final class FakeSystem {
+final class FakeSystem {
     var begun: [String] = []
     var ended: [UIBackgroundTaskIdentifier] = []
     var expire: (@MainActor () -> Void)?

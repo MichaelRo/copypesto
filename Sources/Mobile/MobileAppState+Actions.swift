@@ -497,13 +497,14 @@ extension MobileAppState {
         secretReveal.hideAll()
         decodedJWT = nil
         let hold = backgroundWork.hold("Widget snapshot")
-        let quickInsertTask = startQuickInsertWrite()
+        startQuickInsertWrite()
         Task {
             await Task.detached(priority: .utility) {
                 LinkPreviewCache.shared.flush()
             }.value
-            await quickInsertTask?.value
+            await quickInsertSettled()
             await refreshWidgetPresence()
+            await quickInsertSettled()
             hold.finish()
         }
     }

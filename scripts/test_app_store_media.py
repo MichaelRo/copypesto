@@ -33,7 +33,8 @@ class AppStoreMediaTests(unittest.TestCase):
         self.store = self.root / ".build/app-store"
         self.picture = self.store / "framed/iphone/1.png"
         self.video = self.store / "previews/pesto-preview-ipad.mp4"
-        for file in (self.picture, self.video):
+        self.motion = self.store / "motion/header.mp4"
+        for file in (self.picture, self.video, self.motion):
             file.parent.mkdir(parents=True)
             file.write_bytes(file.name.encode())
 
@@ -55,6 +56,7 @@ class AppStoreMediaTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.picture.read_bytes(), b"1.png")
         self.assertEqual(self.video.read_bytes(), b"pesto-preview-ipad.mp4")
+        self.assertEqual(self.motion.read_bytes(), b"header.mp4")
         self.assertFalse((self.store / "framed/iphone/9.png").exists())
 
     def test_a_second_send_keeps_the_draft(self):

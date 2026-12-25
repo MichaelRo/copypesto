@@ -170,6 +170,7 @@ jobs:
           path: |
             .build/app-store/framed
             .build/app-store/previews
+            .build/app-store/motion
           if-no-files-found: error
 
   upload-pictures:
@@ -221,6 +222,7 @@ jobs:
         run: |
           make upload-app-store-screenshots
           make upload-app-store-previews
+          make upload-app-store-motion
 
       - name: Clean up ephemeral ASC key
         if: always()

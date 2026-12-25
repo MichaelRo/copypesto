@@ -15,6 +15,7 @@ box="$store/media"
 check() {
     node scripts/upload-app-store-screenshots.mjs --dry-run
     node scripts/upload-app-store-previews.mjs --dry-run
+    node scripts/upload-app-store-motion.mjs --dry-run
 }
 
 case "${1:-}" in
@@ -26,7 +27,7 @@ case "${1:-}" in
             exit 1
         fi
         rm -rf "$box" && mkdir -p "$box"
-        COPYFILE_DISABLE=1 tar -cf "$box/$name" -C "$store" framed previews
+        COPYFILE_DISABLE=1 tar -cf "$box/$name" -C "$store" framed previews motion
         (cd "$box" && shasum -a 256 "$name" >"$name.sha256")
         if [[ "$draft" == none ]]; then
             gh release create "$tag" --draft --title "App Store pictures and previews" \
@@ -35,7 +36,7 @@ case "${1:-}" in
         gh release upload "$tag" "$box/$name" "$box/$name.sha256" --clobber
         ;;
     fetch)
-        rm -rf "$box" "$store/framed" "$store/previews" && mkdir -p "$box"
+        rm -rf "$box" "$store/framed" "$store/previews" "$store/motion" && mkdir -p "$box"
         gh release download "$tag" --pattern "$name*" --dir "$box"
         (cd "$box" && shasum -a 256 -c "$name.sha256")
         tar -xf "$box/$name" -C "$store"

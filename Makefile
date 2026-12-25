@@ -204,6 +204,10 @@ send-app-store-media: ## [Release] Check the App Store pictures and previews mad
 upload-app-store-previews: ## [Release] Upload the App Store preview videos and place them on the editable version (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-previews.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
+.PHONY: upload-app-store-motion
+upload-app-store-motion: ## [Release] Upload the moving product page header to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-motion.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
 .PHONY: upload-app-store-metadata
 upload-app-store-metadata: ## [Release] Upload App Store listing metadata (en-US; ASC_LOCALES widens it), age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-metadata.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)

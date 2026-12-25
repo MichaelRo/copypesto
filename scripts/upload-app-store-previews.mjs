@@ -67,7 +67,7 @@ export function parsePreviewArgs(argv, env = process.env) {
   return args;
 }
 
-function probe(filePath) {
+export function probe(filePath) {
   return JSON.parse(
     execFileSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath], {
       encoding: "utf8",
@@ -147,6 +147,9 @@ const videoState = (video) => {
   return typeof state === "string" ? state : state?.state;
 };
 
+export const isStored = (video, item) =>
+  video.attributes?.referenceName === item.referenceName && READY_STATES.has(videoState(video));
+
 export function buildCreateVideoPayload({ libraryId, item }) {
   return {
     data: {
@@ -154,7 +157,7 @@ export function buildCreateVideoPayload({ libraryId, item }) {
       attributes: {
         fileName: item.fileName,
         fileSize: item.fileSize,
-        category: "APP_SCREENSHOTS_AND_PREVIEWS",
+        category: item.category ?? "APP_SCREENSHOTS_AND_PREVIEWS",
         previewFrameTimeCode: timeCode(item.poster),
         referenceName: item.referenceName,
       },
@@ -176,7 +179,7 @@ export function buildPlacementPayload({ videoId, localizationId, group }) {
   };
 }
 
-async function sendVideo(item, { libraryId, fetchFn, chunkUploader, token }) {
+export async function sendVideo(item, { libraryId, fetchFn, chunkUploader, token }) {
   const created = await fetchFn(token, "/v1/appAssetLibraryVideos", {
     method: "POST",
     body: JSON.stringify(buildCreateVideoPayload({ libraryId, item })),
@@ -192,7 +195,7 @@ async function sendVideo(item, { libraryId, fetchFn, chunkUploader, token }) {
   return id;
 }
 
-async function waitUntilProcessed(item, id, { fetchFn, token, wait, tries }) {
+export async function waitUntilProcessed(item, id, { fetchFn, token, wait, tries }) {
   for (let i = 0; i < tries; i++) {
     const state = videoState((await fetchFn(token, `/v1/appAssetLibraryVideos/${id}`)).data);
     if (state === "FAILED") throw new Error(`App Store Connect could not process ${item.fileName} (video ${id})`);
@@ -220,9 +223,7 @@ export async function uploadPreviews(
   const planned = items.map((item) => ({ item, group: placementGroupFor(item, refData) }));
   const library = await listAll(fetchFn, token, `/v1/appAssetLibraries/${libraryId}/videos?limit=200`);
   for (const { item, group } of planned) {
-    const stored = library.find(
-      (v) => v.attributes?.referenceName === item.referenceName && READY_STATES.has(videoState(v))
-    );
+    const stored = library.find((video) => isStored(video, item));
     const videoId = stored?.id ?? (await sendVideo(item, { libraryId, fetchFn, chunkUploader, token }));
     log(`${stored ? "Already in the library" : "Uploaded"}: ${item.fileName} (${item.referenceName})`);
     await waitUntilProcessed(item, videoId, { fetchFn, token, wait, tries });

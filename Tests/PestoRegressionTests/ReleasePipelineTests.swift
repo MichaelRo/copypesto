@@ -354,6 +354,7 @@ struct ReleasePipelineTests {
         let pictures = try jobs.job("upload-pictures")
         #expect(pictures.contains("make upload-app-store-screenshots"), "a release would leave the old pictures up")
         #expect(pictures.contains("make upload-app-store-previews"))
+        #expect(pictures.contains("make upload-app-store-motion"))
         #expect(!pictures.contains("contents: write"))
         #expect(try jobs.needs("upload-pictures") == ["fetch-pictures", "upload-metadata"])
         #expect(workflow.contains("ASC_WHATS_NEW"))

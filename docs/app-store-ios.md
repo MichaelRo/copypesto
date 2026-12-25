@@ -150,7 +150,15 @@ ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KE
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-previews
 ```
-Pass `DRY_RUN=1` to `upload-app-store-screenshots`, `upload-app-store-previews` or `upload-app-store-metadata` to validate locally without network calls. The pictures and the previews go up from this Mac: the `iOS App Store` workflow sends the build, the metadata and the Creative Assets, but it has no captures to send.
+Pass `DRY_RUN=1` to `upload-app-store-screenshots`, `upload-app-store-previews` or `upload-app-store-metadata` to validate locally without network calls.
+
+The `iOS App Store` workflow can upload them too, so the key can stay on GitHub. After a retake, on the Mac that made them:
+
+```bash
+make send-app-store-media
+```
+
+It checks the pictures and the previews against Apple's limits and puts them in a draft GitHub release called `app-store-media`, which only people who can write to the repository see. Then run the workflow with `upload_pictures` on. It uploads the set that was last sent, so send again after every retake.
 
 `upload-app-store-previews` (`scripts/upload-app-store-previews.mjs`) checks both videos against Apple's limits, uploads them to the Asset Library with the poster frame at 9 seconds, waits until Apple has processed them, and puts them on the editable version in place of the earlier previews. A preview that is already there is not sent again.
 

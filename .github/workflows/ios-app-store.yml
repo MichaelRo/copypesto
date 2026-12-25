@@ -2,13 +2,19 @@
 name: iOS App Store
 
 # Renders and uploads the App Store artwork, syncs 13-locale ASC metadata, and archives/uploads PestoMobile builds via
-# cloud-managed signing. The App Store pictures need a Mac's GPU and are made on one (docs/app-store-ios.md). Upload and
+# cloud-managed signing. The App Store pictures and
+# previews need a Mac's GPU: one makes them and `make send-app-store-media` hands them over (docs/app-store-ios.md). Upload and
 # archive jobs are split so GitHub Actions "Re-run failed jobs" retries cleanly.
 on:
   workflow_dispatch:
     inputs:
       upload_artwork:
         description: "Upload Creative Assets (Header/Universal) to ASC Asset Library"
+        type: boolean
+        required: false
+        default: false
+      upload_pictures:
+        description: "Upload the App Store pictures and preview videos last sent from the Mac"
         type: boolean
         required: false
         default: false
@@ -126,6 +132,95 @@ jobs:
           REPLACE: "1"
           SUFFIX: ${{ inputs.version }}
         run: make upload-app-store-artwork
+
+      - name: Clean up ephemeral ASC key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}"/AuthKey_*.p8
+
+  fetch-pictures:
+    name: Fetch the App Store pictures and previews
+    if: inputs.upload_pictures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # A draft release is visible only to a token that can write. This job holds no App Store Connect key.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Install ffprobe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Fetch & validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/app-store-media.sh fetch
+
+      - name: Upload pictures artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-pictures
+          path: |
+            .build/app-store/framed
+            .build/app-store/previews
+          if-no-files-found: error
+
+  upload-pictures:
+    name: Upload the App Store pictures and previews to ASC
+    needs: [fetch-pictures, upload-metadata]
+    # The metadata step creates the version the pictures go on, so it goes first when both are asked for.
+    if: >-
+      ${{ always() && !cancelled()
+      && inputs.upload_pictures
+      && needs.fetch-pictures.result == 'success'
+      && (needs.upload-metadata.result == 'success' || needs.upload-metadata.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Install ffprobe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Download pictures artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-store-pictures
+          path: .build/app-store
+
+      - name: Materialize ASC API key
+        if: ${{ !inputs.dry_run }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY_RAW: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          key_path="${RUNNER_TEMP}/AuthKey_${ASC_KEY_ID}.p8"
+          scripts/write-asc-key.sh "$key_path"
+          echo "ASC_PRIVATE_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      - name: Upload the pictures and the previews
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: |
+          make upload-app-store-screenshots
+          make upload-app-store-previews
 
       - name: Clean up ephemeral ASC key
         if: always()

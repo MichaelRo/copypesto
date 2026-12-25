@@ -86,7 +86,8 @@ Each release (locally):
 ## GitHub Actions (`iOS App Store` workflow)
 
 `.github/workflows/ios-app-store.yml` (`workflow_dispatch`) runs the artwork, metadata and build steps on GitHub Actions using Xcode cloud-managed automatic signing (no `.p12` certificate secret in CI):
-- `render-artwork` (`xcode-27`, no secrets) renders the App Store artwork, validates it with `DRY_RUN=1`, and uploads the `app-store-creative-artwork` artifact. The App Store pictures are made and uploaded from a Mac.
+- `render-artwork` (`xcode-27`, no secrets) renders the App Store artwork, validates it with `DRY_RUN=1`, and uploads the `app-store-creative-artwork` artifact.
+- `fetch-pictures` (`ubuntu-24.04`, no secrets) takes the App Store pictures and previews that `make send-app-store-media` left in a draft release, and checks them. `upload-pictures` (`ubuntu-24.04`, `environment: release`) uploads them.
 - `upload-artwork` (`ubuntu-24.04`, `environment: release`), `upload-metadata` (`ubuntu-24.04`, `environment: release`), `archive-build` (`xcode-27`, `environment: release`), and `upload-build` (`xcode-27`, `environment: release`) require the `release` environment secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`, `APPLE_TEAM_ID`), where the ASC API key must hold **Admin** or **App Manager** permissions for cloud-managed distribution signing.
 - The heavy archive job is separated from fast upload jobs so GitHub Actions' **Re-run failed jobs** retries an upload without rebuilding.
 

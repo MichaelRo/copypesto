@@ -196,6 +196,10 @@ upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Conne
 upload-app-store-screenshots: ## [Release] Upload the App Store pictures via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-screenshots.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
+.PHONY: send-app-store-media
+send-app-store-media: ## [Release] Check the App Store pictures and previews made on this Mac and hand them to the iOS App Store workflow, in a draft GitHub release
+	scripts/app-store-media.sh send
+
 .PHONY: upload-app-store-previews
 upload-app-store-previews: ## [Release] Upload the App Store preview videos and place them on the editable version (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-previews.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)

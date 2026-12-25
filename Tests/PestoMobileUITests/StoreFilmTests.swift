@@ -43,8 +43,8 @@ final class StoreFilmTests: StoreSetCase {
 
     func test_place() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's first scene")
-        let app = launchLibrary("everyday", moves: true)
-        let recipe = card(containing: "genoa-pesto-recipe", in: app)
+        let app = launchLibrary("sorting", moves: true)
+        let recipe = card(containing: "grandmas-recipe", in: app)
         let dinner = element(MobileAccessibilityID.sidebar, in: app).staticTexts["Dinner"].firstMatch
         XCTAssertTrue(recipe.isHittable && dinner.isHittable, app.debugDescription)
         film("place", in: app) {

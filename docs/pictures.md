@@ -105,7 +105,7 @@ The App Store's own pictures and preview videos are made from other captures: se
 | `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | The widget on the Home Screen (light and dark) | Website |
 | `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | AutoFill text-insertion sheet in Notes (light and dark) | Website |
 
-The Simulator does not offer Pesto in Notes' AutoFill menu, so `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) draws the AutoFill picture from the real extension view.
+The Simulator does not offer Pesto in the AutoFill menu, even with Pesto turned on under *AutoFill & Passwords* in iOS Settings, so `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) draws the AutoFill picture from the real extension view.
 
 `make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) to write App Store Connect's Creative Assets from the photographs in `design/app-store/` (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
 

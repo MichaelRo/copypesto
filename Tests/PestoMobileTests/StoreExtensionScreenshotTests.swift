@@ -59,10 +59,12 @@ final class StoreExtensionScreenshotTests: XCTestCase {
             id: UUID(), section: .recent, kind: .color,
             title: "#C85A32", text: "#C85A32", expandsOnInsert: false, date: now - 10_800
         )
+        let photo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("design/sample-clips/mortar.jpg")
         let jar = QuickInsertEntry(
             id: UUID(), section: .recent, kind: .image,
-            title: "Basilico jar", text: "", expandsOnInsert: false,
-            date: now - 1800, thumbnail: MobileSeedArt.pestoJar()
+            title: "Fresh pesto", text: "", expandsOnInsert: false,
+            date: now - 1800, thumbnail: try? Data(contentsOf: photo)
         )
         return QuickInsertSet(
             createdAt: now,

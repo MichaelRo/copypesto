@@ -98,7 +98,7 @@ extension AppDelegate {
         guard let container = appState.historyContainer else { return nil }
         switch profile {
         case .marketing:
-            return try await MarketingSeed.install(opening: .web, container: container, service: service)
+            return try await MarketingSeed.install(opening: .asked, container: container, service: service)
         case .teaserDevices:
             return try await TeaserDevicesSeed.install(container: container, service: service)
         default:

@@ -140,11 +140,9 @@ enum MobileSeed {
     private static func seedMarketing(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
-        let selected = ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_OPENING"]
-        let opening = selected.flatMap(MarketingSeed.Opening.init(rawValue:)) ?? .web
         do {
             let count = try await MarketingSeed.install(
-                opening: opening, container: container, service: service, showsHandoff: showsMarketingHandoff
+                opening: .asked, container: container, service: service, showsHandoff: showsMarketingHandoff
             )
             AppDefaults.store.set(true, for: Setting.linkPreviews)
             state.dismissAutoFillTip()

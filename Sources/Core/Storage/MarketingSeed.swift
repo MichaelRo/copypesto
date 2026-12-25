@@ -10,6 +10,11 @@ public enum MarketingSeed {
         case appStore
         case storePreview
         case storeSet
+
+        /// What the picture being taken asks for with `PESTO_UITEST_MARKETING_OPENING`, or the website's library.
+        public static var asked: Self {
+            ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_OPENING"].flatMap(Self.init(rawValue:)) ?? .web
+        }
     }
 
     public struct Collection: Sendable {
@@ -190,8 +195,7 @@ private extension MarketingSeed.Clip {
     /// iOS never tells Pesto which app a clip came from, so a Store picture taken there must not name one.
     static var knowsSourceApp: Bool {
         #if os(iOS)
-        MarketingSeed.storeScene == .synced || ProcessInfo.processInfo
-            .environment["PESTO_UITEST_MARKETING_OPENING"] != MarketingSeed.Opening.storeSet.rawValue
+        MarketingSeed.storeScene == .synced || MarketingSeed.Opening.asked != .storeSet
         #else
         true
         #endif

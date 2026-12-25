@@ -7,11 +7,12 @@ import XCTest
 /// `scripts/export-doc-images.sh`
 /// copies them out of the newest `scripts/verify.sh` run.
 final class DocScreenshotTests: PestoUITestCase {
-    private func showShelf(mode: String, seed: String = "marketing", surface: String = "solid") {
+    private func showShelf(mode: String, surface: String = "solid", library: [String: String] = [:]) {
         launch(
-            seed: seed,
+            seed: "marketing",
             defaults: ["hasOnboarded": "true", "appearanceMode": mode, "shelfSurface": surface],
-            backdrop: "plain"
+            backdrop: "plain",
+            extraEnvironment: library
         )
         showOverlay()
         XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
@@ -39,8 +40,9 @@ final class DocScreenshotTests: PestoUITestCase {
         element(AccessibilityID.searchButton).click()
         let field = element(AccessibilityID.searchField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))
-        app.typeText("pine")
-        XCTAssertTrue(card(containing: "pine nuts").waitUntilExists(timeout: 5))
+        app.typeText("gate")
+        XCTAssertTrue(card(containing: "Gate B7").waitUntilExists(timeout: 5))
+        XCTAssertTrue(card(containing: "GATE B7").waitUntilExists(timeout: 20), "the words in the picture are not read")
         capture("showcase-search")
     }
 
@@ -80,7 +82,9 @@ final class DocScreenshotTests: PestoUITestCase {
     }
 
     func test_sensitiveCard() {
-        showShelf(mode: "dark", seed: "basic")
+        showShelf(mode: "dark", library: [
+            "PESTO_UITEST_MARKETING_OPENING": "storeSet", "PESTO_UITEST_MARKETING_SCENE": "secrets"
+        ])
         let maskedCard = card(containing: "4242")
         XCTAssertTrue(maskedCard.waitUntilExists(timeout: 5))
         XCTAssertFalse(maskedCard.label.contains("4242 4242 4242 4242"))

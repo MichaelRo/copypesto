@@ -186,7 +186,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   Pine nut, Mortar), an accent color and an app icon of your choice (the theme's own by default), Reduce Motion respected, keyboard
   first.
 
-<p align="center"><img alt="Two sensitive clips showing a masked token and card number" src="docs/images/sensitive-card.png"></p>
+<p align="center"><img alt="Hidden clips on the shelf: a card number, two API keys, and a password" src="docs/images/sensitive-card.png"></p>
 
 The shelf in each theme: Basil, Parmesan, Pine nut and Mortar.
 

@@ -93,7 +93,7 @@ struct LunchRushSeedTests {
         #expect(newestFirst[0].payloadString == LunchRushSeed.trackingNumber)
         #expect(newestFirst[1].payloadString == LunchRushSeed.flightTime)
         #expect(newestFirst[2].payloadString == LunchRushSeed.cardNumber)
-        #expect(pictureWidth(newestFirst[3].payload) == 960)
+        #expect(pictureWidth(newestFirst[3].payload) == 1000)
         #expect(newestFirst[4].typeIdentifier == "com.compuserve.gif")
         #expect(newestFirst[5].payloadString == "#C9A227")
         #expect(newestFirst[6].payloadString == LunchRushSeed.debateLink)
@@ -121,13 +121,15 @@ struct LunchRushSeedTests {
         #expect(texts.count(where: { $0 == LunchRushSeed.trackingNumber }) == 1)
     }
 
-    @Test("the GIF is twelve frames at card size, so the shelf shows the whole jar and not its middle")
-    func whenBuilt_thenTheGIFIsCardSized() throws {
+    @Test("the GIF and the pictures are the photos of design/sample-clips, not the drawings that stand in for them")
+    func whenBuilt_thenPicturesArePhotos() throws {
+        let types = LunchRushSeed.captures().map(\.typeIdentifier)
+        #expect(types.count { $0 == "public.jpeg" } == 4 && !types.contains("public.png"))
         let source = try #require(CGImageSourceCreateWithData(LunchRushMedia.pestoGIF as CFData, nil))
         let first = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
 
-        #expect(CGImageSourceGetCount(source) == 12)
-        #expect(first.width == 320 && first.height == 214)
+        #expect(CGImageSourceGetCount(source) == 10)
+        #expect(first.width == 400 && first.height == 360)
     }
 
     @Test("the PDF is Grandma's recipe, the fifth version of it")
@@ -154,8 +156,8 @@ struct LunchRushSeedTests {
 
     @Test("the boarding pass picture is seeded and text recognition reads its gate back")
     func whenBoardingPassSeeded_thenItsGateIsReadable() async throws {
-        let pictures = LunchRushSeed.captures().filter { $0.typeIdentifier == "public.png" }
-        let pass = try #require(pictures.first { $0.payload == ShowcaseArt.boardingPass() })
+        let pictures = LunchRushSeed.captures().filter { $0.typeIdentifier == "public.jpeg" }
+        let pass = try #require(pictures.first)
         guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
 
         let text = await OCRService().recognize(imageData: pass.payload)

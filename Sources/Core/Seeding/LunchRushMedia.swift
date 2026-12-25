@@ -8,16 +8,14 @@ import Foundation
 import ImageIO
 import Synchronization
 
-/// The GIF, the PDF and the short video of the Lunch Rush shelf, drawn in code by `ShowcaseArt`, so the demo shows
-/// every
-/// kind of clip without shipping or borrowing a file. The PDF and the video are written to a temporary folder
-/// because
-/// Pesto keeps those as file clips.
+/// The GIF, the PDF and the short video of the Lunch Rush shelf. The GIF and the video are the mortar of
+/// `design/sample-clips`, or a drawn jar in a build without that folder. The PDF and the video are written to a
+/// temporary folder because Pesto keeps those as file clips.
 enum LunchRushMedia {
     private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-lunch-rush")
 
     /// Made once: the seed is read more than once per run, and two writers on one file fail.
-    static let pestoGIF = makeGIF()
+    static let pestoGIF = MarketingPicture.photo("pounding.gif", otherwise: makeGIF())
     static let recipePDF = makePDF()
     static let jarVideo = makeVideo()
 
@@ -97,7 +95,12 @@ enum LunchRushMedia {
         "A pinch of salt, her pinch"
     ]
 
-    /// Two seconds of the jar being stirred, as an H.264 file. The writer runs on a queue of its own and the wait
+    private static let videoFrames: [CGImage] = {
+        guard let source = CGImageSourceCreateWithData(pestoGIF as CFData, nil) else { return [] }
+        return (0..<CGImageSourceGetCount(source)).compactMap { CGImageSourceCreateImageAtIndex(source, $0, nil) }
+    }()
+
+    /// Two seconds of the pesto being made, as an H.264 file. The writer runs on a queue of its own and the wait
     /// has an
     /// end: a test that asks for the video from a Swift-concurrency thread (the test runner fills that pool with
     /// tests
@@ -117,7 +120,8 @@ enum LunchRushMedia {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: url)
         guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return nil }
-        let size = ShowcaseArt.jarFrameSize
+        guard let first = videoFrames.first else { return nil }
+        let size = CGSize(width: first.width / 2 * 2, height: first.height / 2 * 2)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width),
             AVVideoHeightKey: Int(size.height)
@@ -140,8 +144,8 @@ enum LunchRushMedia {
             guard let pool = adaptor.pixelBufferPool else { return nil }
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
-            let progress = Double(index) / Double(total)
-            guard let buffer, let picture = ShowcaseArt.pestoJarFrame(progress: progress) else { return nil }
+            guard let buffer else { return nil }
+            let picture = videoFrames[index * 10 / 24 % videoFrames.count]
             CVPixelBufferLockBaseAddress(buffer, [])
             if let context = CGContext(
                 data: CVPixelBufferGetBaseAddress(buffer), width: Int(size.width), height: Int(size.height),

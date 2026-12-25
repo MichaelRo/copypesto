@@ -20,7 +20,7 @@ let screens = arguments.dropFirst(3).map { path -> CGImage in
     return image
 }
 
-let width = 1800.0
+let width = 1760.0
 let gap = 60.0
 let edge = 4.0
 let each = (width - gap * Double(screens.count - 1) - edge * 2) / Double(screens.count)

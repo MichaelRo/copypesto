@@ -49,7 +49,9 @@ extension AppDelegate {
         showMarketingBackdropIfRequested()
         if !measuresSyncIdle { startUITestCommandPolling() }
         #if DEBUG
-        if configuration.seed == .marketing { SourceIconCache.shared.installFixtureRecords(MarketingSeed.sourceApps) }
+        if configuration.seed == .marketing {
+            SourceIconCache.shared.installFixtureRecords(MarketingSeed.sourceApps, drawingIcons: true)
+        }
         if configuration.seed == .teaserDevices {
             SourceIconCache.shared.installFixtureRecords(TeaserDevicesSeed.sourceApps)
         }

@@ -38,6 +38,8 @@ pair of pull requests.
 | `theme-pine-nut-light.png`, `theme-pine-nut-dark.png` | `ThemeShelfTests` | README |
 | `theme-mortar-light.png`, `theme-mortar-dark.png` | `ThemeShelfTests` | README, guide (`settings.md`, light) |
 | `installer.png` | `scripts/make-installer-image.swift` | guide (`getting-started.md`) |
+| `iphone-light.png`, `iphone-dark.png` | `scripts/make-phone-row.swift`, from the library, keyboard and widget pictures below | README, guide (`iphone-and-ipad.md`, light) |
+| `ipad-light.png`, `ipad-dark.png` | `scripts/take-pictures.sh`, from the iPad library picture below | guide (`iphone-and-ipad.md`, light) |
 
 `scripts/export-doc-images.sh` copies them out of the UI-test screenshots and renames them. The website syncs this folder
 into `src/assets/guide` (`scripts/sync-from-app.sh` there), so the guide pictures on the site are these files.
@@ -78,44 +80,43 @@ Review the website pictures at their published widths in light and dark. Open th
 to check that the masked card and Show control stay in view after the zoom. In the iPhone handoff shot,
 read the source app and syncing device together before approving the capture.
 
-## App Store (`.build/app-store`)
+## iPhone and iPad (`.build/app-store/raw`)
 
-The iPhone and iPad app's pictures. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) after the Mac
+The website's pictures of the iPhone and iPad app. `make pictures` runs `StoreScreenshotTests` (`Tests/PestoMobileUITests`) after the Mac
 pictures, on an iPhone 18 Pro Max (or iPhone 17 Pro Max) and an iPad Pro 13-inch (M5) simulator (found by name; one is made when it is missing),
-with the status bar set to 9:41, full battery and full bars. The Mac, iPhone, and iPad pictures use the same 20 clips in five
+with the status bar set to 9:41, full battery and full bars. Then `scripts/store-set.sh` captures the keyboard in the Simulator's Messages, the widget on its
+Home Screen and a filled-in snippet, on a Simulator of its own. The Mac, iPhone, and iPad pictures use the same 20 clips in five
 collections. The fixture uses real source app names. Artwork appears only when cleared for public use.
-The iPhone website and App Store pictures open with the trip cards first (`PESTO_UITEST_MARKETING_OPENING=appStore`). The raw attachments (both `StoreScreenshotTests` and `StoreExtensionScreenshotTests` for keyboard, widget, and AutoFill) are exported to `.build/app-store/raw`, then `make frame-app-store-screenshots` (`scripts/frame-app-store-screenshots.mjs`) composites them into opaque 24-bit RGB frames in `.build/app-store/framed/` ready for `make upload-app-store-screenshots`. The frames' ground is the shared release-art recipe in `docs/design/release-art.md`. Run one device alone with `xcodebuild -scheme PestoMobile -only-testing:PestoMobileUITests/StoreScreenshotTests` and a `-destination` for that simulator. `PicturesMapTests` fails when a name in the suite is missing here.
+The iPhone pictures open with the trip cards first (`PESTO_UITEST_MARKETING_OPENING=appStore`). `PicturesMapTests` fails when a name in the suite is missing here.
+
+The App Store's own pictures and preview videos are made from other captures: see `docs/app-store-ios.md`.
 
 | File | Screen | Used for |
 |---|---|---|
-| `ios-store-iphone-01-library.png` | The library with cards | App Store, iPhone 6.9-inch |
 | `ios-store-iphone-01-library-web-light.png`, `ios-store-iphone-01-library-dark.png` | The library with cards, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-02-search-in-pictures.png` | A search that finds words inside a picture | App Store, iPhone |
 | `ios-store-iphone-02-search-in-pictures-web-light.png`, `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-03-detail-edit-text.png` | A clip's detail, its text typed into in place | App Store, iPhone |
-| `ios-store-iphone-04-welcome-sync.png` | The welcome's sync step | App Store, iPhone |
-| `ios-store-iphone-05-filter-chips.png` | The library narrowed by an active filter chip | App Store, iPhone |
-| `ios-store-iphone-06-copy-as.png` | The Copy As transform menu on a clip | App Store, iPhone |
 | `ios-store-iphone-06-copy-as-web-light.png`, `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-07-snippet-fill.png` | A snippet's fill-in sheet | App Store, iPhone |
-| `ios-store-iphone-07-snippet-fill-web-light.png`, `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet, light and dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-07-snippet-fill-web-light.png`, `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet with a name typed in, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-08-handoff-web-light.png`, `ios-store-iphone-08-handoff-dark.png` | Gate B7 showing the source app and Mac in clip details | Website sync section |
-| `ios-store-ipad-01-library.png` | The library with the sidebar, landscape | App Store, iPad 13-inch |
 | `ios-store-ipad-01-library-web-light.png`, `ios-store-ipad-01-library-dark.png` | The library with the sidebar, light and dark, landscape | Website (home, `/iphone-and-ipad/`, `/features/#mobile`) |
-| `ios-store-ipad-02-collection.png` | A collection selected | App Store, iPad |
-| `ios-store-ipad-03-inspector.png` | A clip's detail in the inspector | App Store, iPad |
 | `ios-store-ipad-03-inspector-web-light.png`, `ios-store-ipad-03-inspector-dark.png` | A clip's detail in the inspector, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-ipad-04-smart-collection-rules.png` | A smart collection's rules | App Store, iPad |
 | `ios-store-ipad-04-smart-collection-rules-web-light.png`, `ios-store-ipad-04-smart-collection-rules-dark.png` | A smart collection's rules, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | App Store, Website |
-| `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | Home Screen medium and small widgets (light and dark) | App Store, Website |
-| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | AutoFill text-insertion sheet in Notes (light and dark) | App Store, Website |
-| `ios-store-ipad-02-keyboard.png` | Optional Pesto keyboard on iPad landscape | App Store, iPad |
+| `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | Website |
+| `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | The widget on the Home Screen (light and dark) | Website |
+| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | AutoFill text-insertion sheet in Notes (light and dark) | Website |
 
-The extension captures (`keyboard`, `widget`, and `autofill`, light and dark) are rendered by `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) using the real SwiftUI extension views inside a live `UIWindowScene`.
+The Simulator does not offer Pesto in Notes' AutoFill menu, so `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) draws the AutoFill picture from the real extension view.
 
-`make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) when Google Chrome is installed to render App Store Connect Creative Assets (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
+`make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) to write App Store Connect's Creative Assets from the photographs in `design/app-store/` (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
 
+
+## The film in the README
+
+`docs/video/film-light.jpg` and `docs/video/film-dark.jpg` are the website's film posters (`public/video/film-poster.jpg` and `film-poster-dark.jpg` in the website repo). When the film changes there, copy both here again. GitHub plays a video only when someone uploads it to a README on github.com, so the poster links to the film on copypesto.net.
+
+## Website videos
+
+The website's short videos come from `video/pictures/make.sh web record` in the website repo. It runs `scripts/web-film.sh light|dark` for the Mac scenes (`WebFilmTests`) and `scripts/store-film.sh` for the iPhone and iPad (`StoreFilmTests`). Both write each recording beside a log of when and where every click, key and touch landed, and the website repo cuts them by that log. The recorders below stay for the README's search video and the older films.
 
 ## Search recording
 
@@ -123,9 +124,11 @@ Run `scripts/search-movie.sh` on an unlocked Retina Mac with Xcode, XcodeGen, FF
 
 Each take has its own `.build/motion/search.*` directory with the original recording, test log, app revision, poster and silent nine-second loop. The source is variable rate during still holds. The script requires a 2× capture, a 60 Hz burst and a 540-frame 60 fps export. It checks the frame count, a changed result and the return to the opening shot. Watch the complete MP4 for unexpected content, check the search and gate at phone width, and compare the poster with the result before copying anything.
 
-Copy the reviewed `search.webp` to `docs/video/` here and both `search.webp` and `search.mp4` to `src/assets/demos/` in the website repo. Run the site verification after syncing the guide. The README poster and guide link point to the player in the Find chapter. Keep the full-width still in the guide for readers who want to zoom in.
+The website and the README no longer use this recording: `docs/video/search.webp` is a copy of the website's `src/assets/demos/search.webp` (see *Website videos*). When that clip changes, copy its picture here again.
 
 ## Mac workflow recordings
+
+The website's videos come from `scripts/web-film.sh` now (see *Website videos*). These commands still work and make single takes.
 
 With the search recording prerequisites, run one take at a time on a 1512 × 982 point Retina display with the menu bar visible. Each command launches the isolated app, records only Pesto over the marketing backdrop, then writes a silent 1280 × 720 MP4 at 60 fps and a WebP poster beside the original under `.build/motion/`.
 

@@ -40,7 +40,10 @@ import json, re, sys
 rt_id, pat = sys.argv[1], re.compile(sys.argv[2])
 runtimes = json.load(sys.stdin)["runtimes"]
 supported = next((r.get("supportedDeviceTypes", []) for r in runtimes if r["identifier"] == rt_id), [])
-matches = [d["identifier"] for d in supported if pat.search(d["name"])]
+# Runtimes list their device types in no fixed order: the highest numbers in the name are the newest device.
+matches = [d["identifier"] for d in sorted(
+    (d for d in supported if pat.search(d["name"])), key=lambda d: [int(n) for n in re.findall(r"\d+", d["name"])]
+)]
 print(matches[-1] if matches else "")
 ' "$runtime_id" "$pattern"
     ;;

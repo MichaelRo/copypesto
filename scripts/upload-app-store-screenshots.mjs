@@ -72,7 +72,7 @@ function collectValidatedFiles() {
   const plan = [];
   for (const set of sets) {
     if (!fs.existsSync(set.dir)) {
-      throw new Error(`Missing framed screenshot folder: ${set.dir}. Run 'make frame-app-store-screenshots' first.`);
+      throw new Error(`Missing framed screenshot folder: ${set.dir}. Run video/pictures/make.sh store in the website repo first.`);
     }
     const files = fs
       .readdirSync(set.dir)

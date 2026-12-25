@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import zlib from "node:zlib";
 
 import {
   ARTWORK_SPECS,
   assertValidOpaquePng,
-  buildArtworkHtml,
-  insetRect,
   parseArgs,
   parsePngInfo,
+  photographs,
 } from "./render-app-store-artwork.mjs";
 
 function crc32(buf) {
@@ -49,108 +50,33 @@ function makeTestPng({ width, height, bitDepth = 8, colorType = 2, includeTrns =
   return Buffer.concat([signature, ...chunks]);
 }
 
-test("ARTWORK_SPECS defines Apple's exact universal, header, and search dimensions and safe areas", () => {
-  const byId = new Map(ARTWORK_SPECS.map((spec) => [spec.id, spec]));
-  assert.deepEqual([...byId.keys()], ["universal", "header", "search"]);
+/** The width and height in a JPEG's frame header. */
+function jpegSize(bytes) {
+  assert.equal(bytes.readUInt16BE(0), 0xffd8, "a JPEG");
+  for (let at = 2; at < bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) {
+    if (bytes[at + 1] >= 0xc0 && bytes[at + 1] <= 0xc2) {
+      return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+    }
+  }
+  throw new Error("no frame header");
+}
 
+test("each photograph has the exact size Apple asks for", () => {
   assert.deepEqual(
-    {
-      width: byId.get("universal").width,
-      height: byId.get("universal").height,
-      safeArea: byId.get("universal").safeArea,
-    },
-    {
-      width: 5244,
-      height: 2950,
-      safeArea: { x: 1921, y: 660, width: 1402, height: 962 },
-    }
+    ARTWORK_SPECS.map(({ id, width, height }) => [id, width, height]),
+    [["universal", 5244, 2950], ["header", 3840, 1646], ["search", 3840, 2560]]
   );
-
-  assert.deepEqual(
-    {
-      width: byId.get("header").width,
-      height: byId.get("header").height,
-      safeArea: byId.get("header").safeArea,
-    },
-    {
-      width: 3840,
-      height: 1646,
-      safeArea: { x: 1097, y: 493, width: 1646, height: 661 },
-    }
-  );
-
-  assert.deepEqual(
-    {
-      width: byId.get("search").width,
-      height: byId.get("search").height,
-      safeArea: byId.get("search").safeArea,
-    },
-    {
-      width: 3840,
-      height: 2560,
-      safeArea: { x: 836, y: 765, width: 2168, height: 1030 },
-    }
-  );
-});
-
-test("every spec's safeArea and 10% inset rectangle sit strictly inside the canvas and contain all cards, pill, and pin", () => {
-  for (const spec of ARTWORK_SPECS) {
-    const { safeArea, cards, pill, pin, width, height } = spec;
-    assert.ok(safeArea.x >= 0 && safeArea.y >= 0);
-    assert.ok(safeArea.x + safeArea.width <= width);
-    assert.ok(safeArea.y + safeArea.height <= height);
-
-    const inner = insetRect(safeArea, 0.1);
-    assert.ok(inner.x > safeArea.x && inner.y > safeArea.y);
-    assert.ok(inner.width > 0 && inner.height > 0);
-
-    for (const card of cards) {
-      const rad = (Math.abs(card.rotateDeg) * Math.PI) / 180;
-      const rotW = card.width * Math.cos(rad) + card.height * Math.sin(rad);
-      const rotH = card.width * Math.sin(rad) + card.height * Math.cos(rad);
-      assert.ok(card.cx - rotW / 2 >= inner.x, `${spec.id} ${card.kind} left out of inner safe`);
-      assert.ok(card.cx + rotW / 2 <= inner.x + inner.width, `${spec.id} ${card.kind} right out of inner safe`);
-      assert.ok(card.cy - rotH / 2 >= inner.y, `${spec.id} ${card.kind} top out of inner safe`);
-      assert.ok(card.cy + rotH / 2 <= inner.y + inner.height, `${spec.id} ${card.kind} bottom out of inner safe`);
-    }
-
-    assert.ok(pill.cx - pill.width / 2 >= inner.x && pill.cx + pill.width / 2 <= inner.x + inner.width);
-    assert.ok(pill.cy - pill.height / 2 >= inner.y && pill.cy + pill.height / 2 <= inner.y + inner.height);
-
-    const r = pin.size / 2;
-    assert.ok(pin.cx - r >= inner.x && pin.cx + r <= inner.x + inner.width, `${spec.id} pin X out of inner safe`);
-    assert.ok(pin.cy - r >= inner.y && pin.cy + r <= inner.y + inner.height, `${spec.id} pin Y out of inner safe`);
+  for (const { id, width, height } of ARTWORK_SPECS) {
+    assert.deepEqual(jpegSize(fs.readFileSync(path.join(photographs, `${id}.jpg`))), { width, height }, id);
   }
 });
 
 test("parseArgs validates flag values and supports --help", () => {
   assert.throws(() => parseArgs(["--out"]), /Missing value for --out/);
-  assert.throws(() => parseArgs(["--only", "--debug-guides"]), /Missing value for --only/);
+  assert.throws(() => parseArgs(["--only", "--out"]), /Missing value for --only/);
   assert.throws(() => parseArgs(["--unknown"]), /Unknown argument/);
   assert.equal(parseArgs(["--help"]).help, true);
-  assert.deepEqual(parseArgs(["--only", "header,search", "--debug-guides"]).debugGuides, true);
-});
-
-test("buildArtworkHtml produces self-contained Pesto HTML with optional debug guides", () => {
-  for (const spec of ARTWORK_SPECS) {
-    const cleanHtml = buildArtworkHtml(spec, { debugGuides: false });
-    assert.match(cleanHtml, new RegExp(`width:\\s*${spec.width}px`));
-    assert.match(cleanHtml, new RegExp(`height:\\s*${spec.height}px`));
-    assert.ok(!/https?:\/\//i.test(cleanHtml), `${spec.id} HTML must not reference external URLs`);
-    assert.ok(!/@font-face/i.test(cleanHtml), `${spec.id} HTML must not embed external @font-face`);
-    assert.ok(cleanHtml.includes("#FAF7EE"), "uses warm garlic background");
-    assert.ok(cleanHtml.includes("#3F7D4E"), "uses #3F7D4E basil swatch");
-    assert.ok(cleanHtml.includes("#C9A227"), "uses olive-gold pin");
-    assert.ok(cleanHtml.includes("ghp_"), "uses masked GitHub PAT secret");
-    assert.ok(cleanHtml.includes("func crush"), "uses func crush code clip");
-    assert.ok(cleanHtml.includes("BASILICO"), "uses BASILICO jar");
-    assert.ok(cleanHtml.includes("Search or ask"), "uses Search or ask pill");
-    assert.ok(!cleanHtml.includes('data-debug-guides="true"'), "clean HTML omits debug guides");
-
-    const guideHtml = buildArtworkHtml(spec, { debugGuides: true });
-    assert.ok(guideHtml.includes('data-debug-guides="true"'), "guide HTML includes safe-area overlay");
-    assert.ok(guideHtml.includes(`${spec.safeArea.width}px`), "guide HTML labels Apple safe width");
-  }
+  assert.deepEqual([...parseArgs(["--only", "header,search"]).only], ["header", "search"]);
 });
 
 test("parsePngInfo and assertValidOpaquePng enforce 24-bit opaque RGB PNGs without alpha or tRNS", () => {

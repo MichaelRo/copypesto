@@ -55,7 +55,8 @@ struct TypographyTests {
             "Features/Grid/ShelfDeleteConfirmation.swift": 1,
             "Features/Grid/FileCardBody.swift": 2,
             // The screenshot backdrop is fixed-size art, never shown to a user and deliberately not text-scaled.
-            "Features/Marketing/MarketingBackdropView.swift": 2
+            "Features/Marketing/MarketingBackdropView.swift": 2,
+            "Features/Marketing/MarketingPage.swift": 2
         ]
 
         let sources = SourceTree.sources

@@ -31,7 +31,7 @@ struct QuickInsertTarget {
             storedCollections: defaults.value(for: Setting.keyboardCollections),
             hiddenCollectionIDs: HiddenCollections.ids(from: defaults.value(for: Setting.hiddenMobileCollections)),
             lockedCollectionIDs: LockedCollections.current(from: defaults),
-            returnsAfterInsert: defaults.value(for: Setting.keyboardReturnsAfterInsert),
+            returnsAfterInsert: !usesRealKeyboard && defaults.value(for: Setting.keyboardReturnsAfterInsert),
             keyboardSize: KeyboardSize(rawValue: defaults.value(for: Setting.keyboardSize)) ?? .system,
             accent: WidgetSnapshot.Theme.current(in: defaults),
             keyboardEnabled: defaults.value(for: Setting.keyboardEnabled),
@@ -45,12 +45,18 @@ struct QuickInsertTarget {
         )
     }
 
+    /// Captures for the App Store and the website hand their clips to the Simulator's own keyboard and widgets.
+    static let usesRealKeyboard = ProcessInfo.processInfo.environment["PESTO_UITEST_REAL_KEYBOARD"] == "1"
     private static let uiTestSecrets = InMemorySecretStore()
 
     static var current: QuickInsertTarget? {
         let mode = LaunchMode.current
-        guard mode != .hostedTests, let file = QuickInsertFile.current else { return nil }
-        let secrets: any SecretStoring = mode == .uiTest
+        let shared = usesRealKeyboard
+            ? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroupID)
+            .map(QuickInsertFile.init(root:))
+            : QuickInsertFile.current
+        guard mode != .hostedTests, let file = shared else { return nil }
+        let secrets: any SecretStoring = mode == .uiTest && !usesRealKeyboard
             ? uiTestSecrets
             : SharedKeychainSecretStore(accessGroup: AppIdentity.quickInsertKeychainGroup(in: .main))
         return QuickInsertTarget(

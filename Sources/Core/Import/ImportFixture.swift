@@ -3,13 +3,16 @@
 import Foundation
 
 /// Libraries made up for a UI test: the import menu opens a file panel, which a test cannot drive, so a UI-test launch
-/// can name one of these (`RuntimeConfiguration.importFixture`) and the sheet shows it. The records hold no clip data.
+/// can name one of these (`RuntimeConfiguration.importFixture`) and the sheet shows it. Only Paste's records hold text,
+/// for the website's video of an import; the others are empty.
 public enum ImportFixture {
     public static func preview(named name: String, now: Date = .now) -> ImportPreview? {
-        func record(_ daysAgo: Double, _ pinboard: String? = nil) -> PasteImportRecord {
+        func record(_ daysAgo: Double, _ pinboard: String? = nil, text: String? = nil) -> PasteImportRecord {
             PasteImportRecord(
                 pinboard: pinboard, title: nil, timestamp: now.addingTimeInterval(-daysAgo * 86_400),
-                sourceBundleID: nil, representations: []
+                sourceBundleID: nil, representations: text.map { [.init(
+                    uti: "public.utf8-plain-text", dataBase64: Data($0.utf8).base64EncodedString()
+                )] } ?? []
             )
         }
         let history = [record(2), record(10), record(400)]
@@ -21,8 +24,12 @@ public enum ImportFixture {
             return ImportPreview(appName: "Alfred", library: ClipboardAppLibrary(records: history, skipped: 2))
         case "paste":
             return ImportPreview(
-                appName: "Paste", pinned: [record(1, "Commands"), record(3, "Commands")], history: history,
-                skipped: 0, pinSummary: "Commands (2)"
+                appName: "Paste", pinned: [
+                    record(1, "Recipes", text: "Trofie al pesto, for four"),
+                    record(2, "Recipes", text: "Focaccia: 500 g flour, 400 g water, 10 g salt"),
+                    record(3, "Recipes", text: "Save a cup of the pasta water."),
+                    record(4, "Recipes", text: "Garlic: one clove. Nonna says two.")
+                ], history: history, skipped: 0, pinSummary: "Recipes (4)"
             )
         case "paste-over-cap":
             return ImportPreview(paste: overCapPlan(now: now), snapshot: nil)

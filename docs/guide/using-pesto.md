@@ -57,7 +57,7 @@ A text clip shows its paragraphs, with a slim dotted gap for a blank line. A car
 - **Open With** appears for text that contains something actionable: a phone number (Call: a North American number, or any number that starts with +), an email (Compose), an address (Open in Maps), a date (**Add to Calendar**, which opens a calendar file so Calendar asks you; Pesto needs no calendar permission), a carrier tracking number (**Track with UPS, USPS, FedEx or DHL**, opened in your browser; most numbers are checked by their check digit, so a typo is usually not offered, and a FedEx, DHL or 20-digit USPS number needs the carrier's name in the text), a place (**Open in Maps** for an address or for coordinates written as `37.7749, -122.4194`, with a semicolon or a space between, or in degrees, minutes and seconds) and web links inside text.
 
 ## Search
-[Watch a nine-second search](https://copypesto.net/features/#find). Typing “gate” finds a boarding pass because the picture says “Gate B7.”
+[Watch a search](https://copypesto.net/features/#find). Typing “gate” finds a boarding pass because the picture says “Gate B7.”
 
 ![The shelf narrowed to matching clips as a search is typed.](../images/search.png)
 
@@ -99,10 +99,14 @@ clips with one color ("Color is Red") or with any color. Colors sync and are bac
 and iPad, touch and hold a card and choose **Color**.
 
 ## Pinning
+[Watch a pinned clip paste in Title Case](https://copypesto.net/features/#organize).
+
 Pin a clip to keep it forever: pinned clips and clips in collections are never removed by the retention limits or by *Clear History*. When you have pinned clips that are not in a custom collection, a **Pinned** chip appears next to *All* in the chip bar.
 You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9**) that pastes them instantly.
 
 ## Pasting
+[Watch three clips paste one by one](https://copypesto.net/features/#shelf), in the order they were picked.
+
 - **Return** or a double click on a clip pastes it into the app you were using. After a single click that only selects, a quiet line under the cards reminds you of this, at most three times, and never once you have pasted by double click.
 - **⇧Return** pastes the focused clip directly as plain text (available for text, code, links and colors).
 - **⌘C** copies the focused clip to the clipboard without pasting or closing the shelf.
@@ -125,6 +129,8 @@ You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9
   appends the second copy to the first (turn it on in *Settings → Shortcuts*; it needs Accessibility).
 
 ## AI actions (optional)
+[Watch a team update get summarized and pasted](https://copypesto.net/features/#ai).
+
 Right-click a text clip (or press **⌘K**) for *Summarize*, *Concise*, *Key Points*, *Professional*, *Translate* (into English, or English into Spanish) or *Extract*. They run on your Mac with Apple Intelligence: no
 account, no key, nothing sent anywhere. They need macOS 26 or later. On a Mac that cannot run Apple Intelligence they are hidden.
 Where a setting or a download would fix it, they are grayed out and the menu says why; *Settings → General → Apple Intelligence* shows whether this Mac is ready, and turns every AI

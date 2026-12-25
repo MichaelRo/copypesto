@@ -79,6 +79,8 @@ public enum MarketingBackdropStyle: String, Equatable, Sendable {
     #if DEBUG
     case white
     case busy
+    /// `plain`, with a page that shows what the test pasted (`MarketingPage`).
+    case page
     #endif
 }
 

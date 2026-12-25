@@ -64,8 +64,7 @@ xcodebuild_test -only-testing:PestoUITests/MarketingScreenshotTests -resultBundl
   >"$raw/marketing.log" 2>&1 || status=$?
 scripts/export-marketing-images.sh "$marketing_result" complete || status=$?
 
-# The App Store pictures of the iPhone and iPad app go to .build/app-store (docs/pictures.md): they are not in the README
-# or the guide. A missing simulator or a failing run skips them, and the Mac pictures above stand.
+# The website's pictures of the iPhone and iPad app go to .build/app-store/raw (docs/pictures.md). A missing simulator or a failing run skips them, and the Mac pictures above stand.
 store_pictures() {
   local name="$1" fallback_runtime_family="$2" udid
   udid="$(xcrun simctl list devices available -j | python3 -c '
@@ -87,7 +86,7 @@ print(sorted(found)[-1] if found else "")')"
     [[ -n "$runtime" ]] && udid="$(xcrun simctl create "$name" "$type" "$runtime" 2>/dev/null || true)"
   fi
   if [[ -z "$udid" ]]; then
-    echo "take-pictures.sh: no $name simulator (and none could be made); its App Store pictures are skipped." >&2
+    echo "take-pictures.sh: no $name simulator (and none could be made); its pictures are skipped." >&2
     return 1
   fi
   local result="$raw/store-$fallback_runtime_family.xcresult"
@@ -132,14 +131,30 @@ fi
 mobile_status=0
 store_pictures "$iphone_sim" iphone || mobile_status=$?
 store_pictures "iPad Pro 13-inch (M5)" ipad || mobile_status=$?
+# The keyboard, the widget and the filled-in snippet, where a person meets them: in the Simulator's Messages and on its Home Screen.
+for appearance in light dark; do
+  set="$raw/set-$appearance"
+  PESTO_STORE_APPEARANCE="$appearance" scripts/store-set.sh iphone "$set" test_keyboard test_widget test_snippet \
+    >"$raw/set-$appearance.log" 2>&1 || { mobile_status=$?; continue; }
+  dark=""; web="-web-light"
+  if [[ "$appearance" == dark ]]; then dark="-dark"; web="-dark"; fi
+  cp "$set/keyboard-inserted-1.png" ".build/app-store/raw/ios-store-iphone-02-keyboard$dark.png"
+  cp "$set/widget.png" ".build/app-store/raw/ios-store-iphone-04-widget$dark.png"
+  cp "$set/snippet-filled.png" ".build/app-store/raw/ios-store-iphone-07-snippet-fill$web.png"
+done
+# The README's and the guide's pictures of the iPhone and iPad.
+for appearance in light dark; do
+  dark=""; web="-web-light"
+  if [[ "$appearance" == dark ]]; then dark="-dark"; web="-dark"; fi
+  shots=.build/app-store/raw
+  swift scripts/make-phone-row.swift "docs/images/iphone-$appearance.png" "$appearance" \
+    "$shots/ios-store-iphone-01-library$web.png" "$shots/ios-store-iphone-02-keyboard$dark.png" \
+    "$shots/ios-store-iphone-04-widget$dark.png" || mobile_status=$?
+  sips --resampleWidth 1800 "$shots/ios-store-ipad-01-library$web.png" --out "docs/images/ipad-$appearance.png" >/dev/null || mobile_status=$?
+done
 if [[ "$mobile_status" != 0 ]]; then status="$mobile_status"; fi
-if [[ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]]; then
-  node scripts/frame-app-store-screenshots.mjs || status=$?
-  node scripts/render-app-store-artwork.mjs || status=$?
-else
-  echo "take-pictures.sh: Google Chrome not found; App Store framing and artwork skipped." >&2
-fi
-echo "App Store pictures in .build/app-store"
+node scripts/render-app-store-artwork.mjs || status=$?
+echo "iPhone and iPad pictures in .build/app-store/raw"
 
 stamp="commit $(git rev-parse HEAD)"
 [[ -z "$(git status --porcelain --untracked-files=no -- Sources Tests Pesto.yml)" ]] || stamp="$stamp dirty"

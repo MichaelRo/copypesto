@@ -2,7 +2,7 @@
 import UIKit
 import XCTest
 
-/// The App Store and website pictures (`docs/app-store-ios.md`, `docs/pictures.md`): light and dark, seeded.
+/// The website's iPhone and iPad pictures (`docs/pictures.md`): light and dark, seeded.
 /// `make pictures` runs this suite on an iPhone Pro Max and an iPad Pro 13-inch and exports the attachments.
 @MainActor
 final class StoreScreenshotTests: XCTestCase {
@@ -124,25 +124,6 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout))
     }
 
-    func test_onIPhone_storePictures() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pictures")
-        let app = launchReady()
-        XCTAssertTrue(card(containing: "Gate B7", in: app).isHittable)
-        store("ios-store-iphone-01-library")
-
-        let field = captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures")
-
-        openDetail(of: card(containing: "Packing list", in: app), in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.textEditor, in: app).waitForExistence(timeout: timeout))
-        sleep(1)
-        store("ios-store-iphone-03-detail-edit-text")
-        app.buttons["Done"].firstMatch.tap()
-
-        captureFilterChips(in: app, searchField: field)
-        captureCopyAs(in: app, name: "ios-store-iphone-06-copy-as")
-        captureSnippetFill(in: app, name: "ios-store-iphone-07-snippet-fill")
-    }
-
     func test_onIPhone_darkWebsitePictures() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pictures")
         captureIPhoneWebsitePictures(appearance: "dark", suffix: "dark")
@@ -158,9 +139,8 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(card(containing: "Gate B7", in: app).isHittable)
         store("ios-store-iphone-01-library-\(suffix)")
 
-        _ = captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures-\(suffix)")
+        captureSearchInPictures(in: app, name: "ios-store-iphone-02-search-in-pictures-\(suffix)")
         captureCopyAs(in: app, name: "ios-store-iphone-06-copy-as-\(suffix)")
-        captureSnippetFill(in: app, name: "ios-store-iphone-07-snippet-fill-\(suffix)")
         app.terminate()
 
         let handoff = launchReady(appearance: appearance, showsHandoff: true)
@@ -174,7 +154,7 @@ final class StoreScreenshotTests: XCTestCase {
         store("ios-store-iphone-08-handoff-\(suffix)")
     }
 
-    private func captureSearchInPictures(in app: XCUIApplication, name: String) -> XCUIElement {
+    private func captureSearchInPictures(in app: XCUIApplication, name: String) {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: timeout))
         field.tap()
@@ -191,20 +171,6 @@ final class StoreScreenshotTests: XCTestCase {
         app.submitSearch(in: field)
         sleep(2)
         store(name)
-        app.dismissLibrarySearch()
-        return field
-    }
-
-    private func captureFilterChips(in app: XCUIApplication, searchField: XCUIElement) {
-        searchField.tap()
-        let linksChip = element(MobileAccessibilityID.chipRow, in: app).buttons["Links"].firstMatch
-        XCTAssertTrue(linksChip.waitForExistence(timeout: timeout), "searching offers kind filter chips")
-        linksChip.tap()
-        XCTAssertTrue(card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout))
-        XCTAssertTrue(card(containing: "Packing list", in: app).waitForNonExistence(timeout: timeout))
-        app.submitSearch(in: searchField)
-        sleep(1)
-        store("ios-store-iphone-05-filter-chips")
         app.dismissLibrarySearch()
     }
 
@@ -226,59 +192,6 @@ final class StoreScreenshotTests: XCTestCase {
         sleep(1)
         store(name)
         app.buttons["Title Case"].firstMatch.tap()
-    }
-
-    private func captureSnippetFill(in app: XCUIApplication, name: String) {
-        let snippet = card(containing: "Dinner invite", in: app)
-        for _ in 0..<4 where !snippet.isHittable {
-            app.swipeUp()
-        }
-        for _ in 0..<4 where !snippet.isHittable {
-            app.swipeDown()
-        }
-        XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the seeded Dinner invite snippet should appear")
-        snippet.tap()
-        XCTAssertTrue(element(MobileAccessibilityID.snippetFillSheet, in: app).waitForExistence(timeout: timeout))
-        sleep(1)
-        store(name)
-        app.buttons["Cancel"].firstMatch.tap()
-    }
-
-    func test_onIPhone_storePictureOfTheWelcomeSync() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pictures")
-        let app = launch(environment: ["PESTO_UITEST_DEFAULT_uitestShowsWelcome": "true"])
-        for identifier in [MobileAccessibilityID.welcomeKeepStep, MobileAccessibilityID.welcomeChoicesStep] {
-            XCTAssertTrue(element(identifier, in: app).waitForExistence(timeout: timeout))
-            element(MobileAccessibilityID.welcomeContinue, in: app).tap()
-        }
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSyncStep, in: app).waitForExistence(timeout: timeout))
-        sleep(2)
-        store("ios-store-iphone-04-welcome-sync")
-    }
-
-    func test_onIPad_storePictures() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pictures")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        let app = launchReady()
-        let sidebar = element(MobileAccessibilityID.sidebar, in: app)
-        XCTAssertTrue(sidebar.waitForExistence(timeout: timeout))
-        let trip = sidebar.staticTexts["Trip"]
-        XCTAssertTrue(trip.waitForExistence(timeout: timeout), "the collection is in the sidebar")
-        sleep(2)
-        XCTAssertTrue(card(containing: "Gate B7", in: app).isHittable)
-        store("ios-store-ipad-01-library")
-
-        trip.tap()
-        XCTAssertTrue(card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout))
-        sleep(2)
-        store("ios-store-ipad-02-collection")
-
-        captureIPadInspectorAndRules(
-            in: app,
-            inspectorName: "ios-store-ipad-03-inspector",
-            rulesName: "ios-store-ipad-04-smart-collection-rules"
-        )
     }
 
     func test_onIPad_darkWebsitePictures() throws {

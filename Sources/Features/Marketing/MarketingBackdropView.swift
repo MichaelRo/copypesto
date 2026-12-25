@@ -46,9 +46,21 @@ struct MarketingBackdropView: View {
             leaves(in: size)
             hostNote(in: size)
         }
+        #if DEBUG
+        if let wallpaper = Self.wallpaper {
+            Image(nsImage: wallpaper).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+        }
+        if style == .page {
+            MarketingPage().position(x: size.width * 0.5, y: size.height - 294 - 24 - 135)
+        }
+        #endif
     }
 
     #if DEBUG
+    /// A picture in place of the gradient, for the website's videos: the marble they share with the film.
+    private static let wallpaper = ProcessInfo.processInfo.environment["PESTO_UITEST_WALLPAPER"]
+        .flatMap(NSImage.init(contentsOfFile:))
+
     @ViewBuilder
     private func busyBackdrop(in size: CGSize) -> some View {
         LinearGradient(

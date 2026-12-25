@@ -27,6 +27,21 @@ enum RecordSearch {
         }
     }
 
+    /// Ten seconds, or until SIGINT when the caller asks for that.
+    private static func untilStopped() async {
+        guard ProcessInfo.processInfo.environment["PESTO_RECORD_UNTIL_STOPPED"] == "1" else {
+            try? await Task.sleep(for: .seconds(10))
+            return
+        }
+        signal(SIGINT, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGINT)
+        await withCheckedContinuation { stopped in
+            source.setEventHandler { stopped.resume() }
+            source.resume()
+        }
+        source.cancel()
+    }
+
     private static func capture() async throws {
         let region = CommandLine.arguments[1].split(separator: ",").compactMap { Int($0) }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
@@ -57,7 +72,9 @@ enum RecordSearch {
         let output = SCRecordingOutput(configuration: options, delegate: delegate)
         try stream.addRecordingOutput(output)
         try await stream.startCapture()
-        try await Task.sleep(for: .seconds(10))
+        print("Recording started")
+        fflush(stdout)
+        await untilStopped()
         try await stream.stopCapture()
         let timeout = Task {
             try await Task.sleep(for: .seconds(15))

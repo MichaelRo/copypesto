@@ -1,5 +1,7 @@
 # Record a Pesto Keyboard insertion in Calendar
 
+The website shows the keyboard in Messages, recorded by `scripts/store-film.sh`. This recorder makes the Calendar version.
+
 Run `scripts/keyboard-movie.sh iphone` or `scripts/keyboard-movie.sh ipad` on a Mac with Xcode, XcodeGen, the iOS 27.2 Simulator runtime, Python 3 and FFmpeg. Use an English Simulator. Each command creates one disposable device and prints the take directory under `.build/motion`. Run one device at a time.
 
 The UI test saves “Boarding at Gate B7” in Pesto. It verifies the generated device name and identifier, adds the keyboard in Settings and accepts Allow Full Access for Pesto only within that Simulator. Keep the guest free of accounts and personal data. The app uses its normal shared container so that the actual extension receives the clip.

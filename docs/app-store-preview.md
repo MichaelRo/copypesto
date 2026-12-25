@@ -1,5 +1,7 @@
 # Record the iPhone and iPad app previews
 
+The App Store previews and the website's short videos now come from `video/pictures/make.sh` in the website repo, which records with `scripts/store-film.sh` and `scripts/web-film.sh` here. The recorder below stays for the older teaser film, whose iPad scene it recorded.
+
 Run `scripts/app-store-preview.sh` on a Mac with Xcode, the iOS 27.2 Simulator runtime, XcodeGen, FFmpeg with AudioToolbox support, ripgrep, and Python 3. Pass `iphone` or `ipad` to regenerate one preview. The script builds the Debug app and its UI tests, creates a disposable simulator for each layout, and deletes the created simulators when it exits. It does not need the Simulator window open.
 
 - **iPhone** shows the clipboard offer, taps the system Paste button, confirms the new note appears, and searches for “Gate” to find it again alongside the gate number and the matching boarding pass. The Pictures filter isolates the pass. A long press opens its menu, then Edit shows the pass.

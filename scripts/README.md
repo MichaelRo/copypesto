@@ -33,6 +33,9 @@ Run them from the repository root. `make help` lists the `make` targets that wra
 |---|---|
 | `export-doc-images.sh` | Copies the documentation screenshots from the newest gate run into `docs/images`. |
 | `take-pictures.sh` | `make pictures`: retakes the documentation and website pictures from one build and stamps the commit (`docs/pictures.md`). |
+| `make-phone-row.swift` | Puts the iPhone captures side by side for the README and the guide. |
+| `store-set.sh` | Captures the screens inside the App Store pictures, and the website's keyboard, widget and snippet pictures, on a Simulator of its own (`StoreSetTests`). |
+| `store-film.sh`, `web-film.sh` | Record the App Store previews and the website's short videos: iPhone and iPad (`StoreFilmTests`), Mac (`WebFilmTests`). `film_camera.py` starts and stops the camera and logs every touch. |
 | `export-marketing-images.sh` | Copies the website pictures out of the newest UI-test result (`make marketing-images`). |
 | `clean-test-defaults.sh` | Removes throwaway preferences files that old test runs left in `~/Library/Preferences` (`--dry-run` lists them). |
 | `sort-decisions-readme.py` | `make sort-decisions`: sorts `decisions/README.md` rows ascending by ADR number after `merge=union` (`--check` verifies order without modifying). |

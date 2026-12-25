@@ -19,6 +19,7 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Storage/TeaserDevicesSeed.swift",
         "Sources/Core/Storage/TeaserDevicesSeed+Install.swift",
         "Sources/Mobile/UITestLayout.swift",
+        "Sources/Features/Marketing/MarketingPage.swift",
         "Sources/Core/Storage/Sync/SyncUITestSeed.swift"
     ]
 

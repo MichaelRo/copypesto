@@ -54,8 +54,9 @@ public extension MarketingSeed {
         let catalog = Dictionary(uniqueKeysWithValues: sourceApps.map { ($0.bundleID, $0) })
         for entry in entries {
             guard let item = items[entry.id], item.collectionID == entry.collectionID,
-                  boards.contains(entry.collectionID),
-                  let bundleID = entry.capture.sourceBundleID, let app = catalog[bundleID],
+                  boards.contains(entry.collectionID) else { throw InstallError.incomplete(entry.id) }
+            guard let bundleID = entry.capture.sourceBundleID else { continue }
+            guard let app = catalog[bundleID],
                   item.sourceBundleID == bundleID,
                   item.sourceDominantColorHex == app.dominantColorHex else { throw InstallError.incomplete(entry.id) }
         }
@@ -68,6 +69,7 @@ public extension MarketingSeed {
         }
         items[Clip.gate.id]?.isPinned = true
         if showsHandoff { items[Clip.gate.id]?.syncOrigin = handoffDeviceID }
+        if storeScene == .synced { items.values.forEach { $0.syncOrigin = handoffDeviceID } }
         if let snippet = items[Clip.snippet.id] {
             // Keep the template in Dinner without asking the app to create an extra smart collection.
             snippet.customTitle = snippetTitle

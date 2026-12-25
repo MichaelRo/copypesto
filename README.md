@@ -27,11 +27,15 @@ Pesto is a free, open-source clipboard manager for macOS 15 and later. Press ⇧
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/shelf-dark.png">
-    <img alt="The Pesto shelf: recent clips as cards along the bottom of the screen" src="docs/images/shelf-light.png">
-  </picture>
+  <a href="https://copypesto.net/#watch">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/video/film-dark.jpg">
+      <img alt="The finest paste. Basil leaves and pine nuts over a marble mortar with Pesto’s name on it." src="docs/video/film-light.jpg">
+    </picture>
+  </a>
 </p>
+
+<p align="center"><a href="https://copypesto.net/#watch">▶ Watch the film</a></p>
 
 > **Status:** Pesto is available from the [Releases page](https://github.com/MichaelRo/copypesto/releases) and
 > from [copypesto.net/download](https://copypesto.net/download), with its SHA-256. Requires **macOS 15 or later**. Some
@@ -56,6 +60,13 @@ Press **⇧⌘V** and your history slides up as a shelf of clips. Arrow to a cli
 **⌘9**. With Accessibility access, Pesto pastes into the app you were using. Otherwise it copies the clip so you can
 press **⌘V** yourself.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/shelf-dark.png">
+    <img alt="The Pesto shelf: recent clips as cards along the bottom of the screen" src="docs/images/shelf-light.png">
+  </picture>
+</p>
+
 - **Paste All** (**⌘P**) joins the selected text clips with a blank line and pastes them at once.
 - **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.
 - **Show Details…** (**⌘I**) opens any clip in a window of its own, drawn as its card, to rename it, color it, pin it,
@@ -79,6 +90,15 @@ On iPhone and iPad, drag a clip onto a collection chip to file it, or onto the +
 Synced clips can show their source app on the card and the sending device in clip details.
 Use *Set Expiry* in a clip’s menu to keep it for one hour, 24 hours or one week.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-dark.png">
+    <img alt="Pesto on iPhone: the library, the Pesto keyboard putting an address into a message, and the widget on the Home Screen" src="docs/images/iphone-light.png" width="88%">
+  </picture>
+</p>
+
+More in [Pesto on iPhone and iPad](docs/guide/iphone-and-ipad.md).
+
 ## Type to find it
 
 Search matches words, meaning (in English) and the text inside pictures, all on your Mac. Filter by type, date or app. Or ask: type
@@ -87,7 +107,7 @@ has it, and simple rules when it does not.
 
 [![The search “gate” finds a boarding pass with Gate B7 printed on it.](docs/video/search.webp)](https://copypesto.net/features/#find)
 
-[Watch the nine-second picture search](https://copypesto.net/features/#find)
+[Watch the picture search](https://copypesto.net/features/#find)
 
 <p align="center"><img alt="Ask Pesto turning a sentence into filters" src="docs/images/ask-pesto.png"></p>
 

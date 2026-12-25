@@ -9,6 +9,7 @@ public enum MarketingSeed {
         case web
         case appStore
         case storePreview
+        case storeSet
     }
 
     public struct Collection: Sendable {
@@ -43,6 +44,7 @@ public enum MarketingSeed {
         case gate = 1, guide, jar, snippet, packing, pass, basil, secret, swift, recipeFile
         case clay, git, swiftDocs, standup, designFile, groceries, invitation, leaves, json, method
         case hotel, ferry, focaccia, releaseNotes, budgetSheet, gold, cream, sqlQuery
+        case wifi, apiKey, token
 
         var id: UUID {
             makeID(group: 1, number: rawValue)
@@ -51,17 +53,64 @@ public enum MarketingSeed {
 
     public static let collections = Board.allCases.map(\.style)
     static let snippetTitle = "Dinner invite"
-    static let snippetText = "Pesto night at {{input:Host}}'s on {{choice:Day options=\"Friday|Saturday\"}}. "
-        + "Bring {{input:Ingredient default=\"fresh basil\"}}, leave the blender at home."
+    static let snippetText = "{{input:Guest}}, pesto night is on {{choice:Day options=\"Friday|Saturday\"}}. "
+        + "Bring {{input:Ingredient default=\"fresh basil\"}}. Leave the blender at home."
     private static let webLead: [Clip] = [
         .invitation, .leaves, .json, .basil, .guide, .gate, .pass, .method, .secret, .packing
     ]
     private static let storeLead: [Clip] = [.gate, .pass, .basil, .packing, .secret, .jar, .guide, .swift, .snippet]
 
+    /// What an iPhone picture for the App Store is about (`PESTO_UITEST_MARKETING_SCENE`).
+    enum StoreScene: String {
+        case everyday, secrets, synced
+
+        /// The newest clips and how many minutes ago each one was saved.
+        var clips: ([Clip], [Double]) {
+            switch self {
+            case .everyday:
+                (
+                    [.hotel, .pass, .groceries, .guide, .basil, .packing, .secret, .jar, .snippet],
+                    [2, 190, 215, 250, 310, 370, 430, 560, 800]
+                )
+            case .secrets:
+                (
+                    [.secret, .apiKey, .wifi, .token, .hotel, .groceries, .guide, .packing, .pass, .jar],
+                    [2, 25, 95, 130, 190, 215, 250, 310, 370, 430]
+                )
+            // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it.
+            case .synced:
+                (
+                    [.invitation, .leaves, .json, .basil, .guide, .pass, .method, .packing, .standup],
+                    [10_200, 10_260, 10_500, 11_600, 11_900, 13_100, 14_600, 15_900, 17_400]
+                )
+            }
+        }
+
+        func entries(now: Date) -> [Entry] {
+            let (lead, minutes) = clips
+            let leftOut: Set<Clip> = self == .synced ? [.gate, .wifi, .apiKey, .token, .secret] : [
+                .gate,
+                .wifi,
+                .apiKey,
+                .token
+            ]
+            let newestFirst = lead + Clip.allCases.filter { !lead.contains($0) && !leftOut.contains($0) }
+            return newestFirst.enumerated().reversed().map { index, clip in
+                let age = index < minutes.count ? minutes[index] : (minutes.last ?? 0) + Double(index) * 60
+                return clip.entry(at: now.addingTimeInterval(-age * 60))
+            }
+        }
+    }
+
+    static let storeScene = ProcessInfo.processInfo.environment["PESTO_UITEST_MARKETING_SCENE"]
+        .flatMap(StoreScene.init(rawValue:)) ?? .everyday
+
     public static func captures(opening: Opening, now: Date = .now) -> [Entry] {
         if opening == .storePreview { return previewEntries(now: now) }
+        if opening == .storeSet { return storeScene.entries(now: now) }
         let lead = opening == .web ? webLead : storeLead
-        let newestFirst = lead + Clip.allCases.filter { !lead.contains($0) }
+        let onlyInStoreSet: Set<Clip> = [.wifi, .apiKey, .token]
+        let newestFirst = lead + Clip.allCases.filter { !lead.contains($0) && !onlyInStoreSet.contains($0) }
         return newestFirst.enumerated().reversed().map { index, clip in
             clip.entry(at: now.addingTimeInterval(-Double(index) * 300))
         }
@@ -117,18 +166,29 @@ private extension MarketingSeed.Clip {
     func entry(at date: Date) -> MarketingSeed.Entry {
         let capture = PasteboardCapture(
             typeIdentifier: type, payload: payload, payloadString: text,
-            frontmostBundleID: app.bundleID, timestamp: date, contentHash: payload.sha256Hex
+            frontmostBundleID: Self.knowsSourceApp ? app.bundleID : nil, timestamp: date,
+            contentHash: payload.sha256Hex
         ).with(captureMethod: captureMethod)
         return MarketingSeed.Entry(id: id, collectionID: collectionID, capture: capture)
     }
 
+    /// iOS never tells Pesto which app a clip came from, so a Store picture taken there must not name one.
+    static var knowsSourceApp: Bool {
+        #if os(iOS)
+        MarketingSeed.storeScene == .synced || ProcessInfo.processInfo
+            .environment["PESTO_UITEST_MARKETING_OPENING"] != MarketingSeed.Opening.storeSet.rawValue
+        #else
+        true
+        #endif
+    }
+
     var collectionID: UUID {
         let index = switch self {
-        case .gate, .guide, .packing, .pass, .hotel, .ferry: 0
+        case .gate, .guide, .packing, .pass, .hotel, .ferry, .wifi: 0
         case .jar, .snippet, .groceries, .invitation, .leaves, .method, .focaccia: 1
         case .standup, .recipeFile, .releaseNotes, .budgetSheet: 2
         case .basil, .clay, .designFile, .gold, .cream: 3
-        case .secret, .swift, .git, .swiftDocs, .json, .sqlQuery: 4
+        case .secret, .swift, .git, .swiftDocs, .json, .sqlQuery, .apiKey, .token: 4
         }
         return MarketingSeed.collections[index].id
     }
@@ -136,20 +196,21 @@ private extension MarketingSeed.Clip {
     var app: MarketingSourceApp {
         switch self {
         case .guide, .swiftDocs, .secret, .ferry: .browser
-        case .invitation, .focaccia: .messages
+        case .invitation, .focaccia, .groceries: .messages
         case .basil, .clay, .gold, .cream: .design
         case .json, .git: .terminal
-        case .swift, .sqlQuery: .editor
+        case .swift, .sqlQuery, .apiKey, .token: .editor
         case .recipeFile, .designFile, .budgetSheet: .files
         case .pass, .jar, .leaves: .preview
-        case .gate, .packing, .snippet, .standup, .groceries, .method, .hotel, .releaseNotes: .notes
+        case .gate, .packing, .snippet, .standup, .method, .hotel, .releaseNotes, .wifi: .notes
         }
     }
 
     var captureMethod: CaptureMethod {
         switch self {
         case .packing, .snippet, .releaseNotes: .note
-        case .jar: .share
+        case .hotel, .pass, .guide, .leaves: .share
+        case .jar, .recipeFile, .designFile, .budgetSheet: .drop
         default: .paste
         }
     }
@@ -175,21 +236,24 @@ private extension MarketingSeed.Clip {
         case .recipeFile: "file:///Users/demo/Documents/genoa-pesto-recipe.pdf"
         case .clay: "#C85A32"
         case .git: "git log --oneline -n 10 --graph"
-        case .swiftDocs: "https://example.com/swift/documentation"
-        case .standup: "Standup notes: iPad sidebar aligned, archive ready for review."
+        case .swiftDocs: "https://copypesto.net/docs/shortcuts/"
+        case .standup: "Train to Genoa 9:12, platform 4. Window seats, coach 6."
         case .designFile: "file:///Users/demo/Design/Design-Tokens-v2.json"
-        case .groceries: "Grab toasted pine nuts, aged Parmigiano, and Ligurian olive oil on the way home."
+        case .groceries: "No blender. She will know."
         case .invitation: "Pesto night at Dana's, Friday at 7:00 pm. Bring the basil and pecorino."
         case .json: "{ \"recipe\": \"pesto\",\n  \"servings\": 4 }"
         case .method: "Toast the pine nuts. Crush the basil, sea salt, and garlic in a mortar. Fold in the cheese last."
-        case .hotel: "Harbor hotel check-in from 3:00 pm · Confirmation GH-4821"
-        case .ferry: "https://example.com/genoa/camogli-ferry"
+        case .hotel: "Vico del Basilico 7, 16123 Genoa"
+        case .ferry: "https://copypesto.net/docs/iphone-and-ipad/"
         case .focaccia: "Warm focaccia from the bakery near Piazza De Ferrari — grab extra olive oil."
-        case .releaseNotes: "Release checklist: verify notarized DMG, Sparkle appcast, and dark-mode stills."
+        case .releaseNotes: "For Nonna: two jars, extra basil, and do not mention the blender."
         case .budgetSheet: "file:///Users/demo/Documents/Launch-Checklist.pdf"
         case .gold: "#C9A227"
         case .cream: "#FAF7EE"
         case .sqlQuery: "SELECT title, copied_at FROM clips WHERE pinned = 1 ORDER BY copied_at DESC LIMIT 20;"
+        case .wifi: "password: no-blender-allowed"
+        case .apiKey: "api_key = \"pesto-sample-key-not-real-0000\""
+        case .token: "access_token = \"pesto-sample-token-not-real-0000\""
         case .pass, .jar, .leaves: nil
         }
     }

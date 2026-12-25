@@ -341,18 +341,19 @@ struct ReleasePipelineTests {
         #expect(workflow.contains("cancel-in-progress: false"))
 
         let expectedJobs = [
-            "capture-iphone:", "capture-ipad:", "frame-screenshots:",
-            "upload-screenshots:", "upload-artwork:", "upload-metadata:",
+            "render-artwork:", "upload-artwork:", "upload-metadata:",
             "archive-build:", "upload-build:"
         ]
         for job in expectedJobs {
             #expect(workflow.contains(job), "missing job \(job)")
         }
-        #expect(workflow.contains("build-for-testing"))
-        #expect(workflow.contains("test-without-building"))
+        #expect(
+            !workflow.contains("upload-app-store-screenshots"),
+            "the App Store pictures are made on a Mac, so the workflow must not put others in their place"
+        )
         #expect(workflow.contains("ASC_WHATS_NEW"))
         let releaseEnvCount = workflow.components(separatedBy: "environment: release").count - 1
-        #expect(releaseEnvCount == 5, "all 5 ASC/signing jobs must require environment: release")
+        #expect(releaseEnvCount == 4, "all 4 ASC/signing jobs must require environment: release")
         #expect(workflow.contains("if: always()"), "must clean up ephemeral ASC keys with if: always()")
 
         let artworkUploader = try text("scripts/upload-app-store-artwork.mjs")
@@ -364,11 +365,7 @@ struct ReleasePipelineTests {
         let screenshotUploader = try text("scripts/upload-app-store-screenshots.mjs")
         #expect(
             !screenshotUploader.contains("sips"),
-            "upload-app-store-screenshots.mjs must use pure Node so upload-screenshots runs on Linux"
-        )
-        #expect(
-            workflow.contains("needs: [frame-screenshots, upload-metadata]"),
-            "upload-screenshots must wait for upload-metadata so a newly created ASC version exists first"
+            "upload-app-store-screenshots.mjs must use pure Node"
         )
         #expect(
             screenshotUploader.contains("is in non-editable state"),

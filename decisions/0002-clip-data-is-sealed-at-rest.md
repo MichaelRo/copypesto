@@ -47,8 +47,14 @@ delete the history. Now:
 - **Backup and sync never ask at launch.** Each item asks on its own, and several password dialogs in a row look like
   malware. A closed key leaves the feature paused (`BackupProblem.keyClosed`, `SyncStatus.keyClosed`), and the menu bar
   says so. *Resume Backup…*, *Resume Sync…* and the other buttons that need the key say first what macOS will ask, and how
-  often (`FeatureKeys`). After *Allow* the key holds until Pesto quits (`KeychainAnswers`). Reading an item's name never
-  asks.
+  often (`FeatureKeys`), and only for a key that is read now, not one an earlier group or a reset left. After *Allow* the
+  key holds until Pesto quits or the feature is turned off (`KeychainAnswers`); after *Always Allow* none is kept.
+  Reading an item's name never asks.
+- **No half-done step with a closed key.** *Leave Sync* changes nothing until the keys are open, because the other
+  devices believe only a signed goodbye. *Turn Sync Off* works without a key. Clear Everything with *Delete Backup* asks
+  for the key first, and says so when a file this key wrote stands under another Mac's name.
+- **A question waits for silent reads under way** (`KeychainGate`): macOS has one switch for the process, and a read that
+  began before the question could put up a dialog of its own.
 - The page tells people to click *Always Allow*. With *Allow*, macOS can ask twice for one item: once for the item's list of
   apps and once for its signature list. This comes from Apple's published Security source; Apple's documentation does not
   describe it.

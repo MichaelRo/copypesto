@@ -81,8 +81,9 @@ struct WidgetPicture: View {
             } else {
                 backdrop(image, isTransparent: isTransparent)
                     .overlay {
+                        let band = footerBand
                         let placement = PictureFrameLayout { size in
-                            PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: footerBand)
+                            PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band)
                         }
                         placement {
                             Self.filling(image)

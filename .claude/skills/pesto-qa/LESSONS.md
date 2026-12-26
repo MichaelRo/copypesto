@@ -7,7 +7,11 @@ Read this before a run. Add to it after one (see "Learn from the run" in [SKILL.
 - 2026-12: without `LANG=en_US.UTF-8`, copied Hebrew arrives garbled.
 - 2026-12: `osascript` for System Events hangs on a permission question. Use `ax` and `drive`.
 - 2026-12: leave a second between copies, and about 1.3 seconds after `⇧⌘V`.
-- 2026-12: `drive` can't send Home, End or Page Down. Even TextEdit gets nothing.
+- 2026-12: `drive` can't send Home, End or Page Down. Compile a ten-line `CGEvent` helper, `send` it, `chmod +x`, and run it there.
+- 2026-12: `scroll` takes one number, below zero for down, after a `move`. A click below the window can hit the Dock.
+- 2026-12: drag in parts (`down`, `glide`, `up`) with a pause before `up`. A drag in one jump is no drag.
+- 2026-12: restart it with `run sh -c 'sudo -n /sbin/shutdown -r now'`. Never type its password into a system question.
+- 2026-12: a window can exist with no size. When "nothing opens", look for 0×0 in `ax`.
 - 2026-12: buttons of the welcome sit lower on macOS 26 than on 15. Take a picture before you click by position.
 - 2026-12: `install` puts Pesto in place quietly. To test the real first minute, `send` the disk image, mark it as downloaded (`xattr -w com.apple.quarantine`), and open it with the mouse.
 - 2026-12: reading the accessibility tree again and again makes Pesto look frozen. Time things without it.
@@ -20,10 +24,18 @@ Read this before a run. Add to it after one (see "Learn from the run" in [SKILL.
 - 2026-12: someone must allow each Simulator in the app's panel, and the question expires. Ask while the maintainer is there.
 - 2026-12: a masked card or a sync key can be in a picture. Look before you put it in the report.
 - 2026-12: a Simulator can mirror the Mac's clipboard. Never press Paste there. Type notes instead.
+- 2026-12: Face ID can be tested. Enroll and answer with `simctl spawn <device> notifyutil -p com.apple.BiometricKit_Sim.pearl.match`, or `.nomatch`. Say "pretend Face ID" in the report.
+- 2026-12: Pesto's AutoFill is in a field's menu under AutoFill, Passwords. Try it in a web form, because Reminders drops its empty row.
+- 2026-12: step through all text sizes with `simctl ui <device> content_size`, not only the largest. Do the same for the Home Screen's Dark, Clear and Tinted.
+- 2026-12: the share sheet slides in for a second. Take the picture after it stops, or the tap lands beside it.
+- 2026-12: open Pesto with `simctl launch`, not with a `pesto://` link.
 - 2026-12: for another language, add its keyboard with `simctl spawn <device> defaults write -g AppleKeyboards`, restart the Simulator, and press the real keys.
 
 ## Method
 
+- 2026-12: go through the maintainer's hand checks (`scripts/handchecks`, `docs/testing.md`) one by one. "Needs a real device" is often only half true.
+- 2026-12: test a setting from every place it should work, not only from the screen where you turned it on.
+- 2026-12: look at each picture again before it goes in the report. One showed another app.
 - 2026-12: the `Settings & Defaults` part of `scripts/docs_fact_check_packet.py` can come out empty. Check defaults in `Setting.swift`.
 - 2026-12: a default that changed for new installs stays old in some guide and website page. Search for the number in words too ("one month").
 - 2026-12: a failed control means stop and count, not try again.

@@ -97,7 +97,7 @@ After the beginner, read the guide and the list of known bugs. Do not report tho
 
 ## The report
 
-Write it to `qa-reports/<date>/REPORT.md` in the main checkout, with pictures beside it. Git ignores that folder: the repository is public, and open bugs are the maintainer's to publish. If the folder is empty, ask where the last report is.
+Write it to `docs/audits/<first day>/QA-AUDIT.md` in the website's repository (`copypesto-website`), with pictures beside it, and add a line to `docs/audits/README.md` there. That repository is private and this one is public: open bugs are the maintainer's to publish. The last report is there too.
 
 - Versions and systems, then **the five that matter most**, in plain words.
 - **Bugs**, ranked and numbered. For each: who hit it, how bad, version, exact steps, what you see, what you expected, likely cause with file and line, and the test that would catch it. A picture for each.
@@ -115,7 +115,7 @@ Say first, in three lines: the riskiest unknown, what must not break, and what y
 The last step of every run is to make the next one better. Change this skill in a pull request of its own, for the maintainer to approve:
 
 - **Add to [LESSONS.md](LESSONS.md)** whatever fooled you or cost more than ten minutes, with the date. One or two lines each.
-- **Correct or delete** a lesson, a command or a rule that turned out wrong. Keep the file under 40 lines.
+- **Correct or delete** a lesson, a command or a rule that turned out wrong. Keep the file under 60 lines.
 - **Change the people** when one found nothing in two runs, or when a finding shows that somebody is missing.
 - **Ask of every confirmed bug:** could a test in the repository have caught it? Name the test in the report. If this skill missed a bug that a user reported later, add the step that would have found it.
 - The walls may only get stricter. Only the maintainer loosens them.

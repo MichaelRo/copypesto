@@ -4,6 +4,7 @@
 Steps, in order, on one line. Points are screen points (1440 x 900), not picture pixels:
   shot NAME            a picture in .build/qa/shots, full size and half size (NAME_s.png, one pixel per point)
   click|dclick|rclick|move X Y     drag X Y X2 Y2     scroll N (below zero goes down)
+  down X Y   glide X Y   up     a drag in parts, to look, wait or press a key in the middle
   key cmd+shift+v      type "text"     hold KEY     release KEY     sleep SECONDS
 """
 import os
@@ -100,6 +101,11 @@ while i<len(a):
         x,y,X,Y=[float(nx()) for _ in range(4)]; v.ptr(0,x,y); time.sleep(.1); v.ptr(1,x,y); time.sleep(.25)
         for j in range(1,21): v.ptr(1,x+(X-x)*j/20,y+(Y-y)*j/20); time.sleep(.03)
         time.sleep(.3); v.ptr(0,X,Y)
+    elif c=='down': v.ptr(0,float(a[i]),float(a[i+1])); time.sleep(.12); v.ptr(1,float(nx()),float(nx())); time.sleep(.25)
+    elif c=='glide':
+        X,Y=float(nx()),float(nx()); x,y=v.x,v.y
+        for j in range(1,31): v.ptr(1,x+(X-x)*j/30,y+(Y-y)*j/30); time.sleep(.03)
+    elif c=='up': v.ptr(0,v.x,v.y)
     elif c=='scroll':
         n=int(nx()); 
         for _ in range(abs(n)): v.ptr(16 if n>0 else 8,v.x,v.y); v.ptr(0,v.x,v.y); time.sleep(.03)

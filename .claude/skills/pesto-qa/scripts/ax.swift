@@ -40,6 +40,12 @@ func dump(_ element: AXUIElement, depth: Int = 0) {
     ] {
         if let found = text(element, name) { line += " \(mark)=\"\(found.prefix(160))\"" }
     }
+    if let linked = value(element, "AXTitleUIElement"), CFGetTypeID(linked) == AXUIElementGetTypeID() {
+        let name = linked as! AXUIElement
+        if let found = text(name, "AXValue") ?? text(name, "AXTitle") ?? text(name, "AXDescription") {
+            line += " linked=\"\(found.prefix(160))\""
+        }
+    }
     if text(element, "AXEnabled") == "0" { line += " DISABLED" }
     if text(element, "AXFocused") == "1" { line += " FOCUSED" }
     if text(element, "AXSelected") == "1" { line += " SELECTED" }

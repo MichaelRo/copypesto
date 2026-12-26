@@ -323,6 +323,8 @@ final class AppState {
     @ObservationIgnored lazy var updateReminders = UpdateReminders(appState: self)
     /// True while the key-missing dialog is up or ended in Quit: quitting must not run Clear on Quit then.
     @ObservationIgnored var isEncryptionKeyUnresolved = false
+    /// Set when the keychain was locked on a first run: the welcome has it unlocked before it makes the key.
+    @ObservationIgnored var welcomeKeychain: KeychainPageController.Asker?
     /// False when storage fell back to memory: nothing of this session survives a quit, and no backup may be written.
     @ObservationIgnored var storeIsOnDisk = true
     /// How long a pasted secret stays on the pasteboard if nothing else is copied; a test shortens it.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Security
+import Synchronization
 
 /// Stable per-install device identifier. Used as a tiebreaker in cross-device ordering.
 /// Kept in the preferences, which survive deleting the app as the Keychain does, so reading it never asks for a
@@ -36,21 +37,44 @@ public struct DeviceIdentity: Sendable {
     )
     -> String {
         guard configuration.mode.usesSystemIntegrations else { return "uitest-device-\(configuration.session)" }
-        let saved: String = defaults.value(for: Setting.deviceID)
-        if !saved.isEmpty { return saved }
-        // An install from before the identity moved to the preferences reads the Keychain item once (one access prompt)
-        // and never again; a new install never touches the Keychain for it. On a Keychain error, leave preferences
-        // empty and return `"unknown"` so the next launch can recover the legacy id instead of minting a new device.
-        let loadLegacy: () throws -> String? = legacyLoader ?? { try identity.load() }
-        let existing: String?
-        do {
-            existing = try loadLegacy()
-        } catch {
-            return unavailableID
+        // One at a time: storage and sync both ask on a first launch, and two new ids would make two devices of it.
+        return settling.withLock { _ in
+            let saved: String = defaults.value(for: Setting.deviceID)
+            if !saved.isEmpty { return saved }
+            let loadLegacy = legacyLoader ?? { try KeychainQuestions.silently { try identity.load() } }
+            guard let id = settled(
+                Result { try loadLegacy() }, isUnlocked: KeychainQuestions.isUnlocked,
+                isNeeded: defaults.value(for: Setting.syncEnabled) || defaults.value(for: Setting.autoBackupEnabled)
+            ) else { return unavailableID }
+            defaults.set(id, for: Setting.deviceID)
+            return id
         }
-        let id = existing ?? UUID().uuidString
+    }
+
+    private static let settling = Mutex(())
+
+    /// An install from before the identity moved to the preferences takes it from the Keychain, without macOS asking.
+    /// nil on a Keychain error, so that the next launch can still find the old id. An id that only the person's
+    /// password would open is worth that question to sync and backup, which know this Mac by it (the Keychain page asks
+    /// for it then); to anyone else a new id is as good.
+    static func settled(_ legacy: Result<String?, any Error>, isUnlocked: Bool?, isNeeded: Bool) -> String? {
+        switch legacy {
+        case let .success(id):
+            return id ?? UUID().uuidString
+        case let .failure(error):
+            guard case BlobEncryption.Error.keychainAccessFailed(errSecInteractionNotAllowed) = error,
+                  isUnlocked == true, !isNeeded else { return nil }
+            return UUID().uuidString
+        }
+    }
+
+    /// Keeps the id read with the person's yes, so macOS is never asked about that item again.
+    public static func keep(account: String, data: Data, defaults: UserDefaults = AppDefaults.store) -> Bool {
+        guard account == AppIdentity.deviceIDAccount, let id = String(data: data, encoding: .utf8), !id.isEmpty else {
+            return false
+        }
         defaults.set(id, for: Setting.deviceID)
-        return id
+        return true
     }
 
     func load() throws -> String? {
@@ -62,7 +86,7 @@ public struct DeviceIdentity: Sendable {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var item: CFTypeRef?
-        let status = SecItemCopyMatching(AppKeychainGroup.pinned(query) as CFDictionary, &item)
+        let status = KeychainQuestions.copyMatching(AppKeychainGroup.pinned(query), &item)
         switch status {
         case errSecSuccess:
             guard let data = item as? Data,
@@ -83,7 +107,7 @@ public struct DeviceIdentity: Sendable {
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
             kSecValueData as String: Data(value.utf8)
         ]
-        let status = SecItemAdd(AppKeychainGroup.pinned(attrs) as CFDictionary, nil)
+        let status = KeychainQuestions.add(AppKeychainGroup.pinned(attrs))
         guard status == errSecSuccess || status == errSecDuplicateItem else {
             throw BlobEncryption.Error.keychainAccessFailed(status)
         }

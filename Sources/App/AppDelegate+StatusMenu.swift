@@ -250,6 +250,10 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if let page = keychainPage?.window {
+            bringToFront(page)
+            return false
+        }
         if let onboardingWindow, onboardingWindow.isVisible {
             bringToFront(onboardingWindow)
             return false

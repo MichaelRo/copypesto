@@ -131,4 +131,48 @@ struct DeviceIdentityTests {
             #expect(!Self.exists(identity))
         }
     }
+
+    private static let closed: Result<String?, any Error> =
+        .failure(BlobEncryption.Error.keychainAccessFailed(errSecInteractionNotAllowed))
+
+    @Test("an id that only a password would open is passed over, unless sync or backup knows this Mac by it")
+    func whenTheOldIDIsClosed_thenOnlySyncAndBackupWaitForIt() {
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: true, isNeeded: false) != nil)
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: true, isNeeded: true) == nil)
+    }
+
+    @Test("a locked keychain or another error is not a reason to become a new device")
+    func whenTheKeychainIsLockedOrFails_thenNoNewID() {
+        let failed: Result<String?, any Error> = .failure(BlobEncryption.Error.keychainAccessFailed(errSecIO))
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: false, isNeeded: false) == nil)
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: nil, isNeeded: false) == nil)
+        #expect(DeviceIdentity.settled(failed, isUnlocked: true, isNeeded: false) == nil)
+        #expect(DeviceIdentity.settled(.success("old"), isUnlocked: true, isNeeded: true) == "old")
+    }
+
+    @Test("an id read with the person's yes is kept, and another key is not taken for one")
+    func whenTheIDWasAllowed_thenItIsKept() {
+        let defaults = ThrowawayDefaults.make()
+
+        #expect(!DeviceIdentity.keep(account: "other", data: Data("key".utf8), defaults: defaults))
+        #expect((defaults.value(for: Setting.deviceID) as String).isEmpty)
+        #expect(DeviceIdentity.keep(
+            account: AppIdentity.deviceIDAccount, data: Data("old".utf8), defaults: defaults
+        ))
+        #expect((defaults.value(for: Setting.deviceID) as String) == "old")
+    }
+
+    @Test("two parts of Pesto asking at once on a new install get the same id")
+    func whenAskedAtOnce_thenOneID() async {
+        nonisolated(unsafe) let defaults = ThrowawayDefaults.make()
+        let ids = await withTaskGroup(of: String.self) { group in
+            for _ in 0..<32 {
+                group.addTask {
+                    DeviceIdentity.current(configuration: Self.appLaunch, defaults: defaults, legacyLoader: { nil })
+                }
+            }
+            return await group.reduce(into: Set<String>()) { $0.insert($1) }
+        }
+        #expect(ids.count == 1)
+    }
 }

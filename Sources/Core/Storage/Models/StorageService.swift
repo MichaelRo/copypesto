@@ -289,8 +289,8 @@ public actor StorageService: ModelActor {
         // or a password: it is hidden either way, and shown only on request.
         // Everything that can suspend comes before the duplicate check below, so that nothing does between that check
         // and the insert: two copies of the same thing arriving together must find each other.
-        if cachedDeviceID == nil { cachedDeviceID = try loadDeviceID() }
-        guard let deviceID = cachedDeviceID else { throw BlobEncryption.Error.keychainAccessFailed(-1) }
+        let deviceID = try cachedDeviceID ?? loadDeviceID()
+        if deviceID != DeviceIdentity.unavailableID { cachedDeviceID = deviceID }
         let seqNum = await sequenceCounter.next()
         try checkHistoryWipe(generation)
         stages.next("recheckDuplicate")

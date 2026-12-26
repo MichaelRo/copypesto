@@ -38,6 +38,16 @@ extension HostedGlobals {
             #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == true)
         }
 
+        @Test("only a history with nothing in it may pass over a key it cannot read")
+        @MainActor
+        func whenAnythingIsStored_thenTheOldKeyMatters() async throws {
+            let empty = try await store([])
+            let used = try await store(["a clip"])
+
+            #expect(KeyStartupDecision.holdsNoHistory(in: ModelContext(empty)))
+            #expect(!KeyStartupDecision.holdsNoHistory(in: ModelContext(used)))
+        }
+
         @Test("rows without blobs do not crowd out encrypted blobs from the canary check")
         @MainActor
         func whenSmallestItemsLackBlobs_thenCanaryStillChecksEncryptedBlobs() async throws {

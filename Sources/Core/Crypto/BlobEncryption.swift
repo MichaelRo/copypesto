@@ -33,14 +33,19 @@ public struct BlobEncryption: Sendable {
     }
 
     public let keychainService: String
-    public let keychainAccount: String
+    private let givenAccount: String?
+
+    /// Looked up at each use: a value made while the keychain was locked could not know the name in use yet.
+    public var keychainAccount: String {
+        givenAccount ?? HistoryKeyAccount.current
+    }
 
     public init(
         keychainService: String = AppIdentity.keychainService,
-        keychainAccount: String = AppIdentity.blobKeyAccount
+        keychainAccount: String? = nil
     ) {
         self.keychainService = keychainService
-        self.keychainAccount = keychainAccount
+        givenAccount = keychainAccount
     }
 
     public enum Field: String, Sendable {
@@ -110,7 +115,7 @@ public struct BlobEncryption: Sendable {
     /// interaction not allowed) is `.unavailable`, never `.absent`: only "item not found" means the key is gone.
     public static func keyPresence(
         service: String = AppIdentity.keychainService,
-        account: String = AppIdentity.blobKeyAccount
+        account: String = HistoryKeyAccount.current
     )
     -> KeyPresence {
         let query: [String: Any] = [
@@ -119,12 +124,12 @@ public struct BlobEncryption: Sendable {
             kSecAttrAccount as String: account,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
-        return KeyPresence(status: SecItemCopyMatching(AppKeychainGroup.pinned(query) as CFDictionary, nil))
+        return KeyPresence(status: KeychainQuestions.find(AppKeychainGroup.pinned(query)))
     }
 
     public static func keyExists(
         service: String = AppIdentity.keychainService,
-        account: String = AppIdentity.blobKeyAccount
+        account: String = HistoryKeyAccount.current
     )
     -> Bool {
         keyPresence(service: service, account: account) == .present
@@ -215,6 +220,71 @@ public struct BlobEncryption: Sendable {
         }
     }
 
+    /// Whether the history's key can be used, without macOS putting anything on screen. A key that opens is kept, so
+    /// the
+    /// Keychain is read once.
+    public static func historyKeyAccess() -> HistoryKeyAccess {
+        if isolatedKey(for: RuntimeConfiguration.current) != nil { return .ready }
+        return keyState.withLock { state in
+            guard state.cached == nil else { return .ready }
+            return BlobEncryption().silentAccess { state.cached = $0 }
+        }
+    }
+
+    /// Lets macOS ask for the key, once. The lock is held throughout, so nothing else in Pesto can ask beside it.
+    func askForKey() -> KeyApproval.Answer {
+        if Self.isolatedKey(for: RuntimeConfiguration.current) != nil { return .always }
+        return Self.keyState.withLock { state in
+            if state.cached != nil { return .always }
+            guard let key = try? KeychainQuestions.asking({ try loadKey() }) else { return .refused }
+            state.cached = key
+            guard silentAccess(keep: { _ in }) == .needsApproval else { return .always }
+            return KeychainQuestions.silently { storeAsOwn(key) } ? .always : .once
+        }
+    }
+
+    /// After a yes that covers only this time, the same key is stored again as an item this copy of Pesto made, which
+    /// macOS never asks about.
+    private func storeAsOwn(_ key: SymmetricKey) -> Bool {
+        let own = BlobEncryption(
+            keychainService: keychainService,
+            keychainAccount: HistoryKeyAccount.next(after: HistoryKeychain.storedAccounts())
+        )
+        guard Self.keeps(key, add: { own.addKeyItem($0) }, load: { try own.loadKey() }) else { return false }
+        HistoryKeyAccount.use(own.keychainAccount)
+        return true
+    }
+
+    /// Whether the new item holds this very key, read back before anything relies on it.
+    static func keeps(_ key: SymmetricKey, add: (Data) -> OSStatus, load: () throws -> SymmetricKey?) -> Bool {
+        guard add(key.withUnsafeBytes { Data($0) }) == errSecSuccess else { return false }
+        do {
+            return try load() == key
+        } catch {
+            return false
+        }
+    }
+
+    private func silentAccess(keep: (SymmetricKey) -> Void) -> HistoryKeyAccess {
+        KeychainQuestions.silently {
+            HistoryKeyAccess.judge(
+                presence: Self.keyPresence(service: keychainService, account: keychainAccount),
+                silentRead: {
+                    do {
+                        guard let key = try loadKey() else { return errSecItemNotFound }
+                        keep(key)
+                        return errSecSuccess
+                    } catch let Error.keychainAccessFailed(status) {
+                        return status
+                    } catch {
+                        return errSecInternalError
+                    }
+                },
+                isUnlocked: { KeychainQuestions.isUnlocked }
+            )
+        }
+    }
+
     /// Replaces the install key with a new random one, in place (the Keychain item keeps its access list), and uses it
     /// from
     /// now on. Everything sealed under the old key can no longer be opened, which is the point: Clear Everything
@@ -230,6 +300,18 @@ public struct BlobEncryption: Sendable {
                 update: { updateKeyItem($0) },
                 add: { addKeyItem($0) }
             )
+            overwriteEarlierItems(with: state.cached)
+        }
+    }
+
+    /// An earlier item of this install may hold the key that was just retired. macOS may refuse the change; the item
+    /// then still needs the person's password to be read.
+    private func overwriteEarlierItems(with key: SymmetricKey?) {
+        guard let data = key?.withUnsafeBytes({ Data($0) }) else { return }
+        KeychainQuestions.silently {
+            for account in HistoryKeyAccount.earlier(than: keychainAccount, in: HistoryKeychain.storedAccounts()) {
+                _ = BlobEncryption(keychainService: keychainService, keychainAccount: account).updateKeyItem(data)
+            }
         }
     }
 
@@ -255,9 +337,7 @@ public struct BlobEncryption: Sendable {
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: keychainAccount
         ]
-        return SecItemUpdate(
-            AppKeychainGroup.pinned(query) as CFDictionary, [kSecValueData as String: data] as CFDictionary
-        )
+        return KeychainQuestions.update(AppKeychainGroup.pinned(query), [kSecValueData as String: data])
     }
 
     private func loadKey() throws -> SymmetricKey? {
@@ -269,7 +349,7 @@ public struct BlobEncryption: Sendable {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var item: CFTypeRef?
-        let status = SecItemCopyMatching(AppKeychainGroup.pinned(query) as CFDictionary, &item)
+        let status = KeychainQuestions.copyMatching(AppKeychainGroup.pinned(query), &item)
         switch status {
         case errSecSuccess:
             guard let data = item as? Data else { return nil }
@@ -286,10 +366,12 @@ public struct BlobEncryption: Sendable {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: keychainAccount,
+            // The name macOS shows if it ever asks about the item.
+            kSecAttrLabel as String: "Pesto Encryption Key",
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
             kSecValueData as String: data
         ]
-        return SecItemAdd(AppKeychainGroup.pinned(attrs) as CFDictionary, nil)
+        return KeychainQuestions.add(AppKeychainGroup.pinned(attrs))
     }
 }
 
@@ -347,15 +429,20 @@ public enum KeyStartupDecision: Equatable, Sendable {
     case keychainUnavailable
     case keyDoesNotOpenHistory
 
-    /// `canaryOpens` is whether a few stored rows decrypted under the key; nil when it was not tried.
+    /// `canaryOpens` is whether a few stored rows decrypted under the key; nil when it was not tried. A key that is
+    /// there
+    /// and could not be read (`keyReads`) says nothing about the history, and must never lead to an offer to delete it.
     public static func evaluate(
         presence: KeyPresence,
         encryptedRowCount: Int,
+        keyReads: Bool = true,
         canaryOpens: Bool? = nil
     )
     -> KeyStartupDecision {
         switch presence {
         case .unavailable:
+            .keychainUnavailable
+        case .present where !keyReads:
             .keychainUnavailable
         case .present:
             canaryOpens == false && encryptedRowCount > 0 ? .keyDoesNotOpenHistory : .ready

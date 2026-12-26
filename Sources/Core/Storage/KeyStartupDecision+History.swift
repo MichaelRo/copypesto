@@ -9,12 +9,25 @@ public extension KeyStartupDecision {
         let previewCount = (try? context.fetchCount(FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { $0.previewCiphertext != nil }
         ))) ?? 0
-        let presence = BlobEncryption.keyPresence()
+        let access = BlobEncryption.historyKeyAccess()
+        let presence = access == .ready ? .present : BlobEncryption.keyPresence()
         return evaluate(
             presence: presence,
             encryptedRowCount: blobCount + previewCount,
-            canaryOpens: presence == .present ? keyOpensSomeHistory(in: context) : nil
+            keyReads: access == .ready,
+            canaryOpens: access == .ready ? keyOpensSomeHistory(in: context) : nil
         )
+    }
+
+    /// Whether nothing here was ever sealed. A store that cannot be counted may hold something, so the answer is no.
+    static func holdsNoHistory(in context: ModelContext) -> Bool {
+        do {
+            return try context.fetchCount(FetchDescriptor<ClipboardItem>()) == 0
+                && context.fetchCount(FetchDescriptor<ClipboardBlob>()) == 0
+                && context.fetchCount(FetchDescriptor<Pinboard>()) == 0
+        } catch {
+            return false
+        }
     }
 
     /// Whether the key opens at least one stored row. Looks at a few, so one damaged row does not count as a wrong key.

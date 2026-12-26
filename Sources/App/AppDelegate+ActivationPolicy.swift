@@ -8,7 +8,7 @@ extension AppDelegate {
     func updateActivationPolicy() {
         let hasOpenWindow = [
             settingsWindow, onboardingWindow, aboutWindow, textEditController.window, newClipController.window,
-            appState.keyRecoveryWindow?.0
+            appState.keyRecoveryWindow?.0, keychainPage?.window
         ].contains { $0?.isVisible == true }
         NSApp.setActivationPolicy(hasOpenWindow ? .regular : Self.baseActivationPolicy)
     }

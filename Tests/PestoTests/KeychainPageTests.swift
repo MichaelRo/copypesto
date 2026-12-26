@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import PestoCore
+import Security
+import Synchronization
+import Testing
+@testable import Pesto
+
+extension HostedGlobals {
+    @Suite("The page before macOS asks for the password")
+    @MainActor
+    struct KeychainPageTests {
+        private func page(_ access: HistoryKeyAccess, _ mac: Mac, _ settled: Settled) -> KeychainPageController {
+            let page = KeychainPageController(access: access, asker: mac.asker) { settled.times += 1 }
+            _ = page.show()
+            return page
+        }
+
+        @Test("looking asks nothing; the button asks once, off the main thread, and launch goes on")
+        func whenAlwaysAllow_thenLaunchGoesOn() async {
+            let mac = Mac(.needsApproval, answer: .always)
+            let settled = Settled()
+            let page = page(.needsApproval, mac, settled)
+
+            page.look()
+            page.look()
+            #expect(mac.asked == 0)
+            await page.goOn()
+
+            #expect(mac.asked == 1)
+            #expect(!mac.askedOnMain)
+            #expect(settled.times == 1)
+            #expect(page.window == nil)
+        }
+
+        @Test("the page has room for every stage")
+        func whenShown_thenItHasASize() throws {
+            let page = page(.needsApproval, Mac(.needsApproval, answer: .always), Settled())
+            let size = try #require(page.window?.frame.size)
+            page.window?.close()
+
+            #expect(size.width == KeychainPage.width)
+            #expect(size.height > 260 && size.height < 520)
+        }
+
+        @Test("a no asks nothing more by itself, and says the clips are still there")
+        func whenDenied_thenItWaitsForAnotherPress() async {
+            let mac = Mac(.needsApproval, answer: .refused)
+            let settled = Settled()
+            let page = page(.needsApproval, mac, settled)
+
+            await page.goOn()
+            page.look()
+            page.look()
+
+            #expect(mac.asked == 1)
+            #expect(settled.times == 0)
+            #expect(page.approval.stage == .refused)
+            #expect(KeychainPageWords(stage: .refused).lines.joined().contains("nothing was deleted"))
+            page.window?.close()
+        }
+
+        @Test("Allow without Always says macOS will ask again, then goes on")
+        func whenAllowedOnce_thenItSaysSo() async {
+            let mac = Mac(.needsApproval, answer: .once)
+            let settled = Settled()
+            let page = page(.needsApproval, mac, settled)
+
+            await page.goOn()
+            #expect(page.approval.stage == .openForNow)
+            #expect(settled.times == 0)
+            await page.goOn()
+
+            #expect(settled.times == 1)
+            #expect(mac.asked == 1)
+        }
+
+        @Test("a locked keychain is unlocked first, and the key is a press of its own")
+        func whenLocked_thenUnlockedFirst() async {
+            let mac = Mac(.locked, answer: .always)
+            let settled = Settled()
+            let page = page(.locked, mac, settled)
+
+            await page.goOn()
+            #expect(mac.unlocks == 1)
+            #expect(mac.asked == 0)
+            #expect(page.approval.stage == .willAsk)
+            await page.goOn()
+
+            #expect(settled.times == 1)
+        }
+
+        @Test("a keychain unlocked from somewhere else lets launch go on by itself, once")
+        func whenOpenedElsewhere_thenLaunchGoesOn() {
+            let mac = Mac(.locked, answer: .always)
+            let settled = Settled()
+            let page = page(.locked, mac, settled)
+
+            mac.set(.ready)
+            page.look()
+            page.look()
+
+            #expect(settled.times == 1)
+            #expect(mac.asked == 0)
+        }
+
+        @Test("in the welcome the card settles with no window of its own")
+        func whenShownInTheWelcome_thenItSettles() async {
+            let mac = Mac(.locked, answer: .always)
+            let settled = Settled()
+            let step = KeychainPageController(access: .locked, asker: mac.asker) { settled.times += 1 }
+            step.watch()
+
+            await step.goOn()
+            await step.goOn()
+
+            #expect(settled.times == 1)
+            #expect(step.window == nil)
+        }
+
+        @Test("every stage has a title, and only the two where macOS has the question have no button")
+        func everyStageSpeaks() {
+            for stage in KeyApproval.Stage.allCases {
+                let words = KeychainPageWords(stage: stage)
+                #expect(!words.title.isEmpty)
+                #expect(words.button.isEmpty == (stage == .asking || stage == .unlocking))
+            }
+        }
+    }
+}
+
+private struct MacState {
+    var access: HistoryKeyAccess
+    var asked = 0
+    var unlocks = 0
+    var askedOnMain = false
+}
+
+private final class Mac: Sendable {
+    private let state: Mutex<MacState>
+    let answer: KeyApproval.Answer
+
+    init(_ access: HistoryKeyAccess, answer: KeyApproval.Answer) {
+        state = Mutex(MacState(access: access))
+        self.answer = answer
+    }
+
+    var asked: Int {
+        state.withLock { $0.asked }
+    }
+
+    var unlocks: Int {
+        state.withLock { $0.unlocks }
+    }
+
+    var askedOnMain: Bool {
+        state.withLock { $0.askedOnMain }
+    }
+
+    func set(_ access: HistoryKeyAccess) {
+        state.withLock { $0.access = access }
+    }
+
+    var asker: KeychainPageController.Asker {
+        .init(
+            access: { self.state.withLock { $0.access } },
+            unlock: { self.state.withLock { $0.unlocks += 1
+                $0.access = .needsApproval
+            } },
+            ask: { self.state.withLock {
+                $0.asked += 1
+                $0.askedOnMain = Thread.isMainThread
+                if self.answer != .refused { $0.access = .ready }
+                return self.answer
+            } }
+        )
+    }
+}
+
+private final class Settled {
+    var times = 0
+}

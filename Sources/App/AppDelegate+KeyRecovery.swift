@@ -2,6 +2,7 @@
 import AppKit
 import os
 import PestoCore
+import Security
 import SwiftData
 
 extension AppDelegate {
@@ -12,7 +13,7 @@ extension AppDelegate {
     /// modal session did not run the restore window's async work (`KeyLossRecoveryUITests`).
     func resolveMissingEncryptionKey(then: @escaping () -> Void) {
         let forced = RuntimeConfiguration.current.mode == .uiTest && RuntimeConfiguration.current.keyLossFixture
-        guard forced || LaunchMode.current.usesSystemIntegrations,
+        guard forced || LaunchMode.current.usesSystemIntegrations, appState.welcomeKeychain == nil,
               let container = appState.historyContainer else { return then() }
         let context = ModelContext(container)
         if forced {
@@ -28,7 +29,11 @@ extension AppDelegate {
             return then()
         }
         let decision = KeyStartupDecision.current(in: context)
-        if decision == .keychainUnavailable { return waitForKeychain(then: then) }
+        if decision == .keychainUnavailable {
+            return showKeychainPage(access: .unavailable(errSecNotAvailable)) { [self] in
+                resolveMissingEncryptionKey(then: then)
+            }
+        }
         guard decision == .keyMissingWithExistingData || decision == .keyDoesNotOpenHistory else { return then() }
         BlobEncryption.setMintingLocked(true)
         appState.isEncryptionKeyUnresolved = true
@@ -111,29 +116,5 @@ extension AppDelegate {
         LinkPreviewImageStore().deleteAll()
         RecognizedTextStore().deleteAll()
         BlobEncryption.setMintingLocked(false)
-    }
-
-    /// A locked or unreachable Keychain is not a lost key: never offer to wipe. The person can try again once it is
-    /// available, or quit with the history untouched.
-    private func waitForKeychain(then: @escaping () -> Void) {
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.window.orderFrontRegardless()
-        alert.window.makeKeyAndOrderFront(nil)
-        defer { updateActivationPolicy() }
-        alert.alertStyle = .warning
-        alert.messageText = String(localized: "Pesto can’t reach your Keychain")
-        alert.informativeText = String(localized: """
-        Pesto keeps the key to your clipboard history in the Keychain, and it isn’t available \
-        right now (it may be locked). Your history has not been changed.
-        """)
-        alert.addButton(withTitle: String(localized: "Try Again"))
-        alert.addButton(withTitle: String(localized: "Quit"))
-        guard alert.runModal() == .alertFirstButtonReturn else {
-            appState.isEncryptionKeyUnresolved = true
-            return NSApp.terminate(nil)
-        }
-        resolveMissingEncryptionKey(then: then)
     }
 }

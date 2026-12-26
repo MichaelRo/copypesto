@@ -6,6 +6,14 @@ public protocol SecretStoring: Sendable {
     func read(service: String, account: String) throws -> Data?
     func write(_ data: Data, service: String, account: String) throws
     func delete(service: String, account: String)
+    /// Whether the item is there, without reading what it holds.
+    func holds(service: String, account: String) throws -> Bool
+}
+
+public extension SecretStoring {
+    func holds(service: String, account: String) throws -> Bool {
+        try read(service: service, account: account) != nil
+    }
 }
 
 public struct KeychainSecretStore: SecretStoring {
@@ -24,9 +32,23 @@ public struct KeychainSecretStore: SecretStoring {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var item: CFTypeRef?
-        switch SecItemCopyMatching(AppKeychainGroup.pinned(query) as CFDictionary, &item) {
+        switch KeychainQuestions.copyMatching(AppKeychainGroup.pinned(query), &item) {
         case errSecSuccess: return item as? Data
         case errSecItemNotFound: return nil
+        case let status: throw Failure(status: status)
+        }
+    }
+
+    public func holds(service: String, account: String) throws -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        switch KeychainQuestions.find(AppKeychainGroup.pinned(query)) {
+        case errSecSuccess: return true
+        case errSecItemNotFound: return false
         case let status: throw Failure(status: status)
         }
     }
@@ -39,7 +61,7 @@ public struct KeychainSecretStore: SecretStoring {
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
             kSecValueData as String: data
         ]
-        let status = SecItemAdd(AppKeychainGroup.pinned(attributes) as CFDictionary, nil)
+        let status = KeychainQuestions.add(AppKeychainGroup.pinned(attributes))
         guard status == errSecSuccess || status == errSecDuplicateItem else { throw Failure(status: status) }
     }
 
@@ -49,7 +71,7 @@ public struct KeychainSecretStore: SecretStoring {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(AppKeychainGroup.pinned(query) as CFDictionary)
+        KeychainQuestions.delete(AppKeychainGroup.pinned(query))
     }
 }
 
@@ -106,7 +128,7 @@ public struct LegacyIdentityMigration {
     public func run() -> Report {
         let store = moveSupportDirectory()
         let copied = copyPreferences()
-        let key = moveKey(storeOutcome: store)
+        let key = LegacyKeyMove(secrets: secrets).run(keepsOld: store != .moved && store != .nothingToMove)
         return Report(store: store, preferencesCopied: copied, key: key)
     }
 
@@ -151,25 +173,5 @@ public struct LegacyIdentityMigration {
 
     private static func isSystemKey(_ key: String) -> Bool {
         key.hasPrefix("NS") || key.hasPrefix("Apple") || key.hasPrefix("com.apple.")
-    }
-
-    private func moveKey(storeOutcome: StoreOutcome) -> KeyOutcome {
-        do {
-            if try secrets.read(service: AppIdentity.keychainService, account: AppIdentity.blobKeyAccount) != nil {
-                return .alreadyCurrent
-            }
-            guard let key = try secrets.read(
-                service: AppIdentity.legacyKeychainService, account: AppIdentity.legacyBlobKeyAccount
-            ) else { return .nothingToMove }
-            try secrets.write(key, service: AppIdentity.keychainService, account: AppIdentity.blobKeyAccount)
-            guard try secrets.read(
-                service: AppIdentity.keychainService, account: AppIdentity.blobKeyAccount
-            ) == key else { return .failed }
-            guard storeOutcome == .moved || storeOutcome == .nothingToMove else { return .movedKeepingOld }
-            secrets.delete(service: AppIdentity.legacyKeychainService, account: AppIdentity.legacyBlobKeyAccount)
-            return .moved
-        } catch {
-            return .failed
-        }
     }
 }

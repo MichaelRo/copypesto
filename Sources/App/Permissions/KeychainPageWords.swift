@@ -32,7 +32,7 @@ struct KeychainPageWords: Equatable {
             button = Self.again
         case .asking:
             title = String(localized: "Type your password, then click Always Allow")
-            lines = [Self.whatItSays, Self.allowAsksAgain]
+            lines = [Self.allowAsksAgain]
             button = ""
         case .unlocking:
             title = String(localized: "Unlock your keychain in the macOS window")

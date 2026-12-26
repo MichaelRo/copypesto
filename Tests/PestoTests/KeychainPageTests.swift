@@ -43,6 +43,15 @@ extension HostedGlobals {
             #expect(size.height > 260 && size.height < 520)
         }
 
+        @Test("the page stands below the middle, clear of macOS's dialog, and never under the Dock")
+        func whenPlaced_thenLowerButOnScreen() {
+            let screen = CGRect(x: 0, y: 80, width: 1024, height: 660)
+            let roomy = CGRect(x: 250, y: 240, width: 520, height: 370)
+            #expect(KeychainPage.origin(centered: roomy, on: screen) == CGPoint(x: 250, y: 180))
+            let tight = CGRect(x: 250, y: 120, width: 520, height: 620)
+            #expect(KeychainPage.origin(centered: tight, on: screen) == CGPoint(x: 250, y: 92))
+        }
+
         @Test("a no asks nothing more by itself, and says the clips are still there")
         func whenDenied_thenItWaitsForAnotherPress() async {
             let mac = Mac(.needsApproval, answer: .refused)

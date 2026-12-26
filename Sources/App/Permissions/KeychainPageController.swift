@@ -59,6 +59,9 @@ final class KeychainPageController {
         container.addSubview(host)
         window.contentView = container
         window.center()
+        if let screen = (window.screen ?? NSScreen.main)?.visibleFrame {
+            window.setFrameOrigin(KeychainPage.origin(centered: window.frame, on: screen))
+        }
         self.window = window
         watch()
         return window

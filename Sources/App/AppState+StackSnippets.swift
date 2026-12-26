@@ -28,7 +28,11 @@ extension AppState {
         }
         let selectedText = needsSelection ? await pasteCoordinator.focusRestoration.currentSelectedText() : ""
         let remembers = AppDefaults.store.value(for: Setting.rememberFillIns)
-        let remembered = remembers ? sources.reduce(into: [String: String]()) { $0.merge($1.remembered) { $1 } } : [:]
+        let isCovered = isContentCovered(
+            screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+        )
+        let remembered = remembers && !isCovered ? sources
+            .reduce(into: [String: String]()) { $0.merge($1.remembered) { $1 } } : [:]
         var fills = SnippetFills.initial(for: fields, remembered: remembered)
         if !fields.isEmpty {
             let title = String(localized: "Paste One by One")

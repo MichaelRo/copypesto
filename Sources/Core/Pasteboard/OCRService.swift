@@ -135,8 +135,14 @@ public struct OCRService: TextRecognizing {
         }
     }
 
-    private static func joinedText(of pieces: [RecognizedPiece], imageSize: CGSize) -> String {
-        joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: imageSize))
+    /// The rows joined level, unless only the picture as it is shows a secret: a level card can lie beside a longer
+    /// text at an angle, and turning the page would then break up the card's rows.
+    static func joinedText(of pieces: [RecognizedPiece], imageSize: CGSize) -> String {
+        let tilt = TextRowStraightener.tilt(of: pieces, imageSize: imageSize)
+        let level = joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: imageSize, tilt: tilt))
+        guard tilt != 0, SensitiveContentDetector.detectAnywhere(in: level) == nil else { return level }
+        let upright = joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: imageSize, tilt: 0))
+        return SensitiveContentDetector.detectAnywhere(in: upright) == nil ? level : upright
     }
 
     private static func performRecognition(imageData: Data) -> String? {
@@ -177,7 +183,10 @@ public struct OCRService: TextRecognizing {
             let tilt = TextRowStraightener.tilt(of: pieces, imageSize: imageSize)
             let level = TextRowStraightener.leveled(cgImage, tilt: tilt) ?? cgImage
             if (try? VNImageRequestHandler(cgImage: level, options: [:]).perform([literalRequest])) != nil {
-                let literal = joinedText(of: self.pieces(of: literalRequest.results ?? []), imageSize: imageSize)
+                let literal = joinedText(
+                    of: self.pieces(of: literalRequest.results ?? []),
+                    imageSize: CGSize(width: level.width, height: level.height)
+                )
                 if !literal.isEmpty, SensitiveContentDetector.detectAnywhere(in: literal) != nil {
                     return literal
                 }

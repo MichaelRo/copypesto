@@ -18,8 +18,15 @@ enum TextRowStraightener {
     private static let tilts = 2.0...45.0
 
     static func boxes(for pieces: [RecognizedPiece], imageSize: CGSize) -> [(text: String, boundingBox: CGRect)] {
+        boxes(for: pieces, imageSize: imageSize, tilt: tilt(of: pieces, imageSize: imageSize))
+    }
+
+    static func boxes(
+        for pieces: [RecognizedPiece], imageSize: CGSize, tilt: Double
+    )
+    -> [(text: String, boundingBox: CGRect)] {
         guard imageSize.width > 0, imageSize.height > 0 else { return [] }
-        let turn = CGAffineTransform(rotationAngle: -tilt(of: pieces, imageSize: imageSize))
+        let turn = CGAffineTransform(rotationAngle: -tilt)
         // The unit square is stretched in a picture that is not square, which would bend the angles.
         let toPixels = CGAffineTransform(scaleX: imageSize.width, y: imageSize.height).concatenating(turn)
         let side = max(imageSize.width, imageSize.height)
@@ -36,20 +43,27 @@ enum TextRowStraightener {
         }
     }
 
-    /// The picture turned level about its center, at its own size: the corners it loses are not where a card is held.
+    /// The picture turned level about its center on a canvas that holds all of it, within the most pixels anything
+    /// decodes at.
     static func leveled(_ image: CGImage, tilt: Double) -> CGImage? {
-        guard tilt != 0, let context = CGContext(
-            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return nil }
+        guard tilt != 0 else { return nil }
         let size = CGSize(width: image.width, height: image.height)
+        let turned = CGRect(origin: .zero, size: size).applying(CGAffineTransform(rotationAngle: -tilt)).size
+        let scale = min(1, (Double(ImageDownsampler.maxDecodedPixels) / (turned.width * turned.height)).squareRoot())
+        guard let context = CGContext(
+            data: nil, width: max(1, Int(turned.width * scale)), height: max(1, Int(turned.height * scale)),
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
         context.setFillColor(gray: 1, alpha: 1)
-        context.fill(CGRect(origin: .zero, size: size))
-        context.translateBy(x: size.width / 2, y: size.height / 2)
+        context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
+        context.translateBy(x: Double(context.width) / 2, y: Double(context.height) / 2)
         context.rotate(by: -tilt)
-        context.translateBy(x: -size.width / 2, y: -size.height / 2)
+        context.scaleBy(x: scale, y: scale)
         context.interpolationQuality = .high
-        context.draw(image, in: CGRect(origin: .zero, size: size))
+        context.draw(image, in: CGRect(
+            x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height
+        ))
         return context.makeImage()
     }
 

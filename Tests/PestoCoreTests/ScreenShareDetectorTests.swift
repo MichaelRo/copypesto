@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
+import Foundation
 import Testing
 @testable import PestoCore
 
@@ -113,6 +114,44 @@ struct ScreenShareDetectorTests {
     }
 
     @MainActor
+    @Test("for an app that is only open, the person's word ends when the shelf closes")
+    func whenTheShelfCloses_thenAnOpenAppCoversAgain() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+        desk.running = ["com.microsoft.teams2"]
+        desk.windows = [.sharingBar(pid: 42)]
+        detector.pollOnce()
+        detector.personEndedShare()
+        detector.pollOnce()
+        #expect(events.all == [true, false])
+
+        detector.shelfClosed()
+        #expect(events.all == [true, false, true], "the next share in Teams looks the same as no share")
+
+        desk.running = []
+        detector.pollOnce()
+        #expect(events.all == [true, false, true, false], "the browser's bar has not gone away since")
+    }
+
+    @MainActor
+    @Test("nor does it last longer than five minutes with the shelf or the floating window left open")
+    func whenTheExemptionIsOld_thenAnOpenAppCoversAgain() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+        desk.isMirrored = true
+        detector.pollOnce()
+        detector.personEndedShare()
+        desk.now += ShareCover.longestExemption - 1
+        detector.pollOnce()
+        #expect(events.all == [true, false])
+
+        desk.now += 1
+        detector.pollOnce()
+
+        #expect(events.all == [true, false, true])
+    }
+
+    @MainActor
     @Test("ending a share after its bar was hidden uncovers, and stays so")
     func whenEndedWhileTheBarIsHidden_thenUncovered() {
         let desk = FakeDesk()
@@ -136,6 +175,7 @@ private final class FakeDesk {
         var all: [Bool] = []
     }
 
+    var now = Date(timeIntervalSince1970: 1_000_000)
     var isMirrored = false
     var running: Set<String> = []
     var windows: [WindowSnapshot] = []
@@ -145,7 +185,7 @@ private final class FakeDesk {
         let events = Events()
         let detector = ScreenShareDetector(
             isMirrored: { self.isMirrored }, runningBundleIDs: { self.running },
-            windowSnapshots: { self.windows }, bundleIDForPID: { self.browsers[$0] }
+            windowSnapshots: { self.windows }, bundleIDForPID: { self.browsers[$0] }, now: { self.now }
         )
         detector.onStateChange = { events.all.append($0) }
         return (detector, events)

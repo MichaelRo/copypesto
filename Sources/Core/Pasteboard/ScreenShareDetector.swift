@@ -32,13 +32,16 @@ public final class ScreenShareDetector {
     private let runningBundleIDsProbe: @MainActor () -> Set<String>
     private let windowSnapshotsProbe: @MainActor () -> [WindowSnapshot]
     private let bundleIDForPIDProbe: @MainActor (Int32) -> String?
+    private let now: @MainActor () -> Date
 
     public init(
         isMirrored: (@MainActor () -> Bool)? = nil,
         runningBundleIDs: (@MainActor () -> Set<String>)? = nil,
         windowSnapshots: (@MainActor () -> [WindowSnapshot])? = nil,
-        bundleIDForPID: (@MainActor (Int32) -> String?)? = nil
+        bundleIDForPID: (@MainActor (Int32) -> String?)? = nil,
+        now: @escaping @MainActor () -> Date = { Date() }
     ) {
+        self.now = now
         self.isMirroredProbe = isMirrored ?? { ScreenShareDetector.isMirrored() }
         self.runningBundleIDsProbe = runningBundleIDs ?? {
             Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
@@ -72,7 +75,7 @@ public final class ScreenShareDetector {
         for pid in BrowserShareSignature.sharingPIDs(windows: windowSnapshotsProbe(), bundleID: bundleIDForPIDProbe) {
             if let bundleID = bundleIDForPIDProbe(pid) { present.insert(.browser(pid: pid, bundleID: bundleID)) }
         }
-        cover.update(present: present) { signal in
+        cover.update(present: present, now: now()) { signal in
             guard case let .browser(pid, bundleID) = signal else { return false }
             return bundleIDForPIDProbe(pid) == bundleID
         }
@@ -81,7 +84,12 @@ public final class ScreenShareDetector {
 
     /// Show Clip Contents: what was seen so far no longer covers, and a share that starts later does.
     public func personEndedShare() {
-        cover.personEndedShare()
+        cover.personEndedShare(now: now())
+        publish(cover.isCovering)
+    }
+
+    public func shelfClosed() {
+        cover.shelfClosed()
         publish(cover.isCovering)
     }
 

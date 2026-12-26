@@ -115,6 +115,7 @@ extension AppDelegate {
                 self?.appState.isScreenBeingShared = isSharing
             }
             appState.onShareEndedByPerson = { [weak self] in self?.screenShareDetector.personEndedShare() }
+            appState.onShelfClosedForShare = { [weak self] in self?.screenShareDetector.shelfClosed() }
             screenShareDetector.start()
         } else if !wanted, screenShareDetector.isRunning {
             screenShareDetector.stop()

@@ -88,6 +88,59 @@ struct PrivacyCoverTests {
         _ = try await HostedScene.wait(for: "uncovered lock screen") { window.isHidden ? true : nil }
     }
 
+    @Test("left for the switcher while Pesto's own question was up, it is covered once the question is gone")
+    func whenTheQuestionEndsAndTheSceneIsStillAway_thenCovered() async throws {
+        let scene = try await HostedScene.scene()
+        let center = NotificationCenter()
+        let lock = LockStub()
+        lock.isOn = true
+        lock.isAuthenticating = true
+        let window = PrivacyCoverWindow(scene: scene, lock: lock.lock, center: center)
+        center.post(name: UIScene.willDeactivateNotification, object: scene)
+        #expect(window.isHidden, "the question itself shows over the library")
+
+        lock.isAuthenticating = false
+        _ = try await HostedScene.wait(for: "the cover") { window.isHidden ? nil : true }
+
+        center.post(name: UIScene.didActivateNotification, object: scene)
+        #expect(window.isHidden)
+    }
+
+    @Test("an answered question does not cover the library it came back to")
+    func whenTheQuestionIsAnswered_thenNothingCovers() async throws {
+        let scene = try await HostedScene.scene()
+        let center = NotificationCenter()
+        let lock = LockStub()
+        lock.isOn = true
+        lock.isAuthenticating = true
+        let window = PrivacyCoverWindow(scene: scene, lock: lock.lock, center: center)
+        center.post(name: UIScene.willDeactivateNotification, object: scene)
+        lock.isAuthenticating = false
+        center.post(name: UIScene.didActivateNotification, object: scene)
+
+        try await Task.sleep(for: .milliseconds(900))
+
+        #expect(window.isHidden)
+    }
+
+    @Test("the library puts a cover over its scene, and VoiceOver reads nothing behind it")
+    func whenTheLibraryIsShown_thenItsSceneHasACover() async throws {
+        let scene = try await HostedScene.scene()
+        let before = Set(scene.windows.map(ObjectIdentifier.init))
+        let state = try await MobileTestLibrary()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: LibraryRootView().environment(state.state))
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        let cover = try await HostedScene.wait(for: "the cover's window") {
+            scene.windows.first { $0 is PrivacyCoverWindow && !before.contains(ObjectIdentifier($0)) }
+        }
+
+        #expect(cover.isHidden)
+        #expect(cover.accessibilityViewIsModal)
+    }
+
     @Test("Pesto's own question is known while it is asked, and only then")
     func whenAuthenticating_thenTheActivitySaysSo() async {
         let activity = AuthenticationActivity()
@@ -102,6 +155,7 @@ struct PrivacyCoverTests {
 private final class LockStub {
     var isOn = false
     var isLocked = false
+    var isAuthenticating = false
     var asked = 0
 
     var lock: PrivacyCoverWindow.Lock {
@@ -111,7 +165,7 @@ private final class LockStub {
                 self.asked += 1
                 return self.isLocked
             },
-            isAuthenticating: { false }
+            isAuthenticating: { self.isAuthenticating }
         )
     }
 }

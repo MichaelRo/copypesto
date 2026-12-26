@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import ImageIO
 import Testing
 @testable import PestoCore
 
@@ -19,19 +20,60 @@ struct OCRTiltedCardTests {
         #expect(SensitiveContentDetector.detectAnywhere(in: text)?.category == .creditCard, "read: \(text)")
     }
 
+    @Test("nor does it matter where in the photo the card is", arguments: [-25.0, 25])
     @MainActor
-    private static func card(turnedBy degrees: Double) -> Data? {
+    func whenTheCardIsInACorner_thenNoDigitIsCut(degrees: Double) async throws {
+        let png = try #require(Self.card(
+            turnedBy: degrees, size: NSSize(width: 2400, height: 3200),
+            center: NSPoint(x: degrees < 0 ? 900 : 1500, y: 2500)
+        ))
+
+        let text = try #require(await OCRService().recognize(imageData: png))
+
+        #expect(SensitiveContentDetector.detectAnywhere(in: text)?.category == .creditCard, "read: \(text)")
+    }
+
+    @Test("a picture turned level keeps its corners, within the most pixels anything decodes at")
+    func whenTurnedLevel_thenNothingIsCut() throws {
+        let png = try #require(Self.blank(NSSize(width: 6000, height: 4000)))
+        let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+
+        let level = try #require(TextRowStraightener.leveled(image, tilt: 30 * .pi / 180))
+
+        let whole = 6000 * cos(30 * Double.pi / 180) + 4000 * sin(30 * Double.pi / 180)
+        let tall = 6000 * sin(30 * Double.pi / 180) + 4000 * cos(30 * Double.pi / 180)
+        #expect(level.width * level.height <= ImageDownsampler.maxDecodedPixels)
+        #expect(abs(Double(level.width) / Double(level.height) - whole / tall) < 0.01)
+        #expect(TextRowStraightener.leveled(image, tilt: 0) == nil)
+    }
+
+    private static func blank(_ size: NSSize) -> Data? {
+        NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB, bytesPerRow: 0,
+            bitsPerPixel: 0
+        )?.representation(using: .png, properties: [:])
+    }
+
+    @MainActor
+    private static func card(
+        turnedBy degrees: Double, size: NSSize = NSSize(width: 1500, height: 1000),
+        center: NSPoint = NSPoint(x: 750, y: 500)
+    )
+    -> Data? {
         guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 1500, pixelsHigh: 1000, bitsPerSample: 8, samplesPerPixel: 4,
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
+            samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
         ), let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = context
         NSColor.white.setFill()
-        NSRect(x: 0, y: 0, width: 1500, height: 1000).fill()
+        NSRect(origin: .zero, size: size).fill()
         let turn = NSAffineTransform()
-        turn.translateX(by: 750, yBy: 500)
+        turn.translateX(by: center.x, yBy: center.y)
         turn.rotate(byDegrees: degrees)
         turn.translateX(by: -750, yBy: -500)
         turn.concat()

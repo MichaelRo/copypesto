@@ -356,7 +356,10 @@ struct ClipboardCard: View {
             }
             .onChange(of: revealsDetail) { _, _ in restartDetailPopoverTimer() }
             .onChange(of: detailSuppressed) { _, _ in restartDetailPopoverTimer() }
-            .onChange(of: concealment.isConcealed) { _, _ in restartDetailPopoverTimer() }
+            .onChange(of: concealment.isConcealed) { _, isConcealed in
+                if isConcealed { showNotePopover = false }
+                restartDetailPopoverTimer()
+            }
             .onChange(of: isScrolling) { _, _ in restartDetailPopoverTimer() }
             .hoverCard(
                 target: .init(id: itemID, modelID: item.persistentModelID, container: modelContext.container),

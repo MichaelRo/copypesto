@@ -298,9 +298,8 @@ struct OverlayRootView: View {
             isCovered: appState.isContentCovered(
                 screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
             ),
-            isCoveredByShare: appState.isContentCovered(
-                screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
-            ) && !appState.isContentHiddenManually,
+            isCoveredByShare: appState.isScreenBeingShared
+                && AppDefaults.store.value(for: Setting.screenSharingPrivacy),
             isSelectionBarVisible: appState.isSelectionBarVisible
         ))
         switch slot {

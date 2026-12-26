@@ -203,6 +203,23 @@ struct OCRLineGroupingTests {
         #expect(SensitiveContentDetector.detectAnywhere(in: joined)?.category == .creditCard)
     }
 
+    @Test("a level card beside a longer letter at an angle is still a card number", arguments: [-12.0, -8, 8, 12])
+    func whenOnlyTheLetterIsTilted_thenTheCardIsStillFound(degrees: Double) {
+        let size = CGSize(width: 1600, height: 1000)
+        let card = [("4532", 0.10), ("0151", 0.30), ("1283", 0.50), ("0366", 0.70)].map {
+            TiltedText.piece($0.0, x: $0.1, y: 0.46, degrees: 0, imageSize: size)
+        } + [TiltedText.piece("VALID THRU 09/29", x: 0.36, y: 0.37, degrees: 0, imageSize: size)]
+        let letter = (0..<4).map {
+            TiltedText.piece(
+                "Dear customer, your card is", x: 0.02, y: 0.75 + Double($0) * 0.07, degrees: degrees, imageSize: size
+            )
+        }
+
+        let joined = OCRService.joinedText(of: card + letter, imageSize: size)
+
+        #expect(SensitiveContentDetector.detectAnywhere(in: joined)?.category == .creditCard, "read: \(joined)")
+    }
+
     @Test("one word at another angle does not tilt the page")
     func whenOneStampIsAskew_thenTheRowsStayLevel() {
         let size = CGSize(width: 1000, height: 1400)

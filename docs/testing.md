@@ -185,7 +185,7 @@ overlap and that the pointer is on the chip that is open.
   --output-path .build/att` and open `manifest.json` for the names. Look at the pictures before saying a layout is right.
 - Check flakiness before trusting a new one: `-test-iterations 5 -retry-tests-on-failure`.
 - Timing rules (dwell, grace, ease) live in a pure Core type with an injected clock (`ChipHoverIntent`,
-  `CardStripDrift`) so they are unit tested; the UI test covers the wiring.
+  `PermissionCompanion`) so they are unit tested; the UI test covers the wiring.
 
 ## Writing a UI test
 

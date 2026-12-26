@@ -2,9 +2,12 @@
 import CoreGraphics
 
 /// Where the permission panel goes, in Cocoa coordinates: beside the System Settings window, never over it while there
-/// is room anywhere around it, and always whole on that window's display.
+/// is room anywhere around it, and always whole on that window's display. With no room it keeps off the switches
+/// first and covers as little as it can of the list, so it ends up over the sidebar.
 public enum CompanionPlacement {
     public static let gap: CGFloat = 12
+    static let sidebarWidth: CGFloat = 215
+    static let switchesWidth: CGFloat = 90
 
     public static func frame(
         panel: CGSize, beside window: CGRect?, visibleFrames: [CGRect], fallbackScreen: Int
@@ -28,7 +31,18 @@ public enum CompanionPlacement {
         ]
         let candidates = origins.map { clamped(CGRect(origin: $0, size: panel), to: screen) }
         if let free = candidates.first(where: { !$0.intersects(window) }) { return free }
-        return window.midX < screen.midX ? candidates[0] : candidates[1]
+        let list = CGRect(
+            x: window.minX + sidebarWidth, y: window.minY,
+            width: max(0, window.width - sidebarWidth), height: window.height
+        )
+        let switches = CGRect(
+            x: window.maxX - switchesWidth, y: window.minY, width: switchesWidth, height: window.height
+        )
+        let corner = clamped(CGRect(origin: CGPoint(x: screen.minX, y: window.minY), size: panel), to: screen)
+        return candidates.reduce(corner) { best, next in
+            let bestCovers = (shownArea(of: best, on: switches), shownArea(of: best, on: list))
+            return (shownArea(of: next, on: switches), shownArea(of: next, on: list)) < bestCovers ? next : best
+        }
     }
 
     private static func shownArea(of window: CGRect, on screen: CGRect) -> CGFloat {

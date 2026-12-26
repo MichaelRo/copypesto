@@ -39,8 +39,15 @@ brew install cirruslabs/cli/tart
 | `vm-sparkle-update.sh <prev> <archive> <appcast>` | Loopback `SUFeedURL`, Sparkle 2 CLI update, zero `SecurityAgent`, preserved history & AX | `pesto-macos15-sip-off` |
 | `vm-login-reboot.sh [app-or-dmg]` | `sfltool dumpbtm`, Launch at login ON/OFF across `tart stop` + `tart run` | `pesto-macos15-golden` |
 | `vm-keychain-loss.sh [app-or-dmg]` | Delete `blobKey`, assert unlock alert & exit `44` until `"Start With Empty History"` | `pesto-macos15-golden` |
-| `vm-tcc-matrix.sh [app-or-dmg]` | `kTCCServicePasteboard`, `OnboardingView` 1.5 s poller, Chrome screen share, `⌃⌥⌘V`, `⇧⌘V`, stack, `Esc`, FKA | `pesto-macos15-sip-off` |
+| `vm-tcc-matrix.sh [app-or-dmg]` | `kTCCServicePasteboard`, an Accessibility grant noticed while the welcome is open, Chrome screen share, `⌃⌥⌘V`, `⇧⌘V`, stack, `Esc`, FKA | `pesto-macos15-sip-off` |
 | `vm-two-mac-sync.sh <profile-app-or-dmg>` | Two-Mac iCloud Keychain auto-join + `pfctl` offline divergence/convergence | `pesto-macos15-icloud-{a,b}` |
+
+### Working by hand in a clone
+
+- `screencapture -x` and `CGEvent` clicks work through `tart exec` once `tart-guest-agent` has Accessibility and Screen Recording in the clone's `TCC.db`.
+- Sign the build you copy in with a development certificate. An ad hoc copy gets a new identity each time, and macOS then asks about the Keychain item the last one made.
+- A permission written into `TCC.db` reaches a running app only after `notifyutil -p com.apple.tcc.access.changed` **and** the distributed notification `com.apple.accessibility.api` (`vm-tcc-matrix.sh`, part 2).
+- macOS lists Pesto under Accessibility by itself, switched off, as soon as it has started once.
 
 ## 4. Environment Overrides
 

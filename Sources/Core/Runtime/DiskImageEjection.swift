@@ -12,10 +12,22 @@ public enum DiskImageEjection {
     exit 1
     """
 
-    public static func volume(of bundle: URL) -> String? {
+    /// The volume a disk image was opened as: read-only, with the app at its top. An external drive that holds a copy
+    /// of
+    /// Pesto is neither, and must never be ejected.
+    public static func volume(of bundle: URL, isReadOnly: (URL) -> Bool = isOnReadOnlyVolume) -> String? {
         let parts = bundle.pathComponents
-        guard parts.count > 2, parts[1] == "Volumes" else { return nil }
+        guard parts.count == 4, parts[1] == "Volumes", isReadOnly(bundle) else { return nil }
         return "/Volumes/\(parts[2])"
+    }
+
+    @Sendable
+    public static func isOnReadOnlyVolume(_ bundle: URL) -> Bool {
+        do {
+            return try bundle.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly == true
+        } catch {
+            return false
+        }
     }
 
     /// The volume's name is an argument, never part of the script: a disk image can be called anything.

@@ -6,24 +6,37 @@ import SwiftUI
 /// needs a key window, and this panel is never key.
 struct AppDragSource: NSViewRepresentable {
     let bundle: URL
+    let onHover: (Bool) -> Void
+    let onDrag: (Bool) -> Void
 
-    func makeNSView(context _: Context) -> AppDragView {
-        AppDragView(bundle: bundle)
+    func makeNSView(context: Context) -> AppDragView {
+        let view = AppDragView(bundle: bundle)
+        updateNSView(view, context: context)
+        return view
     }
 
-    func updateNSView(_: AppDragView, context _: Context) {}
+    func updateNSView(_ view: AppDragView, context _: Context) {
+        view.onHover = onHover
+        view.onDrag = onDrag
+    }
 }
 
 final class AppDragView: NSView, NSDraggingSource {
     /// Never a move, which would take Pesto out of Applications.
     nonisolated static let operations: NSDragOperation = [.copy, .link, .generic]
 
+    var onHover: ((Bool) -> Void)?
+    var onDrag: ((Bool) -> Void)?
     private let bundle: URL
 
     init(bundle: URL) {
         self.bundle = bundle
         super.init(frame: .zero)
         setAccessibilityElement(false)
+        // `activeAlways`: the panel is not key, and a cursor rect works only in a key window.
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways, .inVisibleRect], owner: self
+        ))
     }
 
     @available(*, unavailable)
@@ -39,8 +52,16 @@ final class AppDragView: NSView, NSDraggingSource {
         false
     }
 
-    override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .openHand)
+    override func cursorUpdate(with _: NSEvent) {
+        NSCursor.openHand.set()
+    }
+
+    override func mouseEntered(with _: NSEvent) {
+        onHover?(true)
+    }
+
+    override func mouseExited(with _: NSEvent) {
+        onHover?(false)
     }
 
     override func mouseDown(with _: NSEvent) {}
@@ -64,6 +85,14 @@ final class AppDragView: NSView, NSDraggingSource {
         -> NSDragOperation
     {
         Self.operations
+    }
+
+    func draggingSession(_: NSDraggingSession, willBeginAt _: NSPoint) {
+        onDrag?(true)
+    }
+
+    func draggingSession(_: NSDraggingSession, endedAt _: NSPoint, operation _: NSDragOperation) {
+        onDrag?(false)
     }
 
     nonisolated func ignoreModifierKeys(for _: NSDraggingSession) -> Bool {

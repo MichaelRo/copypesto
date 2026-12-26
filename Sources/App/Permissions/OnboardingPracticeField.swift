@@ -8,7 +8,9 @@ import SwiftUI
 struct OnboardingPracticeField: NSViewRepresentable {
     @Binding var text: String
     let focusRequest: Int
-    let onPaste: (String?) -> Void
+    let onPaste: (WelcomePractice.Clip) -> Void
+    let onFocus: (Bool) -> Void
+    let onReturn: (() -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -17,10 +19,11 @@ struct OnboardingPracticeField: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let view = PracticeTextView(frame: .zero)
         view.delegate = context.coordinator
-        view.onPaste = onPaste
+        pass(to: view)
         view.isRichText = false
         view.importsGraphics = false
-        view.allowsUndo = true
+        // What lands is set from outside, which leaves older undo steps pointing past its end.
+        view.allowsUndo = false
         view.drawsBackground = false
         view.font = .preferredFont(forTextStyle: .body)
         view.textContainerInset = NSSize(width: 7, height: 10)
@@ -40,7 +43,7 @@ struct OnboardingPracticeField: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let view = scroll.documentView as? PracticeTextView else { return }
         context.coordinator.text = $text
-        view.onPaste = onPaste
+        pass(to: view)
         if view.string != text {
             view.string = text
             view.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
@@ -49,6 +52,12 @@ struct OnboardingPracticeField: NSViewRepresentable {
         context.coordinator.servedFocusRequest = focusRequest
         // The view has no window during its first update.
         Task { @MainActor in view.window?.makeFirstResponder(view) }
+    }
+
+    private func pass(to view: PracticeTextView) {
+        view.onPaste = onPaste
+        view.onFocus = onFocus
+        view.onReturn = onReturn
     }
 
     @MainActor
@@ -68,14 +77,54 @@ struct OnboardingPracticeField: NSViewRepresentable {
 }
 
 final class PracticeTextView: NSTextView {
-    var onPaste: ((String?) -> Void)?
+    var onPaste: ((WelcomePractice.Clip) -> Void)?
+    var onFocus: ((Bool) -> Void)?
+    var onReturn: (() -> Void)?
 
-    override func paste(_ sender: Any?) {
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { onFocus?(true) }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted { onFocus?(false) }
+        return accepted
+    }
+
+    override func insertNewline(_ sender: Any?) {
+        guard let onReturn else { return super.insertNewline(sender) }
+        onReturn()
+    }
+
+    /// NSText's own paste, copy and cut use the system's clipboard and know nothing of Pesto's protected writes.
+    override func paste(_: Any?) {
         let board = AppPasteboard.general
-        let clip = board.string(forType: .string)
-        guard clip != nil || !(board.types ?? []).isEmpty else { return }
-        pasteAsPlainText(sender)
-        onPaste?(clip == nil ? nil : string)
+        guard !(board.types ?? []).isEmpty else { return }
+        guard !AppState.isProtected(board) else { return onPaste?(.covered) ?? () }
+        guard let clip = board.string(forType: .string) else { return onPaste?(.withoutText) ?? () }
+        insertText(clip, replacementRange: selectedRange())
+        onPaste?(.text(string))
+    }
+
+    override func pasteAsPlainText(_ sender: Any?) {
+        paste(sender)
+    }
+
+    override func copy(_: Any?) {
+        let range = selectedRange()
+        guard range.length > 0 else { return }
+        AppPasteboard.withBoardLock {
+            AppState.beginWrite(on: AppPasteboard.general, protected: false)
+            _ = AppPasteboard.general.setString((string as NSString).substring(with: range), forType: .string)
+        }
+    }
+
+    override func cut(_ sender: Any?) {
+        guard selectedRange().length > 0 else { return }
+        copy(sender)
+        insertText("", replacementRange: selectedRange())
     }
 
     override func insertTab(_: Any?) {
@@ -97,7 +146,6 @@ final class PracticeTextView: NSTextView {
         case "c": copy(nil)
         case "x": cut(nil)
         case "a": selectAll(nil)
-        case "z": undoManager?.undo()
         default: return super.performKeyEquivalent(with: event)
         }
         return true

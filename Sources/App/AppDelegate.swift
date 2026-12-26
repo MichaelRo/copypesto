@@ -94,6 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(Self.baseActivationPolicy)
         guard mode.bootsAppServices else { return }
         if mode.usesSystemIntegrations, offerToMoveToApplicationsIfNeeded() { return }
+        startServices(mode: mode)
+    }
+
+    /// Also where a copy goes on that offered to move and whose new copy did not open.
+    func startServices(mode: LaunchMode) {
         refreshBundleRegistrationIfNewVersion()
         QuickLookPreviewController.sweepStaleTempFiles()
         if mode.usesSystemIntegrations {

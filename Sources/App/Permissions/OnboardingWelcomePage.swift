@@ -3,12 +3,28 @@ import PestoCore
 import SwiftUI
 
 struct OnboardingWelcomePage: View {
-    let isGranted: Bool
-    let askedForAccess: Bool
+    enum Access {
+        case off, stillOff, lost, granted, alreadyOn
+
+        var isOn: Bool {
+            self == .granted || self == .alreadyOn
+        }
+    }
+
+    enum Focus {
+        case demo, mainButton
+    }
+
+    let access: Access
+    var isCompact = false
     let isBusy: Bool
-    let error: String?
+    let failure: (message: String, retry: () -> Void)?
     let turnOn: () -> Void
     let goOn: () -> Void
+    private let shortcut = ShelfShortcut()
+    @AccessibilityFocusState private var headingFocused: Bool
+    /// With keyboard navigation on, the ring starts on the answer Return gives, not on the first control.
+    @FocusState private var focus: Focus?
     @Environment(\.pestoAccent) private var accent
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
@@ -18,21 +34,20 @@ struct OnboardingWelcomePage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     brand
-                    OnboardingDemo(height: typeSize.isAccessibilitySize ? 190 : 232).padding(.top, 18)
+                    OnboardingDemo(height: isCompact || typeSize.isAccessibilitySize ? 210 : 232, focus: $focus)
+                        .padding(.top, 18)
                     Text("Find what you copied. Paste it again.")
                         .font(.title.bold())
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($headingFocused)
                         .padding(.top, 22)
-                    Text(
-                        """
-                        Press \(OnboardingView.shortcutLabel) in any app, then double-click a clip.
-                        Pesto keeps your clips encrypted on this Mac.
-                        """
-                    )
+                    VStack(spacing: 2) {
+                        Text(howToOpen(shortcut.label)).accessibilityLabel(howToOpen(shortcut.spoken))
+                        Text("Pesto keeps your clips encrypted on this Mac.")
+                    }
                     .foregroundStyle(.primary.opacity(0.8))
                     .multilineTextAlignment(.center)
-                    .lineSpacing(2)
                     .padding(.top, 8)
                 }
                 .frame(maxWidth: .infinity)
@@ -47,6 +62,15 @@ struct OnboardingWelcomePage: View {
         .padding(.bottom, 28)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.onboardingWelcomePage)
+        .onAppear {
+            headingFocused = true
+            focus = .mainButton
+        }
+    }
+
+    private func howToOpen(_ keys: String) -> String {
+        keys.isEmpty ? String(localized: "Open the shelf from Pesto\u{2019}s menu bar icon, then double-click a clip.")
+            : String(localized: "Press \(keys) in any app, then double-click a clip.")
     }
 
     private var brand: some View {
@@ -68,9 +92,9 @@ struct OnboardingWelcomePage: View {
 
     private var permissionCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if isGranted { granted } else { invitation }
-            if let error {
-                Text(error)
+            if access.isOn { granted } else { invitation }
+            if let failure {
+                Text(failure.message)
                     .font(.callout)
                     .foregroundStyle(Color.statusBad)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,11 +108,21 @@ struct OnboardingWelcomePage: View {
 
     @ViewBuilder
     private var granted: some View {
-        Label("Pesto can paste for you", systemImage: "checkmark.circle.fill")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(accent)
-        Text("Pick a clip and it lands where you were typing.").padding(.top, 6)
-        Button(action: goOn) { mainLabel(String(localized: "Continue")) }
+        Label {
+            Text(access == .alreadyOn ? "Auto-paste is already on" : "Pesto can paste for you")
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(accent)
+        }
+        .font(.title3.weight(.semibold))
+        Text(
+            access == .alreadyOn
+                ? "You allowed Pesto before, so nothing needs setting up. A clip you pick lands where you were typing."
+                : "Pick a clip and it lands where you were typing."
+        )
+        .lineSpacing(1.5)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 6)
+        mainButton(String(localized: "Continue"), action: goOn)
             .buttonStyle(.pestoProminent)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
@@ -99,20 +133,20 @@ struct OnboardingWelcomePage: View {
 
     @ViewBuilder
     private var invitation: some View {
-        Text(askedForAccess ? "Auto-paste isn\u{2019}t on yet" : "Let Pesto paste for you")
+        Text(invitationTitle)
             .font(.title3.weight(.semibold))
             .accessibilityAddTraits(.isHeader)
-        Text(askedForAccess ? Self.stillOff : Self.why)
+        Text(invitationText)
             .lineSpacing(1.5)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
         HStack(spacing: 10) {
             Button(action: goOn) { Text("Not Now").frame(minWidth: 80) }
                 .buttonStyle(WelcomeQuietButtonStyle())
-                .keyboardShortcut(.rightArrow, modifiers: [])
-                .help("Go on without auto-paste (Right Arrow)")
+                .keyboardShortcut("]", modifiers: .command)
+                .help("Go on without auto-paste (⌘])")
                 .accessibilityIdentifier(AccessibilityID.onboardingNotNowButton)
-            Button(action: turnOn) { mainLabel(String(localized: "Turn On in System Settings\u{2026}")) }
+            mainButton(String(localized: "Turn On in System Settings\u{2026}"), action: turnOn)
                 .buttonStyle(.pestoProminent)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
@@ -127,9 +161,34 @@ struct OnboardingWelcomePage: View {
             .padding(.top, 11)
     }
 
-    private func mainLabel(_ title: String) -> some View {
-        Text(error == nil ? title : String(localized: "Try Again")).frame(maxWidth: .infinity)
+    private func mainButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: failure?.retry ?? action) {
+            Text(failure == nil ? title : String(localized: "Try Again")).frame(maxWidth: .infinity)
+        }
+        .focused($focus, equals: .mainButton)
     }
+
+    private var invitationTitle: LocalizedStringKey {
+        switch access {
+        case .stillOff: "Auto-paste isn\u{2019}t on yet"
+        case .lost: "Auto-paste stopped working"
+        case .off, .granted, .alreadyOn: "Let Pesto paste for you"
+        }
+    }
+
+    private var invitationText: String {
+        switch access {
+        case .stillOff: Self.stillOff
+        case .lost: Self.lost
+        case .off, .granted, .alreadyOn: Self.why
+        }
+    }
+
+    private static let lost = String(
+        localized: """
+        macOS no longer lets Pesto paste for you. Turn it on again, or press ⌘V yourself.
+        """
+    )
 
     private static let why = String(
         localized: """
@@ -138,12 +197,23 @@ struct OnboardingWelcomePage: View {
         """
     )
 
-    private static let stillOff = String(
-        localized: """
-        In System Settings, click + under the list, choose Pesto in Applications and turn it on. Or go on without it: \
-        you press ⌘V yourself.
-        """
-    )
+    private static var stillOff: String {
+        switch AccessibilityPaneStyle() {
+        case .list:
+            String(
+                localized: """
+                Find Pesto in the list and turn on its switch. Or go on without it and press ⌘V yourself.
+                """
+            )
+        case .override:
+            String(
+                localized: """
+                Click + under the list, open Pesto, then choose Override System Protections. Or go on without it and \
+                press ⌘V yourself.
+                """
+            )
+        }
+    }
 
     private static var warning: String {
         switch AccessibilityPaneStyle() {

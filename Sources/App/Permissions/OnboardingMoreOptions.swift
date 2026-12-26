@@ -11,6 +11,7 @@ struct OnboardingMoreOptions: View {
 
     private var options: [SetupChoice] {
         SetupReview.setupChoices(for: .mac)
+            .filter { $0 != .updateChecks || appState.automaticUpdateChecks != nil }
     }
 
     var body: some View {
@@ -22,7 +23,7 @@ struct OnboardingMoreOptions: View {
                         SetupChoiceRow(choice: choice, style: .setup, identifier: Self.identifier(for: choice))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
-                        if choice != options.last { Divider().padding(.leading, 14) }
+                        if choice != options.last { Divider().padding(.horizontal, 14) }
                     }
                 }
                 .welcomeCard()
@@ -41,6 +42,7 @@ struct OnboardingMoreOptions: View {
         .padding(20)
         .frame(width: 440)
         .background(surface)
+        .onExitCommand { dismiss() }
         .environment(appState)
     }
 

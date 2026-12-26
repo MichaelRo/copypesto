@@ -21,9 +21,9 @@ struct SystemSettingsWindow {
     }
 
     mutating func observe() -> PermissionCompanion.Settings {
-        guard LaunchMode.current.usesSystemIntegrations,
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first else
-        {
+        // A test never opens System Settings: the panel then guides as if its window could not be found.
+        guard LaunchMode.current.usesSystemIntegrations else { return .running(window: nil, isInFront: true) }
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first else {
             return .notRunning
         }
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier

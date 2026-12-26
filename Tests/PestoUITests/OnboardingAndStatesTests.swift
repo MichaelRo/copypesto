@@ -33,10 +33,10 @@ final class OnboardingAndStatesTests: PestoUITestCase {
         openWelcome()
         XCTAssertFalse(element(AccessibilityID.onboardingBackButton).exists, "the first page has nothing to go back to")
 
-        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey("]", modifierFlags: .command)
         XCTAssertTrue(
             element(AccessibilityID.onboardingPracticePage).waitUntilExists(timeout: 10),
-            "Right Arrow did not go on without the permission"
+            "Command-] did not go on without the permission"
         )
 
         app.typeKey("[", modifierFlags: .command)

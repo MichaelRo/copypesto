@@ -305,6 +305,7 @@ enum AccessibilityID {
     }
 
     static let onboardingWelcomePage = "onboarding-page-welcome"
+    static let onboardingDemo = "onboarding-demo"
     static let onboardingPracticePage = "onboarding-page-practice"
     static let onboardingPracticeField = "onboarding-practice-field"
     static let onboardingCopySampleButton = "onboarding-copy-sample"

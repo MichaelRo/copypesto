@@ -37,18 +37,32 @@ private struct WelcomeCallout: ViewModifier {
 
 /// The quiet button beside a `pestoProminent` one, in the same shape.
 struct WelcomeQuietButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        WelcomeQuietButton(configuration: configuration)
+    }
+}
+
+private struct WelcomeQuietButton: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorSchemeContrast) private var contrast
 
-    func makeBody(configuration: Configuration) -> some View {
+    private var fill: Double {
+        if configuration.isPressed { return 0.2 }
+        return isHovered && isEnabled ? 0.15 : 0.10
+    }
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         configuration.label
             .padding(.horizontal, 16)
             .padding(.vertical, 7)
-            .background(.primary.opacity(configuration.isPressed ? 0.18 : 0.10), in: shape)
+            .background(.primary.opacity(fill), in: shape)
             .overlay { if contrast == .increased { shape.strokeBorder(.primary.opacity(0.6)) } }
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(shape)
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -60,5 +74,18 @@ extension View {
 
     func welcomeCallout(_ tint: Color, radius: CGFloat = 18) -> some View {
         modifier(WelcomeCallout(tint: tint, radius: radius))
+    }
+}
+
+extension Color {
+    /// The welcome's softer amber for a permission that is off; in light mode the app's own warning color, which text
+    /// can carry.
+    static func welcomeAmber(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: "E9B44C") ?? .statusWarning : .statusWarning
+    }
+
+    /// Sunk below the welcome's green ground, where the system's text background would float above it as gray.
+    static func welcomeField(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: "151916") ?? .black : .white
     }
 }

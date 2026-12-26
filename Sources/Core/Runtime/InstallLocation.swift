@@ -31,7 +31,11 @@ public enum InstallLocation: Equatable, Sendable {
         }
     }
 
-    public static func evaluate(bundlePath: String, home: String = NSHomeDirectory()) -> InstallLocation {
+    public static func evaluate(
+        bundlePath: String, home: String = NSHomeDirectory(),
+        isReadOnly: (URL) -> Bool = DiskImageEjection.isOnReadOnlyVolume
+    )
+    -> InstallLocation {
         if bundlePath.hasPrefix("/Applications/") || bundlePath.hasPrefix("\(home)/Applications/") {
             return .installed
         }
@@ -39,7 +43,9 @@ public enum InstallLocation: Equatable, Sendable {
         if ["/.build/", "/DerivedData/", "/Build/Products/"].contains(where: bundlePath.contains) {
             return .development
         }
-        if bundlePath.hasPrefix("/Volumes/") { return .offerMove(.diskImage) }
+        if DiskImageEjection.volume(of: URL(fileURLWithPath: bundlePath), isReadOnly: isReadOnly) != nil {
+            return .offerMove(.diskImage)
+        }
         // macOS runs a quarantined app from a read-only copy of where it was; the original folder is not known.
         if bundlePath.contains("/AppTranslocation/") || bundlePath.hasPrefix("\(home)/Downloads/") {
             return .offerMove(.downloads)

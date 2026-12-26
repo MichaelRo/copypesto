@@ -5,11 +5,17 @@ import Testing
 
 @Suite("DiskImageEjection")
 struct DiskImageEjectionTests {
-    @Test("only a copy that runs from a mounted volume has something to eject")
+    @Test("only an app at the top of a read-only volume has something to eject")
     func whenAskedForTheVolume_thenOnlyADiskImageHasOne() {
-        #expect(DiskImageEjection.volume(of: URL(fileURLWithPath: "/Volumes/Pesto 1/Pesto.app")) == "/Volumes/Pesto 1")
-        #expect(DiskImageEjection.volume(of: URL(fileURLWithPath: "/Applications/Pesto.app")) == nil)
-        #expect(DiskImageEjection.volume(of: URL(fileURLWithPath: "/Volumes")) == nil)
+        func volume(_ path: String, readOnly: Bool = true) -> String? {
+            DiskImageEjection.volume(of: URL(fileURLWithPath: path), isReadOnly: { _ in readOnly })
+        }
+
+        #expect(volume("/Volumes/Pesto 1/Pesto.app") == "/Volumes/Pesto 1")
+        #expect(volume("/Volumes/Work/Pesto.app", readOnly: false) == nil, "an external drive stays mounted")
+        #expect(volume("/Volumes/Work/Apps/Pesto.app") == nil)
+        #expect(volume("/Applications/Pesto.app") == nil)
+        #expect(volume("/Volumes") == nil)
     }
 
     @Test("the volume's name never becomes part of the script")
@@ -26,7 +32,7 @@ struct DiskImageEjectionTests {
     func whenTheCopyIsStillRunning_thenItWaits() throws {
         let app = Process()
         app.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        app.arguments = ["1"]
+        app.arguments = ["2"]
         try app.run()
         let helper = Process()
         helper.executableURL = DiskImageEjection.shell
@@ -34,11 +40,13 @@ struct DiskImageEjectionTests {
         helper.arguments = ["-c", waitOnly, "/Volumes/None", String(app.processIdentifier)]
 
         try helper.run()
+        Thread.sleep(forTimeInterval: 0.5)
+        #expect(app.isRunning)
+        #expect(helper.isRunning, "it let go while the copy was still running")
         // Reaped here, as launchd does for a real app: an unreaped child still answers `kill -0`.
         app.waitUntilExit()
         helper.waitUntilExit()
 
-        #expect(!app.isRunning)
         #expect(helper.terminationStatus == 0)
     }
 }

@@ -24,6 +24,7 @@ The complete, detailed feature list (the [README](../README.md) has the short to
 
 ### Paste
 - **Three-tier paste** — Accessibility direct write → CGEvent keystroke → manual toast fallback
+- **Permission panel** — every way to turn on auto-paste opens System Settings with a small panel beside it: the steps for this macOS version, Pesto's icon to drag if macOS has not listed Pesto, and a way without dragging. It says when the permission is on or already was, needs no restart and never clicks in System Settings (ADR 0012)
 - **Quick paste** — a shortcut you record in Settings → Shortcuts (none by default) pastes the previous copy (the second most recent) without opening the shelf
 - **Paste as plain text** — `⌃⌥⌘V` pastes what is on the clipboard now, stripped of formatting (chosen so it does not take Paste and Match Style, `⌥⇧⌘V`, from every app)
 - **Paste As… and Copy As…** — 39 transforms on a text or code clip, including Fix Broken Lines (text only) and Clean AI Formatting; *JSON* (a JSON document indented with its key order kept, or comma or tab separated rows as an array of objects, every value a string) and *Markdown* (HTML, RTFD or RTF with structure as GitHub-Flavored Markdown) lead the list and appear only when the clip qualifies; a hidden, filtered or covered clip and one over 1 MB are never read (ADR 0009)

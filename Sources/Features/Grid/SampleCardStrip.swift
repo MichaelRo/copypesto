@@ -5,12 +5,32 @@ import SwiftUI
 
 /// Real shelf cards over invented clips, so a picture of the shelf (the welcome screen, the Appearance preview) is the
 /// shelf itself and cannot drift from it. The clips live in an in-memory store that nothing else reads; the cards
-/// cannot be tapped and fetch nothing. Cards are laid out at their real size and scaled, each wrapped to the scaled
+/// fetch nothing, and can be tapped only where a `TryOut` says what a tap does. Cards are laid out at their real size
+/// and scaled, each wrapped to the scaled
 /// size so the row's own width is the width it shows.
 struct SampleCardStrip: View {
     enum Kind: CaseIterable {
         case text, link, color, code, note
+
+        var sample: String {
+            switch self {
+            case .text: SampleCardStrip.sampleText
+            case .link: "https://example.com/recipes/pesto-genovese"
+            case .color: "#529D6E"
+            case .code: "let basil = leaves.filter { $0.isFresh }"
+            case .note: "Meeting notes, Tuesday: basil order, jar labels, launch date."
+            }
+        }
     }
+
+    /// The shelf's gestures on the samples: a click selects, a double-click pastes.
+    struct TryOut {
+        let selected: Int
+        let select: (Int) -> Void
+        let paste: (Int) -> Void
+    }
+
+    nonisolated static let sampleText = String(localized: "Toast the pine nuts 3 min, not 4.")
 
     @AppStorage(Setting.cardSize) private var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) private var cardWidth: Int
@@ -18,16 +38,19 @@ struct SampleCardStrip: View {
 
     let scale: CGFloat
     let focusesFirst: Bool
+    let tryOut: TryOut?
     /// Marks each card for tests and automation while the cards themselves stay hidden from VoiceOver.
     let cardIdentifier: String?
 
     init(
-        kinds: [Kind], scale: CGFloat, focusesFirst: Bool = false, cardIdentifier: String? = nil
+        kinds: [Kind], scale: CGFloat, focusesFirst: Bool = false, tryOut: TryOut? = nil,
+        cardIdentifier: String? = nil
     ) {
         self.scale = scale
         self.focusesFirst = focusesFirst
+        self.tryOut = tryOut
         self.cardIdentifier = cardIdentifier
-        _samples = State(initialValue: Samples.make(kinds: kinds))
+        _samples = State(initialValue: Samples.make(kinds: kinds, marksLink: tryOut == nil))
     }
 
     private var size: CGSize {
@@ -50,14 +73,16 @@ struct SampleCardStrip: View {
         ZStack {
             ClipboardCard(
                 item: item,
-                isFocused: focusesFirst && index == 0,
+                isFocused: tryOut.map { $0.selected == index } ?? (focusesFirst && index == 0),
                 shortcutNumber: index + 1,
                 previewsAllowed: false,
                 canRevealHidden: false
             )
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale, anchor: .center)
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
+            if let tryOut { handle(for: item, index: index, tryOut: tryOut) }
             if let cardIdentifier {
                 // Almost clear, not clear: a view with nothing to draw is left out of the accessibility tree.
                 Color.primary.opacity(0.001)
@@ -68,6 +93,18 @@ struct SampleCardStrip: View {
             }
         }
         .frame(width: size.width * scale, height: size.height * scale)
+    }
+
+    private func handle(for item: ClipboardItem, index: Int, tryOut: TryOut) -> some View {
+        Color.primary.opacity(0.001)
+            .contentShape(.rect)
+            .gesture(TapGesture(count: 2).onEnded { tryOut.paste(index) })
+            .simultaneousGesture(TapGesture().onEnded { tryOut.select(index) })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.label(for: item))
+            .accessibilityHint("Pastes it into the demo")
+            .accessibilityAddTraits(tryOut.selected == index ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { tryOut.paste(index) }
     }
 
     private static func label(for item: ClipboardItem) -> String {
@@ -88,36 +125,37 @@ struct SampleCardStrip: View {
             case .text:
                 SampleSpec(
                     type: .text,
-                    text: "Toast the pine nuts 3 min, not 4.",
+                    text: kind.sample,
                     bundleID: "com.apple.Notes",
                     app: "Notes",
                     age: 0
                 )
             case .link:
                 SampleSpec(
-                    type: .url, text: "https://example.com/recipes/pesto-genovese", bundleID: "com.apple.Safari",
+                    type: .url, text: kind.sample, bundleID: "com.apple.Safari",
                     app: "Safari", age: -120
                 )
             case .color:
                 SampleSpec(
-                    type: .color, text: "#529D6E", bundleID: "com.apple.ColorSyncUtility", app: "ColorSync Utility",
+                    type: .color, text: kind.sample, bundleID: "com.apple.ColorSyncUtility", app: "ColorSync Utility",
                     age: -180
                 )
             case .code:
                 SampleSpec(
-                    type: .code, text: "let basil = leaves.filter { $0.isFresh }", bundleID: "com.apple.dt.Xcode",
+                    type: .code, text: kind.sample, bundleID: "com.apple.dt.Xcode",
                     app: "Xcode", age: -240, language: "swift"
                 )
             case .note:
                 SampleSpec(
-                    type: .text, text: "Meeting notes, Tuesday: basil order, jar labels, launch date.",
+                    type: .text, text: kind.sample,
                     bundleID: "com.apple.Notes", app: "Notes", age: -300
                 )
             }
         }
 
+        /// A mark is sealed, so it needs the history key: the welcome, which shows before there is one, has none.
         @MainActor
-        static func make(kinds: [Kind], now: Date = .now) -> Samples? {
+        static func make(kinds: [Kind], marksLink: Bool = true, now: Date = .now) -> Samples? {
             guard let container = try? ModelContainerSetup.makeInMemory() else { return nil }
             let context = container.mainContext
             let items = kinds.enumerated().map { index, kind -> ClipboardItem in
@@ -134,7 +172,7 @@ struct SampleCardStrip: View {
                     sequenceNumber: Int64(index + 1)
                 )
                 item.detectedLanguage = spec.language
-                if kind == .link {
+                if kind == .link, marksLink {
                     item.mark = .teal
                 }
                 return item

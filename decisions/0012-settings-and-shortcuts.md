@@ -38,12 +38,32 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   Accessibility).
 
 **Onboarding (Mac & iOS) and Review Your Setup (`SetupReview`).**
-- Both Mac setup and iOS welcome (`Setting.welcomeShown`) are **three steps**, navigated by buttons, reached page dots
-  (adjustable VoiceOver control) and horizontal swipe on iOS (`StepNavigation`, `StepSwipe`; jumping ahead of the
-  furthest reached step is refused so permissions/choices are not skipped). No permission prompts or network requests
-  fire while the welcome is open.
+- The **iOS welcome** (`Setting.welcomeShown`) is **three steps**, navigated by buttons, reached page dots (adjustable
+  VoiceOver control) and horizontal swipe (`StepNavigation`, `StepSwipe`; jumping ahead of the furthest reached step is
+  refused so choices are not skipped).
+- The **Mac welcome** is **two pages** (`OnboardingProgress`; amended 2026-12-26, it was three). Page 1 says what Pesto
+  does, with a demo that plays once and is then the person's to try (the shelf's own cards and
+  gestures, `DemoShelf`), and asks for Accessibility; every way off it creates the encryption key, and a failure
+  keeps the person there with *Try Again*. Page 2 is practice: a sample is copied, picked in the real shelf and pasted into
+  a field of the welcome itself (`WelcomePractice`; Pesto is in front, so there is no other app to paste into), with the
+  lock, launch at login and *More Options…* below. The field shows no protected clip and is emptied when the page closes,
+  the history locks or contents are covered. Closing page 2 any way counts as *Done*. The shelf shows no Accessibility bar while the welcome is open.
+- **The permission companion (`PermissionCompanion`, Core; `PermissionCompanionController`).** Every "turn on
+  auto-paste" goes through `AccessibilityPermission.turnOn()`: it opens the Accessibility list and shows a panel beside
+  System Settings: turn on Pesto's switch, which macOS 15 and 26 list by themselves once Pesto has run, with
+  Pesto's icon to drag and **+** for a list without it. The steps follow the macOS version
+  (`AccessibilityPaneStyle`: from 27.3 the list is *System & App Protection Override* and is filled with **+**). The panel
+  finds the window with `CGWindowList`, which needs no permission, takes the keyboard only for someone who uses keyboard navigation, VoiceOver or Switch Control,
+  can be dragged, and **never clicks or types in System Settings**. It stops at *Not Now*, *Done*, when the welcome closes
+  without the permission, or after ten minutes. While it can guide, macOS's own alert is not shown; a copy the list cannot keep (disk image,
+  quarantined) gets that alert and no panel. The grant is noticed by asking four times a second while the panel is up, and
+  no restart is offered (tried in macOS 15.7 and 26.6 virtual machines): everything that needs the permission starts on the grant. The welcome then comes forward by
+  itself, except with VoiceOver or Switch Control. A permission that was on before is said to be on already, and
+  `Setting.hadAccessibility` remembers it: a Mac that allowed Pesto once gets the advice for a stale row (take it out
+  with **−**, add it again) at once. With no room beside System Settings the panel covers its sidebar, never the switches.
+- No other permission prompt or network request fires while either welcome is open.
 - **New-install defaults applied once (`OnboardingDefaults.applyOnce`, `LoginItemSetupDefault.applyOnce`):**
-  - On Mac setup's last step, *Launch Pesto at login* turns on once (real state shown, opt-out; skipped in tests;
+  - On leaving the Mac welcome's first page, *Launch Pesto at login* turns on once (real state shown, opt-out; skipped in tests;
     `Setting.loginItemOffered`).
   - On new Mac installs (never overwriting restored or existing choices), setup turns on *Link previews* and *Copies
     from other devices* inside "More options" (with captions stating what is sent) and sets **Keep clips for** to
@@ -66,9 +86,10 @@ and setup-review experience across Mac and iOS that helps users discover useful 
 - Every new searchable setting needs `SettingsIndex` + `.settingsRow`; every new shortcut is a `GlobalShortcut` case.
 - Existing installs keep their stored choices; new Macs get 90-day retention and discoverable link previews/remote copies.
 - Tests: `SettingsIndexDriftTests`, `SettingsRegistryTests`, `SettingDefaultsAgreeTests`, `GlobalShortcutTests`,
-  `HotkeyRecordingTests`, `OnboardingDefaultsTests`, `StepNavigationTests`, `SetupReviewTests`, `UsageEvidenceTests`,
+  `HotkeyRecordingTests`, `OnboardingDefaultsTests`, `OnboardingProgressTests`, `PermissionCompanionTests`,
+  `CompanionPlacementTests`, `WelcomePracticeTests`, `StepNavigationTests`, `SetupReviewTests`, `UsageEvidenceTests`,
   `MobileWelcomeTests`.
 
 ## Docs affected
-`docs/guide/settings.md`, `docs/guide/shortcuts.md`, `docs/guide/getting-started.md`, `docs/guide/privacy-and-security.md`,
+`docs/guide/settings.md`, `docs/guide/shortcuts.md`, `docs/guide/getting-started.md`, `docs/guide/troubleshooting.md`, `docs/guide/privacy-and-security.md`,
 `docs/design-language.md`, `docs/design/ios-library.md`, `docs/feature-reference.md`, `README.md`.

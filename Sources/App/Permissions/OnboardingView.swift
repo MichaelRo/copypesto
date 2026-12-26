@@ -6,26 +6,49 @@ import SwiftUI
 /// The welcome (ADR 0012): what Pesto does with the paste permission, then a page to try it and the last choices.
 struct OnboardingView: View {
     var appState: AppState
+    var size = OnboardingView.windowSize
+    /// The permission was on and is gone: the page says that in place of the invitation.
+    var lostPermission = false
     @State var movedOn = false
     /// The person went to System Settings from here, so the page says what is still open when they come back.
     @State var askedForAccess = false
+    /// The permission was on when the welcome opened, so the page says there is nothing to do.
+    @State private var wasAlreadyOn: Bool
     @State private var keyReady = BlobEncryption.isKeyAvailable
     @State private var isCreatingKey = false
     @State private var keyError: String?
+    @State private var retry: (() -> Void)?
     @State private var loginItemChange: LoginItemChange?
     @Environment(\.pestoSurface) private var surface
 
     static let windowSize = CGSize(width: 520, height: 690)
 
+    init(
+        appState: AppState, size: CGSize = OnboardingView.windowSize, lostPermission: Bool = false,
+        movedOn: Bool = false, askedForAccess: Bool = false
+    ) {
+        self.appState = appState
+        self.size = size
+        self.lostPermission = lostPermission
+        _movedOn = State(initialValue: movedOn)
+        _askedForAccess = State(initialValue: askedForAccess)
+        _wasAlreadyOn = State(initialValue: appState.hasAccessibilityPermission)
+    }
+
     private var progress: OnboardingProgress {
         OnboardingProgress(keyReady: keyReady, movedOn: movedOn)
     }
 
-    static var shortcutLabel: String {
-        HotkeyDescription.overlay(
-            storedKeyCode: AppDefaults.store.value(for: Setting.overlayHotkeyKeyCode),
-            storedModifiers: AppDefaults.store.value(for: Setting.overlayHotkeyModifiers)
-        )
+    /// The window's size on a display with this much room: a small one gets a shorter window, not one cut off.
+    static func size(in visibleFrame: CGRect?) -> CGSize {
+        guard let visibleFrame else { return windowSize }
+        return CGSize(width: windowSize.width, height: min(windowSize.height, visibleFrame.height - 16))
+    }
+
+    private var access: OnboardingWelcomePage.Access {
+        if appState.hasAccessibilityPermission { return wasAlreadyOn ? .alreadyOn : .granted }
+        if askedForAccess { return .stillOff }
+        return lostPermission ? .lost : .off
     }
 
     var body: some View {
@@ -35,8 +58,8 @@ struct OnboardingView: View {
                 switch progress.screen {
                 case .welcome:
                     OnboardingWelcomePage(
-                        isGranted: appState.hasAccessibilityPermission, askedForAccess: askedForAccess,
-                        isBusy: isCreatingKey, error: keyError,
+                        access: access, isCompact: size.height < Self.windowSize.height,
+                        isBusy: isCreatingKey, failure: keyError.map { ($0, { retry?() }) },
                         turnOn: { createKey(then: askForAccess) },
                         goOn: { createKey(then: moveOn) }
                     )
@@ -48,7 +71,7 @@ struct OnboardingView: View {
             }
             .transition(.opacity)
         }
-        .frame(width: Self.windowSize.width, height: Self.windowSize.height)
+        .frame(width: size.width, height: size.height)
         // The window's own title doesn't satisfy this node's description requirement: the same two-level pattern as
         // OverlayRootView. `.contain`, not `.ignore`, keeps every control reachable.
         .accessibilityElement(children: .contain)
@@ -57,11 +80,15 @@ struct OnboardingView: View {
             Button("Close", action: closeWindow)
                 .keyboardShortcut(.cancelAction)
                 .opacity(0)
+                .focusable(false)
                 .accessibilityHidden(true)
         }
         .onChange(of: appState.hasAccessibilityPermission) { _, granted in
-            guard granted else { return }
-            Announcer.announce(String(localized: "Accessibility is on. Pesto can paste for you."))
+            guard granted else {
+                wasAlreadyOn = false
+                return
+            }
+            announceGrant()
             if askedForAccess, progress.screen == .welcome { moveOn() }
         }
         .task { await followPermission() }
@@ -75,12 +102,22 @@ struct OnboardingView: View {
     }
 
     private func moveOn() {
-        if !appState.hasAccessibilityPermission { AppDefaults.store.set(true, for: Setting.declinedAutoPaste) }
+        if !appState.hasAccessibilityPermission {
+            AppDefaults.store.set(true, for: Setting.declinedAutoPaste)
+            PermissionCompanionController.shared.stop()
+        }
         // Applied before the switches are drawn: one that changes as the page appears is drawn in the wrong color.
         OnboardingDefaults.applyOnce()
         loginItemChange = LoginItemSetupDefault.applyOnce(service: LoginItemService())
         appState.prepareWelcomeSamples?()
         withAnimation(Motion.animation(.pestoMove)) { movedOn = true }
+    }
+
+    private func announceGrant() {
+        let on = String(localized: "Accessibility is on. Pesto can paste for you.")
+        let back = String(localized: "Press Command Tab to go back to Pesto.")
+        let staysInSettings = AssistiveNavigation.isOn && !NSApp.isActive
+        Announcer.announce(staysInSettings ? "\(on) \(back)" : on, priority: .high)
     }
 
     private func stepBack() {
@@ -115,6 +152,7 @@ struct OnboardingView: View {
         guard !keyReady else { return next() }
         isCreatingKey = true
         keyError = nil
+        retry = { createKey(then: next) }
         Task {
             defer { isCreatingKey = false }
             do {
@@ -122,7 +160,12 @@ struct OnboardingView: View {
                 keyReady = true
                 next()
             } catch {
-                let message = String(localized: "Couldn\u{2019}t create the encryption key in your Keychain.")
+                let message = String(
+                    localized: """
+                    Pesto couldn\u{2019}t create its encryption key in your Keychain, so it can\u{2019}t save clips \
+                    yet. If macOS asks, choose Always Allow.
+                    """
+                )
                 keyError = message
                 Announcer.announce(message, priority: .high)
             }

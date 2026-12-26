@@ -121,6 +121,17 @@ struct PermissionCompanionTests {
         #expect(!companion.offersHelp)
     }
 
+    @Test("after ten minutes without an answer it stops watching")
+    func whenNothingHappens_thenItGivesUp() {
+        var companion = PermissionCompanion()
+        companion.observe(trusted: false, settings: seen(), elapsed: 599)
+        #expect(companion.phase == .guiding)
+
+        companion.observe(trusted: false, settings: seen(), elapsed: 600)
+        #expect(companion.phase == .ended)
+        #expect(!companion.isVisible)
+    }
+
     @Test("closed by the person, nothing brings it back")
     func whenDismissed_thenItStaysAway() {
         var companion = PermissionCompanion()
@@ -133,6 +144,40 @@ struct PermissionCompanionTests {
         #expect(companion.phase == .ended)
         #expect(!companion.isVisible)
         #expect(!companion.offersHelp)
+    }
+
+    @Test("with the permission already on it says so at once, without System Settings")
+    func whenAlreadyOn_thenItSaysSo() {
+        var companion = PermissionCompanion()
+
+        companion.observe(trusted: true, settings: .notRunning, elapsed: 0)
+
+        #expect(companion.phase == .granted)
+        #expect(companion.isVisible)
+        #expect(companion.stage == .alreadyOn)
+    }
+
+    @Test("a permission turned on while it guides was not already on")
+    func whenTurnedOnFromHere_thenNotAlreadyOn() {
+        var companion = PermissionCompanion()
+        companion.observe(trusted: false, settings: seen(), elapsed: 1)
+
+        companion.observe(trusted: true, settings: seen(), elapsed: 9)
+        companion.observe(trusted: true, settings: seen(), elapsed: 9.25)
+
+        #expect(companion.phase == .granted)
+        #expect(companion.stage == .granted)
+    }
+
+    @Test("on a Mac that allowed Pesto before, the help for a switch that is on but not working comes first")
+    func whenItWasOnBefore_thenHelpAtOnce() {
+        var companion = PermissionCompanion(history: .wasOn)
+
+        companion.observe(trusted: false, settings: .notRunning, elapsed: 0.2)
+        #expect(!companion.offersHelp)
+
+        companion.observe(trusted: false, settings: seen(), elapsed: 1)
+        #expect(companion.offersHelp)
     }
 }
 

@@ -44,7 +44,7 @@ extension AppDelegate {
             configuration.createsNewApplicationInstance = true
             NSWorkspace.shared.openApplication(at: installed, configuration: configuration) { _, error in
                 let opened = error == nil
-                Task { @MainActor in Self.finishMove(opened: opened, from: source) }
+                Task { @MainActor in self.finishMove(opened: opened, from: source) }
             }
             return true
         } catch {
@@ -56,16 +56,16 @@ extension AppDelegate {
         }
     }
 
-    /// This copy only leaves once the new one is running: a person who refused macOS's question would otherwise be left
-    /// with no Pesto at all.
-    private static func finishMove(opened: Bool, from source: InstallLocation.Source) {
+    /// This copy only leaves once the new one is running. A person who refused macOS's question goes on with this one.
+    private func finishMove(opened: Bool, from source: InstallLocation.Source) {
         guard opened else {
-            return explain(
+            Self.explain(
                 String(localized: "Pesto is in your Applications folder, but did not open"),
-                String(localized: "Open it from there. You can then quit this copy and eject the disk image.")
+                String(localized: "This copy goes on for now. To switch, quit it and open Pesto from Applications.")
             )
+            return startServices(mode: LaunchMode.current)
         }
-        if source == .diskImage { ejectDiskImageAfterQuitting() }
+        if source == .diskImage { Self.ejectDiskImageAfterQuitting() }
         NSApp.terminate(nil)
     }
 

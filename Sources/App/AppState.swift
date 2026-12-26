@@ -564,7 +564,9 @@ final class AppState {
     /// open: only a change may be assigned.
     func recheckAccessibility() {
         let trusted = AccessibilityAccess.isTrusted
-        if trusted != hasAccessibilityPermission { hasAccessibilityPermission = trusted }
+        guard trusted != hasAccessibilityPermission else { return }
+        hasAccessibilityPermission = trusted
+        if trusted { AppDefaults.store.set(true, for: Setting.hadAccessibility) }
     }
 
     /// Refreshes biometric availability off the main thread (`canAuthenticate()` is synchronous, ~15 ms).

@@ -51,6 +51,17 @@ struct CompanionPlacementTests {
         #expect(Self.screen.contains(frame(beside: window)))
     }
 
+    @Test("with no room anywhere it covers the sidebar before the switches")
+    func whenThereIsNoRoom_thenTheSwitchesStayClear() {
+        let small = CGRect(x: 0, y: 0, width: 1024, height: 665)
+        let window = CGRect(x: 100, y: 20, width: 715, height: 640)
+
+        let result = frame(beside: window, screens: [small])
+
+        #expect(result.minX == small.minX)
+        #expect(small.contains(result))
+    }
+
     @Test("it uses the display that shows most of the window")
     func whenThereAreTwoDisplays_thenTheWindowsOwn() {
         let second = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
@@ -73,5 +84,25 @@ struct CompanionPlacementTests {
     func whenThereAreNoDisplays_thenAFrameStillComesBack() {
         #expect(frame(beside: nil, screens: []).size == Self.panel)
         #expect(Self.screen.contains(frame(beside: nil, fallback: 4)))
+    }
+
+    @Test("on a small display it never covers the switches, wherever the window is", arguments: [14, 100, 200, 309])
+    func whenTheDisplayIsSmall_thenTheSwitchesStayClear(x: CGFloat) {
+        let small = CGRect(x: 0, y: 70, width: 1024, height: 673)
+        let window = CGRect(x: x, y: 90, width: 715, height: 625)
+        let switches = CGRect(x: window.maxX - 90, y: window.minY, width: 90, height: window.height)
+
+        let result = frame(beside: window, screens: [small])
+
+        #expect(!result.intersects(switches))
+        #expect(small.contains(result))
+    }
+
+    @Test("over the sidebar it keeps to the bottom, below the first rows of the list")
+    func whenItCoversTheSidebar_thenAtTheBottom() {
+        let small = CGRect(x: 0, y: 70, width: 1024, height: 673)
+        let window = CGRect(x: 14, y: 90, width: 715, height: 625)
+
+        #expect(frame(beside: window, screens: [small]).minY == window.minY)
     }
 }

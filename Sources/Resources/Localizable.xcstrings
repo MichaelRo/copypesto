@@ -6513,13 +6513,13 @@
         }
       }
     },
-    "Small copy. The original is in Pesto." : {
+    "Small copy. Open Pesto for the original." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Small copy. The original is in Pesto."
+            "value" : "Small copy. Open Pesto for the original."
           }
         }
       }

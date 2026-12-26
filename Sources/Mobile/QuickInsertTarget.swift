@@ -10,6 +10,9 @@ struct QuickInsertTarget {
     let keys: QuickInsertKeyStore
     let isEnabled: @MainActor () -> Bool
 
+    /// Only the keyboard copies whole pictures, so without it in use there are none (ADR 0022).
+    var isKeyboardAdded: @MainActor () -> Bool = { PestoKeyboardPresence.isAdded }
+
     /// The keyboard's own clips beside the set (ADR 0022), which the app only ever removes.
     var additions: KeyboardAdditionsFile {
         KeyboardAdditionsFile(root: file.root)

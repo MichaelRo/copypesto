@@ -82,7 +82,7 @@ struct KeyboardClipKey: View {
         let text: LocalizedStringKey = switch feedback {
         case .inserted: "Inserted \u{2713}"
         case .copiedImage: "Copied, paste it"
-        case .copiedSmallImage: "Small copy. The original is in Pesto."
+        case .copiedSmallImage: "Small copy. Open Pesto for the original."
         }
         return Text(text)
             .font(.caption.weight(.semibold))

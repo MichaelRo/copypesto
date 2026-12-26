@@ -41,9 +41,13 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   thumbnail, which pasted as a blurry stamp. Up to 24 pictures (12 of them the pinned ones, then the newest), ≤ 3 MB
   each and 24 MB total, live in `quick-insert-pictures/<clip id>.<revision>.pestopicture` (same key, AAD
   `quick-insert-picture:<clip id>:<revision>`, same protection class and eligibility as the set). A JPEG or PNG that fits
-  keeps its pixels byte for byte and loses its metadata (place, camera, dates, a generator's prompt); anything else is
-  drawn again, at 4096 px or as much smaller as 3 MB takes. The app writes them last, one at a time, and stops when the
-  set is emptied; the keyboard opens one only on a tap, and never decodes it.
+  keeps its pixels byte for byte and loses its metadata (place, camera, dates, a generator's prompt) and whatever
+  follows its end, such as a motion photo's video (`JPEGSegments`, `PNGChunks`: only the parts that draw it are copied);
+  anything else is drawn again, at 4096 px or as much smaller as 3 MB takes. They are kept only while Pesto's keyboard
+  is turned on and among the person's keyboards, checked again each time Pesto opens. The app writes them last, apart
+  from the set, one at a time, and stops when the set is emptied or iOS ends its time; a background refresh makes none.
+  What left the set is removed before the set is written. A picture with no room leaves only its size beside the others,
+  so it is not decoded again. The keyboard opens a picture only on a tap, and never decodes it.
 
 **AutoFill text insertion (`PestoAutoFill`, `net.copypesto.pesto.autofill`).**
 - `Info.plist` declares `ProvidesTextToInsert` and `ProvidesPasswords` (no passkeys or OTPs; pinned by
@@ -67,8 +71,9 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   height, `Large`; legacy `medium` decodes as `.system`).
 - **Pictures & screen capture:** tapping an animated GIF card copies its full sealed GIF from `QuickInsertGIFStore`
   (≤ 6 MB) to `UIPasteboard.general`, and a still copies its picture from `QuickInsertPictureStore`
-  (`localOnly: true`, 120 s expiry, `"Copied, paste it"`). A picture beyond the 24 copies its thumbnail and says so:
-  `"Small copy. The original is in Pesto."` Pictures with secret-scanned OCR text offer a `text.viewfinder` badge / long-press **Insert
+  (`localOnly: true`, 120 s expiry, `"Copied, paste it"`). A picture that is not kept (beyond the 24 or the
+  24 MB, or saved by the keyboard since Pesto was last open) copies its thumbnail and says so:
+  `"Small copy. Open Pesto for the original."` Pictures with secret-scanned OCR text offer a `text.viewfinder` badge / long-press **Insert
   Text** / VoiceOver action inserting the text. Active `sceneCaptureState` covers the keyboard strip (ADR 0020).
 - **On-device search & Ask in Pesto's own field:** letter keys type **only** into Pesto's own search field (never into
   the host app), keeping the shelf's exact height (`KeyboardSearchLayout`), supporting the person's active keyboard

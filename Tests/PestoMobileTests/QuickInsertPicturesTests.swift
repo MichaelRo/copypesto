@@ -15,8 +15,12 @@ struct QuickInsertPicturesTests {
         let target: QuickInsertTarget
         let item: ClipboardItem
         var isOn = true
+        var isKeyboardAdded: Bool
+        var options = QuickInsertSelection.Options()
 
-        init(lock: MobileHistoryLock? = nil) async throws {
+        init(lock: MobileHistoryLock? = nil, isKeyboardAdded: Bool = true, autoFillOnly: Bool = false) async throws {
+            self.isKeyboardAdded = isKeyboardAdded
+            options.keyboardEnabled = !autoFillOnly
             let root = FileManager.default.temporaryDirectory
                 .appendingPathComponent("pesto-pictures-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -31,15 +35,16 @@ struct QuickInsertPicturesTests {
             }
             #expect(await library.state.add(ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)))
             item = try await library.settle()
-            var enabled: () -> Bool = { true }
+            var fixture: () -> Fixture? = { nil }
             target = QuickInsertTarget(
                 file: QuickInsertFile(root: root), keys: QuickInsertKeyStore(secrets: InMemorySecretStore()),
-                isEnabled: { enabled() }, options: { .init() }
+                isEnabled: { fixture()?.isOn ?? true }, isKeyboardAdded: { fixture()?.isKeyboardAdded ?? true },
+                options: { fixture()?.options ?? .init() }
             )
-            enabled = { [unowned self] in isOn }
+            fixture = { [weak self] in self }
             library.state.quickInsert = target
             await library.state.writeQuickInsertAsync()
-            await library.state.quickInsertSettled()
+            await library.state.quickInsertPicturesSettled()
         }
 
         func picture() throws -> Data? {
@@ -86,7 +91,7 @@ struct QuickInsertPicturesTests {
         }
 
         #expect(fixture.files.isEmpty)
-        await fixture.library.state.quickInsertSettled()
+        await fixture.library.state.quickInsertPicturesSettled()
         #expect(fixture.files.isEmpty)
     }
 
@@ -103,8 +108,137 @@ struct QuickInsertPicturesTests {
         fixture.library.state.lockHistory()
         #expect(fixture.files.isEmpty)
         await fixture.library.state.writeQuickInsertAsync()
+        await fixture.library.state.quickInsertPicturesSettled()
 
         #expect(fixture.files.isEmpty)
+    }
+
+    @Test("without Pesto's keyboard in use no whole picture is kept", arguments: [true, false])
+    func whenOnlyAutoFillReadsTheSet_thenThereAreNoPictures(autoFillOnly: Bool) async throws {
+        let fixture = try await Fixture(isKeyboardAdded: autoFillOnly, autoFillOnly: autoFillOnly)
+        defer { fixture.remove() }
+
+        #expect(fixture.target.file.exists)
+        #expect(fixture.files.isEmpty)
+    }
+
+    @Test("adding or removing the keyboard in iOS Settings is noticed when Pesto comes back")
+    func whenTheKeyboardIsAddedOrRemoved_thenThePicturesFollow() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+
+        fixture.isKeyboardAdded = false
+        fixture.library.state.reconcileQuickInsertPictures()
+        await fixture.library.state.quickInsertPicturesSettled()
+        #expect(fixture.files.isEmpty)
+
+        fixture.isKeyboardAdded = true
+        fixture.library.state.reconcileQuickInsertPictures()
+        await fixture.library.state.quickInsertPicturesSettled()
+        #expect(fixture.files.count == 1)
+    }
+
+    @Test("a clip marked as sensitive loses its picture in the same turn")
+    func whenMarkedAsSensitive_thenThePictureGoesAtOnce() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+
+        fixture.library.state.setSensitive([fixture.item], to: true)
+
+        #expect(fixture.files.isEmpty)
+        await fixture.library.state.quickInsertPicturesSettled()
+        #expect(fixture.files.isEmpty)
+    }
+
+    @Test("a picture still being made when its clip is deleted does not come back")
+    func whenDeletedWhileMaking_thenThePictureStaysAway() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+        let state = fixture.library.state
+        let gate = Gate()
+        let file = try fixture.target.pictures.directory.appendingPathComponent(#require(fixture.files.first))
+        state.quickInsertPictureSync = { _, _, _, _ in
+            await gate.arrive()
+            try? Data("late".utf8).write(to: file)
+        }
+        await state.writeQuickInsertAsync()
+        await gate.arrived()
+        state.quickInsertPictureSync = nil
+
+        await state.delete([fixture.item.id])
+        await gate.open()
+        await state.quickInsertPicturesSettled()
+
+        #expect(fixture.files.isEmpty)
+    }
+
+    @Test("leaving, the widget does not wait for the pictures, and iOS ending the time stops them")
+    func whenLeaving_thenThePicturesAreLast() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+        let state = fixture.library.state
+        let system = FakeSystem()
+        state.backgroundWork = system.work
+        let gate = Gate()
+        state.quickInsertPictureSync = { _, _, _, _ in
+            await gate.arrive()
+        }
+
+        state.didLeaveForeground()
+        await gate.arrived()
+        await state.quickInsertSettled()
+        #expect(system.ended.isEmpty, "the time is held while pictures are made")
+        #expect(state.quickInsertPictures?.isCancelled == false)
+
+        system.expire?()
+        #expect(state.quickInsertPictures?.isCancelled == true)
+        #expect(system.ended.count == 1)
+        await gate.open()
+        await state.quickInsertPicturesSettled()
+        #expect(state.quickInsertPicturesUse == nil, "they are made when Pesto comes back")
+    }
+
+    @Test("a background refresh makes no picture, and the next activation does")
+    func whenRefreshedInTheBackground_thenPicturesWait() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+        let state = fixture.library.state
+        fixture.target.pictures.removeAll()
+
+        await state.refreshQuickInsertAfterBackgroundSync(exchanged: true)
+        await state.quickInsertPicturesSettled()
+        #expect(fixture.files.isEmpty)
+
+        state.reconcileQuickInsertPictures()
+        await state.quickInsertPicturesSettled()
+        #expect(fixture.files.count == 1)
+    }
+}
+
+/// Holds a picture write at a known point.
+private actor Gate {
+    private var hasArrived = false
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var watchers: [CheckedContinuation<Void, Never>] = []
+
+    func arrive() async {
+        hasArrived = true
+        watchers.forEach { $0.resume() }
+        watchers = []
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func arrived() async {
+        guard !hasArrived else { return }
+        await withCheckedContinuation { watchers.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
     }
 }
 

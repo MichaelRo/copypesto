@@ -71,7 +71,8 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
 **Clear and Tinted Home Screens, and the Mac's dimmed desktop.**
 - These modes keep only how opaque a thing is, so a filled card is one solid block with its text lost in it. When
   `widgetRenderingMode` is not `.fullColor` a card is a faint fill with an outline, a color clip shows its hex and no
-  swatch, and a picture stands inside the card in its own colors above its foot line.
+  swatch, and a picture stands inside the card above its foot line: in its own colors on a Home Screen, and without
+  color on the Mac's dimmed desktop, where macOS takes the color out of every widget.
 
 ## Consequences
 - Compromise of a widget process yields at most the newest non-secret previews in the 1.5 MB snapshot, never the history

@@ -5,8 +5,11 @@ import Foundation
 /// camera, the place or an image generator's prompt can be.
 enum PNGChunks {
     private static let signature = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-    private static let drawing: Set<String> = [
-        "IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "iCCP", "sRGB", "sBIT", "cICP", "pHYs"
+    private static let end = Data([0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82])
+    /// The chunks that draw the picture and the most each may hold, so a longer one cannot carry something else along.
+    private static let drawing: [String: Int] = [
+        "IHDR": 13, "PLTE": 768, "IDAT": .max, "tRNS": 256, "cHRM": 32, "gAMA": 4, "iCCP": .max, "sRGB": 1, "sBIT": 4,
+        "cICP": 4, "pHYs": 9
     ]
 
     /// Only the chunks that draw the picture. nil for a file that is not a whole PNG.
@@ -24,8 +27,8 @@ enum PNGChunks {
             {
                 return nil
             }
-            if drawing.contains(name) { clean.append(bytes[start..<end]) }
-            if name == "IEND" { return clean }
+            if name == "IEND" { return clean + Self.end }
+            if let most = drawing[name], length <= most { clean.append(bytes[start..<end]) }
             start = end
         }
         return nil

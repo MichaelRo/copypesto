@@ -67,22 +67,103 @@ struct QuickInsertPictureStoreTests {
     @Test("the total has a limit: a picture there is no room for is left out, a smaller one after it is not")
     func whenTheTotalIsReached_thenSmallerPicturesStillFit() throws {
         try withStore { store, _, key in
-            let big = Data(repeating: 1, count: QuickInsertPictureStore.maxPictureBytes)
-            let many = (0..<9).map { _ in entry() }
-            let small = entry()
-            var wanted = many.map { QuickInsertPictureStore.Wanted(id: $0.id, revision: "1-aa") { big } }
-            wanted.append(.init(id: small.id, revision: "1-aa") { Data([1]) })
-            #expect(QuickInsertPictureStore.maxTotalBytes == 8 * QuickInsertPictureStore.maxPictureBytes)
+            let big = QuickInsertPictureStore.maxPictureBytes
+            #expect(QuickInsertPictureStore.maxTotalBytes == 8 * big)
+            let sizes = Array(repeating: big, count: 7) + [big - 10, 11, 10, 1]
+            let entries = sizes.map { _ in entry() }
 
-            try store.sync(wanted: wanted, with: key)
+            try store.sync(wanted: Self.wanted(entries, sizes), with: key)
 
-            #expect(many.map { store.picture(for: $0, key: key) != nil } == Array(repeating: true, count: 8) + [false])
-            #expect(store.picture(for: small, key: key) == nil)
-            wanted.remove(at: 0)
-            wanted.remove(at: 0)
-            try store.sync(wanted: wanted, with: key)
-            #expect(store.picture(for: small, key: key) != nil)
+            #expect(entries.map { store.picture(for: $0, key: key)?.count }
+                == Array(repeating: big, count: 7) + [big - 10, nil, 10, nil])
         }
+    }
+
+    @Test("a picture with no room is made once, and again only when there is room")
+    func whenThereIsNoRoom_thenThePictureIsNotMadeEachTime() throws {
+        try withStore { store, _, key in
+            let big = QuickInsertPictureStore.maxPictureBytes
+            let sizes = Array(repeating: big, count: 9)
+            let entries = sizes.map { _ in entry() }
+            var made: [UUID] = []
+            let wanted = Self.wanted(entries, sizes) { made.append($0) }
+
+            try store.sync(wanted: wanted, with: key)
+            #expect(made == entries.map(\.id))
+            try store.sync(wanted: wanted, with: key)
+            try store.sync(wanted: wanted, with: key)
+            #expect(made.count == 9)
+
+            try store.sync(wanted: Array(wanted.dropFirst()), with: key)
+            #expect(made.count == 10)
+            #expect(store.picture(for: entries[8], key: key)?.count == big)
+            #expect(store.picture(for: entries[0], key: key) == nil)
+            let files = try FileManager.default.contentsOfDirectory(atPath: store.directory.path)
+            #expect(files.count == 8 && files.allSatisfy { $0.hasSuffix(".pestopicture") })
+        }
+    }
+
+    @Test("what left the set is gone before the first new picture is made")
+    func whenAClipLeaves_thenItsPictureGoesFirst() throws {
+        try withStore { store, _, key in
+            let (gone, new) = (entry(), entry())
+            try store.sync(wanted: Self.wanted([gone], [5]), with: key)
+            var seenWhileMaking: Data?? = .none
+
+            try store.sync(wanted: Self.wanted([new], [6]) { _ in
+                seenWhileMaking = .some(store.picture(for: gone, key: key))
+            }, with: key)
+
+            #expect(seenWhileMaking == .some(nil))
+            #expect(store.picture(for: new, key: key)?.count == 6)
+        }
+    }
+
+    @Test("pictures sealed under an older key are made again")
+    func whenTheKeyIsNew_thenEveryPictureIsMadeAgain() throws {
+        try withStore { store, _, key in
+            let entries = [entry(), entry()]
+            try store.sync(wanted: Self.wanted(entries, [5, 6]), with: SymmetricKey(size: .bits256))
+
+            try store.sync(wanted: Self.wanted(entries, [5, 6]), with: key)
+
+            #expect(entries.map { store.picture(for: $0, key: key)?.count } == [5, 6])
+        }
+    }
+
+    private static func wanted(
+        _ entries: [QuickInsertEntry], _ sizes: [Int], onMake: @escaping (UUID) -> Void = { _ in }
+    )
+        -> [QuickInsertPictureStore.Wanted]
+    {
+        zip(entries, sizes).map { entry, size in
+            .init(id: entry.id, revision: "1-aa") {
+                onMake(entry.id)
+                return Data(repeating: 1, count: size)
+            }
+        }
+    }
+
+    @Test("a write cancelled while it makes its last picture removes nothing and adds nothing")
+    func whenCancelledWhileMaking_thenTheFilesStay() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = QuickInsertPictureStore(root: root)
+        let key = SymmetricKey(size: .bits256)
+        let (first, last) = (UUID(), UUID())
+        let one = QuickInsertPictureStore.Wanted(id: first, revision: "1-aa") { Data([1]) }
+        try store.sync(wanted: [one], with: key)
+
+        let task = Task {
+            try store.sync(wanted: [one, .init(id: last, revision: "1-aa") {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return Data([2])
+            }], with: key)
+        }
+        try await task.value
+
+        #expect(try store.read(id: first, revision: "1-aa", with: key) == Data([1]))
+        #expect(try store.read(id: last, revision: "1-aa", with: key) == nil)
     }
 
     @Test("a cancelled write stops before the next picture and leaves the files it found")

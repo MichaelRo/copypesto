@@ -19,12 +19,57 @@ struct ShareablePictureTests {
         ))
 
         #expect(ImageDownsampler.saysNothingAboutTheShot(copy))
-        #expect(copy.range(of: Data("Secret Camera".utf8)) == nil)
+        for secret in ["Secret", "2026:12:24", "Exif\0\0II"] {
+            #expect(copy.range(of: Data(secret.utf8)) == nil, "\(secret)")
+        }
         #expect(copy.range(of: Data("GPSLatitude".utf8)) == nil)
         #expect(try Self.type(of: copy) == type.identifier)
         #expect(try #require(ImageDownsampler.pixelDimensions(of: copy))
             == #require(ImageDownsampler.pixelDimensions(of: photo)))
         #expect(try Self.pixels(copy) == Self.pixels(photo))
+    }
+
+    @Test("what follows the end of a JPEG, a second photo or a motion photo's video, is not copied", arguments: [1, 6])
+    func whenSomethingFollowsAJPEG_thenItIsLeftOut(orientation: Int) throws {
+        let alone = try Self.photo(width: 320, height: 240, as: .jpeg, orientation: orientation)
+        let second = try Self.photo(width: 64, height: 48, as: .jpeg, orientation: 1)
+        let video = Data("ftypmp42 Secret Place".utf8) + Data(repeating: 7, count: 4_000_000)
+        let expected = try #require(JPEGSegments.drawingOnly(alone, orientation: orientation))
+
+        for trailer in [second, video] {
+            let copy = try #require(ImageDownsampler.shareablePicture(
+                from: alone + trailer, maxBytes: Self.limit, keepsTransparency: false
+            ))
+            #expect(copy == expected)
+            #expect(copy.suffix(2) == Data([0xFF, 0xD9]))
+        }
+        #expect(expected.range(of: Data("Secret".utf8)) == nil)
+        #expect(try #require(ImageDownsampler.pixelDimensions(of: expected))
+            == #require(ImageDownsampler.pixelDimensions(of: alone)))
+    }
+
+    @Test("a JPEG keeps its color profile, and loses its comment, its thumbnail and segments nobody asked for")
+    func whenAJPEGIsCleaned_thenOnlyDrawingSegmentsStay() throws {
+        let jpeg = try Self.photo(width: 64, height: 48, as: .jpeg, orientation: 1)
+        func segment(_ marker: UInt8, _ payload: Data) -> Data {
+            let length = payload.count + 2
+            return Data([0xFF, marker, UInt8(length >> 8), UInt8(length & 0xFF)]) + payload
+        }
+        let profile = segment(0xE2, Data("ICC_PROFILE\0\u{1}\u{1}test".utf8))
+        let others = segment(0xFE, Data("Secret comment".utf8)) + segment(0xE2, Data("MPF\0Secret index".utf8))
+            + segment(0xE0, Data("JFXX\0Secret thumbnail".utf8)) + segment(0xEB, Data("Secret vendor".utf8))
+        let jfif = segment(0xE0, Data("JFIF\0".utf8) + Data([1, 1, 0, 0, 72, 0, 72, 1, 1, 9, 9, 9]))
+        var dressed = jpeg
+        dressed.insert(contentsOf: jfif + others + profile, at: 2)
+
+        let clean = try #require(JPEGSegments.drawingOnly(dressed, orientation: 1))
+
+        #expect(clean.range(of: Data("Secret".utf8)) == nil)
+        #expect(clean.range(of: profile) != nil)
+        #expect(clean.range(of: segment(0xE0, Data("JFIF\0".utf8) + Data([1, 1, 0, 0, 72, 0, 72, 0, 0]))) != nil)
+        #expect(JPEGSegments.drawingOnly(jpeg.dropLast(2), orientation: 1) == nil)
+        #expect(JPEGSegments.drawingOnly(Data([0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF, 0, 0]), orientation: 1) == nil)
+        #expect(JPEGSegments.drawingOnly(Data("GIF89a".utf8), orientation: 1) == nil)
     }
 
     @Test("a PNG cut short is not copied chunk by chunk, and one with a prompt in it loses the prompt")
@@ -40,6 +85,12 @@ struct ShareablePictureTests {
         #expect(clean.range(of: Data("a cat".utf8)) == nil)
         #expect(try Self.pixels(clean) == Self.pixels(png))
         #expect(PNGChunks.drawingOnly(png.dropLast(20)) == nil)
+        let secret = Data("Secret".utf8)
+        let longEnd = png.dropLast(12) + Data([0, 0, 0, 6]) + Data("IEND".utf8) + secret + Data([1, 2, 3, 4])
+        #expect(PNGChunks.drawingOnly(Data(longEnd)) == PNGChunks.drawingOnly(png))
+        var longIntent = png
+        longIntent.insert(contentsOf: Data([0, 0, 0, 6]) + Data("sRGB".utf8) + secret + Data([1, 2, 3, 4]), at: 33)
+        #expect(try #require(PNGChunks.drawingOnly(longIntent)).range(of: secret) == nil)
         #expect(PNGChunks.drawingOnly(Data("GIF89a".utf8)) == nil)
     }
 
@@ -105,7 +156,12 @@ struct ShareablePictureTests {
                 kCGImagePropertyGPSLongitude: 34.78, kCGImagePropertyGPSLongitudeRef: "E"
             ],
             kCGImagePropertyTIFFDictionary: [
-                kCGImagePropertyTIFFMake: "Secret Camera", kCGImagePropertyTIFFModel: "Secret Camera 5"
+                kCGImagePropertyTIFFMake: "Secret Camera", kCGImagePropertyTIFFModel: "Secret Camera 5",
+                kCGImagePropertyTIFFArtist: "Secret Artist"
+            ],
+            kCGImagePropertyExifDictionary: [
+                kCGImagePropertyExifDateTimeOriginal: "2026:12:24 18:30:00",
+                kCGImagePropertyExifLensModel: "Secret Lens", kCGImagePropertyExifBodySerialNumber: "Secret Serial"
             ],
             kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCCity: "Secret City"]
         ] as [CFString: Any] as CFDictionary)

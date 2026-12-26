@@ -25,6 +25,7 @@ extension MobileAppState {
         activationCount += 1
         lockDidBecomeActive()
         reconcileKeyboardSize()
+        reconcileQuickInsertPictures()
         await clipboardDidBecomeActive(pasteboard: pasteboard, defaults: defaults)
         await Task.yield()
         await syncDidBecomeActiveAsync()

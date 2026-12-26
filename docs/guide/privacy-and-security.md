@@ -75,7 +75,7 @@ On iPhone and iPad your history is encrypted the same way, under a key in that d
 Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
 - **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens. It uses quantum-resistant hybrid key exchange (X-Wing) on iOS and iPadOS 26 or later, and X25519 on iOS and iPadOS 18.
 - **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
-  app each came from; small thumbnails of pictures, and up to 24 pictures and 8 GIFs at full size for the keyboard to copy, sit beside it as encrypted files of their own. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
+  app each came from; small thumbnails of pictures, and, while you use Pesto's keyboard, up to 24 pictures (24 MB in all) at full size, and up to 8 GIFs, sit beside it as encrypted files of their own. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
   keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
 - **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
   captured](#what-is-never-captured)).

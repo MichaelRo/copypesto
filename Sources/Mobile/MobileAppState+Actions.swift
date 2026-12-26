@@ -360,16 +360,19 @@ extension MobileAppState {
     func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
         guard let context = items.first?.modelContext else { return }
         clipEditor(context: context).setSensitive(items, to: sensitive)
+        removeCoveredFromQuickInsert(items)
     }
 
     func alwaysCoverClips(fromAppOf item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).alwaysCoverClips(fromAppOf: item)
+        removeCoveredFromQuickInsert([item])
     }
 
     func toggleSensitive(_ item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).toggleSensitive(item)
+        removeCoveredFromQuickInsert([item])
     }
 
     func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {
@@ -510,7 +513,7 @@ extension MobileAppState {
         stopSimilarityWork()
         secretReveal.hideAll()
         decodedJWT = nil
-        let hold = backgroundWork.hold("Widget snapshot")
+        let hold = backgroundWork.hold("Widget snapshot") { [weak self] in self?.quickInsertPictures?.cancel() }
         startQuickInsertWrite()
         Task {
             await Task.detached(priority: .utility) {
@@ -518,7 +521,7 @@ extension MobileAppState {
             }.value
             await quickInsertSettled()
             await refreshWidgetPresence()
-            await quickInsertSettled()
+            await quickInsertPicturesSettled()
             hold.finish()
         }
     }

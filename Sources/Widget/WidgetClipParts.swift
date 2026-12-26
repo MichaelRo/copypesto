@@ -56,8 +56,11 @@ struct WidgetPicture: View {
 
     @Environment(\.widgetRenderingMode) private var renderingMode
 
-    /// The foot line's height in a tile, which a wide picture shown whole clears (ADR 0015).
-    private nonisolated static let footerBand: CGFloat = 28
+    /// The foot line's height in a tile, which a wide picture shown whole clears (ADR 0015). Out of full color the
+    /// picture has a place of its own above the line.
+    private var footerBand: CGFloat {
+        renderingMode == .fullColor ? 28 : 0
+    }
 
     var body: some View {
         if let data, let image = PlatformImage(data: data) {
@@ -79,7 +82,7 @@ struct WidgetPicture: View {
                 backdrop(image, isTransparent: isTransparent)
                     .overlay {
                         let placement = PictureFrameLayout { size in
-                            PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: Self.footerBand)
+                            PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: footerBand)
                         }
                         placement {
                             Self.filling(image)

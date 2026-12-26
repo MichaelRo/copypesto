@@ -154,8 +154,12 @@ struct WidgetRenderingTests {
         )
     }
 
-    @Test("on a Clear or Tinted Home Screen no card is a solid block its text is lost in")
-    func whenFlattened_thenOnlyTextAndPicturesAreOpaque() throws {
+    @Test(
+        "on a Clear or Tinted Home Screen and the Mac's dimmed desktop no card is a solid block its text is lost in",
+        arguments: [false, true]
+    )
+    func whenFlattened_thenOnlyTextAndPicturesAreOpaque(onTheMac: Bool) throws {
+        let mode = onTheMac ? WidgetRenderingMode.vibrant : .accented
         let clips = try snapshot().clips
         try FileManager.default.createDirectory(at: Self.output, withIntermediateDirectories: true)
         for clip in clips {
@@ -165,10 +169,10 @@ struct WidgetRenderingTests {
                     isWholeWidget: isWholeWidget
                 )
                 .frame(width: 150, height: 150)
-                .environment(\.widgetRenderingMode, .accented)
+                .environment(\.widgetRenderingMode, mode)
                 let image = try #require(ImageRenderer(content: tile).uiImage)
                 RenderedImage.saveForReview(image, to: Self.output.appendingPathComponent(
-                    "accented-\(clip.kind)-\(clip.text.prefix(4))-\(isWholeWidget ? "whole" : "card").png"
+                    "\(mode)-\(clip.kind)-\(clip.text.prefix(4))-\(isWholeWidget ? "whole" : "card").png"
                 ))
                 let pixels = try RenderedImage.pixels(image)
                 let alphas = stride(from: 3, to: pixels.count, by: 4).map { pixels[$0] }
@@ -177,6 +181,7 @@ struct WidgetRenderingTests {
                     #expect(opaque > 0.1, "the picture is drawn, \(clip.text)")
                 } else {
                     #expect(opaque < 0.3, "\(clip.kind) \(opaque)")
+                    #expect(opaque > 0.01, "its text is drawn, \(clip.kind) \(opaque)")
                 }
             }
         }

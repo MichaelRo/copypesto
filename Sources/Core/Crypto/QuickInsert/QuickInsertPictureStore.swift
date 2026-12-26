@@ -38,6 +38,13 @@ public struct QuickInsertPictureStore: Sendable {
         try folder.sync(wanted: wanted, with: key)
     }
 
+    /// Removes the pictures `set` no longer lists, without making any.
+    public func keepOnly(_ set: QuickInsertSet) {
+        folder.keepOnly(Self.listed(in: set).compactMap { entry in
+            entry.thumbnailRevision.map { (entry.id, $0) }
+        })
+    }
+
     public func read(id: UUID, revision: String, with key: SymmetricKey) throws -> Data? {
         try folder.read(id: id, revision: revision, with: key)
     }

@@ -178,7 +178,13 @@ public struct AutoBackupSettings {
     public static func isBackupFile(named name: String, deviceID: String) -> Bool {
         let fragment = String(deviceID.filter { $0.isLetter || $0.isNumber }.prefix(8))
         guard !fragment.isEmpty, name.hasPrefix("Pesto Backup \u{2013} ") else { return false }
-        return name.hasSuffix("(\(fragment)).pestobackup") || name.hasSuffix("(\(fragment)).previous.pestobackup")
+        return name.hasSuffix("(\(fragment)).pestobackup") || name.hasSuffix("(\(fragment))\(previousSuffix)")
+    }
+
+    static let previousSuffix = ".previous.pestobackup"
+
+    static func previousName(of name: String) -> String {
+        name.replacingOccurrences(of: ".pestobackup", with: previousSuffix)
     }
 
     private static func safeMacName(_ name: String) -> String {

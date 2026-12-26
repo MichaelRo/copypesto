@@ -206,7 +206,7 @@ The top shows your clip count, the space Pesto's folder takes on disk and your o
 - **Start over:** *Clear Everything* removes every clip, pinned ones too, and your collections and snippets, after Touch
   ID or your password. Your settings stay, and the welcome screen does not come back. If a backup is on, you choose
   whether to keep or delete it. If you keep it, backup waits until you resume it. If you delete it, a new one starts
-  with your next copy. If the file could not be deleted (its folder is not available, for example), Pesto says so and
+  with your next copy, or when you choose *Back Up Now* if automatic backup is off. If the file could not be deleted (its folder is not available, or another Mac wrote it), Pesto says so and
   backup waits.
 
 ## About Pesto

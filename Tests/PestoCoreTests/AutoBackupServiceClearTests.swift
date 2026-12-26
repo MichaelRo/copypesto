@@ -68,6 +68,38 @@ extension AutoBackupServiceTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
+    @Test("another Mac's backup under the same device id is left alone and said not to be deleted")
+    func whenAnotherKeyWroteTheFile_thenItStays() async throws {
+        let (other, otherDefaults) = try service(macName: "Old Mac")
+        defer { clean(otherDefaults) }
+        try await ingest("first")
+        _ = try await other.enable(passphrase: nil, folder: folder, includeSensitive: false, iterations: 1000)
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let (service, defaults) = try service(macName: "New Mac")
+        defer { clean(defaults) }
+        _ = try await service.enable(passphrase: nil, folder: folder, includeSensitive: false, iterations: 1000)
+
+        #expect(await !service.afterClearEverything(deleteBackup: true))
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == names)
+        #expect(await service.afterClearEverything(deleteBackup: true), "the person was told once")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == names)
+    }
+
+    @Test("a moved backup is not called deleted though its previous copy is")
+    func whenOnlyThePreviousCopyIsThere_thenReported() async throws {
+        let (service, defaults) = try service()
+        defer { clean(defaults) }
+        try await ingest("first")
+        _ = try await service.enable(passphrase: nil, folder: folder, includeSensitive: false, iterations: 1000)
+        try await ingest("second")
+        _ = await service.backUpNow()
+        try FileManager.default.moveItem(at: backupFile, to: folder.appendingPathComponent("Mine.pestobackup"))
+
+        #expect(await !service.afterClearEverything(deleteBackup: true))
+        #expect(!FileManager.default.fileExists(atPath: previousFile.path))
+    }
+
     @Test("a backup the person moved is not called deleted")
     func whenTheFileIsNotWhereItWas_thenReported() async throws {
         let (service, defaults) = try service()

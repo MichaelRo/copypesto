@@ -184,7 +184,7 @@ struct BackupSettings: View {
             if isConfigured {
                 BackupStatusLine(
                     chip: chip, lastBytes: settings.lastBytes, lastMessage: status, pulse: pulse,
-                    automatic: automatic, nextText: nextText
+                    automatic: automatic, deleteFailed: settings.deleteFailed, nextText: nextText
                 )
             } else {
                 Text("One encrypted file of your clips, collections, snippets, and settings.")
@@ -417,6 +417,21 @@ private extension AutoBackupRefusal {
 }
 
 enum BackupMessages {
+    static func waiting(automatic: Bool) -> String {
+        automatic
+            ? String(localized: "No backup has been written yet. It updates by itself after you copy.")
+            : String(localized: "No backup has been written yet. Choose Back Up Now to write one.")
+    }
+
+    static func paused(deleteFailed: Bool) -> String {
+        deleteFailed
+            ? String(localized: "The old backup could not be deleted. Automatic backup waits until you choose.")
+            : String(localized: """
+            You cleared everything and kept the backup, so it still holds your old clips. \
+            Automatic backup waits until you choose.
+            """)
+    }
+
     static func text(for refusal: AutoBackupRefusal) -> String {
         switch refusal {
         case .storeNotOnDisk:

@@ -426,8 +426,12 @@ struct RestoreSheet: View {
     }
 
     private func restoreSettingsOnly(_ preview: BackupPreview) {
+        phase = .working
         Task {
-            guard await permits() else { return }
+            guard await permits() else {
+                if appState.isHistoryLocked { onClose() } else { phase = .preview(preview) }
+                return
+            }
             let outcome = Self.restoreSettings(from: preview.settingsData) ?? RestoreSettingsOutcome(
                 note: String(localized: "The settings in the backup could not be read, so they were left as they are.")
             )

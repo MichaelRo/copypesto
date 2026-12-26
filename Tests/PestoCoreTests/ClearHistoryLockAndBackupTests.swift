@@ -330,7 +330,7 @@ struct ClearHistoryLockAndBackupTests {
         try await Task.sleep(for: .milliseconds(50))
         gate.release()
         _ = await inFlight.value
-        await clearTask.value
+        #expect(await clearTask.value)
 
         let remaining = try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .filter { $0.hasSuffix(".pestobackup") }
@@ -385,7 +385,7 @@ struct ClearHistoryLockAndBackupTests {
         try await Task.sleep(for: .milliseconds(50))
         gate.release()
         _ = await inFlight.value
-        await clearTask.value
+        #expect(await clearTask.value)
 
         #expect(settings.pausedAfterClear)
     }

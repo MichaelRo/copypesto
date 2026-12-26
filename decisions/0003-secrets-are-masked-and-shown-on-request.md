@@ -34,7 +34,8 @@ with zero cleartext temp files (`offersFileRepresentation == false` for secrets)
 - **Show** asks for authentication (`AuthenticationGrace`), then reveals up to 500 characters in place — or draws the
   picture in place for a secret picture (`HiddenClipReveal.revealed(type:payload:)`) — until Hide, shelf/window close,
   card off-screen, History Lock or cover (`hideSecretsGeneration`, no timer). Content-filter blurs (not secrets) reveal
-  without authentication.
+  without authentication. On a card of a selection every way in (the button, the cover, the menu, ⌘E, VoiceOver) shows or
+  hides the whole selection, after one authentication, and never a clip that is not on the shelf (`ShelfBulk`).
 - **Decode JWT** (`JWTDecoder`, Core/Paste) is a second way into a JWT secret behind the same Show authentication gate:
   disabled when covered or when authentication is unavailable, read-only in view state (never stored, logged or sent to
   AI), closes with Show, never displays the signature, states it is unverified (and flags `alg: none`), enforces 16 KB

@@ -170,7 +170,9 @@ extension GridView {
             treatAsSecret: { treatAsSecret(targets(ofCard: $0.id)) },
             notASecret: { appState.showAsNotSecret($0.id, surface: isPinnedHost ? .pinnedWindow : .shelf) },
             setExpiry: { item, date in
-                editor.edit(item, refreshesRow: false, changesFilter: false) { $0.expiresAt = date }
+                editor.edit(clips(targets(ofCard: item.id)), refreshesRow: false, changesFilter: false) {
+                    $0.expiresAt = date
+                }
             },
             quickLook: { item in
                 if item.sensitivityRaw == nil {
@@ -230,7 +232,10 @@ extension GridView {
             assignHotkey: { assignShortcut($1, toClip: $0.id) },
             togglePin: { togglePin(ofCard: $0.id) },
             editText: { appState.openTextEditor?($0, true) },
-            copy: { copyToPasteboard($0) },
+            copy: { item in
+                let joins = Self.canJoin(clips(targets(ofCard: item.id)))
+                if joins { copySelectedJoined() } else { copyToPasteboard(item) }
+            },
             recognizedTextOffered: { !appState.isHistoryLockedNow() && RecognizedText.isOffered(for: $0) },
             copyRecognizedText: { copyRecognizedText($0) },
             copyText: { copyText($0, $1) },
@@ -277,12 +282,16 @@ extension GridView {
             let ids = targets(ofCard: item.id)
             return ids.count > 1 ? revealPlan(ids) : nil
         }
-        actions.bulkToggleReveal = { toggleReveal(targets(ofCard: $0.id)) }
+        actions.bulkSetRevealed = { setRevealed($1, on: targets(ofCard: $0.id)) }
+        actions.menuTargets = { clips(targets(ofCard: $0.id)) }
+        actions.canTreatAsSecret = { !treatAsSecretTargets(targets(ofCard: $0.id)).isEmpty }
         actions.showDetails = { showDetails(of: $0) }
         if copyOnly {
             actions.paste = nil
         } else {
             actions.pasteAsFile = { pasteAsFile($0) }
+            actions.pasteAll = { pasteAllSelected() }
+            actions.pasteOneByOne = { pasteSelectedOneByOne() }
         }
         return actions
     }

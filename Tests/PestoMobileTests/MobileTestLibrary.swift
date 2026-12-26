@@ -11,10 +11,11 @@ struct MobileTestLibrary {
     let service: StorageService
     let store: HistoryStore
 
-    /// `storeURL` opens a file-backed store, as the app does; nil keeps the history in memory.
+    /// `storeURL` opens a file-backed store, as the app does; nil keeps the history in memory. A test that
+    /// reads back what the app wrote to its preferences passes its own: suites that run beside it share the default.
     init(
         reveal: SecretReveal? = nil, lock: MobileHistoryLock? = nil, clock: (@MainActor () -> Date)? = nil,
-        storeURL: URL? = nil
+        storeURL: URL? = nil, defaults: UserDefaults = AppDefaults.store
     ) async throws {
         state = MobileAppState(
             secretReveal: reveal ?? SecretReveal(
@@ -25,7 +26,7 @@ struct MobileTestLibrary {
                 authenticator: StubUserAuthenticator(available: true, grants: true), grace: AuthenticationGrace(),
                 isEnabled: { false }
             ),
-            clock: clock ?? { .now }
+            defaults: defaults, clock: clock ?? { .now }
         )
         state.boot(
             openers: .init(

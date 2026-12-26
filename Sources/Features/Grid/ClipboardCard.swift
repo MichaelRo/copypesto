@@ -188,6 +188,7 @@ struct ClipboardCard: View {
             .onChange(of: secretRevealedFromOutside, initial: true) { _, outside in
                 if outside, revealedSecret == nil, item.sensitivity != nil {
                     revealedSecret = HiddenClipReveal.revealed(item)
+                    if revealedSecret == nil { actions.secretRevealChanged?(item, false) }
                 } else if !outside, revealedSecret != nil {
                     hideSecret(notify: false)
                 }
@@ -233,12 +234,7 @@ struct ClipboardCard: View {
             // Pastes, hidden or not (ADR 0003); Show is its own action.
             .accessibilityAction { actions.click?(item, .activate) }
             .accessibilityAction(named: "Show") {
-                guard canRevealHidden else { return }
-                if isBlurredAsSensitive || isCoveredForPrivacy {
-                    reveal()
-                } else if item.sensitivity != nil {
-                    toggleReveal()
-                }
+                if canRevealHidden { toggleShown() }
             }
             .accessibilityAction(named: "Copy") { actions.copy?(item) }
             .accessibilityAction(named: "Quick Look") {
@@ -388,7 +384,7 @@ struct ClipboardCard: View {
                         ringColor: isFocused || isSelected || isSuggested ? accent : nil,
                         note: String(localized: "Sensitive content"),
                         title: personTitle,
-                        show: reveal
+                        show: performShow
                     )
                 }
             }
@@ -418,7 +414,7 @@ struct ClipboardCard: View {
                         facts: coverFacts,
                         cornerRadius: Self.cardCornerRadius,
                         ringColor: isFocused || isSelected || isSuggested ? accent : nil,
-                        show: reveal
+                        show: performShow
                     )
                 }
             }

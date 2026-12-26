@@ -61,4 +61,14 @@ struct DemoOnlyCodeTests {
             #expect(opened > closed, "\(path) calls the demo seed outside #if DEBUG")
         }
     }
+
+    @Test("the switch that hands sample clips to the real keyboard is not in a Release build")
+    func whenReleaseIsBuilt_thenTheCaptureSwitchIsNotInIt() throws {
+        let source = try text("Sources/Mobile/QuickInsertTarget.swift")
+        let use = try #require(source.range(of: "PESTO_UITEST_REAL_KEYBOARD"))
+        let before = source[..<use.lowerBound]
+        let opened = before.components(separatedBy: "#if DEBUG").count - 1
+        let closed = before.components(separatedBy: "#endif").count - 1
+        #expect(opened > closed)
+    }
 }

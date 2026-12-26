@@ -24,9 +24,11 @@ extension ClipboardCard {
         return .none
     }
 
+    /// Every way to Show or Hide on a card ends here (its button, a cover's Show, the menu, VoiceOver), so each acts on
+    /// the whole selection when the card is part of one.
     func performShow() {
         if actions.bulkRevealPlan?(item) != nil {
-            actions.bulkToggleReveal?(item)
+            actions.bulkSetRevealed?(item, true)
             return
         }
         if item.sensitivity != nil, !isCoveredForPrivacy { toggleReveal() } else { reveal() }
@@ -34,10 +36,18 @@ extension ClipboardCard {
 
     func performHide() {
         if actions.bulkRevealPlan?(item) != nil {
-            actions.bulkToggleReveal?(item)
+            actions.bulkSetRevealed?(item, false)
             return
         }
         if revealedSecret != nil { toggleReveal() } else { hideAgain() }
+    }
+
+    func toggleShown() {
+        if revealedSecret != nil, !isCoveredForPrivacy {
+            performHide()
+        } else if hidesItsContent {
+            performShow()
+        }
     }
 
     var menuFacts: CardMenuFacts {
@@ -60,7 +70,18 @@ extension ClipboardCard {
         facts.hasRevealableFile = item.type == .file && concealment.allowsQuickLook && !revealableFiles.isEmpty
         facts.hasEntityActions = actions.entityAction != nil
         facts.unavailable = unavailableMenuEntries
+        let targets = menuTargets
+        if targets.count > 1 {
+            facts.selectionCount = targets.count
+            facts.selectionIsText = GridView.canJoin(targets)
+            facts.selectionCanBeMarked = actions.sensitivityPlan?(item).targets.isEmpty == false
+            facts.selectionCanBeSecret = actions.canTreatAsSecret?(item) == true
+        }
         return facts
+    }
+
+    private var menuTargets: [ClipboardItem] {
+        actions.menuTargets?(item) ?? [item]
     }
 
     private var hasLinkPreviewParts: Bool {
@@ -78,6 +99,8 @@ extension ClipboardCard {
             if missing { gone.insert(entry) }
         }
         drop(.paste, if: actions.paste == nil)
+        drop(.pasteAll, if: actions.pasteAll == nil)
+        drop(.pasteOneByOne, if: actions.pasteOneByOne == nil)
         drop(.pastePlain, if: actions.pasteAs == nil)
         drop(.pasteAs, if: actions.pasteAs == nil && actions.pasteSplit == nil && actions.pasteAsFile == nil)
         drop(.copyAs, if: actions.copyTransformed == nil && actions.copyAsFile == nil && actions.copyText == nil)
@@ -227,8 +250,9 @@ extension ClipboardCard {
     /// The collections a clip can be filed in (never a smart one), then New Collection… last.
     var moveMenu: some View {
         let targets = availableCollections.filter { CollectionTargets.accepts(isSmart: $0.isSmart) }
+        let filedIn = Set(menuTargets.map(\.collectionID))
         return Menu {
-            if item.collectionID != nil {
+            if filedIn != [nil] {
                 Button { actions.moveToCollection?(item, nil) } label: {
                     Label("All (Remove from Collection)", systemImage: "tray.full")
                 }
@@ -238,7 +262,7 @@ extension ClipboardCard {
                 Button { actions.moveToCollection?(item, collection.id) } label: {
                     Label { Text(collection.name) } icon: { CollectionIcon(symbolName: collection.symbolName) }
                 }
-                .disabled(item.collectionID == collection.id)
+                .disabled(filedIn == [collection.id])
             }
             if !targets.isEmpty { Divider() }
             if let newCollection = actions.newCollection {
@@ -285,7 +309,7 @@ extension ClipboardCard {
             Button { actions.setExpiry?(item, .now + 7 * 86_400) } label: {
                 Label("Expire in 1 Week", systemImage: "clock")
             }
-            if item.expiresAt != nil {
+            if menuTargets.contains(where: { $0.expiresAt != nil }) {
                 Divider()
                 Button(role: .destructive) { actions.setExpiry?(item, nil) } label: {
                     Label("Remove Expiry", systemImage: "clock.badge.xmark")
@@ -326,7 +350,11 @@ extension ClipboardCard {
                         }
                     }
                 case .secretChoice:
-                    if let choice = SecretChoice.offered(for: item) { secretChoiceButton(choice) }
+                    if facts.selectionCount > 1 {
+                        secretChoiceButton(.treatAsSecret)
+                    } else if let choice = SecretChoice.offered(for: item) {
+                        secretChoiceButton(choice)
+                    }
                 case .hideAgain:
                     Button { performHide() } label: { Label("Hide Again", systemImage: "eye.slash") }
                         .keyboardShortcut(CardMenuModel.hideAgainShortcut(in: facts).map(Self.keyboardShortcut))

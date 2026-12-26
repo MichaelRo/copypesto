@@ -48,7 +48,8 @@ struct GridView: View {
     @State var scrollTrigger = ShelfScrollTrigger()
     @State var showRequest: ShowRequest?
     @State var flashedID: UUID?
-    @State var selection = GridSelection()
+    /// The filter's result and the selection. Recomputed when a filter input changes, not on every body call.
+    @State var contents = ShelfContents()
     @State var quickLookController = QuickLookPreviewController()
     @State var contextMenuKeyBridge = ContextMenuKeyBridge()
     @AppStorage(Setting.screenSharingPrivacy) var screenSharingPrivacy: Bool
@@ -74,12 +75,6 @@ struct GridView: View {
     @State var semanticSupplement: [ClipboardItem] = []
     /// The clips waiting for the person to confirm deleting them (one, or the whole selection).
     @State var pendingDelete: [UUID]?
-    /// Cached result of the filter pipeline. Recomputed via onChange(of: filterKey) so
-    /// the O(n × passes) work runs only when filter inputs change, not on every body call
-    /// (which fires on every hover, focus change, and @Published update in AppState).
-    @State var cachedFilteredItems: [ClipboardItem] = []
-    /// The ids of `cachedFilteredItems`, from the index, so no pass over the clips is needed to read them.
-    @State var cachedFilteredIDs: [UUID] = []
     /// Visible slice of `cachedFilteredItems` up to `displayLimit`, stored so focus changes do not re-slice the array.
     @State var displayedItems: [ClipboardItem] = []
     @State var displayedIndexByID: [UUID: Int] = [:]
@@ -188,22 +183,6 @@ struct GridView: View {
         ))
     }
 
-    /// The floating window hosts this grid with `copyOnly` or `pasteImmediately` (Settings → General); the shelf with
-    /// neither. Which window's visibility, keys and Escape apply follows the host, not the paste behaviour.
-    var isPinnedHost: Bool {
-        GridHost(copyOnly: copyOnly, pasteImmediately: pasteImmediately) == .pinnedWindow
-    }
-
-    var detailSuppressed: Bool {
-        DetailPopoverPolicy.isSuppressed(
-            isLocked: appState.isHistoryLocked,
-            isShelfVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible,
-            voiceOverEnabled: DetailPopoverPolicy.effectiveVoiceOver(
-                systemEnabled: NSWorkspace.shared.isVoiceOverEnabled
-            )
-        )
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             // swiftlint:disable:next redundant_discardable_let
@@ -245,6 +224,7 @@ struct GridView: View {
                 onShowActions: {
                     let host = isPinnedHost ? "pinned" : "shelf"
                     let place = "host=\(host) focused=\(focusedIndex) of \(displayedItems.count)"
+                    if !focusAnchor.isOnScreen { scrollToFocused(animated: false) }
                     Task { await focusAnchor.showActionsWhenReady(context: place) }
                 },
                 onCopy: copyFocused,
@@ -307,7 +287,7 @@ struct GridView: View {
         }
         .padding(.bottom, ShelfHeight.bottomSlot)
         .overlay(alignment: .bottomTrailing) {
-            if !copyOnly, selection.count > 1 {
+            if showsSelectionBar {
                 actionBar
                     .disabled(isConfirmingAction)
                     .padding(.trailing, 16)
@@ -317,7 +297,10 @@ struct GridView: View {
                     )))
             }
         }
-        .animation(Motion.animation(.pestoMove), value: selection.count > 1)
+        .animation(Motion.animation(.pestoMove), value: showsSelectionBar)
+        .onChange(of: showsSelectionBar, initial: true) { _, shows in
+            if !isPinnedHost { appState.isSelectionBarVisible = shows }
+        }
         .overlay { confirmationOverlay }
         .animation(Motion.animation(.pestoQuick), value: isConfirmingAction)
         // Single consolidated handler — three separate handlers existed before, making it
@@ -336,6 +319,7 @@ struct GridView: View {
             displayLimit = Self.initialDisplayLimit
             keyboardRevealedID = nil
         }
+        .onChange(of: copyOnly) { _, _ in selection.clear() }
         .onChange(of: selection.count) { _, count in SelectionAnnouncement.announce(count: count) }
         .onChange(of: appState.isOverlayVisible) { _, visible in
             if !visible {
@@ -356,6 +340,7 @@ struct GridView: View {
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
                 pendingDelete = nil
+                selection.clear()
                 hideSecretsGeneration += 1
                 quickLookController.close()
             }
@@ -382,12 +367,14 @@ struct GridView: View {
         .onChange(of: appState.selectedCollectionID) { old, new in
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
+            selection.clear()
             previousCollectionID = new
             collectionSwitched(from: old, to: new)
         }
         .onChange(of: appState.showPinnedOnly) { _, _ in
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
+            selection.clear()
             focusedIndex = 0
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in
@@ -540,7 +527,8 @@ private extension GridView {
             ZStack {
                 Color.clear.contentShape(Rectangle()).onTapGesture { pendingDelete = nil }
                 ShelfDeleteConfirmation(
-                    count: ids.count, undoableCount: undoableDeletionCount(ids), onConfirm: confirmDelete
+                    count: ids.count, undoableCount: undoableDeletionCount(ids), named: deletionNames(ids),
+                    onConfirm: confirmDelete
                 ) { pendingDelete = nil }
             }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))

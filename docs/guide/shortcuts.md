@@ -40,7 +40,7 @@ These work while the shelf is open.
 | **⌘Return** | In search, ask Pesto. On a covered clip, show or hide it. |
 | **⌘E** | Show or hide the focused covered clip, in search or not |
 | **⌘I** | Show the focused clip's details (its title, text, chips and note) in the Clip window, with nothing focused |
-| **⌘K** | Open the focused clip's actions, the same menu a right-click shows |
+| **⌘K** | Open the focused clip's actions, the same menu a right-click shows. **Return** runs the highlighted row. |
 | **⌘C** | Copy the focused clip to the clipboard without pasting (it moves to the front); with several text clips selected, copy them joined by a blank line as Paste All does; in the search field it copies the selected text |
 | **⌘Y** | Quick Look the focused clip (not for a covered or hidden one); **Esc** closes the preview and leaves the shelf open |
 | **⌘[** **⌘]** | Switch collections |

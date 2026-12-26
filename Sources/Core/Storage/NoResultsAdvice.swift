@@ -5,6 +5,8 @@ public struct NoResultsAdvice: Equatable, Sendable {
     public enum Action: Equatable, Sendable {
         case clearFilters
         case clearSearch
+        /// Leaves the collection and keeps the text, so a match elsewhere is found.
+        case searchAllClips
     }
 
     public let sentence: String
@@ -14,6 +16,7 @@ public struct NoResultsAdvice: Equatable, Sendable {
         switch action {
         case .clearFilters: String(localized: "Clear Filters")
         case .clearSearch: String(localized: "Clear Search")
+        case .searchAllClips: String(localized: "Search All Clips")
         }
     }
 
@@ -24,7 +27,8 @@ public struct NoResultsAdvice: Equatable, Sendable {
         appNames: [String] = [],
         sensitiveOnly: Bool = false,
         remoteOnly: Bool = false,
-        showsHidden: Bool = false
+        showsHidden: Bool = false,
+        scopeName: String? = nil
     )
     -> NoResultsAdvice {
         var names = ClipboardType.allCases.filter(kinds.contains).map(\.presentation.label)
@@ -34,6 +38,12 @@ public struct NoResultsAdvice: Equatable, Sendable {
         if remoteOnly { names.append(String(localized: "Other Devices")) }
         if showsHidden { names.append(String(localized: "Hidden")) }
 
+        if names.isEmpty, let scopeName, !query.isEmpty {
+            return NoResultsAdvice(
+                sentence: String(localized: "Nothing in \(scopeName) matches \u{201C}\(query)\u{201D}."),
+                action: .searchAllClips
+            )
+        }
         guard !names.isEmpty else {
             let lead = String(localized: "Nothing matches \u{201C}\(query)\u{201D}.")
             let hint = String(localized: "Search reads the first 500 characters of each clip.")

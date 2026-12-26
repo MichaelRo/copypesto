@@ -97,7 +97,8 @@ struct LibraryEmptyState: View {
             appNames: appNames,
             sensitiveOnly: library.filter.sensitiveOnly,
             remoteOnly: library.filter.otherDevicesOnly,
-            showsHidden: false
+            showsHidden: false,
+            scopeName: searchedScopeName
         )
     }
 
@@ -105,6 +106,7 @@ struct LibraryEmptyState: View {
         switch action {
         case .clearFilters: library.filter.clearSearchFilters()
         case .clearSearch: library.query = ""
+        case .searchAllClips: library.filter.scope = .all
         }
     }
 
@@ -143,6 +145,14 @@ struct LibraryEmptyState: View {
         guard case let .collection(id) = library.filter.scope else { return false }
         if id == PredicateRuleSet.snippetsCollectionID { return true }
         return collections.first(where: { $0.id == id })?.isSnippetsSmartCollection == true
+    }
+
+    private var searchedScopeName: String? {
+        switch library.filter.scope {
+        case .all: nil
+        case .pinned: String(localized: "Pinned")
+        case let .collection(id): collections.first { $0.id == id }?.name
+        }
     }
 
     private var scopeText: String {

@@ -5,6 +5,8 @@
 public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
     /// Use
     case paste, pastePlain, copy, pasteAs, copyAs
+    /// Use, on a selection of several
+    case pasteAll, pasteOneByOne
     // Open
     case show, quickLook, preview, openLink, showInFinder, openWith, saveImage, saveToPhotos, decodeJWT, barcode
     case aiActions, share
@@ -22,7 +24,7 @@ public enum CardPrivacyEntry: Hashable, Sendable {
 
 /// The key equivalents a Mac menu item shows. One case triggers one item.
 public enum CardMenuShortcut: Hashable, Sendable {
-    case returnKey, shiftReturn, commandC, commandE, commandY, commandS, commandDelete
+    case shiftReturn, commandC, commandE, commandY, commandS, commandDelete
 }
 
 /// The one order of a clip's menu on the Mac and on iOS (owner, 2026-12-03): use it, open it, organize it, privacy,
@@ -51,7 +53,12 @@ public enum CardMenuModel {
     private static func macLayout(_ facts: CardMenuFacts) -> Layout {
         let hasPrivacy = !privacyEntries(facts).isEmpty
         var groups: [[CardMenuEntry]]
-        if facts.isCovered {
+        if facts.selectionCount > 1 {
+            groups = [
+                macUseSelection(facts), facts.reveal == .canShow ? [.show] : [],
+                [.pin, .moveToCollection, .mark, .setExpiry], hasPrivacy ? [.privacy] : []
+            ]
+        } else if facts.isCovered {
             let privacy: [CardMenuEntry] = privacyEntries(facts).contains(.hideAgain) ? [.privacy] : []
             groups = [macUse(facts, covered: true), facts.reveal == .canShow ? [.show] : [], [], privacy]
         } else {
@@ -71,6 +78,12 @@ public enum CardMenuModel {
         if !covered, hasPasteAs(facts) { use.append(.pasteAs) }
         if !covered, hasCopyAs(facts) { use.append(.copyAs) }
         return use
+    }
+
+    /// A selection offers what acts on all of it. Its texts can be joined into one paste or copy; anything else is
+    /// pasted one by one.
+    private static func macUseSelection(_ facts: CardMenuFacts) -> [CardMenuEntry] {
+        facts.selectionIsText ? [.pasteAll, .pasteOneByOne, .copy] : [.pasteOneByOne]
     }
 
     private static func macOpen(_ facts: CardMenuFacts) -> [CardMenuEntry] {
@@ -167,6 +180,7 @@ public enum CardMenuModel {
 
     public static func privacyEntries(_ facts: CardMenuFacts) -> [CardPrivacyEntry] {
         var entries: [CardPrivacyEntry] = []
+        if facts.selectionCount > 1 { return selectionPrivacyEntries(facts) }
         if canMarkSensitive(
             platform: facts.platform, type: facts.type, isHiddenSecret: facts.isHiddenSecret,
             isCovered: facts.isCovered, isConcealed: facts.isConcealed
@@ -175,6 +189,15 @@ public enum CardMenuModel {
         }
         if facts.coverAppName != nil, !facts.isCovered { entries.append(.coverApp) }
         if facts.secretChoice != nil, !facts.isCovered { entries.append(.secretChoice) }
+        if facts.reveal == .canHide { entries.append(.hideAgain) }
+        return entries
+    }
+
+    /// Not a Secret and Always Cover Clips from an app are decided one clip at a time (ADR 0003, ADR 0015).
+    private static func selectionPrivacyEntries(_ facts: CardMenuFacts) -> [CardPrivacyEntry] {
+        var entries: [CardPrivacyEntry] = []
+        if facts.selectionCanBeMarked { entries.append(.markSensitive) }
+        if facts.selectionCanBeSecret { entries.append(.secretChoice) }
         if facts.reveal == .canHide { entries.append(.hideAgain) }
         return entries
     }
@@ -196,11 +219,11 @@ public enum CardMenuModel {
     }
 
     /// The key equivalent an entry shows, if any. At most one visible entry has each, whatever the clip's state:
-    /// Show and Hide Again share ⌘E and never appear together.
+    /// Show and Hide Again share ⌘E and never appear together. None is a bare Return: a menu gives that key to its
+    /// equivalent before the highlighted row, so Return on Copy or Delete pasted.
     public static func shortcut(of entry: CardMenuEntry, in facts: CardMenuFacts) -> CardMenuShortcut? {
         guard facts.platform == .mac else { return nil }
         switch entry {
-        case .paste: return .returnKey
         case .pastePlain: return .shiftReturn
         case .copy: return .commandC
         case .show: return .commandE

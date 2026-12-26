@@ -23,6 +23,8 @@ final class OverlayPanel: NSPanel {
         becomesKeyOnlyIfNeeded = false
         acceptsMouseMovedEvents = true
         hidesOnDeactivate = false
+        // Pesto is not the active app while the shelf is open, and tooltips are off in one that is not.
+        allowsToolTipsWhenApplicationIsInactive = true
         setAccessibilityIdentifier(AccessibilityID.overlayPanel)
         // Without these VoiceOver announces a borderless panel as "system dialog, group".
         setAccessibilityRole(.window)

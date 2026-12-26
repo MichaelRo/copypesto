@@ -6,26 +6,35 @@ import SwiftUI
 extension GridView {
     // MARK: - Selection action bar
 
+    var showsSelectionBar: Bool {
+        !copyOnly && (selection.count > 1 || selection.hiddenCount(shown: cachedFilteredIDs) > 0)
+    }
+
     var selectedItems: [ClipboardItem] {
-        let byID = Dictionary(cachedFilteredItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return selection.ordered(in: cachedFilteredIDs).compactMap { byID[$0] }
+        clips(orderedSelection)
     }
 
     var canPasteAll: Bool {
-        selectedItems.count > 1 && selectedItems.allSatisfy { $0.type == .text || $0.type == .code }
+        Self.canJoin(selectedItems)
+    }
+
+    static func canJoin(_ items: [ClipboardItem]) -> Bool {
+        items.count > 1 && items.allSatisfy { $0.type == .text || $0.type == .code }
     }
 
     var actionBar: some View {
-        SelectionActionBar(
-            count: selection.count,
-            canPasteAll: canPasteAll,
+        let ids = orderedSelection
+        return SelectionActionBar(
+            count: ids.count,
+            hiddenCount: selection.hiddenCount(shown: cachedFilteredIDs),
+            canPasteAll: Self.canJoin(clips(ids)),
             onPasteAll: pasteAllSelected,
             onPasteOneByOne: pasteSelectedOneByOne,
-            onDelete: { pendingDelete = selectedItems.map(\.id) },
-            pinPins: willPin(orderedSelection),
-            revealPlan: revealPlan(orderedSelection),
-            sensitivityPlan: sensitivityPlan(orderedSelection),
-            canTreatAsSecret: !treatAsSecretTargets(orderedSelection).isEmpty,
+            onDelete: { pendingDelete = orderedSelection },
+            pinPins: willPin(ids),
+            revealPlan: revealPlan(ids),
+            sensitivityPlan: sensitivityPlan(ids),
+            canTreatAsSecret: !treatAsSecretTargets(ids).isEmpty,
             collections: pinboards.filter(CollectionTargets.accepts).map {
                 CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName)
             },
@@ -44,17 +53,13 @@ extension GridView {
     /// The Delete key: the selection, or the focused clip.
     func requestDeleteForKey() {
         let focused = displayedItems.indices.contains(focusedIndex) ? displayedItems[focusedIndex].id : nil
-        let targets = ShelfDeletion.targets(
-            selection: selection.ordered(in: cachedFilteredIDs), focused: focused
-        )
+        let targets = ShelfDeletion.targets(selection: orderedSelection, focused: focused)
         if !targets.isEmpty { pendingDelete = targets }
     }
 
     /// A card's own Delete: the selection when the card is part of one, otherwise that card.
     func requestDelete(ofCard id: UUID) {
-        pendingDelete = ShelfDeletion.targets(
-            selection: selection.ordered(in: cachedFilteredIDs), requestedFor: id
-        )
+        pendingDelete = ShelfDeletion.targets(selection: orderedSelection, requestedFor: id)
     }
 
     /// A card's Mark menu: the selection when the card is part of one, otherwise that card, as one Undo step. A chosen
@@ -65,8 +70,7 @@ extension GridView {
 
     /// How many of these clips ⌘Z can bring back: excludes large, expiring, credential, or pending items.
     func undoableDeletionCount(_ ids: [UUID]) -> Int {
-        let wanted = Set(ids)
-        return UndoPolicy.holdable(cachedFilteredItems.filter { wanted.contains($0.id) }).count
+        UndoPolicy.holdable(clips(ids)).count
     }
 
     func confirmDelete() {

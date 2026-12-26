@@ -173,6 +173,11 @@ public enum ShelfBulk {
             )
         }
 
+        return hidePlan(candidates)
+    }
+
+    /// Hides every shown clip, whatever else is still covered: the button on a shown card asks for this.
+    public static func hidePlan(_ candidates: [RevealCandidate]) -> RevealPlan {
         let shownSecrets = candidates.filter { $0.isSecret && $0.isSecretShown }.map(\.id)
         let shownSensitive = candidates.filter { $0.isSensitive && $0.isSensitiveShown }.map(\.id)
         let shownCovers = candidates.filter { $0.isCoveredByPrivacy && $0.isCoverShown }.map(\.id)

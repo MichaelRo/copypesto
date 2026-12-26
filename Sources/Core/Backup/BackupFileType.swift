@@ -11,4 +11,8 @@ public enum BackupFileType {
     public static var utType: UTType {
         UTType(identifier) ?? UTType(exportedAs: identifier, conformingTo: .data)
     }
+
+    public static func isBackup(_ url: URL) -> Bool {
+        url.isFileURL && url.pathExtension.lowercased() == fileExtension
+    }
 }

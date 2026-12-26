@@ -491,6 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate {
     func drainPendingOpenURLs() {
         launchFinished = true
+        presentPendingRestore()
         let queued = pendingOpenURLs
         pendingOpenURLs.removeAll()
         guard !queued.isEmpty else { return }
@@ -517,7 +518,9 @@ extension AppDelegate {
                 }
             }
         }
-        urls.filter(\.isFileURL).forEach(openCollectionFile)
+        let files = urls.filter(\.isFileURL)
+        files.filter { !BackupFileType.isBackup($0) }.forEach(openCollectionFile)
+        if let backup = files.last(where: BackupFileType.isBackup) { openBackupFile(backup) }
     }
 
     func installSleepWakeObservers() {

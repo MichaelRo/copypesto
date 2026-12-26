@@ -31,4 +31,23 @@ struct BackupFileTypeTests {
         let tags = try #require(declaration["UTTypeTagSpecification"] as? [String: Any])
         #expect(tags["public.filename-extension"] as? [String] == [BackupFileType.fileExtension])
     }
+
+    @Test("the Mac app opens a backup from Finder, as its owner")
+    func infoPlist_opensTheType() throws {
+        let types = try #require(info(at: "Sources/Resources/Info.plist")["CFBundleDocumentTypes"] as? [[String: Any]])
+        let backup = try #require(types.first {
+            ($0["LSItemContentTypes"] as? [String])?.contains(BackupFileType.identifier) == true
+        })
+        #expect(backup["LSHandlerRank"] as? String == "Owner")
+        #expect(backup["CFBundleTypeRole"] as? String == "Viewer")
+    }
+
+    @Test("only a file with the extension is a backup, in any case", arguments: [
+        ("/tmp/Pesto.pestobackup", true), ("/tmp/Pesto.PestoBackup", true), ("/tmp/Work.pesto", false),
+        ("/tmp/pestobackup", false)
+    ])
+    func isBackup_followsTheExtension(path: String, expected: Bool) throws {
+        #expect(BackupFileType.isBackup(URL(fileURLWithPath: path)) == expected)
+        #expect(try !BackupFileType.isBackup(#require(URL(string: "https://example.com/Pesto.pestobackup"))))
+    }
 }

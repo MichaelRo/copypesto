@@ -166,7 +166,7 @@ On iPhone and iPad, *Export History (JSON)…* asks for device authentication ea
 The export leaves out clips in collections locked on this device.
 ![The Data pane: where your clips are, backup, import from another app, export, and Clear Everything.](../images/settings-data.png)
 
-The top shows your clip count, disk use and oldest clip. The form starts with History, followed by Backup and Sync.
+The top shows your clip count, the space Pesto's folder takes on disk and your oldest clip, and follows new copies. The form starts with History, followed by Backup and Sync.
 
 - **History:** how long to keep clips (1 day to forever; default 1 month) and how many (default 5,000); pinned clips are
   never removed. Clear history when the screen locks, or on quit.
@@ -184,7 +184,7 @@ The top shows your clip count, disk use and oldest clip. The form starts with Hi
   clips with secrets* can be turned on or off later; a copy kept from a password manager under an allowance is never
   included, and neither are clips over 10 MB, such as large pictures. Each backup keeps the file it replaces as a
   previous copy beside it. The backup carries your settings too (never the history lock, the screen-sharing blur or
-  the excluded apps). *Restore from Backup…* (any backup file, with the passphrase or the recovery key) shows what
+  the excluded apps). *Restore from Backup…* (any backup file, with the passphrase or the recovery key; double-clicking a `.pestobackup` file in Finder opens the same sheet with the file filled in) shows what
   the file holds first and counts what it would do ("Up to 40 clips would be added. 12 were already here."), adds only
   what you do not already have, never reorders your history, and warns you if the file is older than your last
   backup. *Restore settings too* is on by default; settings that would delete history or keep less of it are not
@@ -205,7 +205,9 @@ The top shows your clip count, disk use and oldest clip. The form starts with Hi
   7 or 30 days.
 - **Start over:** *Clear Everything* removes every clip, pinned ones too, and your collections and snippets, after Touch
   ID or your password. Your settings stay, and the welcome screen does not come back. If a backup is on, you choose
-  whether to keep or delete it; backup then waits until you resume it.
+  whether to keep or delete it. If you keep it, backup waits until you resume it. If you delete it, a new one starts
+  with your next copy, or when you choose *Back Up Now* if automatic backup is off. If the file could not be deleted (its folder is not available, or another Mac wrote it), Pesto says so and
+  backup waits.
 
 ## About Pesto
 ![The About window: Pesto's version, links and copy of the diagnostics.](../images/about.png)

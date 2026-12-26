@@ -249,33 +249,52 @@ public final class AutoBackupService {
             previous: settings.lastClipCount, written: summary.items, confirmed: confirmedShrink
         )
         settings.pausedAfterClear = false
+        settings.deleteFailed = false
         lastChange = nil
     }
 
     /// What Clear Everything does about the backup. Cancels and waits for any in-flight backup run first so a run
     /// started before the clear can neither commit deleted clips nor overwrite `pausedAfterClear` / `lastClipCount`.
-    public func afterClearEverything(deleteBackup: Bool) async {
+    /// False when the backup was to be deleted and may still be there.
+    @discardableResult
+    public func afterClearEverything(deleteBackup: Bool) async -> Bool {
         runGeneration &+= 1
         pending?.cancel()
         pending = nil
         let running = inFlight
         running?.cancel()
         _ = await running?.value
-        guard settings.isEnabled else { return }
+        guard settings.isEnabled else { return true }
         guard deleteBackup else {
             settings.pausedAfterClear = true
-            return
+            return true
         }
-        settings.pausedAfterClear = false
-        settings.lastClipCount = nil
-        guard let folder = settings.folder else { return }
-        let file = backupFile(in: folder)
-        let previous = file.deletingPathExtension().appendingPathExtension("previous.pestobackup")
-        let legacy = folder.appendingPathComponent(AutoBackupSettings.legacyFileName(forMac: macName()))
-        let legacyPrevious = legacy.deletingPathExtension().appendingPathExtension("previous.pestobackup")
-        for url in [file, previous, legacy, legacyPrevious] {
-            try? FileManager.default.removeItem(at: url)
+        // Paused while the files go, so a copy made meanwhile starts no backup beside them.
+        settings.pausedAfterClear = true
+        let isGone = await deleteBackupFiles()
+        settings.pausedAfterClear = !isGone
+        settings.deleteFailed = !isGone
+        if isGone { settings.forgetLastBackup() }
+        return isGone
+    }
+
+    /// False when a file may still be there: one that would not go, a folder that cannot be read, a backup that was
+    /// written and is not where it was, or one under this device's name that another key wrote. That last one is never
+    /// touched: a Mac set up from another one's settings carries its device ID, and the file may be the other's only
+    /// backup. A person told once is not told again.
+    private func deleteBackupFiles() async -> Bool {
+        guard let folder = settings.folder, let key = try? backupKey() else { return false }
+        let deviceID = deviceID()
+        let legacyName = AutoBackupSettings.legacyFileName(forMac: macName())
+        let outcome = await Task.detached(priority: .userInitiated) {
+            OwnBackupFiles.delete(in: folder, deviceID: deviceID, legacyName: legacyName, key: key)
+        }.value
+        for reason in outcome.failures {
+            logger.error("Backup not deleted: \(reason, privacy: .public)")
         }
+        guard outcome.couldRead, outcome.failures.isEmpty else { return false }
+        if settings.deleteFailed { return true }
+        return !outcome.leftForeign && (outcome.foundBackup || settings.lastBackup == nil)
     }
 
     /// Removes the clips the last run could not read, so they stop blocking the backup. Not a statement that they must
@@ -309,12 +328,7 @@ public final class AutoBackupService {
     /// this Mac's key; a same-named file from another Mac is left alone. When the new-named file already exists,
     /// the duplicate legacy file is removed.
     private nonisolated static func adoptOldNamedFile(_ legacy: URL, as target: URL, key: BackupKey) {
-        guard legacy != target, FileManager.default.fileExists(atPath: legacy.path),
-              let handle = try? FileHandle(forReadingFrom: legacy) else { return }
-        let start = try? handle.read(upToCount: 4096)
-        try? handle.close()
-        guard let start, let legacyHeader = BackupFile.header(of: start),
-              BackupFile.header(legacyHeader, isWrittenWith: key) else { return }
+        guard legacy != target, OwnBackupFiles.isWritten(legacy, with: key) else { return }
         let legacyPrevious = legacy.deletingPathExtension().appendingPathExtension("previous.pestobackup")
         if FileManager.default.fileExists(atPath: target.path) {
             try? FileManager.default.removeItem(at: legacy)
@@ -328,12 +342,7 @@ public final class AutoBackupService {
     /// True when a backup file is already there and this Mac's key does not open it: a file left by an earlier key or
     /// copied in from another Mac. An unreadable or foreign file counts too, because replacing it cannot be undone.
     private nonisolated static func fileUsesAnotherKey(_ target: URL, key: BackupKey) -> Bool {
-        guard FileManager.default.fileExists(atPath: target.path) else { return false }
-        guard let handle = try? FileHandle(forReadingFrom: target) else { return true }
-        defer { try? handle.close() }
-        guard let start = try? handle.read(upToCount: 4096),
-              let header = BackupFile.header(of: start) else { return true }
-        return !BackupFile.header(header, isWrittenWith: key)
+        FileManager.default.fileExists(atPath: target.path) && !OwnBackupFiles.isWritten(target, with: key)
     }
 
     /// Verifies the finished file, keeps what it replaces as the previous generation and swaps it in, off the main

@@ -41,6 +41,16 @@ final class KeyLossRecoveryUITests: PestoUITestCase {
         XCTAssertEqual(headings.count, 1, "the title bar and a heading both say Restore from Backup")
     }
 
+    func test_theRestoreWindow_takesTypingWithoutAClick_andReturnOpens() {
+        launch(seed: "empty", keyLoss: true)
+        openRestoreWindow()
+        XCTAssertTrue(app.secureTextFields["Passphrase"].waitUntilExists(timeout: 5))
+
+        app.typeText(passphrase + "\r")
+
+        XCTAssertTrue(app.buttons["Restore"].waitUntilExists(timeout: 20), "typing did not reach the passphrase field")
+    }
+
     func test_aWrongPassphrase_changesNothing_andCloseBringsTheAlertBack() {
         launch(seed: "empty", keyLoss: true)
         openRestoreWindow()

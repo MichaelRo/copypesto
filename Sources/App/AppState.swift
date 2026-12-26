@@ -326,6 +326,8 @@ final class AppState {
     @ObservationIgnored var secretClearDelay: Duration = .seconds(30)
     @ObservationIgnored var secretClearTask: Task<Void, Never>?
     var pendingSettingsSection: String?
+    /// A backup file opened from Finder, until a restore sheet takes it.
+    var pendingRestoreFile: URL?
     /// Bumped by the `walkShelfToEnd` UI-test command; the grid walks its focus to the last clip.
     var uiTestWalkRequest = 0
     /// Set by the `bench…` UI-test commands; the grid runs the named drive.
@@ -379,35 +381,6 @@ final class AppState {
     func dismissUserError() {
         userErrorDismissal?.cancel()
         lastUserError = nil
-    }
-
-    func activeAnnouncement(dismissedRaw: String) -> AppAnnouncement? {
-        let armed = AppDefaults.store.value(for: Setting.shelfSuggestionsArmedAt)
-        let installDate = armed > 0 ? Date(timeIntervalSince1970: Double(armed)) : nil
-        return AnnouncementPolicy.activeAnnouncement(
-            dismissedRaw: dismissedRaw,
-            installDate: installDate,
-            clipCount: historyStore?.items.count ?? 0,
-            platform: .macOS,
-            isLocked: isHistoryLocked,
-            hasOnboarded: AppDefaults.store.value(for: Setting.hasOnboarded),
-            isUITest: LaunchMode.current == .uiTest
-        )
-    }
-
-    func dismissAnnouncement(_ announcement: AppAnnouncement) {
-        let current = AppDefaults.store.value(for: Setting.dismissedAnnouncementIDs)
-        AppDefaults.store.set(
-            AnnouncementPolicy.dismissing(announcement.id, in: current),
-            for: Setting.dismissedAnnouncementIDs
-        )
-    }
-
-    func openAnnouncement(_ announcement: AppAnnouncement) {
-        if let url = AnnouncementPolicy.safeActionURL(for: announcement) {
-            NSWorkspace.shared.open(url)
-        }
-        dismissAnnouncement(announcement)
     }
 
     private func report(_ message: String, error: any Error) {

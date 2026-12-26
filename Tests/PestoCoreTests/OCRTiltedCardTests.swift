@@ -5,12 +5,13 @@ import Testing
 @testable import PestoCore
 
 /// Drawn rather than photographed, and read by the real recognizer: the corners it reports are what the fix relies on.
-@Suite(
-    "A bank card held at an angle",
-    .enabled(if: VisionAvailability.canRecognizeText, "text recognition needs a real Mac")
-)
+@Suite("A bank card held at an angle")
 struct OCRTiltedCardTests {
-    @Test("the number is recognized as a card at every angle a hand holds it", arguments: [-10.0, -7, 0, 7, 10])
+    @Test(
+        "the number is recognized as a card at every angle a hand holds it",
+        .enabled(if: VisionAvailability.canRecognizeText, "text recognition needs a real Mac"),
+        arguments: [-10.0, -7, 0, 7, 10]
+    )
     @MainActor
     func whenTheCardIsTilted_thenItIsASecret(degrees: Double) async throws {
         let png = try #require(Self.card(turnedBy: degrees))
@@ -20,7 +21,11 @@ struct OCRTiltedCardTests {
         #expect(SensitiveContentDetector.detectAnywhere(in: text)?.category == .creditCard, "read: \(text)")
     }
 
-    @Test("nor does it matter where in the photo the card is", arguments: [-25.0, 25])
+    @Test(
+        "nor does it matter where in the photo the card is",
+        .enabled(if: VisionAvailability.canRecognizeText, "text recognition needs a real Mac"),
+        arguments: [-25.0, 25]
+    )
     @MainActor
     func whenTheCardIsInACorner_thenNoDigitIsCut(degrees: Double) async throws {
         let png = try #require(Self.card(

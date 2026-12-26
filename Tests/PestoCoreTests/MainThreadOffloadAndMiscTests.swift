@@ -151,7 +151,11 @@ struct MainThreadOffloadAndMiscTests {
             colorHex: "#2D7D46",
             sortOrder: 0
         )
-        try CollectionStore(context: context, undoHistory: nil).insert(.create, [board], clearingTombstones: true)
+        try CollectionStore(context: context, undoHistory: nil, isLocked: { false }).insert(
+            .create,
+            [board],
+            clearingTombstones: true
+        )
 
         let remainingTombstones = try context.fetch(
             FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == boardID })

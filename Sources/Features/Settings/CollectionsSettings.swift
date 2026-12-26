@@ -49,6 +49,7 @@ struct CollectionsSettings: View {
 struct SnippetsSettings: View {
     @Environment(AppState.self) private var appState: AppState
     @State private var addRequest = 0
+    @State private var draft: SnippetEditorDraft?
 
     private var canEdit: Bool {
         appState.historyContainer != nil && !appState.isHistoryLocked
@@ -65,7 +66,7 @@ struct SnippetsSettings: View {
                     .disabled(!canEdit)
             }
             if let container = appState.historyContainer {
-                HistoryLockGate { SnippetsView(addRequest: addRequest).modelContainer(container) }
+                HistoryLockGate { SnippetsView(editor: $draft, addRequest: addRequest).modelContainer(container) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView(

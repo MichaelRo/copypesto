@@ -22,7 +22,8 @@ struct SnippetsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState: AppState
 
-    @State private var editor: SnippetEditorDraft?
+    /// Kept by the pane, outside the lock's gate, so a draft is still there after the history locks and unlocks.
+    @Binding var editor: SnippetEditorDraft?
     @State private var pendingDelete: ClipboardItem?
     @State private var unreadableAlert = false
     let addRequest: Int
@@ -129,8 +130,12 @@ struct SnippetsView: View {
                 .onChange(of: remembersFillIns) { _, remembers in
                     guard !remembers else { return }
                     Task {
+                        guard await appState.unlockHistoryIfNeeded() else {
+                            remembersFillIns = true
+                            return
+                        }
                         await appState.attempt("Couldn\u{2019}t erase the remembered values") {
-                            try await appState.storageService?.forgetAllFillIns()
+                            try await appState.unlockedStorage?.forgetAllFillIns()
                         }
                     }
                 }
@@ -151,7 +156,7 @@ struct SnippetsView: View {
             if let seedID = appState.pendingSnippetSeed {
                 appState.pendingSnippetSeed = nil
                 Task {
-                    if let texts = await appState.storageService?.familyTexts(of: seedID),
+                    if let texts = await appState.unlockedStorage?.familyTexts(of: seedID),
                        let proposal = TemplateInferrer.propose(from: texts)
                     {
                         editor = .new(text: proposal.template)
@@ -257,8 +262,11 @@ struct SnippetsView: View {
     // MARK: - Sub-views
 
     private func editorView(_ draft: SnippetEditorDraft) -> some View {
-        SnippetEditorView(draft: draft, freeShortcutSlot: freeShortcutSlot, onSave: save, onCancel: { editor = nil })
-            .id(draft.id)
+        SnippetEditorView(
+            draft: draft, freeShortcutSlot: freeShortcutSlot, onSave: save, onCancel: { editor = nil },
+            onDisappear: { latest in if editor?.id == latest.id { editor = latest } }
+        )
+        .id(draft.id)
     }
 
     private var emptyState: some View {
@@ -366,9 +374,9 @@ struct SnippetsView: View {
         let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard SnippetDraft.evaluate(text) == .ready else { return }
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        editor = nil
-        let service = storage
         Task {
+            guard await appState.unlockHistoryIfNeeded(), let service = unlockedStorage else { return }
+            editor = nil
             let id = try? await service.addSnippet(text, title: title.isEmpty ? nil : title)
             if let id, let slot = draft.shortcutSlot {
                 await appState.attempt("Couldn\u{2019}t set the shortcut") {
@@ -386,13 +394,14 @@ struct SnippetsView: View {
     }
 
     private func addStarter(_ starter: SnippetStarter) {
-        let service = storage
+        guard let service = unlockedStorage else { return }
         Task { _ = try? await service.addSnippet(starter.text, title: starter.name) }
     }
 
     /// The app's own service, which owns the undo history; a throwaway one would remember nothing.
-    private var storage: StorageService {
-        appState.storageService ?? StorageService(modelContainer: modelContext.container)
+    private var unlockedStorage: StorageService? {
+        guard !appState.isHistoryLockedNow() else { return nil }
+        return appState.storageService ?? StorageService(modelContainer: modelContext.container)
     }
 
     private func deleteSnippets(at offsets: IndexSet) {
@@ -405,7 +414,7 @@ struct SnippetsView: View {
 
     /// Through the service, like every delete: one tombstone path, and ⌘Z can bring the snippet back.
     private func remove(_ ids: [UUID]) {
-        let service = storage
+        guard let service = unlockedStorage else { return }
         Task {
             await appState.attempt("Couldn\u{2019}t delete the snippet") {
                 try await service.deleteItems(ids: ids, reason: .user)

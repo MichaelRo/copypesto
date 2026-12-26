@@ -303,6 +303,9 @@ extension AppState {
     }
 
     private func applyShortcutSuggestion(_ suggestion: ShelfSuggestion, beforeUndoCount: Int) async {
+        guard !isHistoryLockedNow() else {
+            return showUserMessage(HistoryLockedError().localizedDescription)
+        }
         switch suggestion {
         case let .shortcutOffer(clip, slot, _, _):
             do {

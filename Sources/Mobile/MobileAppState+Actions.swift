@@ -17,12 +17,15 @@ extension MobileAppState {
     func clipEditor(context: ModelContext) -> ClipEditor {
         ClipEditor(
             context: context, historyStore: historyStore, report: { [self] in report($0, $1) }, didEdit: {},
-            undoHistory: undoHistory, learnedRules: storageService?.learnedRules
+            undoHistory: undoHistory, learnedRules: storageService?.learnedRules,
+            isLocked: { [self] in isHistoryLockedNow() }
         )
     }
 
     func collectionStore(context: ModelContext) -> CollectionStore {
-        CollectionStore(context: context, undoHistory: undoHistory)
+        CollectionStore(
+            context: context, undoHistory: undoHistory, isLocked: { [self] in isHistoryLockedNow() }
+        )
     }
 
     func report(_ failure: String.LocalizationValue, _ body: () throws -> Void) {
@@ -30,7 +33,7 @@ extension MobileAppState {
             try body()
         } catch {
             Self.logger.error("Library action failed: \(error.localizedDescription, privacy: .public)")
-            tell(String(localized: failure), isProblem: true)
+            tell(Self.message(for: error, failure), isProblem: true)
         }
     }
 
@@ -39,8 +42,18 @@ extension MobileAppState {
             try await body()
         } catch {
             Self.logger.error("Library action failed: \(error.localizedDescription, privacy: .public)")
-            tell(String(localized: failure), isProblem: true)
+            tell(Self.message(for: error, failure), isProblem: true)
         }
+    }
+
+    private static func message(for error: any Error, _ failure: String.LocalizationValue) -> String {
+        error is HistoryLockedError ? error.localizedDescription : String(localized: failure)
+    }
+
+    /// The service for a change the person asks for: nil while the history is locked, so nothing happens. What is
+    /// captured or handed to Pesto goes on behind the lock with `storageService`.
+    var unlockedStorage: StorageService? {
+        isHistoryLockedNow() ? nil : storageService
     }
 
     func tell(_ text: String, isProblem: Bool = false) {
@@ -138,7 +151,7 @@ extension MobileAppState {
     }
 
     func delete(_ ids: [UUID]) async {
-        guard let service = storageService, !ids.isEmpty else { return }
+        guard let service = unlockedStorage, !ids.isEmpty else { return }
         let mark = service.undoHistory.recordedCount
         await reportAsync("Couldn\u{2019}t delete the clip.") {
             try await service.deleteItems(ids: ids, reason: .user)
@@ -191,7 +204,7 @@ extension MobileAppState {
     }
 
     func togglePin(_ id: UUID) async {
-        guard let service = storageService else { return }
+        guard let service = unlockedStorage else { return }
         var pinned = false
         await reportAsync("Couldn\u{2019}t save the change.") {
             pinned = try await service.togglePinned(id: id) == true
@@ -200,7 +213,7 @@ extension MobileAppState {
     }
 
     func setPinned(_ ids: [UUID], pinned: Bool) async {
-        guard let service = storageService, !ids.isEmpty else { return }
+        guard let service = unlockedStorage, !ids.isEmpty else { return }
         let mark = service.undoHistory.recordedCount
         await reportAsync("Couldn\u{2019}t save the change.") {
             try await service.setPinned(ids: ids, pinned: pinned)
@@ -438,8 +451,9 @@ extension MobileAppState {
     }
 
     func deleteCollection(_ id: UUID) async {
-        guard let service = storageService,
-              await confirmsLockedCollectionAction(id, reason: Self.deleteLockedReason) else { return }
+        guard let service = unlockedStorage,
+              await confirmsLockedCollectionAction(id, reason: Self.deleteLockedReason),
+              !isHistoryLockedNow() else { return }
         let mark = service.undoHistory.recordedCount
         await reportAsync("Couldn\u{2019}t delete the collection.") {
             try await service.deleteCollection(id: id)
@@ -454,7 +468,7 @@ extension MobileAppState {
 
     /// Clear History: every clip that is not pinned, for good. `clearNonPinned` also empties Undo (ADR 0008).
     func clearHistory() async {
-        guard let service = storageService else { return }
+        guard let service = unlockedStorage else { return }
         dismissUndoOffer()
         cancelPendingTextArrivals()
         ShareFile.removeAll()

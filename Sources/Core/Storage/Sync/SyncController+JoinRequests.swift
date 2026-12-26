@@ -3,6 +3,31 @@ import Foundation
 
 /// The approver's side of a join: the request it finds in the folder, by words or by a code, and its answer.
 public extension SyncController {
+    /// Whoever gets the sync key can read the synced clips, so nothing that turns sync on or lets a device in happens
+    /// while the history is locked (ADR 0003).
+    internal func refusesWhileLocked() -> Bool {
+        guard env.isLocked() else { return false }
+        lastFailureRetryAction = .none
+        lastFailureCanReset = false
+        flow = .failed(SyncCopy.historyLocked(env.deviceKind))
+        return true
+    }
+
+    /// The key is made either way; a history that locked meanwhile shows it later, through Show Recovery Key.
+    internal func showNewRecoveryKey(_ key: String) {
+        flow = env.isLocked() ? .idle : .recoveryKey(key)
+    }
+
+    /// Takes down what must not stay on screen behind the History Lock: a pairing code and a recovery key,
+    /// shown or being typed.
+    func historyDidLock() {
+        endPairingCode()
+        switch flow {
+        case .recoveryKey, .enterRecoveryKey: flow = .idle
+        default: break
+        }
+    }
+
     internal func findJoinRequest(_ layout: SyncFolderLayout) -> SyncPendingJoin? {
         guard let me = identity else { return nil }
         let liveOffer = shownOffer?.role == .approve ? shownOffer : nil
@@ -38,6 +63,10 @@ public extension SyncController {
 
     func allow(_ pending: SyncPendingJoin) {
         guard let me = identity else { return }
+        if refusesWhileLocked() {
+            pendingJoin = nil
+            return
+        }
         let layout = SyncFolderLayout(root: env.folder)
         if pending.byCode {
             guard let offer = shownOffer, SyncPairingTag.verifies(

@@ -43,10 +43,10 @@ extension AppState {
 
     /// Deletes a collection through the service, which remembers it. `fromShelf` offers the banner.
     func deleteCollection(id: UUID, fromShelf: Bool) {
-        guard let service = storageService else { return }
+        guard let service = unlockedStorage else { return }
         Task {
             let reason = String(localized: "delete a locked collection")
-            guard await confirmsLockedCollectionAction(id, reason: reason) else { return }
+            guard await confirmsLockedCollectionAction(id, reason: reason), !isHistoryLockedNow() else { return }
             if selectedCollectionID == id { selectedCollectionID = nil }
             let mark = service.undoHistory.recordedCount
             await attempt("Couldn\u{2019}t delete the collection") {
@@ -60,13 +60,16 @@ extension AppState {
     func clipEditor(context: ModelContext, didEdit: @escaping () -> Void = {}) -> ClipEditor {
         ClipEditor(
             context: context, historyStore: historyStore, report: { [self] in attempt($0, $1) }, didEdit: didEdit,
-            undoHistory: undoHistory, learnedRules: storageService?.learnedRules
+            undoHistory: undoHistory, learnedRules: storageService?.learnedRules,
+            isLocked: { [self] in refusesHistoryChanges }
         )
     }
 
     /// The one way a view changes collections: saved and remembered for Undo.
     func collectionStore(context: ModelContext) -> CollectionStore {
-        CollectionStore(context: context, undoHistory: undoHistory)
+        CollectionStore(
+            context: context, undoHistory: undoHistory, isLocked: { [self] in refusesHistoryChanges }
+        )
     }
 
     func dismissUndoOffer() {

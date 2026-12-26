@@ -40,7 +40,8 @@ struct OwnSensitivityRulesTests {
     private func editor(_ context: ModelContext, _ service: StorageService) -> ClipEditor {
         ClipEditor(
             context: context, historyStore: nil, report: { _, body in try? body() }, didEdit: {},
-            undoHistory: service.undoHistory, learnedRules: service.learnedRules
+            undoHistory: service.undoHistory, learnedRules: service.learnedRules,
+            isLocked: { false }
         )
     }
 
@@ -225,7 +226,8 @@ struct OwnSensitivityRulesTests {
         let onB = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
         let editor = ClipEditor(
             context: context, historyStore: nil, report: { _, body in try? body() }, didEdit: {},
-            undoHistory: b.service.undoHistory, learnedRules: b.service.learnedRules
+            undoHistory: b.service.undoHistory, learnedRules: b.service.learnedRules,
+            isLocked: { false }
         )
         world.tick()
         editor.toggleSensitive(onB, in: .show)

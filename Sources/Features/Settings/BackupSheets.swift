@@ -141,6 +141,20 @@ struct RestoreSheet: View {
         .animation(Motion.animation(.pestoQuick), value: phaseStep)
         .padding(20)
         .frame(width: 440)
+        .onChange(of: appState.isHistoryLocked) { _, locked in if locked { closeForLock() } }
+    }
+
+    /// The lost-key window has no history to lock. A restore under way goes on: it was allowed when it began.
+    private func closeForLock() {
+        guard replacing == nil else { return }
+        secret = ""
+        if case .working = phase { return }
+        onClose()
+    }
+
+    private func permits() async -> Bool {
+        if replacing != nil { return true }
+        return await appState.permitsFromOpenSheet(reason: String(localized: "Restore your Pesto backup"))
     }
 
     /// Which step is showing, so a change of step fades instead of jumping.
@@ -273,8 +287,10 @@ struct RestoreSheet: View {
     }
 
     private func applyHeldBack(_ summary: BackupRestoreSummary, _ settings: RestoreSettingsOutcome) {
-        guard let outcome = Self.applyHeldBackSettings(settings) else { return }
-        phase = .done(summary, settings: outcome)
+        Task {
+            guard await permits(), let outcome = Self.applyHeldBackSettings(settings) else { return }
+            phase = .done(summary, settings: outcome)
+        }
     }
 
     static func applyHeldBackSettings(
@@ -370,15 +386,22 @@ struct RestoreSheet: View {
     }
 
     private func restoreSettingsOnly(_ preview: BackupPreview) {
-        let outcome = Self.restoreSettings(from: preview.settingsData) ?? RestoreSettingsOutcome(
-            note: String(localized: "The settings in the backup could not be read, so they were left as they are.")
-        )
-        phase = .done(BackupRestoreSummary(), settings: outcome)
+        Task {
+            guard await permits() else { return }
+            let outcome = Self.restoreSettings(from: preview.settingsData) ?? RestoreSettingsOutcome(
+                note: String(localized: "The settings in the backup could not be read, so they were left as they are.")
+            )
+            phase = .done(BackupRestoreSummary(), settings: outcome)
+        }
     }
 
     private func restore(_ preview: BackupPreview) {
         phase = .working
         Task {
+            guard await permits() else {
+                if appState.isHistoryLocked { onClose() } else { phase = .preview(preview) }
+                return
+            }
             do {
                 let summary = if let replacing {
                     try await coordinator.restore(preview, replacing: replacing)

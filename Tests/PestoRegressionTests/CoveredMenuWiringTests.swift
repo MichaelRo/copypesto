@@ -163,7 +163,7 @@ struct CoveredMenuWiringTests {
             "Clip Details copies recognized text through AppState, matching the hover card and menu"
         )
         #expect(
-            inspector.contains("!appState.isHistoryLockedNow(), item.sensitivityRaw == nil"),
+            inspector.contains("item.sensitivityRaw == nil, let service = appState.unlockedStorage"),
             "Clip Details checks lock and sensitivity before loading recognized text"
         )
     }

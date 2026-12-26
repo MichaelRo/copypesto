@@ -87,6 +87,7 @@ struct GIFSharingTests {
         library.state.lockHistory()
         #expect(!FileManager.default.fileExists(atPath: ShareFile.directory.path))
 
+        await library.state.unlockHistory()
         _ = try ShareFile.write(Self.gif, fileExtension: "gif")
         await library.state.clearHistory()
         #expect(!FileManager.default.fileExists(atPath: ShareFile.directory.path))

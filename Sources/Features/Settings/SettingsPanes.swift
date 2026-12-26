@@ -62,7 +62,7 @@ struct PrivacyPane: View {
             CaptureSettings(part: .lock)
             ExclusionSettings()
             CaptureSettings(part: .sensitiveContent)
-            LearnedRulesSettings()
+            HistoryLockGate { LearnedRulesSettings() }
             OtherDevicesSettings()
         }
         .formStyle(.grouped)

@@ -4,64 +4,6 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-@MainActor
-final class SyncMac {
-    let container: ModelContainer
-    let storage: StorageService
-    let secrets = MemorySecrets()
-    let defaults = ThrowawayDefaults.make()
-    let keyStore: SyncKeyStoring
-    let controller: SyncController
-    let site: SyncSite
-    let lock = HistoryLockSwitch()
-    let environment: SyncController.Environment
-
-    init(
-        name: String, folder: URL, time: TimeBox, keyStore: SyncKeyStoring? = nil, deviceKind: SyncDeviceKind = .mac
-    ) throws {
-        site = try SyncSite(name: name, layout: SyncFolderLayout(root: folder), time: time)
-        container = site.container
-        storage = site.storage
-        self.keyStore = keyStore ?? site.keyStore
-        var environment = SyncController.Environment(
-            container: container, storage: storage, folder: folder, keyStore: self.keyStore,
-            deviceKeys: KeychainDeviceKeyStore(secrets: secrets), highWater: MemoryHighWater(), defaults: defaults,
-            deviceID: name, deviceName: "\(name)’s Mac"
-        )
-        environment.now = { time.now }
-        let lock = lock
-        environment.isLocked = { lock.isOn }
-        environment.deviceKind = deviceKind
-        environment.timing.batchWindow = .milliseconds(20)
-        environment.timing.pollInterval = .seconds(3600)
-        self.environment = environment
-        controller = SyncController(environment)
-    }
-
-    /// The same store, keys, preferences and high-water marks under a new controller, as after a relaunch. Drive only
-    /// the new one afterwards.
-    func relaunched() -> SyncController {
-        controller.suspend()
-        return SyncController(environment)
-    }
-
-    /// A new controller over the same state with no clean-up from the old one, as after the app was killed.
-    func relaunchedAfterKill() -> SyncController {
-        SyncController(environment)
-    }
-
-    /// The high-water record as a Pesto from before the unsent-history repair wrote it.
-    func forgetUnstampedRepair() {
-        var water = environment.highWater.load()
-        water.sentUnstampedHistory = nil
-        environment.highWater.save(water)
-    }
-
-    func clips() throws -> [String] {
-        try site.texts()
-    }
-}
-
 @Suite("Sync controller: turning on, joining, pairing, reset and leave", .serialized, .timeLimit(.minutes(2)))
 @MainActor
 struct SyncControllerTests {
@@ -183,7 +125,7 @@ struct SyncControllerTests {
         #expect(pending.words == words, "both Macs must show the same words")
         a.controller.allow(pending)
         b.controller.refresh()
-        try await Task.sleep(for: .milliseconds(200))
+        try await b.waitWhilePairing()
         guard case .joinOffer = b.controller.flow else {
             Issue.record("expected an offer to join, got \(b.controller.flow)")
             return
@@ -211,7 +153,7 @@ struct SyncControllerTests {
         try forged.serialized().write(to: layout.grants("mac-a").appendingPathComponent("mac-b.pestogrant"))
 
         b.controller.refresh()
-        try await Task.sleep(for: .milliseconds(200))
+        try await b.waitWhilePairing()
 
         if case .failed = b.controller.flow {} else { Issue.record("expected a refusal, got \(b.controller.flow)") }
         #expect(try b.keyStore.syncKey(vaultID: group.vault.vaultID, epoch: group.epoch) == nil)

@@ -235,7 +235,7 @@ public final class SyncController {
     /// offer while synced clip counts load in the background, or says why the key is not available. Nothing is written
     /// for a group that exists until the person confirms.
     public func turnOn() async {
-        guard !isTurningOn, !isResetting else { return }
+        guard !isTurningOn, !isResetting, !refusesWhileLocked() else { return }
         cancelInFlightTurnOn()
         let generation = turnOnGeneration
         isTurningOn = true
@@ -254,7 +254,7 @@ public final class SyncController {
             }
             inFlightWork = Task { _ = try? await openTask.value }
             let opening = try await openTask.value
-            guard generation == turnOnGeneration, !Task.isCancelled else { return }
+            guard generation == turnOnGeneration, !Task.isCancelled, !refusesWhileLocked() else { return }
             try await completeTurnOn(
                 opening: opening, me: me, layout: SyncFolderLayout(root: folder),
                 keyStore: keyStore, generation: generation
@@ -287,7 +287,7 @@ public final class SyncController {
             guard generation == turnOnGeneration, !Task.isCancelled else { return }
             inFlightWork = nil
             isTurningOn = false
-            flow = .recoveryKey(made.recoveryKey)
+            showNewRecoveryKey(made.recoveryKey)
             enable()
             await sendHistoryOfFirstDevice(me)
         case let .ready(group):
@@ -323,6 +323,7 @@ public final class SyncController {
     }
 
     public func confirmJoin() {
+        guard !refusesWhileLocked() else { return }
         cancelInFlightTurnOn()
         if let me = identity ?? (try? loadIdentity()) {
             try? FileManager.default.removeItem(at: SyncFolderLayout(root: env.folder).joinRequest(me.deviceID))
@@ -407,6 +408,7 @@ public final class SyncController {
     // MARK: The key is not here
 
     public func useRecoveryKey(_ text: String) async {
+        guard !refusesWhileLocked() else { return }
         do {
             let key = try SyncKey(recoveryKey: text)
             guard case let .needsKey(vault) = try openGroup() else {
@@ -462,10 +464,10 @@ public final class SyncController {
         let layout = SyncFolderLayout(root: env.folder)
         refreshPairingCode(layout)
         switch flow {
-        case .pairing, .waitingForApproval: collectGrant(layout)
+        case .pairing, .waitingForApproval: if !env.isLocked() { collectGrant(layout) }
         default: break
         }
-        pendingJoin = isEnabled ? findJoinRequest(layout) : nil
+        pendingJoin = isEnabled && !env.isLocked() ? findJoinRequest(layout) : nil
     }
 
     private func collectGrant(_ layout: SyncFolderLayout) {

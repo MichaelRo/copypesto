@@ -66,6 +66,6 @@ extension AppState {
     /// The recent searches are offered on an empty, focused field, but never on top of filters that Ask or a chip has
     /// already set.
     func offersRecentSearches(_ isFocused: Bool, history: [String]) -> Bool {
-        isFocused && searchText.isEmpty && !history.isEmpty && searchFilters.isEmpty
+        !isHistoryLocked && isFocused && searchText.isEmpty && !history.isEmpty && searchFilters.isEmpty
     }
 }

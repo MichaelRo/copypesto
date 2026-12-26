@@ -26,6 +26,7 @@ struct AutoBackupSheet: View {
 
     let container: ModelContainer
     let onClose: () -> Void
+    @Environment(AppState.self) private var appState: AppState
     @State private var protection = Protection.recoveryKey
     @State private var passphrase = ""
     @State private var repeated = ""
@@ -84,6 +85,7 @@ struct AutoBackupSheet: View {
         }
         .padding(20)
         .frame(width: 480)
+        .onChange(of: appState.isHistoryLocked) { _, locked in if locked, recoveryKey != nil { onClose() } }
     }
 
     private var form: some View {
@@ -201,13 +203,14 @@ struct AutoBackupSheet: View {
     }
 
     private func turnOn() async {
-        guard let folder else { return }
+        guard let folder, await appState.unlockHistoryIfNeeded() else { return }
         if protection == .recoveryKey, existingKeyExists || (try? BackupKeyStore().existingKey()) != nil {
             guard await HistoryLockPolicy.permitsSensitiveAction(
                 using: UserAuthenticator.current,
                 reason: String(localized: "Show the recovery key for your Pesto backups"),
                 requireFresh: true
             ) else { return }
+            appState.noteFreshAuthentication()
         }
         working = true
         defer { working = false }
@@ -222,7 +225,7 @@ struct AutoBackupSheet: View {
                 automatic: automatic
             )
             if case .written = result.outcome {
-                if let key = result.recoveryKey { recoveryKey = key } else { onClose() }
+                if let key = result.recoveryKey, !appState.isHistoryLockedNow() { recoveryKey = key } else { onClose() }
             } else {
                 service.disable()
                 message = "The first backup could not be written to that folder. Choose another one."

@@ -19,13 +19,13 @@ struct EveryActionUndoTests {
     }
 
     private var store: CollectionStore {
-        CollectionStore(context: container.mainContext, undoHistory: history)
+        CollectionStore(context: container.mainContext, undoHistory: history, isLocked: { false })
     }
 
     private func editor() -> ClipEditor {
         ClipEditor(
             context: container.mainContext, historyStore: nil, report: { _, work in try? work() }, didEdit: {},
-            undoHistory: history
+            undoHistory: history, isLocked: { false }
         )
     }
 

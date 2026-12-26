@@ -12,7 +12,7 @@ extension GridView {
         id: UUID, secretShown: Bool, showsNSFW: Bool, needsMedia: Bool
     ) async
     -> HoverClip? {
-        guard !appState.isHistoryLockedNow(), let storage = appState.storageService else { return nil }
+        guard let storage = appState.unlockedStorage else { return nil }
         do {
             return try await storage.hoverClip(
                 id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID,
@@ -30,7 +30,7 @@ extension GridView {
     }
 
     private func copyHoverRecognizedText(id: UUID) async -> Bool {
-        guard !appState.isHistoryLockedNow(), let storage = appState.storageService else { return false }
+        guard let storage = appState.unlockedStorage else { return false }
         do {
             let text = try await storage.hoverRecognizedText(
                 id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
@@ -296,7 +296,8 @@ extension GridView {
             report: { appState.attempt($0, $1) },
             didEdit: { filterEditGeneration += 1 },
             undoHistory: appState.undoHistory,
-            learnedRules: appState.storageService?.learnedRules
+            learnedRules: appState.storageService?.learnedRules,
+            isLocked: { appState.refusesHistoryChanges }
         )
     }
 

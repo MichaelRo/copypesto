@@ -178,6 +178,11 @@ extension AppDelegate {
             Self.pasteLogger.notice("[end] outcome=fill-in-cancelled")
             return nil
         }
+        guard !appState.isHistoryLockedNow() else {
+            Self.pasteLogger.notice("[end] outcome=locked-while-filling-in")
+            showOverlay()
+            return nil
+        }
         appState.pasteCoordinator.focusRestoration.markHidden()
         if remembers { rememberFillIns(asked, fields: fields, in: item) }
         return asked

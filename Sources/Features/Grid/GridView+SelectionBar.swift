@@ -80,7 +80,7 @@ extension GridView {
         let mark = appState.undoHistory?.recordedCount ?? 0
         Task {
             await appState.attempt("Couldn’t delete the selected clips") {
-                if let count = try await appState.storageService?.deleteItems(ids: ids, reason: .user) {
+                if let count = try await appState.unlockedStorage?.deleteItems(ids: ids, reason: .user) {
                     AutoBackupSettings().lowerBaseline(by: count)
                     appState.offerUndo(since: mark)
                 }

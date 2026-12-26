@@ -60,8 +60,12 @@ extension DataSettings {
         let container = modelContext.container
         let undoHistory = appState.undoHistory
         let total = plan.selectedCount(includingHistory: includingHistory)
-        flash(.importPaste, importingText(0, total), seconds: 3600)
         Task {
+            guard await ProtectedAction.permitted(reason: "Import clips from \(preview.appName)") else {
+                await snapshot.discard()
+                return flash(.importPaste, "Not imported.")
+            }
+            flash(.importPaste, importingText(0, total), seconds: 3600)
             do {
                 let summary = try await PasteMigrator(modelContainer: container).migrate(
                     plan: plan, from: snapshot, includingHistory: includingHistory,

@@ -182,8 +182,10 @@ saving anything copied in an app, use *App exclusions* instead.
 
 *Settings → Privacy → History lock* shows a lock screen over a blurred shelf with the Touch ID prompt inside it (or use
 your password). The history locks a set time after you last unlocked it. While it is locked, the shelf, the `pesto://`
-links, AppleScript, Shortcuts and the Control Center button cannot read or paste your clips; with the lock on,
-turning it off, exporting and importing history ask for Touch ID or your password first. Pasting a clip that
+links, AppleScript, Shortcuts and the Control Center button cannot read or paste your clips, nothing in it can be
+edited or deleted, and turning on sync, adding a device or changing how long clips are kept asks you to unlock first.
+New copies are still saved, and sync waits until you unlock. With the
+lock on, turning it off, exporting and importing history ask for Touch ID or your password. Pasting a clip that
 contains a secret keeps it off Universal Clipboard and away from other clipboard managers that respect the mark, and removes it from the
 clipboard after 30 seconds unless you copied something else by then. History can also be cleared
 when you quit or when the screen locks (*Settings → Data*). Decrypted previews are removed from memory when the

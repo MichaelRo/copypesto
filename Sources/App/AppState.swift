@@ -413,13 +413,13 @@ final class AppState {
     private func report(_ message: String, error: any Error) {
         Logger(subsystem: AppIdentity.logSubsystem, category: "UserError")
             .error("\(message, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        showUserMessage(message)
+        guard error is HistoryLockedError else { return showUserMessage(message) }
+        checkAndApplyBiometricLock(closesTextEditor: false)
+        showUserMessage(error.localizedDescription)
     }
 
-    /// Shows a message in the shelf's banner and speaks it, for a problem the person should know about that is not a
-    /// failed action.
-    /// `lasting` keeps a message for a person who was not looking when it happened (a copy that was refused while the
-    /// shelf was closed); the default is long enough to read.
+    /// Shows a message in the shelf's banner and speaks it. `lasting` keeps it for a person who was not looking when it
+    /// happened (a copy refused while the shelf was closed); the default is long enough to read.
     func showUserMessage(_ message: String, lasting: Duration? = nil) {
         lastUserError = message
         Announcer.announce(message, priority: .high)
@@ -539,6 +539,7 @@ final class AppState {
     /// `⇧⌘V` advances through items instead of opening the overlay.
     var activeStack: PasteStack?
     @ObservationIgnored var cancelActiveStack: (() -> Void)?
+    @ObservationIgnored var cancelFillInPrompt: (() -> Void)?
 
     // MARK: - AI actions
 

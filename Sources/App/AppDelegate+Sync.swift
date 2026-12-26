@@ -36,7 +36,7 @@ extension AppDelegate {
             defaults: AppDefaults.store, deviceID: deviceID, deviceName: Host.current().localizedName ?? "This Mac"
         )
         let state = appState
-        environment.isLocked = { state.isHistoryLocked }
+        environment.isLocked = { state.refusesHistoryChanges }
         let controller = SyncController(environment)
         appState.syncController = controller
         controller.resumeIfEnabled()

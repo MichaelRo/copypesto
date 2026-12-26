@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import SwiftData
 import Testing
 @testable import PestoCore
 @testable import PestoMobile
@@ -162,6 +163,54 @@ struct MobileHistoryLockTests {
 
         await library.state.unlockHistory()
         #expect(try library.state.shortcutClips(ids: [note.id]).count == 1)
+    }
+
+    @Test("while locked, no clip or collection is deleted, pinned, edited, renamed or cleared")
+    func whenLocked_thenNothingInTheHistoryChanges() async throws {
+        let library = try await library(LockSetting(true))
+        await library.state.unlockHistory()
+        let clip = try await library.add("stays")
+        let board = try #require(library.state.addCollection(named: "Work", existing: []))
+        library.state.lockHistory()
+
+        await library.state.delete([clip.id])
+        await library.state.togglePin(clip.id)
+        await library.state.setPinned([clip.id], pinned: true)
+        library.state.toggleSensitive(clip)
+        library.state.renameCollection(board, to: "Changed", existing: [board])
+        #expect(library.state.addCollection(named: "New", existing: [board]) == nil)
+        await library.state.deleteCollection(board.id)
+        await library.state.clearHistory()
+        #expect(await !library.state.createSnippet(title: nil, text: "new"))
+
+        let context = try ModelContext(#require(library.state.historyContainer))
+        let saved = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(try context.fetchCount(FetchDescriptor<ClipboardItem>()) == 1)
+        #expect(!saved.isPinned)
+        #expect(!saved.isNSFW)
+        #expect(try context.fetch(FetchDescriptor<Pinboard>()).filter { $0.id == board.id }.map(\.name) == ["Work"])
+        #expect(try !context.fetch(FetchDescriptor<Pinboard>()).contains { $0.name == "New" })
+    }
+
+    @Test("a note refused by the lock is still unsaved, so the save after the unlock writes it")
+    func whenTheLockRefusesANote_thenItIsKeptAndSavedLater() async throws {
+        let library = try await library(LockSetting(true))
+        await library.state.unlockHistory()
+        let clip = try await library.add("packing list")
+        let editor = try library.state.clipEditor(context: #require(clip.modelContext))
+        var baseline = ClipDetailsDraft(title: clip.customTitle, note: clip.userNote, tags: clip.tags)
+        var draft = baseline
+        draft.note = "for Friday"
+        library.state.lockHistory()
+
+        draft.save(to: clip, baseline: &baseline, with: editor)
+        #expect(clip.userNote == nil)
+        #expect(draft.touched(since: baseline) == [.note])
+
+        await library.state.unlockHistory()
+        draft.save(to: clip, baseline: &baseline, with: editor)
+        #expect(clip.userNote == "for Friday")
+        #expect(draft.touched(since: baseline).isEmpty)
     }
 
     @MainActor

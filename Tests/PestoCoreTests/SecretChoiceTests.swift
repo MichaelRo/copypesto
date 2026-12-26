@@ -336,7 +336,8 @@ struct SecretChoiceTests {
         let item = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
         let editor = ClipEditor(
             context: context, historyStore: nil, report: { _, body in try? body() }, didEdit: {},
-            undoHistory: service.undoHistory, learnedRules: service.learnedRules
+            undoHistory: service.undoHistory, learnedRules: service.learnedRules,
+            isLocked: { false }
         )
 
         editor.toggleSensitive(item)

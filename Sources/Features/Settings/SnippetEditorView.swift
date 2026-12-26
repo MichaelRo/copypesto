@@ -40,6 +40,8 @@ struct SnippetEditorView: View {
     var freeShortcutSlot: Int?
     let onSave: (SnippetEditorDraft) -> Void
     let onCancel: () -> Void
+    /// The editor went away with this in it, by a save or a cancel or because the history locked.
+    var onDisappear: (SnippetEditorDraft) -> Void = { _ in }
 
     private var state: SnippetDraft {
         SnippetDraft.evaluate(draft.text)
@@ -69,6 +71,7 @@ struct SnippetEditorView: View {
         }
         .padding(.vertical, 6)
         .onAppear { focus = draft.text.isEmpty ? .name : .text }
+        .onDisappear { onDisappear(draft) }
     }
 
     private var textColumn: some View {

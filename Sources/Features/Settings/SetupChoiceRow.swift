@@ -183,7 +183,7 @@ struct SetupChoiceRow: View {
     private var retentionPicker: some View {
         HStack {
             text()
-            Picker(title, selection: $retentionDays) {
+            Picker(title, selection: $retentionDays.afterUnlock(appState)) {
                 ForEach(RetentionChoices.ageDays, id: \.self) { Text(GeneralSettings.ageLabel($0)).tag($0) }
                 if !RetentionChoices.isPresetAge(retentionDays) {
                     Text(String(localized: "Custom (\(retentionDays) days)")).tag(retentionDays)

@@ -246,6 +246,7 @@ struct MobileTransferTests {
             isEnabled: { true }
         )
         let library = try await MobileTestLibrary(lock: lock)
+        #expect(await lock.unlock())
         let board = try #require(library.state.addCollection(named: "Private", existing: []))
         let clip = try await library.add("Keep private")
         library.state.moveToCollection(clip, collectionID: board.id)

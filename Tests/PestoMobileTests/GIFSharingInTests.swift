@@ -12,7 +12,7 @@ struct GIFSharingInTests {
     @Test("a GIF offered beside a still copy of its first frame is captured whole")
     func whenAGIFComesWithAStill_thenTheGIFIsKept() async throws {
         let gif = Data([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3B])
-        let still = try #require(UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in })
+        let still = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in }
         let provider = NSItemProvider()
         provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) {
             $0(still, nil)

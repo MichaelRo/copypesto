@@ -12,6 +12,7 @@ import UIKit
 struct MobileLinkPreviewTests {
     private final class Calls {
         var urls: [URL] = []
+        var fails = false
     }
 
     private struct Fixture {
@@ -134,14 +135,14 @@ struct MobileLinkPreviewTests {
     func whenTransientFetchFails_thenItRetriesNextTime() async throws {
         let library = try await MobileTestLibrary()
         let calls = Calls()
-        var fail = true
+        calls.fails = true
         let recovered = URLPreviewResult(
             title: "Recovered", ogImageData: Data([1, 2, 3]), faviconData: nil, siteName: "Example"
         )
         library.state.linkPreviewLoader = LinkPreviewLoader(
             fetch: { url in
                 calls.urls.append(url)
-                if fail { throw URLError(.notConnectedToInternet) }
+                if calls.fails { throw URLError(.notConnectedToInternet) }
                 return recovered
             },
             isEnabled: { true }, nsfwMode: { .show }
@@ -151,7 +152,7 @@ struct MobileLinkPreviewTests {
         _ = await library.state.loadLinkPreview(for: item)
         #expect(!item.linkPreviewFetched)
 
-        fail = false
+        calls.fails = false
         _ = await library.state.loadLinkPreview(for: item)
         #expect(calls.urls.count == 2)
         #expect(item.linkPreviewFetched)

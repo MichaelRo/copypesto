@@ -70,22 +70,19 @@ struct BackupStatusLine: View {
     let lastMessage: String?
     let pulse: Int
     let automatic: Bool
+    let deleteFailed: Bool
     let nextText: String?
     @State private var pulsing = false
 
     private var detail: String {
         switch chip {
         case .off: ""
-        case .waiting: String(localized: "No backup has been written yet. It updates by itself after you copy.")
+        case .waiting: BackupMessages.waiting(automatic: automatic)
         case let .upToDate(date):
             String(
                 localized: "Up to date. \(BackupMessages.size(lastBytes)), saved \(BackupStatus.lastBackupText(date))."
             )
-        case .paused:
-            String(localized: """
-            You cleared everything and kept the backup, so it still holds your old clips. \
-            Automatic backup waits until you choose.
-            """)
+        case .paused: BackupMessages.paused(deleteFailed: deleteFailed)
         case let .needsYou(problem): lastMessage ?? problem.explanation
         }
     }

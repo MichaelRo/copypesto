@@ -5,7 +5,6 @@ import SwiftUI
 /// What the history amounts to, at the top of Data: how many clips, how much disk, how old the oldest is. Counts and
 /// sizes only, so it needs no unlock. Backup state is not here: the chips and the Backup card say it (ADR 0012).
 struct DataStatStrip: View {
-    @Environment(AppState.self) private var appState: AppState
     @State private var snapshot: PrivacySnapshot?
 
     static let statIDs = ["clips", "disk", "oldest"]
@@ -13,10 +12,10 @@ struct DataStatStrip: View {
     var body: some View {
         SettingsStatStrip(stats: [
             SettingsStat(id: "clips", value: clipsText, label: "Clips"),
-            SettingsStat(id: "disk", value: snapshot.map { Self.sizeText($0.totalBytes) } ?? "…", label: "On disk"),
+            SettingsStat(id: "disk", value: snapshot.map { Self.sizeText($0.bytesOnDisk) } ?? "…", label: "On disk"),
             SettingsStat(id: "oldest", value: oldestText, label: "Oldest clip")
         ])
-        .task { await refresh() }
+        .followsHistory($snapshot)
     }
 
     private var clipsText: String {
@@ -30,9 +29,5 @@ struct DataStatStrip: View {
 
     private static func sizeText(_ bytes: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-    }
-
-    private func refresh() async {
-        snapshot = await appState.privacySnapshot?()
     }
 }

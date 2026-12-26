@@ -45,6 +45,9 @@ against overwriting a good backup with a damaged or shrunken history.
 - Pass 2 applies tombstones, then collections, then ingests each clip through `StorageService.ingest` (re-authenticating
   every chunk so sealing, masking and deduplication apply; idempotent on re-restore). Any `.pestobackup` restores on
   either Mac or iOS (iOS ignores Mac settings records and says so).
+- On Mac, opening a `.pestobackup` file from Finder fills in the restore sheet (`AppState.pendingRestoreFile`) and
+  nothing more: the History Lock's authentication, the secret, the preview and Restore stay the person's. During launch
+  the file waits, and the lost-key window takes it if that is what launch shows.
 
 **Mac automatic backup (`AutoBackupService`) & shrink guard (`AutoBackupGuard`).**
 - One file per Mac (`Pesto Backup – <Mac name> (<8-char device id>).pestobackup`, default folder iCloud Drive `Pesto`),
@@ -55,6 +58,7 @@ against overwriting a good backup with a damaged or shrunken history.
   fails decryption (`BackupExportSummary.unreadableIDs`), the user kept the backup after Clear Everything, or clip count
   falls below half the high-water baseline (histories < 10 clips exempt; baseline drops only on confirmed replace or
   deliberate retention/clear removals).
+- Clear Everything with *Delete Backup* forgets the last backup's date, and says so when the file could not be deleted.
 
 **iOS manual backup (`ManualBackupWriter`).**
 - By hand only via Settings → Data → Backup (*Back Up Now…* / *Restore from Backup…*): no schedule and no remembered

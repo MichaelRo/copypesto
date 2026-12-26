@@ -7,15 +7,16 @@ public struct PrivacySnapshot: Sendable, Equatable {
     public let pinnedCount: Int
     public let maskedSecretCount: Int
     public let oldest: Date?
-    public let totalBytes: Int
+    /// What Pesto's folder takes on disk.
+    public let bytesOnDisk: Int
 
     public init(
-        clipCount: Int, pinnedCount: Int, maskedSecretCount: Int, oldest: Date?, totalBytes: Int = 0
+        clipCount: Int, pinnedCount: Int, maskedSecretCount: Int, oldest: Date?, bytesOnDisk: Int = 0
     ) {
         self.clipCount = clipCount
         self.pinnedCount = pinnedCount
         self.maskedSecretCount = maskedSecretCount
         self.oldest = oldest
-        self.totalBytes = totalBytes
+        self.bytesOnDisk = bytesOnDisk
     }
 }

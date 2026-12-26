@@ -22,6 +22,7 @@ struct AutoBackupServiceTests {
     func service(
         secrets: MemorySecrets = MemorySecrets(),
         isPersistentStore: Bool = true,
+        macName: String = "Test Mac",
         verifyWritten: (@Sendable (URL, BackupKey) throws -> Void)? = nil
     ) throws
     -> (AutoBackupService, UserDefaults) {
@@ -29,7 +30,7 @@ struct AutoBackupServiceTests {
         let service = AutoBackupService(
             container: container, settings: AutoBackupSettings(defaults: defaults),
             keyStore: BackupKeyStore(secrets: secrets), defaults: defaults, deviceID: { "mac-a" },
-            macName: { "Test Mac" }, isPersistentStore: isPersistentStore,
+            macName: { macName }, isPersistentStore: isPersistentStore,
             verifyWritten: verifyWritten ?? { url, key in _ = try BackupFile.verify(
                 url: url,
                 credential: .recoveryKey(key)
@@ -52,7 +53,7 @@ struct AutoBackupServiceTests {
         folder.appendingPathComponent(AutoBackupSettings.fileName(forMac: "Test Mac", deviceID: "mac-a"))
     }
 
-    private var previousFile: URL {
+    var previousFile: URL {
         backupFile.deletingPathExtension().appendingPathExtension("previous.pestobackup")
     }
 
@@ -456,22 +457,6 @@ struct AutoBackupServiceTests {
 }
 
 extension AutoBackupServiceTests {
-    @Test("deleting the backup with Clear Everything removes the file and its previous copy")
-    func whenClearedAndBackupDeleted_thenTheFilesAreGone() async throws {
-        let (service, defaults) = try service()
-        defer { clean(defaults) }
-        try await ingest("first")
-        _ = try await service.enable(passphrase: nil, folder: folder, includeSensitive: false, iterations: 1000)
-        try await ingest("second")
-        _ = await service.backUpNow()
-        #expect(FileManager.default.fileExists(atPath: previousFile.path))
-
-        await service.afterClearEverything(deleteBackup: true)
-
-        #expect(!FileManager.default.fileExists(atPath: backupFile.path))
-        #expect(!FileManager.default.fileExists(atPath: previousFile.path))
-    }
-
     @Test("a file in the folder that this Mac's key does not open is left alone")
     func whenTheFileIsUnderAnotherKey_thenItIsNotReplaced() async throws {
         let (service, defaults) = try service()

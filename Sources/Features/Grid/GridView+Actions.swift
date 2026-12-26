@@ -62,7 +62,9 @@ extension GridView {
         if displayedItems.count != expectedCount {
             let next = Array(cachedFilteredItems.prefix(limit))
             displayedItems = next
-            displayedIndexByID = Dictionary(uniqueKeysWithValues: next.enumerated().map { ($1.id, $0) })
+            displayedIndexByID = Dictionary(
+                next.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }
+            )
         }
     }
 

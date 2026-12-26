@@ -6,7 +6,7 @@ import SwiftData
 public extension StorageService {
     private static let privacyLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "Privacy")
 
-    func privacySnapshot() async throws -> PrivacySnapshot {
+    func privacySnapshot(folder: URL = AppPaths.supportDirectory) async throws -> PrivacySnapshot {
         let clips = try modelContext.fetchCount(FetchDescriptor<ClipboardItem>())
         let pinned = try modelContext.fetchCount(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.isPinned }))
         let masked = try modelContext.fetchCount(
@@ -15,12 +15,9 @@ public extension StorageService {
         var oldestQuery = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp)])
         oldestQuery.fetchLimit = 1
         let oldest = try modelContext.fetch(oldestQuery).first?.timestamp
-        var totalBytes = 0
-        try await forEachClip(saves: false) { item in
-            totalBytes += item.byteSize
-        }
-        return PrivacySnapshot(
-            clipCount: clips, pinnedCount: pinned, maskedSecretCount: masked, oldest: oldest, totalBytes: totalBytes
+        return await PrivacySnapshot(
+            clipCount: clips, pinnedCount: pinned, maskedSecretCount: masked, oldest: oldest,
+            bytesOnDisk: Task.detached { StorageFootprint.allocatedBytes(in: folder) }.value
         )
     }
 

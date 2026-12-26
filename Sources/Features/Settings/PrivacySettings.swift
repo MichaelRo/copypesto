@@ -4,10 +4,8 @@ import SwiftUI
 
 /// What Pesto promises about your clips and what it has refused to keep. Numbers only: nothing here shows clip content.
 struct PrivacySettings: View {
-    @Environment(AppState.self) private var appState: AppState
     @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.autoBackupEnabled) private var autoBackup: Bool
-    @State private var snapshot: PrivacySnapshot?
     @State private var stats: PrivacyStats
     @State private var showingDetails = false
     private let statsOverride: PrivacyStats?
@@ -97,7 +95,7 @@ struct PrivacySettings: View {
                 }
             }
         }
-        .task { await refresh() }
+        .task { if statsOverride == nil { stats = PrivacyStatsStore().stats } }
         .sheet(isPresented: $showingDetails) {
             PrivacyDetailsSheet(
                 encryptionSummary: encryptionSummary,
@@ -124,11 +122,6 @@ struct PrivacySettings: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(AccessibilityID.privacyFact(id))
-    }
-
-    private func refresh() async {
-        snapshot = await appState.privacySnapshot?()
-        if statsOverride == nil { stats = PrivacyStatsStore().stats }
     }
 }
 

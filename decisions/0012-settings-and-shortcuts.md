@@ -12,7 +12,7 @@ and setup-review experience across Mac and iOS that helps users discover useful 
 - Seven topic-based panes (`SettingsSection`) in a hand-drawn sidebar (so selection uses `@Environment(\.pestoAccent)`,
   not system blue): **General, Appearance, Privacy, Shortcuts, Collections, Snippets, Data**.
 - Each pane is a single grouped `Form` starting with pinned `SettingsPaneHeader`. **Data** pins a top stat strip
-  (`DataStatStrip`: Clips, On disk, Oldest clip — no Backup stat tile), followed by Retention, adjacent **Backup** and
+  (`DataStatStrip`: Clips, On disk (what Pesto's folder takes), Oldest clip; no Backup stat tile), followed by Retention, adjacent **Backup** and
   **Sync** cards (each with a switch that opens its setup sheet, honest consequence copy — "Deleting a clip on one device
   deletes it on all." / "Sync keeps the devices where you turn it on matching. It is not a backup.", warning only when
   sync is on with no backup — and folder/secrets rows), Capture rules, Found on this Mac, Import & export, Maintenance

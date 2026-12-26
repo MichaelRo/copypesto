@@ -46,11 +46,13 @@ struct StartOverSettings: View {
                 )
             }
         }
-        .task { snapshot = await appState.privacySnapshot?() }
+        .followsHistory($snapshot)
         .alert("Clear everything?", isPresented: $confirmingClear) {
             Button("Cancel", role: .cancel) {}
             if hasBackup {
-                Button("Clear and Keep Backup") { Task { await clearEverything(deleteBackup: false) } }
+                Button("Clear and Keep Backup", role: .destructive) {
+                    Task { await clearEverything(deleteBackup: false) }
+                }
                 Button("Clear and Delete Backup", role: .destructive) {
                     Task { await clearEverything(deleteBackup: true) }
                 }
@@ -74,8 +76,14 @@ struct StartOverSettings: View {
         }
         do {
             let removed = try await appState.clearEverything?() ?? 0
-            await AutoBackupHolder.service?.afterClearEverything(deleteBackup: deleteBackup)
+            let backupHandled = await AutoBackupHolder.service?.afterClearEverything(deleteBackup: deleteBackup) ?? true
             message = String(localized: "Cleared \(removed) clips.")
+            if !backupHandled {
+                message? += " " + String(localized: """
+                The backup couldn\u{2019}t be deleted, so it is paused. Delete it in Finder, and the file marked \
+                \u{201C}previous\u{201D} beside it.
+                """)
+            }
         } catch {
             message = "Couldn\u{2019}t clear everything: \(error.localizedDescription)"
         }

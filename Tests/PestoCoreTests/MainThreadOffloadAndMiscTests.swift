@@ -122,9 +122,9 @@ struct MainThreadOffloadAndMiscTests {
         }
     }
 
-    @Test("privacySnapshot sums byteSize and CollectionStore clears matching tombstones")
+    @Test("privacySnapshot measures the folder and CollectionStore clears matching tombstones")
     @MainActor
-    func whenPrivacySnapshotAndCollectionInsertRun_thenTotalBytesAndTombstoneClearWork() async throws {
+    func whenPrivacySnapshotAndCollectionInsertRun_thenBytesOnDiskAndTombstoneClearWork() async throws {
         let container = try ModelContainerSetup.makeInMemory()
         let service = StorageService(modelContainer: container)
         let one = Data("hello world".utf8)
@@ -137,8 +137,12 @@ struct MainThreadOffloadAndMiscTests {
             typeIdentifier: "public.utf8-plain-text", payload: two, payloadString: String(repeating: "A", count: 256),
             contentHash: "b2"
         ))
-        let snapshot = try await service.privacySnapshot()
-        #expect(snapshot.totalBytes == one.count + two.count)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(count: 50_000).write(to: folder.appendingPathComponent("clips.store"))
+        let snapshot = try await service.privacySnapshot(folder: folder)
+        #expect(snapshot.bytesOnDisk >= 50_000)
 
         let context = ModelContext(container)
         let boardID = UUID()

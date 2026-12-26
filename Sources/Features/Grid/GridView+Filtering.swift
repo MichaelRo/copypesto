@@ -132,7 +132,9 @@ extension GridView {
             pinboards.first { $0.id == pid }?.isSmart == false
         } ?? false
         let sliced = Array(filtered.items.prefix(displayLimit))
-        let indexByID = Dictionary(uniqueKeysWithValues: sliced.enumerated().map { ($1.id, $0) })
+        let indexByID = Dictionary(
+            sliced.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }
+        )
         if isUpdate, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
             withAnimation(Motion.animation(.pestoMove)) {
                 cachedFilteredItems = filtered.items

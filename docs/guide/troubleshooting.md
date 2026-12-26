@@ -24,6 +24,11 @@ When updating from version 1.0.0 to 1.0.1 or later, macOS asks to confirm access
 - The app you copied from may be on the exclusion list (password managers are). Check *Settings → Privacy → App exclusions*.
 - Concealed copies (a password manager's "copy password") are dropped on purpose.
 
+## Pesto says it couldn't save what you copied
+Your disk may be full. The copy is still on the clipboard, so you can paste it, but it is not in your history. Free some
+space, then copy it again. If the message names your Keychain instead, Pesto could not use the key that
+opens your history. Quit and reopen Pesto, answer *Always Allow* if macOS asks, and copy it again.
+
 ## The shelf shows a blurred history
 The history lock is on. Authenticate with Touch ID or your password. Change it in *Settings → Privacy → History lock*.
 

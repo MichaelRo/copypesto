@@ -48,6 +48,7 @@ struct LearnedRuleAddSheet: View {
             switch kind {
             case .site:
                 TextField("Site, such as example.com", text: $site)
+                    .onSubmit(add)
                     .accessibilityIdentifier(AccessibilityID.learnedRuleSite)
                 Text("Links and pictures from this site are covered. Pesto still keeps them.").pestoCaption()
             case .app:
@@ -57,6 +58,7 @@ struct LearnedRuleAddSheet: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.learnedRuleApp)
                 TextField("Or a bundle ID, such as com.example.app", text: $bundleID)
+                    .onSubmit(add)
                     .accessibilityIdentifier(AccessibilityID.learnedRuleBundleID)
                 Text("New copies from this app arrive covered. Pesto still keeps them.").pestoCaption()
             }
@@ -76,6 +78,7 @@ struct LearnedRuleAddSheet: View {
     }
 
     private func add() {
+        guard canAdd else { return }
         switch kind {
         case .site: store.coverSite(site)
         case .app:

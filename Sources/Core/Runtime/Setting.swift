@@ -134,6 +134,7 @@ public enum Setting {
     public static let autoBackupSkippedLarge = SettingKey("autoBackupSkippedLarge", default: 0)
     public static let autoBackupLastClipCount = SettingKey("autoBackupLastClipCount", default: 0)
     public static let autoBackupPausedAfterClear = SettingKey("autoBackupPausedAfterClear", default: false)
+    public static let autoBackupDeleteFailed = SettingKey("autoBackupDeleteFailed", default: false)
     public static let autoBackupRunsAutomatically = SettingKey("autoBackupRunsAutomatically", default: true)
     public static let autoBackupProtection = SettingKey("autoBackupProtection", default: "")
     public static let autoBackupProblem = SettingKey("autoBackupProblem", default: "")
@@ -254,7 +255,8 @@ public enum Setting {
         biometricLockTimeoutMinutes.name, historyLockSwitchedOnAt.name, lastManualBackup.name,
         autoBackupEnabled.name, autoBackupFolder.name, autoBackupHeader.name, autoBackupLastDate.name,
         autoBackupLastBytes.name, autoBackupIncludesSecrets.name, autoBackupSkippedLarge.name,
-        autoBackupLastClipCount.name, autoBackupPausedAfterClear.name, autoBackupRunsAutomatically.name,
+        autoBackupLastClipCount.name, autoBackupPausedAfterClear.name, autoBackupDeleteFailed.name,
+        autoBackupRunsAutomatically.name,
         autoBackupProtection.name, autoBackupProblem.name,
         authenticationGraceMinutes.name, linkPreviews.name,
         appleIntelligenceEnabled.name, pinnedWindowAutoPaste.name, stackAdvanceKey.name, pictureSaveFolder.name,

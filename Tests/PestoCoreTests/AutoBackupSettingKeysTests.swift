@@ -15,6 +15,7 @@ struct AutoBackupSettingKeysTests {
         (.init(Setting.autoBackupSkippedLarge), "autoBackupSkippedLarge"),
         (.init(Setting.autoBackupLastClipCount), "autoBackupLastClipCount"),
         (.init(Setting.autoBackupPausedAfterClear), "autoBackupPausedAfterClear"),
+        (.init(Setting.autoBackupDeleteFailed), "autoBackupDeleteFailed"),
         (.init(Setting.autoBackupRunsAutomatically), "autoBackupRunsAutomatically"),
         (.init(Setting.autoBackupProtection), "autoBackupProtection"),
         (.init(Setting.autoBackupProblem), "autoBackupProblem")

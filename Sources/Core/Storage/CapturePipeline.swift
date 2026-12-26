@@ -6,6 +6,12 @@ import os
 /// a new one; a copy over the size limit is refused with its message. The app supplies the two outlets (a sound, a
 /// banner), so the decision can be tested without either.
 public struct CapturePipeline: Sendable {
+    static let notSavedMessage = String(
+        localized: "Pesto couldn\u{2019}t save what you copied. Your disk may be full."
+    )
+    static let keyFailedMessage = String(
+        localized: "Pesto couldn\u{2019}t save what you copied. It couldn\u{2019}t use its key in your Keychain."
+    )
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Capture")
 
     private let storage: StorageService
@@ -36,8 +42,14 @@ public struct CapturePipeline: Sendable {
             await didStore()
         } catch let tooLarge as ClipSizePolicy.TooLarge {
             await didRefuse(tooLarge.message)
+        } catch is CancellationError {
+            // The history was cleared while this copy was being stored.
+        } catch let turnedAway as MediaAdmissionError {
+            Self.logger.notice("Capture not kept: \(turnedAway.localizedDescription, privacy: .public)")
+            if turnedAway == .unavailable { await didRefuse(turnedAway.localizedDescription) }
         } catch {
             Self.logger.error("Ingest failed: \(error.localizedDescription, privacy: .public)")
+            await didRefuse(error is BlobEncryption.Error ? Self.keyFailedMessage : Self.notSavedMessage)
         }
     }
 }

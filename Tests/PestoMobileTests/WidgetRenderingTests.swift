@@ -154,6 +154,34 @@ struct WidgetRenderingTests {
         )
     }
 
+    @Test("on a Clear or Tinted Home Screen no card is a solid block its text is lost in")
+    func whenFlattened_thenOnlyTextAndPicturesAreOpaque() throws {
+        let clips = try snapshot().clips
+        try FileManager.default.createDirectory(at: Self.output, withIntermediateDirectories: true)
+        for clip in clips {
+            for isWholeWidget in [false, true] {
+                let tile = WidgetCardTile(
+                    clip: clip, now: now, palette: WidgetPalette(theme: .brand, isDark: false),
+                    isWholeWidget: isWholeWidget
+                )
+                .frame(width: 150, height: 150)
+                .environment(\.widgetRenderingMode, .accented)
+                let image = try #require(ImageRenderer(content: tile).uiImage)
+                RenderedImage.saveForReview(image, to: Self.output.appendingPathComponent(
+                    "accented-\(clip.kind)-\(clip.text.prefix(4))-\(isWholeWidget ? "whole" : "card").png"
+                ))
+                let pixels = try RenderedImage.pixels(image)
+                let alphas = stride(from: 3, to: pixels.count, by: 4).map { pixels[$0] }
+                let opaque = Double(alphas.count { $0 > 128 }) / Double(alphas.count)
+                if clip.kind == .image {
+                    #expect(opaque > 0.1, "the picture is drawn, \(clip.text)")
+                } else {
+                    #expect(opaque < 0.3, "\(clip.kind) \(opaque)")
+                }
+            }
+        }
+    }
+
     @Test("a widget set to a collection draws its clips, its empty state and Choose a collection, in every family")
     func whenSetToACollection_thenItsStatesRender() throws {
         let full = try snapshot()

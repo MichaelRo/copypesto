@@ -117,6 +117,7 @@ extension MobileAppState {
             return nil
         }
         let previous = quickInsertWrites
+        previous?.cancel()
         let now = clock()
         let writeContext = QuickInsertWriteContext(
             expectedGeneration: expectedGeneration,
@@ -168,6 +169,11 @@ extension MobileAppState {
                     .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
                 gifsStore.removeAll()
             }
+            if canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil {
+                await Self.syncPicturesLoggingFailure(
+                    for: set, in: context.container, store: writeTarget.pictures, key: key
+                )
+            }
             if canCommitQuickInsert(expectedGeneration: context.expectedGeneration) == nil {
                 cleanupSidecarsIfInactive(writeTarget)
             }
@@ -178,8 +184,7 @@ extension MobileAppState {
             lastQuickInsertSet = nil
             quickInsertTextCache.removeAll()
             currentTarget.file.remove()
-            currentTarget.gifs.removeAll()
-            currentTarget.thumbs.removeAll()
+            currentTarget.removeSidecars()
         }
     }
 
@@ -194,8 +199,7 @@ extension MobileAppState {
 
     private func cleanupSidecarsIfInactive(_ target: QuickInsertTarget) {
         if historyLock.holdsOutsideSurfaces || quickInsert?.isEnabled() != true {
-            target.thumbs.removeAll()
-            target.gifs.removeAll()
+            target.removeSidecars()
         }
     }
 
@@ -238,6 +242,20 @@ extension MobileAppState {
         } catch {
             quickInsertLogger
                 .error("Quick-insert thumbnails not synced: \(error.localizedDescription, privacy: .public)")
+            store.removeAll()
+        }
+    }
+
+    /// Last, because it is the slowest: the set is already usable, and a picture with no file is copied small.
+    @concurrent
+    private static func syncPicturesLoggingFailure(
+        for set: QuickInsertSet, in container: ModelContainer, store: QuickInsertPictureStore, key: SymmetricKey
+    ) async {
+        do {
+            try store.sync(wanted: QuickInsertPictureStore.wanted(for: set, in: ModelContext(container)), with: key)
+        } catch {
+            quickInsertLogger
+                .error("Quick-insert pictures not synced: \(error.localizedDescription, privacy: .public)")
             store.removeAll()
         }
     }
@@ -356,8 +374,7 @@ extension MobileAppState {
             try target.file.write(filtered, with: key)
             lastQuickInsertSet = filtered
             for id in removedIDs {
-                target.thumbs.remove(id: id)
-                target.gifs.remove(id: id)
+                target.removeSidecars(id: id)
             }
         } catch {
             Self.quickInsertLogger
@@ -378,8 +395,7 @@ extension MobileAppState {
         guard let target = quickInsert, target.isEnabled() else { return }
         // What the keyboard saved and still shows is history too: cleared with it, and hidden under the lock.
         target.additions.remove()
-        target.gifs.removeAll()
-        target.thumbs.removeAll()
+        target.removeSidecars()
         do {
             let options = target.options()
             // Locked or emptied, the keyboard still saves copies as the person chose; it only shows none of them.
@@ -406,19 +422,18 @@ extension MobileAppState {
         guard let target = quickInsert else { return }
         target.file.remove()
         target.additions.remove()
-        target.gifs.removeAll()
-        target.thumbs.removeAll()
+        target.removeSidecars()
         target.keys.remove()
         scheduleSidecarCleanupAfterInFlight(target: target, expectedGeneration: expectedGeneration)
     }
 
     private func scheduleSidecarCleanupAfterInFlight(target: QuickInsertTarget, expectedGeneration: UInt64) {
         guard let inFlight = quickInsertWrites else { return }
+        inFlight.cancel()
         Task { [weak self] in
             await inFlight.value
             guard let self, self.quickInsertGeneration == expectedGeneration else { return }
-            target.thumbs.removeAll()
-            target.gifs.removeAll()
+            target.removeSidecars()
         }
     }
 }

@@ -27,6 +27,7 @@ final class KeyboardViewController: UIInputViewController {
     /// The last write of the additions file; each write waits for the one before, so an older list never lands last.
     private var additionsWrite: Task<Void, Never>?
     private var isAppearing = false
+    private var isShown = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
     private var lockExpiryTask: Task<Void, Never>?
@@ -121,21 +122,23 @@ final class KeyboardViewController: UIInputViewController {
         let requested = textDocumentProxy.keyboardAppearance
         let isDark = appearance.resolve(
             requested: requested, screen: view.window?.screen.traitCollection.userInterfaceStyle,
-            inherited: traitCollection.userInterfaceStyle
+            inherited: traitCollection.userInterfaceStyle, isShown: isShown
         )
-        let style = KeyboardAppearanceStyle.style(for: requested)
+        let style = KeyboardAppearanceStyle.style(isDark: isDark)
         if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
         if model.appearanceIsDark != isDark { model.appearanceIsDark = isDark }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        isShown = true
         followHostAppearance()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isAppearing = false
+        isShown = false
         cancelLoad()
         lockExpiryTask?.cancel()
         lockExpiryTask = nil

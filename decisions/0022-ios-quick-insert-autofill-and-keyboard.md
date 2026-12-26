@@ -18,8 +18,8 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   its thumbnail/GIF sidecars so background sync rewrites on a locked phone never wipe the set, **3 MB** read cap) under
   a dedicated random 256-bit key (`AppIdentity.quickInsertKeyAccount`) in Keychain
   group `$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert` shared only by `PestoMobile`, `PestoAutoFill` and
-  `PestoKeyboard` (this-device-only, never synchronized). **This key opens only the quick-insert set, its thumbnail and
-  GIF sidecars, and the HKDF-derived keyboard additions file.**
+  `PestoKeyboard` (this-device-only, never synchronized). **This key opens only the quick-insert set, its thumbnail,
+  GIF and picture sidecars, and the HKDF-derived keyboard additions file.**
 - **Eligibility (`ShortcutClipSearch.isOfferedOutsidePesto`):** never secrets (including pictures whose OCR text holds
   a secret), pending clips, content-filter-flagged clips, expiring clips, `.file` clips or locked-collection clips
   (ADR 0003). Emptied on Clear History and History Lock (unless `Setting.showsClipsOutsideWhileLocked` is on, ADR 0020);
@@ -36,7 +36,14 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   AAD, `.completeFileProtectionUntilFirstUserAuthentication`, opened on demand when drawn); animated GIFs live in
   `quick-insert-gifs/<clip id>.<revision>.pestogif` (`QuickInsertGIFStore`, up to 8 GIFs, ≤ 6 MB each / 24 MB total,
   same key, AAD `quick-insert-gif:<clip id>:<revision>`, `.completeFileProtectionUntilFirstUserAuthentication`, skipping
-  re-sealing unchanged revisions). Both sidecar folders are removed on clear/lock/off/error.
+  re-sealing unchanged revisions). All sidecar folders are removed on clear/lock/off/error.
+- **Picture sidecars (`QuickInsertPictureStore`):** what the keyboard copies for a still is the picture and not its
+  thumbnail, which pasted as a blurry stamp. Up to 24 pictures (12 of them the pinned ones, then the newest), ≤ 3 MB
+  each and 24 MB total, live in `quick-insert-pictures/<clip id>.<revision>.pestopicture` (same key, AAD
+  `quick-insert-picture:<clip id>:<revision>`, same protection class and eligibility as the set). A JPEG or PNG that fits
+  keeps its pixels byte for byte and loses its metadata (place, camera, dates, a generator's prompt); anything else is
+  drawn again, at 4096 px or as much smaller as 3 MB takes. The app writes them last, one at a time, and stops when the
+  set is emptied; the keyboard opens one only on a tap, and never decodes it.
 
 **AutoFill text insertion (`PestoAutoFill`, `net.copypesto.pesto.autofill`).**
 - `Info.plist` declares `ProvidesTextToInsert` and `ProvidesPasswords` (no passkeys or OTPs; pinned by
@@ -50,13 +57,18 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
 - **Opt-in, no network, no typing into host apps:** requires Full Access to read `QuickInsertFile` (without Full Access,
   offers a numbers-and-punctuation pad meeting Guideline 4.4.1 without reading the set). Never opens SwiftData or holds
   the history/inbox-private/sync keys; `ExtensionBinaryNetworkTests` verifies zero network symbols in the extension.
+- **Light and dark, text size:** once it is on screen the keyboard is drawn in the inherited trait, which is what iOS
+  draws the ground and the Globe row in. `keyboardAppearance` decides only until then: iOS turns a field's "default" into
+  dark or light when the field gets focus and leaves it there when the phone changes (`KeyboardAppearanceStyle`). The
+  height is fixed, so text stops growing at the first accessibility size.
 - **Shelf layout, sizes & cards:** **All** is newest first; chosen collection chips, round Search key, gear chip
   (opening Keyboard Settings, which opens Pesto via plain responder-chain `UIApplication.open` only on tap with Full
   Access, never a string selector), and iOS bottom row. Three sizes (`Small`, **`System`** default matching iOS keyboard
   height, `Large`; legacy `medium` decodes as `.system`).
 - **Pictures & screen capture:** tapping an animated GIF card copies its full sealed GIF from `QuickInsertGIFStore`
-  (≤ 6 MB) to `UIPasteboard.general`, falling back to its bounded thumbnail for stills (`localOnly: true`, 120 s expiry,
-  `"Copied, paste it"`). Pictures with secret-scanned OCR text offer a `text.viewfinder` badge / long-press **Insert
+  (≤ 6 MB) to `UIPasteboard.general`, and a still copies its picture from `QuickInsertPictureStore`
+  (`localOnly: true`, 120 s expiry, `"Copied, paste it"`). A picture beyond the 24 copies its thumbnail and says so:
+  `"Small copy. The original is in Pesto."` Pictures with secret-scanned OCR text offer a `text.viewfinder` badge / long-press **Insert
   Text** / VoiceOver action inserting the text. Active `sceneCaptureState` covers the keyboard strip (ADR 0020).
 - **On-device search & Ask in Pesto's own field:** letter keys type **only** into Pesto's own search field (never into
   the host app), keeping the shelf's exact height (`KeyboardSearchLayout`), supporting the person's active keyboard

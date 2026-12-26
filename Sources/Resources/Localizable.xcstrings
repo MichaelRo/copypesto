@@ -6513,6 +6513,17 @@
         }
       }
     },
+    "Small copy. The original is in Pesto." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small copy. The original is in Pesto."
+          }
+        }
+      }
+    },
     "Smart" : {
       "extractionState" : "manual",
       "localizations" : {

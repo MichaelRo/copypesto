@@ -113,6 +113,8 @@ struct KeyboardRootView: View {
                 SceneCaptureReader { isScreenCaptured = $0 }
             }
         }
+        // The keyboard's height is fixed, so past this size keys and cards would cut their text.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .environment(\.colorScheme, keyboardColorScheme)
         .environment(\.pestoAccent, resolvedAccent)
         .environment(\.pestoAccentLabel, resolvedAccentLabel)
@@ -351,6 +353,7 @@ struct KeyboardRootView: View {
         let announcement = switch kind {
         case .inserted: String(localized: "Inserted ✓")
         case .copiedImage: String(localized: "Copied, paste it")
+        case .copiedSmallImage: String(localized: "Small copy. The original is in Pesto.")
         }
         UIAccessibility.post(notification: .announcement, argument: announcement)
         Task { @MainActor in

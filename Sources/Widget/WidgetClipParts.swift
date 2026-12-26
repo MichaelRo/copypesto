@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import WidgetKit
 
 /// The quiet line at a card's foot: where it came from and its age as the card writes it, then the pin in the accent;
 /// for a moment after an in-place copy, Copied in the accent instead.
@@ -53,6 +54,8 @@ struct WidgetPicture: View {
     var sourceBundleID: String?
     var signals: PictureSignals?
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     /// The foot line's height in a tile, which a wide picture shown whole clears (ADR 0015).
     private nonisolated static let footerBand: CGFloat = 28
 
@@ -68,7 +71,7 @@ struct WidgetPicture: View {
             if fit.fills {
                 Color.clear
                     .overlay(alignment: fit == .fillFromTop ? .top : .center) {
-                        Self.image(image).resizable().scaledToFill()
+                        Self.filling(image)
                     }
                     .clipped()
                     .contentShape(.rect)
@@ -79,7 +82,7 @@ struct WidgetPicture: View {
                             PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: Self.footerBand)
                         }
                         placement {
-                            Self.image(image).resizable().scaledToFill()
+                            Self.filling(image)
                         }
                     }
                     .clipped()
@@ -98,12 +101,19 @@ extension WidgetPicture {
     @ViewBuilder
     private func backdrop(_ image: PlatformImage, isTransparent: Bool) -> some View {
         switch PictureBackdrop.decide(hasTransparency: isTransparent) {
+        case .blurredCopy where renderingMode != .fullColor:
+            Color.clear
         case .blurredCopy:
             Color.black
                 .overlay { Self.image(image).resizable().scaledToFill().blur(radius: 14).opacity(0.7) }
         case .cardGround:
             Color.clear
         }
+    }
+
+    /// In its own colors on a Clear or Tinted Home Screen too, where it would otherwise be one block of the tint.
+    private static func filling(_ image: PlatformImage) -> some View {
+        Self.image(image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
     }
 
     static func image(_ image: PlatformImage) -> Image {

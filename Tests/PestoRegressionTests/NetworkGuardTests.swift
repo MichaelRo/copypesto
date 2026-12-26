@@ -41,8 +41,7 @@ struct NetworkGuardTests {
     /// Files allowed to call local file-URL readers (`Data(contentsOf:)`, `String(contentsOf:)`, `AVURLAsset`, etc.)
     /// that can also accept remote URLs if misused. Keyed by repo-relative path so this list can only shrink.
     private static let localURLReaderAllowlist: Set<String> = [
-        "Sources/Core/Crypto/QuickInsert/QuickInsertGIFStore.swift", // sealed GIF sidecar on disk
-        "Sources/Core/Crypto/QuickInsert/QuickInsertThumbStore.swift", // sealed thumbnail sidecar on disk
+        "Sources/Core/Crypto/QuickInsert/QuickInsertSidecarFolder.swift", // sealed picture sidecars on disk
         "Sources/Core/Crypto/SealedFile.swift", // local sealed file store
         "Sources/Core/Import/FlycutLibraryReader.swift", // local Flycut plist import
         "Sources/Core/Import/UnclutterLibraryReader.swift", // local Unclutter plist import

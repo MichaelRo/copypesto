@@ -34,13 +34,18 @@ extension KeyboardRootView {
         let setKey = KeyboardThumbnails.shared.setKey
         let gifData = entry.isAnimated
             ? KeyboardThumbnails.openGIF(id: entry.id, revision: entry.thumbnailRevision, setKey: setKey) : nil
-        let still = QuickInsertThumbStore.current?.thumbnail(for: entry, key: setKey) ?? entry.thumbnail
-        guard let data = gifData ?? still else { return }
+        let original = gifData ?? QuickInsertPictureStore.current?.picture(for: entry, key: setKey)
+        guard let data = original ?? QuickInsertThumbStore.current?.thumbnail(for: entry, key: setKey)
+            ?? entry.thumbnail else { return }
         AppPasteboard.general.setItems(
             [KeyboardPicturePaste.item(for: data)],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(120)]
         )
-        showFeedback(.copiedImage, for: entry.id, duration: .milliseconds(1500))
+        if original == nil {
+            showFeedback(.copiedSmallImage, for: entry.id, duration: .seconds(3))
+        } else {
+            showFeedback(.copiedImage, for: entry.id, duration: .milliseconds(1500))
+        }
     }
 
     /// A tap does what the person chose in Settings (return to their keyboard, or stay); a long press does the other.

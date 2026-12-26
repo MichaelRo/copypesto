@@ -68,6 +68,11 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
   `AppPaths.sharedGroupDirectory == nil` (preventing macOS 15 group-container prompts), and never touches the widget
   Keychain group. `WidgetSharing.current` checks the app's own `SecTaskCopyValueForEntitlement` at runtime.
 
+**Clear and Tinted Home Screens, and the Mac's dimmed desktop.**
+- These modes keep only how opaque a thing is, so a filled card is one solid block with its text lost in it. When
+  `widgetRenderingMode` is not `.fullColor` a card is a faint fill with an outline, a color clip shows its hex and no
+  swatch, and a picture stands inside the card in its own colors above its foot line.
+
 ## Consequences
 - Compromise of a widget process yields at most the newest non-secret previews in the 1.5 MB snapshot, never the history
   key, secrets, locked collections or full store.

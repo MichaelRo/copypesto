@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 import UIKit
 
-/// Apple's keyboard follows the text field's own request (`keyboardAppearance`, a dark keyboard in a dark-themed app
-/// while the phone is in Light) and otherwise the system's appearance; Pesto's keys, cards and search page do the same.
+/// Which of dark and light Pesto's keys, cards and search page are drawn in. iOS draws the ground behind them, and its
+/// own Globe row, in the inherited trait: the text field's own request when it made one, the app's or the phone's style
+/// otherwise. `keyboardAppearance` is not that answer. iOS turns a field's "default" into dark or light when the field
+/// gets the keyboard, and leaves it there when the phone changes at sunset.
 struct KeyboardAppearanceStyle {
     private var lastSystemStyle: Bool?
 
@@ -14,18 +16,20 @@ struct KeyboardAppearanceStyle {
         }
     }
 
+    static func style(isDark: Bool?) -> UIUserInterfaceStyle {
+        isDark.map { $0 ? .dark : .light } ?? .unspecified
+    }
+
+    /// Until the keyboard is on screen the inherited trait is still the one from before the request, so the request
+    /// decides and the keyboard doesn't slide in with the wrong colors.
     mutating func resolve(
-        requested: UIKeyboardAppearance?, screen: UIUserInterfaceStyle?, inherited: UIUserInterfaceStyle
+        requested: UIKeyboardAppearance?, screen: UIUserInterfaceStyle?, inherited: UIUserInterfaceStyle, isShown: Bool
     )
     -> Bool? {
-        // The view's override can outlast a host field. Keep the last independently observed style across reattachment.
-        // Prefer the host-inherited keyboard trait over UIScreen, which ignores app overrideUserInterfaceStyle and
-        // reports stale light mode across app switches.
-        if let system = Self.isDark(requested: nil, system: inherited)
-            ?? Self.isDark(requested: nil, system: screen)
-        {
-            lastSystemStyle = system
-        }
+        let ground = Self.isDark(requested: nil, system: inherited)
+        // UIScreen ignores an app's own style and reports a stale light mode across app switches.
+        if let system = ground ?? Self.isDark(requested: nil, system: screen) { lastSystemStyle = system }
+        if isShown, let ground { return ground }
         return Self.isDark(requested: requested, system: nil) ?? lastSystemStyle
     }
 

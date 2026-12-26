@@ -23,6 +23,23 @@ struct QuickInsertTarget {
         QuickInsertThumbStore(root: file.root)
     }
 
+    var pictures: QuickInsertPictureStore {
+        QuickInsertPictureStore(root: file.root)
+    }
+
+    /// Every picture beside the set, in whatever size: they leave together, wherever the set is emptied.
+    func removeSidecars() {
+        thumbs.removeAll()
+        gifs.removeAll()
+        pictures.removeAll()
+    }
+
+    func removeSidecars(id: UUID) {
+        thumbs.remove(id: id)
+        gifs.remove(id: id)
+        pictures.remove(id: id)
+    }
+
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0022).
     var options: @MainActor () -> QuickInsertSelection.Options = { QuickInsertTarget.options(from: AppDefaults.store) }
 

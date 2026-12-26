@@ -179,7 +179,7 @@ The top shows your clip count, the space Pesto's folder takes on disk and your o
   *backs up automatically*: then Pesto rewrites the file a few minutes after your history changes, at most once an
   hour, and with that off it writes only when you press *Back Up Now*. Once it is on, a status line says when it last
   ran and, if something is wrong (the folder is gone, the history looks smaller than the backup), says so and what to
-  do. After *Clear Everything* with the backup kept, it is paused until you press *Resume Backup…*. *Show Recovery
+  do. After *Clear Everything* with the backup kept, it is paused until you press *Resume Backup…*. If macOS wants your OK for the key of your backup or of sync, that feature is paused too: *Resume Backup…* or *Resume Sync…* says what macOS will ask, then asks. *Show Recovery
   Key…* shows the key again (after Touch ID or your password) so you can copy it or save it as a file. *Change…* beside the folder writes the backup in another folder (and is the fix when the folder is gone); the old file stays where it was until you delete it, and a folder that holds a backup this Mac cannot open is refused. *Include
   clips with secrets* can be turned on or off later; a copy kept from a password manager under an allowance is never
   included, and neither are clips over 10 MB, such as large pictures. Each backup keeps the file it replaces as a

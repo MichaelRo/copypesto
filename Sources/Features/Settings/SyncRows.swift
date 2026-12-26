@@ -19,13 +19,13 @@ struct SyncRows: View {
                 HStack(spacing: 8) {
                     Toggle("Sync with my other devices", isOn: Binding(
                         get: { controller.isEnabled },
-                        set: { on in if on { afterUnlock { controller.beginSetUp() } } else { controller.pause() } }
+                        set: { on in if on { setUp() } else { controller.pause() } }
                     ))
                     .accessibilityIdentifier(AccessibilityID.syncSwitch)
                     .settingsRow("Sync with my other devices")
                     Spacer()
                     if !controller.isEnabled {
-                        Button("Set Up Sync\u{2026}") { afterUnlock { controller.beginSetUp() } }
+                        Button("Set Up Sync\u{2026}", action: setUp)
                             .buttonStyle(.pestoProminent)
                             .controlSize(.small)
                             .accessibilityIdentifier(AccessibilityID.syncSetUpButton)
@@ -110,6 +110,8 @@ struct SyncRows: View {
                 Button("Show Pairing Code\u{2026}") { afterUnlock { controller.showPairingCode() } }
                     .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
             }
+        } else if controller.status == .keyClosed {
+            EmptyView()
         } else {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -125,7 +127,7 @@ struct SyncRows: View {
         if !controller.devices.isEmpty {
             Text(verbatim: SyncDeviceEntry.footer(.mac)).pestoCaption()
         }
-        if controller.status != .needsKey {
+        if ![.needsKey, .keyClosed].contains(controller.status) {
             HStack(spacing: 8) {
                 Text("Sync key")
                 Spacer(minLength: 12)
@@ -150,7 +152,12 @@ struct SyncRows: View {
             EmptyView()
         }
         HStack(spacing: 8) {
-            Button("Pause Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
+            if controller.status == .keyClosed {
+                Button("Resume Sync\u{2026}", action: resume)
+                    .accessibilityIdentifier(AccessibilityID.resumeSyncButton)
+            } else {
+                Button("Pause Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
+            }
             Spacer()
             Button("Reset Sync\u{2026}", role: .destructive) { Task { await ask(reset: true) } }
                 .accessibilityIdentifier(AccessibilityID.syncResetButton)
@@ -164,6 +171,24 @@ struct SyncRows: View {
         Task {
             guard await appState.unlockHistoryIfNeeded() else { return }
             action()
+        }
+    }
+
+    private func setUp() {
+        afterUnlock {
+            Task {
+                guard await appState.openKeys(.sync(), for: .sync) else { return }
+                controller.beginSetUp()
+            }
+        }
+    }
+
+    private func resume() {
+        afterUnlock {
+            Task {
+                guard await appState.openKeys(.sync(), for: .sync) else { return }
+                await controller.resumeWithOpenKeys()
+            }
         }
     }
 

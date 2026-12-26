@@ -82,11 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_: Notification) {
         installMediaXPCBackendsIfBundled()
-        // Until the history's key is settled (`settleKeychain`), macOS may not put its password dialog up.
-        if RuntimeConfiguration.current.mode == .normal {
-            KeychainQuestions.hold()
-            BlobEncryption.waitForSettling()
-        }
+        // Until `settleKeychain` has found the history's key, none is used or made.
+        if RuntimeConfiguration.current.mode == .normal { BlobEncryption.waitForSettling() }
         migrateLegacyIdentityIfNormalLaunch()
         ExceptionRecorder.installIfNormalLaunch()
         NSFWMode.migrateLegacySetting()
@@ -430,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showOverlay(from source: ShelfOpenSource = .internalRoute) {
-        if keychainPageComesFirst() { return }
+        if keychainPageComesFirst() || appState.isEncryptionKeyUnresolved { return }
         // Ensure we're in .accessory mode before capturing focus, unless a regular Pesto
         // window (such as Settings) is currently visible — demoting to .accessory while
         // Settings is key forces macOS to activate the previous app, which immediately

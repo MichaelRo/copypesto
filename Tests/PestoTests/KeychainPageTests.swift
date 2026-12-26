@@ -56,7 +56,7 @@ extension HostedGlobals {
             #expect(mac.asked == 1)
             #expect(settled.times == 0)
             #expect(page.approval.stage == .refused)
-            #expect(KeychainPageWords(stage: .refused).lines.joined().contains("nothing was deleted"))
+            #expect(KeychainPageWords(stage: .refused).lines.joined().contains("Nothing was deleted"))
             page.window?.close()
         }
 
@@ -84,7 +84,7 @@ extension HostedGlobals {
             await page.goOn()
             #expect(mac.unlocks == 1)
             #expect(mac.asked == 0)
-            #expect(page.approval.stage == .willAsk)
+            #expect(page.approval.stage == .oneMoreStep)
             await page.goOn()
 
             #expect(settled.times == 1)
@@ -134,6 +134,17 @@ extension HostedGlobals {
 
             step = nil
             #expect(gone == nil)
+        }
+
+        @Test("before a button makes macOS ask, the words name the feature and how often it will ask")
+        func whenAFeatureAsks_thenItSaysHowOften() throws {
+            for feature in KeychainRequestWords.Feature.allCases {
+                #expect(KeychainRequestWords(.nothing, for: feature) == nil)
+                let once = try #require(KeychainRequestWords(.approval(times: 1), for: feature))
+                let twice = try #require(KeychainRequestWords(.approval(times: 2), for: feature))
+                #expect(!once.text.contains("macOS asks for each"))
+                #expect(twice.text.contains("There are 2 keys, and macOS asks for each."))
+            }
         }
 
         @Test("every stage has a title, and only the two where macOS has the question have no button")

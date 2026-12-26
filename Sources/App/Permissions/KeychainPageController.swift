@@ -12,29 +12,22 @@ final class KeychainPageController {
         var access: @Sendable () -> HistoryKeyAccess
         var unlock: @Sendable () -> Void
         var ask: @Sendable () -> KeyApproval.Answer
-        var questions: @Sendable () -> Int
 
         init(
             access: @escaping @Sendable () -> HistoryKeyAccess, unlock: @escaping @Sendable () -> Void,
-            ask: @escaping @Sendable () -> KeyApproval.Answer,
-            questions: @escaping @Sendable () -> Int = { 1 }
+            ask: @escaping @Sendable () -> KeyApproval.Answer
         ) {
             self.access = access
             self.unlock = unlock
             self.ask = ask
-            self.questions = questions
         }
 
         init(_ keychain: HistoryKeychain) {
-            self.init(
-                access: { keychain.access() }, unlock: { keychain.unlock() }, ask: { keychain.ask() },
-                questions: { keychain.questionCount() }
-            )
+            self.init(access: { keychain.access() }, unlock: { keychain.unlock() }, ask: { keychain.ask() })
         }
     }
 
     private(set) var approval: KeyApproval
-    private(set) var questions: Int
     @ObservationIgnored private(set) var window: NSWindow?
     @ObservationIgnored private let asker: Asker
     @ObservationIgnored private let settled: () -> Void
@@ -42,7 +35,6 @@ final class KeychainPageController {
 
     init(access: HistoryKeyAccess, asker: Asker, settled: @escaping () -> Void) {
         approval = KeyApproval(access)
-        questions = asker.questions()
         self.asker = asker
         self.settled = settled
     }
@@ -100,7 +92,6 @@ final class KeychainPageController {
         case .unlock:
             await Self.offMain(asker.unlock)
             await approval.unlockEnded(Self.offMain(asker.access))
-            questions = await Self.offMain(asker.questions)
         case .key:
             await approval.answered(Self.offMain(asker.ask))
         case nil:
@@ -113,11 +104,9 @@ final class KeychainPageController {
     func look() async {
         switch approval.stage {
         case .asking, .unlocking, .openForNow, .done: return
-        case .willAsk, .locked, .stillLocked, .unreachable, .refused: break
+        case .willAsk, .oneMoreStep, .locked, .stillLocked, .unreachable, .refused: break
         }
-        let before = approval.stage
         await approval.observe(Self.offMain(asker.access))
-        if approval.stage != before { questions = await Self.offMain(asker.questions) }
         finishIfDone()
     }
 
@@ -140,7 +129,7 @@ private struct KeychainPageRoot: View {
 
     var body: some View {
         KeychainPage(
-            stage: controller.approval.stage, questions: controller.questions,
+            stage: controller.approval.stage,
             goOn: { Task { await controller.goOn() } }, quit: { NSApp.terminate(nil) }
         )
     }

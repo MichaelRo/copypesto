@@ -82,9 +82,11 @@ final class HistoryKeyVault: Sendable {
     /// Whether the history's key can be used, without macOS putting anything on screen. The one that opens the history
     /// is kept.
     func access(sample: HistoryKeySample) -> HistoryKeyAccess {
-        state.withLock { state in
+        // Asked before the lock is taken: the Keychain may answer late while macOS has a question up.
+        let isLocked = items.isUnlocked() == false
+        return state.withLock { state in
             if let key = state.key { return sample.opens(key) == false ? .opensNothing : .ready }
-            if items.isUnlocked() == false { return .locked }
+            if isLocked { return .locked }
             if state.startsNew { return .absent }
             switch search(sample, wrong: state.wrong) {
             case let .found(item, key):
@@ -107,10 +109,14 @@ final class HistoryKeyVault: Sendable {
         }
         guard case let .closed(closed) = search(sample, wrong: state.withLock { $0.wrong }) else { return .refused }
         for item in closed {
-            guard case let .key(key) = items.read(item, true) else { return .refused }
-            guard sample.opens(key) != false else {
+            let key: SymmetricKey
+            switch items.read(item, true) {
+            case let .key(found) where sample.opens(found) != false: key = found
+            case .key, .unusable:
                 state.withLock { _ = $0.wrong.insert(item) }
                 continue
+            case .missing: continue
+            case .closed, .failed: return .refused
             }
             var isLasting = item != items.legacy
             if case .closed = items.read(item, false) { isLasting = false }

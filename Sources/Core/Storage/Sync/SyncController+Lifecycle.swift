@@ -101,13 +101,30 @@ public extension SyncController {
 
     /// Starts sync again at launch when it was on.
     func resumeIfEnabled() {
-        guard isEnabled, service == nil, (try? loadIdentity()) != nil else { return }
+        guard isEnabled, service == nil, identityToResume() != nil else { return }
         enable()
+    }
+
+    /// The person let macOS hand the keys over.
+    func resumeWithOpenKeys() async {
+        resumeIfEnabled()
+        await syncNow()
+    }
+
+    private func identityToResume() -> SyncIdentity? {
+        do {
+            return try loadIdentity()
+        } catch let failure as KeychainSecretStore.Failure where failure.needsPerson {
+            status = .keyClosed
+        } catch {
+            status = .refused(Self.describe(error, device: env.deviceKind))
+        }
+        return nil
     }
 
     /// Starts sync again off `@MainActor` so iCloud Drive identity checks and folder creation never stall app launch.
     func resumeIfEnabledAsync() async {
-        guard isEnabled, service == nil, !isTurningOn, !isResetting, let me = try? loadIdentity() else { return }
+        guard isEnabled, service == nil, !isTurningOn, !isResetting, let me = identityToResume() else { return }
         let generation = turnOnGeneration
         let folder = env.folder
         let layout = SyncFolderLayout(root: folder)

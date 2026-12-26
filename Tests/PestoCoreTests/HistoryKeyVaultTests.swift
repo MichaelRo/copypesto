@@ -124,6 +124,18 @@ struct HistoryKeyVaultTests {
         #expect(throws: BlobEncryption.Error.keyMissing) { try vault.key(minting: true) }
     }
 
+    @Test("another app's item under a key's name does not stand in the way, whichever yes it gets")
+    func whenAClosedItemIsNoKey_thenTheNextIsAsked() throws {
+        for answer in [FakeKeyItems.Answer.once, .always] {
+            let mac = FakeKeyItems([Self.first: .closed(mine), Self.third: .closedJunk], answer: answer)
+            let vault = launched(mac)
+
+            #expect(try vault.ask(sample: sample(mine)) == .always)
+            #expect(mac.asked == [Self.third, Self.first])
+            #expect(try vault.key(minting: false) == mine)
+        }
+    }
+
     @Test("a no ends the questions, nothing is stored, and the key can be asked for again")
     func whenRefused_thenItCanBeAskedAgain() throws {
         let mac = FakeKeyItems([Self.first: .closed(mine), Self.second: .closed(other)], answer: .refused)

@@ -42,6 +42,33 @@ enum OwnBackupFiles {
         return outcome
     }
 
+    /// This Mac's backup may stand under an earlier name: the one from before device IDs were in it, or one with the
+    /// ID this Mac had then. It is this Mac's only when this Mac's key wrote it; a file of another Mac with the same
+    /// name is left alone. When the new name is already there, only a leftover without an ID is removed.
+    static func adoptEarlierName(in folder: URL, forMac name: String, as target: URL, key: BackupKey) {
+        let files = FileManager.default
+        let legacy = folder.appendingPathComponent(AutoBackupSettings.legacyFileName(forMac: name))
+        if legacy != target, isWritten(legacy, with: key) {
+            if files.fileExists(atPath: target.path) {
+                try? files.removeItem(at: legacy)
+            } else {
+                try? files.moveItem(at: legacy, to: target)
+            }
+            try? files.removeItem(at: folder.appendingPathComponent(
+                AutoBackupSettings.previousName(of: legacy.lastPathComponent)
+            ))
+        }
+        guard !files.fileExists(atPath: target.path) else { return }
+        let earlier = ((try? files.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { AutoBackupSettings.isBackupFile(named: $0, forMac: name) }
+            .map(folder.appendingPathComponent)
+            .filter { isWritten($0, with: key) }
+        guard earlier.count == 1, let file = earlier.first else { return }
+        try? files.moveItem(at: file, to: target)
+        let previous = folder.appendingPathComponent(AutoBackupSettings.previousName(of: file.lastPathComponent))
+        if isWritten(previous, with: key) { try? files.removeItem(at: previous) }
+    }
+
     static func isWritten(_ file: URL, with key: BackupKey) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
         defer { try? handle.close() }

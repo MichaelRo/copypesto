@@ -13,7 +13,6 @@ extension AppDelegate {
         let isFirstRun = isFirstRun
         switch isFirstRun ? Self.accessPassingOverLeftovers(keychain) : keychain.access() {
         case .ready, .absent, .opensNothing:
-            KeychainQuestions.allow()
             then()
         case .locked where isFirstRun:
             // Nothing needs the key until the welcome's button makes it, so the welcome opens first and says this
@@ -26,10 +25,7 @@ extension AppDelegate {
             settleOnceUnlocked(asker)
             then()
         case let access:
-            showKeychainPage(access: access) {
-                KeychainQuestions.allow()
-                then()
-            }
+            showKeychainPage(access: access, then: then)
         }
     }
 
@@ -88,15 +84,7 @@ extension AppDelegate {
 
     private var historyKeychain: HistoryKeychain {
         HistoryKeychain(
-            sample: appState.historyContainer.map { KeyStartupDecision.sample(in: ModelContext($0)) } ?? .none,
-            otherAccounts: {
-                let defaults = AppDefaults.store
-                return HistoryKeychain.accountsInUse(
-                    hasDeviceID: !defaults.value(for: Setting.deviceID).isEmpty,
-                    backsUp: AutoBackupSettings(defaults: defaults).isEnabled,
-                    syncs: defaults.value(for: Setting.syncEnabled)
-                )
-            }
+            sample: appState.historyContainer.map { KeyStartupDecision.sample(in: ModelContext($0)) } ?? .none
         )
     }
 }

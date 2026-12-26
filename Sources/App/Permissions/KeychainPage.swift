@@ -6,8 +6,6 @@ import SwiftUI
 /// means. It never draws the system's dialog and never asks for a password itself.
 struct KeychainPage: View {
     let stage: KeyApproval.Stage
-    /// macOS asks for each key by itself.
-    var questions = 1
     let goOn: () -> Void
     let quit: () -> Void
 
@@ -26,7 +24,7 @@ struct KeychainPage: View {
     private var content: some View {
         VStack(spacing: 26) {
             WelcomeBrand()
-            KeychainCard(stage: stage, questions: questions, goOn: goOn, quit: quit)
+            KeychainCard(stage: stage, goOn: goOn, quit: quit)
         }
         .padding(.horizontal, 36)
         .padding(.top, 44)
@@ -36,12 +34,9 @@ struct KeychainPage: View {
 
     /// One size for every stage, so the window keeps its place under the system's dialog.
     static var size: CGSize {
-        let heights = KeyApproval.Stage.allCases.flatMap { stage in
-            [1, 2].map { questions in
-                NSHostingController(
-                    rootView: KeychainPage(stage: stage, questions: questions, goOn: {}, quit: {}).content
-                ).sizeThatFits(in: CGSize(width: width, height: 2000)).height
-            }
+        let heights = KeyApproval.Stage.allCases.map { stage in
+            NSHostingController(rootView: KeychainPage(stage: stage, goOn: {}, quit: {}).content)
+                .sizeThatFits(in: CGSize(width: width, height: 2000)).height
         }
         return CGSize(width: width, height: (heights.max() ?? 0).rounded(.up))
     }

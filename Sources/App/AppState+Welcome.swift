@@ -12,7 +12,6 @@ extension AppState {
 
     /// The keychain is open and no older key stands in the way: from here on the history's key can be made.
     func settleWelcomeKeychain() {
-        KeychainQuestions.allow()
         BlobEncryption.setMintingLocked(false)
         welcomeKeychain = nil
     }

@@ -63,6 +63,7 @@ enum AccessibilityID {
     static let deleteSnippetButton = "snippet-delete"
     static let deleteSnippetConfirmButton = "snippet-delete-confirm"
     static let resumeBackupButton = "resume-backup"
+    static let resumeSyncButton = "resume-sync"
     static let deleteUnreadableClipsButton = "delete-unreadable-clips"
     static let restoreBackupButton = "restore-backup-button"
     static let restoreCounts = "restore-counts"

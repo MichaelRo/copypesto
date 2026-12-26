@@ -23,7 +23,7 @@ struct HistoryKeyItems {
     static let keychain = HistoryKeyItems(
         accounts: { try storedAccounts() },
         read: { item, asking in
-            asking ? KeychainQuestions.asking { read(item) } : KeychainQuestions.silently { read(item) }
+            asking ? KeychainQuestions.asking { read(item) } : read(item)
         },
         add: { account, key in
             KeychainQuestions.add(AppKeychainGroup.pinned(query(service, account).merging([
@@ -34,18 +34,12 @@ struct HistoryKeyItems {
             ]) { $1 }))
         },
         update: { account, key in
-            KeychainQuestions.silently {
-                KeychainQuestions.update(
-                    AppKeychainGroup.pinned(query(service, account)), [kSecValueData as String: key]
-                )
-            }
+            KeychainQuestions.update(AppKeychainGroup.pinned(query(service, account)), [kSecValueData as String: key])
         },
         legacy: legacyItem,
         deleteLegacy: {
             guard let legacyItem else { return }
-            _ = KeychainQuestions.silently {
-                KeychainQuestions.delete(AppKeychainGroup.pinned(query(legacyItem.service, legacyItem.account)))
-            }
+            KeychainQuestions.delete(AppKeychainGroup.pinned(query(legacyItem.service, legacyItem.account)))
         },
         isUnlocked: { KeychainQuestions.isUnlocked }
     )

@@ -22,14 +22,15 @@ does not make a new one silently: it asks (`KeyLossChoice`) whether to quit, sta
 restore. A new device cannot open an old store; encrypted backup (ADR 0010) and multi-device sync (ADR 0017) handle
 transfer.
 
-**macOS asks about the key once, and Pesto explains first (Mac; added 2026-12-27).** The login Keychain asks for the
+**macOS asks only after a button in Pesto, and at launch only about the clips' key (Mac; added 2026-12-27).** The login Keychain asks for the
 person's password when an item was made by a copy of Pesto with another signature, and when it is locked. The question
 came from the first read at launch, before any window, up to six times in a row, and a no could end in the offer to
 delete the history. Now:
-- `KeychainQuestions.hold()` runs before anything else in a normal launch. While it holds, a read that would ask fails
-  at once, and a locked keychain is not touched at all: one call, even a lookup of an item that is not there, makes
-  macOS refuse its unlock dialog to the process from then on (tried on macOS 15.7 and 26.6). Every call on the login
-  keychain therefore goes through `KeychainQuestions` (`KeychainGateScanTests`).
+- macOS may not ask by itself, at launch or later. A read that would ask fails at once, unless it runs inside
+  `KeychainQuestions.asking`, which only a press of a button leads to. A locked keychain is not touched at all: one call,
+  even a lookup of an item that is not there, makes macOS refuse its unlock dialog to the process from then on (tried on
+  macOS 15.7 and 26.6). Every call on the login keychain therefore goes through `KeychainQuestions`
+  (`KeychainGateScanTests`).
 - `HistoryKeyAccess` is what a silent look finds. Ready or absent: Pesto opens. Otherwise the Keychain page
   (`KeychainPageController`, stages in `KeyApproval`) says what macOS will ask and why; only its button leads to a
   dialog. A no keeps the page with *Try Again* and never offers to delete anything: a key that is there but cannot be
@@ -43,10 +44,22 @@ delete the history. Now:
 - **A new install is never asked.** With no history on disk a key left by another copy opens nothing, so it is passed over
   (this copy could not delete it) and the new key takes the next name. A locked keychain is handled inside the welcome,
   when its button makes the key, or by itself once the keychain is unlocked.
-- Reading an item's name never asks. The other keys in use (backup, sync) are asked about on the same page, also when only
-  one of them is closed. An answer holds until Pesto quits (`KeychainAnswers`): after a no that feature goes without its key,
-  and after *Allow* or a no the page comes back at the next launch. The device ID lives in the preferences; an old Keychain
-  item is asked for only when backup or sync knows the Mac by it, and capture never waits for it.
+- **Backup and sync never ask at launch.** Each item asks on its own, and several password dialogs in a row look like
+  malware. A closed key leaves the feature paused (`BackupProblem.keyClosed`, `SyncStatus.keyClosed`), and the menu bar
+  says so. *Resume Backup…*, *Resume Sync…* and the other buttons that need the key say first what macOS will ask, and how
+  often (`FeatureKeys`). After *Allow* the key holds until Pesto quits (`KeychainAnswers`). Reading an item's name never
+  asks.
+- The page tells people to click *Always Allow*. With *Allow*, macOS can ask twice for one item: once for the item's list of
+  apps and once for its signature list. This comes from Apple's published Security source; Apple's documentation does not
+  describe it.
+- The device ID lives in the preferences. An old Keychain item that only a password would open is passed over for a new ID:
+  sync came after the move to the preferences, and a backup under an earlier ID is found by its name and key and carried
+  on (`OwnBackupFiles.adoptEarlierName`).
+- **Not done: copies of the backup and sync keys sealed under the history's key.** That would save those questions, but
+  every release since 1.0.1 has one signature and never asks, and the history's key would then open backups and sync too.
+- **Accepted: an app that can write to the person's Keychain can bring the page up.** With no history on disk, an item under
+  a free name is passed over; with one, a key that opens nothing is skipped. Such an app could change the preferences as
+  well, so nothing is gained by hiding from it.
 - Clear Everything replaces the key in every numbered item and removes the old bundle ID's. An item macOS does not let
   Pesto change keeps the old key behind the person's password, and the new key gets a name above it.
 

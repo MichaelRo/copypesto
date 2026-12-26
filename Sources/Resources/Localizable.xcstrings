@@ -6982,6 +6982,28 @@
         }
       }
     },
+    "There are %lld keys, and macOS asks for each." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There is %1$lld key, and macOS asks for it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There are %1$lld keys, and macOS asks for each."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "These rules were made by a newer version of Pesto, so they can’t be edited here." : {
       "extractionState" : "manual",
       "localizations" : {

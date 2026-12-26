@@ -22,6 +22,7 @@ public final class AutoBackupService {
         case folderUnavailable
         case failed
         case refused(AutoBackupRefusal)
+        case keyClosed
     }
 
     private let container: ModelContainer
@@ -161,6 +162,7 @@ public final class AutoBackupService {
         case .folderUnavailable: settings.problem = .folderMissing
         case .failed: settings.problem = .failed
         case .refused: settings.problem = .refused
+        case .keyClosed: settings.problem = .keyClosed
         case .needsSetup: break
         }
     }
@@ -179,8 +181,10 @@ public final class AutoBackupService {
         do {
             guard let key = try backupKey(), let header = settings.header else { return .needsSetup }
             let target = backupFile(in: folder)
-            let legacy = folder.appendingPathComponent(AutoBackupSettings.legacyFileName(forMac: macName()))
-            await Task.detached(priority: .utility) { Self.adoptOldNamedFile(legacy, as: target, key: key) }.value
+            let name = macName()
+            await Task.detached(priority: .utility) {
+                OwnBackupFiles.adoptEarlierName(in: folder, forMac: name, as: target, key: key)
+            }.value
             // Written record by record to a partial file next to the target, so the history is never all in memory and
             // the existing backup is replaced only when the new one is complete and has passed the guard.
             let partial = target.appendingPathExtension("partial")
@@ -216,6 +220,8 @@ public final class AutoBackupService {
             return .written(bytes: bytes, skippedLarge: summary.skippedTooLarge)
         } catch is CancellationError {
             return .failed
+        } catch let failure as KeychainSecretStore.Failure where failure.needsPerson {
+            return .keyClosed
         } catch {
             logger.error("Automatic backup failed: \(error.localizedDescription, privacy: .public)")
             return .failed
@@ -322,21 +328,6 @@ public final class AutoBackupService {
 
     private func backupFile(in folder: URL) -> URL {
         folder.appendingPathComponent(AutoBackupSettings.fileName(forMac: macName(), deviceID: deviceID()))
-    }
-
-    /// A file under the name used before device ids were added belongs to this Mac only when it was written under
-    /// this Mac's key; a same-named file from another Mac is left alone. When the new-named file already exists,
-    /// the duplicate legacy file is removed.
-    private nonisolated static func adoptOldNamedFile(_ legacy: URL, as target: URL, key: BackupKey) {
-        guard legacy != target, OwnBackupFiles.isWritten(legacy, with: key) else { return }
-        let legacyPrevious = legacy.deletingPathExtension().appendingPathExtension("previous.pestobackup")
-        if FileManager.default.fileExists(atPath: target.path) {
-            try? FileManager.default.removeItem(at: legacy)
-            try? FileManager.default.removeItem(at: legacyPrevious)
-        } else {
-            try? FileManager.default.moveItem(at: legacy, to: target)
-            try? FileManager.default.removeItem(at: legacyPrevious)
-        }
     }
 
     /// True when a backup file is already there and this Mac's key does not open it: a file left by an earlier key or

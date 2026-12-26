@@ -19,6 +19,11 @@ public extension SecretStoring {
 public struct KeychainSecretStore: SecretStoring {
     public struct Failure: Error, Equatable {
         public let status: OSStatus
+
+        /// The item is there, and macOS wants the person's yes, or an unlocked keychain, before it hands it over.
+        public var needsPerson: Bool {
+            KeychainQuestions.needsPerson(status)
+        }
     }
 
     private let answers: KeychainAnswers
@@ -46,11 +51,7 @@ public struct KeychainSecretStore: SecretStoring {
     }
 
     public func read(service: String, account: String) throws -> Data? {
-        switch answers.answer(service: service, account: account) {
-        case let .allowed(data): return data
-        case .refused: throw Failure(status: errSecInteractionNotAllowed)
-        case nil: break
-        }
+        if let data = answers.allowed(service: service, account: account) { return data }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

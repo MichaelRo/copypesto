@@ -82,19 +82,18 @@ struct DeviceIdentityTests {
     private static let closed: Result<String?, any Error> =
         .failure(BlobEncryption.Error.keychainAccessFailed(errSecInteractionNotAllowed))
 
-    @Test("an id that only a password would open is passed over, unless sync or backup knows this Mac by it")
-    func whenTheOldIDIsClosed_thenOnlySyncAndBackupWaitForIt() {
-        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: true, isNeeded: false) != nil)
-        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: true, isNeeded: true) == nil)
+    @Test("an id that only a password would open is passed over")
+    func whenTheOldIDIsClosed_thenANewOneTakesItsPlace() {
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: true) != nil)
     }
 
     @Test("a locked keychain or another error is not a reason to become a new device")
     func whenTheKeychainIsLockedOrFails_thenNoNewID() {
         let failed: Result<String?, any Error> = .failure(BlobEncryption.Error.keychainAccessFailed(errSecIO))
-        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: false, isNeeded: false) == nil)
-        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: nil, isNeeded: false) == nil)
-        #expect(DeviceIdentity.settled(failed, isUnlocked: true, isNeeded: false) == nil)
-        #expect(DeviceIdentity.settled(.success("old"), isUnlocked: true, isNeeded: true) == "old")
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: false) == nil)
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: nil) == nil)
+        #expect(DeviceIdentity.settled(failed, isUnlocked: true) == nil)
+        #expect(DeviceIdentity.settled(.success("old"), isUnlocked: true) == "old")
     }
 
     @Test("any way macOS says that it wants the person counts as closed", arguments: [
@@ -102,7 +101,7 @@ struct DeviceIdentityTests {
     ])
     func whenTheOldIDWantsThePerson_thenItIsClosed(status: OSStatus) {
         let closed: Result<String?, any Error> = .failure(BlobEncryption.Error.keychainAccessFailed(status))
-        #expect(DeviceIdentity.settled(closed, isUnlocked: true, isNeeded: false) != nil)
+        #expect(DeviceIdentity.settled(closed, isUnlocked: true) != nil)
     }
 
     @Test("two parts of Pesto asking at once on a new install get the same id")

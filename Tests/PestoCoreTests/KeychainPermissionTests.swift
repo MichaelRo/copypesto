@@ -4,40 +4,29 @@ import Testing
 
 @Suite("Who may make macOS ask about the Keychain")
 struct KeychainPermissionTests {
-    private typealias Permission = KeychainQuestions.Permission
-
-    @Test("questions stay on after they were allowed during a silent read, in every order")
-    func whenAllowedDuringASilentRead_thenTheyStayOn() {
-        var permission = Permission(isHeld: true, silent: 1)
-        permission.isHeld = false
-        #expect(!permission.processMayAsk)
-        permission.silent -= 1
-        #expect(permission.processMayAsk)
-
-        permission = Permission(isHeld: true, silent: 2, asking: 1)
-        #expect(permission.processMayAsk)
-        permission.asking -= 1
-        #expect(!permission.processMayAsk)
+    @Test("only a read that the person said yes to may touch a locked keychain")
+    func whenLocked_thenOnlyAnAskingReadTouchesIt() {
+        #expect(!KeychainQuestions.mayTouch(isAsking: false, questions: 0, isUnlocked: { false }))
+        #expect(KeychainQuestions.mayTouch(isAsking: true, questions: 1, isUnlocked: { false }))
+        #expect(KeychainQuestions.mayTouch(isAsking: false, questions: 0, isUnlocked: { true }))
+        #expect(KeychainQuestions.mayTouch(isAsking: false, questions: 0, isUnlocked: { nil }))
     }
 
-    @Test("while a question is up nobody else touches the keychain unless questions are allowed for all")
+    @Test("while a question is up nobody else touches the keychain, or waits for it to say if it is locked")
     func whenSomeoneAsks_thenOthersStayAway() {
-        let held = Permission(isHeld: true, asking: 1)
-        #expect(held.mayTouch(.asking, isUnlocked: false))
-        #expect(!held.mayTouch(.inherited, isUnlocked: true))
-        #expect(!held.mayTouch(.silent, isUnlocked: true))
-        #expect(!Permission(asking: 1).mayTouch(.silent, isUnlocked: true))
-        #expect(Permission(asking: 1).mayTouch(.inherited, isUnlocked: true))
+        var looked = false
+        let mayTouch = KeychainQuestions.mayTouch(isAsking: false, questions: 1) {
+            looked = true
+            return true
+        }
+        #expect(!mayTouch)
+        #expect(!looked)
     }
 
-    @Test("a silent or held call leaves a locked keychain alone")
-    func whenLocked_thenOnlyAnAllowedCallTouchesIt() {
-        for isHeld in [false, true] {
-            let permission = Permission(isHeld: isHeld)
-            #expect(!permission.mayTouch(.silent, isUnlocked: false))
-            #expect(permission.mayTouch(.silent, isUnlocked: true))
-            #expect(permission.mayTouch(.silent, isUnlocked: nil))
-            #expect(permission.mayTouch(.inherited, isUnlocked: false) == !isHeld)
-        }
+    @Test("a yes covers the read it was given for and nothing after it")
+    func whenTheReadEnds_thenSoDoesTheYes() {
+        #expect(!KeychainQuestions.isAsking)
+        #expect(KeychainQuestions.asking { KeychainQuestions.isAsking })
+        #expect(!KeychainQuestions.isAsking)
     }
 }

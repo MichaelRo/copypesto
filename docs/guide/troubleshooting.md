@@ -20,15 +20,19 @@ Your clips are locked with a key in your login Keychain. Pesto reads it by itsel
 appears before anything else in Pesto in two cases, and macOS asks only after you press *Continue*:
 - **macOS will ask for your password.** The key was made by a copy of Pesto with another signature: version 1.0.0 (every
   release since 1.0.1 has the same signature) or a copy you built yourself. Enter your Mac login password in the macOS
-  window and click **Always Allow**. If you click *Allow* instead, Pesto keeps a copy of the key in a Keychain item of
-  its own, and macOS doesn't ask for it again. Backup and sync have keys of their own. macOS asks for each one that is in
-  use, and for those *Allow* lasts only until you quit Pesto.
+  window and click **Always Allow**. The window mentions "confidential information" and "Pesto Encryption Key": that is
+  the key to your clips, nothing else. If you click *Allow* instead, macOS may ask for the same key again.
 - **Your keychain is locked.** Enter the keychain's password in the macOS window. It is usually the one you log in with. After
-  a password reset it can still be the old one.
+  a password reset it can still be the old one. macOS may then ask once more, for the key itself.
 
 Your password goes to macOS, never to Pesto. If you click *Deny* or *Cancel*, nothing is deleted and the page stays:
-choose *Try Again* when you are ready. Until then Pesto can't show your clips or keep new ones. If you allow your clips' key
-and deny the one for backup or sync, Pesto opens without that feature and asks again the next time.
+choose *Try Again* when you are ready. Until then Pesto can't show your clips or keep new ones.
+
+### Backup or sync says "Paused"
+Backup and sync have keys of their own, and macOS can want your OK for those too. Pesto doesn't ask at launch. The feature
+pauses, and the menu bar shows "Backup Paused — Open Settings…" or "Sync Paused — Open Settings…". In *Settings → Data*, choose
+*Resume Backup…* or *Resume Sync…*. Pesto says what macOS will ask before it does. Click **Always Allow**: *Allow* lasts
+only until you quit Pesto.
 
 ## Nothing new is captured
 - macOS may be blocking clipboard reads: *System Settings → Privacy & Security → Paste from Other Apps → Pesto → Allow*.

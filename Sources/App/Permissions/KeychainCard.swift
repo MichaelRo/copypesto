@@ -5,7 +5,6 @@ import SwiftUI
 /// What the Keychain page says, as a card, so the welcome can say it in place of its own.
 struct KeychainCard: View {
     let stage: KeyApproval.Stage
-    var questions = 1
     let goOn: () -> Void
     /// nil in the welcome, which can be closed.
     var quit: (() -> Void)?
@@ -62,6 +61,6 @@ struct KeychainCard: View {
     }
 
     private var words: KeychainPageWords {
-        KeychainPageWords(stage: stage, questions: questions)
+        KeychainPageWords(stage: stage)
     }
 }

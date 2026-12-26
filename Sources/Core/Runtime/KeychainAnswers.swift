@@ -2,28 +2,23 @@
 import Foundation
 import Synchronization
 
-/// What the person answered on the Keychain page about the keys that backup and sync read later. A yes for this time
-/// only and a no both hold until Pesto quits, so macOS does not come back with the same question by itself.
+/// The keys the person let Pesto read for this time only. They hold until Pesto quits, so macOS does not have to ask
+/// for the same key again.
 public final class KeychainAnswers: Sendable {
-    enum Answer: Equatable {
-        case allowed(Data)
-        case refused
-    }
-
     public static let shared = KeychainAnswers()
-    private let answers = Mutex<[String: Answer]>([:])
+    private let allowed = Mutex<[String: Data]>([:])
 
-    func answer(service: String, account: String) -> Answer? {
-        answers.withLock { $0[Self.key(service, account)] }
+    func allowed(service: String, account: String) -> Data? {
+        allowed.withLock { $0[Self.key(service, account)] }
     }
 
-    func remember(_ answer: Answer, service: String, account: String) {
-        answers.withLock { $0[Self.key(service, account)] = answer }
+    func remember(_ data: Data, service: String, account: String) {
+        allowed.withLock { $0[Self.key(service, account)] = data }
     }
 
     /// The item was replaced or removed, so what was read from it no longer counts.
     func forget(service: String, account: String) {
-        answers.withLock { $0[Self.key(service, account)] = nil }
+        allowed.withLock { $0[Self.key(service, account)] = nil }
     }
 
     private static func key(_ service: String, _ account: String) -> String {

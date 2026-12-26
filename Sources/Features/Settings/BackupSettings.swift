@@ -256,6 +256,10 @@ struct BackupSettings: View {
             if case .paused = chip {
                 Button("Resume Backup\u{2026}") { confirmsReplacement = true }
                     .accessibilityIdentifier(AccessibilityID.resumeBackupButton)
+            } else if chip == .needsYou(.keyClosed) {
+                Button("Resume Backup\u{2026}") { Task { await resumeWithKey() } }
+                    .disabled(working)
+                    .accessibilityIdentifier(AccessibilityID.resumeBackupButton)
             } else {
                 Button("Back Up Now") { Task { await backUpNow() } }
                     .disabled(working)
@@ -335,7 +339,8 @@ struct BackupSettings: View {
             using: UserAuthenticator.current, reason: "Show the recovery key for your Pesto backups",
             requireFresh: true
         ) else { return }
-        guard let key = try? BackupKeyStore().existingKey() else { return }
+        guard await appState.openKeys(.backup(), for: .backup),
+              let key = try? BackupKeyStore().existingKey() else { return }
         appState.noteFreshAuthentication()
         sheet = .recoveryKey(key.recoveryKey)
     }
@@ -358,6 +363,11 @@ struct BackupSettings: View {
         refreshState()
     }
 
+    private func resumeWithKey() async {
+        guard await appState.openKeys(.backup(), for: .backup) else { return }
+        await backUpNow()
+    }
+
     private func report(_ outcome: AutoBackupService.Outcome, written: String) {
         switch outcome {
         case .written:
@@ -367,6 +377,7 @@ struct BackupSettings: View {
         case .folderUnavailable:
             status = "The folder is not available. Is the drive or iCloud Drive connected? You can choose another."
         case .failed: status = "The backup could not be written."
+        case .keyClosed: status = nil
         case let .refused(refusal):
             status = BackupMessages.text(for: refusal)
             if refusal.needsConfirmation { confirmsReplacement = true }

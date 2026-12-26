@@ -6,6 +6,8 @@ import Foundation
 public struct KeyApproval: Equatable, Sendable {
     public enum Stage: Equatable, Sendable, CaseIterable {
         case willAsk
+        /// The keychain was just unlocked with a password, and now the key wants its own yes.
+        case oneMoreStep
         case locked
         /// The person closed macOS's unlock window.
         case stillLocked
@@ -67,7 +69,11 @@ public struct KeyApproval: Equatable, Sendable {
     /// own.
     public mutating func unlockEnded(_ access: HistoryKeyAccess) {
         guard stage == .unlocking else { return }
-        stage = access == .locked ? .stillLocked : Self.stage(for: access)
+        stage = switch access {
+        case .locked: .stillLocked
+        case .needsApproval: .oneMoreStep
+        default: Self.stage(for: access)
+        }
     }
 
     public mutating func goOn() {
@@ -77,14 +83,14 @@ public struct KeyApproval: Equatable, Sendable {
     /// A silent look while the page waits: the keychain may be unlocked, or the key allowed, from somewhere else.
     public mutating func observe(_ access: HistoryKeyAccess) {
         guard isWaiting else { return }
-        if stage == .refused, access == .needsApproval { return }
+        if [.refused, .oneMoreStep].contains(stage), access == .needsApproval { return }
         if stage == .stillLocked, access == .locked { return }
         stage = Self.stage(for: access)
     }
 
     private var isWaiting: Bool {
         switch stage {
-        case .willAsk, .locked, .stillLocked, .unreachable, .refused: true
+        case .willAsk, .oneMoreStep, .locked, .stillLocked, .unreachable, .refused: true
         case .asking, .unlocking, .openForNow, .done: false
         }
     }

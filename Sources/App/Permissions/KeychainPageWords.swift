@@ -8,35 +8,39 @@ struct KeychainPageWords: Equatable {
     /// Empty while macOS has the question.
     let button: String
 
-    init(stage: KeyApproval.Stage, questions: Int = 1) {
+    init(stage: KeyApproval.Stage) {
         switch stage {
         case .willAsk:
             title = String(localized: "macOS will ask for your password")
-            lines = [Self.whyPassword, questions > 1 ? Self.whatToDoTwice : Self.whatToDo]
+            lines = [Self.whyPassword, Self.whatToDo, Self.whatItSays]
+            button = Self.goOn
+        case .oneMoreStep:
+            title = String(localized: "One more step")
+            lines = [Self.unlocked, Self.whatToDo, Self.whatItSays]
             button = Self.goOn
         case .locked:
             title = String(localized: "Your keychain is locked")
-            lines = [Self.whyLocked, Self.unlockIt]
+            lines = [Self.whyLocked, Self.unlockIt, Self.mayAskOnceMore]
             button = Self.goOn
         case .stillLocked:
             title = String(localized: "Your keychain is still locked")
             lines = [Self.stillLocked, Self.unlockIt]
             button = Self.again
         case .unreachable:
-            title = String(localized: "Pesto can\u{2019}t reach your Keychain")
+            title = String(localized: "Pesto can\u{2019}t reach your keychain")
             lines = [Self.whyLocked, Self.untouched]
             button = Self.again
         case .asking:
-            title = String(localized: "Click Always Allow in the macOS window")
-            lines = [String(localized: "Enter your Mac login password there first.")]
+            title = String(localized: "Type your password, then click Always Allow")
+            lines = [Self.whatItSays, Self.allowAsksAgain]
             button = ""
         case .unlocking:
             title = String(localized: "Unlock your keychain in the macOS window")
-            lines = [String(localized: "It is usually the password you log in to this Mac with.")]
+            lines = [String(localized: "It is usually the password you use to log in to this Mac.")]
             button = ""
         case .refused:
-            title = String(localized: "Pesto can\u{2019}t open your clips yet")
-            lines = [Self.refused, Self.whatToDo]
+            title = String(localized: "Your clips are still closed")
+            lines = [Self.refused, Self.tryAgain]
             button = Self.again
         case .openForNow, .done:
             title = String(localized: "Your clips are open")
@@ -49,22 +53,30 @@ struct KeychainPageWords: Equatable {
     private static let again = String(localized: "Try Again")
     private static let whyPassword = String(
         localized: """
-        Your clips are locked with a key in your Keychain. This copy of Pesto needs your OK to use it.
+        Pesto has changed since it first saved your clips, so macOS checks with you before opening them.
         """
     )
     private static let whatToDo = String(
         localized: """
-        Enter your Mac login password there, then click Always Allow. The password goes to macOS. Pesto never sees it.
+        Type the password you use to log in to this Mac, then click Always Allow. Pesto never sees it.
         """
     )
-    private static let whatToDoTwice = String(
+    private static let whatItSays = String(
         localized: """
-        Enter your Mac login password there, then click Always Allow. macOS asks once for each of Pesto\u{2019}s keys. \
-        The password goes to macOS. Pesto never sees it.
+        macOS will mention \u{201C}confidential information\u{201D} and \u{201C}Pesto Encryption Key.\u{201D} That is \
+        the key to your clips, nothing else.
+        """
+    )
+    private static let allowAsksAgain = String(
+        localized: "If you click Allow instead, macOS may ask for the same key again."
+    )
+    private static let unlocked = String(
+        localized: """
+        That worked. Your keychain is unlocked. Now macOS needs your OK for Pesto to use the key to your clips.
         """
     )
     private static let whyLocked = String(
-        localized: "Pesto keeps the key to your clips there, and it isn\u{2019}t available right now."
+        localized: "The key to your clips is in your keychain, and Pesto can\u{2019}t use it right now."
     )
     private static let stillLocked = String(
         localized: "Pesto needs it to open your clips. Nothing was deleted."
@@ -74,9 +86,17 @@ struct KeychainPageWords: Equatable {
         macOS will ask for the keychain\u{2019}s password, usually the one you log in with. Pesto never sees it.
         """
     )
+    private static let mayAskOnceMore = String(localized: "macOS may ask once more after this.")
     private static let untouched = String(localized: "Your clips are still here, and nothing was deleted.")
     private static let refused = String(
-        localized: "macOS didn\u{2019}t give Pesto its key. Your clips are still here, and nothing was deleted."
+        localized: """
+        Nothing was deleted. Pesto can\u{2019}t show your clips or save new ones until you allow it.
+        """
+    )
+    private static let tryAgain = String(
+        localized: """
+        When you\u{2019}re ready, click Try Again. macOS will ask for your password again.
+        """
     )
     private static let askedAgain = String(
         localized: """

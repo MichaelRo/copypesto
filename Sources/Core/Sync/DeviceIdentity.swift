@@ -33,11 +33,10 @@ public struct DeviceIdentity: Sendable {
         return settling.withLock { _ in
             let saved: String = defaults.value(for: Setting.deviceID)
             if !saved.isEmpty { return saved }
-            let loadLegacy = legacyLoader ?? { try KeychainQuestions.silently { try identity.load() } }
-            guard let id = settled(
-                Result { try loadLegacy() }, isUnlocked: KeychainQuestions.isUnlocked,
-                isNeeded: defaults.value(for: Setting.syncEnabled) || defaults.value(for: Setting.autoBackupEnabled)
-            ) else { return unavailableID }
+            let loadLegacy = legacyLoader ?? { try identity.load() }
+            guard let id = settled(Result { try loadLegacy() }, isUnlocked: KeychainQuestions.isUnlocked) else {
+                return unavailableID
+            }
             defaults.set(id, for: Setting.deviceID)
             return id
         }
@@ -47,15 +46,15 @@ public struct DeviceIdentity: Sendable {
 
     /// An install from before the identity moved to the preferences takes it from the Keychain, without macOS asking.
     /// nil on a Keychain error, so that the next launch can still find the old id. An id that only the person's
-    /// password would open is worth that question to sync and backup, which know this Mac by it (the Keychain page asks
-    /// for it then); to anyone else a new id is as good.
-    static func settled(_ legacy: Result<String?, any Error>, isUnlocked: Bool?, isNeeded: Bool) -> String? {
+    /// password would open is not worth that question: sync never used one (it came with the preferences), and the
+    /// backup finds its file by its key.
+    static func settled(_ legacy: Result<String?, any Error>, isUnlocked: Bool?) -> String? {
         switch legacy {
         case let .success(id):
             return id ?? UUID().uuidString
         case let .failure(error):
             guard case let BlobEncryption.Error.keychainAccessFailed(status) = error,
-                  KeychainQuestions.needsPerson(status), isUnlocked == true, !isNeeded else { return nil }
+                  KeychainQuestions.needsPerson(status), isUnlocked == true else { return nil }
             return UUID().uuidString
         }
     }

@@ -106,27 +106,9 @@ struct KeyApprovalTests {
 
         #expect(approval.next(.locked) == .unlock)
         approval.unlockEnded(.needsApproval)
-        #expect(approval.stage == .willAsk)
+        approval.observe(.needsApproval)
+        #expect(approval.stage == .oneMoreStep)
         #expect(approval.next(.needsApproval) == .key)
-    }
-
-    @Test("only the keys of features that are on are asked about")
-    func whenAFeatureIsOff_thenItsKeyIsLeftAlone() {
-        let id = AppIdentity.bundleID
-        let stored = [
-            "\(id).blobKey",
-            "\(id).backupKey",
-            "\(id).deviceID",
-            "\(id).syncDeviceKeys",
-            "\(id).syncKey.ab.1"
-        ]
-
-        #expect(HistoryKeychain.accountsInUse(stored: stored, hasDeviceID: true, backsUp: false, syncs: false).isEmpty)
-        #expect(HistoryKeychain.accountsInUse(stored: stored, hasDeviceID: false, backsUp: false, syncs: false).isEmpty)
-        #expect(HistoryKeychain.accountsInUse(stored: stored, hasDeviceID: false, backsUp: true, syncs: false)
-            == ["\(id).backupKey", "\(id).deviceID"])
-        #expect(HistoryKeychain.accountsInUse(stored: stored, hasDeviceID: true, backsUp: false, syncs: true)
-            == ["\(id).syncDeviceKeys", "\(id).syncKey.ab.1"])
     }
 }
 

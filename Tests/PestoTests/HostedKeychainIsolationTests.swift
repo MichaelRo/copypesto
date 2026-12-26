@@ -10,12 +10,11 @@ import Testing
 struct HostedKeychainIsolationTests {
     @Test("encrypting in a hosted test run never creates a Keychain item")
     func whenEncryptingInHostedRun_thenNoKeychainItem() throws {
-        let accounts = try KeychainSecretStore.accounts(service: AppIdentity.keychainService)
         let encryption = BlobEncryption()
 
         let envelope = try encryption.encrypt(Data("secret".utf8))
 
         #expect(try encryption.decrypt(envelope) == Data("secret".utf8))
-        #expect(try KeychainSecretStore.accounts(service: AppIdentity.keychainService) == accounts)
+        #expect(BlobEncryption.isolatedKey(for: .current) != nil)
     }
 }

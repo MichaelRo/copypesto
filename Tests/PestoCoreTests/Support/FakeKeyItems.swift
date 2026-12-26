@@ -13,10 +13,13 @@ final class FakeKeyItems: Sendable {
         case closed(SymmetricKey)
         /// Readable without a question, made by another copy.
         case foreign(SymmetricKey)
+        /// Of another app under one of Pesto's names, closed, and no key at all.
+        case closedJunk
 
-        var key: SymmetricKey {
+        var key: SymmetricKey? {
             switch self {
             case let .open(key), let .closed(key), let .foreign(key): key
+            case .closedJunk: nil
             }
         }
     }
@@ -76,7 +79,7 @@ final class FakeKeyItems: Sendable {
     }
 
     var keys: [SymmetricKey] {
-        state.withLock { $0.items.values.map(\.key) }
+        state.withLock { $0.items.values.compactMap(\.key) }
     }
 
     var hasLegacy: Bool {
@@ -113,7 +116,7 @@ final class FakeKeyItems: Sendable {
                     case .open:
                         $0.items[account] = .open(SymmetricKey(data: data))
                         return errSecSuccess
-                    case .closed, .foreign: return errSecInvalidOwnerEdit
+                    case .closed, .foreign, .closedJunk: return errSecInvalidOwnerEdit
                     }
                 }
             },
@@ -129,13 +132,19 @@ final class FakeKeyItems: Sendable {
     -> HistoryKeySearch.Read {
         state.reads += 1
         guard let found = item == legacy ? state.legacy : state.items[item.account] else { return .missing }
-        guard case let .closed(key) = found else { return .key(found.key) }
+        let key: SymmetricKey?
+        switch found {
+        case let .open(open), let .foreign(open): return .key(open)
+        case let .closed(closed): key = closed
+        case .closedJunk: key = nil
+        }
         guard asking else { return .closed }
         state.asked.append(item.account)
         switch state.answer {
         case .refused: return .closed
-        case .once: return .key(key)
+        case .once: return key.map(HistoryKeySearch.Read.key) ?? .unusable
         case .always:
+            guard let key else { return .unusable }
             if item == legacy { state.legacy = .foreign(key) } else { state.items[item.account] = .foreign(key) }
             return .key(key)
         }

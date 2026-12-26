@@ -153,10 +153,14 @@ struct SampleCardStrip: View {
             }
         }
 
+        /// One store for every strip, kept for good: a card runs its last step after its strip has gone, and reading a
+        /// clip whose store was freed ends the app.
+        @MainActor private static let store = try? ModelContainerSetup.makeInMemory()
+
         /// A mark is sealed, so it needs the history key: the welcome, which shows before there is one, has none.
         @MainActor
         static func make(kinds: [Kind], marksLink: Bool = true, now: Date = .now) -> Samples? {
-            guard let container = try? ModelContainerSetup.makeInMemory() else { return nil }
+            guard let container = store else { return nil }
             let context = container.mainContext
             let items = kinds.enumerated().map { index, kind -> ClipboardItem in
                 let spec = spec(for: kind)

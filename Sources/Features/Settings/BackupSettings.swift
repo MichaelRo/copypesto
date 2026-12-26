@@ -80,6 +80,7 @@ struct BackupSettings: View {
             }
         }
         .syncSheets(sync)
+        .onChange(of: appState.isHistoryLocked) { _, locked in if locked { closeKeySheet() } }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { now = $0 }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
             let nowPaused = settings.pausedAfterClear
@@ -208,7 +209,7 @@ struct BackupSettings: View {
             syncSecrets: sync.map { controller in
                 Binding(
                     get: { controller.includesSecrets },
-                    set: { on in Task { await controller.setIncludesSecrets(on) } }
+                    set: { on in Task { await setSyncIncludesSecrets(on, controller) } }
                 )
             },
             keepsHere: sync?.keepsHere ?? 0
@@ -291,9 +292,20 @@ struct BackupSettings: View {
         AutoBackupHolder.service?.noteChange()
     }
 
+    private func setSyncIncludesSecrets(_ on: Bool, _ controller: SyncController) async {
+        guard await ProtectedAction.permitted(reason: "Change what Pesto syncs") else { return }
+        await controller.setIncludesSecrets(on)
+    }
+
+    /// The set-up and restore sheets close themselves, each at the step that may not stay on screen behind the lock.
+    private func closeKeySheet() {
+        if case .recoveryKey = sheet { sheet = nil }
+    }
+
     private func show(_ which: ActiveSheet) {
         Task {
-            guard await ProtectedAction.permitted(reason: "Set up, restore or run your Pesto backup") else { return }
+            guard await appState.unlockHistoryIfNeeded(),
+                  await ProtectedAction.permitted(reason: "Set up, restore or run your Pesto backup") else { return }
             sheet = which
         }
     }
@@ -304,6 +316,7 @@ struct BackupSettings: View {
             requireFresh: true
         ) else { return }
         guard let key = try? BackupKeyStore().existingKey() else { return }
+        appState.noteFreshAuthentication()
         sheet = .recoveryKey(key.recoveryKey)
     }
 
@@ -350,7 +363,8 @@ struct BackupSettings: View {
             panel.canCreateDirectories = true
             panel.prompt = "Choose"
             panel.message = "Choose the folder for the backup file"
-            guard panel.runModal() == .OK, let folder = panel.url else { return }
+            guard panel.runModal() == .OK, let folder = panel.url,
+                  await ProtectedAction.permitted(reason: "Move your Pesto backup to another folder") else { return }
             working = true
             defer { working = false }
             let service = AutoBackupHolder.service ?? AutoBackupService(container: modelContext.container)
@@ -364,7 +378,8 @@ struct BackupSettings: View {
     }
 
     private func deleteUnreadableClips() async {
-        guard let service = AutoBackupHolder.service else { return }
+        guard await ProtectedAction.permitted(reason: "Delete the clips that cannot be opened"),
+              let service = AutoBackupHolder.service else { return }
         let removed = await service.deleteUnreadableClips()
         unreadableCount = 0
         status = String(localized: "Deleted \(removed) clips that could not be opened.")

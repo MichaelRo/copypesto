@@ -125,7 +125,7 @@ struct SnippetsSettingsView: View {
             hiddenCollectionsStored = HiddenCollections.toggle(board.id, in: hiddenCollectionsStored)
         }
         Task {
-            try? await appState.storageService?.restoreSnippetsCollection()
+            try? await appState.unlockedStorage?.restoreSnippetsCollection()
             appState.writeQuickInsert()
         }
     }
@@ -140,14 +140,14 @@ struct SnippetsSettingsView: View {
 
     private func addStarter(_ starter: SnippetStarter) async {
         _ = await appState.createSnippet(title: starter.name, text: starter.text)
-        try? await appState.storageService?.ensureSnippetsCollection()
+        try? await appState.unlockedStorage?.ensureSnippetsCollection()
         appState.writeQuickInsert()
     }
 
     private func removeSnippets(at offsets: IndexSet) {
         let ids = offsets.map { snippets[$0].id }
         Task {
-            try? await appState.storageService?.setPinned(ids: ids, pinned: false)
+            try? await appState.unlockedStorage?.setPinned(ids: ids, pinned: false)
             appState.writeQuickInsert()
         }
     }

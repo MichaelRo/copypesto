@@ -90,6 +90,10 @@ public enum SyncCopy {
         "No other device has announced itself in this folder yet. Open Pesto on the other device first."
     }
 
+    public static func historyLocked(_: SyncDeviceKind = .mac) -> String {
+        "Your history is locked. Unlock it, then try again."
+    }
+
     // MARK: Pairing by code (ADR 0017)
 
     public static func pairingNeedsSyncOn(_ device: SyncDeviceKind = .mac) -> String {

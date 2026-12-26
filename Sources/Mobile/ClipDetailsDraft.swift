@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import PestoCore
+import SwiftData
 
 /// The edit form's text before it is saved: an empty title or note clears it, and tags are typed comma-separated.
 struct ClipDetailsDraft: Equatable {
@@ -38,6 +39,21 @@ struct ClipDetailsDraft: Equatable {
         for field in fields {
             set(field, to: saved)
         }
+    }
+
+    /// Writes the fields changed since `baseline`. A refused or failed save leaves the baseline alone, so what was
+    /// typed
+    /// still counts as changed and the next save tries it again.
+    @MainActor
+    func save(to item: ClipboardItem, baseline: inout ClipDetailsDraft, with editor: ClipEditor) {
+        let touched = touched(since: baseline)
+        guard !touched.isEmpty else { return }
+        let isSaved = editor.edit(item) { clip in
+            if touched.contains(.title) { clip.customTitle = cleanTitle }
+            if touched.contains(.note) { clip.userNote = cleanNote }
+            if touched.contains(.tags) { clip.tags = cleanTags }
+        }
+        if isSaved { baseline.didSave(touched, from: self) }
     }
 
     private func clean(_ field: Field) -> String? {

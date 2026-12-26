@@ -407,7 +407,7 @@ extension GridView {
     func assignShortcut(_ slot: Int?, toClip id: UUID) {
         Task {
             await appState.attempt("Couldn’t save the shortcut") {
-                _ = try await appState.storageService?.assignHotkeySlot(slot, to: id)
+                _ = try await appState.unlockedStorage?.assignHotkeySlot(slot, to: id)
             }
         }
     }

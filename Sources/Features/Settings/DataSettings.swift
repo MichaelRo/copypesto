@@ -300,8 +300,11 @@ struct DataSettings: View {
     private func importSnippetsFile() {
         guard let url = chooseJSONFile() else { return }
         let service = appState.storageService ?? StorageService(modelContainer: modelContext.container)
-        flash(.importSnippets, "Importing\u{2026}", seconds: 60)
         Task {
+            guard await ProtectedAction.permitted(reason: "Import snippets") else {
+                return flash(.importSnippets, "Not imported.")
+            }
+            flash(.importSnippets, "Importing\u{2026}", seconds: 60)
             let pack: SnippetPack
             do {
                 pack = try await Task.detached(priority: .userInitiated) {
@@ -374,8 +377,11 @@ private extension DataSettings {
     func runPasteImport(_ records: [PasteImportRecord], librarySkipped: Int = 0, appName: String? = nil) {
         let container = modelContext.container
         let undoHistory = appState.undoHistory
-        flash(.importPaste, "Importing\u{2026}", seconds: 60)
         Task {
+            guard await ProtectedAction.permitted(reason: "Import clips from \(appName ?? "another app")") else {
+                return flash(.importPaste, "Not imported.")
+            }
+            flash(.importPaste, "Importing\u{2026}", seconds: 60)
             do {
                 let summary = try await PasteMigrator(modelContainer: container).migrate(
                     records: records, exclusionRules: ExclusionRules.fromSettings(), undoHistory: undoHistory

@@ -163,9 +163,13 @@ struct NewClipView: View {
 
     @MainActor
     private func save() async {
-        guard canSave, let service = appState.storageService else { return }
+        guard canSave else { return }
         isSaving = true
         defer { isSaving = false }
+        guard await appState.unlockHistoryIfNeeded(), let service = appState.unlockedStorage else {
+            errorMessage = HistoryLockedError().localizedDescription
+            return
+        }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             switch mode {

@@ -20,18 +20,22 @@ public struct ClipEditor: Equatable {
     private let didEdit: () -> Void
     private let undoHistory: UndoHistory?
     private let learnedRules: LearnedRuleStore?
+    private let isLocked: () -> Bool
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "ClipEditor")
 
     /// - Parameters:
     ///   - report: runs a throwing step and shows the person the failure (`AppState.attempt`).
     ///   - didEdit: called after an edit that can change what a filter shows.
+    ///   - isLocked: asked before every change a person makes, which is refused while the history is locked. A derived
+    ///     change goes on: capture and its analysis write behind the lock.
     public init(
         context: ModelContext,
         historyStore: HistoryStore?,
         report: @escaping (String.LocalizationValue, () throws -> Void) -> Void,
         didEdit: @escaping () -> Void,
         undoHistory: UndoHistory? = nil,
-        learnedRules: LearnedRuleStore? = nil
+        learnedRules: LearnedRuleStore? = nil,
+        isLocked: @escaping () -> Bool
     ) {
         identity = ObjectIdentifier(context)
         self.context = context
@@ -40,14 +44,24 @@ public struct ClipEditor: Equatable {
         self.didEdit = didEdit
         self.undoHistory = undoHistory
         self.learnedRules = learnedRules
+        self.isLocked = isLocked
+    }
+
+    private func isRefusedByLock() -> Bool {
+        guard isLocked() else { return false }
+        report("Couldn\u{2019}t save the change") { throw HistoryLockedError() }
+        return true
     }
 
     /// Applies `change` to `item` and saves it. `refreshesRow` keeps the search text of the clip current;
     /// `changesFilter`
-    /// tells the shelf to filter again.
+    /// tells the shelf to filter again. False when nothing was saved: the history is locked, or the save failed.
+    @discardableResult
     public func edit(
         _ item: ClipboardItem, refreshesRow: Bool = true, changesFilter: Bool = true, _ change: (ClipboardItem) -> Void
-    ) {
+    )
+    -> Bool {
+        guard !isRefusedByLock() else { return false }
         let before = undoHistory == nil ? nil : ClipFieldState(item)
         change(item)
         var saved = false
@@ -61,6 +75,7 @@ public struct ClipEditor: Equatable {
         if saved { Self.forgetOutsideIfLocked([item]) }
         if refreshesRow { historyStore?.refreshRow(for: item) }
         if changesFilter { didEdit() }
+        return saved
     }
 
     /// A change the app derived rather than the person made (a fetched link preview, a content flag): saved the same
@@ -86,6 +101,7 @@ public struct ClipEditor: Equatable {
         _ items: [ClipboardItem], refreshesRow: Bool = true, changesFilter: Bool = true,
         _ change: (ClipboardItem) -> Void
     ) {
+        guard !isRefusedByLock() else { return }
         let before = undoHistory == nil ? [] : items.map { ClipFieldState($0) }
         items.forEach(change)
         var saved = false
@@ -107,6 +123,7 @@ public struct ClipEditor: Equatable {
     /// every content-filter mode (ADR 0003): `mode` is the one the person sees, so a clip the filter flagged but a
     /// Show mode left uncovered is offered, and takes, Mark as Sensitive.
     public func toggleSensitive(_ item: ClipboardItem, in mode: NSFWMode = NSFWMode.current()) {
+        guard !isRefusedByLock() else { return }
         let before = ClipFieldState(item)
         let sensitive = !item.isCoveredByContentFilter(in: mode)
         write(sensitive: sensitive, to: item)
@@ -131,7 +148,7 @@ public struct ClipEditor: Equatable {
     /// among them teach going back together (ADR 0003). A clip already in the wanted state is left alone.
     public func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
         let changing = items.filter { sensitive ? !$0.isAlwaysCovered : $0.isNSFW }
-        guard !changing.isEmpty else { return }
+        guard !changing.isEmpty, !isRefusedByLock() else { return }
         let before = changing.map { ClipFieldState($0) }
         changing.forEach { write(sensitive: sensitive, to: $0) }
         var saved = false
@@ -160,6 +177,7 @@ public struct ClipEditor: Equatable {
     /// for a clip with no known app, or while learning is off.
     public func alwaysCoverClips(fromAppOf item: ClipboardItem) {
         guard let bundleID = item.sourceBundleID, !item.isRemote, let learnedRules, learnedRules.learns else { return }
+        guard !isRefusedByLock() else { return }
         let before = ClipFieldState(item)
         write(sensitive: true, to: item)
         var saved = false

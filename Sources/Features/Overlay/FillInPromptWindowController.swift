@@ -68,6 +68,10 @@ final class FillInPromptWindowController {
         }
     }
 
+    func cancel() {
+        finish(nil)
+    }
+
     private func show(_ model: FillInPromptModel) {
         let panel = FillInPromptPanel()
         panel.onEscape = { [weak self] in self?.finish(nil) }

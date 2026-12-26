@@ -155,7 +155,7 @@ public extension SyncController {
     }
 
     func reset() async {
-        guard !isResetting else { return }
+        guard !isResetting, !refusesWhileLocked() else { return }
         cancelInFlightTurnOn()
         cancelPairingCode()
         let generation = turnOnGeneration
@@ -193,7 +193,7 @@ public extension SyncController {
                 return
             }
             try resetHighWaterIfNeeded(for: next.group, priorSequence: priorSequence)
-            flow = .recoveryKey(next.recoveryKey)
+            showNewRecoveryKey(next.recoveryKey)
             try? FileManager.default.removeItem(at: SyncFolderLayout(root: folder).joinRequest(me.deviceID))
             if !isEnabled || service == nil {
                 enable()

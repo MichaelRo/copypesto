@@ -201,7 +201,7 @@ struct ClipWindowChips: View {
             ? "Couldn\u{2019}t unpin the clip" : "Couldn\u{2019}t pin the clip"
         Task {
             await appState.attempt(failure) {
-                _ = try await appState.storageService?.togglePinned(id: id)
+                _ = try await appState.unlockedStorage?.togglePinned(id: id)
             }
         }
     }

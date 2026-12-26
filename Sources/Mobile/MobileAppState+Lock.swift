@@ -84,7 +84,7 @@ extension MobileAppState {
         pendingHardSecretOverrideID = nil
         closeAI()
         storageService?.undoHistory.clear()
-        sync?.endPairingCode()
+        sync?.historyDidLock()
         undoOfferDismissal?.cancel()
         undoOffer = nil
         undoOfferNote = nil

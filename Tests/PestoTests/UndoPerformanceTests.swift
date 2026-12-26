@@ -144,7 +144,7 @@ final class UndoPerformanceTests: XCTestCase {
         func editor(_ history: UndoHistory?) -> ClipEditor {
             ClipEditor(
                 context: context, historyStore: nil, report: { _, work in try? work() }, didEdit: {},
-                undoHistory: history
+                undoHistory: history, isLocked: { false }
             )
         }
 

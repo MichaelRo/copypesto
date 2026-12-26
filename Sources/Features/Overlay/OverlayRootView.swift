@@ -225,11 +225,7 @@ struct OverlayRootView: View {
                     }
 
                     CommandBarView()
-                        .disabled(appState.isHistoryLocked)
-                        .accessibilityHidden(appState.isHistoryLocked)
-                        // The chips name apps and collections ("Notes"), so the locked shelf smears them like the cards
-                        // (D-01).
-                        .blur(radius: appState.isHistoryLocked ? ShelfLockCover.blurRadius : 0)
+                        .commandBarLocked(appState.isHistoryLocked)
                         .padding(.horizontal, 16)
                         .padding(.top, ShelfHeight.commandTopInset)
                         .padding(.bottom, ShelfHeight.commandBottomInset)

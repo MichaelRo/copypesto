@@ -268,6 +268,86 @@ extension HostedGlobals {
             #expect(AppPasteboard.general.changeCount == before)
         }
 
+        @Test("while the history is locked, a collection is not changed, added or deleted, and the person is told why")
+        func lock_refusesCollectionChanges() async throws {
+            defer { AppDefaults.store.removeObject(forKey: key) }
+            let locked = try await LockedHistory.make()
+            let store = locked.state.collectionStore(context: locked.container.mainContext)
+
+            locked.state.attempt("Couldn\u{2019}t save the collection") {
+                try store.edit(.edit, [locked.board]) { locked.board.name = "Changed" }
+            }
+            #expect(locked.state.lastUserError == HistoryLockedError().localizedDescription)
+            #expect(throws: HistoryLockedError()) {
+                try store.insert(
+                    .create, [Pinboard(name: "New", symbolName: "folder", colorHex: "#112233", sortOrder: 1)]
+                )
+            }
+            locked.state.deleteCollection(id: locked.board.id, fromShelf: true)
+            try await Task.sleep(for: .milliseconds(150))
+
+            #expect(try locked.boards().map(\.name) == ["Work"])
+        }
+
+        @Test("while the history is locked, a clip is not pinned or edited, and no change reaches the store's service")
+        func lock_refusesClipChanges() async throws {
+            defer { AppDefaults.store.removeObject(forKey: key) }
+            let locked = try await LockedHistory.make()
+            let context = locked.container.mainContext
+            let item = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
+
+            let isSaved = locked.state.clipEditor(context: context).edit(item) { $0.customTitle = "Changed" }
+
+            #expect(!isSaved)
+            #expect(locked.state.unlockedStorage == nil)
+            #expect(try locked.clip()?.customTitle == nil)
+        }
+
+        @Test("a history that locks while the save panel is open writes no collection file")
+        func lock_refusesCollectionExport() async throws {
+            defer { AppDefaults.store.removeObject(forKey: key) }
+            let delegate = AppDelegate()
+            let locked = try await LockedHistory.make(in: delegate.appState)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-locked-export-\(UUID().uuidString).pesto")
+            defer { try? FileManager.default.removeItem(at: url) }
+
+            await #expect(throws: HistoryLockedError()) {
+                try await delegate.writeCollectionExport(id: locked.board.id, from: locked.container, to: url)
+            }
+
+            #expect(!FileManager.default.fileExists(atPath: url.path))
+        }
+
+        @Test("a locked history offers no recent searches")
+        func lock_offersNoRecentSearches() async throws {
+            defer { AppDefaults.store.removeObject(forKey: key) }
+            let locked = try await LockedHistory.make()
+            #expect(!locked.state.offersRecentSearches(true, history: ["salary"]))
+            locked.state.isHistoryLocked = false
+            #expect(locked.state.offersRecentSearches(true, history: ["salary"]))
+        }
+
+        @Test("choosing a longer timeout does not open a history that is already locked, nor renew the last Touch ID")
+        func lock_survivesALongerTimeout() {
+            AppDefaults.store.set(true, forKey: key)
+            AppDefaults.store.set(5, for: Setting.authenticationGraceMinutes)
+            defer {
+                AppDefaults.store.removeObject(forKey: key)
+                AppDefaults.store.removeValue(for: Setting.authenticationGraceMinutes)
+                AuthenticationGrace.shared.clear()
+            }
+            let state = AppState()
+            state.completeUnlock(at: Date.now.addingTimeInterval(-600))
+            AuthenticationGrace.shared.record(now: Date.now.addingTimeInterval(-600))
+            #expect(state.isHistoryLockedNow())
+
+            AppDefaults.store.set(60, for: Setting.authenticationGraceMinutes)
+
+            #expect(state.isHistoryLockedNow())
+            #expect(!AuthenticationGrace.shared.isActive(window: AuthenticationGrace.window(), now: .now))
+        }
+
         @Test("idle lock clears an open AI answer and cancels any active paste stack")
         func lock_whenIdleTimeoutPasses_clearsAIResultAndCancelsStack() {
             AppDefaults.store.set(true, forKey: key)

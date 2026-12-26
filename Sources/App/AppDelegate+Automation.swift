@@ -39,7 +39,7 @@ extension AppDelegate: AutomationHost {
 
     func togglePin(id: UUID) async {
         await appState.attempt("Couldn’t pin the clip") {
-            _ = try await appState.storageService?.togglePinned(id: id)
+            _ = try await appState.unlockedStorage?.togglePinned(id: id)
         }
     }
 

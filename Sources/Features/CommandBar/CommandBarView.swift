@@ -116,7 +116,15 @@ struct CommandBarView: View {
             }
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in if visible { suggestionsModel.refresh() } }
-        .onChange(of: appState.isHistoryLocked) { _, _ in suggestionsModel.refresh() }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked {
+                showsRecentSearches = false
+                searchFocused = false
+            } else if appState.isOverlayVisible, appState.isSearchActive {
+                focusSearchField()
+            }
+            suggestionsModel.refresh()
+        }
         .onChange(of: appState.isSearchActive) { _, active in
             if active {
                 focusSearchField()

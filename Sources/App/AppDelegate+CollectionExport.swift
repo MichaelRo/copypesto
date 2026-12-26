@@ -9,6 +9,7 @@ extension AppDelegate {
     /// save panel that took the keyboard would close it under the panel.
     /// A locked collection is exported only after Touch ID or the password (ADR 0003).
     func requestCollectionExportAfterAsking(id: UUID) {
+        guard !appState.isHistoryLockedNow() else { return }
         Task { @MainActor in
             guard await appState.confirmsLockedCollectionAction(
                 id, reason: String(localized: "export a locked collection")
@@ -26,7 +27,7 @@ extension AppDelegate {
     }
 
     private func runCollectionExport(id: UUID) {
-        guard let container = appState.historyContainer else { return }
+        guard !appState.isHistoryLockedNow(), let container = appState.historyContainer else { return }
         let name = (try? container.mainContext.fetch(
             FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == id })
         ))?.first?.name ?? String(localized: "Collection")
@@ -38,13 +39,34 @@ extension AppDelegate {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { @MainActor in
             do {
-                let file = try await HistoryExporter(modelContainer: container).writeCollection(id: id, to: url)
+                let file = try await writeCollectionExport(id: id, from: container, to: url)
                 if file.skipped > 0 { presentCollectionExportSkips(file: file) }
+            } catch is HistoryLockedError {
+                presentCollectionExportLocked()
             } catch {
                 Self.logger.error("Collection export failed: \(error.localizedDescription, privacy: .public)")
                 presentCollectionExportFailure(name: name)
             }
         }
+    }
+
+    /// The history can lock while the save panel is open, so the lock is asked again before anything is written.
+    func writeCollectionExport(
+        id: UUID, from container: ModelContainer, to url: URL
+    ) async throws
+    -> CollectionExportFile {
+        guard !appState.isHistoryLockedNow() else { throw HistoryLockedError() }
+        return try await HistoryExporter(modelContainer: container).writeCollection(id: id, to: url)
+    }
+
+    private func presentCollectionExportLocked() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "The collection was not exported.")
+        alert.informativeText = HistoryLockedError().localizedDescription
+        alert.addButton(withTitle: String(localized: "OK"))
+        NSApp.activate()
+        alert.runModal()
     }
 
     private func presentCollectionExportFailure(name: String) {

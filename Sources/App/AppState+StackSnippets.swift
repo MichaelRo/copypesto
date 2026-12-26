@@ -32,7 +32,7 @@ extension AppState {
         var fills = SnippetFills.initial(for: fields, remembered: remembered)
         if !fields.isEmpty {
             let title = String(localized: "Paste One by One")
-            guard let asked = await askFillIns?(title, fields, fills) else { return nil }
+            guard let asked = await askFillIns?(title, fields, fills), !isHistoryLockedNow() else { return nil }
             fills = asked
             if remembers { rememberStackAnswers(fills, items: items, sources: sources) }
         }

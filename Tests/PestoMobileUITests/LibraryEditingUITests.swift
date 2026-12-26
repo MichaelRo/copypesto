@@ -112,6 +112,27 @@ final class LibraryEditingUITests: MobileUITestCase {
         capture("iphone-detail-tag-added")
     }
 
+    func test_whenPestoLeavesTheScreenWithATagHalfTyped_thenTheTagIsStillBeingTyped() {
+        let app = launch()
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        openDetail(of: target, in: app)
+        let add = element(MobileAccessibilityID.addTagButton, in: app)
+        XCTAssertTrue(add.waitForExistence(timeout: timeout))
+        add.tap()
+        let field = element(MobileAccessibilityID.newTagField, in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: timeout))
+        field.typeText("gen")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: timeout))
+        app.activate()
+
+        XCTAssertTrue(field.waitForExistence(timeout: timeout))
+        XCTAssertEqual(field.value as? String, "gen")
+        XCTAssertFalse(app.buttons["Tag gen"].exists, "a half-typed word is not a tag")
+    }
+
     func test_whenDarkIsSetBackToSystem_thenTheControlsAreLightAgain() {
         let app = launch(environment: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))

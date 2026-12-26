@@ -65,7 +65,7 @@ extension GridView {
         let before = appState.shownContentHashes(of: ids)
         Task {
             await appState.attempt("Couldn\u{2019}t pin the clips") {
-                try await appState.storageService?.setPinned(ids: ids, pinned: pinned)
+                try await appState.unlockedStorage?.setPinned(ids: ids, pinned: pinned)
             }
             if !before.isEmpty { await appState.redrawWhenTextArrives(changedFrom: before) }
         }

@@ -14,6 +14,13 @@ extension AppState {
         completeUnlock()
     }
 
+    /// Asks for the unlock when the history is locked, keeping an open editor's draft. True when it is open afterwards.
+    func unlockHistoryIfNeeded() async -> Bool {
+        checkAndApplyBiometricLock(closesTextEditor: false)
+        if isHistoryLocked { await performBiometricUnlock() }
+        return !isHistoryLocked
+    }
+
     func completeUnlock(at date: Date = Date()) {
         AuthenticationGrace.shared.record()
         let wasLocked = isHistoryLocked
@@ -22,6 +29,23 @@ extension AppState {
         lastBiometricUnlock = date
         historyStore?.setVisible(isOverlayVisible || isPinnedWindowVisible)
         if wasLocked { startSimilarityWork() }
+    }
+
+    /// A Touch ID given for one action starts the unlocked time again, or the lock would take down what it opened.
+    func noteFreshAuthentication() {
+        guard AppDefaults.store.value(for: Setting.biometricLockEnabled) else { return }
+        completeUnlock()
+    }
+
+    /// For a button on a sheet that closes when the history locks: a lock that is due asks here instead of closing the
+    /// sheet under the question, and one that engaged meanwhile refuses.
+    func permitsFromOpenSheet(reason: String) async -> Bool {
+        guard refusesHistoryChanges else { return true }
+        guard await ProtectedAction.permitted(reason: reason, requireFresh: true), !isHistoryLocked else {
+            return false
+        }
+        noteFreshAuthentication()
+        return true
     }
 
     /// Immediately locks history and purges decrypted previews from memory.
@@ -47,10 +71,24 @@ extension AppState {
         )
     }
 
+    /// Whether a change to the history must be refused, asked without applying the lock.
+    var refusesHistoryChanges: Bool {
+        isHistoryLocked || historyLockIsDue
+    }
+
+    /// The service for a change or a read the person asks for: nil while the history is locked, so nothing happens.
+    /// Capture and expiry go on behind the lock with `storageService`.
+    var unlockedStorage: StorageService? {
+        isHistoryLockedNow() ? nil : storageService
+    }
+
     /// Locks the history if the lock is enabled and the idle timeout has elapsed.
     /// Call when the overlay or floating window is shown.
     func checkAndApplyBiometricLock(closesTextEditor: Bool = true) {
-        isHistoryLocked = historyLockIsDue
+        let wasLocked = isHistoryLocked
+        // Once locked, only an unlock or switching the lock off opens it: a longer timeout chosen meanwhile must not.
+        let staysLocked = wasLocked && AppDefaults.store.value(for: Setting.biometricLockEnabled)
+        isHistoryLocked = staysLocked || historyLockIsDue
         // Decrypted previews must not outlive the lock, and neither may what could be undone.
         if isHistoryLocked {
             forgetUnlockedState(closesTextEditor: closesTextEditor, closesNewClip: false)
@@ -62,6 +100,7 @@ extension AppState {
         cancelAsk()
         cancelAIWork()
         cancelActiveStack?()
+        cancelFillInPrompt?()
         openedLockedCollections = []
         revealedCoverIDs = []
         revealedSecretIDs = []
@@ -77,7 +116,7 @@ extension AppState {
         aiIsLoading = false
         aiRun = nil
         storageService?.undoHistory.clear()
-        syncController?.endPairingCode()
+        syncController?.historyDidLock()
         stopSimilarityWork()
         dismissUndoOffer()
         suppressShelfSuggestions()

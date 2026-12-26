@@ -59,9 +59,11 @@ extension AppDelegate {
     func requestClearHistory(_ range: ClearRange) {
         guard let service = storageService else { return }
         Task { @MainActor in
-            guard await ProtectedAction.permitted(reason: String(localized: "clear clipboard history")) else { return }
+            let reason = String(localized: "clear clipboard history")
+            guard await ProtectedAction.permitted(reason: reason) else { return }
             let count = await (try? service.nonPinnedCount(in: range)) ?? 0
-            guard count > 0, confirmClear(count: count, range: range) else { return }
+            guard count > 0, confirmClear(count: count, range: range),
+                  await ProtectedAction.permitted(reason: reason) else { return }
             do {
                 appState.cancelActiveStack?()
                 let ids = try await service.clearNonPinned(in: range)

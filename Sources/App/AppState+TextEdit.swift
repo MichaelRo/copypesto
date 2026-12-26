@@ -15,7 +15,7 @@ extension AppState {
             TextEditCommit(result: .refused(words), revision: nil)
         }
         guard let service = storageService else { return refused(TextEditPolicy.failedMessage) }
-        guard await unlockForWindowSave() else { return refused(TextEditPolicy.lockedMessage) }
+        guard await unlockHistoryIfNeeded() else { return refused(TextEditPolicy.lockedMessage) }
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: [id])
         let result: TextEditSaveResult
@@ -49,7 +49,7 @@ extension AppState {
             TextEditCommit(result: .refused(words), revision: nil)
         }
         guard let service = storageService else { return refused(TextEditPolicy.failedMessage) }
-        guard await unlockForWindowSave() else { return refused(TextEditPolicy.lockedMessage) }
+        guard await unlockHistoryIfNeeded() else { return refused(TextEditPolicy.lockedMessage) }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let mark = service.undoHistory.recordedCount
         let before = shownContentHashes(of: [id])
@@ -77,13 +77,6 @@ extension AppState {
     /// fails or is slower than `QuestionNaming.limit`: Make Question then names it by its kind.
     nonisolated static func questionName(in text: String, selection: NSRange) async -> String? {
         await QuestionNaming.name(in: text, selection: selection, using: AIActionCoordinator.onDevice)
-    }
-
-    /// The window keeps the draft: a save asks for the unlock, and goes on once it is given.
-    private func unlockForWindowSave() async -> Bool {
-        checkAndApplyBiometricLock(closesTextEditor: false)
-        if isHistoryLocked { await performBiometricUnlock() }
-        return !isHistoryLocked
     }
 
     /// What the shelf shows of the given clips (`TextArrival.drawnKey`), before a change that must be drawn.

@@ -15,6 +15,7 @@ struct ClipDetailFields<Card: View>: View {
 
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.scenePhase) private var scenePhase
     @State private var draft: ClipDetailsDraft
     @State private var baseline: ClipDetailsDraft
     @State private var newTag = ""
@@ -56,6 +57,12 @@ struct ClipDetailFields<Card: View>: View {
             draft.reconcile(stored: stored, baseline: &baseline, editing: focused)
         }
         .onChange(of: stored) { _, latest in draft.reconcile(stored: latest, baseline: &baseline, editing: focused) }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
+            // The lock takes this page down; without it a half-typed tag waits for the person to come back.
+            if AppDefaults.store.value(for: Setting.biometricLockEnabled) { commitNewTag() }
+            save()
+        }
         .onDisappear {
             commitNewTag()
             save()
@@ -157,14 +164,7 @@ struct ClipDetailFields<Card: View>: View {
     }
 
     private func save() {
-        let touched = draft.touched(since: baseline)
-        guard !touched.isEmpty, let context = item.modelContext else { return }
-        let applied = draft
-        appState.clipEditor(context: context).edit(item) { clip in
-            if touched.contains(.title) { clip.customTitle = applied.cleanTitle }
-            if touched.contains(.note) { clip.userNote = applied.cleanNote }
-            if touched.contains(.tags) { clip.tags = applied.cleanTags }
-        }
-        baseline.didSave(touched, from: applied)
+        guard let context = item.modelContext else { return }
+        draft.save(to: item, baseline: &baseline, with: appState.clipEditor(context: context))
     }
 }

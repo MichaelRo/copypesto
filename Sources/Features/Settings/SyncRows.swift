@@ -9,6 +9,7 @@ struct SyncRows: View {
     let controller: SyncController
     var sharesBackupFolder = false
     var backupIsOn = false
+    @Environment(AppState.self) private var appState: AppState
     @State private var confirmsReset = false
     @State private var confirmsLeave = false
 
@@ -18,13 +19,13 @@ struct SyncRows: View {
                 HStack(spacing: 8) {
                     Toggle("Sync with my other devices", isOn: Binding(
                         get: { controller.isEnabled },
-                        set: { on in if on { controller.beginSetUp() } else { controller.pause() } }
+                        set: { on in if on { afterUnlock { controller.beginSetUp() } } else { controller.pause() } }
                     ))
                     .accessibilityIdentifier(AccessibilityID.syncSwitch)
                     .settingsRow("Sync with my other devices")
                     Spacer()
                     if !controller.isEnabled {
-                        Button("Set Up Sync\u{2026}") { controller.beginSetUp() }
+                        Button("Set Up Sync\u{2026}") { afterUnlock { controller.beginSetUp() } }
                             .buttonStyle(.pestoProminent)
                             .controlSize(.small)
                             .accessibilityIdentifier(AccessibilityID.syncSetUpButton)
@@ -43,12 +44,12 @@ struct SyncRows: View {
             if controller.isEnabled { details }
         }
         .confirmationDialog("Reset Sync?", isPresented: $confirmsReset, titleVisibility: .visible) {
-            Button("Reset Sync", role: .destructive) { Task { await controller.reset() } }
+            Button("Reset Sync", role: .destructive) { afterUnlock { Task { await controller.reset() } } }
         } message: {
             Text(verbatim: SyncCopy.resetMessage(controller.keyMode))
         }
         .confirmationDialog("Leave Sync on this Mac?", isPresented: $confirmsLeave, titleVisibility: .visible) {
-            Button("Leave Sync", role: .destructive) { controller.leave() }
+            Button("Leave Sync", role: .destructive) { afterUnlock { controller.leave() } }
         } message: {
             Text(
                 "This Mac stops syncing and removes its own files from the folder. " +
@@ -102,11 +103,11 @@ struct SyncRows: View {
         if !controller.devices.isEmpty { SyncDeviceRows(devices: controller.devices) }
         if controller.status == .needsKey {
             HStack(spacing: 8) {
-                Button("Enter Recovery Key\u{2026}") { controller.beginRecoveryKeyEntry() }
+                Button("Enter Recovery Key\u{2026}") { afterUnlock { controller.beginRecoveryKeyEntry() } }
                     .accessibilityIdentifier(AccessibilityID.syncEnterRecoveryKeyButton)
-                Button("Ask Another Device\u{2026}") { controller.askAnotherMac() }
+                Button("Ask Another Device\u{2026}") { afterUnlock { controller.askAnotherMac() } }
                     .accessibilityIdentifier(AccessibilityID.syncAskAnotherMacButton)
-                Button("Show Pairing Code\u{2026}") { controller.showPairingCode() }
+                Button("Show Pairing Code\u{2026}") { afterUnlock { controller.showPairingCode() } }
                     .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
             }
         } else {
@@ -116,7 +117,7 @@ struct SyncRows: View {
                     Text("Scan the code with Pesto on your iPhone or iPad.").pestoCaption()
                 }
                 Spacer(minLength: 12)
-                Button("Show Pairing Code\u{2026}") { controller.showPairingCode() }
+                Button("Show Pairing Code\u{2026}") { afterUnlock { controller.showPairingCode() } }
                     .accessibilityIdentifier(AccessibilityID.syncShowPairingCodeButton)
             }
             .settingsRow("Show Pairing Code")
@@ -158,8 +159,17 @@ struct SyncRows: View {
         }
     }
 
+    /// The sync key opens every synced clip, so a locked history is unlocked before sync is set up or a device added.
+    private func afterUnlock(_ action: @escaping () -> Void) {
+        Task {
+            guard await appState.unlockHistoryIfNeeded() else { return }
+            action()
+        }
+    }
+
     private func ask(reset: Bool) async {
-        guard await ProtectedAction.permitted(reason: "Reset or leave Pesto sync") else { return }
+        guard await appState.unlockHistoryIfNeeded(),
+              await ProtectedAction.permitted(reason: "Reset or leave Pesto sync") else { return }
         if reset { confirmsReset = true } else { confirmsLeave = true }
     }
 
@@ -172,7 +182,8 @@ struct SyncRows: View {
         panel.directoryURL = controller.folderURL.deletingLastPathComponent()
         panel.prompt = "Choose"
         panel.message = "Choose the folder for the sync files"
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        guard panel.runModal() == .OK, let folder = panel.url,
+              await ProtectedAction.permitted(reason: "Move Pesto sync to another folder") else { return }
         controller.changeFolder(to: folder)
     }
 
@@ -180,6 +191,7 @@ struct SyncRows: View {
         guard await HistoryLockPolicy.permitsSensitiveAction(
             using: UserAuthenticator.current, reason: "Show the recovery key for Pesto sync", requireFresh: true
         ) else { return }
+        appState.noteFreshAuthentication()
         controller.presentRecoveryKey()
     }
 }

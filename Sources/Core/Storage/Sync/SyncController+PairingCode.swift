@@ -9,6 +9,7 @@ extension SyncController {
     // MARK: Showing a code
 
     public func showPairingCode() {
+        guard !refusesWhileLocked() else { return }
         cancelPairingCode()
         ignored.removeAll()
         do {
@@ -200,6 +201,7 @@ extension SyncController {
     // MARK: Scanning a code
 
     public func joinWithCode(_ text: String) {
+        guard !refusesWhileLocked() else { return }
         cancelPairingCode()
         let offer: SyncPairingOffer
         do {
@@ -372,6 +374,7 @@ extension SyncController {
     /// with a tag only the holder of the code's secret could make.
     public func allowScanned() {
         guard let offer = scannedOffer, let request = scannedRequest, let me = identity else { return }
+        guard !env.isLocked() else { return endPairingCode() }
         let runOut = scanHasRunOut()
         cancelPairingCode()
         guard !runOut else {

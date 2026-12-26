@@ -21,7 +21,7 @@ struct ClipEditAndCollectionUndoTests {
     private func editor() -> ClipEditor {
         ClipEditor(
             context: container.mainContext, historyStore: nil, report: { _, work in try? work() }, didEdit: {},
-            undoHistory: history
+            undoHistory: history, isLocked: { false }
         )
     }
 
@@ -85,7 +85,7 @@ struct ClipEditAndCollectionUndoTests {
             context: container.mainContext, historyStore: nil, report: { _, work in
                 reported += 1
                 try? work()
-            }, didEdit: { shelfToldItMoved += 1 }, undoHistory: history
+            }, didEdit: { shelfToldItMoved += 1 }, undoHistory: history, isLocked: { false }
         )
         let recorded = history.recordedCount
 

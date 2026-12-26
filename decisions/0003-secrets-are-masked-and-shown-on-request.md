@@ -49,6 +49,16 @@ sleep or wake.
   built-in excluded app (ADR 0004).
 - `ProtectedAction` (backup, restore, export, import) asks only while History Lock is on.
 - Always asks fresh (`requireFresh`): turning History Lock off, showing recovery keys (ADRs 0010, 0017), Clear Everything.
+- A locked history opens only with an unlock or by switching the lock off. A longer timeout chosen meanwhile does not
+  open it, and locking ends the grace window.
+- While locked, a person's change is refused, not only hidden: `ClipEditor` and `CollectionStore` take the lock with no
+  default and report `HistoryLockedError`, which also brings up the lock where the person is; views use
+  `unlockedStorage` (nil while locked). What waits for an answer (the export panel, the Clear question, a snippet's
+  values) checks again after it. A setting that deletes clips (retention, clear on quit or on screen lock) is written
+  through `Binding.afterUnlock`, and learned rules sit behind `HistoryLockGate`.
+- Nothing turns sync on, resets it or gives another device the sync key (`SyncController.refusesWhileLocked`), and a
+  recovery key on screen goes away with the lock. Sync pauses while locked. Capture, analysis and expiry go on behind
+  the lock, so `StorageService` itself is not guarded.
 - On Mac, authentication draws inside the shelf (`LAAuthenticationView`, `BiometricLockOverlay`) so the shelf stays open.
   If a Mac cannot authenticate (`AuthenticationAvailability`), protected reads fail closed (Show, Decode JWT, Recovery Key,
   Allow refused; History Lock cannot turn on; Clear Everything keeps confirmation).
@@ -116,7 +126,7 @@ on-device admission with hiding previously flagged clips (leaving existing histo
 - Tests: `SensitiveContentDetectorTests`, `CardConcealmentTests`, `HiddenClipRevealTests`, `AuthenticationGraceTests`,
   `AuthenticationAvailabilityTests`, `ContentCoverTests`, `CoverFactsTests`, `CoveredMenuWiringTests`,
   `JWTDecoderTests`, `CollectionLockIntegrationTests`, `LearnedRulePeekTests`, `LearnedRuleTeachersTests`,
-  `SecretPictureRevealTests`, `SecretPictureUITests`, `StrictContentFilteringTests`.
+  `LockedHistoryEditTests`, `SyncLockedHistoryTests`, `HistoryLockGateTests`, `SecretPictureRevealTests`, `SecretPictureUITests`, `StrictContentFilteringTests`.
 
 ## Docs affected
 `AGENTS.md` (security invariants 2, 4, covered-card & locked-collection pitfalls), `docs/guide/privacy-and-security.md`,

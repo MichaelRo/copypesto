@@ -11,6 +11,7 @@ extension AppDelegate {
             let shelfFrame = self.overlayWindowController?.overlayWindow.frame
             self.appState.close(.afterHide { [weak self] in self?.openSettingsWindow(shelfFrame: shelfFrame) })
         }
+        appState.cancelFillInPrompt = { [weak self] in self?.fillInPrompt.cancel() }
         appState.openTextEditor = { [weak self] item, shown in self?.requestTextEdit(of: item, secretShown: shown) }
         appState.closeTextEditor = { [weak self] in self?.textEditController.close() }
         appState.clipWindow = { [weak self] in self?.textEditController.window }

@@ -87,7 +87,7 @@ struct ClipInspectorPreview: View {
     }
 
     private func loadDetail(id: UUID) async -> HoverClip? {
-        guard !appState.isHistoryLockedNow(), let service = appState.storageService else { return nil }
+        guard let service = appState.unlockedStorage else { return nil }
         do {
             return try await service.hoverClip(
                 id: id,
@@ -234,7 +234,7 @@ struct ClipInspectorPreview: View {
 
     private func loadPicture() async {
         let id = item.id
-        if !appState.isHistoryLockedNow(), item.sensitivityRaw == nil, let service = appState.storageService {
+        if item.sensitivityRaw == nil, let service = appState.unlockedStorage {
             recognizedText = try? await service.hoverRecognizedText(
                 id: id, collectionLock: appState.collectionLock, scope: appState.selectedCollectionID
             )

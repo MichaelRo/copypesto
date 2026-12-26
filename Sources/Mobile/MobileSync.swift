@@ -261,8 +261,8 @@ final class MobileSync {
         return controller.scanPairingCode(text)
     }
 
-    func endPairingCode() {
-        controller?.endPairingCode()
+    func historyDidLock() {
+        controller?.historyDidLock()
     }
 
     func allowScanned() {

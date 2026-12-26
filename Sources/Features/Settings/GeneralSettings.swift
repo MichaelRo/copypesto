@@ -255,7 +255,7 @@ struct GeneralSettings: View {
     private var retentionSection: some View {
         Section {
             HStack(spacing: 16) {
-                Picker("Keep clips for", selection: $retentionDays) {
+                Picker("Keep clips for", selection: $retentionDays.afterUnlock(appState)) {
                     ForEach(RetentionChoices.ageDays, id: \.self) { Text(Self.ageLabel($0)).tag($0) }
                     if !RetentionChoices.isPresetAge(retentionDays) {
                         Text(String(localized: "Custom (\(retentionDays) days)")).tag(retentionDays)
@@ -264,7 +264,7 @@ struct GeneralSettings: View {
                 .accessibilityIdentifier(AccessibilityID.settingsChoice("retention", "age"))
                 .settingsRow("Keep clips for a number of days")
 
-                Picker("Keep at most", selection: $retentionMaxItems) {
+                Picker("Keep at most", selection: $retentionMaxItems.afterUnlock(appState)) {
                     ForEach(RetentionChoices.itemCounts, id: \.self) { Text("\($0.formatted()) clips").tag($0) }
                     if !RetentionChoices.isPresetCount(retentionMaxItems) {
                         Text(String(localized: "Custom (\(retentionMaxItems) clips)")).tag(retentionMaxItems)
@@ -274,11 +274,11 @@ struct GeneralSettings: View {
                 .settingsRow("Keep up to a number of clips")
             }
             HStack(spacing: 20) {
-                Toggle("Clear history when the screen locks", isOn: $clearOnScreenLock)
+                Toggle("Clear history when the screen locks", isOn: $clearOnScreenLock.afterUnlock(appState))
                     .toggleStyle(.checkbox)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsRow("Clear history when the screen locks")
-                Toggle("Clear history on quit", isOn: $clearOnQuit)
+                Toggle("Clear history on quit", isOn: $clearOnQuit.afterUnlock(appState))
                     .toggleStyle(.checkbox)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsRow("Clear history on quit")

@@ -36,7 +36,8 @@ struct NewCollectionUndoTests {
 
     private func editor() -> ClipEditor {
         ClipEditor(
-            context: context, historyStore: nil, report: { _, work in try? work() }, didEdit: {}, undoHistory: history
+            context: context, historyStore: nil, report: { _, work in try? work() }, didEdit: {}, undoHistory: history,
+            isLocked: { false }
         )
     }
 
@@ -53,7 +54,7 @@ struct NewCollectionUndoTests {
         let new = board()
         let before = history.recordedCount
 
-        try CollectionStore(context: context, undoHistory: history).create(new, moving: clips)
+        try CollectionStore(context: context, undoHistory: history, isLocked: { false }).create(new, moving: clips)
 
         #expect(history.recordedCount == before + 1)
         #expect(clips.allSatisfy { $0.collectionID == new.id })
@@ -75,7 +76,10 @@ struct NewCollectionUndoTests {
     func whenSmartCollection_thenNoClipsAreMoved() async throws {
         let clips = try await ingest(["one"])
 
-        try CollectionStore(context: context, undoHistory: history).create(board("Smart", smart: true), moving: clips)
+        try CollectionStore(context: context, undoHistory: history, isLocked: { false }).create(
+            board("Smart", smart: true),
+            moving: clips
+        )
 
         #expect(clips.allSatisfy { $0.collectionID == nil })
     }

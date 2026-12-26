@@ -136,7 +136,7 @@ extension MobileAppState {
 
     @discardableResult
     func createSnippet(title: String?, text: String) async -> Bool {
-        guard let service = storageService else { return false }
+        guard let service = unlockedStorage else { return false }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             tell(String(localized: "A snippet can\u{2019}t be empty."), isProblem: true)
             return false

@@ -70,7 +70,7 @@ struct CaptureSettings: View {
                     .foregroundStyle(isAXTrusted ? Color.statusGood : Color.statusBad)
                     if !isAXTrusted {
                         Button("Open Settings\u{2026}") {
-                            AccessibilityPermission.openSystemSettings()
+                            AccessibilityPermission.turnOn()
                             // Re-check after a short delay in case the user grants it immediately.
                             Task {
                                 try? await Task.sleep(for: .seconds(3))

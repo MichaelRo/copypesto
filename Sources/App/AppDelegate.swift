@@ -341,10 +341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Global hotkeys are machine-wide; a UI-test run drives the app through UITestCommand instead.
         if LaunchMode.current.usesSystemIntegrations { appState.hotkeyController.register() }
 
-        appState.onboardingCompleted = { [weak self] in
-            self?.seedFirstRunSamples()
-            self?.appState.refreshImportOffer()
-        }
+        connectWelcome()
         appState.resumeCapturing = { [weak self] in
             guard let self, appState.isCapturingPaused else { return }
             Task { await self.toggleCapture() }

@@ -397,34 +397,17 @@ final class AccessibilityAuditTests: PestoUITestCase {
         launch(accessibility: "denied", defaults: ["appearanceMode": "light"])
         send(.showOnboarding)
         XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        try auditInBothAppearances("onboarding step 1")
+        try auditInBothAppearances("welcome, first page")
 
-        let continueButton = onboardingWindow.descendants(matching: .any)
-            .matching(identifier: AccessibilityID.onboardingContinueButton).firstMatch
-        XCTAssertTrue(continueButton.waitUntilExists(timeout: 5))
-        continueButton.click()
-        let skipAccessibility = onboardingWindow.descendants(matching: .any)
-            .matching(identifier: AccessibilityID.onboardingSkipAccessibilityButton).firstMatch
-        XCTAssertTrue(skipAccessibility.waitUntilExists(timeout: 5))
-        let step2Findings = [
-            KnownAuditFinding(
-                .contrast, "Contrast failed", on: .staticText,
-                identifier: AccessibilityID.onboardingAccessibilityStep, allowed: 1
-            )
-        ]
-        try assertAuditPasses("onboarding step 2, dark", knownFindings: step2Findings)
-        send(.setAppearanceLight)
-        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        try assertAuditPasses("onboarding step 2, light", knownFindings: step2Findings)
-        skipAccessibility.click()
+        let notNow = element(AccessibilityID.onboardingNotNowButton)
+        XCTAssertTrue(notNow.waitUntilExists(timeout: 5))
+        notNow.click()
+        XCTAssertTrue(element(AccessibilityID.onboardingPracticePage).waitUntilExists(timeout: 5))
+        try auditInBothAppearances("welcome, practice without the permission")
 
-        let getStarted = onboardingWindow.descendants(matching: .any)
-            .matching(identifier: AccessibilityID.onboardingGetStartedButton).firstMatch
-        XCTAssertTrue(getStarted.waitUntilExists(timeout: 5))
-        try assertAuditPasses("onboarding last step, dark")
-        send(.setAppearanceLight)
-        XCTAssertTrue(getStarted.waitUntilExists(timeout: 5))
-        try assertAuditPasses("onboarding last step, light")
+        send(.setAccessibilityTrusted)
+        waitForNonExistence(element(AccessibilityID.onboardingTurnOnButton), timeout: 5, "the page did not follow")
+        try auditInBothAppearances("welcome, practice with the permission")
     }
 
     func test_lockedHistory_passesTheAccessibilityAudit() throws {

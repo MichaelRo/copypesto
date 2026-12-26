@@ -20,7 +20,7 @@ extension AppDelegate {
         let path = Bundle.main.bundleURL.path
         guard !AppDefaults.store.value(for: Setting.installPromptSuppressed),
               case let .offerMove(source) = InstallLocation.evaluate(bundlePath: path) else { return false }
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = String(localized: "Move Pesto to your Applications folder?")
         alert.informativeText = source == .diskImage ? Self.diskImageExplanation : Self.downloadsExplanation
@@ -40,33 +40,54 @@ extension AppDelegate {
             let installed = try AppInstaller.install(
                 bundle: Bundle.main.bundleURL, into: AppInstaller.destinationFolder()
             )
-            if source == .diskImage { ejectDiskImageSoon() }
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.createsNewApplicationInstance = true
-            NSWorkspace.shared.openApplication(at: installed, configuration: configuration) { _, _ in
-                DispatchQueue.main.async { NSApp.terminate(nil) }
+            NSWorkspace.shared.openApplication(at: installed, configuration: configuration) { _, error in
+                let opened = error == nil
+                Task { @MainActor in Self.finishMove(opened: opened, from: source) }
             }
             return true
         } catch {
-            let alert = NSAlert()
-            alert.alertStyle = .warning
-            alert.messageText = String(localized: "Pesto could not be moved")
-            alert
-                .informativeText =
+            Self.explain(
+                String(localized: "Pesto could not be moved"),
                 String(localized: "Drag Pesto into your Applications folder in Finder, then open it from there.")
-            alert.runModal()
+            )
             return false
         }
     }
 
-    /// The disk image holds this running copy, so it can only be ejected once the app has quit.
-    private func ejectDiskImageSoon() {
-        let parts = Bundle.main.bundleURL.pathComponents
-        guard parts.count > 2, parts[1] == "Volumes" else { return }
-        let volume = "/Volumes/\(parts[2])"
+    /// This copy only leaves once the new one is running: a person who refused macOS's question would otherwise be left
+    /// with no Pesto at all.
+    private static func finishMove(opened: Bool, from source: InstallLocation.Source) {
+        guard opened else {
+            return explain(
+                String(localized: "Pesto is in your Applications folder, but did not open"),
+                String(localized: "Open it from there. You can then quit this copy and eject the disk image.")
+            )
+        }
+        if source == .diskImage { ejectDiskImageAfterQuitting() }
+        NSApp.terminate(nil)
+    }
+
+    private static func explain(_ message: String, _ detail: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = message
+        alert.informativeText = detail
+        alert.runModal()
+    }
+
+    private static func ejectDiskImageAfterQuitting() {
+        guard let volume = DiskImageEjection.volume(of: Bundle.main.bundleURL) else { return }
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", "sleep 3; /usr/bin/hdiutil detach \"$0\" -quiet", volume]
-        try? task.run()
+        task.executableURL = DiskImageEjection.shell
+        task.arguments = DiskImageEjection.arguments(
+            volume: volume, waitingFor: ProcessInfo.processInfo.processIdentifier
+        )
+        do {
+            try task.run()
+        } catch {
+            logger.error("Could not eject the disk image: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }

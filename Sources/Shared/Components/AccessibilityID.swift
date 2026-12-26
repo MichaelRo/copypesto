@@ -304,15 +304,22 @@ enum AccessibilityID {
         "settings-sidebar-\(section)"
     }
 
-    static let onboardingAccessibilityStep = "onboarding-step-accessibility"
-    static let onboardingShelfStep = "onboarding-step-shelf"
-    static let onboardingShelfTried = "onboarding-shelf-tried"
+    static let onboardingWelcomePage = "onboarding-page-welcome"
+    static let onboardingPracticePage = "onboarding-page-practice"
+    static let onboardingPracticeField = "onboarding-practice-field"
+    static let onboardingCopySampleButton = "onboarding-copy-sample"
     static let onboardingPasteboardNote = "onboarding-pasteboard-note"
     static let onboardingContinueButton = "onboarding-continue"
-    static let onboardingSkipAccessibilityButton = "onboarding-skip-accessibility"
-    static let onboardingGetStartedButton = "onboarding-get-started"
+    static let onboardingTurnOnButton = "onboarding-turn-on"
+    static let onboardingNotNowButton = "onboarding-not-now"
+    static let onboardingDoneButton = "onboarding-done"
+    static let onboardingMoreOptionsDone = "onboarding-more-options-done"
     static let onboardingBackButton = "onboarding-back"
-    static let onboardingDots = "onboarding-dots"
+
+    static let permissionCompanion = "permission-companion"
+    static let permissionCompanionClose = "permission-companion-close"
+    static let permissionCompanionTile = "permission-companion-tile"
+    static let permissionCompanionBack = "permission-companion-back"
 
     /// Shelf suggestions
     static let shelfSuggestionBanner = "shelf-suggestion-banner"

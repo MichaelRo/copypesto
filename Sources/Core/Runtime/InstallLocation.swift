@@ -5,8 +5,8 @@ import Foundation
 /// updates
 /// and the Accessibility grant all want one stable, installed copy, and a copy opened straight from a disk image or the
 /// Downloads folder is the one people forget to move.
-public enum InstallLocation: Equatable {
-    public enum Source: Equatable {
+public enum InstallLocation: Equatable, Sendable {
+    public enum Source: Equatable, Sendable {
         case diskImage
         case downloads
         case elsewhere

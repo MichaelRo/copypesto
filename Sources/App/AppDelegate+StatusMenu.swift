@@ -422,7 +422,7 @@ extension AppDelegate: NSMenuDelegate {
 
     @objc
     func statusOpenAXSettings() {
-        AccessibilityPermission.openSystemSettings()
+        AccessibilityPermission.turnOn()
     }
 
     @objc

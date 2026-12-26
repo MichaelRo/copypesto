@@ -17,7 +17,7 @@ struct OverlayRootView: View {
 
     private var axPermissionBanner: some View {
         Button {
-            AccessibilityPermission.openSystemSettings()
+            AccessibilityPermission.turnOn()
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -216,7 +216,7 @@ struct OverlayRootView: View {
                         storageBanner(notice)
                     }
 
-                    if !appState.hasAccessibilityPermission {
+                    if appState.asksForAccessibilityInShelf {
                         axPermissionBanner
                     }
 

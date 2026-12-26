@@ -2,11 +2,11 @@
 import PestoCore
 import SwiftUI
 
-/// One choice of Review Your Setup, with its real control. Setup's More options shows the same rows in `.compact`
-/// style, with no note (ADR 0012).
+/// One choice of Review Your Setup, with its real control. The welcome's More Options sheet shows the same rows in
+/// `.setup` style (ADR 0012).
 struct SetupChoiceRow: View {
     enum Style {
-        case compact, listed, worthALook
+        case setup, listed, worthALook
     }
 
     let choice: SetupChoice
@@ -47,7 +47,7 @@ struct SetupChoiceRow: View {
         case .retention: retentionPicker
         case .openShelf: shelfRow
         case .accessibility: buttonRow(String(localized: "Open System Settings\u{2026}")) {
-                AccessibilityPermission.openSystemSettings()
+                AccessibilityPermission.turnOn()
             }
         case .pasteAccess: buttonRow(String(localized: "Open System Settings\u{2026}")) {
                 PasteboardAccessSettings.open()
@@ -144,12 +144,10 @@ struct SetupChoiceRow: View {
             if showsTitle {
                 Text(title).font(style == .worthALook ? .body.weight(.semibold) : .body)
             }
-            if style != .compact || choice == .linkPreviews {
-                Text(caption).pestoCaption()
-                    .lineLimit(style == .worthALook ? 1 : nil)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if style != .compact, let noteText {
+            Text(caption).pestoCaption()
+                .lineLimit(style == .worthALook ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+            if let noteText {
                 noteLine(noteText)
             }
         }

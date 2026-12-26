@@ -66,7 +66,8 @@ inside the App Sandbox.
   picture. `PrivacyCover` is the rule: entering the background always covers; with the History Lock on, so does becoming
   inactive (a swipe straight to the switcher, and also Control Center or a system alert), unless Pesto itself is asking
   for Face ID or the passcode (`AuthenticationActivity`). Only becoming active uncovers, after the lock has been checked
-  and, when it closed, after the lock screen has replaced the library.
+  and, when it closed, after the lock screen has replaced the library. It draws Pesto's jar in the person's accent on
+  their theme's ground (`PrivacyCoverController`), with no lock on it, because it covers with the History Lock off too.
 - `EntitlementsTests` pins every iOS target's exact entitlement keys.
 
 ## Consequences

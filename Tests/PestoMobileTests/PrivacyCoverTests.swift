@@ -141,6 +141,46 @@ struct PrivacyCoverTests {
         #expect(cover.accessibilityViewIsModal)
     }
 
+    @Test("the cover is Pesto's jar in the theme's colors, light and dark, and follows a new theme")
+    func whenCovering_thenTheThemeDrawsIt() throws {
+        let defaults = ThrowawayDefaults.make()
+        let cover = PrivacyCoverController(defaults: defaults)
+        cover.loadViewIfNeeded()
+        let jar = try #require(cover.view.subviews.compactMap { $0 as? UIImageView }.first)
+        #expect(jar.image?.renderingMode == .alwaysTemplate)
+
+        for theme in AppTheme.allCases {
+            defaults.set(theme.rawValue, for: Setting.appTheme)
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                cover.overrideUserInterfaceStyle = style
+                cover.applyTheme()
+                let isDark = style == .dark
+                #expect(cover.view.backgroundColor == Self.color(theme.groundHex(dark: isDark)), "\(theme) \(isDark)")
+                #expect(jar.tintColor == Self.color(theme.accentHex(dark: isDark)), "\(theme) \(isDark)")
+            }
+        }
+    }
+
+    @Test("a theme chosen after the window was made is the one that covers")
+    func whenTheThemeChanged_thenTheCoverHasIt() async throws {
+        let scene = try await HostedScene.scene()
+        let center = NotificationCenter()
+        let window = PrivacyCoverWindow(scene: scene, lock: LockStub().lock, center: center)
+        let stored = AppDefaults.store.value(for: Setting.appTheme)
+        defer { AppDefaults.store.set(stored, for: Setting.appTheme) }
+
+        AppDefaults.store.set(AppTheme.mortar.rawValue, for: Setting.appTheme)
+        center.post(name: UIScene.didEnterBackgroundNotification, object: scene)
+
+        let isDark = window.traitCollection.userInterfaceStyle == .dark
+        #expect(window.rootViewController?.view.backgroundColor
+            == Self.color(AppTheme.mortar.groundHex(dark: isDark)))
+    }
+
+    private static func color(_ hex: String) -> UIColor? {
+        Color(hex: hex).map(UIColor.init)
+    }
+
     @Test("Pesto's own question is known while it is asked, and only then")
     func whenAuthenticating_thenTheActivitySaysSo() async {
         let activity = AuthenticationActivity()

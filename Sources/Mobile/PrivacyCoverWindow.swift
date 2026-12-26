@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
-import SwiftUI
 import UIKit
 
 /// The window that covers one scene, above its sheets and alerts. It is made ahead of time and drawn by UIKit, and it
@@ -17,6 +16,7 @@ final class PrivacyCoverWindow: UIWindow {
     private static let longestReturn = Duration.milliseconds(500)
 
     private let lock: Lock
+    private let drawing = PrivacyCoverController()
     private var cover = PrivacyCover()
     private var uncovering: Task<Void, Never>?
     private var question: Task<Void, Never>?
@@ -25,7 +25,7 @@ final class PrivacyCoverWindow: UIWindow {
         self.lock = lock
         super.init(windowScene: scene)
         windowLevel = .alert + 1
-        rootViewController = PrivacyCoverController()
+        rootViewController = drawing
         isHidden = true
         accessibilityViewIsModal = true
         layoutIfNeeded()
@@ -84,6 +84,7 @@ final class PrivacyCoverWindow: UIWindow {
     private func show() {
         uncovering?.cancel()
         uncovering = nil
+        drawing.applyTheme()
         isHidden = false
         layoutIfNeeded()
         CATransaction.flush()
@@ -105,39 +106,5 @@ final class PrivacyCoverWindow: UIWindow {
     private var presenters: [UIViewController] {
         (windowScene?.windows ?? []).filter { $0 !== self }.compactMap(\.rootViewController)
             .filter { $0.presentedViewController != nil }
-    }
-}
-
-private final class PrivacyCoverController: UIViewController {
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
-        view.isAccessibilityElement = true
-        view.accessibilityIdentifier = MobileAccessibilityID.privacyCover
-        view.accessibilityLabel = String(localized: "Pesto")
-
-        let symbol = UIImageView(image: UIImage(
-            systemName: "lock.fill", withConfiguration: UIImage.SymbolConfiguration(textStyle: .largeTitle)
-        ))
-        let name = UILabel()
-        name.text = String(localized: "Pesto")
-        name.font = .preferredFont(forTextStyle: .headline)
-        name.adjustsFontForContentSizeCategory = true
-
-        let stack = UIStackView(arrangedSubviews: [symbol, name])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 12
-        stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = .init(top: 28, leading: 28, bottom: 28, trailing: 28)
-        stack.backgroundColor = .secondarySystemGroupedBackground
-        stack.layer.cornerRadius = 24
-        stack.layer.cornerCurve = .continuous
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor)
-        ])
     }
 }

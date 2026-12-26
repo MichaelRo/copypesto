@@ -2,26 +2,38 @@
 import PestoCore
 import SwiftUI
 
+/// A card's words, with a snippet's names in the accent (ADR 0016).
+enum CardBodyText {
+    static func make(_ text: String, isSnippet: Bool, accent: Color) -> AttributedString {
+        let shown = CardPreviewText.display(text)
+        guard isSnippet else { return AttributedString(shown) }
+        var result = SnippetCardText.attributed(shown)
+        for run in result.runs where run.inlinePresentationIntent == .stronglyEmphasized {
+            result[run.range].foregroundColor = accent
+        }
+        return result
+    }
+}
+
 struct PlainTextBody: View {
-    let text: String
+    let text: AttributedString
     let isCode: Bool
     let metrics: CardMetrics
     var hasTitle = false
 
     var body: some View {
-        let display = CardPreviewText.display(text)
-        if display.isEmpty {
+        if text.characters.isEmpty {
             Image(systemName: "text.alignleft")
                 .scaledFont(
                     size: metrics.isSearchCompact ? 15 : 20,
                     weight: .regular,
                     maxScale: CardMetrics.maxTextScale
                 )
-                .foregroundStyle(.tertiary)
+                .pestoQuiet()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 .accessibilityHidden(true)
         } else {
-            Text(display)
+            Text(text)
                 .font(isCode ? .footnote.monospaced() : .callout)
                 .foregroundStyle(.primary.opacity(0.92))
                 .lineLimit(metrics.lines(isCode ? .footnote : .callout, hasTitle: hasTitle))
@@ -30,8 +42,22 @@ struct PlainTextBody: View {
     }
 }
 
-struct LargeTextBody: View {
+/// One emoji or symbol, drawn as large as the card allows.
+struct GlyphBody: View {
     let text: String
+    let metrics: CardMetrics
+
+    var body: some View {
+        Text(text)
+            .scaledFont(size: metrics.points(64), weight: .regular, maxScale: CardMetrics.maxTextScale)
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+}
+
+struct LargeTextBody: View {
+    let text: AttributedString
     let points: Double
     let metrics: CardMetrics
 
@@ -76,7 +102,7 @@ struct LinkBody: View {
                     ? 1 : max(1, max(hasTitle ? 2 : 3, metrics.lines(.caption1, hasTitle: hasTitle) - 1) - used)
                 Text(link.rest)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                     .lineLimit(extraLines)
                     .truncationMode(.middle)
             }

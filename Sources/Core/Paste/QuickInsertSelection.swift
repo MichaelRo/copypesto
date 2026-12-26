@@ -196,7 +196,7 @@ public enum QuickInsertSelection {
         -> QuickInsertSet
     {
         var pinned = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.isPinned && $0.collectionID == nil },
+            predicate: #Predicate { $0.isPinned },
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         pinned.fetchLimit = QuickInsertPolicy.scanLimit
@@ -301,7 +301,7 @@ public enum QuickInsertSelection {
             reader: reader,
             cleanTextCache: cleanTextCache
         )
-        for item in pinned where item.collectionID == nil {
+        for item in pinned {
             if state.pins.count >= QuickInsertPolicy.maxPinned,
                state.snippets.count >= QuickInsertPolicy.maxSnippets { break }
             guard !state.chosen.contains(item.id), let made = state.makeEntry(item, section: .pinned) else { continue }

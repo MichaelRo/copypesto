@@ -31,7 +31,7 @@ struct WidgetFootLine: View {
                     Text(WidgetClipSpeech.foot(clip, now: now))
                     Text(CardAge.text(interval: now.timeIntervalSince(clip.date)))
                 }
-                .foregroundStyle(ink.map { $0.opacity(0.8) } ?? Color.secondary)
+                .foregroundStyle(ink.map { $0.opacity(0.8) } ?? Color.primary.opacity(0.7))
                 if clip.isPinned {
                     Image(systemName: "pin.fill")
                         .imageScale(.small)

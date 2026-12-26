@@ -25,7 +25,7 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
   Clear Everything / lock / cover changes.
 - **Contents (strictly `ShortcutClipSearch.isOfferedOutsidePesto`):** never secrets, pending clips, content-filter-flagged
   clips, expiring clips or locked-collection clips (ADR 0003). Carries:
-  - newest 8 recent clips and 6 pinned clips;
+  - newest 8 recent clips and 6 pinned clips, also those in a collection;
   - up to **24 collections** (`sortOrder`: name, symbol, color, smart flag — never rules), each with up to 8 clips
     (plain collections scan their newest **60** members in `CollectionOrder.sorted`; smart collections scan newest 300);
   - per clip: id, kind, 200-char preview, whole text ≤ 4 KB (32 KB total) for text/code/link/color, link host/path

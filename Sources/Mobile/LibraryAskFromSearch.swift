@@ -9,7 +9,7 @@ struct LibraryAskFromSearch: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .autocorrectionDisabled(false)
+            .autocorrectionDisabled()
             .onSubmit(of: .search) {
                 if AskHeuristic.returnAsks(text: library.query, resultCount: library.visibleResultCount) { ask() }
             }

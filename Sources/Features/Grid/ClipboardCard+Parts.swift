@@ -111,7 +111,9 @@ extension ClipboardCard {
 
     var paragraphBody: some View {
         CardParagraphText(
-            paragraphs: CardPreviewText.paragraphs(item.gridPreview),
+            paragraphs: item.isTemplate
+                ? CardPreviewText.paragraphs(item.gridPreview).map { SnippetCardText.tinted($0, accent) }
+                : CardPreviewText.paragraphs(item.gridPreview).map { AttributedString($0) },
             fontSize: bodySize(item.type == .code ? 12 : 13),
             design: item.type == .code ? .monospaced : .default,
             budget: CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTopTitleSlot)

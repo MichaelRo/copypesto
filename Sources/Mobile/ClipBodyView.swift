@@ -30,7 +30,7 @@ struct ClipBodyView: View {
         let summary = ClipSummary.make(item, concealment: concealment, coveredForPrivacy: privacy)
         return HStack {
             Label(summary.title, systemImage: item.sensitivityRaw != nil && !privacy ? "lock" : "eye.slash")
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
             if privacy {
                 Spacer()
                 Button("Show") { appState.secretReveal.showUnderCover(item.id) }
@@ -76,7 +76,7 @@ struct ClipBodyView: View {
     private var link: some View {
         if case let .link(url, text) = content {
             VStack(alignment: .leading, spacing: 6) {
-                if let site = item.ogSiteName { Text(site).font(.caption).foregroundStyle(.secondary) }
+                if let site = item.ogSiteName { Text(site).font(.caption).pestoQuiet() }
                 let title = item.ogTitle ?? url.host() ?? text
                 if showsOpenLink {
                     Text(title).font(.headline)
@@ -128,7 +128,7 @@ struct ClipBodyView: View {
             if detail.isTruncated {
                 Label("Showing the beginning only. Copy and Share use the whole text.", systemImage: "scissors")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                     .accessibilityIdentifier(MobileAccessibilityID.truncatedTextNote)
             }
         }

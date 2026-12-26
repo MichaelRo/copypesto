@@ -160,7 +160,7 @@ struct ClipPreviewView: View {
             Button {
                 library.openFromPreview(item.id)
             } label: {
-                Label("Edit", systemImage: "pencil")
+                Label("Details", systemImage: "info.circle")
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(.pestoProminent)

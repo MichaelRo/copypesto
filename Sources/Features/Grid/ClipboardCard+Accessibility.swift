@@ -8,7 +8,7 @@ extension ClipboardCard {
         let preview: String = if item.type == .file {
             FileClip.spokenDescription(of: item.displayPreviewText, missingCount: missingFileCount)
         } else {
-            item.gridPreview
+            item.cardText
         }
         let expiry = item.expiresAt
         return CardAccessibility(

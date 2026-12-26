@@ -117,7 +117,7 @@ extension StoreSetCase {
         let kate = contacts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Kate Bell'")).firstMatch
         guard kate.waitForExistence(timeout: 5) else { return }
         kate.tap()
-        contacts.buttons["Edit"].firstMatch.tap()
+        contacts.buttons["Details"].firstMatch.tap()
         for (label, name) in [("First name", "Nonna"), ("Last name", ""), ("Company", "")] {
             let field = contacts.textFields[label].firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 5), contacts.debugDescription)

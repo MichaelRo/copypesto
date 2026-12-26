@@ -10,6 +10,7 @@ enum CardFace: Equatable {
     case picture(PictureFit, isAnimated: Bool)
     case linkPicture
     case color(HexColorComponents, ink: CardInk)
+    case glyph
     case largeText(points: Double)
     case link(LinkDisplay)
     case code
@@ -70,7 +71,8 @@ enum CardFace: Equatable {
         case .url: input.hasLinkPicture ? .linkPicture : .text
         case .code: .code
         case .file: .file
-        case .text, .color: .text
+        case .text: CardPreviewText.isSingleGlyph(CardPreviewText.display(input.text)) ? .glyph : .text
+        case .color: .text
         }
     }
 

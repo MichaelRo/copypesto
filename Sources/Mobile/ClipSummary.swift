@@ -80,7 +80,7 @@ struct ClipSummary: Equatable {
             )
         case .text, .code:
             return ClipSummary(
-                title: custom ?? preview, detail: custom == nil ? nil : preview, source: source,
+                title: custom ?? item.cardText, detail: custom == nil ? nil : item.cardText, source: source,
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false
             )
         }

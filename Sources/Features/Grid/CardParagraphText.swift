@@ -5,7 +5,7 @@ import SwiftUI
 /// The body of a text or code card: its paragraphs, with a dotted gap for each blank line, inside the card's text
 /// budget.
 struct CardParagraphText: View {
-    let paragraphs: [String]
+    let paragraphs: [AttributedString]
     let fontSize: CGFloat
     let design: Font.Design
     let budget: CGFloat

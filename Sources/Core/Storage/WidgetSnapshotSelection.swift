@@ -214,7 +214,7 @@ public enum WidgetSnapshotSelection {
         var newest = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
         newest.fetchLimit = WidgetSnapshotPolicy.scanLimit
         var pinned = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.isPinned && $0.collectionID == nil },
+            predicate: #Predicate { $0.isPinned },
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         pinned.fetchLimit = WidgetSnapshotPolicy.scanLimit
@@ -278,7 +278,6 @@ public enum WidgetSnapshotSelection {
         var pins: [WidgetClip] = []
         for item in pinned where pins.count < WidgetSnapshotPolicy.maxPinned
             && item.isPinned
-            && item.collectionID == nil
             && (chosen[item.id] != nil || mayInclude(item, reader: reader))
         {
             if let known = chosen[item.id] {

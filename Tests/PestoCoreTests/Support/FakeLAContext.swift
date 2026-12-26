@@ -8,7 +8,7 @@ final class FakeLAContext: LAContextEvaluating, Sendable {
     let biometryType: LABiometryType
     let canEvaluateResult: Bool
     let canEvaluateError: LAError.Code?
-    let evaluateResult: Result<Bool, Error>
+    let evaluateResult: Result<Bool, any Error>
     let recordedPolicies = Mutex<[LAPolicy]>([])
     let recordedReasons = Mutex<[String]>([])
 
@@ -16,7 +16,7 @@ final class FakeLAContext: LAContextEvaluating, Sendable {
         biometryType: LABiometryType = .none,
         canEvaluateResult: Bool = true,
         canEvaluateError: LAError.Code? = nil,
-        evaluateResult: Result<Bool, Error> = .success(true)
+        evaluateResult: Result<Bool, any Error> = .success(true)
     ) {
         self.biometryType = biometryType
         self.canEvaluateResult = canEvaluateResult

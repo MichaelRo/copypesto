@@ -18,6 +18,10 @@ Read this before a run. Add to it after one (see "Learn from the run" in [SKILL.
 - 2026-12: `run` expands `~` on your Mac, not in the virtual one. Wrap the command: `run sh -c '…'`.
 - 2026-12: the shelf keeps the last search. Press `⌘A` before you type a new one.
 - 2026-12: some apps save their history only when they quit properly. Quit them, don't kill them, before you read their files.
+- 2026-12: `-UITestMode` switches off global shortcuts, link previews, reading text in pictures, and the lock's timer. Turn picture reading on with `PESTO_UITEST_READ_PICTURES=1`, and test the rest with the release.
+- 2026-12: when you can't install or sign in to an app, use a stand-in: a tiny app with its bundle ID that copies with its markers. Open it before Pesto starts.
+- 2026-12: a virtual display app gives the virtual Mac a second screen. A local page with `getDisplayMedia` shares the screen like a video call.
+- 2026-12: to see how busy Pesto is at rest, close its windows and read `ps -o cputime` twice, half a minute apart.
 
 ## Simulators
 
@@ -30,6 +34,10 @@ Read this before a run. Add to it after one (see "Learn from the run" in [SKILL.
 - 2026-12: the share sheet slides in for a second. Take the picture after it stops, or the tap lands beside it.
 - 2026-12: open Pesto with `simctl launch`, not with a `pesto://` link.
 - 2026-12: for another language, add its keyboard with `simctl spawn <device> defaults write -g AppleKeyboards`, restart the Simulator, and press the real keys.
+- 2026-12: for keys, arrows and gestures write a temporary test in `Tests/PestoMobileUITests` (`typeKey`, `press(forDuration:thenDragTo:)`). Run `make generate`, build once, run `test-without-building` on two Simulators at once, and delete the file. Never let it tap Paste.
+- 2026-12: two Simulators can sync live. Give both the same folder on the Mac in `PESTO_UITEST_SYNC_FOLDER`, and let the tests signal each other with small files.
+- 2026-12: Simulators have no Notes app. A new event in Calendar is a good place for Pesto's keyboard. Answer its notification question first.
+- 2026-12: outside test mode, a UI test on iPad can wait a minute for each tap. Keep those tests short.
 
 ## Method
 
@@ -43,3 +51,6 @@ Read this before a run. Add to it after one (see "Learn from the run" in [SKILL.
 - 2026-12: copy an app's whole neighborhood, not only its database. Pictures and long texts often sit in a folder beside it.
 - 2026-12: after an import compare lengths and picture sizes. A clip that was cut still counts as one clip.
 - 2026-12: the same app has another bundle ID when it comes from the App Store, Setapp, or its own website. Check each.
+- 2026-12: a copy isn't tested until you paste it somewhere.
+- 2026-12: when a picture looks wrong, repeat the exact steps, then remove one step at a time. A shorter version that looks right proves nothing about the long one.
+- 2026-12: the hand-check board can be older than the app. Compare it with the code and the decisions in `decisions` before you call something a failure.

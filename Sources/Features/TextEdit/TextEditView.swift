@@ -110,12 +110,19 @@ struct TextEditView: View {
         }
     }
 
+    private static let titleLineHeight: CGFloat = {
+        let size = NSFont.preferredFont(forTextStyle: .title2).pointSize
+        return NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: size, weight: .semibold))
+    }()
+
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if item != nil, showsPersonalDetails {
                 TextField("Title", text: $title, prompt: Text("Add a title"))
                     .textFieldStyle(.plain)
                     .font(.title2.weight(.semibold))
+                    // Measured before its font is set, the field asks for the height of body text and cuts the title.
+                    .frame(height: Self.titleLineHeight, alignment: .top)
                     .focused($titleFocused)
                     .focusEffectDisabled()
                     .onSubmit(saveTitle)

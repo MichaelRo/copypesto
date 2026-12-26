@@ -100,8 +100,14 @@ struct CardActions: Equatable {
     var sensitivityPlan: (@MainActor (ClipboardItem) -> ShelfBulk.SensitivityPlan)?
     /// When this card is part of a multi-selection, what Show / Hide Again does for the whole selection.
     var bulkRevealPlan: (@MainActor (ClipboardItem) -> ShelfBulk.RevealPlan?)?
-    /// Shows or hides the whole multi-selection containing this card.
-    var bulkToggleReveal: (@MainActor (ClipboardItem) -> Void)?
+    /// Shows (true) or hides the whole multi-selection containing this card.
+    var bulkSetRevealed: (@MainActor (ClipboardItem, Bool) -> Void)?
+    /// The clips the card's menu acts on: the selection it is part of, or the card's own.
+    var menuTargets: (@MainActor (ClipboardItem) -> [ClipboardItem])?
+    var canTreatAsSecret: (@MainActor (ClipboardItem) -> Bool)?
+    /// Paste All and Paste One by One on the selection. Absent where a card cannot paste.
+    var pasteAll: (@MainActor () -> Void)?
+    var pasteOneByOne: (@MainActor () -> Void)?
     /// Marks a clip, or the selection it is part of, with a color; `nil` removes the mark (ADR 0015).
     var setMark: (@MainActor (ClipboardItem, ClipMark?) -> Void)?
     /// Asks to delete. The shelf shows the confirmation, so every path to a delete shares one alert.

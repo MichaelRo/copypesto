@@ -29,9 +29,18 @@ final class FocusedCardAnchor {
         registered.last { $0.view?.window != nil }?.view
     }
 
-    /// False when no focused card is on screen: the grid builds only the cards near the viewport.
-    var hasView: Bool {
-        liveView != nil
+    /// False when the focused card is scrolled away: the grid builds only the cards near the viewport.
+    var isOnScreen: Bool {
+        liveView.flatMap(Self.clickPoint) != nil
+    }
+
+    /// The middle of the part of the card that can be seen, in the window. `visibleRect` alone is not that: a view that
+    /// does not clip reports the whole scroll view, and the click landed on whichever card was in the middle of it.
+    static func clickPoint(in view: NSView) -> NSPoint? {
+        let seen = view.visibleRect.intersection(view.bounds)
+        guard !seen.isEmpty else { return nil }
+        let frame = view.convert(seen, to: nil)
+        return NSPoint(x: frame.midX, y: frame.midY)
     }
 
     private var made = 0
@@ -55,7 +64,7 @@ final class FocusedCardAnchor {
     /// later, so wait up to a second for it before giving up.
     func showActionsWhenReady(context: String = "") async {
         let ready = await PollUntil.holds(timeout: .seconds(1), interval: .milliseconds(50)) { [weak self] in
-            self?.hasView == true
+            self?.isOnScreen == true
         }
         Self.logger.notice("[wait] cardViewReady=\(ready, privacy: .public) \(context, privacy: .public)")
         showActions(context: context)
@@ -72,17 +81,16 @@ final class FocusedCardAnchor {
             Self.logger.notice("[end] outcome=focused-card-view-has-no-window \(context, privacy: .public)")
             return
         }
-        guard !view.visibleRect.isEmpty else {
+        guard let point = Self.clickPoint(in: view) else {
             Self.logger
                 .notice(
                     "[end] outcome=focused-card-not-visible bounds=\(NSStringFromRect(view.bounds), privacy: .public)"
                 )
             return
         }
-        let frame = view.convert(view.visibleRect, to: nil)
         guard let click = NSEvent.mouseEvent(
             with: .rightMouseDown,
-            location: NSPoint(x: frame.midX, y: frame.midY),
+            location: point,
             modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber,

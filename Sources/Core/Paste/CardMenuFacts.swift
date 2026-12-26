@@ -31,6 +31,12 @@ public struct CardMenuFacts: Equatable, Sendable {
     /// rule for it yet and "Learn from my choices" on. Nil offers nothing.
     public var coverAppName: String?
     public var unavailable: Set<CardMenuEntry> = []
+    /// How many clips the menu acts on: more than one when the card is part of a selection of several (Mac).
+    public var selectionCount = 1
+    /// Every selected clip is a text, so they can be joined.
+    public var selectionIsText = false
+    public var selectionCanBeMarked = false
+    public var selectionCanBeSecret = false
 
     public init(platform: Platform, type: ClipboardType) {
         self.platform = platform

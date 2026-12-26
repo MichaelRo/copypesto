@@ -3,6 +3,37 @@ import PestoCore
 import SwiftUI
 
 extension GridView {
+    /// The floating window hosts this grid with `copyOnly` or `pasteImmediately` (Settings → General); the shelf with
+    /// neither. Which window's visibility, keys and Escape apply follows the host, not the paste behaviour.
+    var isPinnedHost: Bool {
+        GridHost(copyOnly: copyOnly, pasteImmediately: pasteImmediately) == .pinnedWindow
+    }
+
+    var detailSuppressed: Bool {
+        DetailPopoverPolicy.isSuppressed(
+            isLocked: appState.isHistoryLocked,
+            isShelfVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible,
+            voiceOverEnabled: DetailPopoverPolicy.effectiveVoiceOver(
+                systemEnabled: NSWorkspace.shared.isVoiceOverEnabled
+            )
+        )
+    }
+
+    var cachedFilteredItems: [ClipboardItem] {
+        get { contents.filteredItems }
+        nonmutating set { contents.filteredItems = newValue }
+    }
+
+    var cachedFilteredIDs: [UUID] {
+        get { contents.filteredIDs }
+        nonmutating set { contents.filteredIDs = newValue }
+    }
+
+    var selection: GridSelection {
+        get { contents.selection }
+        nonmutating set { contents.selection = newValue }
+    }
+
     struct Filtered {
         var items: [ClipboardItem] = []
         var ids: [UUID] = []
@@ -121,8 +152,8 @@ extension GridView {
         return Filtered(items: result, ids: ids)
     }
 
-    /// Puts a new result on the shelf, animating when the change is one that animates, and keeps the focus ring and the
-    /// selection on clips that are still there.
+    /// Puts a new result on the shelf, animating when the change is one that animates. The focus ring stays on a clip
+    /// that is still there; the selection keeps what a search or a filter hides, and drops what is gone or locked.
     func applyFiltered(_ filtered: Filtered, isUpdate: Bool) {
         defer { focusPendingClip() }
         cachedCollections = pinboards.map {
@@ -148,11 +179,13 @@ extension GridView {
             displayedItems = sliced
             displayedIndexByID = indexByID
         }
+        selection.prune { id in
+            appState.historyStore?.item(for: id).map { !appState.isWithheldByCollectionLock($0) } ?? false
+        }
         guard isUpdate else { return }
         focusedIndex = ShelfFocus.resolvedIndex(focusedID: focusedID, previousIndex: focusedIndex, in: filtered.ids)
         // The ring's clip, whether or not the index moved: a filter can change the clip under the same index.
         focusedID = filtered.ids.indices.contains(focusedIndex) ? filtered.ids[focusedIndex] : nil
-        selection.prune(keeping: filtered.ids)
     }
 
     /// When sensitive clips are hidden they stay hidden, except in search mode where the person can opt in to seeing

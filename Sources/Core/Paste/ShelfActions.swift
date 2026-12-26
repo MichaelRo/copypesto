@@ -53,6 +53,35 @@ public enum ShelfDeletion {
     public static func targets(selection: [UUID], requestedFor card: UUID) -> [UUID] {
         ShelfBulk.targets(selection: selection, requestedFor: card)
     }
+
+    /// What the question calls a clip: its title or how its card reads, and never more than the card shows.
+    /// `isCovered` is a content-filter blur or the cover of a screen share; a secret's preview is already masked.
+    public static func name(of item: ClipboardItem, isCovered: Bool) -> String {
+        let isMasked = item.sensitivityRaw == nil || item.sensitivityMaskedPreview != nil
+        guard !isCovered, !item.analysisPending, isMasked else { return String(localized: "a hidden clip") }
+        if let title = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            return quoted(title)
+        }
+        let kind = item.type.presentation.label
+        if item.type == .image { return kind }
+        let text = item.type == .file
+            ? FileClip.spokenDescription(of: item.displayPreviewText, missingCount: 0) : item.gridPreview
+        let line = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+        return line.map(quoted) ?? kind
+    }
+
+    /// Up to three names, then how many more.
+    public static func list(_ names: [String]) -> String {
+        let shown = names.prefix(3).joined(separator: String(localized: ", "))
+        let more = names.count - 3
+        return more > 0 ? String(localized: "\(shown) and \(more) more") : shown
+    }
+
+    private static func quoted(_ text: String) -> String {
+        let short = text.count > 60 ? text.prefix(59).trimmingCharacters(in: .whitespaces) + "\u{2026}" : text
+        return "\u{201C}\(short)\u{201D}"
+    }
 }
 
 /// How a single-clip paste proceeds. The floating window stays on screen and pastes in place; the shelf closes first

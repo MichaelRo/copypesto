@@ -57,6 +57,9 @@ extension AppState {
         switch action {
         case .clearFilters: clearSearchFilters()
         case .clearSearch: searchText = ""
+        case .searchAllClips:
+            showPinnedOnly = false
+            selectedCollectionID = nil
         }
     }
 
@@ -112,13 +115,16 @@ extension AppState {
 
     func noResultsChipAction() -> FilterChipAction? {
         guard let advice = noResultsAdvice else { return nil }
+        let confirmation = switch advice.action {
+        case .clearFilters: String(localized: "Filters cleared")
+        case .clearSearch: String(localized: "Search cleared")
+        case .searchAllClips: String(localized: "Searching all clips")
+        }
         return FilterChipAction(
             spokenName: advice.buttonTitle,
             isActive: { false },
             toggle: { [weak self] in self?.clearForNoResults(advice.action) },
-            confirmation: advice.action == .clearFilters
-                ? String(localized: "Filters cleared")
-                : String(localized: "Search cleared")
+            confirmation: confirmation
         )
     }
 }

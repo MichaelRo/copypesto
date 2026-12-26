@@ -63,6 +63,13 @@ predictable context menu order on Mac and iOS.
 - **Selection actions (`ShelfBulk`):** Color, Mark as (Not) Sensitive, Treat as Secret, Pin and Move to Collection apply
   to multi-card selections as one Undo step (hidden secrets are skipped by bulk actions and counted; Not a Secret and
   Always Cover App stay single-clip).
+- **The Mac menu on a selected card** (`CardMenuFacts.selectionCount`): a header with the count, then Paste All and Copy
+  (only when every clip is text), Paste One by One, Show, Pin, Move to Collection, Color, Set Expiry, Privacy and
+  Delete, each for the whole selection. Rows that suit one clip are left out, not greyed.
+- **No menu row has a bare Return as its key equivalent.** AppKit runs a key equivalent before the highlighted row, so
+  Return on Copy or Delete pasted. ⇧Return stays on Paste as Plain Text.
+- **Menus read the shelf live (`ShelfContents`).** `CardActions` always compares equal, so a card keeps its first
+  closures; they read a reference, never a snapshot of the clips or the selection.
 
 ## Consequences
 - Every surface shares one tested layout, contrast, picture-fit, color and menu grammar from Core.

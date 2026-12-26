@@ -24,19 +24,35 @@ public struct GridSelection: Equatable, Sendable {
         if !ids.insert(id).inserted { ids.remove(id) }
     }
 
+    /// Adds what is shown, so clips picked before a search stay picked.
     public mutating func selectAll(_ visible: [UUID]) {
-        ids = Set(visible)
+        ids.formUnion(visible)
     }
 
     public mutating func clear() {
         ids.removeAll()
     }
 
-    public mutating func prune(keeping visible: [UUID]) {
-        ids.formIntersection(visible)
+    /// A search or a filter only hides a picked clip; one that is gone, or behind a lock, is dropped.
+    public mutating func prune(where isAvailable: (UUID) -> Bool) {
+        let kept = ids.filter(isAvailable)
+        if kept.count != ids.count { ids = kept }
     }
 
     public func ordered(in visible: [UUID]) -> [UUID] {
-        visible.filter { ids.contains($0) }
+        ids.isEmpty ? [] : visible.filter { ids.contains($0) }
+    }
+
+    /// Every picked clip: those on the shelf in its order, then those a search or a filter hides, in history order.
+    /// `history` is read only when something is hidden.
+    public func ordered(shown: [UUID], history: () -> [UUID]) -> [UUID] {
+        let visible = ordered(in: shown)
+        guard visible.count < ids.count else { return visible }
+        let seen = Set(visible)
+        return visible + history().filter { ids.contains($0) && !seen.contains($0) }
+    }
+
+    public func hiddenCount(shown: [UUID]) -> Int {
+        ids.isEmpty ? 0 : ids.count - ordered(in: shown).count
     }
 }

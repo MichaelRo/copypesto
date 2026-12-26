@@ -7,6 +7,8 @@ import SwiftUI
 /// goes.
 struct SelectionActionBar: View {
     let count: Int
+    /// Selected clips a search or a filter hides now.
+    let hiddenCount: Int
     let canPasteAll: Bool
     let onPasteAll: () -> Void
     let onPasteOneByOne: () -> Void
@@ -64,7 +66,7 @@ struct SelectionActionBar: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(Motion.animation(.pestoQuick), value: count)
-                Text("selected")
+                Text(hiddenCount > 0 ? "selected, \(hiddenCount) not shown" : "selected")
                     .scaledFont(size: 12, maxScale: 1.3)
                     .foregroundStyle(.primary)
             }
@@ -72,6 +74,7 @@ struct SelectionActionBar: View {
             .accessibilityAddTraits(.isStaticText)
             // Spoken as the clips are picked by `SelectionAnnouncement`; the label is for a swipe onto the bar.
             .accessibilityLabel("\(count) clips selected")
+            .accessibilityValue(hiddenCount > 0 ? Text("\(hiddenCount) not shown") : Text(verbatim: ""))
             .accessibilityHint(showsHint ? "Press Escape to clear" : "")
             if showsHint {
                 clearHint.padding(.leading, 4)
@@ -119,19 +122,26 @@ struct SelectionActionBar: View {
                 .accessibilityIdentifier(AccessibilityID.pasteAllButton)
                 .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)))
             }
-            actionButton(
-                BarAction(
-                    title: "Paste One by One", icon: "square.stack.3d.up.fill",
-                    role: canPasteAll ? .secondary : .primary,
-                    help: "Paste one selected clip each time you press ⌘V (\u{21E7}\u{2318}P)",
-                    shortcut: "\u{21E7}\u{2318}P"
-                ),
-                iconOnly: iconOnly, action: onPasteOneByOne
-            )
-            .accessibilityIdentifier(AccessibilityID.pasteOneByOneButton)
+            if count > 1 {
+                actionButton(
+                    BarAction(
+                        title: "Paste One by One", icon: "square.stack.3d.up.fill",
+                        role: canPasteAll ? .secondary : .primary,
+                        help: "Paste one selected clip each time you press ⌘V (\u{21E7}\u{2318}P)",
+                        shortcut: "\u{21E7}\u{2318}P"
+                    ),
+                    iconOnly: iconOnly, action: onPasteOneByOne
+                )
+                .accessibilityIdentifier(AccessibilityID.pasteOneByOneButton)
+            }
             organizeActions
             actionButton(
-                BarAction(title: "Delete", icon: "trash", role: .destructive, help: "Delete the selected clips"),
+                BarAction(
+                    title: "Delete",
+                    icon: "trash",
+                    role: .destructive,
+                    help: "Delete the selected clips (\u{232B})"
+                ),
                 iconOnly: iconOnly, action: onDelete
             )
             .accessibilityIdentifier(AccessibilityID.deleteSelectedButton)
@@ -209,7 +219,7 @@ struct SelectionActionBar: View {
             .menuStyle(.button)
             .buttonStyle(.pestoCapsule(.secondary))
             .menuIndicator(.hidden)
-            .help("Privacy for the selected clips")
+            .help("Privacy for the selected clips (\u{2318}E shows or hides them)")
             .accessibilityIdentifier(AccessibilityID.privacySelectedMenu)
         }
     }

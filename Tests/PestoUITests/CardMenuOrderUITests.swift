@@ -99,4 +99,57 @@ final class CardMenuOrderUITests: PestoUITestCase {
         XCTAssertTrue(card(containing: newest).waitUntilExists(timeout: 5), "⌘Z should undo bulk Treat as Secret")
         XCTAssertTrue(card(containing: second).waitUntilExists(timeout: 5), "⌘Z should restore second secret")
     }
+
+    func test_whenRightClickingOneOfSeveralSelected_thenTheMenuActsOnAll() {
+        openShelf()
+        let newest = card(containing: "Quarterly report draft")
+        XCTAssertTrue(newest.waitUntilExists(timeout: 30))
+        pick([0, 1])
+        XCTAssertTrue(element(AccessibilityID.pasteOneByOneButton).waitUntilExists(timeout: 5))
+
+        newest.rightClick()
+        let menu = overlay.menus.firstMatch
+        XCTAssertTrue(menu.waitUntilExists(timeout: 5))
+        let titles = menu.children(matching: .menuItem).allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
+        XCTAssertEqual(titles.first, "2 clips", "\(titles)")
+        XCTAssertTrue(titles.contains("Paste All") && titles.contains("Paste One by One"), "\(titles)")
+        XCTAssertFalse(titles.contains { $0.hasPrefix("Rename") || $0 == "Paste" }, "\(titles)")
+        XCTAssertEqual(titles.last, "Delete")
+        capture("selection-card-menu")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    func test_whenReturnIsPressedInTheActionsMenu_thenTheHighlightedRowRuns() {
+        openShelf()
+        XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 30))
+        let pinned = NSPredicate(format: "value CONTAINS[c] 'pinned'")
+        let before = cards.matching(pinned).count
+
+        overlay.typeKey("k", modifierFlags: .command)
+        XCTAssertTrue(overlay.menus.firstMatch.waitUntilExists(timeout: 5), "⌘K opens the focused clip's menu")
+        app.typeText("Pin")
+        app.typeKey(.return, modifierFlags: [])
+
+        XCTAssertTrue(
+            waitForCondition(timeout: 5) { self.cards.matching(pinned).count == before + 1 },
+            "Return runs the highlighted row and does not paste"
+        )
+    }
+
+    func test_whenASearchHidesASelectedClip_thenTheBarAndTheDeleteQuestionSaySo() {
+        openShelf()
+        XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 30))
+        pick([0, 1])
+        XCTAssertTrue(element(AccessibilityID.deleteSelectedButton).waitUntilExists(timeout: 5))
+
+        overlay.typeKey("f", modifierFlags: .command)
+        app.typeText("Quarterly")
+        XCTAssertTrue(card(containing: "Team lunch").waitForNonExistence(timeout: 5))
+        element(AccessibilityID.deleteSelectedButton).click()
+
+        let name = element(AccessibilityID.deleteConfirmName)
+        XCTAssertTrue(name.waitUntilExists(timeout: 5), "the question names the clip the search hides")
+        capture("selection-hidden-by-search")
+        app.typeKey(.escape, modifierFlags: [])
+    }
 }

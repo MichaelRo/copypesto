@@ -6,13 +6,26 @@ import SwiftUI
 /// What a card's menu and the selection bar do to a selection: the same functions, so a menu on one of several
 /// selected cards and the bar agree. Each is one Undo step (ADR 0008).
 extension GridView {
+    /// Every selected clip, also those a search or a filter hides now; the bar and the delete question say how many.
     var orderedSelection: [UUID] {
-        selection.ordered(in: cachedFilteredIDs)
+        selection.ordered(shown: cachedFilteredIDs) { appState.historyStore?.items.map(\.id) ?? [] }
     }
 
     func clips(_ ids: [UUID]) -> [ClipboardItem] {
-        let wanted = Set(ids)
-        return cachedFilteredItems.filter { wanted.contains($0.id) }
+        guard let store = appState.historyStore else { return [] }
+        return ids.compactMap(store.item(for:))
+    }
+
+    /// Read from the store and not from `@AppStorage`: a menu's closures would see the value of an earlier update.
+    private var isCoveredNow: Bool {
+        appState.isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy))
+    }
+
+    private var contentFilterNow: NSFWMode {
+        NSFWMode.Selection(
+            displayModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+            strict: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+        ).displayMode
     }
 
     func targets(ofCard id: UUID) -> [UUID] {
@@ -78,11 +91,12 @@ extension GridView {
     // MARK: Sensitive
 
     func sensitivityPlan(_ ids: [UUID]) -> ShelfBulk.SensitivityPlan {
-        let coveredByCover = isPrivacyBlurred
+        let coveredByCover = isCoveredNow
+        let filter = contentFilterNow
         return ShelfBulk.sensitivityPlan(
             clips(ids).map {
                 ShelfBulk.SensitivityCandidate(
-                    id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: nsfwMode),
+                    id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: filter),
                     isHiddenSecret: $0.sensitivityRaw != nil,
                     isCovered: coveredByCover && !revealedIDs.contains($0.id), isConcealed: false
                 )
@@ -111,23 +125,30 @@ extension GridView {
 
     // MARK: Show / Hide
 
-    func revealPlan(_ ids: [UUID]) -> ShelfBulk.RevealPlan {
-        let coveredByCover = isPrivacyBlurred
-        let canAuth = appState.authenticationAvailability == .available
-        return ShelfBulk.revealPlan(clips(ids).map {
+    /// Only clips on the shelf: Show never opens one the person cannot see.
+    private func revealCandidates(_ ids: [UUID]) -> [ShelfBulk.RevealCandidate] {
+        let shown = Set(cachedFilteredIDs)
+        let coveredByCover = isCoveredNow
+        let filter = contentFilterNow
+        let canAuthenticate = appState.authenticationAvailability == .available
+        return clips(ids.filter(shown.contains)).map {
             let isShownOutside = revealedIDs.contains($0.id)
             return ShelfBulk.RevealCandidate(
                 id: $0.id,
                 isSecret: $0.sensitivityRaw != nil,
-                isSensitive: $0.isCoveredByContentFilter(in: nsfwMode),
+                isSensitive: $0.isCoveredByContentFilter(in: filter),
                 isCoveredByPrivacy: coveredByCover,
                 isCoverShown: isShownOutside,
                 isSecretShown: appState.revealedSecretIDs.contains($0.id),
                 isSensitiveShown: isShownOutside,
-                canAuthenticate: canAuth,
+                canAuthenticate: canAuthenticate,
                 isPending: $0.analysisPending
             )
-        })
+        }
+    }
+
+    func revealPlan(_ ids: [UUID]) -> ShelfBulk.RevealPlan {
+        ShelfBulk.revealPlan(revealCandidates(ids))
     }
 
     private func revealSensitive(_ ids: [UUID]) {
@@ -141,9 +162,18 @@ extension GridView {
     }
 
     func toggleReveal(_ ids: [UUID]) {
-        guard !appState.isHistoryLockedNow(), !ids.isEmpty else { return }
-        let plan = revealPlan(ids)
-        guard !plan.isEmpty else { return }
+        carryOut(revealPlan(ids))
+    }
+
+    /// Show or Hide pressed on one card of a selection: every clip follows that card.
+    func setRevealed(_ shows: Bool, on ids: [UUID]) {
+        let candidates = revealCandidates(ids)
+        let plan = shows ? ShelfBulk.revealPlan(candidates) : ShelfBulk.hidePlan(candidates)
+        if plan.willShow == shows { carryOut(plan) }
+    }
+
+    private func carryOut(_ plan: ShelfBulk.RevealPlan) {
+        guard !appState.isHistoryLockedNow(), !plan.isEmpty else { return }
         if !plan.willShow {
             appState.revealedSecretIDs.subtract(plan.secretTargets)
             appState.revealedCoverIDs.subtract(plan.sensitiveTargets)
@@ -207,5 +237,23 @@ extension GridView {
         guard !items.isEmpty, !appState.isHistoryLockedNow() else { return }
         let mark = chosen.flatMap { ClipMark.choosing($0, over: items.map(\.mark)) }
         clipEditor.edit(items) { $0.mark = mark }
+    }
+
+    // MARK: Delete
+
+    /// The clip, or of several the ones not on the shelf now, by what their cards show.
+    func deletionNames(_ ids: [UUID]) -> ShelfDeleteConfirmation.Named {
+        let shown = Set(cachedFilteredIDs)
+        let filter = contentFilterNow
+        let coveredByCover = isCoveredNow
+        func names(_ ids: [UUID]) -> [String] {
+            clips(ids).map {
+                let covered = coveredByCover || $0.isCoveredByContentFilter(in: filter)
+                return ShelfDeletion.name(of: $0, isCovered: covered && !revealedIDs.contains($0.id))
+            }
+        }
+        if ids.count == 1 { return names(ids).first.map(ShelfDeleteConfirmation.Named.clip) ?? .nothing }
+        let hidden = ids.filter { !shown.contains($0) }
+        return hidden.isEmpty ? .nothing : .notShown(ShelfDeletion.list(names(hidden)))
     }
 }

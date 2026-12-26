@@ -255,7 +255,10 @@ extension GridView {
             appNames: apps,
             sensitiveOnly: appState.searchSensitiveOnly,
             remoteOnly: appState.searchRemoteOnly,
-            showsHidden: appState.showHiddenNSFW
+            showsHidden: appState.showHiddenNSFW,
+            scopeName: appState.showPinnedOnly
+                ? String(localized: "Pinned")
+                : pinboards.first { $0.id == appState.selectedCollectionID }?.name
         )
     }
 
@@ -542,6 +545,7 @@ extension GridView {
         if visible {
             displayLimit = Self.initialDisplayLimit
             syncFilterIfNeeded(isUpdate: false)
+            if appState.shelfContextWasStale { selection.clear() }
             if appState.shelfContextWasStale
                 || focusedID == nil
                 || cachedFilteredIDs.first != firstIDAtClose

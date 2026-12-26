@@ -248,38 +248,7 @@ struct OverlayRootView: View {
                 // showing it does not move the toolbar and the cards under the pointer (D-03). The banners that stay
                 // (storage, Accessibility, an import offer) keep their place in the layout above. The Undo offer is a
                 // capsule under the cards and covers none of them.
-                .overlay(alignment: .bottom) {
-                    let inset = ShelfHeight.bottomCapsuleInset()
-                    let isCovered = appState.isContentCovered(
-                        screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
-                    )
-                    if let label = appState.undoOffer {
-                        undoBanner(label)
-                            .padding(.bottom, inset)
-                            .transition(.opacity.combined(with: .offset(y: 8)))
-                    } else if let presentation = appState.shelfSuggestion,
-                              appState.importOffer.isEmpty,
-                              !appState.isHistoryLocked,
-                              !isCovered
-                    {
-                        SuggestionBanner(presentation: presentation)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, inset)
-                    } else if appState.isOverlayVisible,
-                              let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw),
-                              appState.importOffer.isEmpty,
-                              !isCovered
-                    {
-                        announcementBanner(announcement)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, inset)
-                            .transition(.opacity)
-                    } else if appState.isClickHintVisible {
-                        clickHint
-                            .padding(.bottom, inset)
-                            .transition(.opacity)
-                    }
-                }
+                .overlay(alignment: .bottom) { bottomCapsule }
                 .animation(Motion.animation(.pestoQuick), value: appState.isClickHintVisible)
                 .overlay(alignment: .top) {
                     VStack(spacing: 0) {
@@ -301,6 +270,51 @@ struct OverlayRootView: View {
         .pestoAccented(stored: accentColorHex, theme: appThemeRaw, darkTheme: appThemeDarkRaw)
         // Thread the synced SwiftData container so @Query in GridView has a ModelContext.
         .modelContainerIfAvailable(appState.historyContainer)
+    }
+
+    @ViewBuilder
+    private var bottomCapsule: some View {
+        let inset = ShelfHeight.bottomCapsuleInset()
+        let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw)
+        let slot = ShelfBottomSlot.choose(.init(
+            offersUndo: appState.undoOffer != nil, hasSuggestion: appState.shelfSuggestion != nil,
+            hasAnnouncement: announcement != nil, showsClickHint: appState.isClickHintVisible,
+            offersImport: !appState.importOffer.isEmpty, isShelfVisible: appState.isOverlayVisible,
+            isLocked: appState.isHistoryLocked,
+            isCovered: appState.isContentCovered(
+                screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+            ),
+            isSelectionBarVisible: appState.isSelectionBarVisible
+        ))
+        switch slot {
+        case .undo:
+            if let label = appState.undoOffer {
+                undoBanner(label)
+                    .padding(.leading, appState.isSelectionBarVisible ? 16 : 0)
+                    .frame(maxWidth: .infinity, alignment: appState.isSelectionBarVisible ? .leading : .center)
+                    .padding(.bottom, inset)
+                    .transition(.opacity.combined(with: .offset(y: 8)))
+            }
+        case .suggestion:
+            if let presentation = appState.shelfSuggestion {
+                SuggestionBanner(presentation: presentation)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, inset)
+            }
+        case .announcement:
+            if let announcement {
+                announcementBanner(announcement)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, inset)
+                    .transition(.opacity)
+            }
+        case .clickHint:
+            clickHint
+                .padding(.bottom, inset)
+                .transition(.opacity)
+        case nil:
+            EmptyView()
+        }
     }
 }
 

@@ -51,4 +51,14 @@ struct NoResultsAdviceTests {
     func whenDateAll_thenNoFilter() {
         #expect(NoResultsAdvice.make(query: "x", date: .all).action == .clearSearch)
     }
+
+    @Test("in a collection the search names it and offers every clip")
+    func whenInACollection_thenSearchAllClips() {
+        let advice = NoResultsAdvice.make(query: "quince", scopeName: "Recipes")
+
+        #expect(advice.sentence == "Nothing in Recipes matches “quince”.")
+        #expect(advice.action == .searchAllClips)
+        #expect(advice.buttonTitle == "Search All Clips")
+        #expect(NoResultsAdvice.make(query: "quince", kinds: [.image], scopeName: "Recipes").action == .clearFilters)
+    }
 }

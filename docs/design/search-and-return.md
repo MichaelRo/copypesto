@@ -18,13 +18,14 @@ on purpose in some places, and those are listed at the end.
 | Cards | ⌘F, or typing a letter | Opens the Find bar; a typed letter starts the query | `KeyNavCoordinator`, `AppState+FilterChips` |
 | Cards | Esc | Cancels Touch ID, then closes Quick Look, the hover card, the selection, then the shelf | `GridView+Actions` |
 | Cards | ⌫ | Asks before deleting; Return confirms, Esc cancels | `GridView+SelectionBar` |
+| A clip's menu | Return | Runs the highlighted row; no row has a bare Return as its key equivalent, or the menu would run that one | `CardMenuModel` |
 | Locked | Return | Unlocks | `KeyNavCoordinator` |
 
 ## The Mac Find bar
 
 | State | Key | What happens | Where |
 |---|---|---|---|
-| Results | Return | Pastes the focused result (the first is focused, ADR 0009) and saves the query to history | `GridView+Actions` |
+| Results | Return | Pastes the focused result (the first is focused, ADR 0009), also while clips are selected, and saves the query to history | `GridView+Actions` |
 | Empty query, no filters | Return | Nothing is pasted | same |
 | No results, the text reads like a question | Return | Runs Ask Pesto | `AskHeuristic` |
 | Any | ⌘Return | Runs Ask Pesto | `KeyNavCoordinator` |

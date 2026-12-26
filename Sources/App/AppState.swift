@@ -49,6 +49,7 @@ final class AppState {
     @ObservationIgnored var undoOfferDismissal: Task<Void, Never>?
     /// The quiet line under the cards that says a double-click pastes (`ClickHintPolicy`).
     var isClickHintVisible = false
+    var isSelectionBarVisible = false
     /// The next step the empty search offers (`NoResultsAdvice`); set by the grid while No results shows.
     var noResultsAdvice: NoResultsAdvice?
     @ObservationIgnored var clickHintTask: Task<Void, Never>?

@@ -29,7 +29,12 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
   and never after a double-click paste (`Setting.clickHintShownCount`, `Setting.doubleClickPasted`).
 - Delete removes the selection (or focused card) behind an in-shelf confirmation (`ShelfDeleteConfirmation`); ⌘K opens
   the focused card's context menu via `FocusedCardAnchor`; Esc unwinds one layer (prompt → Quick Look → hover card →
-  selection → shelf).
+  selection → shelf). ⌘K brings the focused card on screen first and clicks inside the part of it that shows.
+- **The selection outlives a search or a filter** (`GridSelection.prune`): the bar says how many it hides, its actions and
+  Delete cover them, and the question names them (`ShelfDeletion.name`: the title or what the card shows, never a covered
+  clip). Show acts only on clips on the shelf. A collection or Pinned switch, the History Lock and Esc end it.
+- **One capsule at a time under the cards (`ShelfBottomSlot`):** Undo, then a suggestion, a notice, the click hint. While
+  the selection bar shows, only Undo stays, at the leading edge.
 - **Three-zone Find bar** (one 28 pt row inside the 46 pt command block, moving zero cards:
   `ShelfGeometryTests.test_openingFind_movesNoCard`): scope strip left (collections, then apps), centered 320–480 pt
   field with Ask and Cancel in the middle, one-click filter chips right (including a Date chip for custom ranges beyond
@@ -37,8 +42,9 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
 - **Search key handling (`KeyNavCoordinator.handleSearchMode`):** bare `←`, `→`, `↑`, `↓` move between result cards;
   Return pastes (⇧Return plain text; in the floating window Return pastes in place by default, or copies when
   `pinnedWindowAutoPaste` is off); modifier arrows (`⌥`/`⌘`/`⇧`/`⌃`), Home and End edit the query caret.
-- **`NoResultsAdvice`:** names active filters and offers **Clear Filters** (keeping query text), or offers **Clear
-  Search** when no filter is active, reachable via Tab/Shift-Tab.
+- **`NoResultsAdvice`:** names active filters and offers **Clear Filters** (keeping query text); with none, in a
+  collection or Pinned, names it and offers **Search All Clips**; otherwise **Clear Search**. Reachable via
+  Tab/Shift-Tab.
 - **Offer capsules (`ShelfBannerCapsule` / `ShelfCapsuleChrome`):** Suggestion, Undo and import offers share one 30 pt
   glass-capsule chrome matching the selection bar; system status/error banners remain full-width bands.
 

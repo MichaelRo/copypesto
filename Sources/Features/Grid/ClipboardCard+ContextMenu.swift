@@ -19,6 +19,7 @@ extension ClipboardCard {
     var cardContextMenu: some View {
         let facts = menuFacts
         let layout = CardMenuModel.layout(for: facts)
+        if facts.selectionCount > 1 { Text(CountText.clips(facts.selectionCount)) }
         ForEach(Array(layout.groups.enumerated()), id: \.offset) { index, group in
             if index > 0 { Divider() }
             ForEach(group, id: \.self) { entry in
@@ -33,7 +34,6 @@ extension ClipboardCard {
 
     static func keyboardShortcut(_ shortcut: CardMenuShortcut) -> KeyboardShortcut {
         switch shortcut {
-        case .returnKey: KeyboardShortcut(.return, modifiers: [])
         case .shiftReturn: KeyboardShortcut(.return, modifiers: .shift)
         case .commandC: KeyboardShortcut("c", modifiers: .command)
         case .commandE: KeyboardShortcut("e", modifiers: .command)
@@ -46,7 +46,7 @@ extension ClipboardCard {
     @ViewBuilder
     private func menuRow(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
         switch entry {
-        case .paste, .pastePlain, .copy, .pasteAs, .copyAs:
+        case .paste, .pastePlain, .copy, .pasteAs, .copyAs, .pasteAll, .pasteOneByOne:
             useRow(entry, facts: facts)
         case .show, .quickLook, .openLink, .showInFinder, .openWith, .saveImage, .decodeJWT, .barcode, .aiActions:
             openRow(entry, facts: facts)
@@ -74,6 +74,12 @@ extension ClipboardCard {
         case .copy:
             Button { actions.copy?(item) } label: { Label("Copy", systemImage: "doc.on.doc") }
                 .keyboardShortcut(key(entry, facts))
+        case .pasteAll:
+            Button { actions.pasteAll?() } label: { Label("Paste All", systemImage: "text.append") }
+        case .pasteOneByOne:
+            Button { actions.pasteOneByOne?() } label: {
+                Label("Paste One by One", systemImage: "square.stack.3d.up")
+            }
         case .pasteAs: pasteAsMenu
         default: copyAsMenu
         }

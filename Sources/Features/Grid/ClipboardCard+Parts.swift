@@ -345,7 +345,7 @@ extension ClipboardCard {
     private var revealButton: some View {
         if canRevealHidden {
             Button {
-                toggleReveal()
+                toggleShown()
             } label: {
                 Image(systemName: revealedSecret == nil ? "eye" : "eye.slash")
                     .font(.system(size: 11))

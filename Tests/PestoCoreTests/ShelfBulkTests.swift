@@ -218,4 +218,16 @@ struct ShelfBulkTests {
         #expect(!hidePlan.isEmpty && !hidePlan.willShow)
         #expect(hidePlan.secretTargets == [shownSecret.id])
     }
+
+    @Test("Hide on a shown card hides every shown clip and shows none, though others are still covered")
+    func whenHidingFromAShownCard_thenOnlyHides() {
+        let shown = revealCandidate(secret: true, secretShown: true)
+        let hidden = revealCandidate(secret: true)
+        #expect(ShelfBulk.revealPlan([shown, hidden]).willShow)
+
+        let plan = ShelfBulk.hidePlan([shown, hidden])
+
+        #expect(!plan.willShow && !plan.needsAuthentication)
+        #expect(plan.secretTargets == [shown.id])
+    }
 }

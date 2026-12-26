@@ -58,6 +58,7 @@ final class PinnedWindowController: NSObject {
         p.isMovableByWindowBackground = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.hidesOnDeactivate = false
+        p.allowsToolTipsWhenApplicationIsInactive = true
         p.titleVisibility = .hidden
         p.titlebarAppearsTransparent = true
         p.minSize = NSSize(width: 600, height: 240)

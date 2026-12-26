@@ -18,6 +18,11 @@ struct OverlayPanelAccessibilityTests {
         #expect(panel.becomesKeyOnlyIfNeeded == false)
     }
 
+    @Test("a button's tooltip shows though Pesto is not the active app")
+    func whenPestoIsInTheBackground_thenTooltipsShow() {
+        #expect(OverlayPanel().allowsToolTipsWhenApplicationIsInactive)
+    }
+
     @Test("cancelOperation routes to onEscapeKey so Escape always closes the shelf")
     func whenCancelOperationTriggered_thenEscapeHandlerFires() {
         let panel = OverlayPanel()

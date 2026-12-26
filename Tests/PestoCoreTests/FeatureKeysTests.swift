@@ -119,12 +119,36 @@ struct FeatureKeysTests {
             "\(id).blobKey",
             "\(id).deviceID",
             "\(id).syncDeviceKeys",
-            "\(id).syncKey.ab.1"
+            "\(id).syncKey.ab.1",
+            "\(id).syncKey.ab.2",
+            "\(id).syncKey.cd.7"
         ]
 
-        #expect(FeatureKeys.syncAccounts(stored: stored, keyIsInICloud: true) == ["\(id).syncDeviceKeys"])
-        #expect(FeatureKeys.syncAccounts(stored: stored, keyIsInICloud: false)
-            == ["\(id).syncDeviceKeys", "\(id).syncKey.ab.1"])
+        #expect(FeatureKeys.syncAccounts(stored: stored, syncKey: nil) == ["\(id).syncDeviceKeys"])
+        #expect(FeatureKeys.syncAccounts(stored: stored, syncKey: "\(id).syncKey.ab.2")
+            == ["\(id).syncDeviceKeys", "\(id).syncKey.ab.2"])
+    }
+
+    @Test(
+        "Always Allow leaves no copy of the key in memory, and turning the feature off drops one kept after Allow",
+        arguments: [FakeKeyItems.Answer.once, .always]
+    )
+    func whenOpened_thenOnlyAllowIsRemembered(answer: FakeKeyItems.Answer) async {
+        let account = "\(AppIdentity.bundleID).syncDeviceKeys"
+        let service = AppIdentity.keychainService
+        let secrets = ClosedSecrets([account], answer: answer, answers: answers)
+        let keys = FeatureKeys(secrets: secrets, answers: answers, keychain: Lock(isUnlocked: true).keychain) {
+            [account]
+        }
+        #expect(await keys.open { _ in true })
+        #expect((answers.allowed(service: service, account: account) != nil) == (answer == .once))
+
+        answers.remember(ClosedSecrets.data, service: service, account: "\(AppIdentity.bundleID).backupKey")
+        FeatureKeys.forgetSync(answers: answers)
+        #expect(answers.allowed(service: service, account: account) == nil)
+        #expect(answers.allowed(service: service, account: "\(AppIdentity.bundleID).backupKey") != nil)
+        FeatureKeys.forgetBackup(answers: answers)
+        #expect(answers.allowed(service: service, account: "\(AppIdentity.bundleID).backupKey") == nil)
     }
 
     @Test("a key allowed for now is used until Pesto quits, and a new item replaces it")

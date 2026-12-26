@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Security
-import Synchronization
 
 /// Whether macOS may put its Keychain dialogs up for this process. The login keychain asks whenever a read needs the
 /// person, from any thread and at any time, so it never may by itself: a read that would have asked fails at once, and
 /// only one the person has just said yes to in Pesto asks. `kSecUseAuthenticationUIFail` does not do this, the dialog
 /// comes all the same (tried on macOS 15.7 and 26.6). iOS has no such dialog.
 public enum KeychainQuestions {
-    /// The process has one switch, so the questions that are up are counted here and the switch follows.
-    private static let questions = Mutex(0)
-    private static let startsSilent: Void = setProcessMayAsk(false)
+    private static let gate = KeychainGate(setMayAsk: setProcessMayAsk)
     @TaskLocal static var isAsking = false
 
     /// For a read the person has just said yes to.
     static func asking<T>(_ body: () throws -> T) rethrows -> T {
-        change(by: 1)
-        defer { change(by: -1) }
+        gate.beginQuestion()
+        defer { gate.endQuestion() }
         return try $isAsking.withValue(true, operation: body)
     }
 
@@ -24,30 +21,25 @@ public enum KeychainQuestions {
     /// question, not even to look up a name or delete an item that is not there: macOS takes the failed try as the
     /// person's no, and then never shows its unlock dialog to this process again (tried on macOS 15.7 and 26.6).
     public static func copyMatching(_ query: [String: Any], _ item: inout CFTypeRef?) -> OSStatus {
-        guard mayTouch else { return errSecInteractionNotAllowed }
-        return SecItemCopyMatching(query as CFDictionary, &item)
+        touch { SecItemCopyMatching(query as CFDictionary, &item) }
     }
 
     /// Whether an item is there, without reading what it holds.
     public static func find(_ query: [String: Any]) -> OSStatus {
-        guard mayTouch else { return errSecInteractionNotAllowed }
-        return SecItemCopyMatching(query as CFDictionary, nil)
+        touch { SecItemCopyMatching(query as CFDictionary, nil) }
     }
 
     public static func add(_ attributes: [String: Any]) -> OSStatus {
-        guard mayTouch else { return errSecInteractionNotAllowed }
-        return SecItemAdd(attributes as CFDictionary, nil)
+        touch { SecItemAdd(attributes as CFDictionary, nil) }
     }
 
     public static func update(_ query: [String: Any], _ changes: [String: Any]) -> OSStatus {
-        guard mayTouch else { return errSecInteractionNotAllowed }
-        return SecItemUpdate(query as CFDictionary, changes as CFDictionary)
+        touch { SecItemUpdate(query as CFDictionary, changes as CFDictionary) }
     }
 
     @discardableResult
     public static func delete(_ query: [String: Any]) -> OSStatus {
-        guard mayTouch else { return errSecInteractionNotAllowed }
-        return SecItemDelete(query as CFDictionary)
+        touch { SecItemDelete(query as CFDictionary) }
     }
 
     /// The item is there, and macOS wants the person before it hands it over.
@@ -55,23 +47,8 @@ public enum KeychainQuestions {
         [errSecAuthFailed, errSecInteractionNotAllowed, errSecInteractionRequired].contains(status)
     }
 
-    private static var mayTouch: Bool {
-        _ = startsSilent
-        return mayTouch(isAsking: isAsking, questions: questions.withLock { $0 }, isUnlocked: { isUnlocked })
-    }
-
-    /// While someone else's question is up the switch is on for everyone, so a caller that may not ask stays away. The
-    /// lock state comes last: the Keychain may not answer until that question is closed.
-    static func mayTouch(isAsking: Bool, questions: Int, isUnlocked: () -> Bool?) -> Bool {
-        isAsking || questions == 0 && isUnlocked() != false
-    }
-
-    private static func change(by step: Int) {
-        _ = startsSilent
-        questions.withLock { count in
-            count += step
-            setProcessMayAsk(count > 0)
-        }
+    private static func touch(_ call: () -> OSStatus) -> OSStatus {
+        gate.touch(isAsking: isAsking, isUnlocked: { isUnlocked }, call) ?? errSecInteractionNotAllowed
     }
 
     #if os(macOS)

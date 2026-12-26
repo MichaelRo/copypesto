@@ -63,4 +63,62 @@ extension AutoBackupServiceTests {
         #expect(settings.problem == nil)
         #expect(secrets.asked.count == 1)
     }
+
+    private struct Made {
+        let service: AutoBackupService
+        let defaults: UserDefaults
+        let key: BackupKey
+    }
+
+    @Test("the older copy goes along when a backup is carried on under a new name")
+    func whenAdopted_thenThePreviousCopyStays() async throws {
+        let made = try await backedUpTwice()
+        defer { clean(made.defaults) }
+        let earlier = named("Test Mac", id: "0ld1dent")
+        try FileManager.default.moveItem(at: backupFile, to: earlier)
+        try FileManager.default.moveItem(at: previous(of: backupFile), to: previous(of: earlier))
+
+        OwnBackupFiles.adoptEarlierName(in: folder, forMac: "Test Mac", as: backupFile, key: made.key)
+
+        #expect(OwnBackupFiles.isWritten(backupFile, with: made.key))
+        #expect(OwnBackupFiles.isWritten(previous(of: backupFile), with: made.key))
+        #expect(!FileManager.default.fileExists(atPath: earlier.path))
+        #expect(!FileManager.default.fileExists(atPath: previous(of: earlier).path))
+        made.service.stop()
+    }
+
+    @Test("deleting the backup takes this Mac's file under an earlier ID, and says so when one has another Mac's name")
+    func whenDeleted_thenNoCopyIsLeftUnsaid() async throws {
+        let made = try await backedUpTwice()
+        defer { clean(made.defaults) }
+        let earlier = named("Test Mac", id: "0ld1dent")
+        let renamed = named("Older Name", id: "0ld1dent")
+        try FileManager.default.copyItem(at: backupFile, to: earlier)
+        try FileManager.default.copyItem(at: backupFile, to: renamed)
+
+        #expect(await !made.service.afterClearEverything(deleteBackup: true))
+        #expect(!FileManager.default.fileExists(atPath: backupFile.path))
+        #expect(!FileManager.default.fileExists(atPath: earlier.path))
+        #expect(FileManager.default.fileExists(atPath: renamed.path))
+        made.service.stop()
+    }
+
+    private func backedUpTwice() async throws -> Made {
+        let secrets = MemorySecrets()
+        let (service, defaults) = try service(secrets: secrets)
+        try await ingest("first clip")
+        _ = try await service.enable(passphrase: nil, folder: folder, includeSensitive: false, iterations: 1000)
+        try await ingest("second clip")
+        _ = await service.backUpNow()
+        let key = try #require(try BackupKeyStore(secrets: secrets).existingKey())
+        return Made(service: service, defaults: defaults, key: key)
+    }
+
+    private func named(_ mac: String, id: String) -> URL {
+        folder.appendingPathComponent(AutoBackupSettings.fileName(forMac: mac, deviceID: id))
+    }
+
+    private func previous(of file: URL) -> URL {
+        folder.appendingPathComponent(AutoBackupSettings.previousName(of: file.lastPathComponent))
+    }
 }

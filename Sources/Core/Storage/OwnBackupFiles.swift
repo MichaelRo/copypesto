@@ -7,11 +7,13 @@ enum OwnBackupFiles {
         var couldRead = true
         var foundBackup = false
         var leftForeign = false
+        /// This key wrote it, but under the name of another Mac: one this Mac had, or a Mac that was set up from it.
+        var leftUnderAnotherName = false
         var failures: [String] = []
     }
 
     static func delete(
-        in folder: URL, deviceID: String, legacyName: String, key: BackupKey
+        in folder: URL, deviceID: String, macName: String, key: BackupKey
     )
     -> Outcome {
         var outcome = Outcome()
@@ -19,14 +21,16 @@ enum OwnBackupFiles {
             outcome.couldRead = false
             return outcome
         }
-        let legacyPrevious = AutoBackupSettings.previousName(of: legacyName)
-        for name in names {
+        for name in names where AutoBackupSettings.isBackupFile(named: name) {
             let isNamedForDevice = AutoBackupSettings.isBackupFile(named: name, deviceID: deviceID)
-            guard isNamedForDevice || name == legacyName || name == legacyPrevious else { continue }
             let file = folder.appendingPathComponent(name)
             guard isWritten(file, with: key) else {
                 // A file under the old name alone may be a namesake Mac's.
                 if isNamedForDevice { outcome.leftForeign = true }
+                continue
+            }
+            guard isNamedForDevice || AutoBackupSettings.isBackupFile(named: name, forMac: macName) else {
+                outcome.leftUnderAnotherName = true
                 continue
             }
             if !name.hasSuffix(AutoBackupSettings.previousSuffix) { outcome.foundBackup = true }
@@ -51,22 +55,33 @@ enum OwnBackupFiles {
         if legacy != target, isWritten(legacy, with: key) {
             if files.fileExists(atPath: target.path) {
                 try? files.removeItem(at: legacy)
+                let previous = previous(of: legacy)
+                if isWritten(previous, with: key) { try? files.removeItem(at: previous) }
             } else {
-                try? files.moveItem(at: legacy, to: target)
+                rename(legacy, to: target, key: key)
             }
-            try? files.removeItem(at: folder.appendingPathComponent(
-                AutoBackupSettings.previousName(of: legacy.lastPathComponent)
-            ))
         }
         guard !files.fileExists(atPath: target.path) else { return }
         let earlier = ((try? files.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { $0 != legacy.lastPathComponent && !$0.hasSuffix(AutoBackupSettings.previousSuffix) }
             .filter { AutoBackupSettings.isBackupFile(named: $0, forMac: name) }
             .map(folder.appendingPathComponent)
             .filter { isWritten($0, with: key) }
         guard earlier.count == 1, let file = earlier.first else { return }
-        try? files.moveItem(at: file, to: target)
-        let previous = folder.appendingPathComponent(AutoBackupSettings.previousName(of: file.lastPathComponent))
-        if isWritten(previous, with: key) { try? files.removeItem(at: previous) }
+        rename(file, to: target, key: key)
+    }
+
+    /// The older copy goes along, so there are two until the next backup is written.
+    private static func rename(_ file: URL, to target: URL, key: BackupKey) {
+        do { try FileManager.default.moveItem(at: file, to: target) } catch { return }
+        let older = previous(of: file)
+        if isWritten(older, with: key) { try? FileManager.default.moveItem(at: older, to: previous(of: target)) }
+    }
+
+    private static func previous(of file: URL) -> URL {
+        file.deletingLastPathComponent().appendingPathComponent(
+            AutoBackupSettings.previousName(of: file.lastPathComponent)
+        )
     }
 
     static func isWritten(_ file: URL, with key: BackupKey) -> Bool {

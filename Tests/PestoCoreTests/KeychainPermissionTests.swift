@@ -1,26 +1,72 @@
 // SPDX-License-Identifier: MIT
+import Foundation
+import Synchronization
 import Testing
 @testable import PestoCore
 
 @Suite("Who may make macOS ask about the Keychain")
 struct KeychainPermissionTests {
+    private final class Switch: Sendable {
+        private let settings = Mutex<[Bool]>([])
+
+        var history: [Bool] {
+            settings.withLock { $0 }
+        }
+
+        func set(_ mayAsk: Bool) {
+            settings.withLock { $0.append(mayAsk) }
+        }
+    }
+
     @Test("only a read that the person said yes to may touch a locked keychain")
     func whenLocked_thenOnlyAnAskingReadTouchesIt() {
-        #expect(!KeychainQuestions.mayTouch(isAsking: false, questions: 0, isUnlocked: { false }))
-        #expect(KeychainQuestions.mayTouch(isAsking: true, questions: 1, isUnlocked: { false }))
-        #expect(KeychainQuestions.mayTouch(isAsking: false, questions: 0, isUnlocked: { true }))
-        #expect(KeychainQuestions.mayTouch(isAsking: false, questions: 0, isUnlocked: { nil }))
+        let gate = KeychainGate { _ in }
+        #expect(gate.touch(isAsking: false, isUnlocked: { false }, { 1 }) == nil)
+        #expect(gate.touch(isAsking: true, isUnlocked: { false }, { 1 }) == 1)
+        #expect(gate.touch(isAsking: false, isUnlocked: { true }, { 1 }) == 1)
+        #expect(gate.touch(isAsking: false, isUnlocked: { nil }, { 1 }) == 1)
     }
 
     @Test("while a question is up nobody else touches the keychain, or waits for it to say if it is locked")
     func whenSomeoneAsks_thenOthersStayAway() {
+        let gate = KeychainGate { _ in }
+        gate.beginQuestion()
         var looked = false
-        let mayTouch = KeychainQuestions.mayTouch(isAsking: false, questions: 1) {
+        let answer = gate.touch(isAsking: false, isUnlocked: {
             looked = true
             return true
-        }
-        #expect(!mayTouch)
+        }, { 1 })
+        #expect(answer == nil)
         #expect(!looked)
+        gate.endQuestion()
+        #expect(gate.touch(isAsking: false, isUnlocked: { true }, { 1 }) == 1)
+    }
+
+    @Test("macOS may ask only from the first question to the end of the last")
+    func whenQuestionsOverlap_thenTheSwitchFollows() {
+        let state = Switch()
+        let gate = KeychainGate { state.set($0) }
+        gate.beginQuestion()
+        gate.beginQuestion()
+        gate.endQuestion()
+        #expect(state.history == [false, true, true])
+        gate.endQuestion()
+        #expect(state.history == [false, true, true, false])
+    }
+
+    @Test("a question waits for a silent read that is under way, which could otherwise put up a dialog")
+    func whenASilentReadIsUnderWay_thenTheQuestionWaits() {
+        let state = Switch()
+        let gate = KeychainGate { state.set($0) }
+        let question = DispatchGroup()
+        let isOver: Bool? = gate.touch(isAsking: false, isUnlocked: { true }, {
+            DispatchQueue.global().async(group: question) { gate.beginQuestion() }
+            return question.wait(timeout: .now() + 0.1) == .success
+        })
+        #expect(isOver == false)
+        #expect(question.wait(timeout: .now() + 10) == .success)
+        #expect(state.history == [false, true])
+        gate.endQuestion()
     }
 
     @Test("a yes covers the read it was given for and nothing after it")

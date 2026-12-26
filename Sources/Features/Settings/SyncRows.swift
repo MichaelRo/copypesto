@@ -155,6 +155,7 @@ struct SyncRows: View {
             if controller.status == .keyClosed {
                 Button("Resume Sync\u{2026}", action: resume)
                     .accessibilityIdentifier(AccessibilityID.resumeSyncButton)
+                Button("Turn Sync Off") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
             } else {
                 Button("Pause Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
             }
@@ -177,7 +178,7 @@ struct SyncRows: View {
     private func setUp() {
         afterUnlock {
             Task {
-                guard await appState.openKeys(.sync(), for: .sync) else { return }
+                guard await appState.openKeys(controller.keys(), for: .sync) else { return }
                 controller.beginSetUp()
             }
         }
@@ -186,7 +187,7 @@ struct SyncRows: View {
     private func resume() {
         afterUnlock {
             Task {
-                guard await appState.openKeys(.sync(), for: .sync) else { return }
+                guard await appState.openKeys(controller.keys(), for: .sync) else { return }
                 await controller.resumeWithOpenKeys()
             }
         }
@@ -194,7 +195,8 @@ struct SyncRows: View {
 
     private func ask(reset: Bool) async {
         guard await appState.unlockHistoryIfNeeded(),
-              await ProtectedAction.permitted(reason: "Reset or leave Pesto sync") else { return }
+              await ProtectedAction.permitted(reason: "Reset or leave Pesto sync"),
+              await appState.openKeys(controller.keys(), for: .sync) else { return }
         if reset { confirmsReset = true } else { confirmsLeave = true }
     }
 
@@ -208,7 +210,8 @@ struct SyncRows: View {
         panel.prompt = "Choose"
         panel.message = "Choose the folder for the sync files"
         guard panel.runModal() == .OK, let folder = panel.url,
-              await ProtectedAction.permitted(reason: "Move Pesto sync to another folder") else { return }
+              await ProtectedAction.permitted(reason: "Move Pesto sync to another folder"),
+              await appState.openKeys(controller.keys(in: folder), for: .sync) else { return }
         controller.changeFolder(to: folder)
     }
 

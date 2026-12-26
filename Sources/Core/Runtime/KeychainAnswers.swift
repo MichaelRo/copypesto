@@ -21,6 +21,14 @@ public final class KeychainAnswers: Sendable {
         allowed.withLock { $0[Self.key(service, account)] = nil }
     }
 
+    /// A feature was turned off, so its keys do not stay in memory.
+    func forget(service: String, where isGone: (_ account: String) -> Bool) {
+        let start = Self.key(service, "")
+        allowed.withLock { kept in
+            kept = kept.filter { !$0.key.hasPrefix(start) || !isGone(String($0.key.dropFirst(start.count))) }
+        }
+    }
+
     private static func key(_ service: String, _ account: String) -> String {
         "\(service)/\(account)"
     }

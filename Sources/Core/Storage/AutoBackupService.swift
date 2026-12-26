@@ -291,16 +291,17 @@ public final class AutoBackupService {
     private func deleteBackupFiles() async -> Bool {
         guard let folder = settings.folder, let key = try? backupKey() else { return false }
         let deviceID = deviceID()
-        let legacyName = AutoBackupSettings.legacyFileName(forMac: macName())
+        let macName = macName()
         let outcome = await Task.detached(priority: .userInitiated) {
-            OwnBackupFiles.delete(in: folder, deviceID: deviceID, legacyName: legacyName, key: key)
+            OwnBackupFiles.delete(in: folder, deviceID: deviceID, macName: macName, key: key)
         }.value
         for reason in outcome.failures {
             logger.error("Backup not deleted: \(reason, privacy: .public)")
         }
         guard outcome.couldRead, outcome.failures.isEmpty else { return false }
         if settings.deleteFailed { return true }
-        return !outcome.leftForeign && (outcome.foundBackup || settings.lastBackup == nil)
+        return !outcome.leftForeign && !outcome
+            .leftUnderAnotherName && (outcome.foundBackup || settings.lastBackup == nil)
     }
 
     /// Removes the clips the last run could not read, so they stop blocking the backup. Not a statement that they must
@@ -442,6 +443,7 @@ public final class AutoBackupService {
         runGeneration &+= 1
         inFlight?.cancel()
         cachedKey = nil
+        FeatureKeys.forgetBackup()
         settings.turnOff()
         stop()
     }

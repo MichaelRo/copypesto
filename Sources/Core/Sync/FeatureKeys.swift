@@ -36,25 +36,44 @@ public struct FeatureKeys: Sendable {
 
     public static func backup(mode: LaunchMode = .current) -> FeatureKeys {
         guard mode.usesSystemIntegrations else { return .none }
-        return FeatureKeys { ["\(AppIdentity.bundleID).backupKey"] }
+        return FeatureKeys { [backupAccount] }
     }
 
-    public static func sync(mode: LaunchMode = .current) -> FeatureKeys {
+    /// `vault` is the one in the sync folder that this device would open; nil when there is none yet.
+    public static func sync(
+        vault: @escaping @Sendable () -> SyncVault?, mode: LaunchMode = .current
+    )
+    -> FeatureKeys {
         guard mode.usesSystemIntegrations else { return .none }
         return FeatureKeys {
-            try syncAccounts(
-                stored: KeychainSecretStore.accounts(service: service), keyIsInICloud: SyncEntitlement.isPresent
-            )
+            let syncKey = SyncEntitlement.isPresent ? nil : vault().map {
+                ThisDeviceSyncKeyStore.account($0.vaultID, $0.epoch)
+            }
+            return try syncAccounts(stored: KeychainSecretStore.accounts(service: service), syncKey: syncKey)
         }
     }
 
-    /// The sync key itself is an item of the login keychain only in a build without iCloud Keychain.
-    static func syncAccounts(stored: [String], keyIsInICloud: Bool) -> [String] {
-        let deviceKeys = ["\(AppIdentity.bundleID).syncDeviceKeys", AppIdentity.syncDevicePQKeysAccount]
-        return stored.filter { account in
-            deviceKeys.contains(account) || !keyIsInICloud && account.hasPrefix("\(AppIdentity.bundleID).syncKey.")
+    /// The keys of groups this device left and of epochs before a reset stay stored, and nothing reads them. The sync
+    /// key itself is an item of the login keychain only in a build without iCloud Keychain.
+    static func syncAccounts(stored: [String], syncKey: String?) -> [String] {
+        stored.filter { deviceAccounts.contains($0) || $0 == syncKey }
+    }
+
+    /// Backup or sync was turned off.
+    static func forgetBackup(answers: KeychainAnswers = .shared) {
+        answers.forget(service: service, account: backupAccount)
+    }
+
+    static func forgetSync(answers: KeychainAnswers = .shared) {
+        answers.forget(service: service) {
+            deviceAccounts.contains($0) || $0.hasPrefix(ThisDeviceSyncKeyStore.accountPrefix)
         }
     }
+
+    private static let backupAccount = "\(AppIdentity.bundleID).backupKey"
+    private static let deviceAccounts = [
+        "\(AppIdentity.bundleID).syncDeviceKeys", AppIdentity.syncDevicePQKeysAccount
+    ]
 
     /// Opens every key, telling the person before each time macOS asks. An unlocked keychain may still want a yes for
     /// a key, and that is a step of its own. The first no ends it.
@@ -85,11 +104,11 @@ public struct FeatureKeys: Sendable {
         }
     }
 
-    /// Kept until Pesto quits: after Allow, and not Always Allow, the next read would be refused.
+    /// After Allow, and not Always Allow, the next read is refused, so the key is kept until Pesto quits.
     private func approve(_ account: String) -> Bool {
         do {
             let data = try KeychainQuestions.asking { try secrets.read(service: Self.service, account: account) }
-            if let data { answers.remember(data, service: Self.service, account: account) }
+            if let data, isClosed(account) { answers.remember(data, service: Self.service, account: account) }
             return true
         } catch {
             return false
@@ -99,13 +118,15 @@ public struct FeatureKeys: Sendable {
     private func closedAccounts() -> [String] {
         let stored: [String]
         do { stored = try accounts() } catch { return [] }
-        return stored.filter { account in
-            do {
-                _ = try secrets.read(service: Self.service, account: account)
-                return false
-            } catch {
-                return (error as? KeychainSecretStore.Failure)?.needsPerson == true
-            }
+        return stored.filter(isClosed)
+    }
+
+    private func isClosed(_ account: String) -> Bool {
+        do {
+            _ = try secrets.read(service: Self.service, account: account)
+            return false
+        } catch {
+            return (error as? KeychainSecretStore.Failure)?.needsPerson == true
         }
     }
 

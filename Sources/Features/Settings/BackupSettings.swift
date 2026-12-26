@@ -257,7 +257,7 @@ struct BackupSettings: View {
                 Button("Resume Backup\u{2026}") { confirmsReplacement = true }
                     .accessibilityIdentifier(AccessibilityID.resumeBackupButton)
             } else if chip == .needsYou(.keyClosed) {
-                Button("Resume Backup\u{2026}") { Task { await resumeWithKey() } }
+                Button("Resume Backup\u{2026}") { Task { await backUpNow() } }
                     .disabled(working)
                     .accessibilityIdentifier(AccessibilityID.resumeBackupButton)
             } else {
@@ -354,18 +354,14 @@ struct BackupSettings: View {
     }
 
     private func backUpNow(allowShrink: Bool = false) async {
-        guard await ProtectedAction.permitted(reason: "Back up your clipboard history") else { return }
+        guard await ProtectedAction.permitted(reason: "Back up your clipboard history"),
+              await appState.openKeys(.backup(), for: .backup) else { return }
         working = true
         defer { working = false }
         let service = AutoBackupHolder.service ?? AutoBackupService(container: modelContext.container)
         AutoBackupHolder.service = service
         await report(service.backUpNow(allowShrink: allowShrink), written: "Backed up.")
         refreshState()
-    }
-
-    private func resumeWithKey() async {
-        guard await appState.openKeys(.backup(), for: .backup) else { return }
-        await backUpNow()
     }
 
     private func report(_ outcome: AutoBackupService.Outcome, written: String) {
@@ -387,7 +383,8 @@ struct BackupSettings: View {
 
     private func changeFolder() {
         Task {
-            guard await ProtectedAction.permitted(reason: "Move your Pesto backup to another folder") else { return }
+            guard await ProtectedAction.permitted(reason: "Move your Pesto backup to another folder"),
+                  await appState.openKeys(.backup(), for: .backup) else { return }
             let panel = NSOpenPanel()
             panel.canChooseFiles = false
             panel.canChooseDirectories = true

@@ -130,6 +130,18 @@
                 <string>net.copypesto.pesto.collection</string>
             </array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Pesto Backup</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>net.copypesto.pesto.backup</string>
+            </array>
+        </dict>
     </array>
     <key>CFBundleURLTypes</key>
     <array>

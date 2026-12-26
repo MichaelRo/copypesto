@@ -103,7 +103,7 @@ extension AppDelegate {
         try UnreadableHistory.discard(in: context)
         storageService?.undoHistory.clear()
         appState.dismissUndoOffer()
-        appState.historyStore?.dropSearchText()
+        appState.historyStore?.trim()
         LockCachePurge.clearAll()
         // The file the CLI reads holds the latest clip's preview: an emptied history must not leave it behind.
         FileLastItemStore().clear()

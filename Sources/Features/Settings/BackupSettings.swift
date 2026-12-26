@@ -11,7 +11,7 @@ import SwiftUI
 struct BackupSettings: View {
     private enum ActiveSheet: Identifiable {
         case setUp
-        case restore
+        case restore(URL?)
         case recoveryKey(String)
 
         var id: String {
@@ -26,6 +26,7 @@ struct BackupSettings: View {
     @Environment(AppState.self) private var appState: AppState
     @Environment(\.modelContext) private var modelContext
     @State private var sheet: ActiveSheet?
+    @State private var isAsking = false
     @State private var isConfigured = AutoBackupSettings().isEnabled
     @State private var paused = AutoBackupSettings().pausedAfterClear
     @State private var pulse = 0
@@ -81,6 +82,7 @@ struct BackupSettings: View {
         }
         .syncSheets(sync)
         .onChange(of: appState.isHistoryLocked) { _, locked in if locked { closeKeySheet() } }
+        .onChange(of: appState.pendingRestoreFile, initial: true) { takeOpenedFile() }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { now = $0 }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
             let nowPaused = settings.pausedAfterClear
@@ -120,15 +122,18 @@ struct BackupSettings: View {
                     "The old file is kept as a previous copy."
             )
         }
-        .sheet(item: $sheet) { which in
+        .sheet(item: $sheet, onDismiss: takeOpenedFile) { which in
             switch which {
             case .setUp:
                 AutoBackupSheet(container: modelContext.container) {
                     sheet = nil
                     refreshState()
                 }
-            case .restore:
-                RestoreSheet(coordinator: BackupCoordinator(container: modelContext.container)) { sheet = nil }
+            case let .restore(file):
+                RestoreSheet(
+                    coordinator: BackupCoordinator(container: modelContext.container), onClose: { sheet = nil },
+                    openedFile: file
+                )
             case let .recoveryKey(key):
                 RecoveryKeySheet(key: key) { sheet = nil }
             }
@@ -171,7 +176,7 @@ struct BackupSettings: View {
                         .buttonStyle(.pestoProminent)
                         .controlSize(.small)
                         .accessibilityIdentifier(AccessibilityID.setUpBackupButton)
-                    Button("Restore from Backup\u{2026}") { show(.restore) }
+                    Button("Restore from Backup\u{2026}") { show(.restore(nil)) }
                         .controlSize(.small)
                         .accessibilityIdentifier(AccessibilityID.restoreBackupButton)
                 }
@@ -256,7 +261,7 @@ struct BackupSettings: View {
                     .disabled(working)
                     .accessibilityIdentifier(AccessibilityID.autoBackupNowButton)
             }
-            Button("Restore from Backup\u{2026}") { show(.restore) }
+            Button("Restore from Backup\u{2026}") { show(.restore(nil)) }
                 .accessibilityIdentifier(AccessibilityID.restoreBackupButton)
             Spacer()
             Button("Remove Backup\u{2026}", role: .destructive) { confirmsTurningOff = true }
@@ -302,10 +307,25 @@ struct BackupSettings: View {
         if case .recoveryKey = sheet { sheet = nil }
     }
 
+    /// Taken before the question, so an answer that comes after the pane is gone cannot leave it for a later visit. A
+    /// file that arrives over another sheet or during the question waits for it to end.
+    private func takeOpenedFile() {
+        guard sheet == nil, !isAsking, let file = appState.pendingRestoreFile else { return }
+        appState.pendingRestoreFile = nil
+        show(.restore(file))
+    }
+
     private func show(_ which: ActiveSheet) {
+        guard !isAsking else { return }
+        isAsking = true
         Task {
+            defer { isAsking = false }
             guard await appState.unlockHistoryIfNeeded(),
-                  await ProtectedAction.permitted(reason: "Set up, restore or run your Pesto backup") else { return }
+                  await ProtectedAction.permitted(reason: "Set up, restore or run your Pesto backup") else
+            {
+                appState.pendingRestoreFile = nil
+                return
+            }
             sheet = which
         }
     }
@@ -406,7 +426,7 @@ enum BackupMessages {
         case .muchSmaller:
             "Your history is much smaller than the last backup, so the backup was left as it is."
         case .keptAfterClear:
-            "You cleared your history and chose to keep the backup, so it was left as it is."
+            "You cleared your history, so the backup from before was left as it is."
         case .anotherKeyInFolder:
             "The folder holds a backup this Mac\u{2019}s key does not open, so it was left as it is. " +
                 "Restore from it, choose another folder, or delete the file."

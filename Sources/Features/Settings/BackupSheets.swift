@@ -115,9 +115,13 @@ struct RestoreSheet: View {
     var replacing: (@MainActor () throws -> Void)?
     /// False in the lost-key window, whose title bar already says it.
     var showsHeading = true
+    var openedFile: URL?
     @State private var file: URL?
-    @State private var kind = CredentialKind.passphrase
+    @State private var takenFile: URL?
+    @State private var kind = AutoBackupSettings().protection == .recoveryKey
+        ? CredentialKind.recoveryKey : .passphrase
     @State private var secret = ""
+    @FocusState private var secretIsFocused: Bool
     @State private var phase = Phase.choose
     @State private var restoresSettings = true
     @State private var counts: BackupRestorePreview?
@@ -138,10 +142,36 @@ struct RestoreSheet: View {
             }
             .transition(.opacity)
         }
-        .animation(Motion.animation(.pestoQuick), value: phaseStep)
+        .animation(Motion.animation(.pestoQuick), value: step)
         .padding(20)
         .frame(width: 440)
         .onChange(of: appState.isHistoryLocked) { _, locked in if locked { closeForLock() } }
+        .onAppear { if file == nil { file = openedFile } }
+        .onChange(of: appState.pendingRestoreFile, initial: true) { takeOpenedFile() }
+        .onChange(of: step) { if step != .failed { takeOpenedFile() } }
+        .onChange(of: SecretField(file: file, kind: kind, step: step), initial: true) {
+            if file != nil, step == .choose { secretIsFocused = true }
+        }
+    }
+
+    private struct SecretField: Equatable {
+        let file: URL?
+        let kind: CredentialKind
+        let step: RestoreStep
+    }
+
+    /// In the lost-key window the file stays with the app until it is restored: closing the window leads back to the
+    /// alert, and from there to this window again or to an empty history that may still take it.
+    private func takeOpenedFile() {
+        guard step.takesOpenedFile, let opened = appState.pendingRestoreFile else { return }
+        if replacing == nil {
+            appState.pendingRestoreFile = nil
+        } else {
+            guard opened != takenFile else { return }
+            takenFile = opened
+        }
+        file = opened
+        phase = .choose
     }
 
     /// The lost-key window has no history to lock. A restore under way goes on: it was allowed when it began.
@@ -157,14 +187,18 @@ struct RestoreSheet: View {
         return await appState.permitsFromOpenSheet(reason: String(localized: "Restore your Pesto backup"))
     }
 
+    private var canOpen: Bool {
+        file != nil && !secret.isEmpty
+    }
+
     /// Which step is showing, so a change of step fades instead of jumping.
-    private var phaseStep: Int {
+    private var step: RestoreStep {
         switch phase {
-        case .choose: 0
-        case .working: 1
-        case .preview: 2
-        case .done: 3
-        case .failed: 4
+        case .choose: .choose
+        case .working: .working
+        case .preview: .preview
+        case .done: .done
+        case .failed: .failed
         }
     }
 
@@ -179,16 +213,17 @@ struct RestoreSheet: View {
             }
             .pickerStyle(.segmented)
             if kind == .passphrase {
-                SecureField("Passphrase", text: $secret)
+                SecureField("Passphrase", text: $secret).focused($secretIsFocused).onSubmit(open)
             } else {
                 TextField("Recovery key", text: $secret).font(.system(.body, design: .monospaced))
+                    .focused($secretIsFocused).onSubmit(open)
             }
             Text("Nothing is changed until you have seen what the backup holds and confirmed.")
                 .pestoCaption()
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onClose).keyboardShortcut(.cancelAction)
-                Button("Open", action: open).keyboardShortcut(.defaultAction).disabled(file == nil || secret.isEmpty)
+                Button("Open", action: open).keyboardShortcut(.defaultAction).disabled(!canOpen)
             }
         }
     }
@@ -200,6 +235,7 @@ struct RestoreSheet: View {
             if replacing != nil {
                 Text("Your current history cannot be opened on this Mac. Restoring replaces it with this backup.")
                     .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(
                     "Clips you already have are skipped and nothing is reordered. " +
@@ -237,9 +273,7 @@ struct RestoreSheet: View {
 
     private func countsView(_ counts: BackupRestorePreview) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(
-                "Up to \(CountText.clips(counts.wouldAdd)) would be added. \(CountText.alreadyHere(counts.alreadyHere))"
-            )
+            Text("Up to \(added(counts)) would be added. \(CountText.alreadyHere(counts.alreadyHere))")
             if counts.deletedHere > 0 {
                 Text("\(CountText.clips(counts.deletedHere)) you deleted stay deleted.").pestoCaption()
             }
@@ -249,6 +283,11 @@ struct RestoreSheet: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.restoreCounts)
+    }
+
+    private func added(_ counts: BackupRestorePreview) -> String {
+        guard counts.newCollections > 0 else { return CountText.clips(counts.wouldAdd) }
+        return CountText.list([CountText.clips(counts.wouldAdd), CountText.collections(counts.newCollections)])
     }
 
     private func contents(of preview: BackupPreview) -> String {
@@ -343,7 +382,8 @@ struct RestoreSheet: View {
     }
 
     private func open() {
-        guard let file else { return }
+        guard let file, canOpen else { return }
+        if case .choose = phase {} else { return }
         phase = .working
         Task {
             do {
@@ -404,7 +444,10 @@ struct RestoreSheet: View {
             }
             do {
                 let summary = if let replacing {
-                    try await coordinator.restore(preview, replacing: replacing)
+                    try await coordinator.restore(preview, replacing: {
+                        try replacing()
+                        if appState.pendingRestoreFile == takenFile { appState.pendingRestoreFile = nil }
+                    })
                 } else {
                     try await coordinator.restore(preview)
                 }

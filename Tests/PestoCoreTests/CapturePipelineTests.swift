@@ -107,4 +107,48 @@ struct CapturePipelineTests {
             byteCount: payload.count, typeIdentifier: "public.utf8-plain-text"
         )])
     }
+
+    private struct DiskFull: Error {}
+
+    private func pipeline(failingWith error: any Error & Sendable) -> CapturePipeline {
+        let outlets = outlets
+        let failing = StorageService(
+            modelContainer: container, environment: .testing { $0.previewSealer = { _, _ in throw error } }
+        )
+        return CapturePipeline(
+            storage: failing, appendMode: appendMode,
+            didStore: { outlets.didStore() }, didRefuse: { outlets.didRefuse($0) }
+        )
+    }
+
+    @Test("a copy that could not be saved is said, once, and not announced as stored")
+    func whenSavingFails_thenThePersonIsTold() async {
+        await pipeline(failingWith: DiskFull()).handle(capture("lost to a full disk", at: 1000))
+
+        #expect(outlets.storedCount == 0)
+        #expect(outlets.refused == [CapturePipeline.notSavedMessage])
+    }
+
+    @Test("a copy lost to the Keychain does not blame the disk")
+    func whenTheKeyFails_thenTheKeychainIsNamed() async {
+        await pipeline(failingWith: BlobEncryption.Error.keyMissing).handle(capture("no key", at: 1000))
+
+        #expect(outlets.refused == [CapturePipeline.keyFailedMessage])
+    }
+
+    @Test("a picture that could not be checked is said")
+    func whenAPictureCannotBeChecked_thenThePersonIsTold() async {
+        await pipeline(failingWith: MediaAdmissionError.unavailable).handle(capture("unreadable", at: 1000))
+
+        #expect(outlets.refused == [MediaAdmissionError.unavailable.localizedDescription])
+    }
+
+    @Test("a copy dropped on purpose is not called a failure")
+    func whenCanceledOrTurnedAway_thenNothingIsSaid() async {
+        await pipeline(failingWith: CancellationError()).handle(capture("cleared meanwhile", at: 1000))
+        await pipeline(failingWith: MediaAdmissionError.sensitive).handle(capture("turned away", at: 2000))
+
+        #expect(outlets.storedCount == 0)
+        #expect(outlets.refused.isEmpty)
+    }
 }

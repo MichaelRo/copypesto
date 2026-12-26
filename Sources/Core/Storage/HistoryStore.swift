@@ -438,7 +438,7 @@ private extension HistoryStore {
         guard index != nil else { return }
         let following = PerfSignposts.shelf.begin("historyApply")
         defer { following.end() }
-        let gone = Set(deleted)
+        var gone = Set(deleted)
         forgetItems(gone)
         var filterScopeChanged = !deleted.isEmpty
         var mediaChanged = false
@@ -451,6 +451,10 @@ private extension HistoryStore {
             do {
                 fetched = try context.fetch(descriptor)
                 for item in fetched {
+                    // A batch delete names no clip, so a restore can bring an id back while its old row is still here.
+                    if let previous = itemsByID[item.id], previous !== item {
+                        gone.insert(previous.persistentModelID)
+                    }
                     itemsByID[item.id] = item
                     let nextMedia = MediaState(analysisPending: item.analysisPending, byteSize: item.byteSize)
                     if let previous = mediaStatesByID[item.id], previous != nextMedia {

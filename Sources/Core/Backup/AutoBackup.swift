@@ -73,9 +73,15 @@ public struct AutoBackupSettings {
         lastClipCount = max(0, baseline - removed)
     }
 
-    /// Set when the person cleared everything and chose to keep the backup: automatic backup leaves the file alone
-    /// until
-    /// they confirm a new one with Back Up Now.
+    /// The file is gone with the history, so nothing says "Up to date" about it any more.
+    public func forgetLastBackup() {
+        lastClipCount = nil
+        lastBackup = nil
+        lastBytes = 0
+        lastSkippedLarge = 0
+        problem = nil
+    }
+
     /// What the last run could not do, kept so a pane can say "Needs you" without opening the Keychain or waiting for
     /// the next run. Nil after a backup is written.
     public var problem: BackupProblem? {
@@ -85,9 +91,18 @@ public struct AutoBackupSettings {
         }
     }
 
+    /// Set when the person cleared everything and chose to keep the backup: automatic backup leaves the file alone
+    /// until they confirm a new one with Back Up Now.
     public var pausedAfterClear: Bool {
         get { defaults.value(for: Setting.autoBackupPausedAfterClear) }
         nonmutating set { defaults.set(newValue, for: Setting.autoBackupPausedAfterClear) }
+    }
+
+    /// Set when Clear Everything could not find or delete the backup and the person was told to, so the next one does
+    /// not report the same file again.
+    public var deleteFailed: Bool {
+        get { defaults.value(for: Setting.autoBackupDeleteFailed) }
+        nonmutating set { defaults.set(newValue, for: Setting.autoBackupDeleteFailed) }
     }
 
     public var lastSkippedLarge: Int {
@@ -159,6 +174,13 @@ public struct AutoBackupSettings {
         "Pesto Backup \u{2013} \(safeMacName(name)).pestobackup"
     }
 
+    /// This device's backup or its previous copy, whatever the Mac was called when it was written.
+    public static func isBackupFile(named name: String, deviceID: String) -> Bool {
+        let fragment = String(deviceID.filter { $0.isLetter || $0.isNumber }.prefix(8))
+        guard !fragment.isEmpty, name.hasPrefix("Pesto Backup \u{2013} ") else { return false }
+        return name.hasSuffix("(\(fragment)).pestobackup") || name.hasSuffix("(\(fragment)).previous.pestobackup")
+    }
+
     private static func safeMacName(_ name: String) -> String {
         let safe = name.map { "/:\\".contains($0) ? "-" : String($0) }.joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -174,6 +196,7 @@ public struct AutoBackupSettings {
         defaults.removeValue(for: Setting.autoBackupProtection)
         defaults.removeValue(for: Setting.autoBackupLastClipCount)
         defaults.removeValue(for: Setting.autoBackupPausedAfterClear)
+        defaults.removeValue(for: Setting.autoBackupDeleteFailed)
         defaults.removeValue(for: Setting.autoBackupProblem)
     }
 }

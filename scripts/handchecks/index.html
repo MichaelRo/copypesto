@@ -900,8 +900,8 @@
         id: "m-devid-keychain", batch: "b4", prio: "low",
         title: "Developer ID Keychain prompt & App Thinning report (release build)",
         sources: ["Pesto.md", "Historical Backlog"],
-        steps: "Install two consecutive Developer ID-signed release builds on the same Mac and confirm macOS Keychain prompts 'Always Allow' at most once (not on every update). In Xcode Organizer, inspect the App Thinning size report for the iOS archive.",
-        pass: "Single Keychain prompt across Developer ID updates; App Thinning sizes stay within budget."
+        steps: "Install two consecutive Developer ID-signed release builds on the same Mac and confirm that neither Pesto's Keychain page nor a macOS Keychain dialog appears after the update. In Xcode Organizer, inspect the App Thinning size report for the iOS archive.",
+        pass: "No Keychain page or dialog across Developer ID updates; App Thinning sizes stay within budget."
       },
       {
         id: "m-mac-widget", batch: "b4", prio: "med",
@@ -914,8 +914,8 @@
         id: "m-keyloss", batch: "b4", prio: "low",
         title: "Key loss & restore on scratch macOS account",
         sources: ["Historical Backlog"],
-        steps: "1) Lock login Keychain & launch. 2) Remove Pesto key & launch (test Quit, Start Empty, Start Empty & Restore…). 3) Clear on Quit on + Quit from alert. 4) Make `clips.store` unreadable.",
-        pass: "Try Again dialog (no wipe); Restore opens Settings → Data with sheet; Clear on Quit keeps history; in-memory banner shows."
+        steps: "1) Lock login Keychain & launch, press Continue, Cancel, Try Again, unlock. 2) Remove Pesto key & launch (test Quit, Start Empty, Start Empty & Restore…). 3) Clear on Quit on + Quit from alert. 4) Make `clips.store` unreadable.",
+        pass: "Pesto's Keychain page comes before the macOS dialog, Cancel leaves it with Try Again (no wipe); Restore opens Settings → Data with sheet; Clear on Quit keeps history; in-memory banner shows."
       },
       {
         id: "m-backup-hand", batch: "b4", prio: "low",

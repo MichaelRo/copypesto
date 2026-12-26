@@ -21,12 +21,14 @@ appears before anything else in Pesto in two cases, and macOS asks only after yo
 - **macOS will ask for your password.** The key was made by a copy of Pesto with another signature: version 1.0.0 (every
   release since 1.0.1 has the same signature) or a copy you built yourself. Enter your Mac login password in the macOS
   window and click **Always Allow**. If you click *Allow* instead, Pesto keeps a copy of the key in a Keychain item of
-  its own, and macOS doesn't ask for it again.
+  its own, and macOS doesn't ask for it again. Backup and sync have keys of their own. macOS asks for each one that is in
+  use, and for those *Allow* lasts only until you quit Pesto.
 - **Your keychain is locked.** Enter the keychain's password in the macOS window. It is usually the one you log in with. After
   a password reset it can still be the old one.
 
 Your password goes to macOS, never to Pesto. If you click *Deny* or *Cancel*, nothing is deleted and the page stays:
-choose *Try Again* when you are ready. Until then Pesto can't show your clips or keep new ones.
+choose *Try Again* when you are ready. Until then Pesto can't show your clips or keep new ones. If you allow your clips' key
+and deny the one for backup or sync, Pesto opens without that feature and asks again the next time.
 
 ## Nothing new is captured
 - macOS may be blocking clipboard reads: *System Settings → Privacy & Security → Paste from Other Apps → Pesto → Allow*.

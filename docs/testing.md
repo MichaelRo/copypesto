@@ -158,7 +158,7 @@ What is isolated or stubbed under test, and the single seam for each (a lint rul
 | `UserDefaults.standard`, `@AppStorage` | `AppDefaults.store`, `SafeHostingView(pesto:)` | Private suite in a session folder of the temporary directory (the work directory in a UI run), never `~/Library/Preferences` |
 | `NSPasteboard.general` | `AppPasteboard.general` | Private named pasteboard; a test simulates a copy by writing to it |
 | `~/Library/Application Support/net.copypesto.pesto` | `AppPaths.supportDirectory` | The working directory (a `pesto-` folder in the temporary directory when none is given) |
-| Keychain encryption key, device id | `BlobEncryption`, `StorageService` | Per-session in-memory key and id |
+| Keychain encryption key, device id | `BlobEncryption`, `DeviceIdentity` | Per-session in-memory key and id |
 | `AXIsProcessTrusted`, the permission prompt | `AccessibilityAccess` | Stubbed state; never prompts |
 | Focus restore + AX write + ⌘V | `PasteCoordinator` + `PasteRecorder` | Appends what would be pasted to `paste-log.jsonl` |
 | Global hotkeys, Sparkle, global ⌘C monitor, screen-share detector | `LaunchMode.usesSystemIntegrations` | Not started |

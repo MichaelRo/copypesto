@@ -34,14 +34,21 @@ delete the history. Now:
   (`KeychainPageController`, stages in `KeyApproval`) says what macOS will ask and why; only its button leads to a
   dialog. A no keeps the page with *Try Again* and never offers to delete anything: a key that is there but cannot be
   read is `keychainUnavailable`, not a key that does not open the history.
-- A yes lasts. After *Allow* (not *Always Allow*) the same key is stored again as an item this copy of Pesto made and is read back
-  before it is used. The item in use is the highest number stored: `blobKey`, `blobKey.2`, … (`HistoryKeyAccount`).
-- **A new install is never asked.** With no history on disk a key left by another copy opens nothing, so it is passed over (this
-  copy could not delete it) and the new key takes the next name. A locked keychain is handled inside the
-  welcome, when its button makes the key.
-- Reading an item's name never asks. The other keys in use (backup, sync) are asked for in the same go. The
-  device ID lives in the preferences; an old Keychain item is asked for only when backup or sync knows the Mac by it, and
-  capture never waits for it.
+- **A name proves nothing.** Another copy of Pesto, or another app, can store a key under any name. `HistoryKeyVault` tries
+  every stored key (`blobKey`, `blobKey.2`, … newest first, then the old bundle ID's) on a few small clips and uses the
+  one that opens them. *Start With Empty History* is offered only when every stored key was read and none does, and then
+  makes a new key. Until that is settled no key is used and none is made (`waitForSettling`); reading never makes one.
+- A yes for the history's key lasts. After *Allow* (not *Always Allow*) the key that opened the history is stored again as
+  an item this copy of Pesto made and is read back before it is used.
+- **A new install is never asked.** With no history on disk a key left by another copy opens nothing, so it is passed over
+  (this copy could not delete it) and the new key takes the next name. A locked keychain is handled inside the welcome,
+  when its button makes the key, or by itself once the keychain is unlocked.
+- Reading an item's name never asks. The other keys in use (backup, sync) are asked about on the same page, also when only
+  one of them is closed. An answer holds until Pesto quits (`KeychainAnswers`): after a no that feature goes without its key,
+  and after *Allow* or a no the page comes back at the next launch. The device ID lives in the preferences; an old Keychain
+  item is asked for only when backup or sync knows the Mac by it, and capture never waits for it.
+- Clear Everything replaces the key in every numbered item and removes the old bundle ID's. An item macOS does not let
+  Pesto change keeps the old key behind the person's password, and the new key gets a name above it.
 
 **What is sealed and bound.** Each item is its own ciphertext with its item id and field name as associated data
 (`BlobEncryption.associatedData`, `pesto.v2|<item id>|<field>`), so a ciphertext moved to another row or field does not
@@ -114,7 +121,7 @@ unlocked, uncovered clip for the `pesto` CLI and AppleScript (ADR 0011), cleared
 - Tests: `OnDiskEncryptionTests`, `CiphertextBindingTests`, `ItemMetadataEncryptionTests`, `EmbeddingEncryptionTests`,
   `ColorClearTextGateTests`, `StorageRepairTests`, `SpotlightCleanupTests`, `HistoryLockGateTests`,
   `ClearEverythingResidueTests`, `RecognizedTextTests`, `RecognizedTextIngestTests`, `PictureFingerprintTests`,
-  `LookalikeDedupeTests`, `SyncCaptureMethodTests`, `KeyApprovalTests`, `KeychainPageTests`, `KeychainGateScanTests`,
+  `LookalikeDedupeTests`, `SyncCaptureMethodTests`, `KeyApprovalTests`, `HistoryKeyVaultTests`, `HistoryKeychainTests`, `KeychainPermissionTests`, `KeychainPageTests`, `KeychainGateScanTests`,
   `StorageDeviceIDTests`.
 
 ## Docs affected

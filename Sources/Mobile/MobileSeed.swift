@@ -176,9 +176,7 @@ enum MobileSeed {
 
     @MainActor
     private static func arrange(_ state: MobileAppState) async {
-        await state.togglePin(pinnedID)
-        state.dismissAutoFillTip()
-        AppDefaults.store.set(false, for: Setting.autoFillTipShown)
+        await pinSample(state)
         let long = ProcessInfo.processInfo.environment["PESTO_UITEST_LONG_COLLECTION"] == "1"
         guard let board = state.addCollection(named: long ? longCollectionName : collectionName, existing: []),
               let context = state.historyContainer?.mainContext else { return }
@@ -200,6 +198,16 @@ enum MobileSeed {
             await titleSeededClips(state, context: context)
         }
         state.historyStore?.refresh()
+    }
+
+    /// Straight in the store: the app's own Pin would offer the AutoFill tip, which belongs to the test's first pin.
+    @MainActor
+    private static func pinSample(_ state: MobileAppState) async {
+        do {
+            _ = try await state.unlockedStorage?.togglePinned(id: pinnedID)
+        } catch {
+            logger.error("The seed clip was not pinned: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     @MainActor

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import AuthenticationServices
 import LocalAuthentication
 import PestoCore
 import SwiftUI
@@ -11,7 +10,6 @@ struct MobileSetupReviewView: View {
     @Environment(\.pestoAccent) private var accent
     @State private var review: SetupReview?
     @State private var resolved: Set<SetupChoice> = []
-    @State private var keyboardIsSetUp = false
     @State private var showsQuickInsertSetup = false
     @State private var biometry = DeviceAuthenticationWords.biometry()
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
@@ -21,6 +19,10 @@ struct MobileSetupReviewView: View {
     @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
     @AppStorage(Setting.retentionDays) private var retentionDays: Int
     @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
+    private var keyboardIsSetUp: Bool {
+        appState.quickInsertStatus.isAnyOn
+    }
+
     private var lastBackup: Date? {
         AppDefaults.store.hasValue(for: Setting.lastManualBackup)
             ? AppDefaults.store.value(for: Setting.lastManualBackup) : nil
@@ -53,6 +55,7 @@ struct MobileSetupReviewView: View {
         .navigationTitle("Review Your Setup")
         .tint(accent)
         .task { await load() }
+        .follows(appState.quickInsertStatus)
         .onDisappear { close() }
         .onChange(of: addsCopiesOnOpen) { _, on in mark(.addCopiesOnOpen, on) }
         .onChange(of: linkPreviews) { _, on in mark(.linkPreviews, on) }
@@ -63,8 +66,7 @@ struct MobileSetupReviewView: View {
 
     private func load() async {
         guard review == nil else { return }
-        let state = await ASCredentialIdentityStore.shared.state()
-        keyboardIsSetUp = state.isEnabled || PestoKeyboardPresence.isAdded
+        await appState.quickInsertStatus.refresh()
         var facts = SetupFacts()
         facts.linkPreviews = linkPreviews
         facts.keepsRemoteCopies = keepsRemoteCopies

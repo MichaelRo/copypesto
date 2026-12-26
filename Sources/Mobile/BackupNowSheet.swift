@@ -127,8 +127,8 @@ struct BackupNowSheet: View {
                 Text("Your Recovery Key")
             } footer: {
                 Text(
-                    "It opens every backup this device makes, even if you forget the passphrase. A copy stays on " +
-                        "this device and leaves the clipboard after two minutes."
+                    "It opens every backup this device makes, even if you forget the passphrase. Copy keeps the key " +
+                        "on this device's clipboard for two minutes. Save it somewhere safe before then."
                 )
             }
         }

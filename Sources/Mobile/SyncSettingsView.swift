@@ -95,22 +95,6 @@ private struct SyncSettingsForm: View {
         )) {
             if let pending = sync.pendingJoin { SyncApproveView(sync: sync, pending: pending) }
         }
-        .confirmationDialog("Reset Sync?", isPresented: $confirmsReset, titleVisibility: .visible) {
-            Button("Reset Sync", role: .destructive) { Task { await sync.reset() } }
-        } message: {
-            Text(verbatim: SyncCopy.resetMessage(sync.keyMode ?? .thisDevice, device: device))
-        }
-        .confirmationDialog(
-            String(localized: "Leave Sync on \(device.thisDevice)?"), isPresented: $confirmsLeave,
-            titleVisibility: .visible
-        ) {
-            Button("Leave Sync", role: .destructive) { sync.leave() }
-        } message: {
-            Text(
-                "This \(device.name) stops syncing and removes its own files from the folder. Your other devices " +
-                    "keep everything. Clips already here stay."
-            )
-        }
         .task(id: "\(sync.isEnabled)-\(sync.flow != .idle)") {
             while !Task.isCancelled {
                 sync.refresh()
@@ -195,10 +179,26 @@ private struct SyncSettingsForm: View {
                 Task { if await sync.permitsProtectedAction() { confirmsReset = true } }
             }
             .accessibilityIdentifier(MobileAccessibilityID.syncResetButton)
+            .confirmationDialog("Reset Sync?", isPresented: $confirmsReset, titleVisibility: .visible) {
+                Button("Reset Sync", role: .destructive) { Task { await sync.reset() } }
+            } message: {
+                Text(verbatim: SyncCopy.resetMessage(sync.keyMode ?? .thisDevice, device: device))
+            }
             Button("Leave Sync\u{2026}", role: .destructive) {
                 Task { if await sync.permitsProtectedAction() { confirmsLeave = true } }
             }
             .accessibilityIdentifier(MobileAccessibilityID.syncLeaveButton)
+            .confirmationDialog(
+                String(localized: "Leave Sync on \(device.thisDevice)?"), isPresented: $confirmsLeave,
+                titleVisibility: .visible
+            ) {
+                Button("Leave Sync", role: .destructive) { sync.leave() }
+            } message: {
+                Text(
+                    "This \(device.name) stops syncing and removes its own files from the folder. Your other devices " +
+                        "keep everything. Clips already here stay."
+                )
+            }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Turning sync off keeps this device in your sync, so turning it on again needs nothing.")

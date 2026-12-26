@@ -50,7 +50,7 @@ final class LibraryModel {
         #endif
     }
 
-    enum SettingsDestination: Hashable {
+    enum SettingsDestination: Hashable, CaseIterable {
         case keyboard
         case sync
         case snippets

@@ -17,7 +17,7 @@ final class BackupRestoreUITests: MobileUITestCase {
     }
 
     private func openBackupSettings(in app: XCUIApplication) {
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("data", in: app)
         let backup = element(MobileAccessibilityID.backupSettingsButton, in: app)
         for _ in 0..<8 where !backup.isHittable {
             app.swipeUp()

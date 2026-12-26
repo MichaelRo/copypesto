@@ -30,7 +30,7 @@ struct LibraryPresentations: ViewModifier {
                         library.settingsDestination = nil
                         showWelcomeIfAsked()
                     },
-                    content: { SettingsSheet() }
+                    content: { SettingsSheet(usesSidebar: sizeClass == .regular) }
                 )
                 .sheet(isPresented: $library.showsQuickInsertSetup) { QuickInsertSetupSheet() }
                 .sheet(

@@ -3,9 +3,9 @@ import XCTest
 
 @MainActor
 final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
-    private func openSettings(in app: XCUIApplication) {
+    private func openSettings(afterLaunch page: String, in app: XCUIApplication) {
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings(page, in: app)
     }
 
     private func scrollTo(_ target: XCUIElement, in app: XCUIApplication) {
@@ -17,7 +17,7 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
 
     func test_whenOpeningInsights_thenInsightsViewRenders() {
         let app = launch()
-        openSettings(in: app)
+        openSettings(afterLaunch: "data", in: app)
         let insights = element(MobileAccessibilityID.insightsButton, in: app)
         scrollTo(insights, in: app)
         insights.tap()
@@ -26,7 +26,7 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
 
     func test_whenManagingLearnedRules_thenAddingAndForgettingWorks() {
         let app = launch()
-        openSettings(in: app)
+        openSettings(afterLaunch: "privacy", in: app)
         let learnedButton = element(MobileAccessibilityID.learnedRulesButton, in: app)
         scrollTo(learnedButton, in: app)
         learnedButton.tap()
@@ -71,7 +71,7 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
 
     func test_whenTogglingIntegrationSettings_thenControlsRespondCleanly() {
         let app = launch()
-        openSettings(in: app)
+        openSettings(afterLaunch: "history", in: app)
 
         func toggleValue(_ element: XCUIElement) -> String? {
             (element.value as? String) ?? (element.switches.firstMatch.value as? String)
@@ -84,6 +84,7 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
         if toggleValue(addsCopies) == addsBefore { addsCopies.switches.firstMatch.tap() }
         XCTAssertNotEqual(toggleValue(addsCopies), addsBefore, "addsCopiesToggle should flip value")
 
+        showSettingsPage("privacy", in: app)
         let linkPreviews = element(MobileAccessibilityID.linkPreviewsToggle, in: app)
         scrollTo(linkPreviews, in: app)
         let linkBefore = toggleValue(linkPreviews)

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import AuthenticationServices
 import Foundation
 import PestoCore
 
@@ -18,18 +17,28 @@ extension MobileAppState {
         offersAutoFillTip = true
         if isLive, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             Task {
-                let state = await ASCredentialIdentityStore.shared.state()
-                if state.isEnabled { offersAutoFillTip = false }
+                await quickInsertStatus.refresh()
+                if quickInsertStatus.isAutoFillOn { offersAutoFillTip = false }
             }
         }
     }
 
     func turnOnAutoFillFromTip(defaults: UserDefaults = AppDefaults.store) async {
         offersAutoFillTip = false
+        guard await !turnOnAutoFill(defaults: defaults) else { return }
+        tell(String(localized: "AutoFill is still off. Turn it on in \(AutoFillSettings.path)."))
+    }
+
+    /// iOS asks its own question. After a no, or when iOS will not ask again, the person stays where they are: only a
+    /// button they press opens Settings.
+    @discardableResult
+    func turnOnAutoFill(defaults: UserDefaults = AppDefaults.store) async -> Bool {
         defaults.set(true, for: Setting.autoFillEnabled)
         defaults.set(true, for: Setting.quickInsertEnabled)
         quickInsertSettingChanged()
-        await opensAutoFillSettings()
+        guard await asksForAutoFill() else { return false }
+        await quickInsertStatus.turnedOnAutoFill()
+        return true
     }
 
     func dismissAutoFillTip() {

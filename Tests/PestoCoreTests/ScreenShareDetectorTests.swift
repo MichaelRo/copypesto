@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
-import os
 import Testing
 @testable import PestoCore
 
@@ -32,37 +31,132 @@ struct ScreenShareDetectorTests {
     }
 
     @MainActor
-    @Test("injected window-snapshot probe detects Chromium/Firefox share bar and publishes changes once")
-    func whenWindowSnapshotProbeDetectsBrowserShare_thenPublishesChanges() {
-        let windows = OSAllocatedUnfairLock(initialState: [WindowSnapshot]())
+    @Test("a hidden sharing bar still counts until its browser quits")
+    func whenTheBarIsHidden_thenCoveredUntilTheBrowserQuits() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+
+        detector.pollOnce()
+        #expect(events.all.isEmpty)
+        desk.windows = [.sharingBar(pid: 42)]
+        detector.pollOnce()
+        detector.pollOnce()
+        #expect(events.all == [true])
+
+        desk.windows = []
+        detector.pollOnce()
+        #expect(events.all == [true], "Chrome lets the person hide the bar while the share goes on")
+
+        desk.browsers = [:]
+        detector.pollOnce()
+        #expect(events.all == [true, false])
+    }
+
+    @MainActor
+    @Test("another app that gets the browser's process number does not keep the cover")
+    func whenThePIDIsReused_thenUncovered() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+        desk.windows = [.sharingBar(pid: 42)]
+        detector.pollOnce()
+
+        desk.windows = []
+        desk.browsers = [42: "com.apple.TextEdit"]
+        detector.pollOnce()
+
+        #expect(events.all == [true, false])
+    }
+
+    @MainActor
+    @Test("the person can say the share ended, and the next share covers again")
+    func whenThePersonEndsTheShare_thenOnlyANewOneCovers() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+        desk.windows = [.sharingBar(pid: 42)]
+        detector.pollOnce()
+
+        detector.personEndedShare()
+        detector.pollOnce()
+        #expect(events.all == [true, false], "the bar is still there, and the person has spoken")
+
+        desk.windows = []
+        detector.pollOnce()
+        #expect(events.all == [true, false])
+        desk.windows = [.sharingBar(pid: 42)]
+        detector.pollOnce()
+        #expect(events.all == [true, false, true])
+    }
+
+    @MainActor
+    @Test("ending one share does not uncover for another that starts")
+    func whenAnotherSignalArrivesAfterEnding_thenCovered() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+        desk.running = ["us.zoom.xos"]
+        detector.pollOnce()
+        detector.personEndedShare()
+        #expect(events.all == [true, false])
+
+        desk.isMirrored = true
+        detector.pollOnce()
+        #expect(events.all == [true, false, true])
+
+        desk.isMirrored = false
+        detector.pollOnce()
+        #expect(events.all == [true, false, true, false], "Zoom, which the person ended, is still open")
+
+        desk.running = []
+        detector.pollOnce()
+        desk.running = ["us.zoom.xos"]
+        detector.pollOnce()
+        #expect(events.all.last == true, "opened again, it covers again")
+    }
+
+    @MainActor
+    @Test("ending a share after its bar was hidden uncovers, and stays so")
+    func whenEndedWhileTheBarIsHidden_thenUncovered() {
+        let desk = FakeDesk()
+        let (detector, events) = desk.detector()
+        desk.windows = [.sharingBar(pid: 42)]
+        detector.pollOnce()
+        desk.windows = []
+        detector.pollOnce()
+
+        detector.personEndedShare()
+        detector.pollOnce()
+        detector.pollOnce()
+
+        #expect(events.all == [true, false])
+    }
+}
+
+@MainActor
+private final class FakeDesk {
+    final class Events {
+        var all: [Bool] = []
+    }
+
+    var isMirrored = false
+    var running: Set<String> = []
+    var windows: [WindowSnapshot] = []
+    var browsers: [Int32: String] = [42: "com.google.Chrome"]
+
+    func detector() -> (ScreenShareDetector, Events) {
+        let events = Events()
         let detector = ScreenShareDetector(
-            isMirrored: { false },
-            runningBundleIDs: { ["com.google.Chrome"] },
-            windowSnapshots: { windows.withLock { $0 } },
-            bundleIDForPID: { $0 == 42 ? "com.google.Chrome" : nil }
+            isMirrored: { self.isMirrored }, runningBundleIDs: { self.running },
+            windowSnapshots: { self.windows }, bundleIDForPID: { self.browsers[$0] }
         )
-        var events: [Bool] = []
-        detector.onStateChange = { events.append($0) }
+        detector.onStateChange = { events.all.append($0) }
+        return (detector, events)
+    }
+}
 
-        detector.pollOnce()
-        #expect(events.isEmpty)
-
-        windows.withLock {
-            $0 = [WindowSnapshot(
-                ownerPID: 42,
-                layer: Int(CGWindowLevelForKey(.statusWindow)),
-                isOnScreen: true,
-                width: 420,
-                height: 44,
-                alpha: 1
-            )]
-        }
-        detector.pollOnce()
-        detector.pollOnce()
-        #expect(events == [true])
-
-        windows.withLock { $0 = [] }
-        detector.pollOnce()
-        #expect(events == [true, false])
+private extension WindowSnapshot {
+    static func sharingBar(pid: Int32) -> WindowSnapshot {
+        WindowSnapshot(
+            ownerPID: pid, layer: Int(CGWindowLevelForKey(.statusWindow)), isOnScreen: true,
+            width: 420, height: 44, alpha: 1
+        )
     }
 }

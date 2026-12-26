@@ -2,7 +2,7 @@
 
 /// The band under the cards holds one capsule at a time, and the selection bar shares it at the trailing edge.
 enum ShelfBottomSlot: Equatable {
-    case undo, suggestion, announcement, clickHint
+    case undo, shareCover, suggestion, announcement, clickHint
 
     struct Inputs {
         var offersUndo = false
@@ -13,6 +13,7 @@ enum ShelfBottomSlot: Equatable {
         var isShelfVisible = true
         var isLocked = false
         var isCovered = false
+        var isCoveredByShare = false
         var isSelectionBarVisible = false
     }
 
@@ -21,6 +22,7 @@ enum ShelfBottomSlot: Equatable {
     static func choose(_ inputs: Inputs) -> ShelfBottomSlot? {
         if inputs.offersUndo { return .undo }
         guard !inputs.isSelectionBarVisible else { return nil }
+        if inputs.isCoveredByShare, !inputs.isLocked { return .shareCover }
         if !inputs.offersImport, !inputs.isCovered {
             if inputs.hasSuggestion, !inputs.isLocked { return .suggestion }
             if inputs.hasAnnouncement, inputs.isShelfVisible { return .announcement }

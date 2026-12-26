@@ -67,5 +67,6 @@ extension AppState {
     /// already set.
     func offersRecentSearches(_ isFocused: Bool, history: [String]) -> Bool {
         !isHistoryLocked && isFocused && searchText.isEmpty && !history.isEmpty && searchFilters.isEmpty
+            && !isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy))
     }
 }

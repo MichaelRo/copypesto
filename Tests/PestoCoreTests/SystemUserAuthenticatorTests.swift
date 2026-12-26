@@ -5,38 +5,6 @@ import Synchronization
 import Testing
 @testable import PestoCore
 
-private final class FakeLAContext: LAContextEvaluating, Sendable {
-    let canEvaluateResult: Bool
-    let canEvaluateError: LAError.Code?
-    let evaluateResult: Result<Bool, Error>
-    let recordedPolicies = Mutex<[LAPolicy]>([])
-    let recordedReasons = Mutex<[String]>([])
-
-    init(
-        canEvaluateResult: Bool = true,
-        canEvaluateError: LAError.Code? = nil,
-        evaluateResult: Result<Bool, Error> = .success(true)
-    ) {
-        self.canEvaluateResult = canEvaluateResult
-        self.canEvaluateError = canEvaluateError
-        self.evaluateResult = evaluateResult
-    }
-
-    func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool {
-        recordedPolicies.withLock { $0.append(policy) }
-        if let canEvaluateError {
-            error?.pointee = NSError(domain: LAError.errorDomain, code: canEvaluateError.rawValue)
-        }
-        return canEvaluateResult
-    }
-
-    func evaluatePolicy(_ policy: LAPolicy, localizedReason: String) async throws -> Bool {
-        recordedPolicies.withLock { $0.append(policy) }
-        recordedReasons.withLock { $0.append(localizedReason) }
-        return try evaluateResult.get()
-    }
-}
-
 @Suite("SystemUserAuthenticator")
 struct SystemUserAuthenticatorTests {
     @Test("uses deviceOwnerAuthentication for availability and evaluation")

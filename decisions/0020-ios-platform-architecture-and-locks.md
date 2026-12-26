@@ -61,9 +61,12 @@ inside the App Sandbox.
   rules (ADRs 0003, 0022, 0023).
 - **Screen-capture & App Switcher covers:** `Setting.screenSharingPrivacy` (off by default) reacts to
   `sceneCaptureState` through `ContentCover`; manual "Hide clip contents now" is non-persistent; covered iOS foot lines
-  obey `CoverFacts` (age only, no app/title; ADR 0003). When an unlocked scene enters `.background`, `PrivacyCoverHost`
-  covers it with a window above sheets so the App Switcher snapshot never exposes cards, while `.inactive` system
-  prompts such as Face ID stay unobstructed.
+  obey `CoverFacts` (age only, no app/title; ADR 0003). Each scene has a `PrivacyCoverWindow` above its sheets, made
+  ahead of time in UIKit and driven by the scene's own notifications, because a SwiftUI update misses the App Switcher's
+  picture. `PrivacyCover` is the rule: entering the background always covers; with the History Lock on, so does becoming
+  inactive (a swipe straight to the switcher, and also Control Center or a system alert), unless Pesto itself is asking
+  for Face ID or the passcode (`AuthenticationActivity`). Only becoming active uncovers, after the lock has been checked
+  and, when it closed, after the lock screen has replaced the library.
 - `EntitlementsTests` pins every iOS target's exact entitlement keys.
 
 ## Consequences

@@ -36,8 +36,9 @@ struct OtherDevicesSettings: View {
                     message: """
                     Clip contents are covered while a display is mirrored, a known sharing or recording app is open \
                     (Zoom, Teams, FaceTime, Discord, OBS), or a browser shows its \u{201C}sharing your \
-                    screen\u{201D} bar. Safari and single-tab shares are not seen: choose Hide Clip Contents in the \
-                    menu bar for those.
+                    screen\u{201D} bar. After a browser share they stay covered until the browser quits or \
+                    you choose Show Clip Contents. Safari and single-tab shares are not seen: choose Hide Clip \
+                    Contents in the menu bar for those.
                     """
                 )
             }

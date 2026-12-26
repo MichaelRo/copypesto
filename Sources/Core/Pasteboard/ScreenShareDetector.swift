@@ -4,8 +4,8 @@ import AppKit
 import CoreGraphics
 
 /// Polls every 3 seconds for active screen mirroring, known screen-sharing processes or a browser's sharing bar, only
-/// while the
-/// "hide contents during screen sharing" setting is on, and reports changes only.
+/// while the "hide contents during screen sharing" setting is on, and reports changes only. `ShareCover` decides how
+/// long each of them counts.
 /// Call `start()` once and observe `onStateChange` to receive updates on the main actor.
 @MainActor
 public final class ScreenShareDetector {
@@ -26,6 +26,7 @@ public final class ScreenShareDetector {
     public var onStateChange: ((Bool) -> Void)?
 
     private var pollingTask: Task<Void, Never>?
+    private var cover = ShareCover()
     private var tracker = SharingStateTracker()
     private let isMirroredProbe: @MainActor () -> Bool
     private let runningBundleIDsProbe: @MainActor () -> Set<String>
@@ -54,6 +55,7 @@ public final class ScreenShareDetector {
 
     public func start() {
         pollingTask?.cancel()
+        cover = ShareCover()
         tracker = SharingStateTracker()
         // Runs on the main actor: NSWorkspace is main-actor-isolated and the display check is cheap.
         pollingTask = Task { [weak self] in
@@ -65,10 +67,22 @@ public final class ScreenShareDetector {
     }
 
     public func pollOnce() {
-        let sharing = isMirroredProbe()
-            || Self.isSharing(runningBundleIDs: runningBundleIDsProbe())
-            || BrowserShareSignature.isSharing(windows: windowSnapshotsProbe(), bundleID: bundleIDForPIDProbe)
-        publish(sharing)
+        var present = Set(Self.sharingApps(in: runningBundleIDsProbe()).map(ShareSignal.app))
+        if isMirroredProbe() { present.insert(.mirroredDisplay) }
+        for pid in BrowserShareSignature.sharingPIDs(windows: windowSnapshotsProbe(), bundleID: bundleIDForPIDProbe) {
+            if let bundleID = bundleIDForPIDProbe(pid) { present.insert(.browser(pid: pid, bundleID: bundleID)) }
+        }
+        cover.update(present: present) { signal in
+            guard case let .browser(pid, bundleID) = signal else { return false }
+            return bundleIDForPIDProbe(pid) == bundleID
+        }
+        publish(cover.isCovering)
+    }
+
+    /// Show Clip Contents: what was seen so far no longer covers, and a share that starts later does.
+    public func personEndedShare() {
+        cover.personEndedShare()
+        publish(cover.isCovering)
     }
 
     private func publish(_ sharing: Bool) {
@@ -78,6 +92,7 @@ public final class ScreenShareDetector {
     public func stop() {
         pollingTask?.cancel()
         pollingTask = nil
+        cover = ShareCover()
         if tracker.update(false) == false { onStateChange?(false) }
     }
 
@@ -98,7 +113,11 @@ public final class ScreenShareDetector {
     }
 
     public nonisolated static func isSharing(runningBundleIDs: Set<String>) -> Bool {
-        !sharingBundleIDs.isDisjoint(with: Set(runningBundleIDs.map { $0.lowercased() }))
+        !sharingApps(in: runningBundleIDs).isEmpty
+    }
+
+    private nonisolated static func sharingApps(in runningBundleIDs: Set<String>) -> Set<String> {
+        sharingBundleIDs.intersection(runningBundleIDs.map { $0.lowercased() })
     }
 }
 #endif

@@ -66,8 +66,10 @@ struct SnippetsSettings: View {
                     .disabled(!canEdit)
             }
             if let container = appState.historyContainer {
-                HistoryLockGate { SnippetsView(editor: $draft, addRequest: addRequest).modelContainer(container) }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HistoryLockGate(showsClips: true) {
+                    SnippetsView(editor: $draft, addRequest: addRequest).modelContainer(container)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView(
                     "Snippets unavailable",

@@ -19,6 +19,25 @@ struct LockMethodTests {
         #expect(method.symbolName == "lock.fill")
     }
 
+    @Test("a biometry that cannot answer now is not named, and one locked after too many tries still is")
+    func whenBiometryCannotAnswer_thenThePasswordIsNamed() {
+        let usable = FakeLAContext(biometryType: .touchID)
+        let notEnrolled = FakeLAContext(
+            biometryType: .touchID, canEvaluateResult: false, canEvaluateError: .biometryNotEnrolled
+        )
+        let unavailable = FakeLAContext(
+            biometryType: .touchID, canEvaluateResult: false, canEvaluateError: .biometryNotAvailable
+        )
+        let lockedOut = FakeLAContext(
+            biometryType: .touchID, canEvaluateResult: false, canEvaluateError: .biometryLockout
+        )
+
+        #expect(LockMethod.current(in: usable).unlockTitle == "Unlock with Touch ID")
+        #expect(LockMethod.current(in: notEnrolled).unlockTitle == "Unlock with your password")
+        #expect(LockMethod.current(in: unavailable).unlockTitle == "Unlock with your password")
+        #expect(LockMethod.current(in: lockedOut).unlockTitle == "Unlock with Touch ID")
+    }
+
     @Test("the unlock label and settings label read naturally for each method")
     func labels() {
         #expect(LockMethod(biometryType: .touchID).unlockTitle == "Unlock with Touch ID")

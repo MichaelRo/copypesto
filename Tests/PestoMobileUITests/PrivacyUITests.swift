@@ -36,6 +36,18 @@ final class PrivacyUITests: MobileUITestCase {
         XCTAssertFalse(element(MobileAccessibilityID.lockScreen, in: granted).exists)
     }
 
+    func test_whenComingBackFromTheHomeScreen_thenTheCoverIsGoneAndTheLibraryIsBack() {
+        let app = launch()
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: timeout))
+        app.activate()
+
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(element(MobileAccessibilityID.privacyCover, in: app).waitForNonExistence(timeout: timeout))
+    }
+
     func test_whenClipContentsAreHiddenByHand_thenCardsSayOnlyTheirKind() {
         let app = launch()
         let packing = card(containing: "Packing list", in: app)

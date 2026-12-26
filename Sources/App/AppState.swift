@@ -168,6 +168,17 @@ final class AppState {
         )
     }
 
+    /// Set by the delegate: the person says the share the detector saw has ended.
+    @ObservationIgnored var onShareEndedByPerson: (() -> Void)?
+
+    /// Show Clip Contents, from the menu bar, the shelf or Settings: lifts what was hidden by hand and what a share
+    /// covered. The keyboard shortcut, Shortcuts and a Focus only lift the first: pressed blind or run by themselves,
+    /// they could uncover the clips in the middle of a share (ADR 0003).
+    func showClipContents() {
+        isContentHiddenManually = false
+        onShareEndedByPerson?()
+    }
+
     /// `true` while the user is dragging a card out of the overlay.
     /// Guards the click-outside handler so an in-progress drag does not dismiss the panel.
     var isDragging = false

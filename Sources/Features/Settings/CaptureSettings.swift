@@ -157,13 +157,13 @@ struct CaptureSettings: View {
             Toggle(lockMethod.settingsToggleTitle, isOn: HistoryLockSwitch.binding($biometricLockEnabled))
                 .disabled(appState.authenticationAvailability == .unavailable && !biometricLockEnabled)
                 .accessibilityIdentifier(AccessibilityID.settingsChoice("historyLock", "toggle"))
-                .settingsRow("History lock (Touch ID)")
+                .settingsRow("History lock")
             if let explanation = appState.authenticationAvailability.explanation {
                 Text(explanation).pestoCaption()
                     .accessibilityIdentifier(AccessibilityID.authenticationUnavailable)
             }
             AuthenticationGracePicker()
-                .settingsRow("Ask for Touch ID again after")
+                .settingsRow("Ask again after")
         } header: {
             Text("History lock")
         } footer: {

@@ -77,15 +77,17 @@ Each release (locally):
    `.build/xcode-ios-app/Pesto-iOS.xcarchive`, signed for the team the `Makefile` finds (`APPLE_TEAM_ID`). Pass `MOBILE_BUILD_NUMBER=<n>` to override `CURRENT_PROJECT_VERSION` across the app and all extensions.
 2. Upload the archive automatically (`ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-mobile`), or `open .build/xcode-ios-app/Pesto-iOS.xcarchive` in Xcode's Organizer (Distribute App → App Store Connect → Upload).
 3. Regenerate and upload the App Store screenshots and metadata automatically:
-   - `video/pictures/make.sh store record` in the website repo (writes to `.build/app-store/framed/` here, see `docs/app-store-ios.md`)
+   - `video/pictures/make.sh store record`, then `video/pictures/make.sh previews record`, in the website repo (they write to `.build/app-store/` here, see `docs/app-store-ios.md`)
    - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots`
+   - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-previews`
    - `ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-metadata`
 4. In App Store Connect, confirm App Privacy ("No, we do not collect data from this app"), Pricing (Free), and Review Contact Info, attach the processed build, and submit.
 
 ## GitHub Actions (`iOS App Store` workflow)
 
 `.github/workflows/ios-app-store.yml` (`workflow_dispatch`) runs the artwork, metadata and build steps on GitHub Actions using Xcode cloud-managed automatic signing (no `.p12` certificate secret in CI):
-- `render-artwork` (`xcode-27`, no secrets) renders the App Store artwork, validates it with `DRY_RUN=1`, and uploads the `app-store-creative-artwork` artifact. The App Store pictures are made and uploaded from a Mac.
+- `render-artwork` (`xcode-27`, no secrets) renders the App Store artwork, validates it with `DRY_RUN=1`, and uploads the `app-store-creative-artwork` artifact.
+- `fetch-pictures` (`ubuntu-24.04`, no secrets) takes the App Store pictures and previews that `make send-app-store-media` left in a draft release, and checks them. `upload-pictures` (`ubuntu-24.04`, `environment: release`) uploads them.
 - `upload-artwork` (`ubuntu-24.04`, `environment: release`), `upload-metadata` (`ubuntu-24.04`, `environment: release`), `archive-build` (`xcode-27`, `environment: release`), and `upload-build` (`xcode-27`, `environment: release`) require the `release` environment secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`, `APPLE_TEAM_ID`), where the ASC API key must hold **Admin** or **App Manager** permissions for cloud-managed distribution signing.
 - The heavy archive job is separated from fast upload jobs so GitHub Actions' **Re-run failed jobs** retries an upload without rebuilding.
 

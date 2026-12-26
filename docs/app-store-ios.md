@@ -103,8 +103,8 @@ HPKE from CryptoKit) to protect it at rest and between their own devices, which 
 >   requests (`ASExtensionError.failed` / `.credentialIdentityNotFound`) and never stores or fills credentials. To try
 >   it: open **Settings → Keyboard & AutoFill → Set Up Keyboard & AutoFill… → Turn On AutoFill…** in Pesto (or
 >   Settings → General → AutoFill & Passwords → turn on Pesto), pin a clip in Pesto, then in a plain text field (such
->   as Notes) long-press → **AutoFill → Pesto** and tap a clip. If History Lock is on, tapping **Unlock in Pesto** opens
->   `pesto://unlock` to authenticate.
+>   as a new event's title in Calendar) long-press → **AutoFill → Passwords → Pesto** and tap a clip. If History Lock is
+>   on, tapping **Unlock in Pesto** opens `pesto://unlock` to authenticate.
 > - Keyboard: Pesto's keyboard (`net.copypesto.pesto.keyboard`) has no general typing keyboard: it shows the person's own
 >   pinned clips, snippets and recent text, a numbers-and-punctuation pad (typed input, available without Full Access),
 >   Space, Return, Delete and the Next Keyboard key. It requests Full Access only because iOS opens the app group and the
@@ -141,15 +141,26 @@ The pictures are put together in the website repo, with the renderer that made P
 video/pictures/make.sh store record
 ```
 
-It captures the app on a Simulator of its own (`scripts/store-set.sh`, `StoreSetTests`), renders the marble, sets the words and writes opaque pictures to `.build/app-store/framed/iphone` (6 pictures) and `.build/app-store/framed/ipad` (5) here, where the uploader looks for them. Leave `record` out to redo the words or the layout from the last captures. Its `README.md` says where the words and the layout are.
+It captures the app on a Simulator of its own (`scripts/store-set.sh`, `StoreSetTests`), renders the marble, sets the words and writes opaque pictures to `.build/app-store/framed/iphone` (6 pictures) and `.build/app-store/framed/ipad` (5) here, where the uploader looks for them. `video/pictures/make.sh previews record` does the same for the iPhone and the iPad preview video, in `.build/app-store/previews/`. Leave `record` out to redo the words or the layout from the last captures. Its `README.md` says where the words and the layout are.
 
 To upload automatically via the App Store Connect API (`scripts/upload-app-store-screenshots.mjs`, `scripts/upload-app-store-metadata.mjs`, and `make upload-mobile`):
 ```bash
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-mobile
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-metadata
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-screenshots
+ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-previews
 ```
-Pass `DRY_RUN=1` to `upload-app-store-screenshots` or `upload-app-store-metadata` to validate locally without network calls.
+Pass `DRY_RUN=1` to `upload-app-store-screenshots`, `upload-app-store-previews` or `upload-app-store-metadata` to validate locally without network calls.
+
+The `iOS App Store` workflow can upload them too, so the key can stay on GitHub. After a retake, on the Mac that made them:
+
+```bash
+make send-app-store-media
+```
+
+It checks the pictures and the previews against Apple's limits and puts them in a draft GitHub release called `app-store-media`, which only people who can write to the repository see. Then run the workflow with `upload_pictures` on. It uploads the set that was last sent, so send again after every retake.
+
+`upload-app-store-previews` (`scripts/upload-app-store-previews.mjs`) checks both videos against Apple's limits, uploads them to the Asset Library with the poster frame at 9 seconds, waits until Apple has processed them, and puts them on the editable version in place of the earlier previews. A preview that is already there is not sent again.
 
 ### Creative Assets (Header and Search)
 
@@ -165,7 +176,9 @@ To see the safe areas, run `python3 video/pictures/artwork.py <folder> 24 0.3 sa
 ASC_KEY_ID=<KEY_ID> ASC_ISSUER_ID=<ISSUER_ID> ASC_PRIVATE_KEY_PATH=~/AuthKey_<KEY_ID>.p8 make upload-app-store-artwork
 ```
 
-Pass `DRY_RUN=1` to validate locally without network calls.
+The header can also move. `video/pictures/make.sh motion` in the website repo makes `.build/app-store/motion/header.mp4` (`3840 × 1646`, 18 seconds, 30 frames a second, no sound), and `make upload-app-store-motion` checks it and sends it to the Asset Library. The workflow sends it with `upload_pictures`. Then choose it for the product page header in App Store Connect.
+
+A picture that changed replaces the one stored under its name. Pass `DRY_RUN=1` to validate locally without network calls.
 
 ## Hand checks before submitting
 

@@ -40,11 +40,13 @@ struct MarketingSeedTests {
     @Test("each App Store scene is in order, and its synced clips are a week old and hold no secret")
     func whenStoreScenesAreBuilt_thenTheyShowOnlyWhatPestoDoes() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        for scene in [MarketingSeed.StoreScene.everyday, .secrets, .synced, .sorting] {
+        for scene in [MarketingSeed.StoreScene.everyday, .secrets, .synced, .sorting, .booking] {
             let entries = scene.entries(now: now)
             #expect(Set(entries.map(\.id)).count == entries.count)
             #expect(entries.map(\.capture.timestamp) == entries.map(\.capture.timestamp).sorted())
         }
+        let booking = MarketingSeed.StoreScene.booking.entries(now: now)
+        #expect(booking.last?.capture.payloadString?.contains("Train to Genoa") == true)
         let synced = MarketingSeed.StoreScene.synced.entries(now: now)
         #expect(synced.last?.capture.payloadString?.contains("Pesto night") == true)
         #expect(!synced.contains { $0.capture.payloadString?.contains("4242") == true })

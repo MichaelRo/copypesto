@@ -314,3 +314,27 @@ test("uploadArtworkItems is idempotent on COMPLETE, cleans up zombies, supports 
     "PATCH /v1/appAssetLibraryImages/img-new-reviewed",
   ]);
 });
+
+test("uploadArtworkItems sends a picture that changed under the same name", async () => {
+  const stored = {
+    id: "img-old",
+    attributes: { referenceName: "Pesto Header", category: "CREATIVE_ASSETS", fileSize: 3, assetDeliveryState: { state: "COMPLETE" } },
+  };
+  const calls = [];
+  const upload = (fileSize) =>
+    uploadArtworkItems([{ id: "header", fileName: "header.png", referenceName: "Pesto Header", fileSize, buffer: Buffer.alloc(fileSize) }], {
+      libraryId: "lib-1",
+      token: "tok",
+      log: () => {},
+      uploadChunked: async () => {},
+      ascFetch: async (_tok, url, init = {}) => {
+        if (!init.method) return { data: [stored] };
+        calls.push(init.method);
+        return { data: { id: "img-new", attributes: { uploadOperations: [{ url: "https://u", offset: 0, length: fileSize }] } } };
+      },
+    });
+  await upload(3);
+  assert.deepEqual(calls, []);
+  await upload(4);
+  assert.deepEqual(calls, ["DELETE", "POST", "PATCH"]);
+});

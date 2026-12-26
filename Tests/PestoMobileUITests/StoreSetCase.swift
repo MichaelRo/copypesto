@@ -39,6 +39,11 @@ class StoreSetCase: MobileUITestCase {
         XCUIDevice.shared.press(.home)
         app.launch()
         waitForSeededClips(in: app, atLeast: 6)
+        if handsClipsToKeyboard {
+            // The samples are saved oldest first: with the newest there, the keyboard gets them all.
+            let newest = scene == "booking" ? Self.train : Self.address
+            XCTAssertTrue(card(containing: newest, in: app).waitForExistence(timeout: timeout), app.debugDescription)
+        }
         sleep(4)
         return app
     }

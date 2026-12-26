@@ -63,15 +63,7 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 
 | Name | Test | Appears on |
 |---|---|---|
-| `hero`, `hero-narrow` | `test_hero` | home hero |
-| `01-shelf`, `01-shelf-narrow`, `01-detail-cards` | `test_shelf` | features, home |
-| `02-search` (and per theme) | `test_search` | home, features |
-| `03-ask` | `test_ask` | features |
-| `04-collections` (and per theme) | `test_collections` | home, features |
 | `05-secrets` | `test_secrets` | features |
-| `06-lock` | `test_lock` | features |
-| `07-privacy-pane` | `test_privacyPane` | features |
-| `09-smart-clips` | `test_smartClips` | features |
 | `theme-<theme>` | `test_themes` | theme try-on |
 | `scenes/loop-*` | `MarketingLoopTests` (`make marketing-loops`) | scroll scenes |
 | `public/og.jpg` | `video/pictures/make.sh share` in the website repo, from the iPad library | share card on every page |
@@ -94,18 +86,18 @@ The App Store's own pictures and preview videos are made from other captures: se
 | File | Screen | Used for |
 |---|---|---|
 | `ios-store-iphone-01-library-web-light.png`, `ios-store-iphone-01-library-dark.png` | The library with cards, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-02-search-in-pictures-web-light.png`, `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-06-copy-as-web-light.png`, `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, light and dark | Website (`/iphone-and-ipad/`) |
+| `ios-store-iphone-02-search-in-pictures-web-light.png`, `ios-store-iphone-02-search-in-pictures-dark.png` | A search that finds words inside a picture, light and dark | No page; the test checks the screen |
+| `ios-store-iphone-06-copy-as-web-light.png`, `ios-store-iphone-06-copy-as-dark.png` | The Copy As transform menu on a clip, light and dark | No page; the test checks the screen |
 | `ios-store-iphone-07-snippet-fill-web-light.png`, `ios-store-iphone-07-snippet-fill-dark.png` | A snippet's fill-in sheet with a name typed in, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-08-handoff-web-light.png`, `ios-store-iphone-08-handoff-dark.png` | Gate B7 showing the source app and Mac in clip details | Website sync section |
+| `ios-store-iphone-08-handoff-web-light.png`, `ios-store-iphone-08-handoff-dark.png` | Gate B7 showing the source app and Mac in clip details | No page; the test checks the screen |
 | `ios-store-ipad-01-library-web-light.png`, `ios-store-ipad-01-library-dark.png` | The library with the sidebar, light and dark, landscape | Website (home, `/iphone-and-ipad/`, `/features/#mobile`) |
 | `ios-store-ipad-03-inspector-web-light.png`, `ios-store-ipad-03-inspector-dark.png` | A clip's detail in the inspector, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-ipad-04-smart-collection-rules-web-light.png`, `ios-store-ipad-04-smart-collection-rules-dark.png` | A smart collection's rules, light and dark | Website (`/iphone-and-ipad/`) |
-| `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | Website |
-| `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | The widget on the Home Screen (light and dark) | Website |
-| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | AutoFill text-insertion sheet in Notes (light and dark) | Website |
+| `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | README (`iphone-*.png`) |
+| `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | The widget on the Home Screen (light and dark) | README (`iphone-*.png`) |
+| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | Pesto's clips over a new event in Calendar, opened from AutoFill (light and dark) | Website (home) |
 
-The Simulator does not offer Pesto in the AutoFill menu, even with Pesto turned on under *AutoFill & Passwords* in iOS Settings, so `StoreExtensionScreenshotTests` (`Tests/PestoMobileTests`) draws the AutoFill picture from the real extension view.
+AutoFill, the keyboard and the widget are taken where a person meets them, by `StoreSetTests` in a Simulator of its own. iOS offers Pesto after **AutoFill → Passwords**, once Pesto is on under *Settings → General → AutoFill & Passwords*.
 
 `make pictures` also runs `node scripts/render-app-store-artwork.mjs` (`make render-app-store-artwork`) to write App Store Connect's Creative Assets from the photographs in `design/app-store/` (`universal.png` at `5244 × 2950`, `header.png` at `3840 × 1646`, and `search.png` at `3840 × 2560`) as opaque 24-bit RGB PNGs in `.build/app-store/artwork/`.
 

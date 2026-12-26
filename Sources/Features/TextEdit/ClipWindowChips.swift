@@ -14,6 +14,7 @@ struct ClipWindowChips: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
+    private static let tagLineHeight: CGFloat = 13
     @State private var newTag = ""
     @FocusState private var tagFocused: Bool
 
@@ -72,7 +73,8 @@ struct ClipWindowChips: View {
         TextField("Tag", text: $newTag, prompt: Text("+ Tag"))
             .textFieldStyle(.plain)
             .font(.caption.weight(.medium))
-            .frame(width: 80)
+            // A field measured before its font is set reports the height of body text, so the text hangs from the top.
+            .frame(width: 80, height: Self.tagLineHeight, alignment: .top)
             .padding(.horizontal, 9)
             .frame(minHeight: 24)
             .overlay(Capsule().strokeBorder(.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))

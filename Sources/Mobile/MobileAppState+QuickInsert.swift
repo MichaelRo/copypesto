@@ -78,6 +78,16 @@ extension MobileAppState {
         await startQuickInsertWrite()?.value
     }
 
+    /// Until no write is running or due: a clip saved while the app leaves asks for a write of its own, and that one
+    /// replaces the write already running.
+    func quickInsertSettled() async {
+        var last: Task<Void, Never>?
+        while let latest = quickInsertRewrite ?? quickInsertWrites, latest != last {
+            await latest.value
+            last = latest
+        }
+    }
+
     private struct QuickInsertWriteContext {
         let expectedGeneration: UInt64
         let container: ModelContainer

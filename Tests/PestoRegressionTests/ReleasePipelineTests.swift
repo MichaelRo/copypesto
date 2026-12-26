@@ -341,19 +341,25 @@ struct ReleasePipelineTests {
         #expect(workflow.contains("cancel-in-progress: false"))
 
         let expectedJobs = [
-            "render-artwork:", "upload-artwork:", "upload-metadata:",
+            "render-artwork:", "upload-artwork:", "fetch-pictures:", "upload-pictures:", "upload-metadata:",
             "archive-build:", "upload-build:"
         ]
         for job in expectedJobs {
             #expect(workflow.contains(job), "missing job \(job)")
         }
-        #expect(
-            !workflow.contains("upload-app-store-screenshots"),
-            "the App Store pictures are made on a Mac, so the workflow must not put others in their place"
-        )
+        let jobs = try WorkflowJobs(file: "ios-app-store.yml")
+        let fetch = try jobs.job("fetch-pictures")
+        #expect(fetch.contains("scripts/app-store-media.sh fetch"))
+        #expect(!fetch.contains("secrets."), "the job whose token can write must not hold the App Store Connect key")
+        let pictures = try jobs.job("upload-pictures")
+        #expect(pictures.contains("make upload-app-store-screenshots"), "a release would leave the old pictures up")
+        #expect(pictures.contains("make upload-app-store-previews"))
+        #expect(pictures.contains("make upload-app-store-motion"))
+        #expect(!pictures.contains("contents: write"))
+        #expect(try jobs.needs("upload-pictures") == ["fetch-pictures", "upload-metadata"])
         #expect(workflow.contains("ASC_WHATS_NEW"))
         let releaseEnvCount = workflow.components(separatedBy: "environment: release").count - 1
-        #expect(releaseEnvCount == 4, "all 4 ASC/signing jobs must require environment: release")
+        #expect(releaseEnvCount == 5, "all 5 ASC/signing jobs must require environment: release")
         #expect(workflow.contains("if: always()"), "must clean up ephemeral ASC keys with if: always()")
 
         let artworkUploader = try text("scripts/upload-app-store-artwork.mjs")

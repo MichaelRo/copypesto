@@ -105,6 +105,41 @@ struct MobileQuickInsertTests {
         #expect(try fixture.read().entries.map(\.text) == ["second", "first"])
     }
 
+    @Test("a clip saved while the app is leaving is in the set before iOS may suspend it")
+    func whenAClipIsSavedWhileLeaving_thenItIsWrittenBeforeTheTimeIsGivenBack() async throws {
+        let library = try await MobileTestLibrary()
+        let fixture = try fixture(on: true)
+        defer { try? FileManager.default.removeItem(at: fixture.file.root) }
+        library.state.quickInsert = fixture.target
+        let system = FakeSystem()
+        library.state.backgroundWork = system.work
+        try await library.add("first")
+        let (writing, writeBegan) = AsyncStream.makeStream(of: Void.self)
+        let (saved, clipSaved) = AsyncStream.makeStream(of: Void.self)
+        library.state.quickInsertThumbSync = { _, _, _, _ in
+            writeBegan.yield()
+            for await _ in saved {
+                break
+            }
+        }
+
+        library.state.didLeaveForeground()
+        for await _ in writing {
+            break
+        }
+        try await library.service.ingest(#require(ClipCapture.text("second")))
+        library.state.quickInsertHistoryChanged()
+        #expect(system.ended.isEmpty)
+        library.state.quickInsertThumbSync = nil
+        clipSaved.finish()
+        for _ in 0..<1000 where system.ended.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(system.ended.count == 1)
+        #expect(try fixture.read().entries.map(\.text) == ["second", "first"])
+    }
+
     @Test("Clear History empties the set at once")
     func whenTheHistoryIsCleared_thenTheSetIsEmpty() async throws {
         let library = try await MobileTestLibrary()

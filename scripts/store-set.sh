@@ -33,7 +33,7 @@ sideways = sys.argv[3] == "ipad"
 for test in json.loads((source / "manifest.json").read_text()):
     for item in test["attachments"]:
         name = item["suggestedHumanReadableName"].split("_")[0]
-        if name.split("-")[0] in {"library", "search", "secrets", "synced", "snippet", "keyboard", "drag", "widget"}:
+        if name.split("-")[0] in {"library", "search", "secrets", "synced", "snippet", "keyboard", "drag", "widget", "autofill"}:
             shutil.copy(source / item["exportedFileName"], output / f"{name}.png")
             width, height = struct.unpack(">II", (output / f"{name}.png").read_bytes()[16:24])
             # An iPad held sideways still gives its picture upright.

@@ -16,6 +16,8 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         let match = card(containing: "Quarterly report draft")
         XCTAssertTrue(match.waitUntilExists(timeout: 5))
         XCTAssertLessThan(cards.count, before, "the grid should narrow while searching")
+        XCTAssertGreaterThanOrEqual(field.frame.minY, overlay.frame.minY, "the search field is above the shelf")
+        XCTAssertLessThanOrEqual(match.frame.maxY, overlay.frame.maxY, "the search rows push a card out of the shelf")
         capture("search-results")
     }
 

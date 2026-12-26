@@ -17,25 +17,23 @@ extension StoreSetCase {
     /// The chat with its field open on Pesto's keyboard, and the address among the keyboard's clips.
     func openChatWithPestoKeyboard() -> (messages: XCUIApplication, clip: XCUIElement) {
         renameContact()
-        let library = launchLibrary("everyday", handsClipsToKeyboard: true)
+        _ = launchLibrary("everyday", handsClipsToKeyboard: true)
         addPestoKeyboard()
         let messages = openMessages()
         play(Self.thread, in: messages)
         let clip = messages.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.address)).firstMatch
         var attempt = 1
         while !(showPestoKeyboard(over: messages, until: clip) && shows(Self.thread, in: messages)) {
+            capture("keyboard-attempt-\(attempt)")
             guard attempt < 3 else {
                 XCTFail("the chat and the address never showed together: \(messages.debugDescription)")
                 break
             }
             attempt += 1
-            // On a busy Mac the app can be sent away before the keyboard has its clips, or the keyboard comes up empty.
+            // The keyboard can be on the screen with its clips while XCUITest sees nothing of it: on a new Simulator,
+            // its first process sometimes comes up without accessibility. A new one is seen. The Simulator's Messages
+            // forgets a chat when it is closed, so the chat is played again.
             messages.terminate()
-            library.activate()
-            sleep(10)
-            // From the Home Screen, so the status bar offers no way back to Pesto. The Simulator's Messages forgets a
-            // chat when it is closed, so the chat is played again.
-            XCUIDevice.shared.press(.home)
             _ = openMessages()
             play(Self.thread, in: messages)
         }
@@ -60,7 +58,7 @@ extension StoreSetCase {
         let pesto = messages.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Pesto'")).firstMatch
         if pesto.waitForExistence(timeout: 3) { pesto.tap() }
-        return clip.waitForExistence(timeout: 25)
+        return clip.waitForExistence(timeout: 12)
     }
 
     func messageField(in messages: XCUIApplication) -> XCUIElement {

@@ -165,8 +165,11 @@ install: check-signing check-other-pesto generate ## [Develop] Build an optimise
 
 MARKETING_TESTS = -only-testing:PestoUITests/MarketingScreenshotTests
 
-# A UI-test runner built unsigned is refused by macOS ("is damaged"); the gate signs it ad hoc, and so do these.
-UI_SIGNING = CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+# A UI-test runner built unsigned is refused by macOS ("is damaged").
+# With an Apple Development certificate the project's own signing is used, as in scripts/verify.sh: macOS blocks an ad-hoc signed
+# Pesto from the test runner's folder, and the tests then wait for an app that never gets ready.
+AD_HOC_SIGNING = CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+UI_SIGNING = $(if $(CI),$(AD_HOC_SIGNING),$(if $(shell security find-identity -v -p codesigning 2>/dev/null | grep "Apple Development"),CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES,$(AD_HOC_SIGNING)))
 
 .PHONY: marketing-images
 marketing-images: generate ## [Maintenance] Take the website screenshots into .build/marketing/ (the website repo copies them from there); quit other apps first
@@ -192,6 +195,18 @@ upload-app-store-artwork: ## [Release] Upload Creative Assets to App Store Conne
 .PHONY: upload-app-store-screenshots
 upload-app-store-screenshots: ## [Release] Upload the App Store pictures via App Store Connect API (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-screenshots.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
+.PHONY: send-app-store-media
+send-app-store-media: ## [Release] Check the App Store pictures and previews made on this Mac and hand them to the iOS App Store workflow, in a draft GitHub release
+	scripts/app-store-media.sh send
+
+.PHONY: upload-app-store-previews
+upload-app-store-previews: ## [Release] Upload the App Store preview videos and place them on the editable version (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-previews.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
+
+.PHONY: upload-app-store-motion
+upload-app-store-motion: ## [Release] Upload the moving product page header to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+	node scripts/upload-app-store-motion.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
 .PHONY: upload-app-store-metadata
 upload-app-store-metadata: ## [Release] Upload App Store listing metadata (en-US; ASC_LOCALES widens it), age rating, and reviewer notes via ASC API (pass DRY_RUN=1 to validate)

@@ -55,6 +55,7 @@ struct ShortcutsPane: View {
 
 struct PrivacyPane: View {
     var initialStats: PrivacyStats?
+    @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
 
     var body: some View {
         Form {
@@ -70,7 +71,9 @@ struct PrivacyPane: View {
         .settingsPaneTop {
             SettingsPaneHeader(
                 symbol: "hand.raised", title: "Privacy",
-                subtitle: Text("Encrypted on this Mac. Pesto sends no clips anywhere.")
+                subtitle: syncEnabled
+                    ? Text("Encrypted on this Mac. Sync puts encrypted copies in your sync folder.")
+                    : Text("Encrypted on this Mac. Pesto sends no clips anywhere.")
             )
         }
     }

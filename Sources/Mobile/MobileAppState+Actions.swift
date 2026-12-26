@@ -478,7 +478,7 @@ extension MobileAppState {
         closeAI()
         stopSimilarityWork()
         await reportAsync("Couldn\u{2019}t clear the history.") {
-            let ids = try await service.clearNonPinned(in: .all)
+            let ids = try await service.clearNonPinned(in: .all, clearsSyncedDevices: true)
             historyStore?.dropSearchText()
             await service.dropSimilarityIndex()
             emptyQuickInsert()

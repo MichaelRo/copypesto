@@ -33,7 +33,7 @@ public extension StorageService {
     /// memory.
     func previewRestore(_ backup: VerifiedBackup) async throws -> BackupRestorePreview {
         var preview = BackupRestorePreview()
-        var deleted = try Set(modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()).map(\.id))
+        var deleted = try Self.deliberatelyDeletedIDs(in: modelContext)
         for record in backup.smallRecords where record.kind == .tombstone {
             guard let tombstone = try? record.tombstoneMetadata() else { continue }
             deleted.insert(tombstone.id)

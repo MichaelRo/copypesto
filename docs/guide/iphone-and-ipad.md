@@ -121,7 +121,8 @@ clip can expire too, as on the Mac. A clip marked Burn After Paste on the Mac ke
   locked*.
 - **Screen sharing.** *Hide clips while the screen is recorded or shared* covers your cards while a recording or share
   runs, and *Hide clip contents now* covers them by hand.
-- **Clear History** in Settings deletes clips that are not pinned and not in a collection, after you
+- **Clear History** in Settings deletes clips that are not pinned and not in a collection (on your synced
+  devices too, while sync is on), after you
   confirm.
 
 [Privacy and security](privacy-and-security.md) lists what Pesto keeps and where, on every device.

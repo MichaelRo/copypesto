@@ -23,15 +23,25 @@ extension SyncStatus {
         }
     }
 
-    var detail: String {
+    func detail(inICloudDrive: Bool) -> String {
         switch self {
         case .off: SyncCopy.offDetail
         case .paused: String(localized: "Your history is locked. Sync resumes when you unlock it.")
         case let .upToDate(date): String(localized: "Checked at \(time(date)).")
         case let .receiving(done, total): String(localized: "\(done) of \(total) files. The shelf stays usable.")
-        case .waitingForFolder: String(localized: "iCloud Drive has not finished downloading it.")
+        case .waitingForFolder:
+            if inICloudDrive {
+                String(localized: "iCloud Drive has not finished downloading it.")
+            } else {
+                String(localized: "Pesto is waiting for the files of your other devices.")
+            }
         case .folderMissing: String(localized: "The Pesto Sync folder was moved or deleted.")
-        case .nothingNew: String(localized: "Your other devices may be asleep, or iCloud Drive is paused.")
+        case .nothingNew:
+            if inICloudDrive {
+                String(localized: "Your other devices may be asleep, or iCloud Drive is paused.")
+            } else {
+                String(localized: "Your other devices may be asleep, or the folder is not up to date.")
+            }
         case .needsKey: String(localized: "Sync was reset on another device. Enter its new recovery key.")
         case .storageFull: String(localized: "New clips wait on this Mac until space is free.")
         case let .refused(reason): reason

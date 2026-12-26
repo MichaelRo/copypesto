@@ -311,7 +311,8 @@ public extension StorageService {
             let body = SyncTombstoneRecord(
                 id: row.id,
                 kind: row.kindRaw == "collection" ? .collection : .item,
-                plainHash: row.openPlainHash(encryption: encryption)
+                plainHash: row.openPlainHash(encryption: encryption),
+                cleared: row.isCleared ? true : nil
             )
             try outbox.records.append(SyncRecord(
                 kind: .tombstone, sequence: 0, stamp: stamp, metadata: SyncRecord.encode(body)
@@ -339,6 +340,7 @@ public extension StorageService {
         meta.curation.mark = metadata.mark
         meta.curation.collectionOrder = metadata.collectionOrder
         meta.curation.copiedAt = metadata.copiedAt
+        meta.curation.copiedAgainAt = metadata.copiedAgainAt
         meta.curation.collectionID = item.collectionID
         meta.curation.isPinned = item.isPinned
         meta.curation.expiresAt = item.expiresAt

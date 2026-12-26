@@ -26,6 +26,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// When the clip was first copied, kept once a paste, a copy or a re-copy moves its `timestamp` to the front, so a
     /// collection can keep a clip where it was. Absent until the first of those.
     public var copiedAt: Date?
+    /// When the person last copied this clip again on a device of theirs (ADR 0017). Synced, so the clip moves to the
+    /// front on the others too; a paste never sets it. Not backed up.
+    public var copiedAgainAt: Date?
     /// How the clip was made on this iPhone or iPad (ADR 0002). Never synced or backed up.
     public var captureMethod: CaptureMethod?
     /// What rules a lookalike picture out without decoding it (ADR 0002). Derived from this device's decoder: never
@@ -64,7 +67,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         ogSiteName: String? = nil, linkPreviewFetched: Bool? = nil, linkPreviewVersion: Int? = nil,
         fieldMemory: [String: String]? = nil,
         signature: [UInt32]? = nil,
-        pasteDays: [Int]? = nil, copiedAt: Date? = nil, captureMethod: CaptureMethod? = nil,
+        pasteDays: [Int]? = nil, copiedAt: Date? = nil, copiedAgainAt: Date? = nil,
+        captureMethod: CaptureMethod? = nil,
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
         foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil,
         isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil,
@@ -84,6 +88,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.signature = signature
         self.pasteDays = pasteDays
         self.copiedAt = copiedAt
+        self.copiedAgainAt = copiedAgainAt
         self.captureMethod = captureMethod
         self.pictureFingerprint = pictureFingerprint
         self.pictureSignals = pictureSignals
@@ -101,7 +106,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && collectionOrder == nil && ogTitle == nil && ogSiteName == nil && linkPreviewFetched != true
             && linkPreviewVersion == nil
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
-            && copiedAt == nil && captureMethod == nil && pictureFingerprint == nil
+            && copiedAt == nil && copiedAgainAt == nil && captureMethod == nil && pictureFingerprint == nil
             && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
             && isConcealedCopy != true && concealedSourceBundleID == nil && pendingGIFSourceURL == nil

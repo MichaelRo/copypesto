@@ -169,7 +169,7 @@ extension StorageService {
             predicate: #Predicate { $0.deletedAt >= oldest }
         ))
         var records: [BackupRecord] = []
-        for tombstone in kept {
+        for tombstone in kept where !tombstone.isCleared {
             try records.append(.tombstone(BackupTombstoneMetadata(id: tombstone.id, deletedAt: tombstone.deletedAt)))
             summary.tombstones += 1
         }
@@ -181,7 +181,7 @@ extension StorageService {
     /// Every clip goes through `ingest`, so encryption, masking and classification apply as for a live copy.
     public func restore(_ contents: BackupContents) async throws -> BackupRestoreSummary {
         var summary = BackupRestoreSummary()
-        var deleted = try Set(modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()).map(\.id))
+        var deleted = try Self.deliberatelyDeletedIDs(in: modelContext)
         try restoreTombstones(contents.records, deleted: &deleted, summary: &summary)
         let collectionIDs = try restoreCollections(contents.records, summary: &summary)
         try saveOrRollback()
@@ -195,7 +195,7 @@ extension StorageService {
     /// read.
     public func restore(_ backup: VerifiedBackup) async throws -> BackupRestoreSummary {
         var summary = BackupRestoreSummary()
-        var deleted = try Set(modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()).map(\.id))
+        var deleted = try Self.deliberatelyDeletedIDs(in: modelContext)
         try restoreTombstones(backup.smallRecords, deleted: &deleted, summary: &summary)
         let collectionIDs = try restoreCollections(backup.smallRecords, summary: &summary)
         try saveOrRollback()

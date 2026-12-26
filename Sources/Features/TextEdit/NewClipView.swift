@@ -199,7 +199,9 @@ struct NewClipView: View {
                 onClose()
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = TextEditPolicy.refusal(
+                for: error, fallback: String(localized: "Couldn\u{2019}t save the clip.")
+            )
         }
     }
 }

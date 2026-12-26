@@ -15,9 +15,10 @@ extension ClipboardItem {
             metadata.customTitle ?? "", metadata.userNote ?? "", metadata.tags.joined(separator: "\u{1F}"),
             metadata.customSymbolName ?? "", metadata.collectionOrder.map(String.init) ?? ""
         ]
-        // Only a marked clip has the part: an unmarked one keeps the fingerprint it had before marks existed, so an
+        // Only a marked clip, or one copied again, has the part: any other keeps the fingerprint it had before, so an
         // update does not send every clip again.
         if let mark = metadata.mark { parts.append("mark:" + mark.rawValue) }
+        if let again = metadata.copiedAgainAt { parts.append("again:\(again.timeIntervalSince1970)") }
         return Data(parts.joined(separator: "\u{1E}").utf8).sha256Hex
     }
 }

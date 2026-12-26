@@ -81,15 +81,34 @@ struct SyncRows: View {
     private var statusLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(controller.status.dotColor).frame(width: 8, height: 8).accessibilityHidden(true)
-            Text("\(controller.status.title). \(controller.status.detail)").font(.callout)
+            Text("\(controller.status.title). \(statusDetail)").font(.callout)
         }
         .padding(.top, 2)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(AccessibilityID.syncStatus)
     }
 
+    private var statusDetail: String {
+        controller.needsFolder
+            ? SyncCopy.chooseFolderFirst : controller.status.detail(inICloudDrive: controller.usesICloudDrive)
+    }
+
     @ViewBuilder
     private var details: some View {
+        if controller.needsFolder { missingFolder } else { runningDetails }
+    }
+
+    private var missingFolder: some View {
+        HStack(spacing: 8) {
+            Button("Choose Folder\u{2026}") { afterUnlock { Task { await changeFolder() } } }
+                .accessibilityIdentifier(AccessibilityID.syncChooseFolderButton)
+            Spacer()
+            Button("Turn Off Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
+        }
+    }
+
+    @ViewBuilder
+    private var runningDetails: some View {
         if !sharesBackupFolder {
             HStack(spacing: 8) {
                 Text("Where your copies live")
@@ -150,7 +169,7 @@ struct SyncRows: View {
             EmptyView()
         }
         HStack(spacing: 8) {
-            Button("Pause Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
+            Button("Turn Off Sync") { controller.pause() }.accessibilityIdentifier(AccessibilityID.syncPauseButton)
             Spacer()
             Button("Reset Sync\u{2026}", role: .destructive) { Task { await ask(reset: true) } }
                 .accessibilityIdentifier(AccessibilityID.syncResetButton)
@@ -175,14 +194,8 @@ struct SyncRows: View {
 
     private func changeFolder() async {
         guard await ProtectedAction.permitted(reason: "Move Pesto sync to another folder") else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.directoryURL = controller.folderURL.deletingLastPathComponent()
-        panel.prompt = "Choose"
-        panel.message = "Choose the folder for the sync files"
-        guard panel.runModal() == .OK, let folder = panel.url,
+        let near = controller.needsFolder ? nil : controller.folderURL.deletingLastPathComponent()
+        guard let folder = SyncFolderPanel.choose(near: near),
               await ProtectedAction.permitted(reason: "Move Pesto sync to another folder") else { return }
         controller.changeFolder(to: folder)
     }
@@ -233,6 +246,7 @@ struct SyncSheetHost: ViewModifier {
         case let .joinOffer(thisMac, group): SyncJoinSheet(controller: controller, thisMac: thisMac, group: group)
         case .iCloudKeychainOff: SyncKeychainOffSheet(controller: controller)
         case .needsKey: SyncNeedsKeySheet(controller: controller)
+        case let .chooseApprover(devices): SyncChooseApproverSheet(controller: controller, devices: devices)
         case let .pairing(words, approver): SyncPairingSheet(controller: controller, words: words, approver: approver)
         case .enterRecoveryKey: SyncEnterKeySheet(controller: controller)
         case let .recoveryKey(key): SyncRecoveryKeySheet(controller: controller, key: key)

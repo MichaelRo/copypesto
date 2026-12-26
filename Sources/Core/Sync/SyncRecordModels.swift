@@ -15,6 +15,9 @@ public struct SyncCuration: Codable, Equatable, Sendable {
     /// When the clip was first copied, once a use has moved its `timestamp` on (ADR 0007). Absent from records
     /// written before it existed and for a clip never used.
     public var copiedAt: Date?
+    /// When the person last copied this clip again on the sending device, which moves it to the front on the others
+    /// (ADR 0017). A paste never sets it. Absent until the first time; a build that predates it ignores it.
+    public var copiedAgainAt: Date?
     public var isPinned = false
     public var expiresAt: Date?
     /// Whether the clip is flagged as sensitive/NSFW (either by screening or manually). Optional for older logs.
@@ -87,11 +90,15 @@ public struct SyncTombstoneRecord: Codable, Equatable, Sendable {
     public var id: UUID
     public var kind: Kind
     public var plainHash: String?
+    /// True when Clear History took the clip: a pinned or filed copy stays, and a backup may bring the clip back
+    /// (ADR 0010, ADR 0017). Absent for a single delete. A build that predates it reads an ordinary deletion.
+    public var cleared: Bool?
 
-    public init(id: UUID, kind: Kind, plainHash: String? = nil) {
+    public init(id: UUID, kind: Kind, plainHash: String? = nil, cleared: Bool? = nil) {
         self.id = id
         self.kind = kind
         self.plainHash = plainHash
+        self.cleared = cleared
     }
 }
 

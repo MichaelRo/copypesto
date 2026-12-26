@@ -144,4 +144,20 @@ struct SyncRecordCoalescerTests {
         #expect(decoded.curation.sensitivity == SensitivityCategory.markedSecret.rawValue)
         #expect(decoded.curation.mark == .blue)
     }
+
+    @Test("A re-copy survives a later record from a device that does not know the field")
+    func whenEarlierRecordHasARecopyAndLaterOmitsIt_thenTheRecopyIsPreserved() throws {
+        let id = UUID()
+        let recopied = Date(timeIntervalSince1970: 500)
+        var first = try itemRecord(id: id, wallMillis: 100, timestamp: 100)
+        var meta = try first.decodeMetadata(SyncItemRecord.self)
+        meta.curation.copiedAgainAt = recopied
+        first.metadata = try SyncRecord.encode(meta)
+
+        let later = try itemRecord(id: id, wallMillis: 200, timestamp: 100)
+
+        let result = try #require(SyncRecordCoalescer.coalesce([first, later]).first)
+
+        #expect(try result.decodeMetadata(SyncItemRecord.self).curation.copiedAgainAt == recopied)
+    }
 }

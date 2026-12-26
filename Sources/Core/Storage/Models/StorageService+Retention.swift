@@ -60,6 +60,13 @@ extension StorageService {
             item.collectionID.map { !liveIDs.contains($0) } ?? true
         }
     }
+
+    /// The clips a clear leaves alone: pinned, or in a collection that still exists.
+    func clipsClearKeeps(among items: [ClipboardItem]) throws -> [ClipboardItem] {
+        guard !items.isEmpty else { return [] }
+        let liveIDs = try liveCollectionIDs()
+        return items.filter { $0.isPinned || $0.collectionID.map(liveIDs.contains) ?? false }
+    }
 }
 
 public extension StorageService {
@@ -77,13 +84,19 @@ public extension StorageService {
         try nonPinnedItems(in: range, now: now).count
     }
 
+    /// With `clearsSyncedDevices` the other devices in this sync drop the same clips (ADR 0017); the lock's and quit's
+    /// own clearing stays on this device.
     @discardableResult
-    func clearNonPinned(in range: ClearRange, now: Date = .now) throws -> [UUID] {
+    func clearNonPinned(
+        in range: ClearRange, now: Date = .now, clearsSyncedDevices: Bool = false
+    ) throws
+    -> [UUID] {
         historyWipeGeneration &+= 1
         let items = try nonPinnedItems(in: range, now: now)
         let ids = items.map(\.id)
         cancelBackgroundTasks(for: ids)
         undoHistory.clear()
+        if clearsSyncedDevices { try recordClearedTombstones(for: items) }
         items.forEach { modelContext.delete($0) }
         try saveOrRollback()
         for item in ids {

@@ -16,7 +16,7 @@ extension StorageService {
         return tombstone
     }
 
-    private func stampedTombstone(id: UUID, kind: SyncTombstoneRecord.Kind) -> DeletedItemTombstone {
+    func stampedTombstone(id: UUID, kind: SyncTombstoneRecord.Kind) -> DeletedItemTombstone {
         applyMayHaveTombstones = true
         let tombstone = DeletedItemTombstone(id: id)
         guard let clock = SyncJournal.clock(for: modelContainer) else { return tombstone }
@@ -40,17 +40,19 @@ extension StorageService {
         stampedTombstone(id: id, kind: .item)
     }
 
-    func upsertSyncTombstone(forID id: UUID) {
+    func upsertSyncTombstone(forID id: UUID, cleared: Bool = false) {
         applyMayHaveTombstones = true
         var descriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         if let existing = try? modelContext.fetch(descriptor).first {
             guard let clock = SyncJournal.clock(for: modelContainer) else { return }
-            existing.kindRaw = "item"
+            if !cleared { existing.kindRaw = SyncTombstoneRecord.Kind.item.rawValue }
             existing.changeClock = clock.next().encoded
             existing.syncDirty = true
         } else {
-            modelContext.insert(syncTombstone(forID: id))
+            let tombstone = syncTombstone(forID: id)
+            if cleared { tombstone.kindRaw = DeletedItemTombstone.clearedKind }
+            modelContext.insert(tombstone)
         }
     }
 
@@ -136,7 +138,7 @@ extension StorageService {
         case .item:
             try applyItemDeletion(meta, stamp: stampT, pictureAliases: &pictureAliases, summary: &summary)
         }
-        try rememberDeletion(id: meta.id, kind: meta.kind, hash: meta.plainHash, stamp: stampT)
+        try rememberDeletion(meta, stamp: stampT)
         try saveOrRollback()
     }
 
@@ -153,14 +155,19 @@ extension StorageService {
                 if let keeper = try item(id: id) { candidates.append(keeper) }
             }
         }
-        let removed = candidates.filter { stamp($0.changeClock) <= stampT }
+        var removed = candidates.filter { stamp($0.changeClock) <= stampT }
+        if meta.cleared == true {
+            let kept = try clipsClearKeeps(among: removed)
+            kept.forEach(keepClearedClip)
+            removed.removeAll { clip in kept.contains { $0.id == clip.id } }
+        }
         let ids = Set(removed.map(\.id))
         let aliases = Set(removed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
         guard !ids.isEmpty else { return }
         // Id-only withdrawals must not propagate to independently captured clips.
         if meta.plainHash != nil {
             for id in ids.union(aliases).subtracting([meta.id]) {
-                try rememberDeletion(id: id, kind: .item, hash: nil, stamp: stampT)
+                try rememberDeletion(SyncTombstoneRecord(id: id, kind: .item, cleared: meta.cleared), stamp: stampT)
             }
         }
         summary.removed += try deleteItems(ids: Array(ids), reason: .merged)
@@ -180,22 +187,22 @@ extension StorageService {
         return aliases
     }
 
-    private func rememberDeletion(
-        id: UUID, kind: SyncTombstoneRecord.Kind, hash: String?, stamp stampT: SyncStamp
-    ) throws {
-        let known = try tombstones(id: id, plainHash: nil).first
+    private func rememberDeletion(_ meta: SyncTombstoneRecord, stamp stampT: SyncStamp) throws {
+        let kind = meta.cleared == true ? DeletedItemTombstone.clearedKind : meta.kind.rawValue
+        let known = try tombstones(id: meta.id, plainHash: nil).first
         if let known {
             guard stampT > tombstoneStamp(known) else { return }
             known.changeClock = stampT.encoded
-            if let hash { known.storePlainHash(hash, encryption: encryption) }
-            known.kindRaw = kind.rawValue
+            if let hash = meta.plainHash { known.storePlainHash(hash, encryption: encryption) }
+            // A clip the person deleted by itself stays deleted for a restore, whatever clears came after.
+            if meta.cleared != true { known.kindRaw = kind }
             known.syncDirty = false
         } else {
             applyMayHaveTombstones = true
-            let row = DeletedItemTombstone(id: id)
+            let row = DeletedItemTombstone(id: meta.id)
             row.changeClock = stampT.encoded
-            row.storePlainHash(hash, encryption: encryption)
-            row.kindRaw = kind.rawValue
+            row.storePlainHash(meta.plainHash, encryption: encryption)
+            row.kindRaw = kind
             row.syncDirty = false
             modelContext.insert(row)
         }

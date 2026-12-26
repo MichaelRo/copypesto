@@ -2,6 +2,32 @@
 import PestoCore
 import SwiftUI
 
+/// Several devices are in the folder: the person picks the one at hand, which then shows the request.
+struct SyncChooseApproverSheet: View {
+    let controller: SyncController
+    let devices: [SyncApprover]
+
+    var body: some View {
+        SyncSheetFrame(title: "Which Device Do You Have at Hand?") {
+            Text("It shows a request, and you check that the words on both screens match.")
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(devices) { device in
+                        SyncOptionRow(title: Text(verbatim: SyncDeviceName.isolated(device.name)), symbol: "display") {
+                            controller.askForKey(from: device.id)
+                        }
+                        .accessibilityIdentifier(AccessibilityID.syncApprover(device.id))
+                    }
+                }
+            }
+            .frame(maxHeight: 260)
+            .fixedSize(horizontal: false, vertical: true)
+        } actions: {
+            Button("Cancel", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)
+        }
+    }
+}
+
 /// The joining Mac: these words must match the other Mac's screen.
 struct SyncPairingSheet: View {
     let controller: SyncController

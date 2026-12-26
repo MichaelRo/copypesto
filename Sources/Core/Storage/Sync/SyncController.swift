@@ -17,6 +17,8 @@ public enum SyncFlow: Equatable, Sendable {
     case enterRecoveryKey
     case recoveryKey(String)
     case failed(String)
+    /// Several devices could hand over the key: the person picks the one at hand.
+    case chooseApprover([SyncApprover])
     /// This device shows a one-time pairing code (ADR 0017).
     case showingCode(payload: String, expiresAt: Date)
     case codeExpired
@@ -66,6 +68,9 @@ public final class SyncController {
         public var container: ModelContainer
         public var storage: StorageService
         public var folder: URL
+        /// No folder was chosen and there is no iCloud Drive to suggest one in: `folder` is a placeholder, never made.
+        public var lacksFolder = false
+        public var isInICloudDrive: @Sendable (URL) -> Bool = SyncFolderLocation.isInICloudDrive
         public var keyStore: any SyncKeyStoring
         public var deviceKeys: any SyncDeviceKeyStoring
         public var highWater: any SyncHighWaterStoring
@@ -109,6 +114,8 @@ public final class SyncController {
     public internal(set) var devices: [SyncDeviceEntry] = []
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public internal(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
+    /// How many clips another device's deletions took from this history, so the next backup is judged against the rest.
+    @ObservationIgnored public var onClipsRemoved: (@MainActor (Int) -> Void)?
     /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0017).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -155,6 +162,16 @@ public final class SyncController {
 
     public var folderURL: URL {
         env.folder
+    }
+
+    /// Whether a screen may name iCloud Drive: only when the folder is in it.
+    public var usesICloudDrive: Bool {
+        !needsFolder && env.isInICloudDrive(env.folder)
+    }
+
+    /// Sync cannot start, or go on, before the person chooses a folder their devices share.
+    public var needsFolder: Bool {
+        env.lacksFolder
     }
 
     #if os(macOS)
@@ -218,6 +235,7 @@ public final class SyncController {
 
     public func chooseFolder(_ url: URL) {
         env.folder = url
+        env.lacksFolder = false
         env.defaults.set(url.path, for: Setting.syncFolderPath)
     }
 
@@ -235,7 +253,7 @@ public final class SyncController {
     /// offer while synced clip counts load in the background, or says why the key is not available. Nothing is written
     /// for a group that exists until the person confirms.
     public func turnOn() async {
-        guard !isTurningOn, !isResetting, !refusesWhileLocked() else { return }
+        guard !needsFolder, !isTurningOn, !isResetting, !refusesWhileLocked() else { return }
         cancelInFlightTurnOn()
         let generation = turnOnGeneration
         isTurningOn = true
@@ -381,6 +399,7 @@ public final class SyncController {
             deviceKind: env.deviceKind
         )
         created.onStatusChange = { [weak self] new in self?.status = new }
+        created.onClipsRemoved = { [weak self] count in self?.onClipsRemoved?(count) }
         created.onAppCatalog = { [weak self] entries in self?.onAppCatalog?(entries) }
         created.onDevicesChange = { [weak self] entries in
             guard let self, devices != entries else { return }
@@ -410,13 +429,16 @@ public final class SyncController {
     public func useRecoveryKey(_ text: String) async {
         guard !refusesWhileLocked() else { return }
         do {
-            let key = try SyncKey(recoveryKey: text)
+            guard let key = try? SyncKey(recoveryKey: text) else {
+                flow = .failed(SyncCopy.wrongRecoveryKey)
+                return
+            }
             guard case let .needsKey(vault) = try openGroup() else {
                 flow = .failed("There is no Pesto sync in this folder.")
                 return
             }
             guard vault.accepts(key) else {
-                flow = .failed("That recovery key does not open the sync in this folder. Check it for a typo.")
+                flow = .failed(SyncCopy.wrongRecoveryKey)
                 return
             }
             try env.keyStore.saveSyncKey(key, vaultID: vault.vaultID, epoch: vault.epoch)
@@ -429,29 +451,6 @@ public final class SyncController {
             } else {
                 await turnOn()
             }
-        } catch {
-            flow = .failed(Self.describe(error, device: env.deviceKind))
-        }
-    }
-
-    public func askAnotherMac() {
-        do {
-            let me = try loadIdentity()
-            let layout = SyncFolderLayout(root: env.folder)
-            guard case let .needsKey(vault) = try openGroup() else { return }
-            guard let approver = Self.publicIdentities(layout).first(where: { $0.deviceID != me.deviceID }) else {
-                flow = .failed(SyncCopy.noOtherDevice(env.deviceKind))
-                return
-            }
-            let request = try SyncJoinRequest(
-                deviceID: me.deviceID, name: me.name, keys: me.keys.publicKeys, vaultID: vault.vaultID,
-                approverKeyID: approver.keys.keyID, createdAt: env.now()
-            ).signed(by: me.keys)
-            try FileManager.default.createDirectory(at: layout.device(me.deviceID), withIntermediateDirectories: true)
-            try SyncFolderService.defaultWriteData(request.serialized(), to: layout.joinRequest(me.deviceID))
-            approverID = approver.deviceID
-            expectedApproverKeys = approver.keys
-            flow = .pairing(words: request.pairingWords(approver: approver.keys), approver: approver.name)
         } catch {
             flow = .failed(Self.describe(error, device: env.deviceKind))
         }

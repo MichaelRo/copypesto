@@ -218,12 +218,11 @@ public actor StorageService: ModelActor {
                 var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
                 byID.fetchLimit = 1
                 if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
-                    let targetDate = options.bumpsExistingDuplicate ? now : max(
-                        liveSimilar.timestamp,
-                        capture.timestamp
-                    )
+                    let targetDate = options.bumpsExistingDuplicate
+                        ? now : max(liveSimilar.timestamp, capture.timestamp)
                     if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
-                        liveSimilar.bringToFront(at: targetDate)
+                        let copiedHere = options.bumpsExistingDuplicate && options.recordsLocalCapture
+                        liveSimilar.moveForward(to: targetDate, copiedHere: copiedHere && !capture.isRemote)
                     }
                     applyDuplicateSource(
                         liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord

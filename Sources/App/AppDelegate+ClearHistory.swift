@@ -66,7 +66,7 @@ extension AppDelegate {
                   await ProtectedAction.permitted(reason: reason) else { return }
             do {
                 appState.cancelActiveStack?()
-                let ids = try await service.clearNonPinned(in: range)
+                let ids = try await service.clearNonPinned(in: range, clearsSyncedDevices: true)
                 AutoBackupSettings().lowerBaseline(by: ids.count)
                 await forgetClearedClips(range)
             } catch {
@@ -79,7 +79,9 @@ extension AppDelegate {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Clear \(count) clips?")
-        alert.informativeText = range.confirmationMessage
+        alert.informativeText = [
+            range.confirmationMessage, appState.syncController?.isEnabled == true ? SyncCopy.clearReachesDevices : nil
+        ].compactMap(\.self).joined(separator: " ")
         // Cancel is added first so it is the default button: Return must never delete.
         let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         let clear = alert.addButton(withTitle: String(localized: "Clear"))

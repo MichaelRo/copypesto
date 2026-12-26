@@ -14,8 +14,17 @@ struct BackupSummaryRow: View {
         chip.summaryText(now: now, calendar: calendar, locale: locale)
     }
 
+    private var isSyncing: Bool {
+        sync.map { $0 != .off } ?? false
+    }
+
+    private var place: String {
+        isSyncing
+            ? String(localized: "Your clips stay on your devices.") : String(localized: "Your clips stay on this Mac.")
+    }
+
     private var headline: some View {
-        Text("Your clips stay on this Mac.").font(.headline)
+        Text(verbatim: place).font(.headline)
     }
 
     private var chips: some View {
@@ -45,7 +54,7 @@ struct BackupSummaryRow: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "Your clips stay on this Mac. \(summary).\(sync.map { " \($0.chipText)." } ?? "")"
+            "\(place) \(summary).\(sync.map { " \($0.chipText)." } ?? "")"
         )
         .accessibilityAddTraits(.isStaticText)
         .accessibilityIdentifier(AccessibilityID.backupStatus)

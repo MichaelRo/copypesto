@@ -180,6 +180,7 @@ extension SyncFolderService {
             let blobs = batch.blobs
             let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
             if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
+            if summary.removed > 0 { onClipsRemoved?(summary.removed) }
             appliedCount = summary.added + summary.updated + summary.removed
         }
         guard !isStopped else { return appliedCount }

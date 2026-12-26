@@ -100,6 +100,7 @@ private func describeFlow(_ flow: SyncFlow) -> String {
     case .joinOffer: "joinOffer"
     case .iCloudKeychainOff: "iCloudKeychainOff"
     case .needsKey: "needsKey"
+    case .chooseApprover: "chooseApprover"
     case .pairing: "pairing"
     case .enterRecoveryKey: "enterRecoveryKey"
     case .recoveryKey: "recoveryKey"

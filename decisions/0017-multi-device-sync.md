@@ -49,9 +49,22 @@ exposing an attackable device-management surface.
   between segments/records, and stale bookmarks renew automatically when resolvable.
 - **Merge through `StorageService.ingest`:** hybrid logical clock `(wall ms, counter, device id)`. Matches by id first
   (remote text edits replace in place via `StorageService.replaceText` keeping local metadata/shortcuts, ADR 0016), then
-  by plain SHA-256 content digest for independent copies. Only `DeletionReason.user` tombstones travel (never retention);
+  by plain SHA-256 content digest for independent copies. Only deletions a person made travel: `DeletionReason.user`,
+  and Clear History (below); never retention, expiry, clearing on lock or quit, or Clear Everything;
   tombstones omit `plainHash` for unsynced secrets, credentials, and when another clip still holds the text (ADR 0016).
   Withdrawals name id only. Local echo guards are restored after sync inserts.
+- **Clear History reaches the synced devices:** with sync on, `clearNonPinned(in:clearsSyncedDevices:)` writes an ordinary
+  item tombstone, in the same save, for each cleared clip that was sent or received, so every released version obeys it.
+  `SyncTombstoneRecord.cleared` (optional, ignored by older versions) marks it: a receiver keeps a clip that is pinned or
+  in a collection there and sends it back, and a backup may still restore a cleared clip (ADR 0010). An older version
+  that receives one removes the clip like any deletion. Clips only the other device holds stay. A cutoff marker was
+  rejected: older versions would refuse or silently ignore it, and it would delete clips the clearing device never saw.
+- **A copy made again moves the clip on every device:** `SyncCuration.copiedAgainAt` (optional, newest wins) is written only
+  for a local copy of something already in the history. Pasting stays private to the device.
+- **The folder is chosen or in iCloud Drive, never made up:** `SyncFolderLocation` has no folder when neither exists; sync
+  then does not turn on, and one that was on says *Folder Missing*. A screen names iCloud Drive only for a folder in it.
+- **Asking for the key names one device:** with several in the folder the person picks one, since the words and the request
+  are made for that device's keys.
 - **Secrets & tighten-only privacy (ADR 0003):** secrets stay local unless "Also sync clips with secrets" is enabled;
   credentials (`credential`) and clips > 10 MB never sync. `SyncCuration.sensitivity` travels when secrets sync;
   receivers only tighten and map unknown categories to `markedSecret`. Sync never uncovers `alwaysCovered`, never
@@ -89,7 +102,8 @@ exposing an attackable device-management surface.
 - Tests: `SyncFormatTests`, `SyncMergeTests`, `SyncSmallFileTests`, `SyncSmallFileScanTests`, `SyncFolderServiceTests`,
   `SyncControllerTests`, `SyncFileAvailabilityTests`, `SyncTextEditTests`, `SyncCancellationTests`,
   `SyncFolderBookmarkTests`, `SyncPairingOfferTests`, `SyncPairingCodeControllerTests`, `SyncPairingCodeGuardTests`,
-  `SyncPairingCodeTimingTests`, `SyncDeviceListTests`, `SyncNetworkScanTests`, `SyncCaptureMethodTests`.
+  `SyncPairingCodeTimingTests`, `SyncDeviceListTests`, `SyncNetworkScanTests`, `SyncCaptureMethodTests`,
+  `SyncClearHistoryTests`, `SyncCopiedAtTests`, `SyncFolderLocationTests`, `SyncApproverTests`.
 
 ## Docs affected
 `AGENTS.md` (security invariant 2, sync pitfall), `Sources/Core/Sync/CLAUDE.md`, `docs/sync-design.md`,

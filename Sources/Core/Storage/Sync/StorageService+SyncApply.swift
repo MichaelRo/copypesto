@@ -257,6 +257,7 @@ extension StorageService {
         // edits lose to this Mac's.
         same.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
         reconcileStaleRemoteCapture(same, with: meta)
+        adoptCopiedAgain(meta.curation.copiedAgainAt, on: same)
         guard stampR > stamp(same.changeClock) else {
             if modelContext.hasChanges { try saveOrRollback() }
             summary.ignored += 1
@@ -266,6 +267,14 @@ extension StorageService {
         markApplied(same, stamp: stampR)
         try saveOrRollback()
         summary.updated += 1
+    }
+
+    /// A re-copy counts even in a record whose edits lose to this device's. The clip's fingerprint follows, so taking
+    /// it is not mistaken for a change made here and sent back.
+    private func adoptCopiedAgain(_ date: Date?, on item: ClipboardItem) {
+        let wasSettled = item.syncFingerprint == item.syncFingerprintValue()
+        item.adoptCopiedAgain(date)
+        if wasSettled { item.syncFingerprint = item.syncFingerprintValue() }
     }
 
     private func deleteOwnTombstones(id: UUID) throws {
@@ -299,6 +308,7 @@ extension StorageService {
             recordFoldedSyncID(meta.id, on: liveLookalike)
             liveLookalike.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
             reconcileStaleRemoteCapture(liveLookalike, with: meta)
+            adoptCopiedAgain(meta.curation.copiedAgainAt, on: liveLookalike)
             var replacedStill = false
             if stampR > stamp(liveLookalike.changeClock) {
                 if wasFolded, meta.mimeType == "com.compuserve.gif" {
@@ -365,6 +375,7 @@ extension StorageService {
             do {
                 if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
                 liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+                liveKnown.adoptCopiedAgain(meta.curation.copiedAgainAt)
                 try apply(meta.curation, to: liveKnown)
                 markApplied(liveKnown, stamp: stampR)
                 try saveOrRollback()
@@ -379,6 +390,7 @@ extension StorageService {
             do {
                 if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
                 liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
+                liveKnown.adoptCopiedAgain(meta.curation.copiedAgainAt)
                 try replaceText(
                     of: liveKnown, with: text, plainHash: meta.plainHash, key: try? encryption.loadOrCreateKey(),
                     mimeType: meta.mimeType
@@ -446,6 +458,7 @@ extension StorageService {
             )
             try apply(meta.curation, to: inserted)
             inserted.adoptFirstCopy(meta.curation.copiedAt)
+            inserted.adoptCopiedAgain(meta.curation.copiedAgainAt)
             inserted.syncArrived = true
             markApplied(inserted, stamp: stamp)
             try saveOrRollback()

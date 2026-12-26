@@ -3,6 +3,7 @@
 import AppKit
 import ApplicationServices
 
+guard CommandLine.arguments.count > 1 else { fatalError("ax <bundle id> [depth]") }
 let bundleID = CommandLine.arguments[1]
 let deepest = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2]) ?? 40 : 40
 

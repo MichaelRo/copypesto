@@ -9,8 +9,10 @@
 #   qa-vm forget                 remove Pesto, its data, permissions and keys inside it: the next launch is a first launch
 #   qa-vm log <category> [age]   Pesto's own log inside it, for example: qa-vm log ShelfActions 5m
 #   qa-vm drive <steps...>       mouse, keyboard and pictures (vnc.py lists the steps)
-#   qa-vm stop | delete          stop it, or stop and delete it
+#   qa-vm stop | boot | delete   stop it, start it again as it was, or stop and delete it
 set -euo pipefail
+# The state folder holds the address and password of the virtual Mac's screen.
+umask 077
 
 here="$(cd "$(dirname "$0")" && pwd)"
 state="$(cd "$here/../../../.." && pwd)/.build/qa"
@@ -37,6 +39,7 @@ start() {
 boot() {
   local vm
   vm="$(name)"
+  ! inside true >/dev/null 2>&1 || die "$vm is already running."
   : > "$state/tart.log"
   # --no-clipboard keeps this Mac's clipboard out of it.
   nohup tart run --no-clipboard --vnc-experimental --no-graphics "$vm" > "$state/tart.log" 2>&1 &
@@ -46,6 +49,7 @@ boot() {
   done
   inside true || die "It did not start. See $state/tart.log"
   sed -nE 's#.*(vnc://[^ ]+).*#\1#p' "$state/tart.log" | tail -1 > "$state/vnc.url"
+  [[ -s "$state/vnc.url" ]] || die "It started without a screen to drive. Run qa-vm stop, then qa-vm boot."
   local tool
   for tool in ax display keyboard pasteboard; do
     if [[ ! -x "$state/$tool" || "$here/$tool.swift" -nt "$state/$tool" ]]; then
@@ -60,7 +64,7 @@ boot() {
 install_pesto() {
   send "$1" Downloads/Pesto-qa.dmg
   inside sh -c 'hdiutil attach -quiet -nobrowse ~/Downloads/Pesto-qa.dmg &&
-    ditto /Volumes/Pesto/Pesto.app /Applications/Pesto.app && hdiutil detach -quiet /Volumes/Pesto'
+    rm -rf /Applications/Pesto.app && ditto /Volumes/Pesto/Pesto.app /Applications/Pesto.app && hdiutil detach -quiet /Volumes/Pesto'
   inside sh -c "sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' \"INSERT OR REPLACE INTO access
     (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags, last_modified)
     VALUES ('kTCCServiceAccessibility', '$bundle', 0, 2, 4, 1, 'UNUSED', 0, strftime('%s','now'));\" &&
@@ -93,7 +97,7 @@ case "$command" in
     [[ "$vm" == pesto-qa-* ]] || die "$vm was not made by this script."
     tart stop "$vm" 2>/dev/null || true
     tart delete "$vm"
-    rm -f "$state/vm.name" "$state/vnc.url"
+    rm -f "$state/vm.name" "$state/vnc.url" "$state/tart.log"
     ;;
-  *) sed -n '3,14p' "$0" >&2; exit 2 ;;
+  *) sed -n '/^#   qa-vm /p' "$0" >&2; exit 2 ;;
 esac

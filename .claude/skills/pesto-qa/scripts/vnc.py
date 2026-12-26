@@ -113,7 +113,9 @@ while i<len(a):
     elif c=='hold': v.key(KEYS[nx()],1)
     elif c=='release': v.key(KEYS[nx()],0)
     elif c=='type':
-        for ch in nx():
+        words=nx()
+        if not words.isascii(): sys.exit('type sends plain ASCII only: copy other text with pasteboard and press cmd+v')
+        for ch in words:
             if ch in SHIFTED: v.key(0xffe1,1)
             v.key(0xff0d if ch=='\n' else ord(ch),1); time.sleep(.015); v.key(0xff0d if ch=='\n' else ord(ch),0)
             if ch in SHIFTED: v.key(0xffe1,0)

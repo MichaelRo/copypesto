@@ -7,6 +7,7 @@ func text(_ source: TISInputSource) -> String {
         .takeUnretainedValue() as String
 }
 
+guard CommandLine.arguments.count == 2 else { fatalError("keyboard <input source id>") }
 let wanted = CommandLine.arguments[1]
 let sources = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
 for source in sources where text(source) == wanted {

@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// The step before macOS asks for the login password (ADR 0012): why it will ask, what to press there, and what a no
+/// The step before macOS asks for the login password (ADR 0002): why it will ask, what to press there, and what a no
 /// means. It never draws the system's dialog and never asks for a password itself.
 struct KeychainPage: View {
     let stage: KeyApproval.Stage

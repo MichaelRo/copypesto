@@ -22,8 +22,8 @@ extension HostedGlobals {
             let settled = Settled()
             let page = page(.needsApproval, mac, settled)
 
-            page.look()
-            page.look()
+            await page.look()
+            await page.look()
             #expect(mac.asked == 0)
             await page.goOn()
 
@@ -50,8 +50,8 @@ extension HostedGlobals {
             let page = page(.needsApproval, mac, settled)
 
             await page.goOn()
-            page.look()
-            page.look()
+            await page.look()
+            await page.look()
 
             #expect(mac.asked == 1)
             #expect(settled.times == 0)
@@ -91,14 +91,14 @@ extension HostedGlobals {
         }
 
         @Test("a keychain unlocked from somewhere else lets launch go on by itself, once")
-        func whenOpenedElsewhere_thenLaunchGoesOn() {
+        func whenOpenedElsewhere_thenLaunchGoesOn() async {
             let mac = Mac(.locked, answer: .always)
             let settled = Settled()
             let page = page(.locked, mac, settled)
 
             mac.set(.ready)
-            page.look()
-            page.look()
+            await page.look()
+            await page.look()
 
             #expect(settled.times == 1)
             #expect(mac.asked == 0)
@@ -116,6 +116,24 @@ extension HostedGlobals {
 
             #expect(settled.times == 1)
             #expect(step.window == nil)
+        }
+
+        @Test("a welcome that was closed leaves nothing behind that acts when the keychain is unlocked later")
+        func whenTheWelcomeCloses_thenItsStepIsOver() async {
+            let mac = Mac(.locked, answer: .always)
+            let settled = Settled()
+            var step: KeychainPageController? = KeychainPageController(access: .locked, asker: mac.asker) {
+                settled.times += 1
+            }
+            weak let gone = step
+            step?.watch()
+            step?.stop()
+            mac.set(.ready)
+            await step?.look()
+            #expect(settled.times == 0)
+
+            step = nil
+            #expect(gone == nil)
         }
 
         @Test("every stage has a title, and only the two where macOS has the question have no button")

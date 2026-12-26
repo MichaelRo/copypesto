@@ -39,7 +39,7 @@ public struct KeyApproval: Equatable, Sendable {
     public mutating func next(_ access: HistoryKeyAccess) -> Question? {
         guard isWaiting else { return nil }
         switch access {
-        case .ready, .absent:
+        case .ready, .absent, .opensNothing:
             stage = .done
             return nil
         case .locked:
@@ -91,7 +91,7 @@ public struct KeyApproval: Equatable, Sendable {
 
     private static func stage(for access: HistoryKeyAccess) -> Stage {
         switch access {
-        case .ready, .absent: .done
+        case .ready, .absent, .opensNothing: .done
         case .needsApproval: .willAsk
         case .locked: .locked
         case .unavailable: .unreachable

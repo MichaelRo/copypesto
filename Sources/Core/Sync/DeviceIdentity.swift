@@ -5,7 +5,7 @@ import Synchronization
 
 /// Stable per-install device identifier. Used as a tiebreaker in cross-device ordering.
 /// Kept in the preferences, which survive deleting the app as the Keychain does, so reading it never asks for a
-/// Keychain password; `loadOrCreate` is the legacy home an older install is read from once.
+/// Keychain password; an older install takes it from its Keychain item once.
 public struct DeviceIdentity: Sendable {
     public let service: String
     public let account: String
@@ -13,14 +13,6 @@ public struct DeviceIdentity: Sendable {
     public init(service: String = AppIdentity.keychainService, account: String = AppIdentity.deviceIDAccount) {
         self.service = service
         self.account = account
-    }
-
-    public func loadOrCreate() throws -> String {
-        if let existing = try load() { return existing }
-        try store(UUID().uuidString)
-        // The add tolerates an existing item, so the stored value is the identity, not the one just made.
-        guard let stored = try load() else { throw BlobEncryption.Error.keychainAccessFailed(errSecDuplicateItem) }
-        return stored
     }
 
     /// Sentinel returned when reading the legacy Keychain identity fails; callers skip sync and backup until readable.
@@ -62,54 +54,18 @@ public struct DeviceIdentity: Sendable {
         case let .success(id):
             return id ?? UUID().uuidString
         case let .failure(error):
-            guard case BlobEncryption.Error.keychainAccessFailed(errSecInteractionNotAllowed) = error,
-                  isUnlocked == true, !isNeeded else { return nil }
+            guard case let BlobEncryption.Error.keychainAccessFailed(status) = error,
+                  KeychainQuestions.needsPerson(status), isUnlocked == true, !isNeeded else { return nil }
             return UUID().uuidString
         }
     }
 
-    /// Keeps the id read with the person's yes, so macOS is never asked about that item again.
-    public static func keep(account: String, data: Data, defaults: UserDefaults = AppDefaults.store) -> Bool {
-        guard account == AppIdentity.deviceIDAccount, let id = String(data: data, encoding: .utf8), !id.isEmpty else {
-            return false
-        }
-        defaults.set(id, for: Setting.deviceID)
-        return true
-    }
-
     func load() throws -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var item: CFTypeRef?
-        let status = KeychainQuestions.copyMatching(AppKeychainGroup.pinned(query), &item)
-        switch status {
-        case errSecSuccess:
-            guard let data = item as? Data,
-                  let s = String(data: data, encoding: .utf8) else { return nil }
-            return s
-        case errSecItemNotFound:
-            return nil
-        default:
-            throw BlobEncryption.Error.keychainAccessFailed(status)
-        }
-    }
-
-    func store(_ value: String) throws {
-        let attrs: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            kSecValueData as String: Data(value.utf8)
-        ]
-        let status = KeychainQuestions.add(AppKeychainGroup.pinned(attrs))
-        guard status == errSecSuccess || status == errSecDuplicateItem else {
-            throw BlobEncryption.Error.keychainAccessFailed(status)
+        do {
+            return try KeychainSecretStore().read(service: service, account: account)
+                .flatMap { String(data: $0, encoding: .utf8) }
+        } catch let failure as KeychainSecretStore.Failure {
+            throw BlobEncryption.Error.keychainAccessFailed(failure.status)
         }
     }
 }

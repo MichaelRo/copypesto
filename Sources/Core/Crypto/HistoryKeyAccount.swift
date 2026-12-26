@@ -1,50 +1,29 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import Synchronization
 
-/// The name of the Keychain item that holds the history's key. It is the first name on nearly every Mac. A key left by
-/// a copy of Pesto with another signature, on a Mac with no history for it to open, cannot be read without the
-/// person's password and cannot be removed by this one (macOS answers `errSecInvalidOwnerEdit`): it stays, and this
-/// install's key gets the next name. So does a key the person allowed only once, stored again as this copy's own. The
-/// highest number stored is the one in use.
-public enum HistoryKeyAccount {
-    private static let resolved = Mutex<String?>(nil)
+/// The names a history key can have. It is the first name on nearly every Mac. A key left by a copy of Pesto with
+/// another signature cannot be replaced or removed by this one (macOS answers `errSecInvalidOwnerEdit`): it stays, and
+/// this copy's key gets the next name. Which stored key is in use is decided by `HistoryKeySearch`, not by the name.
+enum HistoryKeyAccount {
+    static let limit = 99
 
-    public static var current: String {
-        #if os(macOS)
-        guard RuntimeConfiguration.current.mode == .normal else { return AppIdentity.blobKeyAccount }
-        return resolved.withLock { name in
-            if let name { return name }
-            guard KeychainQuestions.mayTouch else { return AppIdentity.blobKeyAccount }
-            let found = newest(in: HistoryKeychain.storedAccounts())
-            name = found
-            return found
-        }
-        #else
-        return AppIdentity.blobKeyAccount
-        #endif
+    /// The history keys among Pesto's items, newest first.
+    static func all(in accounts: [String]) -> [String] {
+        accounts.compactMap(number).sorted(by: >).map(name)
     }
 
-    /// Only for an install that holds no history: from here on the old key is not looked at again.
-    static func startNew() {
-        use(next(after: HistoryKeychain.storedAccounts()))
+    /// A free name above all others, or a lower one once the numbers run out.
+    static func next(after accounts: [String]) -> String? {
+        let taken = accounts.compactMap(number)
+        let highest = taken.max() ?? 0
+        if highest < limit { return name(highest + 1) }
+        return (1...limit).last { !taken.contains($0) }.map(name)
     }
 
-    static func use(_ account: String) {
-        resolved.withLock { $0 = account }
-    }
-
-    static func earlier(than account: String, in stored: [String]) -> [String] {
-        guard let limit = number(of: account) else { return [] }
-        return stored.filter { number(of: $0).map { $0 < limit } ?? false }
-    }
-
-    static func newest(in stored: [String]) -> String {
-        name(max(1, stored.compactMap(number).max() ?? 1))
-    }
-
-    static func next(after stored: [String]) -> String {
-        name((stored.compactMap(number).max() ?? 1) + 1)
+    /// Whether one of these would be looked at before `account`.
+    static func outranks(_ others: [String], _ account: String) -> Bool {
+        guard let own = number(of: account) else { return false }
+        return others.compactMap(number).contains { $0 > own }
     }
 
     private static func name(_ number: Int) -> String {
@@ -53,10 +32,8 @@ public enum HistoryKeyAccount {
 
     private static func number(of account: String) -> Int? {
         if account == AppIdentity.blobKeyAccount { return 1 }
-        let prefix = "\(AppIdentity.blobKeyAccount)."
-        guard account.hasPrefix(prefix), let number = Int(account.dropFirst(prefix.count)), number > 1 else {
-            return nil
-        }
+        guard let suffix = account.split(separator: ".").last, let number = Int(suffix),
+              (2...limit).contains(number), name(number) == account else { return nil }
         return number
     }
 }

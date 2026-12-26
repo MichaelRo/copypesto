@@ -22,12 +22,16 @@ extension HostedGlobals {
             return container
         }
 
+        private func opens(_ container: ModelContainer) throws -> Bool? {
+            try KeyStartupDecision.sample(in: ModelContext(container)).opens(BlobEncryption().loadOrCreateKey())
+        }
+
         @Test("an empty history gives no answer, so nothing is offered to wipe")
         @MainActor
         func whenThereIsNoHistory_thenNoAnswer() async throws {
             let container = try await store([])
 
-            #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == nil)
+            #expect(try opens(container) == nil)
         }
 
         @Test("a history this Mac's key opens answers yes")
@@ -35,7 +39,15 @@ extension HostedGlobals {
         func whenTheKeyOpensTheHistory_thenYes() async throws {
             let container = try await store(["a small clip", "another small clip"])
 
-            #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == true)
+            #expect(try opens(container) == true)
+        }
+
+        @Test("a key that opens nothing answers no")
+        @MainActor
+        func whenAnotherKeyIsTried_thenNo() async throws {
+            let container = try await store(["a small clip"])
+
+            #expect(KeyStartupDecision.sample(in: ModelContext(container)).opens(SymmetricKey(size: .bits256)) == false)
         }
 
         @Test("only a history with nothing in it may pass over a key it cannot read")
@@ -65,7 +77,7 @@ extension HostedGlobals {
             }
             try context.save()
 
-            #expect(KeyStartupDecision.keyOpensSomeHistory(in: ModelContext(container)) == true)
+            #expect(try opens(container) == true)
         }
     }
 }

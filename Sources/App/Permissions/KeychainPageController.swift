@@ -77,9 +77,16 @@ final class KeychainPageController {
         watching = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                self?.look()
+                guard let self, !Task.isCancelled else { return }
+                await look()
             }
         }
+    }
+
+    /// The welcome was closed: nothing it had in mind may happen later by itself.
+    func stop() {
+        watching?.cancel()
+        watching = nil
     }
 
     /// The page's main button.
@@ -89,14 +96,13 @@ final class KeychainPageController {
             return finishIfDone()
         }
         let asker = asker
-        switch approval.next(asker.access()) {
+        switch await approval.next(Self.offMain(asker.access)) {
         case .unlock:
-            await Task.detached(priority: .userInitiated) { asker.unlock() }.value
-            approval.unlockEnded(asker.access())
-            questions = asker.questions()
+            await Self.offMain(asker.unlock)
+            await approval.unlockEnded(Self.offMain(asker.access))
+            questions = await Self.offMain(asker.questions)
         case .key:
-            Announcer.announce(KeychainPageWords(stage: .asking).title, priority: .high)
-            await approval.answered(Task.detached(priority: .userInitiated) { asker.ask() }.value)
+            await approval.answered(Self.offMain(asker.ask))
         case nil:
             break
         }
@@ -104,21 +110,25 @@ final class KeychainPageController {
         finishIfDone()
     }
 
-    func look() {
+    func look() async {
         switch approval.stage {
         case .asking, .unlocking, .openForNow, .done: return
         case .willAsk, .locked, .stillLocked, .unreachable, .refused: break
         }
         let before = approval.stage
-        approval.observe(asker.access())
-        if approval.stage != before { questions = asker.questions() }
+        await approval.observe(Self.offMain(asker.access))
+        if approval.stage != before { questions = await Self.offMain(asker.questions) }
         finishIfDone()
+    }
+
+    /// The Keychain answers through another process, and while it has a question up it does not answer at all.
+    private static func offMain<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await Task.detached(priority: .userInitiated, operation: work).value
     }
 
     private func finishIfDone() {
         guard approval.stage == .done, watching != nil else { return }
-        watching?.cancel()
-        watching = nil
+        stop()
         window?.close()
         window = nil
         settled()

@@ -14,7 +14,11 @@ extension AppDelegate {
     func resolveMissingEncryptionKey(then: @escaping () -> Void) {
         let forced = RuntimeConfiguration.current.mode == .uiTest && RuntimeConfiguration.current.keyLossFixture
         guard forced || LaunchMode.current.usesSystemIntegrations, appState.welcomeKeychain == nil,
-              let container = appState.historyContainer else { return then() }
+              let container = appState.historyContainer else
+        {
+            if appState.welcomeKeychain == nil { BlobEncryption.setMintingLocked(false) }
+            return then()
+        }
         let context = ModelContext(container)
         if forced {
             // A UI test cannot lose the Keychain key or drive a file panel, so the restore window finds the backup
@@ -34,7 +38,10 @@ extension AppDelegate {
                 resolveMissingEncryptionKey(then: then)
             }
         }
-        guard decision == .keyMissingWithExistingData || decision == .keyDoesNotOpenHistory else { return then() }
+        guard decision == .keyMissingWithExistingData || decision == .keyDoesNotOpenHistory else {
+            BlobEncryption.setMintingLocked(false)
+            return then()
+        }
         BlobEncryption.setMintingLocked(true)
         appState.isEncryptionKeyUnresolved = true
         Self.logger.error("Encryption key missing or wrong while encrypted history exists; refusing to mint a new key")
@@ -105,6 +112,7 @@ extension AppDelegate {
     /// and,
     /// once a backup has been verified and confirmed, by Restore from Backup.
     func discardUnreadableHistory(in context: ModelContext) throws {
+        try BlobEncryption.startOver()
         try UnreadableHistory.discard(in: context)
         storageService?.undoHistory.clear()
         appState.dismissUndoOffer()

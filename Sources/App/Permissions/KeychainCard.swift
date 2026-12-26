@@ -31,7 +31,10 @@ struct KeychainCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .welcomeCallout(accent)
         .onAppear { headingFocused = true }
-        .onChange(of: stage) { headingFocused = true }
+        .onChange(of: stage) {
+            guard headingFocused || stage == .asking || stage == .unlocking else { return headingFocused = true }
+            Announcer.announce(words.title, priority: .high)
+        }
     }
 
     @ViewBuilder

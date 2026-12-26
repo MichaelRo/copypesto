@@ -94,6 +94,10 @@ struct OnboardingView: View {
             if askedForAccess, progress.screen == .welcome { moveOn() }
         }
         .task { await followPermission() }
+        .onDisappear {
+            keychainStep?.stop()
+            keychainStep = nil
+        }
     }
 
     // MARK: - Moving
@@ -151,8 +155,7 @@ struct OnboardingView: View {
     private func openKeychain(_ keychain: KeychainPageController.Asker, then next: @escaping () -> Void) -> Bool {
         let access = keychain.access()
         if access == .ready || access == .absent {
-            KeychainQuestions.allow()
-            appState.welcomeKeychain = nil
+            appState.settleWelcomeKeychain()
             return true
         }
         guard keychainStep == nil else { return false }

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import Foundation
 import Security
 import Testing
@@ -8,72 +7,14 @@ import Testing
 @Suite("Before macOS asks for the history's key")
 struct KeyApprovalTests {
     private static let accesses: [HistoryKeyAccess] = [
-        .ready, .absent, .needsApproval, .locked, .unavailable(errSecNotAvailable)
+        .ready, .absent, .opensNothing, .needsApproval, .locked, .unavailable(errSecNotAvailable)
     ]
 
-    @Test("what a silent look finds", arguments: [
-        (KeyPresence.present, errSecSuccess, true, HistoryKeyAccess.ready),
-        (.present, errSecAuthFailed, true, .needsApproval),
-        (.present, errSecInteractionNotAllowed, true, .needsApproval),
-        (.present, errSecAuthFailed, false, .locked),
-        (.present, errSecInteractionNotAllowed, false, .locked),
-        (.present, errSecItemNotFound, true, .absent),
-        (.present, errSecIO, true, .unavailable(errSecIO)),
-        (.absent, errSecSuccess, true, .absent),
-        (.absent, errSecSuccess, false, .locked),
-        (.unavailable(errSecNotAvailable), errSecSuccess, true, .unavailable(errSecNotAvailable))
-    ])
-    func whenLookedAtSilently_thenAccess(
-        presence: KeyPresence, status: OSStatus, unlocked: Bool, expected: HistoryKeyAccess
-    ) {
-        #expect(HistoryKeyAccess.judge(
-            presence: presence, silentRead: { status }, isUnlocked: { unlocked }
-        ) == expected)
-    }
-
-    @Test("no key data is read when there is no key")
-    func whenAbsent_thenNothingIsRead() {
-        var reads = 0
-        _ = HistoryKeyAccess.judge(presence: .absent, silentRead: { reads += 1
-            return errSecSuccess
-        }, isUnlocked: { true })
-
-        #expect(reads == 0)
-    }
-
-    @Test("a locked keychain is not read: macOS would take the failed try as a no and never offer to unlock it")
-    func whenLocked_thenNothingIsRead() {
-        var reads = 0
-        let access = HistoryKeyAccess.judge(presence: .present, silentRead: { reads += 1
-            return errSecAuthFailed
-        }, isUnlocked: { false })
-
-        #expect(access == .locked)
-        #expect(reads == 0)
-    }
-
-    @Test("the key in use is the highest number stored, and a new one never reuses a name")
-    func whenSeveralKeysAreStored_thenTheNewestIsUsed() {
-        let first = AppIdentity.blobKeyAccount
-        let other = "\(AppIdentity.bundleID).backupKey"
-
-        #expect(HistoryKeyAccount.newest(in: []) == first)
-        #expect(HistoryKeyAccount.newest(in: [other, first]) == first)
-        #expect(HistoryKeyAccount.newest(in: ["\(first).10", "\(first).9", first]) == "\(first).10")
-        #expect(HistoryKeyAccount.newest(in: [first, "\(first).x", "\(first).0"]) == first)
-        #expect(HistoryKeyAccount.earlier(than: "\(first).3", in: [first, "\(first).2", "\(first).3", other])
-            == [first, "\(first).2"])
-        #expect(HistoryKeyAccount.next(after: []) == "\(first).2")
-        #expect(HistoryKeyAccount.next(after: [first]) == "\(first).2")
-        #expect(HistoryKeyAccount.next(after: [first, "\(first).2"]) == "\(first).3")
-    }
-
-    @Test("a key that was refused never leads to an offer to delete the history")
-    func whenTheKeyIsRefused_thenTheHistoryIsNotLost() {
-        for canary in [nil, false, true] as [Bool?] {
-            #expect(KeyStartupDecision.evaluate(
-                presence: .present, encryptedRowCount: 500, keyReads: false, canaryOpens: canary
-            ) == .keychainUnavailable)
+    @Test("a key that cannot be read never leads to an offer to delete the history")
+    func whenTheKeyIsClosed_thenTheHistoryIsNotLost() {
+        for access in [HistoryKeyAccess.needsApproval, .locked, .unavailable(errSecIO)] {
+            #expect(KeyStartupDecision.judge(access, encryptedRowCount: 500) == .keychainUnavailable)
+            #expect(KeyStartupDecision.judge(access, encryptedRowCount: 0) == .keychainUnavailable)
         }
     }
 
@@ -157,19 +98,6 @@ struct KeyApprovalTests {
         #expect(refused.stage == .refused)
         refused.observe(.locked)
         #expect(refused.stage == .locked)
-    }
-
-    @Test("a key stored again as Pesto's own is used only once it reads back the same")
-    func whenStoredAgain_thenReadBackFirst() {
-        let key = SymmetricKey(size: .bits256)
-        var added: Data?
-
-        #expect(BlobEncryption.keeps(key, add: { added = $0
-            return errSecSuccess
-        }, load: { added.map { SymmetricKey(data: $0) } }))
-        #expect(!BlobEncryption.keeps(key, add: { _ in errSecDuplicateItem }, load: { key }))
-        #expect(!BlobEncryption.keeps(key, add: { _ in errSecSuccess }, load: { SymmetricKey(size: .bits256) }))
-        #expect(!BlobEncryption.keeps(key, add: { _ in errSecSuccess }, load: { nil }))
     }
 
     @Test("an unlocked keychain may still want a yes for the key, and that is a second press")

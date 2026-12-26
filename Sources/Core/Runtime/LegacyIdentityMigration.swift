@@ -21,9 +21,36 @@ public struct KeychainSecretStore: SecretStoring {
         public let status: OSStatus
     }
 
-    public init() {}
+    private let answers: KeychainAnswers
+
+    public init(answers: KeychainAnswers = .shared) {
+        self.answers = answers
+    }
+
+    /// The accounts stored under a service. Reading names never makes macOS ask. A failure is not an empty answer: a
+    /// key would then look lost.
+    static func accounts(service: String) throws -> [String] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        var items: CFTypeRef?
+        switch KeychainQuestions.copyMatching(AppKeychainGroup.pinned(query), &items) {
+        case errSecSuccess:
+            return (items as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String }.sorted()
+        case errSecItemNotFound: return []
+        case let status: throw Failure(status: status)
+        }
+    }
 
     public func read(service: String, account: String) throws -> Data? {
+        switch answers.answer(service: service, account: account) {
+        case let .allowed(data): return data
+        case .refused: throw Failure(status: errSecInteractionNotAllowed)
+        case nil: break
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -63,6 +90,7 @@ public struct KeychainSecretStore: SecretStoring {
         ]
         let status = KeychainQuestions.add(AppKeychainGroup.pinned(attributes))
         guard status == errSecSuccess || status == errSecDuplicateItem else { throw Failure(status: status) }
+        if status == errSecSuccess { answers.forget(service: service, account: account) }
     }
 
     public func delete(service: String, account: String) {
@@ -72,6 +100,7 @@ public struct KeychainSecretStore: SecretStoring {
             kSecAttrAccount as String: account
         ]
         KeychainQuestions.delete(AppKeychainGroup.pinned(query))
+        answers.forget(service: service, account: account)
     }
 }
 

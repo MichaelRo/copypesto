@@ -5,8 +5,7 @@ import Foundation
 /// When the small panel beside System Settings shows, and what it says. It opens with System Settings, follows its
 /// window, steps aside for other apps, and ends when the permission is on, System Settings quits, the person closes it
 /// or ten minutes pass. `ended` is final: nothing brings a closed panel back. What it says is `stage`, which claims
-/// only
-/// what Pesto can observe: the list itself is closed to it.
+/// only what Pesto can observe: the list itself is closed to it.
 public struct PermissionCompanion: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         case opening

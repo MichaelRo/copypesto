@@ -150,7 +150,7 @@ Pesto separates its per-device history encryption key from extension and sync ke
 ```mermaid
 flowchart LR
     subgraph Keychain["Keychain Access Isolation"]
-        KC_Own["App-Only Keychain (ThisDeviceOnly)<br/>blobKey | inboxKey (PestoMobile)<br/>syncDeviceKeys | backupKey"]
+        KC_Own["App-Only Keychain (ThisDeviceOnly)<br/>blobKey (or blobKey.2, …) | inboxKey (PestoMobile)<br/>syncDeviceKeys | backupKey"]
         KC_QI["Quick-Insert Group (ThisDeviceOnly)<br/>prefix.net.copypesto.pesto.quick-insert<br/>quickInsertKey"]
         KC_WGT["Widget Group (ThisDeviceOnly)<br/>prefix.net.copypesto.pesto.widget<br/>widgetKey"]
     end

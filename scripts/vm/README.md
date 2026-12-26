@@ -45,7 +45,7 @@ brew install cirruslabs/cli/tart
 ### Working by hand in a clone
 
 - `screencapture -x` and `CGEvent` clicks work through `tart exec` once `tart-guest-agent` has Accessibility and Screen Recording in the clone's `TCC.db`.
-- Sign the build you copy in with a development certificate. An ad hoc copy gets a new identity each time, and macOS then asks about the Keychain item the last one made.
+- Sign the build you copy in with a development certificate. An ad hoc copy gets a new identity each time, and Pesto then shows its Keychain page for the item the last one made (which is also how to see that page: re-sign with `codesign --force --deep -s -`). `security lock-keychain` before a launch shows the locked case.
 - A permission written into `TCC.db` reaches a running app only after `notifyutil -p com.apple.tcc.access.changed` **and** the distributed notification `com.apple.accessibility.api` (`vm-tcc-matrix.sh`, part 2).
 - macOS lists Pesto under Accessibility by itself, switched off, as soon as it has started once.
 

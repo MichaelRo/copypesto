@@ -45,8 +45,13 @@ struct QuickInsertTarget {
         )
     }
 
-    /// Captures for the App Store and the website hand their clips to the Simulator's own keyboard and widgets.
-    static let usesRealKeyboard = ProcessInfo.processInfo.environment["PESTO_UITEST_REAL_KEYBOARD"] == "1"
+    // Captures for the App Store and the website hand their clips to the Simulator's own keyboard and widgets.
+    #if DEBUG
+    static let usesRealKeyboard = LaunchMode.current == .uiTest
+        && ProcessInfo.processInfo.environment["PESTO_UITEST_REAL_KEYBOARD"] == "1"
+    #else
+    static let usesRealKeyboard = false
+    #endif
     private static let uiTestSecrets = InMemorySecretStore()
 
     static var current: QuickInsertTarget? {

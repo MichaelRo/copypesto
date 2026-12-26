@@ -78,20 +78,8 @@ extension ClipboardCard {
         renameFieldFocused = true
     }
 
-    @ViewBuilder
-    func renameableTitleChip<Content: View>(enabled: Bool = true, @ViewBuilder content: () -> Content) -> some View {
-        if enabled, isFocused, offers(.rename) {
-            Button {
-                guard NSEvent.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]) else { return }
-                beginRenamingTitle()
-            } label: {
-                content()
-            }
-            .buttonStyle(.plain)
-            .help("Rename")
-        } else {
-            content()
-        }
+    func renameableTitleChip<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
+        RenameableTitle(isActive: isFocused && offers(.rename), rename: beginRenamingTitle, content: content)
     }
 
     func titleKicker(_ title: String) -> some View {

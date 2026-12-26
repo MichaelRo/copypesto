@@ -319,6 +319,7 @@ struct GridView: View {
             displayLimit = Self.initialDisplayLimit
             keyboardRevealedID = nil
         }
+        .onChange(of: copyOnly) { _, _ in selection.clear() }
         .onChange(of: selection.count) { _, count in SelectionAnnouncement.announce(count: count) }
         .onChange(of: appState.isOverlayVisible) { _, visible in
             if !visible {

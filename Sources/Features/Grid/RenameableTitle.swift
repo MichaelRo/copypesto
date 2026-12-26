@@ -11,7 +11,8 @@ struct RenameableTitle<Content: View>: View {
 
     var body: some View {
         Button {
-            guard NSEvent.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]) else { return }
+            guard isActive,
+                  NSEvent.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]) else { return }
             rename()
         } label: {
             content()
@@ -19,5 +20,6 @@ struct RenameableTitle<Content: View>: View {
         .buttonStyle(.plain)
         .help(isActive ? Text("Rename") : Text(verbatim: ""))
         .allowsHitTesting(isActive)
+        .focusable(isActive)
     }
 }

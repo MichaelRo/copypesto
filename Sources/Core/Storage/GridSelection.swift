@@ -43,13 +43,12 @@ public struct GridSelection: Equatable, Sendable {
         ids.isEmpty ? [] : visible.filter { ids.contains($0) }
     }
 
-    /// Every picked clip: those on the shelf in its order, then those a search or a filter hides, in history order.
-    /// `history` is read only when something is hidden.
-    public func ordered(shown: [UUID], history: () -> [UUID]) -> [UUID] {
+    /// Every picked clip: those on the shelf in its order, then those a search or a filter hides, as `sortHidden`
+    /// orders them.
+    public func ordered(shown: [UUID], sortHidden: ([UUID]) -> [UUID]) -> [UUID] {
         let visible = ordered(in: shown)
         guard visible.count < ids.count else { return visible }
-        let seen = Set(visible)
-        return visible + history().filter { ids.contains($0) && !seen.contains($0) }
+        return visible + sortHidden(Array(ids.subtracting(visible)))
     }
 
     public func hiddenCount(shown: [UUID]) -> Int {

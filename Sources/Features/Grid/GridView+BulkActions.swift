@@ -8,7 +8,9 @@ import SwiftUI
 extension GridView {
     /// Every selected clip, also those a search or a filter hides now; the bar and the delete question say how many.
     var orderedSelection: [UUID] {
-        selection.ordered(shown: cachedFilteredIDs) { appState.historyStore?.items.map(\.id) ?? [] }
+        selection.ordered(shown: cachedFilteredIDs) { hidden in
+            clips(hidden).sorted { $0.timestamp > $1.timestamp }.map(\.id)
+        }
     }
 
     func clips(_ ids: [UUID]) -> [ClipboardItem] {
@@ -241,19 +243,16 @@ extension GridView {
 
     // MARK: Delete
 
-    /// The clip, or of several the ones not on the shelf now, by what their cards show.
-    func deletionNames(_ ids: [UUID]) -> ShelfDeleteConfirmation.Named {
-        let shown = Set(cachedFilteredIDs)
+    func deletionNames(_ ids: [UUID]) -> ShelfDeletion.Named {
         let filter = contentFilterNow
         let coveredByCover = isCoveredNow
-        func names(_ ids: [UUID]) -> [String] {
-            clips(ids).map {
-                let covered = coveredByCover || $0.isCoveredByContentFilter(in: filter)
-                return ShelfDeletion.name(of: $0, isCovered: covered && !revealedIDs.contains($0.id))
-            }
+        return ShelfDeletion.named(ids, shown: Set(cachedFilteredIDs)) { id in
+            guard let item = appState.historyStore?.item(for: id) else { return nil }
+            let covered = coveredByCover || item.isCoveredByContentFilter(in: filter)
+            return ShelfDeletion.name(
+                of: item,
+                isCovered: covered && !revealedIDs.contains(id) || appState.isWithheldByCollectionLock(item)
+            )
         }
-        if ids.count == 1 { return names(ids).first.map(ShelfDeleteConfirmation.Named.clip) ?? .nothing }
-        let hidden = ids.filter { !shown.contains($0) }
-        return hidden.isEmpty ? .nothing : .notShown(ShelfDeletion.list(names(hidden)))
     }
 }

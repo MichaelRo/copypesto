@@ -61,28 +61,33 @@ struct GridSelectionTests {
         #expect(selection.ordered(in: [a, b, c]) == [b, c])
     }
 
-    @Test("hidden clips follow the shown ones, in history order")
+    @Test("hidden clips follow the shown ones, in the order they are given")
     func whenSomeAreHidden_thenShownFirst() {
         var selection = GridSelection()
         selection.selectAll([a, b, c])
 
-        #expect(selection.ordered(shown: [c]) { [self.b, self.c, self.a] } == [c, b, a])
+        let ids = selection.ordered(shown: [c]) { hidden in
+            #expect(Set(hidden) == [self.a, self.b])
+            return [self.b, self.a]
+        }
+
+        #expect(ids == [c, b, a])
         #expect(selection.hiddenCount(shown: [c]) == 2)
     }
 
-    @Test("the history is not read while every picked clip is on the shelf")
-    func whenNothingIsHidden_thenHistoryIsNotRead() {
+    @Test("nothing is sorted while every picked clip is on the shelf")
+    func whenNothingIsHidden_thenNoSort() {
         var selection = GridSelection()
         selection.selectAll([a, b])
-        var reads = 0
+        var sorts = 0
 
-        let ids = selection.ordered(shown: [b, a, c]) {
-            reads += 1
-            return []
+        let ids = selection.ordered(shown: [b, a, c]) { hidden in
+            sorts += 1
+            return hidden
         }
 
         #expect(ids == [b, a])
-        #expect(reads == 0)
+        #expect(sorts == 0)
     }
 
     @Test("clear empties the selection")

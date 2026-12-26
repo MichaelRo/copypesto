@@ -179,13 +179,19 @@ extension GridView {
             displayedItems = sliced
             displayedIndexByID = indexByID
         }
-        selection.prune { id in
-            appState.historyStore?.item(for: id).map { !appState.isWithheldByCollectionLock($0) } ?? false
-        }
+        selection.prune(where: isStillOffered)
+        if let ids = pendingDelete, !ids.allSatisfy(isStillOffered) { pendingDelete = nil }
         guard isUpdate else { return }
         focusedIndex = ShelfFocus.resolvedIndex(focusedID: focusedID, previousIndex: focusedIndex, in: filtered.ids)
         // The ring's clip, whether or not the index moved: a filter can change the clip under the same index.
         focusedID = filtered.ids.indices.contains(focusedIndex) ? filtered.ids[focusedIndex] : nil
+    }
+
+    /// Whether a selected clip may still be acted on: not deleted, not expired and not behind a collection's lock.
+    private func isStillOffered(_ id: UUID) -> Bool {
+        guard let item = appState.historyStore?.item(for: id) else { return false }
+        let hasExpired = item.timedExpiry.map { $0 <= .now } ?? false
+        return !hasExpired && !appState.isWithheldByCollectionLock(item)
     }
 
     /// When sensitive clips are hidden they stay hidden, except in search mode where the person can opt in to seeing

@@ -269,7 +269,8 @@ extension GridView {
     func handleClick(_ click: ShelfClick, item: ClipboardItem) {
         let extendsSelection = !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift])
         let route = ShelfTap.route(
-            copyOnly: copyOnly, pastesOnClick: pasteImmediately, hasSelection: !selection.isEmpty,
+            copyOnly: copyOnly, pastesOnClick: pasteImmediately,
+            hasSelection: !selection.ordered(in: cachedFilteredIDs).isEmpty,
             extendsSelection: extendsSelection, click: click
         )
         if !isPinnedHost { appState.noteShelfClick(click, tap: route) }
@@ -342,6 +343,7 @@ extension GridView {
         }
         appState.notePastedInBackground(item, in: modelContext)
         Self.pasteLogger.log("[paste] closing the shelf to paste")
+        selection.clear()
         appState.close(.paste(item, payloadKind))
     }
 
@@ -357,6 +359,7 @@ extension GridView {
         }
         shelfActions.writeText(transformed, item.sensitivityRaw != nil)
         appState.notePastedInBackground(item, in: modelContext, plainText: transform == .stripFormatting)
+        selection.clear()
         appState.close(.paste(item, .text(transformed)))
     }
 
@@ -419,7 +422,8 @@ extension GridView {
 
     /// ⌘Return: Show or Hide the focused clip when it is covered.
     func showFocusedHidden() {
-        if selection.count > 1 {
+        // Nothing of the selection to show or hide on the shelf (a search can hide all of it): the focused clip.
+        if selection.count > 1, !revealPlan(orderedSelection).isEmpty {
             toggleReveal(orderedSelection)
             return
         }
@@ -569,6 +573,7 @@ extension GridView {
             cardInsertionBar = nil
             ShelfAnnouncement.opened(clipCount: cachedFilteredItems.count, isLocked: appState.isHistoryLocked)
         } else {
+            pendingDelete = nil
             firstIDAtClose = cachedFilteredIDs.first
             appState.filterChipCursor = nil
             appState.isEditingCollection = false

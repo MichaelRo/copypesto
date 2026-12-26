@@ -60,6 +60,7 @@ extension AppState {
         case .searchAllClips:
             showPinnedOnly = false
             selectedCollectionID = nil
+            appChipFilter = []
         }
     }
 

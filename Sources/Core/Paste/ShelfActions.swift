@@ -71,6 +71,30 @@ public enum ShelfDeletion {
         return line.map(quoted) ?? kind
     }
 
+    /// What the question names: the one clip, or those the person cannot see now.
+    public enum Named: Equatable, Sendable {
+        case nothing
+        case clip(String)
+        case notShown(String)
+
+        public var line: String? {
+            switch self {
+            case .nothing: nil
+            case let .clip(name): name
+            case let .notShown(names): String(localized: "Not shown now: \(names)")
+            }
+        }
+    }
+
+    /// A clip that is not on the shelf is always said to be so, also when it is the only one: the focused card would
+    /// otherwise pass for it.
+    public static func named(_ ids: [UUID], shown: Set<UUID>, name: (UUID) -> String?) -> Named {
+        let hidden = ids.filter { !shown.contains($0) }
+        if !hidden.isEmpty { return .notShown(list(hidden.compactMap(name))) }
+        guard ids.count == 1, let only = ids.first.flatMap(name) else { return .nothing }
+        return .clip(only)
+    }
+
     /// Up to three names, then how many more.
     public static func list(_ names: [String]) -> String {
         let shown = names.prefix(3).joined(separator: String(localized: ", "))

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import PestoCore
 import SwiftUI
 
 /// The question before clips are removed, drawn inside the shelf. A system alert sits in a window that never becomes
@@ -8,27 +9,12 @@ struct ShelfDeleteConfirmation: View {
     let count: Int
     /// How many clips ⌘Z will be able to bring back (`UndoPolicy`), which the question says honestly.
     let undoableCount: Int
-    let named: Named
+    let named: ShelfDeletion.Named
     let onConfirm: () -> Void
     let onCancel: () -> Void
     /// Moves VoiceOver onto the question, as the lock screen does, so the Return that follows is not a surprise.
     @AccessibilityFocusState private var isFocused: Bool
     @Environment(\.colorSchemeContrast) private var contrast
-
-    /// What the question names: the one clip, or those of a selection the person cannot see now.
-    enum Named: Equatable {
-        case nothing
-        case clip(String)
-        case notShown(String)
-
-        var line: String? {
-            switch self {
-            case .nothing: nil
-            case let .clip(name): name
-            case let .notShown(names): String(localized: "Not shown now: \(names)")
-            }
-        }
-    }
 
     private var title: String {
         count == 1 ? String(localized: "Delete this clip?") : String(localized: "Delete \(CountText.clips(count))?")

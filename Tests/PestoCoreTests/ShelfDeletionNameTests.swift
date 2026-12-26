@@ -47,4 +47,17 @@ struct ShelfDeletionNameTests {
         #expect(ShelfDeletion.list(["A", "B"]) == "A, B")
         #expect(ShelfDeletion.list(["A", "B", "C", "D", "E"]) == "A, B, C and 2 more")
     }
+
+    @Test("a clip a search hides is said not to be shown, also when it is the only one")
+    func whenTheOnlyClipIsHidden_thenNotShown() {
+        let shown = UUID()
+        let hidden = UUID()
+        let name: (UUID) -> String? = { $0 == shown ? "A" : "B" }
+
+        #expect(ShelfDeletion.named([hidden], shown: [shown], name: name) == .notShown("B"))
+        #expect(ShelfDeletion.named([shown], shown: [shown], name: name) == .clip("A"))
+        #expect(ShelfDeletion.named([shown, hidden], shown: [shown], name: name) == .notShown("B"))
+        #expect(ShelfDeletion.named([shown, UUID()], shown: [], name: name) == .notShown("A, B"))
+        #expect(ShelfDeletion.named([shown], shown: [shown]) { _ in nil } == .nothing)
+    }
 }

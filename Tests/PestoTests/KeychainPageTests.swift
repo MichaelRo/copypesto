@@ -156,6 +156,16 @@ extension HostedGlobals {
             }
         }
 
+        @Test("the welcome does not talk of clips a new person never had", arguments: [
+            KeyApproval.Stage.locked, .stillLocked, .unreachable
+        ])
+        func whenInTheWelcome_thenNoClipsAreClaimed(stage: KeyApproval.Stage) {
+            let words = KeychainPageWords(stage: stage, inWelcome: true).lines.joined()
+            #expect(!words.contains("deleted"))
+            #expect(!words.contains("still here"))
+            #expect(words.contains("Pesto encrypts your clips"))
+        }
+
         @Test("every stage has a title, and only the two where macOS has the question have no button")
         func everyStageSpeaks() {
             for stage in KeyApproval.Stage.allCases {

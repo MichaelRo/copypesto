@@ -8,7 +8,8 @@ struct KeychainPageWords: Equatable {
     /// Empty while macOS has the question.
     let button: String
 
-    init(stage: KeyApproval.Stage) {
+    /// In the welcome the person may have no clips yet, so nothing is said about theirs.
+    init(stage: KeyApproval.Stage, inWelcome: Bool = false) {
         switch stage {
         case .willAsk:
             title = String(localized: "macOS will ask for your password")
@@ -20,15 +21,15 @@ struct KeychainPageWords: Equatable {
             button = Self.goOn
         case .locked:
             title = String(localized: "Your keychain is locked")
-            lines = [Self.whyLocked, Self.unlockIt, Self.mayAskOnceMore]
+            lines = [inWelcome ? Self.needsKey : Self.whyLocked, Self.unlockIt, Self.mayAskOnceMore]
             button = Self.goOn
         case .stillLocked:
             title = String(localized: "Your keychain is still locked")
-            lines = [Self.stillLocked, Self.unlockIt]
+            lines = [inWelcome ? Self.needsKey : Self.stillLocked, Self.unlockIt]
             button = Self.again
         case .unreachable:
             title = String(localized: "Pesto can\u{2019}t reach your keychain")
-            lines = [Self.whyLocked, Self.untouched]
+            lines = inWelcome ? [Self.needsKey] : [Self.whyLocked, Self.untouched]
             button = Self.again
         case .asking:
             title = String(localized: "Type your password, then click Always Allow")
@@ -77,6 +78,11 @@ struct KeychainPageWords: Equatable {
     )
     private static let whyLocked = String(
         localized: "The key to your clips is in your keychain, and Pesto can\u{2019}t use it right now."
+    )
+    private static let needsKey = String(
+        localized: """
+        Pesto encrypts your clips with a key it keeps in your keychain, and it can\u{2019}t use it right now.
+        """
     )
     private static let stillLocked = String(
         localized: "Pesto needs it to open your clips. Nothing was deleted."

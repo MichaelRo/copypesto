@@ -61,6 +61,6 @@ struct KeychainCard: View {
     }
 
     private var words: KeychainPageWords {
-        KeychainPageWords(stage: stage)
+        KeychainPageWords(stage: stage, inWelcome: quit == nil)
     }
 }

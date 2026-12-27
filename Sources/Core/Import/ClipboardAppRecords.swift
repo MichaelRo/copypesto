@@ -36,6 +36,11 @@ struct ClipboardAppRecords {
         leftOut.add(reason, count)
     }
 
+    mutating func leaveOutOverBudget() {
+        isFull = true
+        leftOut.add(.overBudget, 1)
+    }
+
     var remainingBytes: Int {
         max(0, maxBytes - bytes)
     }

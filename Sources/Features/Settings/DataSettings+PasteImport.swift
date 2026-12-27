@@ -13,6 +13,8 @@ extension DataSettings {
             guard await ProtectedAction.permitted(reason: "Import clips from Paste") else {
                 return flash(.importPaste, "Not imported.")
             }
+            guard appState.libraryImport.epoch == epoch else { return }
+            appState.noteFreshAuthentication()
             if let preview = ImportFixture.preview(forApp: "Paste", in: ImportFixture.requested) {
                 return importPreview = preview
             }
@@ -67,6 +69,8 @@ extension DataSettings {
             guard await ProtectedAction.permitted(reason: "Import clips from \(app.name)") else {
                 return flash(.importPaste, "Not imported.")
             }
+            guard appState.libraryImport.epoch == epoch else { return }
+            appState.noteFreshAuthentication()
             if let preview = ImportFixture.preview(forApp: app.name, in: ImportFixture.requested) {
                 return importPreview = preview
             }
@@ -164,6 +168,11 @@ extension DataSettings {
                 await preview.source.discard()
                 return flash(.importPaste, "Not imported.")
             }
+            guard appState.libraryImport.epoch == epoch else {
+                await preview.source.discard()
+                return
+            }
+            appState.noteFreshAuthentication()
             guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else {
                 await preview.source.discard()
                 return

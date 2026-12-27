@@ -171,7 +171,12 @@ public enum ClipboardAppLibraryReader {
             guard let current else { return }
             guard !found.isFull else { return found.leaveOut(.overBudget) }
             guard !pieceLimitExceeded, bytes <= found.remainingBytes else {
-                return found.leaveOut(bytes > found.maxBytes || pieceLimitExceeded ? .tooLarge : .overBudget)
+                if bytes > found.maxBytes || pieceLimitExceeded {
+                    found.leaveOut(.tooLarge)
+                } else {
+                    found.leaveOutOverBudget()
+                }
+                return
             }
             add(current.item, completing(current.key, pieces), to: &found)
         }

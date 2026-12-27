@@ -20,6 +20,8 @@ extension DataSettings {
             guard await ProtectedAction.permitted(reason: "Import clips from a file") else {
                 return flash(.importPaste, "Not imported.")
             }
+            guard appState.libraryImport.epoch == epoch else { return }
+            appState.noteFreshAuthentication()
             let name: String
             let file: GenericFile
             do {

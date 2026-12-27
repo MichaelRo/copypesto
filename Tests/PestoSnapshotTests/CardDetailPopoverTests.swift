@@ -123,6 +123,14 @@ final class CardDetailPopoverTests: XCTestCase {
         snapshot(item, scheme: .dark)
     }
 
+    func test_text_hebrew_rtl() throws {
+        let item = try makeItem(
+            .text,
+            preview: "ארוחת ערב בשעה 19:30. להביא בזיליקום מהמרפסת ושמן זית טוב.\nשלום"
+        )
+        snapshot(item)
+    }
+
     func test_code_titled() throws {
         let item = try makeItem(
             .code,

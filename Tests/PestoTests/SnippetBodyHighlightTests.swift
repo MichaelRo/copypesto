@@ -48,4 +48,52 @@ struct SnippetBodyHighlightTests {
         #expect(view.hasMarkedText())
         #expect(isMarked(view))
     }
+
+    @Test("SnippetBodyEditor copies plain text, exits tokens on Return, and uses natural RTL paragraph direction")
+    func whenEditorHosted_thenPlainTextCopyReturnExitAndNaturalDirectionWork() throws {
+        var text = "Hi {{input:name}} there"
+        var insertion: SnippetInsertionRequest?
+        let editor = SnippetBodyEditor(
+            text: Binding(get: { text }, set: { text = $0 }),
+            pendingInsertion: Binding(get: { insertion }, set: { insertion = $0 }),
+            focusOnAppear: false,
+            accent: .controlAccentColor
+        )
+        let host = SafeHostingView(pesto: editor)
+        host.frame = NSRect(x: 0, y: 0, width: 320, height: 140)
+        host.layoutSubtreeIfNeeded()
+
+        let textView = try #require(Self.findTextView(in: host))
+        #expect(textView.defaultParagraphStyle?.baseWritingDirection == .natural)
+        #expect(textView.alignment == .natural)
+
+        // B49: writing selection via `writablePasteboardTypes` (what `copy(_:)` uses) writes UTF-8 plain text.
+        textView.setSelectedRange(NSRange(location: 0, length: 2))
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let wrote = textView.writeSelection(to: pasteboard, types: textView.writablePasteboardTypes)
+        #expect(wrote)
+        #expect(pasteboard.string(forType: .string) == "Hi")
+        #expect(pasteboard.data(forType: .rtf) == nil)
+
+        // B32: Return while selecting the question name moves caret right after `}}` without inserting a newline.
+        let nameRange = (textView.string as NSString).range(of: "name")
+        let tokenRange = (textView.string as NSString).range(of: "{{input:name}}")
+        textView.setSelectedRange(nameRange)
+        textView.insertNewline(nil)
+        #expect(textView.string == "Hi {{input:name}} there")
+        #expect(textView.selectedRange() == NSRange(location: NSMaxRange(tokenRange), length: 0))
+
+        // Outside a token, Return inserts a normal newline.
+        textView.insertNewline(nil)
+        #expect(textView.string == "Hi {{input:name}}\n there")
+    }
+
+    private static func findTextView(in view: NSView) -> NSTextView? {
+        if let tv = view as? NSTextView { return tv }
+        for subview in view.subviews {
+            if let found = findTextView(in: subview) { return found }
+        }
+        return nil
+    }
 }

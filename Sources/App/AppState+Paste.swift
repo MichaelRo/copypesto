@@ -189,7 +189,7 @@ extension AppState {
         let fileURLs = item.type == .file ? FileClip.urls(from: item.displayPreviewText) : []
         if FileClip.isGone(fileURLs) {
             attempt("Couldn’t paste this clip. Its files were moved or deleted.") { throw UnreadableClip() }
-            showToast?(.filesGone)
+            if !isOverlayVisible { showToast?(.filesGone) }
             return nil
         }
         let plaintext = item.blob.map { $0.decryptedData() }

@@ -32,6 +32,7 @@ final class HoverCardPanel: NSPanel {
         setAccessibilityLabel(String(localized: "Clip details"))
         hosting.allowsFirstMouse = true
         hosting.autoresizingMask = [.width, .height]
+        SafeHostingView.clipRoundedCorners(container, radius: 16)
         container.addSubview(hosting)
         container.onPointerInside = { [weak self] inside in self?.onPointerInside?(inside) }
         contentView = container
@@ -244,6 +245,7 @@ final class HoverCardHost {
             ? min(window.frame.maxY + Self.gap, screen.maxY - height)
             : max(window.frame.minY - Self.gap - height, screen.minY)
         panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
+        panel.invalidateShadow()
         if !panel.isVisible { panel.orderFront(nil) }
         presenting?.end()
         presenting = nil

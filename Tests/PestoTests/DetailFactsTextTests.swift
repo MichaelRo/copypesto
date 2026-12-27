@@ -71,4 +71,21 @@ struct DetailFactsTextTests {
 
         #expect(line.hasSuffix(" · Python · 3 lines"))
     }
+
+    @Test("editing a clip overrides the stored character count with the live draft length")
+    func whenCharacterCountOverrideGiven_thenLiveDraftCountIsReported() {
+        let item = ClipboardItem(
+            type: .text, previewText: "hello", contentHash: "abc", byteSize: 5, deviceID: "test", sequenceNumber: 1
+        )
+        item.textLength = 5
+        let draft = "hello world\nline two"
+
+        let facts = DetailFactsText.facts(
+            for: item, collectionName: nil, shownText: draft, wasCut: false,
+            characterCountOverride: draft.count
+        )
+
+        #expect(facts.contains(.characters(draft.count)))
+        #expect(!facts.contains(.characters(5)))
+    }
 }

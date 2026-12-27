@@ -13,12 +13,14 @@ enum DetailFactsText {
     }
 
     static func facts(
-        for item: ClipboardItem, collectionName: String?, shownText: String, wasCut: Bool, isRevealed: Bool = false
+        for item: ClipboardItem, collectionName: String?, shownText: String, wasCut: Bool, isRevealed: Bool = false,
+        characterCountOverride: Int? = nil
     )
     -> [DetailFact] {
         DetailPopoverContent.facts(.init(
             item, collectionName: collectionName, shownText: shownText, wasCut: wasCut, isRevealed: isRevealed,
-            rgb: item.type == .color ? colorComponents(of: item.gridPreview) : nil
+            rgb: item.type == .color ? colorComponents(of: item.gridPreview) : nil,
+            characterCountOverride: characterCountOverride
         ))
     }
 

@@ -29,6 +29,7 @@ struct CardDetailPopover: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
+    @Environment(\.layoutDirection) private var layoutDirection
 
     /// Text and code scroll past this, so a long clip cannot make the card cover the screen.
     private static let previewMaxHeight: CGFloat = 180
@@ -81,21 +82,23 @@ struct CardDetailPopover: View {
     private var content: some View {
         switch bodyKind {
         case .text:
+            let direction = resolvedDirection(for: shownText.text)
             if clip.isTemplate {
-                scrolling { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
+                scrolling(direction: direction) { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
             } else {
-                scrolling { Text(shownText.text).scaledFont(size: 12) }
+                scrolling(direction: direction) { Text(shownText.text).scaledFont(size: 12) }
             }
         case .markdown:
+            let direction = resolvedDirection(for: shownText.text)
             if clip.isTemplate {
-                scrolling { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
+                scrolling(direction: direction) { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
             } else if let attributed = renderedMarkdown {
-                scrolling { Text(attributed).scaledFont(size: 12).lineSpacing(3) }
+                scrolling(direction: direction) { Text(attributed).scaledFont(size: 12).lineSpacing(3) }
             } else {
-                scrolling { Text(shownText.text).scaledFont(size: 12) }
+                scrolling(direction: direction) { Text(shownText.text).scaledFont(size: 12) }
             }
         case .code:
-            scrolling(wraps: false) {
+            scrolling(wraps: false, direction: .leftToRight) {
                 Text(highlighted ?? AttributedString(shownText.text))
             }
         case .link:
@@ -112,12 +115,25 @@ struct CardDetailPopover: View {
         }
     }
 
+    private func resolvedDirection(for text: String) -> LayoutDirection {
+        switch TextDirection.natural(of: text) {
+        case .rightToLeft: .rightToLeft
+        case .leftToRight: .leftToRight
+        case nil: layoutDirection
+        }
+    }
+
     /// The card is as tall as the text up to the cap, then the text scrolls inside it, fading at each edge it continues
     /// past. Code does not wrap, so it can scroll sideways too. A scroll view on its own takes the whole cap, so the
     /// text reports its size and the scroll view is given the smaller of that and the cap.
-    private func scrolling(wraps: Bool = true, @ViewBuilder _ text: @escaping () -> some View) -> some View {
+    private func scrolling(
+        wraps: Bool = true, direction: LayoutDirection = .leftToRight, @ViewBuilder _ text: @escaping () -> some View
+    )
+    -> some View {
         func natural() -> some View {
-            text().fixedSize(horizontal: !wraps, vertical: true)
+            text()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: !wraps, vertical: true)
         }
         let size = textSize ?? CGSize(width: 0, height: Self.previewMaxHeight)
         let scrollsDown = size.height > Self.previewMaxHeight + 0.5
@@ -125,6 +141,7 @@ struct CardDetailPopover: View {
         return ScrollView(wraps ? [.vertical] : [.horizontal, .vertical]) {
             natural()
                 .frame(minWidth: Self.contentWidth, alignment: .leading)
+                .environment(\.layoutDirection, direction)
                 .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { measured in
                     textSize = measured
                     onScrollsChange?(
@@ -234,12 +251,15 @@ struct CardDetailPopover: View {
                             HoverCardCopyButton(quiet: factsStyle, copy: copy)
                         }
                     }
+                    let ocrDirection = resolvedDirection(for: inPicture)
                     ScrollView(.vertical) {
                         Text(inPicture)
                             .scaledFont(size: 12)
+                            .multilineTextAlignment(.leading)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minWidth: ocrWidth, alignment: .leading)
+                            .environment(\.layoutDirection, ocrDirection)
                             .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { size in
                                 ocrTextSize = size
                                 onScrollsChange?(size.height > Self.recognizedTextMaxHeight + 0.5)

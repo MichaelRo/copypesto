@@ -11,8 +11,6 @@ private struct ToastView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     let toast: StatusToast
     let onClick: (() -> Void)?
-    var holds = false
-    @State private var opacity: Double = 0
     @State private var isHovered = false
 
     private var symbolName: String {
@@ -45,7 +43,7 @@ private struct ToastView: View {
             Text(message)
                 .scaledFont(size: 13, weight: .medium)
                 .foregroundStyle(.primary)
-                .fixedSize()
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -62,20 +60,12 @@ private struct ToastView: View {
         .overlay(
             shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.4 : 0.14), lineWidth: 1)
         )
-        .opacity(opacity)
         .contentShape(shape)
         .onHover { isHovered = $0 }
         .onTapGesture { onClick?() }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(toast.isClickable ? .isButton : [])
         .accessibilityIdentifier(AccessibilityID.toast)
-        .onAppear {
-            withAnimation(Motion.animation(.pestoQuick)) { opacity = 1 }
-            guard !holds, !Motion.reduceMotion else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + toast.visibleSeconds - 0.6) {
-                withAnimation(Motion.animation(.pestoWash)) { opacity = 0 }
-            }
-        }
     }
 }
 
@@ -95,19 +85,26 @@ final class ToastWindowController {
         show(.manualPaste(toast), onClick: onClick)
     }
 
+    static func measuredSize(for toast: StatusToast, widest: CGFloat) -> NSSize {
+        let view = ToastView(toast: toast, onClick: nil)
+        let fit = SafeHostingView.measuredSize(pesto: view, in: CGSize(width: widest, height: 200))
+        return NSSize(width: min(max(fit.width, 220), widest), height: max(fit.height, 44))
+    }
+
     /// `anchor` is the menu bar icon's frame in screen coordinates (nil when the icon is hidden); a notice about a
     /// menu bar action appears under it.
     func show(_ toast: StatusToast, anchor: NSRect? = nil, holds: Bool = false, onClick: (() -> Void)? = nil) {
         dismissExisting()
 
         let screen = TargetScreen.current() ?? NSScreen.main
-        let hostingView = SafeHostingView(pesto: ToastView(toast: toast, onClick: onClick, holds: holds))
+        let view = ToastView(toast: toast, onClick: onClick)
+        let hostingView = SafeHostingView(pesto: view)
         hostingView.allowsFirstMouse = toast.isClickable
         // The text sets the width (a fixed width cut "This build does not check for updates." at larger text sizes).
-        let fit = hostingView.fittingSize
         let widest = max(220, (screen?.visibleFrame.width ?? 800) - 48)
-        let size = NSSize(width: min(max(fit.width, 220), widest), height: max(fit.height, 44))
+        let size = Self.measuredSize(for: toast, widest: widest)
         hostingView.frame = NSRect(origin: .zero, size: size)
+        SafeHostingView.clipRoundedCorners(hostingView, radius: 10)
 
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
@@ -120,6 +117,7 @@ final class ToastWindowController {
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
+        panel.hasShadow = true
         panel.ignoresMouseEvents = !toast.isClickable
         // Without these VoiceOver announces a borderless panel as "system dialog, group" (as for the shelf).
         panel.setAccessibilityRole(.window)
@@ -134,13 +132,40 @@ final class ToastWindowController {
             ))
         }
 
-        panel.orderFront(nil)
+        if Motion.reduceMotion {
+            panel.alphaValue = 1
+            panel.orderFront(nil)
+            panel.invalidateShadow()
+        } else {
+            panel.alphaValue = 0
+            panel.orderFront(nil)
+            panel.invalidateShadow()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.15
+                panel.animator().alphaValue = 1
+            }
+        }
         self.panel = panel
 
         guard !holds else { return }
+        scheduleDismiss(after: toast.visibleSeconds)
+    }
+
+    private func scheduleDismiss(after visibleSeconds: TimeInterval) {
         dismissTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(toast.visibleSeconds))
-            self?.dismissExisting()
+            let fadeLead = Motion.reduceMotion ? 0.0 : 0.5
+            let wait = max(0, visibleSeconds - fadeLead)
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self, let activePanel = self.panel else { return }
+            if !Motion.reduceMotion {
+                NSAnimationContext.runAnimationGroup({ context in
+                    context.duration = 0.5
+                    activePanel.animator().alphaValue = 0
+                }, completionHandler: nil)
+                try? await Task.sleep(for: .seconds(0.5))
+                guard !Task.isCancelled, self.panel === activePanel else { return }
+            }
+            self.dismissExisting()
         }
     }
 

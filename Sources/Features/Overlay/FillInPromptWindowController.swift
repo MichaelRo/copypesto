@@ -75,9 +75,15 @@ final class FillInPromptWindowController {
     private func show(_ model: FillInPromptModel) {
         let panel = FillInPromptPanel()
         panel.onEscape = { [weak self] in self?.finish(nil) }
-        let hosting = SafeHostingView(pesto: FillInPromptView(model: model))
+        let view = FillInPromptView(model: model)
+        let hosting = SafeHostingView(pesto: view)
+        let measured = SafeHostingView.measuredSize(
+            pesto: view, in: CGSize(width: 340, height: 640)
+        )
+        let size = CGSize(width: max(measured.width, 340), height: max(measured.height, 120))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        SafeHostingView.clipRoundedCorners(hosting, radius: 14)
         panel.contentView = hosting
-        let size = hosting.fittingSize
         panel.setContentSize(size)
         if let screen = TargetScreen.current() ?? NSScreen.main {
             let frame = screen.visibleFrame
@@ -88,6 +94,7 @@ final class FillInPromptWindowController {
         }
         self.panel = panel
         panel.makeKeyAndOrderFront(nil)
+        panel.invalidateShadow()
     }
 
     private func finish(_ fills: SnippetFills?) {

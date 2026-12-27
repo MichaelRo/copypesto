@@ -27,6 +27,21 @@ extension SafeHostingView {
         self.rootView = AnyView(Self.pestoRoot(rootView))
     }
 
+    /// Measures a Pesto view through `NSHostingController.sizeThatFits(in:)` so borderless panels do not rely on
+    /// `SafeHostingView.fittingSize`, which returns `.zero` on macOS 15 because `sizingOptions = []` (B1, B9).
+    static func measuredSize(pesto rootView: some View, in proposedSize: CGSize) -> CGSize {
+        NSHostingController(rootView: pestoRoot(rootView)).sizeThatFits(in: proposedSize)
+    }
+
+    /// Clips the hosted view's backing layer to a continuous rounded rectangle so WindowServer computes a rounded
+    /// panel shadow instead of square corners on macOS 26 (B52).
+    static func clipRoundedCorners(_ view: NSView, radius: CGFloat) {
+        view.wantsLayer = true
+        view.layer?.cornerRadius = radius
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+    }
+
     private static func pestoRoot(_ rootView: some View) -> some View {
         AccentedRoot(content: rootView).defaultAppStorage(AppDefaults.store)
     }

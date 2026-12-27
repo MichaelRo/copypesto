@@ -194,7 +194,7 @@ struct TextEditView: View {
                 .buttonStyle(.pestoLink)
                 .font(.caption)
                 .disabled(model.isNamingQuestion || model.isSaving)
-                .help("Turn the selected words into a question Pesto asks when you paste")
+                .help("Turn selected words into a question, or insert one at the cursor")
                 .accessibilityIdentifier(AccessibilityID.clipInspectorMakeSnippet)
         case .insert:
             SnippetFieldMenu(
@@ -249,8 +249,10 @@ struct TextEditView: View {
     private var facts: String? {
         guard let item else { return nil }
         let revealed = item.sensitivityRaw == nil ? model.isEditable : isSecretShown
+        let liveDraft = model.isEditable && revealed ? model.draft : nil
         let line = DetailFactsText.facts(
-            for: item, collectionName: nil, shownText: item.gridPreview, wasCut: false, isRevealed: revealed
+            for: item, collectionName: nil, shownText: liveDraft ?? item.gridPreview, wasCut: false,
+            isRevealed: revealed, characterCountOverride: liveDraft?.count
         )
         .filter { if case .collection = $0 { false } else { true } }
         return line.isEmpty ? nil : DetailFactsText.line(line, calendar: calendar, locale: locale)

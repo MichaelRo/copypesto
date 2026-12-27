@@ -49,6 +49,13 @@ struct SnippetBodyEditor: NSViewRepresentable {
     /// Make Question in the text's context menu, on the selection (ADR 0016); nil leaves it out.
     var makeQuestion: ((NSRange) -> Void)?
 
+    private static var naturalParagraphStyle: NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.baseWritingDirection = .natural
+        style.alignment = .natural
+        return style
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
     }
@@ -71,6 +78,10 @@ struct SnippetBodyEditor: NSViewRepresentable {
         textView.isAutomaticTextReplacementEnabled = false
         textView.font = font
         textView.textColor = .labelColor
+        let paragraphStyle = Self.naturalParagraphStyle
+        textView.defaultParagraphStyle = paragraphStyle
+        textView.alignment = .natural
+        textView.typingAttributes[.paragraphStyle] = paragraphStyle
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
@@ -240,8 +251,14 @@ private final class UndoableSnippetTextView: NSTextView {
         makeQuestion?(selectedRange())
     }
 
-    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
-        [.string]
+    override func insertNewline(_ sender: Any?) {
+        if !hasMarkedText(),
+           let exit = SnippetEditPolicy.tokenExitLocation(for: selectedRange(), in: string)
+        {
+            setSelectedRange(NSRange(location: exit, length: 0))
+            return
+        }
+        super.insertNewline(sender)
     }
 
     override func viewDidMoveToWindow() {

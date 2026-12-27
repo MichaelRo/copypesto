@@ -66,12 +66,44 @@ public enum SnippetEditPolicy {
         }
         .first { FillInParser.fields(in: $0.token).first == $0 }
         guard let field else { return nil }
-        let token = field.token
+        let needsLeadingSpace: Bool = {
+            guard selection.length == 0, selection.location > 0 else { return false }
+            let previous = ns.character(at: selection.location - 1)
+            // A UTF-16 low surrogate belongs to a non-BMP character (e.g. emoji); no Unicode whitespace lives outside
+            // the BMP, so a leading space is always appropriate.
+            guard let scalar = UnicodeScalar(previous) else { return true }
+            return !scalar.properties.isWhitespace
+        }()
+        let prefix = needsLeadingSpace ? " " : ""
+        let token = prefix + field.token
         let made = ns.replacingCharacters(in: selection, with: token)
-        let nameStart = selection.location + ("{{input:" as NSString).length
+        let nameStart = selection.location + (prefix as NSString).length + ("{{input:" as NSString).length
         return QuestionInsertion(
             text: made, nameRange: NSRange(location: nameStart, length: (field.label as NSString).length)
         )
+    }
+
+    /// When Return is pressed while naming or editing inside a `{{...}}` token, returns the UTF-16 offset right after
+    /// `}}` so Return finishes naming instead of inserting a newline that breaks the single-line token (B32). Whole-
+    /// document or multi-token selections that completely enclose the token are left alone so Return replaces them.
+    public static func tokenExitLocation(for selection: NSRange, in text: String) -> Int? {
+        guard selection.location != NSNotFound else { return nil }
+        let selectionEnd = NSMaxRange(selection)
+        for token in FillInParser.highlights(in: text) {
+            let start = token.range.location
+            let end = NSMaxRange(token.range)
+            if selection.length == 0 {
+                if selection.location > start, selection.location < end {
+                    return end
+                }
+            } else {
+                let strictlyEncloses = selection.location <= start && selectionEnd >= end
+                if !strictlyEncloses, NSIntersectionRange(token.range, selection).length > 0 {
+                    return end
+                }
+            }
+        }
+        return nil
     }
 
     private static func holdsPlaceholder(_ text: String) -> Bool {

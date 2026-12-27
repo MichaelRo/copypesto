@@ -58,9 +58,12 @@
             <string>copyToPesto</string>
             <key>NSPortName</key>
             <string>Pesto</string>
+            <key>NSRequiredContext</key>
+            <dict/>
             <key>NSSendTypes</key>
             <array>
                 <string>NSStringPboardType</string>
+                <string>public.utf8-plain-text</string>
             </array>
         </dict>
     </array>

@@ -39,4 +39,25 @@ struct TargetScreenChoiceTests {
     func whenNoScreens_thenNil() {
         #expect(TargetScreenChoice.index(windowCenter: nil, pointer: .zero, screenFrames: []) == nil)
     }
+
+    @Test("a pointer resting on the shared edge of stacked or side-by-side displays still picks that display")
+    func whenPointerOnScreenBoundaryEdge_thenScreenIsStillMatched() {
+        let bottom = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let top = CGRect(x: 0, y: 900, width: 1440, height: 900)
+
+        // Exact top edge of the upper display (maxY == 1800, excluded by half-open CGRect.contains).
+        #expect(TargetScreenChoice.index(
+            windowCenter: nil, pointer: CGPoint(x: 720, y: 1800), screenFrames: [bottom, top]
+        ) == 1)
+
+        // Exact right edge of the right display (maxX == 3360).
+        #expect(TargetScreenChoice.index(
+            windowCenter: nil, pointer: CGPoint(x: 3360, y: 500), screenFrames: [left, right]
+        ) == 1)
+
+        // Strict interior on the second display wins over the shared boundary edge of the first display.
+        #expect(TargetScreenChoice.index(
+            windowCenter: nil, pointer: CGPoint(x: 1440, y: 500), screenFrames: [left, right]
+        ) == 1)
+    }
 }

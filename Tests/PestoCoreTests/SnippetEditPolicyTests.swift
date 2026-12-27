@@ -125,4 +125,53 @@ struct SnippetEditPolicyTests {
         #expect(!SnippetEditPolicy.showsQuestions("Plain text"))
         #expect(!SnippetEditPolicy.showsQuestions("Unknown {{whatever this is}}"))
     }
+
+    @Test("inserting a question at the caret after text adds a separating space without doubling existing whitespace")
+    func whenCaretAfterNonWhitespace_thenSpaceIsInsertedBeforeToken() throws {
+        let afterWord = try #require(SnippetEditPolicy.makingQuestion(
+            in: "Hello", selection: NSRange(location: 5, length: 0), name: "name"
+        ))
+        #expect(afterWord.text == "Hello {{input:name}}")
+        #expect((afterWord.text as NSString).substring(with: afterWord.nameRange) == "name")
+
+        let atStart = try #require(SnippetEditPolicy.makingQuestion(
+            in: "", selection: NSRange(location: 0, length: 0), name: "name"
+        ))
+        #expect(atStart.text == "{{input:name}}")
+        #expect((atStart.text as NSString).substring(with: atStart.nameRange) == "name")
+
+        let afterNewline = try #require(SnippetEditPolicy.makingQuestion(
+            in: "Hello\n", selection: NSRange(location: 6, length: 0), name: "name"
+        ))
+        #expect(afterNewline.text == "Hello\n{{input:name}}")
+        #expect((afterNewline.text as NSString).substring(with: afterNewline.nameRange) == "name")
+
+        let afterEmojiText = "Hello 👋"
+        let afterEmoji = try #require(SnippetEditPolicy.makingQuestion(
+            in: afterEmojiText, selection: NSRange(location: (afterEmojiText as NSString).length, length: 0),
+            name: "name"
+        ))
+        #expect(afterEmoji.text == "Hello 👋 {{input:name}}")
+        #expect((afterEmoji.text as NSString).substring(with: afterEmoji.nameRange) == "name")
+    }
+
+    @Test("Return inside a snippet token exits to the end of the token instead of breaking it across lines")
+    func whenCaretOrSelectionInsideToken_thenTokenExitLocationMovesAfterClosingBraces() {
+        let text = "Hi {{input:name}} there"
+        let token = range(of: "{{input:name}}", in: text)
+        let name = range(of: "name", in: text)
+
+        #expect(SnippetEditPolicy.tokenExitLocation(for: name, in: text) == NSMaxRange(token))
+        #expect(SnippetEditPolicy.tokenExitLocation(
+            for: NSRange(location: token.location + 3, length: 0), in: text
+        ) == NSMaxRange(token))
+        #expect(SnippetEditPolicy.tokenExitLocation(
+            for: NSRange(location: NSMaxRange(token), length: 0), in: text
+        ) == nil)
+        #expect(SnippetEditPolicy.tokenExitLocation(for: NSRange(location: 0, length: 0), in: text) == nil)
+        // Selecting the whole document (⌘A) must still let Return replace the selection normally.
+        #expect(SnippetEditPolicy.tokenExitLocation(
+            for: NSRange(location: 0, length: (text as NSString).length), in: text
+        ) == nil)
+    }
 }

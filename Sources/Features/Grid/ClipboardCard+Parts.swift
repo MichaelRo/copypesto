@@ -272,16 +272,15 @@ extension ClipboardCard {
 
     private var secretTextBody: some View {
         let rawMask = item.localizedMaskedPreview ?? item.sensitivityMaskedPreview ?? "Secret"
-        let shortMask = item.sensitivity == .creditCard ? SecretMaskFormatter.shortCardMask(rawMask) : rawMask
+        let display = SecretMaskFormatter.parse(category: item.sensitivity, maskedPreview: rawMask)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 5) {
                 lockGlyph
-                if let category = item.sensitivity {
-                    Text(category.badgeLabel)
-                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
-                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                        .lineLimit(1)
-                }
+                Text(display.eyebrowLabel)
+                    .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Spacer(minLength: 0)
                 revealButton
             }
@@ -290,23 +289,8 @@ extension ClipboardCard {
                     .scaledFont(size: bodySize(12.5), design: .monospaced, maxScale: 1.25)
                     .lineLimit(textLineLimit)
                     .foregroundStyle(.primary)
-            } else if item.sensitivity == .creditCard, shortMask != rawMask {
-                ViewThatFits(in: .horizontal) {
-                    Text(rawMask)
-                        .scaledFont(size: bodySize(13), weight: .medium, design: .monospaced, maxScale: 1.2)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .pestoQuiet()
-                    Text(shortMask)
-                        .scaledFont(size: bodySize(13), weight: .medium, design: .monospaced, maxScale: 1.2)
-                        .lineLimit(1)
-                        .pestoQuiet()
-                }
             } else {
-                Text(rawMask)
-                    .scaledFont(size: bodySize(13), weight: .medium, design: .monospaced, maxScale: 1.25)
-                    .lineLimit(3)
-                    .pestoQuiet()
+                SecretMaskSpecimenBody(display: display, maskSize: bodySize(13))
             }
         }
     }

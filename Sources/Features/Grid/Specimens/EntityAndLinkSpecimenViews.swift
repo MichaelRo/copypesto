@@ -239,6 +239,10 @@ struct SmartLinkSpecimenView: View {
                 localhostBody(host: host, port: port, path: path)
             case let .mapPlace(provider, place):
                 mapPlaceBody(provider: provider, place: place)
+            case let .meeting(provider, host, roomCode):
+                meetingBody(provider: provider, host: host, roomCode: roomCode)
+            case let .mediaLink(provider, host, detail):
+                mediaLinkBody(provider: provider, host: host, detail: detail)
             case let .workspaceDoc(provider, title, breadcrumb):
                 workspaceDocBody(provider: provider, title: title, breadcrumb: breadcrumb)
             case let .breadcrumb(host, segments):
@@ -336,6 +340,56 @@ struct SmartLinkSpecimenView: View {
                 .scaledFont(size: scaled(15.5), weight: .semibold, maxScale: 1.05)
                 .foregroundStyle(.primary.opacity(0.94))
                 .lineLimit(2)
+                .truncationMode(.tail)
+        }
+    }
+
+    private func meetingBody(provider: String, host: String, roomCode: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: "video")
+                    .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                    .foregroundStyle(accent)
+                Text(provider)
+                    .scaledFont(size: 10.5, weight: .semibold, maxScale: 1.15)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+            }
+            Text(roomCode)
+                .scaledFont(size: scaled(15.5), weight: .semibold, design: .monospaced, maxScale: 1.05)
+                .monospacedDigit()
+                .foregroundStyle(.primary.opacity(0.94))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(host)
+                .scaledFont(size: 10.5, weight: .medium, maxScale: 1.1)
+                .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+    }
+
+    private func mediaLinkBody(provider: String, host: String, detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: shape.symbolName)
+                    .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                    .foregroundStyle(accent)
+                Text(provider)
+                    .scaledFont(size: 10.5, weight: .semibold, maxScale: 1.15)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                if let detail {
+                    Text(detail)
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(accent.opacity(0.12), in: Capsule())
+                }
+            }
+            Text(host)
+                .scaledFont(size: scaled(15), weight: .semibold, maxScale: 1.05)
+                .foregroundStyle(.primary.opacity(0.94))
+                .lineLimit(1)
                 .truncationMode(.tail)
         }
     }

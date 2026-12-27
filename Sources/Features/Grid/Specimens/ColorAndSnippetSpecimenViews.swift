@@ -61,12 +61,14 @@ struct ColorSwatchBackdrop: View {
 struct MicroDotAlphaGrid: View {
     @Environment(\.colorScheme) private var colorScheme
     var customBase: Color?
+    var darkDots: Bool?
 
     var body: some View {
         Canvas { ctx, size in
             let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bg))
-            let dotColor = colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.12)
+            let usesDarkDots = darkDots ?? (colorScheme != .dark)
+            let dotColor = usesDarkDots ? Color.black.opacity(0.14) : Color.white.opacity(0.16)
             let step: CGFloat = 6
             var y: CGFloat = 3
             while y < size.height {
@@ -149,6 +151,69 @@ struct SnippetSpecimenBody: View {
                 part.foregroundColor = Color.primary.opacity(contrast == .increased ? 0.78 : 0.56)
                 out.append(part)
             }
+        }
+        return out
+    }
+}
+
+/// C11: Calm Swiss Vault mask layout for all 9 secret categories (never reads plaintext).
+struct SecretMaskSpecimenBody: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+    let display: SecretMaskDisplay
+    let maskSize: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if display.isPEMBlock {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\u{2500}\u{2500} BEGIN KEY \u{2500}\u{2500}")
+                        .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.1)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                        .lineLimit(1)
+                    Text(display.maskBody)
+                        .scaledFont(size: maskSize, weight: .medium, design: .monospaced, maxScale: 1.2)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                        .lineLimit(1)
+                }
+            } else if let compact = display.compactMask, let tail = display.tailAccent {
+                ViewThatFits(in: .horizontal) {
+                    Text(attributed(lead: nil, body: display.maskBody, tail: tail))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Text(attributed(lead: nil, body: String(compact.dropLast(tail.count)), tail: tail))
+                        .lineLimit(1)
+                }
+            } else {
+                Text(attributed(lead: display.leadAccent, body: display.maskBody, tail: display.tailAccent))
+                    .lineLimit(2)
+            }
+            if let subline = display.subline {
+                Text(subline)
+                    .scaledFont(size: 10.5, weight: .medium, maxScale: 1.15)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func attributed(lead: String?, body: String, tail: String?) -> AttributedString {
+        var out = AttributedString()
+        if let lead {
+            var part = AttributedString(lead)
+            part.font = .system(size: maskSize, weight: .semibold, design: .monospaced)
+            part.foregroundColor = Color.primary.opacity(0.94)
+            out.append(part)
+        }
+        var mid = AttributedString(body)
+        mid.font = .system(size: maskSize, weight: .medium, design: .monospaced)
+        mid.foregroundColor = Color.primary.opacity(contrast == .increased ? 0.84 : 0.56)
+        out.append(mid)
+        if let tail {
+            var end = AttributedString(tail)
+            end.font = .system(size: maskSize, weight: .bold, design: .monospaced)
+            end.foregroundColor = Color.primary.opacity(0.96)
+            out.append(end)
         }
         return out
     }

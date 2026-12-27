@@ -3,8 +3,9 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-/// C2: Editorial Headline Rhythm, monospaced technical tokens (`v2.4.1`, `PR-1842`), and 2-line micro-notes.
+/// C2: Editorial Headline Rhythm, monospaced technical tokens (`v2.4.1`, `10.0.0.42/24`, UUIDs), and 2-line notes.
 struct ShortTextSpecimenView: View {
+    @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     let specimen: ShortTextSpecimen
@@ -30,6 +31,7 @@ struct ShortTextSpecimenView: View {
             let shownText = CardPreviewText.withBreakOpportunities(text)
             let isSingleToken = !text.contains(where: \.isWhitespace)
             let direction = resolvedDirection(for: text)
+            let effectiveTracking = (direction ?? layoutDirection) == .rightToLeft ? 0 : tracking
             Text(shownText)
                 .scaledFont(
                     size: shown,
@@ -37,7 +39,7 @@ struct ShortTextSpecimenView: View {
                     design: isMonospaced ? .monospaced : .default,
                     maxScale: 1.0
                 )
-                .tracking(tracking)
+                .tracking(effectiveTracking)
                 .monospacedDigit()
                 .foregroundStyle(.primary.opacity(0.92))
                 .lineLimit(lines)
@@ -51,12 +53,14 @@ struct ShortTextSpecimenView: View {
             let headSize = scaled(17)
             let subSize = scaled(13)
             let direction = resolvedDirection(for: headline + " " + subhead)
+            let headTracking: CGFloat = (direction ?? layoutDirection) == .rightToLeft ? 0 : -0.2
             VStack(alignment: .leading, spacing: 4) {
                 Text(headline)
                     .scaledFont(size: headSize, weight: .semibold, maxScale: 1.05)
-                    .tracking(-0.2)
+                    .tracking(headTracking)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.82)
                     .truncationMode(.tail)
                 Text(subhead)
                     .scaledFont(size: subSize, weight: .regular, maxScale: 1.1)
@@ -67,7 +71,70 @@ struct ShortTextSpecimenView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.top, hasTitle ? 0 : 4)
             .environment(\.layoutDirection, direction ?? layoutDirection)
+
+        case let .ipAddress(address, suffix):
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Image(systemName: "network")
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                        .foregroundStyle(accent)
+                    Text(suffix?.hasPrefix("/") == true ? "CIDR" : "IPv4")
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(address)
+                        .scaledFont(size: scaled(16.5), weight: .semibold, design: .monospaced, maxScale: 1.05)
+                        .monospacedDigit()
+                        .foregroundStyle(.primary.opacity(0.94))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if let suffix {
+                        Text(suffix)
+                            .scaledFont(size: scaled(12.5), weight: .semibold, design: .monospaced, maxScale: 1.05)
+                            .monospacedDigit()
+                            .foregroundStyle(accent)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.top, hasTitle ? 0 : 4)
+            .environment(\.layoutDirection, .leftToRight)
+
+        case let .uuid(prefix, rest):
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Image(systemName: "number")
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                        .foregroundStyle(accent)
+                    Text("UUID")
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                }
+                Text(uuidAttributed(prefix: prefix, rest: rest))
+                    .monospacedDigit()
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.top, hasTitle ? 0 : 4)
+            .environment(\.layoutDirection, .leftToRight)
         }
+    }
+
+    private func uuidAttributed(prefix: String, rest: String) -> AttributedString {
+        let size = max(10, scaled(13))
+        var head = AttributedString(prefix)
+        head.font = .system(size: size, weight: .semibold, design: .monospaced)
+        head.foregroundColor = Color.primary.opacity(0.94)
+        var tail = AttributedString(CardPreviewText.withBreakOpportunities(rest))
+        tail.font = .system(size: size, weight: .regular, design: .monospaced)
+        tail.foregroundColor = Color.primary.opacity(contrast == .increased ? 0.88 : 0.62)
+        head.append(tail)
+        return head
     }
 
     private func resolvedDirection(for text: String) -> LayoutDirection? {

@@ -124,7 +124,7 @@ extension ClipboardCard {
 
     private var adaptiveStudioMatte: some View {
         let matte = colorScheme == .dark ? Color(white: 0.78) : Color(white: 0.24)
-        return MicroDotAlphaGrid(customBase: matte)
+        return MicroDotAlphaGrid(customBase: matte, darkDots: colorScheme == .dark)
     }
 
     /// A link's picture card draws the person's title and the page title together on its gradient (`urlImageBody`), so

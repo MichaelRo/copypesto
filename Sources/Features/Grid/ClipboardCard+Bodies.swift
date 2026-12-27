@@ -13,6 +13,8 @@ extension ClipboardCard {
             ShortTextSpecimenView(specimen: short, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
         case let .entity(entity):
             EntitySpecimenView(specimen: entity, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
+        case let .table(table):
+            TabularSpecimenView(table: table, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
         case let .structuredText(structured):
             StructuredTextSpecimenView(
                 preview: structured, rawText: item.gridPreview, cardDimensions: cardDimensions,

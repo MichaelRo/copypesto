@@ -51,6 +51,15 @@ enum CardSpecimenPalette {
         Color(hex: diffRemovedHex(dark: dark)) ?? Color.red
     }
 
+    static func httpMethodColor(for method: String, accent: Color, dark: Bool) -> Color {
+        switch method.uppercased() {
+        case "GET", "HEAD", "OPTIONS": diffAdded(dark: dark)
+        case "PUT", "PATCH": Color(hex: stringHex(dark: dark)) ?? Color.orange
+        case "DELETE": diffRemoved(dark: dark)
+        default: accent
+        }
+    }
+
     /// Soft 15% family tint for file extension micro-tags (C8).
     static func fileExtensionTint(for ext: String, dark: Bool) -> Color {
         switch ext.uppercased() {

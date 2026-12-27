@@ -24,6 +24,8 @@ struct CodeSpecimenView: View {
                 jsonObjectBody(pairs: pairs, totalKeys: totalKeys)
             case let .jsonArray(items, totalCount):
                 jsonArrayBody(items: items, totalCount: totalCount)
+            case let .httpRequest(method, host, path, metaSummary):
+                httpRequestBody(method: method, host: host, path: path, metaSummary: metaSummary)
             case let .cli(commands):
                 cliBody(commands: commands)
             case let .diff(lines):
@@ -84,6 +86,39 @@ struct CodeSpecimenView: View {
                 Text("[ \(totalCount) ]")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
+            }
+        }
+    }
+
+    private func httpRequestBody(method: String, host: String, path: String?, metaSummary: String?) -> some View {
+        let isDark = colorScheme == .dark
+        let methodColor = CardSpecimenPalette.httpMethodColor(for: method, accent: accent, dark: isDark)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(method)
+                    .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.1)
+                    .foregroundStyle(methodColor)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(methodColor.opacity(isDark ? 0.18 : 0.12), in: RoundedRectangle(cornerRadius: 4))
+                Text(host)
+                    .scaledFont(size: max(10, scaled(13)), weight: .semibold, design: .monospaced, maxScale: 1.1)
+                    .foregroundStyle(.primary.opacity(0.94))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            if let path {
+                Text(path)
+                    .scaledFont(size: max(10, scaled(11.5)), weight: .regular, design: .monospaced, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+            }
+            if let metaSummary {
+                Text(metaSummary)
+                    .scaledFont(size: 10, weight: .medium, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
             }
         }
     }

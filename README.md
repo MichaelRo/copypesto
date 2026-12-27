@@ -161,7 +161,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   Pesto has no server that receives the file. Exporting text history as JSON on iPhone or iPad asks for fresh device
   authentication when the History Lock is on. On Mac, Pesto checks the lock after you choose the export destination.
 - **Sync between your devices.** *Sync with my other devices* is off until you turn it on, and per device: Macs,
-  iPhones and iPads. Each device writes its own encrypted files into a folder in iCloud Drive and merges the others',
+  iPhones and iPads. Each device writes its own encrypted files into a folder in iCloud Drive, or one you choose, and merges the others',
   with a key separate from the one that protects your history, a read-only list of the devices it has checked, *Reset
   Sync* if one is lost, and secrets staying on the device that copied them unless you choose. An iPhone or iPad joins by scanning a
   one-time pairing code in Pesto, which holds no key. Deleting a clip on one device deletes it

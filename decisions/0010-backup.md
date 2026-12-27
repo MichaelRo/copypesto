@@ -32,7 +32,8 @@ against overwriting a good backup with a damaged or shrunken history.
 - Every chunk's AAD is `SHA256(header | file id)` plus chunk index and an `isManifest` flag, preventing header
   tampering, reordering, truncation, duplication or cross-file chunk splicing even when automatic backups reuse a header.
 - Records carry items (with curation, `copiedAt`, `collectionOrder`, plain SHA-256 content digest, optional `isRemote`),
-  collections, user tombstones (`DeletionReason.user` only, 1-year lifetime; never retention/wipe deletions), and on Mac
+  collections, user tombstones (`DeletionReason.user` only, 1-year lifetime; never retention/wipe deletions, nor the
+  tombstones Clear History writes for sync, so a backup can still bring cleared clips back, ADR 0017), and on Mac
   a kind-4 settings record (never History Lock, screen-share blur, exclusions, link previews, per-Mac window/onboarding
   state, or backup/sync bookkeeping; validated per setting; destructive/shorter-retention settings held back behind
   explicit opt-in on restore). Clips over 10 MB and password-manager credentials are always excluded; secrets are
@@ -57,7 +58,7 @@ against overwriting a good backup with a damaged or shrunken history.
 - `AutoBackupGuard` refuses replacement if the store is in-memory, the existing file belongs to another key, any blob
   fails decryption (`BackupExportSummary.unreadableIDs`), the user kept the backup after Clear Everything, or clip count
   falls below half the high-water baseline (histories < 10 clips exempt; baseline drops only on confirmed replace or
-  deliberate retention/clear removals).
+  deliberate retention/clear removals, here or on a synced device).
 - Clear Everything with *Delete Backup* forgets the last backup's date, and says so when the file could not be deleted.
 
 **iOS manual backup (`ManualBackupWriter`).**

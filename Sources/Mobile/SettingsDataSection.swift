@@ -62,6 +62,7 @@ struct SettingsClearSection: View {
                             :
                             "This deletes every clip that is not pinned or in a collection. It can\u{2019}t be undone."
                     )
+                    if appState.sync?.isEnabled == true { Text(verbatim: SyncCopy.clearReachesDevices) }
                 }
         } footer: {
             Text(

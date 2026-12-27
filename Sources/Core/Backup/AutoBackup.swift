@@ -67,10 +67,11 @@ public struct AutoBackupSettings {
 
     /// Clips left on purpose (the retention policy expiring them, or the person clearing a range after confirming)
     /// are not a history that went missing, so the next backup is judged against what is left. A shrink nobody asked
-    /// for is still caught: it is not reported here.
-    public func lowerBaseline(by removed: Int) {
+    /// for is still caught: it is not reported here. The clips that went may be newer than the last backup, so the
+    /// baseline never falls below the `remaining` ones.
+    public func lowerBaseline(by removed: Int, remaining: Int) {
         guard removed > 0, let baseline = lastClipCount else { return }
-        lastClipCount = max(0, baseline - removed)
+        lastClipCount = max(0, baseline - removed, min(baseline, remaining))
     }
 
     /// The file is gone with the history, so nothing says "Up to date" about it any more.

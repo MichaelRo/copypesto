@@ -208,22 +208,24 @@ struct CapturePasteLinksAndQRTests {
 
     @Test("late barcode scan finishing after invalidate or clearCache never refills cache")
     func whenInvalidatedOrClearedDuringScan_thenCacheRemainsEmpty() async throws {
-        guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
-        let qrPNG = try renderQRPNG(message: "https://copypesto.net/sec024")
+        try await BarcodeDetector.$taskScope.withValue(.init()) {
+            guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
+            let qrPNG = try renderQRPNG(message: "https://copypesto.net/sec024")
 
-        let id1 = UUID()
-        _ = await BarcodeDetector.detect(id: id1, contentHash: "h1") {
-            BarcodeDetector.invalidate(id: id1)
-            return qrPNG
-        }
-        #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
+            let id1 = UUID()
+            _ = await BarcodeDetector.detect(id: id1, contentHash: "h1") {
+                BarcodeDetector.invalidate(id: id1)
+                return qrPNG
+            }
+            #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
 
-        let id2 = UUID()
-        _ = await BarcodeDetector.detect(id: id2, contentHash: "h2") {
-            BarcodeDetector.clearCache()
-            return qrPNG
+            let id2 = UUID()
+            _ = await BarcodeDetector.detect(id: id2, contentHash: "h2") {
+                BarcodeDetector.clearCache()
+                return qrPNG
+            }
+            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
         }
-        #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
     }
 
     @Test("image analysis produces a single bounded PNG reusable by BarcodeDetector")

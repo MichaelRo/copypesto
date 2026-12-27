@@ -37,6 +37,7 @@ final class SyncDeviceListTests {
         let b = try SyncMac(name: name, folder: folder, time: time)
         await b.controller.turnOn()
         b.controller.askAnotherMac()
+        if case .chooseApprover = b.controller.flow { b.controller.askForKey(from: a.controller.env.deviceID) }
         a.controller.refresh()
         try a.controller.allow(#require(a.controller.pendingJoin))
         b.controller.refresh()

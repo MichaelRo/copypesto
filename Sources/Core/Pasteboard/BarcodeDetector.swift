@@ -12,17 +12,29 @@ public enum BarcodeDetector {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Barcode")
     private static let queue = DispatchQueue(label: "\(AppIdentity.logSubsystem).barcode", qos: .utility)
 
-    private struct CacheKey: Hashable {
+    fileprivate struct CacheKey: Hashable {
         let id: UUID
         let contentHash: String
     }
 
-    private struct CacheState {
+    fileprivate struct CacheState {
         var entries: [CacheKey: [BarcodePayload]] = [:]
         var generations = InvalidationGenerations()
     }
 
-    private static let cache = Mutex<CacheState>(CacheState())
+    /// The app has one, `.shared`. A parallel test binds `$taskScope`, so another suite's `clearCache()` cannot empty
+    /// what it has just stored.
+    final class CacheScope: Sendable {
+        static let shared = CacheScope()
+
+        fileprivate let state = Mutex(CacheState())
+    }
+
+    @TaskLocal static var taskScope: CacheScope?
+
+    private static var cache: CacheScope {
+        taskScope ?? .shared
+    }
 
     private static let supportedSymbologies: [VNBarcodeSymbology] = [
         .qr,
@@ -63,7 +75,7 @@ public enum BarcodeDetector {
     }
 
     public static func cached(id: UUID, contentHash: String) -> [BarcodePayload]? {
-        cache.withLock { $0.entries[CacheKey(id: id, contentHash: contentHash)] }
+        cache.state.withLock { $0.entries[CacheKey(id: id, contentHash: contentHash)] }
     }
 
     public static func detect(
@@ -73,7 +85,7 @@ public enum BarcodeDetector {
     ) async
     -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
-        let (hit, startVersion) = cache.withLock { state in
+        let (hit, startVersion) = cache.state.withLock { state in
             (state.entries[key], state.generations.token(for: id))
         }
         if let hit { return hit }
@@ -92,7 +104,7 @@ public enum BarcodeDetector {
     ) async
     -> [BarcodePayload] {
         let key = CacheKey(id: id, contentHash: contentHash)
-        let (hit, startVersion) = cache.withLock { state in
+        let (hit, startVersion) = cache.state.withLock { state in
             (state.entries[key], state.generations.token(for: id))
         }
         if let hit { return hit }
@@ -105,7 +117,7 @@ public enum BarcodeDetector {
     private static func storeIfCurrent(
         _ detected: [BarcodePayload], key: CacheKey, id: UUID, startVersion: InvalidationGenerations.Token
     ) {
-        cache.withLock { state in
+        cache.state.withLock { state in
             guard state.generations.token(for: id) == startVersion else { return }
             if state.entries.count > 128 { state.entries.removeAll() }
             state.entries[key] = detected
@@ -146,14 +158,14 @@ public enum BarcodeDetector {
     }
 
     public static func invalidate(id: UUID) {
-        cache.withLock { state in
+        cache.state.withLock { state in
             state.generations.invalidate(id: id)
             state.entries = state.entries.filter { $0.key.id != id }
         }
     }
 
     public static func clearCache() {
-        cache.withLock { state in
+        cache.state.withLock { state in
             state.generations.invalidateAll()
             state.entries.removeAll()
         }

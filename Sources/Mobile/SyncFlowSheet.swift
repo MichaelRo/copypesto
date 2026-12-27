@@ -115,6 +115,16 @@ struct SyncFlowSheet: View {
                     Task { if await sync.permitsProtectedAction() { confirmsReset = true } }
                 }
             }
+        case let .chooseApprover(devices):
+            Section {
+                ForEach(devices) { device in
+                    Button(SyncDeviceName.isolated(device.name)) { sync.askForKey(from: device.id) }
+                }
+            } header: {
+                Text("Which device do you have at hand?")
+            } footer: {
+                Text("It shows a request, and you check that the words on both screens match.")
+            }
         case let .pairing(words, approver):
             Section {
                 Text("\(approver) shows a request from this \(device.name). Confirm both screens show the same words.")
@@ -299,7 +309,7 @@ struct SyncFlowSheet: View {
         case .codeExpired, .codeScannedTwice:
             ToolbarItem(placement: .cancellationAction) { Button("Close") { sync.cancelFlow() } }
             ToolbarItem(placement: .confirmationAction) { Button("Show New Code") { sync.showPairingCode() } }
-        case .idle, .iCloudKeychainOff, .needsKey, .pairing, .waitingForPeer, .waitingForApproval:
+        case .idle, .iCloudKeychainOff, .needsKey, .chooseApprover, .pairing, .waitingForPeer, .waitingForApproval:
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sync.cancelFlow() } }
         }
     }

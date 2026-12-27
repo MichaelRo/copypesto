@@ -38,7 +38,9 @@ extension StorageService {
         guard let existing = try modelContext.fetch(byID).first, !existing.isDeleted else { return false }
         existing.contentHash = hash // upgrades an item stored under the old plain hash
         if !onlyAdvanceTimestamp || now > existing.timestamp {
-            existing.bringToFront(at: now)
+            existing.moveForward(
+                to: now, copiedHere: recordsLocalCapture && !onlyAdvanceTimestamp && isRemote != true
+            )
         }
         if let collectionID, try !assignCollectionOnlyIfUnfiled || isUnfiled(existing.collectionID) {
             existing.collectionID = collectionID

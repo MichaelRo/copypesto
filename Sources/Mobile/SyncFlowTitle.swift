@@ -28,6 +28,7 @@ struct SyncFlowTitle: Equatable {
         case .needsKey, .waitingForApproval, .waitingForPeer: needsKey(device)
         case .codeExpired: String(localized: "Code Expired")
         case .showingCode, .allowScanned, .codeScannedTwice: String(localized: "Pairing Code")
+        case .chooseApprover: String(localized: "Choose a Device")
         case .pairing: String(localized: "Check These Words")
         case .enterRecoveryKey: String(localized: "Recovery Key")
         case .recoveryKey: String(localized: "Your Recovery Key")

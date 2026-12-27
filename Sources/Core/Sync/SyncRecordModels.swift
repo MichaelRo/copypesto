@@ -15,6 +15,9 @@ public struct SyncCuration: Codable, Equatable, Sendable {
     /// When the clip was first copied, once a use has moved its `timestamp` on (ADR 0007). Absent from records
     /// written before it existed and for a clip never used.
     public var copiedAt: Date?
+    /// When the person last copied this clip again on the sending device, which moves it to the front on the others
+    /// (ADR 0017). A paste never sets it. Absent until the first time; a build that predates it ignores it.
+    public var copiedAgainAt: Date?
     public var isPinned = false
     public var expiresAt: Date?
     /// Whether the clip is flagged as sensitive/NSFW (either by screening or manually). Optional for older logs.
@@ -41,6 +44,14 @@ public struct SyncItemRecord: Codable, Equatable, Sendable {
     public var isRemote = false
     public var blobName: String?
     public var curation = SyncCuration()
+    /// When the clip's words and curation last changed, in a record written because the clip was only copied again
+    /// (ADR 0017). Absent when the record's own stamp says it. A build that predates it goes by the record's stamp.
+    public var edited: SyncStamp?
+
+    /// Never later than the record, whatever it claims.
+    public func editStamp(in record: SyncStamp) -> SyncStamp {
+        edited.map { min($0, record) } ?? record
+    }
 
     public init(id: UUID, plainHash: String, mimeType: String, timestamp: Date) {
         self.id = id
@@ -87,11 +98,21 @@ public struct SyncTombstoneRecord: Codable, Equatable, Sendable {
     public var id: UUID
     public var kind: Kind
     public var plainHash: String?
+    /// True when Clear History took the clip: a pinned or filed copy stays, and a backup may bring the clip back
+    /// (ADR 0010, ADR 0017). Absent for a single delete. A build that predates it reads an ordinary deletion.
+    public var cleared: Bool?
+    /// The stamp of the last edit the clearing device knew of (ADR 0017), so a device that never read an unpinning does
+    /// not take its old pin for a newer one. Only beside `cleared`; absent from records written before it existed.
+    public var clearedEdit: SyncStamp?
 
-    public init(id: UUID, kind: Kind, plainHash: String? = nil) {
+    public init(
+        id: UUID, kind: Kind, plainHash: String? = nil, cleared: Bool? = nil, clearedEdit: SyncStamp? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.plainHash = plainHash
+        self.cleared = cleared
+        self.clearedEdit = clearedEdit
     }
 }
 

@@ -61,16 +61,28 @@ private final class FakeDecoderConnection: XPCConnectionHandle, @unchecked Senda
     }
 }
 
+private struct FakeSignalsReply {
+    let ok: Bool
+    let kindRaw: String?
+    let hasTransparency: Bool
+    let lightTriState: Int
+}
+
 private final class FakeDecoderProxy: NSObject, ImageDecoderXPCProtocol, @unchecked Sendable {
     let connectionID: Int
     let handleThumbnail: @Sendable (Int, Data, @escaping @Sendable (Data?) -> Void) -> Void
+    let handlePictureSignals: @Sendable (Data) -> FakeSignalsReply
 
     init(
         connectionID: Int,
-        handleThumbnail: @escaping @Sendable (Int, Data, @escaping @Sendable (Data?) -> Void) -> Void
+        handleThumbnail: @escaping @Sendable (Int, Data, @escaping @Sendable (Data?) -> Void) -> Void,
+        handlePictureSignals: @escaping @Sendable (Data) -> FakeSignalsReply = { _ in
+            FakeSignalsReply(ok: false, kindRaw: nil, hasTransparency: false, lightTriState: -1)
+        }
     ) {
         self.connectionID = connectionID
         self.handleThumbnail = handleThumbnail
+        self.handlePictureSignals = handlePictureSignals
     }
 
     func thumbnailPNG(data: Data, maxPixel _: Int, reply: @escaping (Data?) -> Void) {
@@ -112,8 +124,9 @@ private final class FakeDecoderProxy: NSObject, ImageDecoderXPCProtocol, @unchec
         reply(nil)
     }
 
-    func pictureSignals(data _: Data, reply: @escaping (Bool, String?, Bool) -> Void) {
-        reply(false, nil, false)
+    func pictureSignals(data: Data, reply: @escaping (Bool, String?, Bool, Int) -> Void) {
+        let result = handlePictureSignals(data)
+        reply(result.ok, result.kindRaw, result.hasTransparency, result.lightTriState)
     }
 
     func screeningFrames(data _: Data, maxPixel _: Int, maxFrames _: Int, reply: @escaping (Data?) -> Void) {
@@ -267,5 +280,45 @@ struct XPCHelperChannelTests {
         async let second = client.thumbnailPNG(from: Data("after-2".utf8), maxPixel: 32)
         #expect(await first == Data("after-1".utf8))
         #expect(await second == Data("after-2".utf8))
+    }
+
+    @Test("pictureSignals decodes the 4-argument lightTriState wire encoding cleanly (1, 0, -1)")
+    func whenPictureSignalsReturnedOverXPC_thenLightTriStateDecodesAccurately() async throws {
+        let client = XPCImageDecoderClient(
+            maxConcurrent: 2,
+            requestTimeout: .seconds(1),
+            connectionFactory: {
+                FakeDecoderConnection(id: 1) { connID in
+                    FakeDecoderProxy(
+                        connectionID: connID,
+                        handleThumbnail: { _, data, reply in reply(data) },
+                        handlePictureSignals: { data in
+                            switch String(bytes: data, encoding: .utf8) {
+                            case "light":
+                                FakeSignalsReply(ok: true, kindRaw: nil, hasTransparency: true, lightTriState: 1)
+                            case "dark":
+                                FakeSignalsReply(ok: true, kindRaw: nil, hasTransparency: true, lightTriState: 0)
+                            default:
+                                FakeSignalsReply(
+                                    ok: true, kindRaw: "screenshot", hasTransparency: false, lightTriState: -1
+                                )
+                            }
+                        }
+                    )
+                }
+            }
+        )
+
+        let light = try #require(await client.pictureSignals(from: Data("light".utf8)))
+        #expect(light.hasTransparency)
+        #expect(light.isPredominantlyLight == true)
+
+        let dark = try #require(await client.pictureSignals(from: Data("dark".utf8)))
+        #expect(dark.hasTransparency)
+        #expect(dark.isPredominantlyLight == false)
+
+        let opaque = try #require(await client.pictureSignals(from: Data("opaque".utf8)))
+        #expect(!opaque.hasTransparency)
+        #expect(opaque.isPredominantlyLight == nil)
     }
 }

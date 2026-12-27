@@ -188,7 +188,9 @@ extension StorageService {
             )
         try applySensitivity(mask, preview: mask.maskedPreview, to: item)
         item.embeddingData = nil
-        item.updateMetadata { $0.signature = nil }
+        item.updateMetadata { $0.signature = nil
+            $0.entityHint = nil
+        }
         recognizedTexts.delete(ids: [item.id])
         ThumbnailService.invalidate(id: item.id)
         BarcodeDetector.invalidate(id: item.id)
@@ -202,9 +204,7 @@ extension StorageService {
     /// (its plain SHA-256), whatever id each device gave it, so two Macs that copied the same words never disagree
     /// about which one is "the" clip; this device keeps its own id.
     private func applyItem(
-        _ record: SyncRecord,
-        blob: @Sendable (String) -> Data?,
-        summary: inout SyncApplySummary
+        _ record: SyncRecord, blob: @Sendable (String) -> Data?, summary: inout SyncApplySummary
     ) async throws {
         guard let meta = try? record.decodeMetadata(SyncItemRecord.self) else {
             summary.failed += 1

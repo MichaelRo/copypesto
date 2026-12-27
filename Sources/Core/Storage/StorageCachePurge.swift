@@ -10,5 +10,6 @@ enum StorageCachePurge {
         ThumbnailService.clearAll()
         LinkPreviewCache.shared.clear()
         BarcodeDetector.clearCache()
+        CardSpecimen.clearCache()
     }
 }

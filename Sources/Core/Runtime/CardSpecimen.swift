@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+
+/// Inputs to `CardSpecimen.decide(_:)`. Gate 0 invariant: `isConcealed` MUST be `true` whenever a card is covered for
+/// screen sharing, blurred by the content filter, masked as a secret (`sensitivityRaw != nil`), or pending analysis.
+public struct CardSpecimenInput: Sendable {
+    public let type: ClipboardType
+    public let text: String
+    public let isConcealed: Bool
+    public let isTemplate: Bool
+    public let detectedLanguage: String?
+    public let entityHint: EntityCardSpecimen?
+    public let linkPictureShown: Bool
+    public let hasLinkMetadata: Bool
+    public let picture: CardTreatmentInput.Picture?
+    public let colorFill: HexColorComponents?
+    public let backdropIsDark: Bool
+
+    public init(
+        type: ClipboardType,
+        text: String,
+        isConcealed: Bool,
+        isTemplate: Bool = false,
+        detectedLanguage: String? = nil,
+        entityHint: EntityCardSpecimen? = nil,
+        linkPictureShown: Bool = false,
+        hasLinkMetadata: Bool = false,
+        picture: CardTreatmentInput.Picture? = nil,
+        colorFill: HexColorComponents? = nil,
+        backdropIsDark: Bool = false
+    ) {
+        self.type = type
+        self.text = text
+        self.isConcealed = isConcealed
+        self.isTemplate = isTemplate
+        self.detectedLanguage = detectedLanguage
+        self.entityHint = entityHint
+        self.linkPictureShown = linkPictureShown
+        self.hasLinkMetadata = hasLinkMetadata
+        self.picture = picture
+        self.colorFill = colorFill
+        self.backdropIsDark = backdropIsDark
+    }
+}
+
+/// Canonical cross-platform clip card specimen decision engine (PR B) shared by Mac, iOS/iPadOS, Keyboard, AutoFill,
+/// and Widgets. Every text/code/link/entity classification is `StringMemo`-cached with bounded 500-char keys
+/// (`< 0.05 ms` warm/cold), purged on History Lock / Clear History (`clearCache()`), and runs strictly AFTER
+/// concealment gates (`isConcealed == true` always returns `.standard`).
+public enum CardSpecimen: Equatable, Sendable {
+    case standard
+    case fullBleedPicture(PictureFit, isAnimated: Bool)
+    case fullBleedColor(ink: CardInk, fill: HexColorComponents)
+    case glyph(GlyphSpecimen)
+    case shortText(ShortTextSpecimen)
+    case entity(EntityCardSpecimen)
+    case structuredText(StructuredTextPreview)
+    case code(CodeCardSpecimen)
+    case hostFirstLink(LinkDisplay, shape: LinkShape)
+
+    /// True when the specimen displays the entire clip on its face, so the footer omits redundant character counts.
+    public var showsWholeClip: Bool {
+        switch self {
+        case .glyph, .shortText, .entity: true
+        default: false
+        }
+    }
+
+    private static let memoCapacity = 6000
+    private static let textMemo = StringMemo<CardSpecimen>(capacity: memoCapacity)
+    private static let codeMemo = StringMemo<CodeCardSpecimen>(capacity: memoCapacity)
+    private static let linkShapeMemo = StringMemo<LinkShape>(capacity: memoCapacity)
+
+    /// Purges all cached plaintext specimen keys and values on History Lock or Clear History (ADR 0002, ADR 0003).
+    public static func clearCache() {
+        textMemo.clear()
+        codeMemo.clear()
+        linkShapeMemo.clear()
+        LinkDisplay.clearCache()
+    }
+
+    public static func decide(_ input: CardSpecimenInput) -> CardSpecimen {
+        guard !input.isConcealed else { return .standard }
+        switch input.type {
+        case .image:
+            guard let picture = input.picture else { return .standard }
+            return .fullBleedPicture(picture.fit, isAnimated: picture.isAnimated)
+        case .color:
+            guard let fill = input.colorFill else { return .standard }
+            return .fullBleedColor(
+                ink: CardInk.forFill(fill, backdropIsDark: input.backdropIsDark),
+                fill: fill
+            )
+        case .url:
+            guard !input.linkPictureShown, !input.hasLinkMetadata,
+                  let link = LinkDisplay.parse(input.text) else { return .standard }
+            let shape = linkShape(host: link.host, path: link.rest)
+            return .hostFirstLink(link, shape: shape)
+        case .code:
+            return .code(codeSpecimen(for: input.text, language: input.detectedLanguage))
+        case .text:
+            return decideText(input)
+        case .file:
+            return .standard
+        }
+    }
+
+    private static func decideText(_ input: CardSpecimenInput) -> CardSpecimen {
+        if input.isTemplate { return .standard }
+        let bounded = boundedPreview(input.text)
+        let pure = textMemo.value(for: bounded) {
+            if let glyph = GlyphSpecimen.parse(bounded) { return .glyph(glyph) }
+            if let instantEntity = EntityCardSpecimen.parseInstant(bounded) { return .entity(instantEntity) }
+            if let structured = StructuredTextPreview.parse(bounded) { return .structuredText(structured) }
+            if let short = ShortTextSpecimen.parse(bounded) { return .shortText(short) }
+            return .standard
+        }
+        if let cachedHint = input.entityHint {
+            switch pure {
+            case .glyph, .entity:
+                return pure
+            default:
+                return .entity(cachedHint)
+            }
+        }
+        return pure
+    }
+
+    public static func codeSpecimen(for text: String, language: String? = nil) -> CodeCardSpecimen {
+        let bounded = boundedPreview(text)
+        let key = "\(language ?? "")\u{1F}\(bounded)"
+        return codeMemo.value(for: key) { CodeCardSpecimen.parse(bounded, language: language) }
+    }
+
+    public static func linkShape(host: String, path: String) -> LinkShape {
+        let key = "\(host)\u{1F}\(path)"
+        return linkShapeMemo.value(for: key) { LinkShape.parse(host: host, path: path) }
+    }
+
+    private static func boundedPreview(_ text: String) -> String {
+        text.count > CardPreviewText.previewLength ? String(text.prefix(CardPreviewText.previewLength)) : text
+    }
+}

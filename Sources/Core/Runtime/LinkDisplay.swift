@@ -49,6 +49,10 @@ public struct LinkDisplay: Equatable, Sendable {
     public static let restLimit = 80
     private static let memo = StringMemo<LinkDisplay?>()
 
+    public static func clearCache() {
+        memo.clear()
+    }
+
     private static func read(_ text: String) -> LinkDisplay? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return nil }

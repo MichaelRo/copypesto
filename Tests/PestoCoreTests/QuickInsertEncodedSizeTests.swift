@@ -190,4 +190,89 @@ struct QuickInsertEncodedSizeTests {
         #expect(!snapshot.collectionClips.isEmpty)
         #expect(sealed.count <= WidgetSnapshotPolicy.maxFileBytes)
     }
+
+    @Test(
+        "worst-case combining-cluster entityHint and detectedLanguage still seal inside QuickInsert and Widget budgets"
+    )
+    func whenEntityHintAndLanguageHaveHugeCharacters_thenBothSetsStillSeal() throws {
+        let clips = try Clips()
+        let hugeHint = EntityCardSpecimen.address(street: Self.hugeCharacter, locality: Self.hugeCharacter)
+        let recent = (0..<QuickInsertPolicy.maxRecent).map { idx -> ClipboardItem in
+            let item = ClipboardItem(
+                type: idx.isMultiple(of: 2) ? .text : .code,
+                previewText: "body \(idx)",
+                contentHash: UUID().uuidString,
+                byteSize: 8,
+                deviceID: "t",
+                sequenceNumber: Int64(idx + 1)
+            )
+            item.detectedLanguage = Self.hugeCharacter
+            item.updateMetadata { $0.entityHint = hugeHint }
+            clips.context.insert(item)
+            clips.texts[item.id] = "body \(idx)"
+            return item
+        }
+        try clips.context.save()
+
+        let lists = QuickInsertSelection.lists(
+            pinned: [], recent: recent, collections: [],
+            reader: QuickInsertSelection.Reader(text: { clips.texts[$0.id] })
+        )
+        let quickSet = QuickInsertSet(createdAt: .now, entries: lists.entries, collections: lists.collections)
+        #expect(try sealedBytes(quickSet) <= QuickInsertPolicy.maxFileBytes)
+
+        let snapshot = try WidgetSnapshotSelection.snapshot(
+            in: clips.context, now: .now, theme: .brand,
+            reader: WidgetSnapshotSelection.Reader(source: { _ in "Notes" }), lockedCollections: []
+        )
+        let sealedWidget = try SealedFileEnvelope.seal(
+            snapshot,
+            as: .widgetSnapshot,
+            with: SymmetricKey(size: .bits256)
+        )
+        #expect(sealedWidget.count <= WidgetSnapshotPolicy.maxFileBytes)
+    }
+
+    @Test("WidgetSnapshotSelection sets fileExtension only for a single non-directory file URL")
+    func whenMultiFileClipEncodedForWidget_thenFileExtensionIsNil() throws {
+        let clips = try Clips()
+        let multi = ClipboardItem(
+            type: .file,
+            previewText: "file:///tmp/a.pdf\nfile:///tmp/b.png",
+            contentHash: UUID().uuidString,
+            byteSize: 40,
+            deviceID: "t",
+            sequenceNumber: 1
+        )
+        let single = ClipboardItem(
+            type: .file,
+            previewText: "file:///tmp/report.pdf",
+            contentHash: UUID().uuidString,
+            byteSize: 22,
+            deviceID: "t",
+            sequenceNumber: 2
+        )
+        let folder = ClipboardItem(
+            type: .file,
+            previewText: "file:///tmp/Archive.bundle/",
+            contentHash: UUID().uuidString,
+            byteSize: 28,
+            deviceID: "t",
+            sequenceNumber: 3
+        )
+        clips.context.insert(multi)
+        clips.context.insert(single)
+        clips.context.insert(folder)
+        try clips.context.save()
+
+        let snapshot = try WidgetSnapshotSelection.snapshot(
+            in: clips.context, now: .now, theme: .brand,
+            reader: WidgetSnapshotSelection.Reader(source: { _ in "Finder" }), lockedCollections: []
+        )
+        #expect(snapshot.clip(id: multi.id)?.fileExtension == nil)
+        #expect(snapshot.clip(id: multi.id)?.fileSymbol == "doc.on.doc.fill")
+        #expect(snapshot.clip(id: single.id)?.fileExtension == "PDF")
+        #expect(snapshot.clip(id: folder.id)?.fileExtension == nil)
+        #expect(snapshot.clip(id: folder.id)?.fileSymbol == "folder.fill")
+    }
 }

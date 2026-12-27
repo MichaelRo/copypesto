@@ -148,18 +148,23 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         }
     }
 
-    func pictureSignals(data: Data, reply: @escaping (Bool, String?, Bool) -> Void) {
-        let sendReply = unsafeBitCast(reply, to: (@Sendable (Bool, String?, Bool) -> Void).self)
+    func pictureSignals(data: Data, reply: @escaping (Bool, String?, Bool, Int) -> Void) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Bool, String?, Bool, Int) -> Void).self)
         guard data.count <= Self.maxInputBytes else {
-            sendReply(false, nil, false)
+            sendReply(false, nil, false, -1)
             return
         }
         Self.interactiveQueue.async {
             guard let signals = PictureSignalReader.read(imageData: data) else {
-                sendReply(false, nil, false)
+                sendReply(false, nil, false, -1)
                 return
             }
-            sendReply(true, signals.kind?.rawValue, signals.hasTransparency)
+            let lightTriState: Int = switch signals.isPredominantlyLight {
+            case true: 1
+            case false: 0
+            case nil: -1
+            }
+            sendReply(true, signals.kind?.rawValue, signals.hasTransparency, lightTriState)
         }
     }
 

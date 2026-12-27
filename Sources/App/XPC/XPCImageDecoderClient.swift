@@ -15,6 +15,7 @@ final class XPCImageDecoderClient: MediaDecodeBackend, Sendable {
         let ok: Bool
         let kindRaw: String?
         let hasTransparency: Bool
+        let lightTriState: Int
     }
 
     struct SandboxProbeOutcome {
@@ -111,16 +112,24 @@ final class XPCImageDecoderClient: MediaDecodeBackend, Sendable {
     }
 
     func pictureSignals(from data: Data) async -> PictureSignals? {
-        let fallback = SignalsOutcome(ok: false, kindRaw: nil, hasTransparency: false)
+        let fallback = SignalsOutcome(ok: false, kindRaw: nil, hasTransparency: false, lightTriState: -1)
         let result = await channel.call(fallback: fallback) { proxy, finish in
-            proxy.pictureSignals(data: data) { ok, kindRaw, hasTransparency in
-                finish(SignalsOutcome(ok: ok, kindRaw: kindRaw, hasTransparency: hasTransparency))
+            proxy.pictureSignals(data: data) { ok, kindRaw, hasTransparency, lightTriState in
+                finish(SignalsOutcome(
+                    ok: ok, kindRaw: kindRaw, hasTransparency: hasTransparency, lightTriState: lightTriState
+                ))
             }
         }
         guard result.ok else { return nil }
+        let isLight: Bool? = switch result.lightTriState {
+        case 1: true
+        case 0: false
+        default: nil
+        }
         return PictureSignals(
             kind: result.kindRaw.flatMap(PictureSignals.Kind.init(rawValue:)),
-            hasTransparency: result.hasTransparency
+            hasTransparency: result.hasTransparency,
+            isPredominantlyLight: isLight
         )
     }
 

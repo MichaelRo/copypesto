@@ -20,4 +20,8 @@ final class StringMemo<Value: Sendable>: Sendable {
         }
         return found
     }
+
+    func clear() {
+        remembered.withLock { $0.removeAll(keepingCapacity: false) }
+    }
 }

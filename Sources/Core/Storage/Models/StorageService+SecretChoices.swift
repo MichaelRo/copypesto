@@ -51,6 +51,7 @@ public extension StorageService {
                     $0.signature = nil
                     $0.shownByChoice = nil
                     $0.pendingGIFSourceURL = nil
+                    $0.entityHint = nil
                 }
             }
             PreviewTextCache.shared.clear()

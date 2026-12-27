@@ -4,30 +4,103 @@ import Foundation
 /// What a card shows of a snippet (ADR 0016): the names of what it will ask or fill in, never the tokens. Display only:
 /// the stored text, the search text and what a paste writes keep them.
 public enum SnippetCardText {
+    /// Display token kind for unified snippet pill rendering across Mac, iOS, Keyboard, and Widgets (C9).
+    public enum SegmentKind: Equatable, Sendable {
+        case plain
+        /// Interactive user prompt (`{{input}}`) — accent-tinted pill.
+        case prompt
+        /// Multiple-choice prompt (`{{choice:a|b}}`) — accent-tinted pill with `▾` affordance.
+        case choice
+        /// Automatic contextual fill (`{{date}}`, `{{clipboard}}`, `{{app}}`) — quieter neutral pill.
+        case autoFill
+        /// Optional clause delimiter or inner text cue.
+        case optionalText
+    }
+
+    /// Typed display token segments for unified snippet pill rendering across Mac, iOS, Keyboard, and Widgets (C9).
+    public struct Segment: Equatable, Sendable {
+        public let kind: SegmentKind
+        public let text: String
+
+        public init(kind: SegmentKind, text: String) {
+            self.kind = kind
+            self.text = text
+        }
+    }
+
     /// A preview is cut at a length, so it can end inside a token. Shorter text ends where its author ended it.
     private static let shortestCutPreview = 200
 
     public static func plain(_ template: String) -> String {
-        String(attributed(template).characters)
+        segments(template).map(\.text).joined()
+    }
+
+    /// Splits a snippet template into typed display segments (plain text, prompt chips, choice chips, auto-fill chips,
+    /// and optional clauses) without ever exposing raw `{{…}}` syntax.
+    public static func segments(_ template: String) -> [Segment] {
+        let cleaned = withoutCutToken(template)
+        let ns = cleaned as NSString
+        var result: [Segment] = []
+        var cursor = 0
+        var optionalDepth = 0
+
+        func append(_ kind: SegmentKind, _ text: String) {
+            guard !text.isEmpty else { return }
+            if let last = result.last, last.kind == kind, kind == .plain || kind == .optionalText {
+                result[result.count - 1] = Segment(kind: kind, text: last.text + text)
+            } else {
+                result.append(Segment(kind: kind, text: text))
+            }
+        }
+
+        for token in FillInParser.highlights(in: cleaned) {
+            let gap = ns.substring(with: NSRange(location: cursor, length: token.range.location - cursor))
+            append(optionalDepth > 0 ? .optionalText : .plain, gap)
+            cursor = token.range.upperBound
+            let body = String(ns.substring(with: token.range).dropFirst(2).dropLast(2))
+            if body == "/optional" {
+                optionalDepth = max(0, optionalDepth - 1)
+                continue
+            }
+            if let field = FillInParser.field(fromToken: body) {
+                switch field.kind {
+                case .text:
+                    append(.prompt, field.label)
+                case let .choice(options):
+                    let joined = options.formatted(.list(type: .or, width: .standard))
+                    append(.choice, joined)
+                case .optional:
+                    optionalDepth += 1
+                }
+            } else if body != "cursor" {
+                append(.autoFill, fillName(body))
+            }
+        }
+        let tail = ns.substring(from: cursor)
+        append(optionalDepth > 0 ? .optionalText : .plain, tail)
+        return result
+    }
+
+    /// Paragraphs of typed snippet segments, splitting on blank lines (`\n\n`) just like `CardPreviewText.paragraphs`.
+    public static func paragraphSegments(_ template: String) -> [[Segment]] {
+        let cleaned = withoutCutToken(template)
+        return CardPreviewText.paragraphs(cleaned).map { segments($0) }
     }
 
     /// The names are strongly emphasized, which a view may also tint.
     public static func attributed(_ template: String) -> AttributedString {
-        let ns = withoutCutToken(template) as NSString
         var result = AttributedString()
-        var cursor = 0
-        for token in FillInParser.highlights(in: ns as String) {
-            result += AttributedString(ns.substring(with: NSRange(
-                location: cursor, length: token.range.location - cursor
-            )))
-            cursor = token.range.upperBound
-            let body = ns.substring(with: token.range).dropFirst(2).dropLast(2)
-            guard let name = name(ofToken: String(body)) else { continue }
-            var run = AttributedString(name)
-            run.inlinePresentationIntent = .stronglyEmphasized
+        for segment in segments(template) {
+            var run = AttributedString(segment.text)
+            switch segment.kind {
+            case .prompt, .choice, .autoFill:
+                run.inlinePresentationIntent = .stronglyEmphasized
+            case .plain, .optionalText:
+                break
+            }
             result += run
         }
-        return result + AttributedString(ns.substring(from: cursor))
+        return result
     }
 
     /// A preview split into paragraphs is trimmed first: its last paragraph alone is too short to look cut.
@@ -37,18 +110,6 @@ public enum SnippetCardText {
               !text[open.upperBound...].contains("}}"),
               !text[open.upperBound...].contains(where: \.isNewline) else { return text }
         return String(text[..<open.lowerBound])
-    }
-
-    /// Nil for a token that puts nothing on the page: the caret and the ends of an optional section.
-    private static func name(ofToken body: String) -> String? {
-        if let field = FillInParser.field(fromToken: body) {
-            switch field.kind {
-            case .text: return field.label
-            case let .choice(options): return options.formatted(.list(type: .or, width: .standard))
-            case .optional: return nil
-            }
-        }
-        return ["cursor", "/optional"].contains(body) ? nil : fillName(body)
     }
 
     private static func fillName(_ token: String) -> String {

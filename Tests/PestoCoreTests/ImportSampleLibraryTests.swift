@@ -88,7 +88,7 @@ struct ImportSampleLibraryTests {
         expectWholeSet(library.records, tag: "QA6")
     }
 
-    @Test("CopyClip 2: every clip, the styled ones with their styles, with the app they came from")
+    @Test("CopyClip 2: the text of every clip, with the app it came from")
     func whenCopyClip_thenEveryClipIsRead() throws {
         let library = try CopyClipLibraryReader.read(
             databaseAt: Self.samples.appendingPathComponent("copyclip2-3.994.6/copyclip.sqlite")

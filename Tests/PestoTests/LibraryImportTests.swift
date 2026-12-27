@@ -50,14 +50,15 @@ extension HostedGlobals {
     @MainActor
     struct LibraryImportTests {
         private func preview(_ count: Int, _ source: PacedSource) -> ImportPreview {
-            let entries = (0..<count).map {
-                PasteImportPlan.Entry(
-                    snippetKey: Int64($0), dataKey: Int64($0), bytes: 1, timestamp: .now, pinboard: nil
-                )
+            var planner = PasteImportPlanner()
+            for index in 0..<count {
+                planner.addHistory(.init(
+                    snippetKey: Int64(index), dataKey: Int64(index), bytes: 1,
+                    timestamp: .now.addingTimeInterval(-Double(index)), pinboard: nil
+                ))
             }
-            let plan = PasteImportPlan(
-                pinboards: [], history: entries, libraryClips: count, leftOut: .init(), pinboardsLeftByCap: 0,
-                historyLeftByCap: 0, historyTooOld: 0, historyOverLimit: 0, displacedExisting: 0
+            let plan = planner.plan(
+                retention: RetentionPolicy(maxAge: .infinity, maxItemCount: 1_000_000, maxTotalBytes: .max)
             )
             return ImportPreview(appName: "Maccy", plan: plan, source: source)
         }

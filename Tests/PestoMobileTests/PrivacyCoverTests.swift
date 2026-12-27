@@ -169,16 +169,15 @@ extension MobilePasteboardGlobals {
         func whenTheThemeChanged_thenTheCoverHasIt() async throws {
             let scene = try await HostedScene.scene()
             let center = NotificationCenter()
-            let window = PrivacyCoverWindow(scene: scene, lock: LockStub().lock, center: center)
-            let stored = AppDefaults.store.value(for: Setting.appTheme)
-            defer { AppDefaults.store.set(stored, for: Setting.appTheme) }
+            await AppDefaults.withIsolatedStore {
+                let window = PrivacyCoverWindow(scene: scene, lock: LockStub().lock, center: center)
+                AppDefaults.store.set(AppTheme.mortar.rawValue, for: Setting.appTheme)
+                center.post(name: UIScene.didEnterBackgroundNotification, object: scene)
 
-            AppDefaults.store.set(AppTheme.mortar.rawValue, for: Setting.appTheme)
-            center.post(name: UIScene.didEnterBackgroundNotification, object: scene)
-
-            let isDark = window.traitCollection.userInterfaceStyle == .dark
-            #expect(window.rootViewController?.view.backgroundColor
-                == Self.color(AppTheme.mortar.groundHex(dark: isDark)))
+                let isDark = window.traitCollection.userInterfaceStyle == .dark
+                #expect(window.rootViewController?.view.backgroundColor
+                    == Self.color(AppTheme.mortar.groundHex(dark: isDark)))
+            }
         }
 
         private static func color(_ hex: String) -> UIColor? {

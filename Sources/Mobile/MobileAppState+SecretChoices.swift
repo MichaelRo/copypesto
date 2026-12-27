@@ -71,12 +71,15 @@ extension MobileAppState {
         await applySecretChoice(.notASecret, to: item, confirmedHardMatch: true)
     }
 
-    /// Retroactively covers existing links and pictures matching a newly added site rule (UX 26, ADR 0003).
+    /// Retroactively covers existing links and deferred-GIF clips matching a newly added site rule (UX 26, ADR 0003).
     func coverExistingClips(matchingSite site: String) async {
         guard let service = storageService, !isHistoryLockedNow() else { return }
         do {
-            let count = try await service.coverExistingClips(matchingSite: site)
-            if count > 0 {
+            let coveredIDs = try await service.coverExistingClips(matchingSite: site)
+            if !coveredIDs.isEmpty {
+                for id in coveredIDs {
+                    secretReveal.hideNSFW(id)
+                }
                 writeQuickInsert()
                 await writeWidget()
             }

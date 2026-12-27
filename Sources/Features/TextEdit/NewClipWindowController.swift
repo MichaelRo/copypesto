@@ -93,7 +93,7 @@ private final class NewClipWindow: NSWindow {
     var onEscape: (() -> Void)?
 
     override func cancelOperation(_: Any?) {
-        guard (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true else { return }
+        guard attachedSheet == nil, (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true else { return }
         onEscape?()
     }
 
@@ -101,6 +101,7 @@ private final class NewClipWindow: NSWindow {
         if event.type == .keyDown,
            event.keyCode == 53,
            event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]),
+           attachedSheet == nil,
            (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
         {
             onEscape?()

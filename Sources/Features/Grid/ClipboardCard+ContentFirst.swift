@@ -293,7 +293,8 @@ extension ClipboardCard {
         let text = CardPreviewText.display(item.gridPreview)
         let shownText = item.isTemplate ? text : CardPreviewText.withBreakOpportunities(text)
         let isSingleDelimitedToken = !text.contains(where: \.isWhitespace) && shownText != text
-        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: text) {
+        let directionSource = item.isTemplate ? SnippetCardText.plain(text) : text
+        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: directionSource) {
         case .leftToRight: .leftToRight
         case .rightToLeft: .rightToLeft
         case nil: nil

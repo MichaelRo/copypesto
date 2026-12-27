@@ -167,9 +167,9 @@ struct LearnedRulesIngestTests {
         try await service.ingest(capture("https://private.example/doc/2"))
         try await service.ingest(capture("https://other.example/doc/3"))
 
-        let count = try await service.coverExistingClips(matchingSite: "private.example")
+        let covered = try await service.coverExistingClips(matchingSite: "private.example")
 
-        #expect(count == 2)
+        #expect(covered.count == 2)
         let clips = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
         let matched = clips.filter { $0.displayPreviewText.contains("private.example") }
         let untouched = clips.filter { $0.displayPreviewText.contains("other.example") }
@@ -177,6 +177,6 @@ struct LearnedRulesIngestTests {
         #expect(matched.allSatisfy { $0.isNSFW && $0.metadata.alwaysCovered == true })
         #expect(untouched.allSatisfy { !$0.isNSFW && $0.metadata.alwaysCovered != true })
         // Re-running does not double-count already-covered clips.
-        #expect(try await service.coverExistingClips(matchingSite: "private.example") == 0)
+        #expect(try await service.coverExistingClips(matchingSite: "private.example").isEmpty)
     }
 }

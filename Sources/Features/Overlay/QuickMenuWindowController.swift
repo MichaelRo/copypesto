@@ -210,12 +210,12 @@ final class QuickMenuWindowController {
     private func positionedFrame(near cursorRect: CGRect) -> CGRect {
         let screens = NSScreen.screens
         let cursorPoint = CGPoint(x: cursorRect.midX, y: cursorRect.midY)
-        let cursorScreen = TargetScreenChoice.index(
-            windowCenter: nil,
-            pointer: cursorPoint,
-            screenFrames: screens.map(\.frame)
-        ).map { screens[$0] }
-            ?? screens.first { $0.frame.intersects(cursorRect) }
+        let cursorScreen = screens.first { $0.frame.intersects(cursorRect) }
+            ?? TargetScreenChoice.index(
+                windowCenter: nil,
+                pointer: cursorPoint,
+                screenFrames: screens.map(\.frame)
+            ).map { screens[$0] }
             ?? NSScreen.main
         let screenFrame = cursorScreen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let cardSize = CardSize.dimensions(

@@ -245,8 +245,8 @@ final class HoverCardHost {
             ? min(window.frame.maxY + Self.gap, screen.maxY - height)
             : max(window.frame.minY - Self.gap - height, screen.minY)
         panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
-        panel.invalidateShadow()
         if !panel.isVisible { panel.orderFront(nil) }
+        panel.invalidateShadow()
         presenting?.end()
         presenting = nil
     }

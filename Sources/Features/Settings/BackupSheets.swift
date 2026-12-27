@@ -319,8 +319,10 @@ struct RestoreSheet: View {
 
     private func done(_ summary: BackupRestoreSummary, settings: RestoreSettingsOutcome?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if summary.restored > 0 || summary.alreadyHad > 0 || summary.collections > 0 || settings == nil {
+            if summary.restored > 0 || summary.collections > 0 {
                 Text("Restored \(restoredWords(summary)). \(CountText.alreadyHere(summary.alreadyHad))")
+            } else if summary.alreadyHad > 0 || settings == nil {
+                Text("Nothing new to restore. \(CountText.alreadyHere(summary.alreadyHad))")
             }
             if let settings {
                 Text(settings.note).pestoCaption()
@@ -328,8 +330,9 @@ struct RestoreSheet: View {
                     HeldBackView(summary: summary, settings: settings, onApply: applyHeldBack)
                 }
             }
-            if summary
-                .failed > 0 { Text("\(summary.failed) could not be restored.").foregroundStyle(Color.statusWarning) }
+            if summary.failed > 0 {
+                Text("\(CountText.clips(summary.failed)) could not be restored.").foregroundStyle(Color.statusWarning)
+            }
             HStack {
                 Spacer()
                 Button("Done", action: onClose).keyboardShortcut(.defaultAction)

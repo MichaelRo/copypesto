@@ -7,6 +7,7 @@ struct LibraryBanners: View {
     var messagesOnly = false
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(Setting.dismissedAnnouncementIDs) private var dismissedAnnouncementsRaw: String
 
     private var hasClips: Bool {
@@ -42,7 +43,7 @@ struct LibraryBanners: View {
                 .accessibilityHidden(true)
             Text(announcement.message)
                 .lineLimit(2)
-            Spacer(minLength: 4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
             Button(announcement.primaryTitle) {
                 appState.openAnnouncement(announcement)
             }
@@ -69,7 +70,7 @@ struct LibraryBanners: View {
             if let label = appState.undoOffer {
                 banner {
                     Text(appState.undoOfferNote ?? UndoOfferText.action(label))
-                    Spacer(minLength: 8)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Button("Undo") { Task { await appState.undo() } }
                         .bold()
                         .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
@@ -82,9 +83,12 @@ struct LibraryBanners: View {
                     Image(systemName: notice.isProblem ? "exclamationmark.circle" : "checkmark.circle")
                         .accessibilityHidden(true)
                     Text(notice.text)
-                    if notice.isProblem { Spacer(minLength: 0) }
+                    if notice.isProblem, !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 }
-                .fixedSize(horizontal: !notice.isProblem && notice.text.count < 36, vertical: false)
+                .fixedSize(
+                    horizontal: !typeSize.isAccessibilitySize && !notice.isProblem && notice.text.count < 36,
+                    vertical: false
+                )
                 .multilineTextAlignment(.leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(MobileAccessibilityID.noticeBanner)

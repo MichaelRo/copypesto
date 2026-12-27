@@ -74,14 +74,12 @@ with the history lock on it holds none, and removing the widget removes it.
 On iPhone and iPad your history is encrypted the same way, under a key in that device's Keychain that never leaves it.
 Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
 - **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens. It uses quantum-resistant hybrid key exchange (X-Wing) on iOS and iPadOS 26 or later, and X25519 on iOS and iPadOS 18. To let you pick a collection while sharing, Pesto also keeps a tiny encrypted list of your unlocked manual collection names and icons (never any clips or locked collections) under a Share-only Keychain key; History Lock and Clear History wipe it.
-- **Widgets** keep the same encrypted snapshot on iPhone and iPad whenever Widgets are enabled in Pesto's Settings (even before you add the first widget, so a newly placed widget shows your clips immediately), and turning Widgets off removes both the file and its key.
+- **Widgets** keep the same encrypted snapshot on iPhone and iPad (your newest and pinned clips that are not secrets, as short previews and small pictures, under a key only Pesto and its widget hold) whenever Widgets are enabled in Pesto's Settings (even before you add the first widget, so a newly placed widget shows your clips immediately); Clear History empties it, and turning Widgets off removes both the file and its key.
 - **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
   app each came from; small thumbnails of pictures, and, while you use Pesto's keyboard, up to 24 pictures (24 MB in all) at full size, and up to 8 GIFs, sit beside it as encrypted files of their own. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
   keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
 - **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
   captured](#what-is-never-captured)).
-- **A Recent Clips widget** gets your newest and pinned clips that are not secrets, as short previews and small
-  pictures, under a key only Pesto and its widget hold. Clear History empties it.
 
 While the history lock is on, the widgets and the keyboard show no clips unless you turn on *Allow in Widgets and
 Keyboard while locked*.

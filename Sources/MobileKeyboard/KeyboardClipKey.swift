@@ -17,6 +17,7 @@ struct KeyboardClipKey: View {
     let feedback: Feedback?
     var theme: WidgetSnapshot.Theme = .brand
     var appIcon: Data?
+    var mediaRevision: UInt64 = 0
 
     @Environment(\.pestoAccent) private var accent
     @Environment(\.pestoAccentLabel) private var accentLabel
@@ -29,7 +30,7 @@ struct KeyboardClipKey: View {
             entry: entry, size: cardSize, theme: theme, appIcon: appIcon,
             picture: picture?.image, backdrop: picture?.backdrop, animatedGIF: loadedGIF
         )
-        .task(id: entry.id) {
+        .task(id: "\(entry.id.uuidString)-\(mediaRevision)") {
             if entry.isAnimated {
                 let id = entry.id
                 let revision = entry.thumbnailRevision

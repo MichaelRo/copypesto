@@ -28,6 +28,7 @@ struct StorageNoticeTests {
         #expect(message.contains("disk is full"))
         #expect(StorageNotice.isOutOfSpaceError(CocoaError(.fileWriteOutOfSpace)))
         #expect(StorageNotice.isOutOfSpaceError(POSIXError(.ENOSPC)))
+        #expect(StorageNotice.isOutOfSpaceError(NSError(domain: "NSSQLiteErrorDomain", code: 13)))
         #expect(!StorageNotice.isOutOfSpaceError(CocoaError(.fileReadUnknown)))
     }
 }

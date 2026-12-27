@@ -148,7 +148,6 @@ struct NewClipView: View {
 
             HStack {
                 Button("Cancel", action: onClose)
-                    .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(mode == .snippet ? "Add Snippet" : "Add Clip") {
                     Task { await save() }

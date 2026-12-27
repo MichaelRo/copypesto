@@ -33,18 +33,19 @@ struct ShelfDeleteConfirmation: View {
                 .foregroundStyle(Color.statusBad)
                 .accessibilityHidden(true)
             Text(title)
-                .scaledFont(size: 13, weight: .semibold)
+                .scaledFont(size: 13, weight: .semibold, maxScale: 1.3)
             if let line = named.line {
                 Text(line)
-                    .scaledFont(size: 11.5)
+                    .scaledFont(size: 11.5, maxScale: 1.3)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier(AccessibilityID.deleteConfirmName)
             }
             Text(undoNote)
-                .scaledFont(size: 11)
+                .scaledFont(size: 11, maxScale: 1.3)
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                .lineLimit(2)
                 .multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 Button("Cancel", action: onCancel)

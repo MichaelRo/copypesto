@@ -194,13 +194,12 @@ struct LibraryGrid: View {
         // A hardware keyboard's arrows move the focused card; Return copies it (`ClipCard`). At an edge the key is
         // left to the system.
         .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
-            let direction = GridFocusMove.direction(of: press.key, layout: layoutDirection)
-            guard let current = focusedClip, let index = ids.firstIndex(of: current), let direction else {
-                return .ignored
-            }
-            let next = GridFocusMove.target(from: index, count: ids.count, columns: count, moving: direction)
-            guard let next else { return .ignored }
-            focusedClip = ids[next]
+            handleArrowKey(press.key, ids: ids, columns: count)
+        }
+        .onKeyPress(.return) { handleReturnKey() }
+        .onKeyPress(.space) {
+            guard let current = focusedClip, !library.isSelecting else { return .ignored }
+            library.open(current)
             return .handled
         }
         .transaction(value: ids) { transaction in
@@ -213,6 +212,32 @@ struct LibraryGrid: View {
             rowWidth = width
         }
         .accessibilityIdentifier(MobileAccessibilityID.clipGrid)
+    }
+
+    private func handleArrowKey(_ key: KeyEquivalent, ids: [UUID], columns count: Int) -> KeyPress.Result {
+        let direction = GridFocusMove.direction(of: key, layout: layoutDirection)
+        guard let current = focusedClip, let index = ids.firstIndex(of: current), let direction else {
+            return .ignored
+        }
+        guard let next = GridFocusMove.target(from: index, count: ids.count, columns: count, moving: direction) else {
+            return .ignored
+        }
+        focusedClip = ids[next]
+        return .handled
+    }
+
+    private func handleReturnKey() -> KeyPress.Result {
+        guard let current = focusedClip, let item = store.item(for: current) else { return .ignored }
+        if library.isSelecting {
+            library.toggleSelection(current)
+        } else {
+            Task {
+                guard await appState.copyAsync(item) else { return }
+                library.didCopy(item.id)
+                Announcer.announce(String(localized: "Copied"))
+            }
+        }
+        return .handled
     }
 
     private var reorderableCollectionID: UUID? {
@@ -349,7 +374,13 @@ struct LibraryGrid: View {
     }
 
     private var notSavedBanner: some View {
-        Label("Nothing is saved this session: the history could not be opened on disk.", systemImage: "bolt.slash")
+        let message = appState.storeFailedOutOfSpace
+            ?
+            String(
+                localized: "Nothing is saved this session: storage is full so the history could not be opened on disk."
+            )
+            : String(localized: "Nothing is saved this session: the history could not be opened on disk.")
+        return Label(message, systemImage: "bolt.slash")
             .font(.footnote)
             .pestoQuiet()
             .padding(.horizontal, CardGridLayout.margin)

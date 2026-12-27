@@ -60,12 +60,7 @@ extension MobileAppState {
                       self.shareCollectionsGeneration == expectedGeneration,
                       self.keyRecoveryState == nil,
                       !self.isHistoryLockedNow() else { return }
-                if snapshot.entries.isEmpty {
-                    target.file.remove()
-                    return
-                }
-                let key = try target.keys.loadOrCreate()
-                try target.file.write(snapshot, with: key)
+                try await Self.writeShareCollectionsOffMain(snapshot: snapshot, target: target)
             } catch is CancellationError {
                 return
             } catch {
@@ -105,5 +100,20 @@ extension MobileAppState {
     ) async throws
     -> ShareCollectionsSnapshot {
         try ShareCollectionsSnapshot.build(in: ModelContext(container), lockedIDs: lockedIDs)
+    }
+
+    @concurrent
+    private static func writeShareCollectionsOffMain(
+        snapshot: ShareCollectionsSnapshot,
+        target: ShareCollectionsTarget
+    ) async throws {
+        try Task.checkCancellation()
+        if snapshot.entries.isEmpty {
+            target.file.remove()
+            return
+        }
+        let key = try target.keys.loadOrCreate()
+        try Task.checkCancellation()
+        try target.file.write(snapshot, with: key)
     }
 }

@@ -223,24 +223,8 @@ public extension SyncController {
         do {
             let me = try loadIdentity()
             let folder = env.folder
-            let keyStore = env.keyStore
-            let now = env.now()
             let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
-            let next: (group: SyncGroup, recoveryKey: String)? = try await Task.detached(priority: .userInitiated) {
-                let layout = SyncFolderLayout(root: folder)
-                switch try SyncGroupManager.open(layout: layout, keyStore: keyStore, preferring: joined) {
-                case let .ready(group):
-                    return try SyncGroupManager.reset(
-                        layout: layout, from: group, identity: me, keyStore: keyStore, now: now
-                    )
-                case let .needsKey(vault):
-                    return try SyncGroupManager.forceResetWithoutKey(
-                        layout: layout, from: vault, identity: me, keyStore: keyStore, now: now
-                    )
-                case .empty:
-                    return nil
-                }
-            }.value
+            let next = try await runResetOffMain(me: me, folder: folder, joined: joined, generation: generation)
             guard generation == turnOnGeneration else { return }
             guard let next else {
                 if isEnabled { runningService?.start() }
@@ -262,6 +246,45 @@ public extension SyncController {
             lastFailureCanReset = false
             flow = .failed(Self.describe(error, device: env.deviceKind))
         }
+    }
+
+    private func runResetOffMain(
+        me: SyncIdentity,
+        folder: URL,
+        joined: Data?,
+        generation: Int
+    ) async throws
+    -> (group: SyncGroup, recoveryKey: String)? {
+        let keyStore = env.keyStore
+        let now = env.now()
+        let resetTask = Task.detached(priority: .userInitiated) { () throws -> (
+            group: SyncGroup,
+            recoveryKey: String
+        )? in
+            try Task.checkCancellation()
+            let layout = SyncFolderLayout(root: folder)
+            switch try SyncGroupManager.open(layout: layout, keyStore: keyStore, preferring: joined) {
+            case let .ready(group):
+                return try SyncGroupManager.reset(
+                    layout: layout, from: group, identity: me, keyStore: keyStore, now: now
+                )
+            case let .needsKey(vault):
+                return try SyncGroupManager.forceResetWithoutKey(
+                    layout: layout, from: vault, identity: me, keyStore: keyStore, now: now
+                )
+            case .empty:
+                return nil
+            }
+        }
+        inFlightWork?.cancel()
+        inFlightWork = Task { _ = try? await resetTask.value }
+        let next = try await withTaskCancellationHandler {
+            try await resetTask.value
+        } onCancel: {
+            resetTask.cancel()
+        }
+        if generation == turnOnGeneration { inFlightWork = nil }
+        return next
     }
 
     private func resetHighWaterIfNeeded(for group: SyncGroup, priorSequence: UInt64) throws {

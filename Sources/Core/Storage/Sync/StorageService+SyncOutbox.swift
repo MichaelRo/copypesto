@@ -332,12 +332,12 @@ public extension StorageService {
         meta.edited = metadata.editedClock.flatMap(SyncStamp.init(encoded:))
         meta.textEdited = metadata.textEditedClock.flatMap(SyncStamp.init(encoded:))
         let textVersions = SyncVersionVector.sanitized(metadata.textVersions)
-        meta.textVersions = textVersions.isEmpty ? nil : textVersions
+        meta.textVersions = textVersions
         meta.curation.customTitle = metadata.customTitle
         meta.curation.userNote = metadata.userNote
         meta.curation.noteEdited = metadata.noteEditedClock.flatMap(SyncStamp.init(encoded:))
         let noteVersions = SyncVersionVector.sanitized(metadata.noteVersions)
-        meta.curation.noteVersions = noteVersions.isEmpty ? nil : noteVersions
+        meta.curation.noteVersions = noteVersions
         meta.curation.tags = metadata.tags
         meta.curation.customSymbolName = metadata.customSymbolName
         meta.curation.mark = metadata.mark

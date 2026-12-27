@@ -101,7 +101,7 @@ struct ClipCard: View {
             }
             .onKeyPress(.space) {
                 guard !library.isSelecting else { return .ignored }
-                library.openClipID = item.id
+                library.open(item.id)
                 return .handled
             }
             .contextMenu {

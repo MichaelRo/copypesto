@@ -399,8 +399,17 @@ extension StorageService {
                 }
                 try applyCuration(meta.curation, to: liveLookalike, preservingMergedNote: noteResult.preserveLocalNote)
             }
-            if isLaterEdit || stampR > stamp(liveLookalike.changeClock) {
-                settle(liveLookalike, stamp: stampR, edit: remote.edit)
+            let remoteStampNewer = stampR > stamp(liveLookalike.changeClock)
+            if isLaterEdit || remoteStampNewer {
+                let effectiveStamp = max(stampR, stamp(liveLookalike.changeClock))
+                settle(liveLookalike, stamp: effectiveStamp, edit: remote.edit)
+                if remoteStampNewer, noteResult.noteChanged || (isLaterEdit && noteResult.preserveLocalNote),
+                   let clock = SyncJournal.clock(for: modelContainer)
+                {
+                    liveLookalike.stampEdit(clock.next())
+                }
+            } else if noteResult.noteChanged {
+                liveLookalike.syncFingerprint = liveLookalike.syncFingerprintValue()
             }
             if modelContext.hasChanges { try saveOrRollback() }
             if replacedStill {
@@ -537,10 +546,12 @@ extension StorageService {
                 winningTextEdit: meta.textEditStamp(in: stamp)
             )
             let noteVersions = SyncVersionVector.sanitized(meta.curation.noteVersions)
-            inserted.updateMetadata {
-                if !noteVersions.isEmpty { $0.noteVersions = noteVersions }
-                if let noteEdited = meta.curation.noteEdited {
-                    $0.noteEditedClock = min(noteEdited, stamp).encoded
+            if !noteVersions.isEmpty || meta.curation.noteEdited != nil {
+                inserted.updateMetadata {
+                    if !noteVersions.isEmpty { $0.noteVersions = noteVersions }
+                    if let noteEdited = meta.curation.noteEdited {
+                        $0.noteEditedClock = min(noteEdited, stamp).encoded
+                    }
                 }
             }
             inserted.adoptFirstCopy(meta.curation.copiedAt)

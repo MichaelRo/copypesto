@@ -110,7 +110,8 @@ extension ClipboardCard {
     }
 
     var paragraphBody: some View {
-        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: item.gridPreview) {
+        let directionSource = item.isTemplate ? SnippetCardText.plain(item.gridPreview) : item.gridPreview
+        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: directionSource) {
         case .leftToRight: .leftToRight
         case .rightToLeft: .rightToLeft
         case nil: nil

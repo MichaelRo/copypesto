@@ -147,5 +147,14 @@ struct CardPreviewTextTests {
         #expect(CardPreviewText.spokenExcerpt("a", maxCharacters: 0).isEmpty)
         #expect(CardPreviewText.spokenExcerpt("a", maxCharacters: -5).isEmpty)
         #expect(CardPreviewText.spokenExcerpt("abcdefghij", maxCharacters: 5) == "abcde")
+
+        // Zero-width break hints from withBreakOpportunities are stripped for VoiceOver.
+        let withBreaks = CardPreviewText.withBreakOpportunities("https://example.com/a/b/c")
+        #expect(!CardPreviewText.spokenExcerpt(withBreaks).contains("\u{200B}"))
+    }
+
+    @Test("normalizeHebrewForSearch preserves maqaf as a word break instead of gluing words together")
+    func whenHebrewHasMaqaf_thenWordBoundaryPreserved() {
+        #expect(CardPreviewText.normalizeHebrewForSearch("בית\u{05BE}ספר") == "בית ספר")
     }
 }

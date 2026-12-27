@@ -440,10 +440,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // window (such as Settings) is currently visible — demoting to .accessory while
         // Settings is key forces macOS to activate the previous app, which immediately
         // fires didActivateApplicationNotification and closes the shelf.
-        let hasVisibleRegularWindow = [settingsWindow, onboardingWindow, aboutWindow].contains {
-            $0?.isVisible == true
-        }
-        if !hasVisibleRegularWindow {
+        let regularWindows: [NSWindow?] = [
+            settingsWindow, onboardingWindow, aboutWindow, textEditController.window,
+            newClipController.window, appState.keyRecoveryWindow?.0, keychainPage?.window
+        ]
+        if !regularWindows.contains(where: { $0?.isVisible == true }) {
             NSApp.setActivationPolicy(Self.baseActivationPolicy)
         }
         refreshWidgetPresence()

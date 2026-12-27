@@ -81,7 +81,7 @@ struct RestoreBackupSheet: View {
                         if !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { open() }
                     }
             } else {
-                TextField("Recovery key", text: $secret, axis: .vertical)
+                TextField("Recovery key", text: $secret)
                     .font(.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()

@@ -13,7 +13,7 @@ public extension SyncDeviceEntry {
             + String(localized: "A device that hasn’t synced yet may not appear. To remove a device, reset sync.")
         guard hasDuplicateName else { return base }
         return base + " "
-            + String(localized: "Seeing the same device twice after a reinstall? Reset sync to clear the old entry.")
+            + String(localized: "Seeing the same device twice after a reinstall? Reset Sync to clear the old device.")
     }
 
     /// An SF Symbol name; a device whose kind is not known is never drawn as one.

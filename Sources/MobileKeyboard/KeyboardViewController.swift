@@ -475,6 +475,8 @@ private extension KeyboardViewController {
     func handleQuickInsertUpdatedNotification() {
         guard isAppearing, hasFullAccess else { return }
         openedStamp = nil
+        loadingStamp = nil
+        model.mediaReloadRevision &+= 1
         refresh(checkSetFile: true)
     }
 }

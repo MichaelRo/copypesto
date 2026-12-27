@@ -199,7 +199,7 @@ Pesto’s actions are App Shortcuts, so they show up in the Shortcuts app and in
 ## The menu bar
 The menu bar icon opens the shelf, the floating window and Settings. It also has *Pause Capturing*, *Hide Clip Contents*
 (and *Show Clip Contents* afterwards), *Stop Pasting One by One* while it is running, *Clear History* (the last 5 minutes, the
-last hour, today, or everything except pinned clips; each asks you to confirm), *Check for Updates…* (replaced by *Restart to Update* while a downloaded update is waiting) and *About Pesto*.
+last hour, today, or everything except pinned clips and clips in collections; each asks you to confirm), *Check for Updates…* (replaced by *Restart to Update* while a downloaded update is waiting) and *About Pesto*.
 
 ## Keyboard on iPhone and iPad
 
@@ -208,7 +208,7 @@ The keyboard can grow to make room for the controls. Its settings keep the size 
 
 With Full Access on, the keyboard can save what you copy while it is open. In Pesto's settings, open *Keyboard & AutoFill* and turn on *Save automatically* under *Copies made while the keyboard is open*. The keyboard then saves each copy as you make it. iOS asks for permission each time unless you set *Paste from Other Apps* to **Allow** (in the iOS Settings app, under Apps, then Pesto). With it off (the default), what you copy is saved the next time you open Pesto, and *Save Selection* saves text you select.
 
-You can also choose this when you set up the keyboard. What the keyboard saves, text, links and pictures, appears first among its recent clips and stays there when the keyboard closes or you insert it, so you can keep working without opening Pesto. It reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved.
+You can also choose this when you set up the keyboard. Text and links the keyboard saves appear first among its recent clips and stay there when the keyboard closes or you insert them, so you can keep working without opening Pesto; pictures go straight to Pesto's encrypted inbox. Everything reaches your history the next time you open Pesto. Passwords and anything an app marks private are never saved.
 
 Copies from your Mac or other devices that arrive through Apple's Universal Clipboard are kept only with *Keep
 copies from other devices* on, in Pesto's settings under *Other Devices*, beside Sync. It is on unless you turn

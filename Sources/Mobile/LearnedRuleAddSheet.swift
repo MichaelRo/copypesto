@@ -51,7 +51,10 @@ struct LearnedRuleAddSheet: View {
                             .keyboardType(.URL)
                             .accessibilityIdentifier(MobileAccessibilityID.learnedRuleSite)
                     } footer: {
-                        Text("Existing and new links and pictures from this site are covered. Pesto still keeps them.")
+                        Text("""
+                        Links from this site — including ones already in your history — \
+                        and new pictures from it are covered. Pesto still keeps them.
+                        """)
                     }
                 case .app:
                     Section {

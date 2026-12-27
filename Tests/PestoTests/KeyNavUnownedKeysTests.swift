@@ -84,4 +84,21 @@ struct KeyNavUnownedKeysTests {
         let event = try press(UInt16(code), .command, in: window)
         #expect(coordinator.handle(event) === event || coordinator.handle(event) == nil && code == 8)
     }
+
+    @Test("on AZERTY, ⌘Z (keyCode 13, character z) invokes undo rather than dismissing the shelf")
+    func whenAzertyCommandZ_thenTriggersUndoNotDismiss() throws {
+        let (coordinator, window) = rig()
+        var dismissed = false
+        var undid = false
+        coordinator.onDismissShelf = { dismissed = true }
+        coordinator.onUndo = { undid = true }
+        let azertyZ = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "z",
+            charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 13
+        ))
+        #expect(coordinator.handle(azertyZ) == nil)
+        #expect(!dismissed)
+        #expect(undid)
+    }
 }

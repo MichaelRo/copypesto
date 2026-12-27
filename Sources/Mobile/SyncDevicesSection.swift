@@ -29,7 +29,7 @@ struct SyncDevicesSection: View {
             Text(verbatim: SyncDeviceEntry.listTitle)
         } footer: {
             Text(verbatim: devices.allSatisfy(\.isThisDevice) ? SyncDeviceEntry.aloneNote :
-                SyncDeviceEntry.footer(thisDevice))
+                SyncDeviceEntry.footer(thisDevice, hasDuplicateName: devices.contains(where: \.sharesName)))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(MobileAccessibilityID.syncDeviceList)

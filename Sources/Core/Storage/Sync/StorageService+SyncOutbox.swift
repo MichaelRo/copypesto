@@ -330,8 +330,14 @@ public extension StorageService {
         meta.isRemote = item.isRemote
         let metadata = item.metadata
         meta.edited = metadata.editedClock.flatMap(SyncStamp.init(encoded:))
+        meta.textEdited = metadata.textEditedClock.flatMap(SyncStamp.init(encoded:))
+        let textVersions = SyncVersionVector.sanitized(metadata.textVersions)
+        meta.textVersions = textVersions.isEmpty ? nil : textVersions
         meta.curation.customTitle = metadata.customTitle
         meta.curation.userNote = metadata.userNote
+        meta.curation.noteEdited = metadata.noteEditedClock.flatMap(SyncStamp.init(encoded:))
+        let noteVersions = SyncVersionVector.sanitized(metadata.noteVersions)
+        meta.curation.noteVersions = noteVersions.isEmpty ? nil : noteVersions
         meta.curation.tags = metadata.tags
         meta.curation.customSymbolName = metadata.customSymbolName
         meta.curation.mark = metadata.mark
@@ -399,6 +405,22 @@ public extension StorageService {
         }
         try saveOrRollback()
         return cleared
+    }
+
+    /// True when any clip, collection, or tombstone still needs to be written to the sync log or is still awaiting
+    /// analysis before it can leave this device.
+    func hasPendingSyncRows() throws -> Bool {
+        var clipDescriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.syncDirty == true || $0.analysisPending == true }
+        )
+        clipDescriptor.fetchLimit = 1
+        if try !modelContext.fetch(clipDescriptor).isEmpty { return true }
+        var boardDescriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.syncDirty == true })
+        boardDescriptor.fetchLimit = 1
+        if try !modelContext.fetch(boardDescriptor).isEmpty { return true }
+        var tombDescriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.syncDirty == true })
+        tombDescriptor.fetchLimit = 1
+        return try !modelContext.fetch(tombDescriptor).isEmpty
     }
 
     private func rows<Row: PersistentModel>(

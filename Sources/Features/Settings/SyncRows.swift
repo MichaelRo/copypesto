@@ -144,7 +144,9 @@ struct SyncRows: View {
             .settingsRow("Show Pairing Code")
         }
         if !controller.devices.isEmpty {
-            Text(verbatim: SyncDeviceEntry.footer(.mac)).pestoCaption()
+            Text(verbatim: SyncDeviceEntry.footer(
+                .mac, hasDuplicateName: controller.devices.contains(where: \.sharesName)
+            )).pestoCaption()
         }
         if ![.needsKey, .keyClosed].contains(controller.status) {
             HStack(spacing: 8) {

@@ -463,6 +463,7 @@ public final class SyncFolderService {
         if await hasUploadQuotaError() { return set(.storageFull(isICloud: true)) }
         if let firstFailure { throw firstFailure }
         if waiting { return set(.waitingForFolder) }
+        try await retirePreviousInstallsIfReady(found)
         if !others.isEmpty, let since = lastReceived ?? group?.devices.map(\.createdAt).max(),
            now().timeIntervalSince(since) > timing.quietAfter
         {

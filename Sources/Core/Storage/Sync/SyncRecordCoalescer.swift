@@ -9,6 +9,10 @@ public enum SyncRecordCoalescer {
         var earliestCopy: Date?
         var carriedSensitivity: String?
         var latestRecopy: Date?
+        var latestTextEdited: SyncStamp?
+        var mergedTextVersions: [String: UInt64] = [:]
+        var latestNoteEdited: SyncStamp?
+        var mergedNoteVersions: [String: UInt64] = [:]
     }
 
     public static func coalesce(_ records: [SyncRecord]) -> [SyncRecord] {
@@ -43,8 +47,22 @@ public enum SyncRecordCoalescer {
             let earliest = items[meta.id]?.earliestCopy.map { min($0, copyTime) } ?? copyTime
             let sensitivity = meta.curation.sensitivity ?? items[meta.id]?.carriedSensitivity
             let recopy = [meta.curation.copiedAgainAt, items[meta.id]?.latestRecopy].compactMap(\.self).max()
+            let textEdited = [meta.textEditStamp(in: record.stamp), items[meta.id]?.latestTextEdited]
+                .compactMap(\.self).max()
+            let textVersions = SyncVersionVector.merged(
+                items[meta.id]?.mergedTextVersions ?? [:],
+                SyncVersionVector.sanitized(meta.textVersions)
+            )
+            let noteEdited = [meta.curation.noteEdited.map { min($0, record.stamp) }, items[meta.id]?.latestNoteEdited]
+                .compactMap(\.self).max()
+            let noteVersions = SyncVersionVector.merged(
+                items[meta.id]?.mergedNoteVersions ?? [:],
+                SyncVersionVector.sanitized(meta.curation.noteVersions)
+            )
             items[meta.id] = ItemState(
-                record: record, earliestCopy: earliest, carriedSensitivity: sensitivity, latestRecopy: recopy
+                record: record, earliestCopy: earliest, carriedSensitivity: sensitivity, latestRecopy: recopy,
+                latestTextEdited: textEdited, mergedTextVersions: textVersions,
+                latestNoteEdited: noteEdited, mergedNoteVersions: noteVersions
             )
         case .collection:
             guard let col = try? record.decodeMetadata(SyncCollectionRecord.self) else {
@@ -83,6 +101,22 @@ public enum SyncRecordCoalescer {
         }
         if let recopy = state.latestRecopy, recopy != meta.curation.copiedAgainAt {
             meta.curation.copiedAgainAt = recopy
+            changed = true
+        }
+        if let textEdited = state.latestTextEdited, meta.textEdited != textEdited {
+            meta.textEdited = textEdited
+            changed = true
+        }
+        if !state.mergedTextVersions.isEmpty, meta.textVersions != state.mergedTextVersions {
+            meta.textVersions = state.mergedTextVersions
+            changed = true
+        }
+        if let noteEdited = state.latestNoteEdited, meta.curation.noteEdited != noteEdited {
+            meta.curation.noteEdited = noteEdited
+            changed = true
+        }
+        if !state.mergedNoteVersions.isEmpty, meta.curation.noteVersions != state.mergedNoteVersions {
+            meta.curation.noteVersions = state.mergedNoteVersions
             changed = true
         }
         if changed, let encoded = try? SyncRecord.encode(meta) {

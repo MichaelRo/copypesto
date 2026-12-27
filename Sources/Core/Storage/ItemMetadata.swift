@@ -32,6 +32,14 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// The stamp of the clip's last edit, once a re-copy has stamped the clip again (ADR 0017). Absent while the last
     /// change was an edit. Travels in the clip's record; not backed up.
     public var editedClock: String?
+    /// The stamp of the clip's last text body edit, for concurrent-edit conflict detection (ADR 0017). Not backed up.
+    public var textEditedClock: String?
+    /// Bounded causal version vector of text edits on this clip (ADR 0017). Not backed up.
+    public var textVersions: [String: UInt64]?
+    /// The stamp of the clip's last `userNote` edit, for concurrent-note merging (ADR 0017). Not backed up.
+    public var noteEditedClock: String?
+    /// Bounded causal version vector of `userNote` edits on this clip (ADR 0017). Not backed up.
+    public var noteVersions: [String: UInt64]?
     /// How the clip was made on this iPhone or iPad (ADR 0002). Never synced or backed up.
     public var captureMethod: CaptureMethod?
     /// What rules a lookalike picture out without decoding it (ADR 0002). Derived from this device's decoder: never
@@ -109,7 +117,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && collectionOrder == nil && ogTitle == nil && ogSiteName == nil && linkPreviewFetched != true
             && linkPreviewVersion == nil
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
-            && copiedAt == nil && copiedAgainAt == nil && editedClock == nil && captureMethod == nil &&
+            && copiedAt == nil && copiedAgainAt == nil && editedClock == nil && textEditedClock == nil
+            && (textVersions ?? [:]).isEmpty && noteEditedClock == nil && (noteVersions ?? [:]).isEmpty
+            && captureMethod == nil &&
             pictureFingerprint == nil
             && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true

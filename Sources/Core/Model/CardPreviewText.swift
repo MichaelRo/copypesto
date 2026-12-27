@@ -80,7 +80,7 @@ public enum CardPreviewText {
     /// Inserts zero-width break opportunities (`U+200B`) after `@`, `.`, `_`, `-`, `+`, and `/` inside long unbroken
     /// tokens (such as email addresses) so cards wrap at natural delimiters instead of mid-word (UX 18). Display only.
     public static func withBreakOpportunities(_ text: String) -> String {
-        guard text.count >= 12 else { return text }
+        guard text.count >= 12, text.contains(where: { breakDelimiters.contains($0) }) else { return text }
         var result = ""
         result.reserveCapacity(text.count + 8)
         var tokenStart = text.startIndex
@@ -126,6 +126,7 @@ public enum CardPreviewText {
         flattened.reserveCapacity(min(text.count, maxCharacters + 16))
         var pendingSpace = false
         for ch in text {
+            if ch == "\u{200B}" { continue }
             if ch.isNewline {
                 if !flattened.isEmpty { pendingSpace = true }
             } else if ch.isWhitespace {
@@ -139,7 +140,7 @@ public enum CardPreviewText {
             }
         }
         guard flattened.count > maxCharacters else { return flattened }
-        let suffix = ", more"
+        let suffix = String(localized: ", more")
         guard maxCharacters > suffix.count else { return String(flattened.prefix(maxCharacters)) }
         let limit = maxCharacters - suffix.count
         let prefix = String(flattened.prefix(limit))
@@ -163,6 +164,12 @@ public enum CardPreviewText {
         var scalars = String.UnicodeScalarView()
         scalars.reserveCapacity(value.unicodeScalars.count)
         for scalar in value.unicodeScalars {
+            // Preserve Hebrew punctuation (maqaf U+05BE, paseq U+05C0, sof pasuq U+05C3) as word separators while
+            // stripping cantillation and niqqud vowel marks.
+            if scalar.value == 0x05BE || scalar.value == 0x05C0 || scalar.value == 0x05C3 {
+                scalars.append(" ")
+                continue
+            }
             if (0x0591...0x05C7).contains(scalar.value) { continue }
             switch scalar.value {
             case 0x05DA: scalars.append("כ") // ך → כ

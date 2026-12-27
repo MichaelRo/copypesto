@@ -74,7 +74,8 @@ public enum AnnouncementPolicy {
         platform: AppAnnouncement.Platform,
         isLocked: Bool,
         hasOnboarded: Bool = true,
-        isUITest: Bool = false
+        isUITest: Bool = false,
+        hasSyncedCompanion: Bool = false
     )
     -> AppAnnouncement? {
         guard !isLocked, hasOnboarded, !isUITest else { return nil }
@@ -83,6 +84,7 @@ public enum AnnouncementPolicy {
             guard !dismissed.contains(entry.id),
                   entry.platforms.contains(platform),
                   clipCount >= entry.minimumClipCount else { return false }
+            if entry.id == AppAnnouncement.iPhoneLaunch.id, hasSyncedCompanion { return false }
             if let window = entry.window, !window.contains(now) { return false }
             if let minAge = entry.minimumInstallAge {
                 guard let installDate, now.timeIntervalSince(installDate) >= minAge else { return false }

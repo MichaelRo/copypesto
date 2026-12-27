@@ -27,23 +27,25 @@ struct ShelfDeleteConfirmation: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             Image(systemName: "trash")
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(Color.statusBad)
                 .accessibilityHidden(true)
             Text(title)
-                .scaledFont(size: 13, weight: .semibold)
+                .scaledFont(size: 13, weight: .semibold, maxScale: 1.3)
             if let line = named.line {
                 Text(line)
-                    .scaledFont(size: 11.5)
-                    .lineLimit(2)
+                    .scaledFont(size: 11.5, maxScale: 1.3)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier(AccessibilityID.deleteConfirmName)
             }
             Text(undoNote)
-                .scaledFont(size: 11)
+                .scaledFont(size: 11, maxScale: 1.3)
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                .lineLimit(2)
                 .multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 Button("Cancel", action: onCancel)
@@ -68,8 +70,8 @@ struct ShelfDeleteConfirmation: View {
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel("Return to delete, Escape to keep")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .frame(width: 300)
         // Solid, not material: over the cards behind it every line of text failed the contrast audit in light mode.
         .background(Color.opaqueSurface)

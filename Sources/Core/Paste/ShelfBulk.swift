@@ -11,7 +11,7 @@ public enum ShelfBulk {
 
     /// Pin pins every clip unless all are pinned already, which unpins them.
     public static func shouldPin(isPinned: [Bool]) -> Bool {
-        isPinned.contains(false)
+        isPinned.isEmpty || isPinned.contains(false)
     }
 
     public struct SensitivityCandidate: Equatable, Sendable {

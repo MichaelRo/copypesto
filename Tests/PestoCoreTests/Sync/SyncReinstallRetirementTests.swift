@@ -172,6 +172,44 @@ final class SyncReinstallRetirementTests {
         let duplicate = SyncDeviceEntry.footer(.mac, hasDuplicateName: true)
         #expect(!standard.contains("reinstall"))
         #expect(duplicate.contains("Seeing the same device twice after a reinstall?"))
-        #expect(duplicate.contains("Reset sync to clear the old entry."))
+        #expect(duplicate.contains("Reset Sync to clear the old device."))
+    }
+
+    @Test("reinstall does not retire an old install when head.pestohead is missing or unhydrated")
+    func whenOldInstallHeadIsMissing_thenRetirementDoesNotRun() async throws {
+        let sharedKeyStore = ICloudSyncKeyStore(client: FakeKeychain())
+        let firstMac = try SyncMac(name: "mac-a", folder: folder, time: time, keyStore: sharedKeyStore)
+        await firstMac.controller.turnOn()
+        firstMac.controller.cancelFlow()
+        try await firstMac.site.copy("clip before reinstall")
+        await settle(firstMac.controller)
+
+        // Remove head.pestohead to simulate an unhydrated or missing head file.
+        try? FileManager.default.removeItem(at: layout.head("mac-a"))
+
+        time.advance(by: 60)
+        let reinstalledSite = try SyncSite(name: "mac-a-v2", layout: layout, time: time)
+        var env = SyncController.Environment(
+            container: reinstalledSite.container,
+            storage: reinstalledSite.storage,
+            folder: folder,
+            keyStore: sharedKeyStore,
+            deviceKeys: KeychainDeviceKeyStore(secrets: firstMac.secrets),
+            highWater: MemoryHighWater(),
+            defaults: ThrowawayDefaults.make(),
+            deviceID: "mac-a-v2",
+            deviceName: "mac-a’s Mac"
+        )
+        env.now = { [time] in time.now }
+        env.timing.batchWindow = .milliseconds(20)
+        env.timing.pollInterval = .seconds(3600)
+        let reinstalled = SyncController(env)
+
+        await reinstalled.turnOn()
+        reinstalled.confirmJoin()
+        await settle(reinstalled)
+
+        #expect(!FileManager.default.fileExists(atPath: layout.leftMarker("mac-a").path))
+        #expect(FileManager.default.fileExists(atPath: layout.device("mac-a").path))
     }
 }

@@ -112,7 +112,9 @@ extension StorageService {
             guard try applyEdits(edits, undoing: undoing) || (edits.isEmpty && !taught.isEmpty) else { return false }
             change = taught
         case let .secretChosen(replacements, taught, _):
-            guard try applyReplacements(replacements, undoing: undoing, kind: .text) else { return false }
+            guard try applyReplacements(replacements, undoing: undoing, kind: .text, advancesTextVersion: false) else {
+                return false
+            }
             change = taught
         default:
             return false
@@ -296,7 +298,7 @@ extension StorageService {
     /// A text edit may go back to a text another clip holds (ADR 0016); a `.text` replacement also refreshes the
     /// clip's link preview and similarity entry.
     private func applyReplacements(
-        _ replacements: [ClipReplacement], undoing: Bool, kind: ReplacementKind
+        _ replacements: [ClipReplacement], undoing: Bool, kind: ReplacementKind, advancesTextVersion: Bool = true
     ) throws
     -> Bool {
         var applied: [(ClipboardItem, ClipSnapshot)] = []
@@ -315,12 +317,21 @@ extension StorageService {
             if !SyncJournal.isApplyingRemote, let syncClock = SyncJournal.clock(for: modelContainer) {
                 let editStamp = syncClock.next()
                 item.updateMetadata { metadata in
-                    metadata.noteEditedClock = priorMetadata.noteEditedClock
-                    metadata.noteVersions = priorMetadata.noteVersions
-                    metadata.textEditedClock = editStamp.encoded
-                    metadata.textVersions = SyncVersionVector.incremented(
-                        priorMetadata.textVersions ?? [:], for: syncClock.deviceID
-                    )
+                    // Keep any note & causal note version that arrived or was edited after this snapshot was taken.
+                    if priorMetadata.noteVersions != nil || priorMetadata.noteEditedClock != nil {
+                        metadata.userNote = priorMetadata.userNote
+                        metadata.noteEditedClock = priorMetadata.noteEditedClock
+                        metadata.noteVersions = priorMetadata.noteVersions
+                    }
+                    if advancesTextVersion {
+                        metadata.textEditedClock = editStamp.encoded
+                        metadata.textVersions = SyncVersionVector.incremented(
+                            priorMetadata.textVersions ?? [:], for: syncClock.deviceID
+                        )
+                    } else {
+                        metadata.textEditedClock = priorMetadata.textEditedClock
+                        metadata.textVersions = priorMetadata.textVersions
+                    }
                 }
                 item.stampEdit(editStamp)
             }

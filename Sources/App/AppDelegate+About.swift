@@ -50,7 +50,6 @@ extension AppDelegate {
             }
         }
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
     }
 }

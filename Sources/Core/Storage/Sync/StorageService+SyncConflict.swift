@@ -50,11 +50,16 @@ extension StorageService {
     )
     -> TextConflictState {
         let localVersions = SyncVersionVector.sanitized(local.metadata.textVersions)
-        let remoteVersions = SyncVersionVector.sanitized(remoteMeta.textVersions)
         let localEdit = stamp(local.metadata.textEditedClock ?? local.editClock)
         let remoteEdit = remoteMeta.textEditStamp(in: remoteStamp) ?? remoteMeta.editStamp(in: remoteStamp)
+        guard let remoteRawVersions = remoteMeta.textVersions else {
+            return TextConflictState(
+                order: nil, localEdit: localEdit, remoteEdit: remoteEdit, mergedVersions: localVersions
+            )
+        }
+        let remoteVersions = SyncVersionVector.sanitized(remoteRawVersions)
         let merged = SyncVersionVector.merged(localVersions, remoteVersions)
-        let order: SyncVersionVector.Order? = !localVersions.isEmpty && !remoteVersions.isEmpty
+        let order: SyncVersionVector.Order? = !localVersions.isEmpty || !remoteVersions.isEmpty
             ? SyncVersionVector.compare(localVersions, remoteVersions) : nil
         return TextConflictState(
             order: order, localEdit: localEdit, remoteEdit: remoteEdit, mergedVersions: merged
@@ -68,11 +73,15 @@ extension StorageService {
         winningTextEdit: SyncStamp?
     ) {
         let sanitized = SyncVersionVector.sanitized(versions)
-        let existingEdit = item.metadata.textEditedClock.flatMap(SyncStamp.init(encoded:))
+        let targetVersions: [String: UInt64]? = sanitized.isEmpty ? nil : sanitized
+        let existing = item.metadata
+        let existingEdit = existing.textEditedClock.flatMap(SyncStamp.init(encoded:))
         let latestEdit = [existingEdit, winningTextEdit].compactMap(\.self).max()
+        let targetEdit = latestEdit?.encoded ?? existing.textEditedClock
+        guard existing.textVersions != targetVersions || existing.textEditedClock != targetEdit else { return }
         item.updateMetadata {
-            $0.textVersions = sanitized.isEmpty ? nil : sanitized
-            if let latestEdit { $0.textEditedClock = latestEdit.encoded }
+            $0.textVersions = targetVersions
+            if let targetEdit { $0.textEditedClock = targetEdit }
         }
     }
 
@@ -89,28 +98,33 @@ extension StorageService {
         isLaterEdit: Bool
     )
     -> (preserveLocalNote: Bool, noteChanged: Bool) {
+        guard let remoteRawVersions = curation.noteVersions else {
+            return (false, false)
+        }
         let localVersions = SyncVersionVector.sanitized(item.metadata.noteVersions)
-        let remoteVersions = SyncVersionVector.sanitized(curation.noteVersions)
+        let remoteVersions = SyncVersionVector.sanitized(remoteRawVersions)
         let mergedVersions = SyncVersionVector.merged(localVersions, remoteVersions)
         let localNoteStamp = stamp(item.metadata.noteEditedClock ?? item.editClock)
         let remoteNoteStamp = curation.noteEdited.map { min($0, remoteStamp) } ?? remoteEdit
-        let order: SyncVersionVector.Order? = !localVersions.isEmpty && !remoteVersions.isEmpty
+        let order: SyncVersionVector.Order? = !localVersions.isEmpty || !remoteVersions.isEmpty
             ? SyncVersionVector.compare(localVersions, remoteVersions) : nil
 
         switch order {
         case .after:
             // Local note strictly dominates remote: never roll back on a later curation-only edit.
-            item.updateMetadata {
-                if !mergedVersions.isEmpty { $0.noteVersions = mergedVersions }
+            if !mergedVersions.isEmpty, item.metadata.noteVersions != mergedVersions {
+                item.updateMetadata { $0.noteVersions = mergedVersions }
             }
             return (true, false)
         case .before:
             let changed = item.userNote != curation.userNote
-            item.updateMetadata {
-                $0.userNote = curation.userNote
-                if !mergedVersions.isEmpty { $0.noteVersions = mergedVersions }
-                if let remoteNote = curation.noteEdited {
-                    $0.noteEditedClock = min(remoteNote, remoteStamp).encoded
+            let targetVersions: [String: UInt64]? = mergedVersions.isEmpty ? item.metadata.noteVersions : mergedVersions
+            let targetClock = curation.noteEdited.map { min($0, remoteStamp).encoded } ?? item.metadata.noteEditedClock
+            if changed || item.metadata.noteVersions != targetVersions || item.metadata.noteEditedClock != targetClock {
+                item.updateMetadata {
+                    $0.userNote = curation.userNote
+                    $0.noteVersions = targetVersions
+                    $0.noteEditedClock = targetClock
                 }
             }
             return (true, changed)
@@ -121,17 +135,25 @@ extension StorageService {
                 losing: remoteWins ? item.userNote : curation.userNote
             )
             let changed = item.userNote != merged
-            item.updateMetadata {
-                $0.userNote = merged
-                $0.noteVersions = mergedVersions.isEmpty ? nil : mergedVersions
-                $0.noteEditedClock = max(localNoteStamp, remoteNoteStamp).encoded
+            let targetVersions: [String: UInt64]? = mergedVersions.isEmpty ? nil : mergedVersions
+            let targetClock = max(localNoteStamp, remoteNoteStamp).encoded
+            if changed || item.metadata.noteVersions != targetVersions || item.metadata.noteEditedClock != targetClock {
+                item.updateMetadata {
+                    $0.userNote = merged
+                    $0.noteVersions = targetVersions
+                    $0.noteEditedClock = targetClock
+                }
             }
             return (true, changed)
         case .equal, nil:
-            item.updateMetadata {
-                if !mergedVersions.isEmpty { $0.noteVersions = mergedVersions }
-                if isLaterEdit, let remoteNote = curation.noteEdited {
-                    $0.noteEditedClock = min(remoteNote, remoteStamp).encoded
+            let targetVersions: [String: UInt64]? = mergedVersions.isEmpty ? item.metadata.noteVersions : mergedVersions
+            let targetClock = isLaterEdit
+                ? (curation.noteEdited.map { min($0, remoteStamp).encoded } ?? item.metadata.noteEditedClock)
+                : item.metadata.noteEditedClock
+            if item.metadata.noteVersions != targetVersions || item.metadata.noteEditedClock != targetClock {
+                item.updateMetadata {
+                    $0.noteVersions = targetVersions
+                    $0.noteEditedClock = targetClock
                 }
             }
             return (false, false)
@@ -330,18 +352,20 @@ extension StorageService {
             try applyCuration(meta.curation, to: refreshed, preservingMergedNote: noteResult.preserveLocalNote)
         }
 
-        let localKeptDifferentState = stampR > stamp(refreshed.changeClock)
+        let remoteStampNewer = stampR > stamp(refreshed.changeClock)
+        let localKeptDifferentState = remoteStampNewer
             && (textState.order == .after || textState.isConcurrent || noteResult.noteChanged)
-        if stampR > stamp(refreshed.changeClock) {
+        if remoteStampNewer || remoteCurationWins {
             adoptCopiedAgain(meta.curation.copiedAgainAt, on: refreshed)
-            settle(refreshed, stamp: stampR, edit: remote.edit)
+            let effectiveStamp = max(stampR, stamp(refreshed.changeClock))
+            settle(refreshed, stamp: effectiveStamp, edit: remote.edit)
             // Local winning text or merged note survived a higher remote stamp: re-emit under our clock so
             // compaction and future joiners see the converged clip.
             if localKeptDifferentState, let clock = SyncJournal.clock(for: modelContainer) {
                 refreshed.stampEdit(clock.next())
             }
             summary.updated += 1
-        } else if remoteCurationWins || noteResult.noteChanged {
+        } else if noteResult.noteChanged {
             refreshed.syncFingerprint = refreshed.syncFingerprintValue()
             summary.updated += 1
         } else {

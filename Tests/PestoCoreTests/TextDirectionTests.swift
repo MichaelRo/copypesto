@@ -26,4 +26,14 @@ struct TextDirectionTests {
         #expect(TextDirection.natural(of: "12345 !@#") == nil)
         #expect(TextDirection.natural(of: "٠١٢٣ Hello") == .leftToRight)
     }
+
+    @Test("code, URL, and color clips always resolve left-to-right even with RTL text")
+    func whenCodeURLOrColor_thenAlwaysLeftToRight() {
+        #expect(TextDirection.forClip(type: .code, text: "// שלום עולם") == .leftToRight)
+        #expect(TextDirection.forClip(type: .url, text: "https://example.com/שלום") == .leftToRight)
+        #expect(TextDirection.forClip(type: .color, text: "#2F7A49") == .leftToRight)
+        #expect(TextDirection.forClip(type: .text, text: "שלום עולם") == .rightToLeft)
+        #expect(TextDirection.forClip(type: .text, text: "English on Hebrew Mac") == .leftToRight)
+        #expect(TextDirection.forClip(type: .text, text: "12345") == nil)
+    }
 }

@@ -337,4 +337,34 @@ final class WidgetSnapshotKeeperTests {
         #expect(try keys.key() == nil)
         keeper.stop()
     }
+
+    @Test("refreshPresence in proactive mode flushes a pending debounced rewrite immediately")
+    func whenRefreshPresenceRunsWithPendingRewrite_thenFlushesImmediately() async throws {
+        installed = false
+        let target = WidgetSnapshotKeeper.Target(
+            file: file, keys: keys,
+            isInstalled: { [unowned self] in installed },
+            reload: { [unowned self] in reloads += 1 }
+        )
+        let inputs = WidgetSnapshotKeeper.Inputs(
+            gate: { [unowned self] in gate }, theme: { .brand }, canRead: { [unowned self] in readable },
+            source: { _ in "Notes" }, now: { [unowned self] in clock }, writesProactively: true
+        )
+        let keeper = WidgetSnapshotKeeper(
+            target: target,
+            container: container,
+            inputs: inputs,
+            rewriteDelay: .seconds(60)
+        )
+        self.keeper = keeper
+
+        await keeper.start()
+        #expect(try written().clips.isEmpty)
+
+        try add("urgent clip")
+        await Task.yield()
+        await keeper.refreshPresence()
+        #expect(try written().clips.map(\.text) == ["urgent clip"])
+        keeper.stop()
+    }
 }

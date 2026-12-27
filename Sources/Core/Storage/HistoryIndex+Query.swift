@@ -59,8 +59,11 @@ extension HistoryIndex {
             if query.hasTokenFilters, !query.matchesTokens(row) { continue }
             if needleCount > 0 {
                 let len = Int(row.arenaLength)
-                guard len >= needleCount, let base = arenaBase else { continue }
-                let ptr = base.advanced(by: Int(row.arenaOffset))
+                let offset = Int(row.arenaOffset)
+                guard len >= needleCount, offset >= 0, offset + len <= arena.count, let base = arenaBase else {
+                    continue
+                }
+                let ptr = base.advanced(by: offset)
                 if needleCount == 1 {
                     if memchr(ptr, firstByte, len) == nil { continue }
                 } else if memmem(ptr, len, needleBase, needleCount) == nil {
@@ -93,8 +96,11 @@ extension HistoryIndex {
             if query.hasTokenFilters, !query.matchesTokens(row) { continue }
             if needleCount > 0 {
                 let len = Int(row.arenaLength)
-                guard len >= needleCount, let base = arenaBase else { continue }
-                let ptr = base.advanced(by: Int(row.arenaOffset))
+                let offset = Int(row.arenaOffset)
+                guard len >= needleCount, offset >= 0, offset + len <= arena.count, let base = arenaBase else {
+                    continue
+                }
+                let ptr = base.advanced(by: offset)
                 if needleCount == 1 {
                     if memchr(ptr, firstByte, len) == nil { continue }
                 } else if memmem(ptr, len, needleBase, needleCount) == nil {

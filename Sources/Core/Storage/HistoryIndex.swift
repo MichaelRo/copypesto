@@ -305,8 +305,8 @@ public struct HistoryIndex: Sendable {
             row.languageIndex = idx
             languageCounts[Int(idx)] += 1
             row.pendingLanguage = nil
-        } else if row.languageIndex != 0 {
-            languageCounts[Int(row.languageIndex)] += 1
+        } else {
+            precondition(row.languageIndex == 0 && row.arenaLength == 0, "HistoryRow already absorbed")
         }
         if !row.pendingHaystack.isEmpty {
             let offset = haystackArena.count
@@ -342,6 +342,16 @@ public struct HistoryIndex: Sendable {
         let i = Int(index)
         guard i > 0, i < languageCounts.count, languageCounts[i] > 0 else { return }
         languageCounts[i] -= 1
+    }
+
+    private mutating func retireArenaSlice(offset: Int32, length: Int32) {
+        let start = Int(offset)
+        let len = Int(length)
+        guard len > 0, start >= 0, start + len <= haystackArena.count else { return }
+        for i in start..<(start + len) {
+            haystackArena[i] = 0
+        }
+        deadArenaBytes += len
     }
 
     private mutating func maybeCompactArena() {
@@ -384,7 +394,7 @@ public struct HistoryIndex: Sendable {
             if let existing = rows.firstIndex(where: { $0.modelID == row.modelID }) {
                 let old = rows[existing]
                 removeLanguage(index: old.languageIndex)
-                deadArenaBytes += Int(old.arenaLength)
+                retireArenaSlice(offset: old.arenaOffset, length: old.arenaLength)
                 if old.timestamp == row.timestamp {
                     if !old.hasSameFilterScope(as: row) {
                         filterScopeChanged = true
@@ -417,13 +427,13 @@ public struct HistoryIndex: Sendable {
                 if movedIndices.contains(existing) {
                     if let prev = incomingByID[row.modelID] {
                         removeLanguage(index: prev.languageIndex)
-                        deadArenaBytes += Int(prev.arenaLength)
+                        retireArenaSlice(offset: prev.arenaOffset, length: prev.arenaLength)
                     }
                     incomingByID[row.modelID] = row
                 } else {
                     let old = rows[existing]
                     removeLanguage(index: old.languageIndex)
-                    deadArenaBytes += Int(old.arenaLength)
+                    retireArenaSlice(offset: old.arenaOffset, length: old.arenaLength)
                     if old.timestamp == row.timestamp {
                         if !old.hasSameFilterScope(as: row) { filterScopeChanged = true }
                         rows[existing] = row
@@ -437,7 +447,7 @@ public struct HistoryIndex: Sendable {
                 filterScopeChanged = true
                 if let prev = incomingByID[row.modelID] {
                     removeLanguage(index: prev.languageIndex)
-                    deadArenaBytes += Int(prev.arenaLength)
+                    retireArenaSlice(offset: prev.arenaOffset, length: prev.arenaLength)
                 }
                 incomingByID[row.modelID] = row
             }
@@ -476,7 +486,7 @@ public struct HistoryIndex: Sendable {
         guard !identifiers.isEmpty else { return }
         for row in rows where identifiers.contains(row.modelID) {
             removeLanguage(index: row.languageIndex)
-            deadArenaBytes += Int(row.arenaLength)
+            retireArenaSlice(offset: row.arenaOffset, length: row.arenaLength)
         }
         rows.removeAll { identifiers.contains($0.modelID) }
         maybeCompactArena()

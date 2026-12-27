@@ -16,6 +16,7 @@ public final class PreviewTextCache: Sendable {
         private var values: [Key: Value] = [:]
         private var order: [Key] = []
         private var oldest = 0
+        var generation: UInt64 = 0
 
         var count: Int {
             values.count
@@ -48,6 +49,7 @@ public final class PreviewTextCache: Sendable {
             values.removeAll()
             order.removeAll()
             oldest = 0
+            generation &+= 1
         }
     }
 
@@ -119,8 +121,8 @@ public final class PreviewTextCache: Sendable {
     /// large bursts so widget snapshots and collection sorts avoid per-item decoder and key-lookup overhead.
     func warmMetadata(_ inputs: [MetadataEnvelope]) {
         guard !inputs.isEmpty else { return }
-        let misses: [MetadataEnvelope] = metadataEntries.withLock { cache in
-            inputs.filter { cache[Key(id: $0.id, nonce: $0.nonce)] == nil }
+        let (misses, startGeneration): ([MetadataEnvelope], UInt64) = metadataEntries.withLock { cache in
+            (inputs.filter { cache[Key(id: $0.id, nonce: $0.nonce)] == nil }, cache.generation)
         }
         guard !misses.isEmpty, let symmetricKey = try? BlobEncryption.currentStoredKey() else { return }
         let decoded: [(Key, ItemMetadata)]
@@ -160,6 +162,7 @@ public final class PreviewTextCache: Sendable {
         }
         guard !decoded.isEmpty else { return }
         metadataEntries.withLock { cache in
+            guard cache.generation == startGeneration else { return }
             for (key, meta) in decoded {
                 cache.insert(meta, for: key, capacity: capacity)
             }

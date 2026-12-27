@@ -14,30 +14,37 @@ public struct SimilarityIndex: Sendable {
     static let rowsPerBand = TextSignature.width / bands
 
     private struct BandNode {
+        static let tombstone: UInt32 = .max
         let hash: UInt32
-        let slot: UInt32
+        var slot: UInt32
         var next: Int32
     }
 
     /// Flat chained hash table per band: O(1) insert, O(1) lookup, zero per-bucket heap arrays.
+    /// Deleted nodes are marked with `BandNode.tombstone` and compacted out on `rehash`.
     private struct BandTable {
         var heads: [Int32] = []
         var nodes: [BandNode] = []
+        var liveCount = 0
 
         mutating func reserve(additionalCount: Int) {
             nodes.reserveCapacity(nodes.count + additionalCount)
-            let needed = max(64, nextPowerOfTwo((nodes.count + additionalCount) * 2))
+            let needed = max(64, nextPowerOfTwo((liveCount + additionalCount) * 2))
             if heads.count < needed { rehash(to: needed) }
         }
 
         mutating func insert(hash: UInt32, slot: UInt32) {
-            if heads.isEmpty || (nodes.count + 1) * 4 >= heads.count * 3 {
-                rehash(to: max(64, heads.count * 2))
+            if heads.isEmpty || (liveCount + 1) * 4 >= heads.count * 3 {
+                let target = max(64, nextPowerOfTwo(max(heads.count * 2, (liveCount + 1) * 2)))
+                rehash(to: target)
+            } else if nodes.count > max(128, liveCount * 2) {
+                rehash(to: max(64, nextPowerOfTwo((liveCount + 1) * 2)))
             }
             let bucket = Int(hash) & (heads.count - 1)
             let index = Int32(nodes.count)
             nodes.append(BandNode(hash: hash, slot: slot, next: heads[bucket]))
             heads[bucket] = index
+            liveCount += 1
         }
 
         mutating func remove(hash: UInt32, slot: UInt32) {
@@ -53,6 +60,9 @@ public struct SimilarityIndex: Sendable {
                     } else {
                         nodes[Int(previous)].next = node.next
                     }
+                    nodes[Int(current)].slot = BandNode.tombstone
+                    nodes[Int(current)].next = -1
+                    liveCount = max(0, liveCount - 1)
                     return
                 }
                 previous = current
@@ -62,12 +72,16 @@ public struct SimilarityIndex: Sendable {
 
         private mutating func rehash(to newSize: Int) {
             var newHeads = [Int32](repeating: -1, count: newSize)
+            var compacted: [BandNode] = []
+            compacted.reserveCapacity(liveCount)
             let mask = newSize - 1
-            for index in nodes.indices {
-                let bucket = Int(nodes[index].hash) & mask
-                nodes[index].next = newHeads[bucket]
-                newHeads[bucket] = Int32(index)
+            for node in nodes where node.slot != BandNode.tombstone {
+                let bucket = Int(node.hash) & mask
+                let idx = Int32(compacted.count)
+                compacted.append(BandNode(hash: node.hash, slot: node.slot, next: newHeads[bucket]))
+                newHeads[bucket] = idx
             }
+            nodes = compacted
             heads = newHeads
         }
 

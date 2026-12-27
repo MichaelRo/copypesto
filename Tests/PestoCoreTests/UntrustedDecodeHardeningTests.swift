@@ -248,20 +248,22 @@ extension CoreGlobals {
     struct BarcodeDetectorCacheTests {
         @Test("BarcodeDetector invalidate and clearCache evict cached entries")
         func whenBarcodeCacheInvalidated_thenCachedEntriesRemoved() async {
-            let id1 = UUID()
-            let id2 = UUID()
-            let data = Data("not-an-image".utf8)
-            _ = await BarcodeDetector.detect(id: id1, contentHash: "h1", imageData: { data })
-            _ = await BarcodeDetector.detect(id: id2, contentHash: "h2", imageData: { data })
-            #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") != nil)
-            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+            await BarcodeDetector.$taskScope.withValue(.init()) {
+                let id1 = UUID()
+                let id2 = UUID()
+                let data = Data("not-an-image".utf8)
+                _ = await BarcodeDetector.detect(id: id1, contentHash: "h1", imageData: { data })
+                _ = await BarcodeDetector.detect(id: id2, contentHash: "h2", imageData: { data })
+                #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") != nil)
+                #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
 
-            BarcodeDetector.invalidate(id: id1)
-            #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
-            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
+                BarcodeDetector.invalidate(id: id1)
+                #expect(BarcodeDetector.cached(id: id1, contentHash: "h1") == nil)
+                #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") != nil)
 
-            BarcodeDetector.clearCache()
-            #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
+                BarcodeDetector.clearCache()
+                #expect(BarcodeDetector.cached(id: id2, contentHash: "h2") == nil)
+            }
         }
     }
 }

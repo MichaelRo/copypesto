@@ -33,6 +33,14 @@ struct PrivacyNetworkFactsTests {
         #expect(PrivacyNetworkFacts.backup(enabled: true, automatic: false, folder: other).contains("Back Up Now"))
     }
 
+    @Test("sync that is on says that encrypted copies leave this Mac, and where they go")
+    func sync() {
+        #expect(PrivacyNetworkFacts.sync(enabled: false, folder: drive) == "Off")
+        #expect(PrivacyNetworkFacts.sync(enabled: true, folder: drive).contains("iCloud Drive"))
+        let elsewhere = PrivacyNetworkFacts.sync(enabled: true, folder: other)
+        #expect(elsewhere.contains("Encrypted copies") && !elsewhere.contains("iCloud"))
+    }
+
     @Test("the clips row says what Pesto does, not what Apple's cloud might do")
     func clips() {
         #expect(PrivacyNetworkFacts.clips == "Not uploaded by Pesto")

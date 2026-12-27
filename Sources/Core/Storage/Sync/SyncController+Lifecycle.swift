@@ -87,7 +87,7 @@ public extension SyncController {
             if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
             return nil
         } catch {
-            return SyncCopy.couldNotLeave(env.deviceKind) + error.localizedDescription
+            return SyncCopy.couldNotLeave(env.deviceKind) + (ErrorSentence.readable(error) ?? "")
         }
     }
 
@@ -127,8 +127,18 @@ public extension SyncController {
 
     /// Starts sync again at launch when it was on.
     func resumeIfEnabled() {
-        guard isEnabled, service == nil, identityToResume() != nil else { return }
+        guard isEnabled, service == nil, let me = identityToResume() else { return }
+        guard !needsFolder else { return waitForFolder(me) }
         enable()
+    }
+
+    /// Sync was on, and the folder it used is gone with iCloud Drive: changes are still stamped, so they go out once
+    /// there is a folder, and the state says what is missing instead of "Up to date".
+    private func waitForFolder(_ me: SyncIdentity) {
+        SyncJournal.enable(
+            for: env.container, clock: SyncClock(deviceID: me.deviceID, defaults: env.defaults, now: env.now)
+        )
+        status = .folderMissing
     }
 
     /// The person let macOS hand the keys over.
@@ -151,6 +161,7 @@ public extension SyncController {
     /// Starts sync again off `@MainActor` so iCloud Drive identity checks and folder creation never stall app launch.
     func resumeIfEnabledAsync() async {
         guard isEnabled, service == nil, !isTurningOn, !isResetting, let me = identityToResume() else { return }
+        guard !needsFolder else { return waitForFolder(me) }
         let generation = turnOnGeneration
         let folder = env.folder
         let layout = SyncFolderLayout(root: folder)
@@ -198,7 +209,7 @@ public extension SyncController {
     }
 
     func reset() async {
-        guard !isResetting, !refusesWhileLocked() else { return }
+        guard !needsFolder, !isResetting, !refusesWhileLocked() else { return }
         cancelInFlightTurnOn()
         cancelPairingCode()
         let generation = turnOnGeneration
@@ -271,7 +282,9 @@ public extension SyncController {
 
     internal static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
         layout.deviceIDs().compactMap { id in
+            // An identity copied into another device's folder is nobody's.
             SyncSmallFile.read(layout.identity(id)).flatMap { try? SyncPublicIdentity.parse($0) }
+                .flatMap { $0.deviceID == id ? $0 : nil }
         }
     }
 
@@ -282,7 +295,8 @@ public extension SyncController {
         case SyncKeyStoreError.conflict:
             "Another device updated this sync’s key in iCloud Keychain. "
                 + "Give iCloud Drive a moment to finish syncing, then try again."
-        default: "Sync could not continue: \(error.localizedDescription)"
+        case let refused as SyncError: SyncCopy.refusal(refused, device: device)
+        default: ErrorSentence.joined("Sync could not continue.", error)
         }
     }
 }

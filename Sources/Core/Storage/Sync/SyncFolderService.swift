@@ -45,6 +45,8 @@ public final class SyncFolderService {
     public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public var onPostQuantumReadinessChange: (@MainActor (SyncPostQuantumReadiness) -> Void)?
+    /// What other devices' deletions took from this history, reported even when the pass then fails.
+    public var onClipsRemoved: (@MainActor (SyncRemoval) -> Void)?
     /// The apps another device's clips came from (ADR 0017), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -274,7 +276,7 @@ public final class SyncFolderService {
             if Self.isStorageFullError(error) {
                 set(.storageFull(isICloud: folderProbe.isICloud(layout.root)))
             } else {
-                set(.refused("Sync stopped: \(error.localizedDescription)"))
+                set(.refused(ErrorSentence.joined("Sync stopped.", error)))
             }
         }
         return reached
@@ -388,7 +390,7 @@ public final class SyncFolderService {
 
     /// A device announced before turn-on stamped its history (ADR 0017) never sent what it held from before. Once per
     /// store (the high-water record remembers it), whatever still carries no stamp goes out. Only once: a clip copied
-    /// later during Pause Sync stays on this device. A failure is logged and tried again on the next pass; it never
+    /// later while sync is off stays on this device. A failure is logged and tried again on the next pass; it never
     /// stops the exchange.
     private func sendUnstampedOnce() async {
         guard water.sentUnstampedHistory != true else { return }

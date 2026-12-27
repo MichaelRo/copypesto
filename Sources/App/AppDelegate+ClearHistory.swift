@@ -39,7 +39,7 @@ extension AppDelegate {
         await appState.libraryImport.stopAndWait()
         do {
             let ids = try await service.clearNonPinned(in: .all)
-            AutoBackupSettings().lowerBaseline(by: ids.count)
+            await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
             await forgetClearedClips(.all)
         } catch {
             Self.logger.error("\(context, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
@@ -69,8 +69,8 @@ extension AppDelegate {
             do {
                 appState.cancelActiveStack?()
                 await appState.libraryImport.stopAndWait()
-                let ids = try await service.clearNonPinned(in: range)
-                AutoBackupSettings().lowerBaseline(by: ids.count)
+                let ids = try await service.clearNonPinned(in: range, clearsSyncedDevices: true)
+                await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
                 await forgetClearedClips(range)
             } catch {
                 Self.logger.error("Clear history failed: \(error.localizedDescription, privacy: .public)")
@@ -82,7 +82,9 @@ extension AppDelegate {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Clear \(count) clips?")
-        alert.informativeText = range.confirmationMessage
+        alert.informativeText = [
+            range.confirmationMessage, appState.syncController?.isEnabled == true ? SyncCopy.clearReachesDevices : nil
+        ].compactMap(\.self).joined(separator: " ")
         // Cancel is added first so it is the default button: Return must never delete.
         let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         let clear = alert.addButton(withTitle: String(localized: "Clear"))

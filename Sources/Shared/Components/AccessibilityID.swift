@@ -16,6 +16,7 @@ enum AccessibilityID {
     static let syncTurnOnButton = "sync-turn-on"
     static let syncJoinButton = "sync-join"
     static let syncAskAnotherMacButton = "sync-ask-another-mac"
+    static let syncChooseFolderButton = "sync-choose-folder"
     static let syncEnterRecoveryKeyButton = "sync-enter-recovery-key"
     static let syncShowPairingCodeButton = "sync-show-pairing-code"
     static let syncDeviceList = "sync-device-list"
@@ -308,6 +309,10 @@ enum AccessibilityID {
     static let clearConfirmCancel = "clear-confirm-cancel"
 
     /// Settings
+    static func syncApprover(_ deviceID: String) -> String {
+        "sync-approver-\(deviceID)"
+    }
+
     static func settingsSidebar(_ section: String) -> String {
         "settings-sidebar-\(section)"
     }

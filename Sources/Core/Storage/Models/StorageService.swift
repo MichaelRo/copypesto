@@ -218,12 +218,11 @@ public actor StorageService: ModelActor {
                 var byID = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == similarID })
                 byID.fetchLimit = 1
                 if let liveSimilar = try modelContext.fetch(byID).first, !liveSimilar.isDeleted {
-                    let targetDate = options.bumpsExistingDuplicate ? now : max(
-                        liveSimilar.timestamp,
-                        capture.timestamp
-                    )
+                    let targetDate = options.bumpsExistingDuplicate
+                        ? now : max(liveSimilar.timestamp, capture.timestamp)
                     if options.bumpsExistingDuplicate || targetDate > liveSimilar.timestamp {
-                        liveSimilar.bringToFront(at: targetDate)
+                        let copiedHere = options.bumpsExistingDuplicate && options.recordsLocalCapture
+                        liveSimilar.moveForward(to: targetDate, copiedHere: copiedHere && !capture.isRemote)
                     }
                     applyDuplicateSource(
                         liveSimilar, isRemote: capture.isRemote, bundleID: capture.sourceBundleID, appRecord: appRecord
@@ -490,7 +489,7 @@ public actor StorageService: ModelActor {
             .compactMap { URL(string: $0.displayPreviewText.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .flatMap { [$0, LinkPreviewEligibility.fetchTarget(for: $0)].compactMap(\.self) }
         if reason == .user {
-            recordUserDeletionTombstones(for: doomed, survivors: survivors)
+            try recordUserDeletionTombstones(for: doomed, survivors: survivors)
         }
         for item in doomed {
             modelContext.delete(item)

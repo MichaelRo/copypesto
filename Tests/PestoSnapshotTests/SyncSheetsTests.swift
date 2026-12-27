@@ -23,6 +23,7 @@ final class SyncSheetsTests: XCTestCase {
                 .appendingPathComponent("pesto-snap-hw")),
             defaults: AppDefaults.store, deviceID: "mac-a", deviceName: "Alex’s MacBook Air"
         )
+        environment.isInICloudDrive = { _ in true }
         environment.timing.pollInterval = .seconds(3600)
         return SyncController(environment)
     }

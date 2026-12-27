@@ -9,10 +9,20 @@ public enum PrivacyNetworkFacts {
 
     public static func backup(enabled: Bool, automatic: Bool, folder: URL?) -> String {
         guard enabled else { return "Off" }
-        let inICloudDrive = folder?.path.contains("/Library/Mobile Documents/com~apple~CloudDocs") == true
-        let place = inICloudDrive
+        let place = isInICloudDrive(folder)
             ? "An encrypted file in iCloud Drive (macOS uploads it)"
             : "An encrypted file in a folder you chose"
         return place + (automatic ? ", automatic" : ", only when you choose Back Up Now")
+    }
+
+    public static func sync(enabled: Bool, folder: URL?) -> String {
+        guard enabled else { return "Off" }
+        return isInICloudDrive(folder)
+            ? "Encrypted copies in iCloud Drive, for your other devices (macOS uploads them)"
+            : "Encrypted copies in a folder you chose, for your other devices"
+    }
+
+    private static func isInICloudDrive(_ folder: URL?) -> Bool {
+        folder.map(ICloudFolder.holds) == true
     }
 }

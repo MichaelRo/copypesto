@@ -76,7 +76,7 @@ struct SyncFirstDeviceHistoryTests {
         #expect(try second.clips() == ["left behind by the old turn-on"], "\(second.controller.status)")
     }
 
-    @Test("a clip copied during Pause Sync stays on this device when sync is turned on again")
+    @Test("a clip copied while sync is off stays on this device when sync is turned on again")
     func whenSyncWasPaused_thenWhatWasCopiedMeanwhileIsNotSent() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let first = try SyncMac(name: "mac-a", folder: folder, time: time)

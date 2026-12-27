@@ -135,9 +135,9 @@ pinned in `scripts/tool-versions.env`):
 | `macos-size` | `make check-macos-size`: macOS app size budget, single shared `PestoCore.framework`, and networkless isolation (`PestoCore.framework`, `PestoImageDecoder.xpc`, `PestoControls.appex`) |
 | `repo-scans` | `swift test --no-parallel --filter PestoRegressionTests` on docs-only pull requests or already-seen trees whose docs changed |
 | `verify` | The check `main` requires. A Linux job that needs all five parts plus `repo-scans` and fails unless each one succeeded (a part may be skipped only when nothing it checks changed, or when `seen` says this content already passed). It also saves the marker |
-| `benchmarks` | `scripts/bench-ci.sh`: CPU, memory, and latency regression shield on pushes to `main` (`.github/workflows/benchmarks.yml`) |
+| `benchmarks` | `scripts/bench-ci.sh`: CPU, memory, and latency regression shield sequenced after `CI` succeeds on `main` (`.github/workflows/benchmarks.yml`) |
 
-The five parts run side by side and re-run alone. "Re-run failed jobs" repeats only the part that failed, plus `verify`, which then turns green. The other parts keep their results.
+The five parts run in three balanced lanes (at most three concurrent macOS runners per run: `build-hosted` → `macos-size`, `lint-core` → `ios-size`, and `ios-unit` alongside them) and re-run alone. "Re-run failed jobs" repeats only the part that failed (plus any downstream wave job that was skipped), plus `verify`, which then turns green. The other parts keep their results.
 
 `scripts/verify.sh --stage=core|app|mobile` runs one part on a Mac the way CI does. The three stages together are exactly the steps of the whole gate, and with no `--stage` nothing changes. Each stage judges only its own tests, because `scripts/verify_judge.py` keeps one floor per kind of test run. A part cannot pass on another part's tests. Its logs are the `verify-logs-<part>` artifact. `detect-changes` looks up the marker from a Linux runner, so content that already passed starts no Mac at all.
 

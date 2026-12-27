@@ -2,20 +2,27 @@
 import Foundation
 import Testing
 
-/// `.github/workflows/benchmarks.yml` runs automated CPU, memory, and latency checks on pushes to `main`.
+/// `.github/workflows/benchmarks.yml` runs automated CPU, memory, and latency checks after `CI` succeeds on `main`.
 /// Keep its permissions minimal, third-party actions pinned to commit SHAs, and `scripts/bench-thresholds.json` valid.
 @Suite("Benchmark workflow and thresholds")
 struct BenchmarkWorkflowTests {
     private let root = SourceTree.repositoryRoot
 
-    @Test("benchmarks.yml pins actions to SHAs, uses read-only permissions, and runs on main pushes")
+    @Test("benchmarks.yml pins actions to SHAs, uses read-only permissions, and sequences after CI on main")
     func whenReadingWorkflow_thenSecurityAndTriggerInvariantsHold() throws {
         let text = try String(
             contentsOf: root.appendingPathComponent(".github/workflows/benchmarks.yml"),
             encoding: .utf8
         )
+        #expect(text.contains("workflow_run:"))
+        #expect(text.contains("workflows: [\"CI\"]"))
         #expect(text.contains("branches: [main]"))
         #expect(text.contains("workflow_dispatch:"))
+        #expect(text.contains("github.event.workflow_run.event == 'push'"))
+        #expect(text.contains("github.event.workflow_run.conclusion == 'success'"))
+        #expect(text.contains("github.event.workflow_run.head_sha"))
+        #expect(text.contains("detect-bench-changes:"))
+        #expect(text.contains("runs-on: ubuntu-24.04"))
         #expect(text.contains("contents: read"))
         #expect(!text.contains("contents: write"))
         #expect(text.contains("persist-credentials: false"))

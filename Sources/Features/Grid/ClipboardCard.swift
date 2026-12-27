@@ -87,7 +87,6 @@ struct ClipboardCard: View {
     @State var tagText = ""
     @State var suppressNextSingleClick = false
     @State var selfMenuAnchor = CardMenuAnchor()
-    @State var wantsAccessibilityMenuHost = false
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?

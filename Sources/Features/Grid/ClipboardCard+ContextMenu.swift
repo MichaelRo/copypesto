@@ -8,28 +8,22 @@ import UniformTypeIdentifiers
 // MARK: - Native AppKit Context Menu
 
 extension ClipboardCard {
-    /// Lazily mounts the zero-backing-store `NSView` context-menu host only while the card is focused, hovered, or
-    /// opening via VoiceOver `AXShowMenu` (1–2 `NSView`s across the entire shelf instead of one per materialized card).
-    @ViewBuilder
+    /// Zero-backing-store `NSView` context-menu host mounted on realized cards so right-clicks work immediately even
+    /// when the shelf opens or scrolls under a stationary cursor (`wantsUpdateLayer = true` avoids the 576 KB/card
+    /// `CABackingStore`).
     var cardMenuOverlay: some View {
-        if isFocused || rawHover.isInside || wantsAccessibilityMenuHost {
-            CardMenuOverlayView(
-                isFocused: isFocused,
-                isEnabled: !isRenamingTitle,
-                selfAnchor: selfMenuAnchor,
-                focusAnchor: focusAnchor,
-                onWillOpen: closeDetailForGood,
-                buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }
-            )
-        }
+        CardMenuOverlayView(
+            isFocused: isFocused,
+            isEnabled: !isRenamingTitle,
+            selfAnchor: selfMenuAnchor,
+            focusAnchor: focusAnchor,
+            onWillOpen: closeDetailForGood,
+            buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }
+        )
     }
 
     func openAccessibilityMenu() {
-        wantsAccessibilityMenuHost = true
-        Task { @MainActor in
-            await selfMenuAnchor.showActionsWhenReady(context: "voiceOver")
-            wantsAccessibilityMenuHost = false
-        }
+        selfMenuAnchor.showActions(context: "voiceOver")
     }
 
     @MainActor

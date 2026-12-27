@@ -9,14 +9,15 @@ final class SyncMac {
     let storage: StorageService
     let secrets = MemorySecrets()
     let defaults = ThrowawayDefaults.make()
-    let keyStore: SyncKeyStoring
+    let keyStore: any SyncKeyStoring
     let controller: SyncController
     let site: SyncSite
     let lock = HistoryLockSwitch()
     let environment: SyncController.Environment
 
     init(
-        name: String, folder: URL, time: TimeBox, keyStore: SyncKeyStoring? = nil, deviceKind: SyncDeviceKind = .mac
+        name: String, folder: URL, time: TimeBox, keyStore: (any SyncKeyStoring)? = nil,
+        deviceKind: SyncDeviceKind = .mac
     ) throws {
         site = try SyncSite(name: name, layout: SyncFolderLayout(root: folder), time: time)
         container = site.container

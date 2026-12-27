@@ -27,11 +27,10 @@ struct MobileBatch3Tests {
 
     @Test("MobileHistoryLock locks immediately on background when timeoutMinutes is zero or unset")
     func whenImmediateTimeout_thenLocksImmediatelyOnBackground() {
-        var enabled = true
         let lock = MobileHistoryLock(
             authenticator: StubUserAuthenticator(available: true, grants: true),
             grace: AuthenticationGrace(),
-            isEnabled: { enabled },
+            isEnabled: { true },
             timeoutMinutes: { 0 },
             showsClipsOutside: { false }
         )
@@ -41,7 +40,6 @@ struct MobileBatch3Tests {
 
         #expect(lock.lockIfAwayTooLong(at: start.addingTimeInterval(1)))
         #expect(lock.isLocked)
-        enabled = false
     }
 
     @Test("SearchPestoIntent opens the app and routes its query into LibraryModel search")

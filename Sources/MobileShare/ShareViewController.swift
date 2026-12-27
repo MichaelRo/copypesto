@@ -28,9 +28,14 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        preferredContentSize = CGSize(width: 420, height: 360)
+        view.backgroundColor = .clear
+        preferredContentSize = CGSize(width: 420, height: 340)
         if let sheet = sheetPresentationController {
-            sheet.detents = [.medium(), .large()]
+            let compact = UISheetPresentationController.Detent.custom(identifier: .init("pesto-compact")) { context in
+                min(380, context.maximumDetentValue * 0.52)
+            }
+            sheet.detents = [compact, .medium(), .large()]
+            sheet.selectedDetentIdentifier = compact.identifier
             sheet.prefersGrabberVisible = true
         }
         let host = UIHostingController(rootView: ShareSheetView(model: model))
@@ -40,7 +45,7 @@ final class ShareViewController: UIViewController {
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(host.view)
         host.didMove(toParent: self)
-        let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        Task { await model.load(providers) }
+        let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
+        Task { await model.load(items: items) }
     }
 }

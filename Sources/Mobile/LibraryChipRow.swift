@@ -123,7 +123,7 @@ struct LibraryChipRow: View {
                 collectionChip(chip, board: board)
             }
         case .newCollection:
-            Button("New Collection", systemImage: "plus") { library.beginNewCollection(with: []) }
+            Button("New Collection", systemImage: "folder.badge.plus") { library.beginNewCollection(with: []) }
                 .accessibilityIdentifier(MobileAccessibilityID.newCollectionChip)
                 .labelStyle(.iconOnly)
                 .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))

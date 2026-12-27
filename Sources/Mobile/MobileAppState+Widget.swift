@@ -50,7 +50,8 @@ extension MobileAppState {
             },
             now: { [weak self] in self?.clock() ?? .now },
             expiresAt: { [weak self] now in self?.historyLock.outsideExpiresAt(at: now) },
-            appIcon: { [weak self] bundleID in self?.appIcon(bundleID) }
+            appIcon: { [weak self] bundleID in self?.appIcon(bundleID) },
+            writesProactively: true
         )
         let keeper = WidgetSnapshotKeeper(target: keeperTarget, container: activeContainer, inputs: inputs)
         keeper.observeHistory()

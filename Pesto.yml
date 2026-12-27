@@ -413,6 +413,7 @@ targets:
       - path: Sources/Shared/Components/PestoProminentButtonStyle.swift
       - path: Sources/Shared/Extensions/ScaledFont.swift
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
+      - path: Sources/Shared/Components/ParagraphColumn.swift
       - path: Sources/Resources/Localizable.xcstrings
     dependencies:
       - target: PestoCoreFramework
@@ -450,6 +451,7 @@ targets:
       - path: Sources/Shared/Extensions/PestoAccentEnvironment.swift
       - path: Sources/Shared/Extensions/ScaledFont.swift
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
+      - path: Sources/Shared/Components/ParagraphColumn.swift
       - path: Sources/MobileShare/BrandAccent.swift
       - path: Sources/MobileShare/InboxItemReader.swift
       - path: Sources/Resources/Localizable.xcstrings
@@ -532,6 +534,7 @@ targets:
       - path: Sources/Shared/Extensions/PestoAccentEnvironment.swift
       - path: Sources/Shared/Extensions/ScaledFont.swift
       - path: Sources/Shared/Extensions/PictureFrameLayout.swift
+      - path: Sources/Shared/Components/ParagraphColumn.swift
       - path: Sources/MobileShare/BrandAccent.swift
       - path: Sources/MobileShare/InboxItemReader.swift
       - path: Sources/MobileAutoFill/InsertPickerView.swift

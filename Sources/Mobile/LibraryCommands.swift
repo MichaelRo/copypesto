@@ -49,7 +49,7 @@ struct LibraryCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(clip == nil)
         }
-        CommandGroup(after: .textEditing) {
+        CommandGroup(replacing: .textEditing) {
             Button("Search") { list?.search() }
                 .keyboardShortcut("f", modifiers: .command)
                 .disabled(list == nil)

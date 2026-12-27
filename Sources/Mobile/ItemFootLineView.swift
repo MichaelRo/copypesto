@@ -39,6 +39,7 @@ struct ItemFootLineView: View {
             ink: ink,
             showsGIF: !covered && showsGIF,
             trailingMark: covered ? nil : trailingMark,
+            trailingSymbol: !covered && item.isTemplate ? "curlybraces" : nil,
             appIcon: sourceApp.flatMap(Self.icon),
             mark: !showsMarkDot ? nil : CardMarkDisplay(
                 mark: item.mark,

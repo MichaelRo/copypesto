@@ -93,6 +93,13 @@ struct QuickInsertCardFace: View {
         )
     }
 
+    private var bodyParagraphs: [AttributedString] {
+        let asks = entry.expandsOnInsert && !TemplateExpander.fillsWithoutAsking(entry.text)
+        return CardBodyText.paragraphs(
+            asks ? entry.text : Self.displayBody(of: entry), isSnippet: asks, accent: accent
+        )
+    }
+
     /// The glow's stops are set for a card of the app's shape; on the keyboard's short card 40 percent of the height
     /// is too little to read, so they stretch.
     private var glowReach: Double {
@@ -140,7 +147,13 @@ struct QuickInsertCardFace: View {
             }
         case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(text: bodyText, isCode: false, metrics: metrics, hasTitle: title != nil)
+                PlainTextBody(
+                    text: bodyText,
+                    paragraphs: bodyParagraphs,
+                    isCode: false,
+                    metrics: metrics,
+                    hasTitle: title != nil
+                )
             }
         }
     }

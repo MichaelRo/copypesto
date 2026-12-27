@@ -100,6 +100,7 @@ extension MobileAppState {
         stopSimilarityWork()
         LockCachePurge.clearAll(clearGrace: false)
         URLMetadataFetcher.shared.purgeMemoryCache()
+        removeShareCollections()
         emptyOutsideSurfaces()
     }
 
@@ -108,6 +109,7 @@ extension MobileAppState {
         syncDidBecomeActive()
         inboxDidBecomeActive()
         reconcileKeyboardSize()
+        writeShareCollections()
         writeOutsideSurfaces()
         startSimilarityWork()
         Task { await clipboardDidBecomeActive() }

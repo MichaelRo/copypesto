@@ -13,6 +13,7 @@
         <string>$(AppIdentifierPrefix)net.copypesto.pesto</string>
         <string>$(AppIdentifierPrefix)net.copypesto.pesto.quick-insert</string>
         <string>$(AppIdentifierPrefix)net.copypesto.pesto.widget</string>
+        <string>$(AppIdentifierPrefix)net.copypesto.pesto.share</string>
     </array>
 </dict>
 </plist>

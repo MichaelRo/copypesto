@@ -28,6 +28,7 @@ final class KeyboardViewController: UIInputViewController {
     private var additionsWrite: Task<Void, Never>?
     private var isAppearing = false
     private var isShown = false
+    private var isObservingSetUpdates = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
     private var lockExpiryTask: Task<Void, Never>?
@@ -111,6 +112,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isAppearing = true
+        registerForQuickInsertUpdates()
         cachedSizeRecord = hasFullAccess ? loadSizeRecord() : nil
         model.isLoadingClips = hasFullAccess && openedStamp == nil
         followHostAppearance()
@@ -139,10 +141,15 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         isAppearing = false
         isShown = false
+        unregisterForQuickInsertUpdates()
         cancelLoad()
         lockExpiryTask?.cancel()
         lockExpiryTask = nil
         capture.stop()
+    }
+
+    isolated deinit {
+        unregisterForQuickInsertUpdates()
     }
 
     override func didReceiveMemoryWarning() {
@@ -247,16 +254,17 @@ final class KeyboardViewController: UIInputViewController {
 
     private func loadClips(_ file: QuickInsertFile?, stamp: Date?) {
         cancelLoad()
-        model.isLoadingClips = true
-        model.menu = KeyboardMenu(hasFullAccess: true) { nil }
-        KeyboardThumbnails.shared.removeAll()
+        let hadClips = openedSet != nil
+        model.isLoadingClips = !hadClips
+        if !hadClips {
+            model.menu = KeyboardMenu(hasFullAccess: true) { nil }
+        }
         loadingStamp = .some(stamp)
         // A reload reads the additions file, so it waits for a write still in flight or the next add overwrites it.
         let pendingWrite = additionsWrite
         loadTask = Task { [weak self] in
             await pendingWrite?.value
             let opened = await Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }.value
-            let set = opened?.set
             guard !Task.isCancelled, let self else { return }
             loadingStamp = nil
             loadTask = nil
@@ -264,10 +272,21 @@ final class KeyboardViewController: UIInputViewController {
                 model.isLoadingClips = false
                 return
             }
+            // Do not cache a transient open failure against `stamp` so the next focus/update retries cleanly.
+            if file != nil, opened == nil {
+                model.isLoadingClips = false
+                if !hadClips {
+                    showSet()
+                    applyMenu()
+                }
+                return
+            }
+            let set = opened?.set
             openedStamp = .some(stamp)
             openedSet = set
             additions = opened?.additions ?? KeyboardAdditions()
             setKey = opened?.key
+            KeyboardThumbnails.shared.removeAll()
             KeyboardThumbnails.shared.setKey = opened?.key
             showSet()
             model.isLoadingClips = false
@@ -421,5 +440,41 @@ final class KeyboardViewController: UIInputViewController {
             logger.error("The keyboard's set did not open: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+}
+
+private extension KeyboardViewController {
+    func registerForQuickInsertUpdates() {
+        guard !isObservingSetUpdates else { return }
+        isObservingSetUpdates = true
+        let name = CFNotificationName(AppIdentity.quickInsertDidUpdateNotification as CFString)
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            observer,
+            { _, rawObserver, _, _, _ in
+                guard let rawObserver else { return }
+                let controller = Unmanaged<KeyboardViewController>.fromOpaque(rawObserver).takeUnretainedValue()
+                Task { @MainActor in
+                    controller.handleQuickInsertUpdatedNotification()
+                }
+            },
+            name.rawValue,
+            nil,
+            .deliverImmediately
+        )
+    }
+
+    func unregisterForQuickInsertUpdates() {
+        guard isObservingSetUpdates else { return }
+        isObservingSetUpdates = false
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, nil, nil)
+    }
+
+    func handleQuickInsertUpdatedNotification() {
+        guard isAppearing, hasFullAccess else { return }
+        openedStamp = nil
+        refresh(checkSetFile: true)
     }
 }

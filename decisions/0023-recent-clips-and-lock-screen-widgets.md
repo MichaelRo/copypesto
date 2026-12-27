@@ -19,10 +19,13 @@ with a sandboxed extension without embedded provisioning profiles authorizing bo
   this-device-only, never synchronized). Only the main app and the widget extension hold that Keychain group; AutoFill
   and the keyboard cannot read it, and the widget cannot read theirs or the history key. When a timeline read fails on an
   existing file, both providers schedule a 15-minute retry (`.after`) instead of `.never`.
-- **Existence lifecycle:** kept **only** while `Setting.widgetsEnabled` is on and at least one Pesto widget is installed
-  (`WidgetCenter.currentConfigurations`); when disabled (`WidgetSnapshotGate.disabled`) or no widget is installed, both
-  file and key are removed. Rewritten ~1 s after store saves (one write at a time) and immediately on Clear History /
-  Clear Everything / lock / cover changes.
+- **Existence lifecycle:** on macOS, kept only while `Setting.widgetsEnabled` is on and at least one Pesto widget is
+  installed (`WidgetCenter.currentConfigurations`). On iOS, kept proactively whenever `Setting.widgetsEnabled` is on and
+  unlocked (`writesProactively: true`) so freshly added Home Screen and Lock Screen widgets render immediately without
+  requiring an extra trip back into Pesto (and `WidgetTarget.isInstalled` returns `Bool?` so transient WidgetKit errors
+  never drop the snapshot). Whenever `Setting.widgetsEnabled` is turned off (`WidgetSnapshotGate.disabled`), both file
+  and key are removed immediately. Rewritten ~1 s after store saves (one write at a time) and immediately on Clear
+  History / Clear Everything / lock / cover changes.
 - **Contents (strictly `ShortcutClipSearch.isOfferedOutsidePesto`):** never secrets, pending clips, content-filter-flagged
   clips, expiring clips or locked-collection clips (ADR 0003). Carries:
   - newest 8 recent clips and 6 pinned clips, also those in a collection;

@@ -7,7 +7,18 @@ enum CardBodyText {
     static func make(_ text: String, isSnippet: Bool, accent: Color) -> AttributedString {
         let shown = CardPreviewText.display(text)
         guard isSnippet else { return AttributedString(shown) }
-        var result = SnippetCardText.attributed(shown)
+        return styledSnippet(shown, accent: accent)
+    }
+
+    static func paragraphs(_ text: String, isSnippet: Bool, accent: Color) -> [AttributedString] {
+        let source = isSnippet ? SnippetCardText.withoutCutToken(text) : text
+        let parts = CardPreviewText.paragraphs(source)
+        guard isSnippet else { return parts.map { AttributedString($0) } }
+        return parts.map { styledSnippet($0, accent: accent) }
+    }
+
+    private static func styledSnippet(_ text: String, accent: Color) -> AttributedString {
+        var result = SnippetCardText.attributed(text)
         for run in result.runs where run.inlinePresentationIntent == .stronglyEmphasized {
             result[run.range].foregroundColor = accent
         }
@@ -17,6 +28,7 @@ enum CardBodyText {
 
 struct PlainTextBody: View {
     let text: AttributedString
+    var paragraphs: [AttributedString] = []
     let isCode: Bool
     let metrics: CardMetrics
     var hasTitle = false
@@ -32,6 +44,17 @@ struct PlainTextBody: View {
                 .pestoQuiet()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 .accessibilityHidden(true)
+        } else if !isCode, paragraphs.count > 1, !metrics.isSearchCompact {
+            ParagraphColumn(budget: metrics.bodyHeight(hasTitle: hasTitle), gap: CardLayout.paragraphGap) {
+                ForEach(paragraphs.indices, id: \.self) { index in
+                    if index > 0 { ParagraphColumn.gap(CardLayout.paragraphGap) }
+                    Text(paragraphs[index])
+                        .font(.callout)
+                        .foregroundStyle(.primary.opacity(0.92))
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         } else {
             Text(text)
                 .font(isCode ? .footnote.monospaced() : .callout)

@@ -69,7 +69,7 @@ struct EntitlementsTests {
         let keychain = "keychain-access-groups"
         let autofill = "com.apple.developer.authentication-services.autofill-credential-provider"
         #expect(try Set(plist("Sources/Resources/PestoMobile.entitlements").keys) == [group, keychain, autofill])
-        #expect(try Set(plist("Sources/MobileShare/PestoShare.entitlements").keys) == [group])
+        #expect(try Set(plist("Sources/MobileShare/PestoShare.entitlements").keys) == [group, keychain])
         #expect(try Set(plist("Sources/MobileAutoFill/PestoAutoFill.entitlements").keys) == [group, keychain, autofill])
         #expect(try plist("Sources/MobileAutoFill/PestoAutoFill.entitlements")[autofill] as? Bool == true)
         #expect(try Set(plist("Sources/MobileKeyboard/PestoKeyboard.entitlements").keys) == [group, keychain])
@@ -90,16 +90,20 @@ struct EntitlementsTests {
         let keyboard = try plist("Sources/MobileKeyboard/PestoKeyboard.entitlements")["keychain-access-groups"]
             as? [String]
         let widget = try plist("Sources/MobileWidget/PestoWidget.entitlements")["keychain-access-groups"] as? [String]
+        let share = try plist("Sources/MobileShare/PestoShare.entitlements")["keychain-access-groups"] as? [String]
         #expect(app == [
             prefix + AppIdentity.bundleID, AppIdentity.quickInsertKeychainGroup(prefix: prefix),
-            AppIdentity.widgetKeychainGroup(prefix: prefix)
+            AppIdentity.widgetKeychainGroup(prefix: prefix),
+            AppIdentity.shareKeychainGroup(prefix: prefix)
         ])
         #expect(autoFill == [AppIdentity.quickInsertKeychainGroup(prefix: prefix)])
         #expect(keyboard == [AppIdentity.quickInsertKeychainGroup(prefix: prefix)])
         #expect(widget == [AppIdentity.widgetKeychainGroup(prefix: prefix)])
+        #expect(share == [AppIdentity.shareKeychainGroup(prefix: prefix)])
         for path in [
             "Sources/Resources/PestoMobile-Info.plist", "Sources/MobileAutoFill/Info.plist",
-            "Sources/MobileKeyboard/Info.plist", "Sources/MobileWidget/Info.plist"
+            "Sources/MobileKeyboard/Info.plist", "Sources/MobileWidget/Info.plist",
+            "Sources/MobileShare/Info.plist"
         ] {
             #expect(try plist(path)[AppIdentity.appIdentifierPrefixInfoKey] as? String == prefix, "\(path)")
         }

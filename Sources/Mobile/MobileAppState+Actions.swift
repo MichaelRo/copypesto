@@ -493,6 +493,7 @@ extension MobileAppState {
             await service.dropSimilarityIndex()
             emptyQuickInsert()
             await emptyWidget()
+            removeShareCollections()
             ThumbnailCache.shared.clear()
             CardMedia.clearAnimationCache()
             URLMetadataFetcher.shared.purgeMemoryCache()

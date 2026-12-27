@@ -6,19 +6,26 @@ import SwiftUI
 struct LibraryBanners: View {
     var messagesOnly = false
     @Environment(MobileAppState.self) private var appState
+    @Environment(LibraryModel.self) private var library
     @AppStorage(Setting.dismissedAnnouncementIDs) private var dismissedAnnouncementsRaw: String
+
+    private var hasClips: Bool {
+        !(appState.historyStore?.items.isEmpty ?? true)
+    }
 
     var body: some View {
         Group {
             if appState.undoOffer != nil || appState.notice != nil {
                 messages
-            } else if !messagesOnly, appState.clipboardOfferCount != nil {
+            } else if !messagesOnly, !library.isSearching, hasClips, appState.clipboardOfferCount != nil {
                 ClipboardOfferBanner()
-            } else if !messagesOnly, appState.offersAutoFillTip, !appState.isHistoryLocked {
+            } else if !messagesOnly, !library.isSearching, appState.offersAutoFillTip, !appState.isHistoryLocked {
                 AutoFillTipBanner()
-            } else if !messagesOnly, let count = appState.addCopiesTipCount, !appState.isHistoryLocked {
+            } else if !messagesOnly, !library.isSearching, let count = appState.addCopiesTipCount,
+                      !appState.isHistoryLocked
+            {
                 AddCopiesTipBanner(count: count)
-            } else if !messagesOnly,
+            } else if !messagesOnly, !library.isSearching,
                       let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw)
             {
                 announcementBanner(announcement)

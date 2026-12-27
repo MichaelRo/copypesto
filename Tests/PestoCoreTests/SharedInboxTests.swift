@@ -289,4 +289,22 @@ struct SharedInboxTests {
         #expect(FileClip.symbolName(for: videoURL) == "film.fill")
         #expect(FileClip.symbolName(for: URL(fileURLWithPath: "/tmp/doc.pdf")) == "doc.richtext.fill")
     }
+
+    @Test("a v4 inbox item round-trips its optional collectionID while nil collectionID stays v1 (UX 24)")
+    func whenCollectionIDSet_thenRoundTripsInV4() throws {
+        let boardID = UUID()
+        let plain = try #require(InboxItem.text("plain", at: date))
+        #expect(try plain.plaintext().first == 1)
+
+        let filed = plain.intoCollection(boardID)
+        let bytes = try filed.plaintext()
+        #expect(bytes.first == 4)
+        let parsed = try InboxItem.parse(plaintext: bytes)
+        #expect(parsed.collectionID == boardID)
+        #expect(parsed.text == "plain")
+        #expect(parsed.origin == .share)
+
+        // Truncated UUID in v4 is rejected.
+        #expect(throws: InboxError.damaged) { try InboxItem.parse(plaintext: bytes.prefix(bytes.count - 10)) }
+    }
 }

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 @testable import PestoCore
 @testable import PestoMobile
 
-@Suite("The app keeps the widget's snapshot only while a widget is installed")
+@Suite("The app keeps the widget's snapshot ready whenever widgets are enabled (ADR 0023)")
 @MainActor
 struct MobileWidgetTests {
     private let secret = "ghp_8fK2mQ9xLr4TzW7nB1vC6yH3sJ5dE0aGpU2i"
@@ -81,21 +81,40 @@ struct MobileWidgetTests {
         return try fixture.texts()
     }
 
-    @Test("with no widget installed there is no file and the Keychain is never asked")
-    func whenNoWidget_thenNoFileAndNoKey() async throws {
+    @Test("with widgets disabled there is no file and the Keychain is never asked")
+    func whenWidgetsDisabledInitially_thenNoFileAndNoKey() async throws {
         let fixture = try fixture(installed: false)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
-        let library = try await library(with: fixture)
+        var target = fixture.target
+        target.isEnabled = { false }
+        let library = try await MobileTestLibrary()
+        library.state.widget = target
         try await library.add("a note")
 
         await library.state.refreshWidgetPresence()
         library.state.widgetHistoryChanged()
         await library.state.writeWidget()
 
-        #expect(fixture.home.asked == 1)
+        #expect(fixture.home.asked == 0)
         #expect(!fixture.file.exists)
         #expect(fixture.secrets.readCount == 0)
         #expect(fixture.home.reloads == 0)
+    }
+
+    @Test(
+        "with widgets enabled and none installed yet, iOS writes the snapshot proactively for freshly added widgets"
+    )
+    func whenNoWidgetInstalledButEnabled_thenSnapshotIsWrittenProactively() async throws {
+        let fixture = try fixture(installed: false)
+        defer { try? FileManager.default.removeItem(at: fixture.file.root) }
+        let library = try await library(with: fixture)
+        try await library.add("ready before adding widget")
+
+        await library.state.refreshWidgetPresence()
+
+        #expect(fixture.file.exists)
+        #expect(try fixture.texts() == ["ready before adding widget"])
+        #expect(fixture.home.reloads >= 1)
     }
 
     @Test("installed, the snapshot holds the newest clips that may be shown, and the widget is reloaded")
@@ -193,16 +212,20 @@ struct MobileWidgetTests {
         #expect(try fixture.texts().isEmpty)
     }
 
-    @Test("the last widget removed takes the file and the key with it")
-    func whenTheWidgetIsRemoved_thenTheFileAndKeyGo() async throws {
+    @Test("disabling widgets takes the file and the key with it")
+    func whenWidgetsAreTurnedOff_thenTheFileAndKeyGo() async throws {
         let fixture = try fixture(installed: true)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
-        let library = try await library(with: fixture)
+        let setting = Switch()
+        var target = fixture.target
+        target.isEnabled = { setting.isOn }
+        let library = try await MobileTestLibrary()
+        library.state.widget = target
         try await library.add("kept for a while")
         await library.state.refreshWidgetPresence()
         #expect(fixture.file.exists)
 
-        fixture.home.installed = false
+        setting.isOn = false
         library.state.didLeaveForeground()
         try await Task.sleep(for: .milliseconds(200))
         await library.state.refreshWidgetPresence()
@@ -446,8 +469,8 @@ struct MobileWidgetTests {
 }
 
 extension MobileWidgetTests {
-    @Test("a widget removed while a write is running leaves no file and no key behind")
-    func whenTheWidgetGoesDuringAWrite_thenNothingIsRecreated() async throws {
+    @Test("disabling widgets while a write is running leaves no file and no key behind")
+    func whenWidgetsDisabledDuringAWrite_thenNothingIsRecreated() async throws {
         final class ReadGate: @unchecked Sendable {
             /// Coordinates blocking the off-main snapshot read with the main-actor test.
             private let lock = NSLock()
@@ -476,7 +499,11 @@ extension MobileWidgetTests {
 
         let fixture = try fixture(installed: true)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
-        let library = try await library(with: fixture)
+        let setting = Switch()
+        var target = fixture.target
+        target.isEnabled = { setting.isOn }
+        let library = try await MobileTestLibrary()
+        library.state.widget = target
         let gate = ReadGate()
         library.state.widgetReadHook = { gate.pass() }
         try await library.add("lunch at noon")
@@ -486,10 +513,11 @@ extension MobileWidgetTests {
         gate.arm()
         let running = Task { await library.state.writeWidget() }
         await Task.detached { gate.waitUntilStarted() }.value
-        fixture.home.installed = false
-        await library.state.refreshWidgetPresence()
+        setting.isOn = false
+        let disabling = Task { await library.state.refreshWidgetPresence() }
         gate.proceed.signal()
         await running.value
+        await disabling.value
 
         #expect(!fixture.file.exists)
         #expect(try fixture.target.keys.key() == nil)

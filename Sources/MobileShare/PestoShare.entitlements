@@ -6,5 +6,9 @@
     <array>
         <string>group.net.copypesto.pesto</string>
     </array>
+    <key>keychain-access-groups</key>
+    <array>
+        <string>$(AppIdentifierPrefix)net.copypesto.pesto.share</string>
+    </array>
 </dict>
 </plist>

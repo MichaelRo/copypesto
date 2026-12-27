@@ -21,6 +21,7 @@ extension MobileAppState {
         } else {
             writeQuickInsert()
         }
+        await writeShareCollections()?.value
         await writeWidget()
         return true
     }

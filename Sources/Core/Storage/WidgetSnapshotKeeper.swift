@@ -44,12 +44,16 @@ public final class WidgetSnapshotKeeper {
         public var expiresAt: @MainActor (Date) -> Date?
         /// An app's icon as a PNG, read on the main actor once the clips are chosen (ADR 0023).
         public var appIcon: @MainActor (String) -> Data?
+        /// When true (iOS Option A, ADR 0023), keep the encrypted snapshot ready whenever enabled and unlocked without
+        /// waiting for `WidgetCenter.currentConfigurations()`, so freshly added widgets render immediately.
+        public var writesProactively: Bool
 
         public init(
             gate: @escaping @MainActor () -> WidgetSnapshotGate, theme: @escaping @MainActor () -> WidgetSnapshot.Theme,
             canRead: @escaping @MainActor () -> Bool = { true },
             source: @escaping @Sendable (ClipboardItem) -> String?, now: @escaping @MainActor () -> Date = { Date() },
-            appIcon: @escaping @MainActor (String) -> Data? = { _ in nil }
+            appIcon: @escaping @MainActor (String) -> Data? = { _ in nil },
+            writesProactively: Bool = false
         ) {
             self.gate = gate
             self.theme = theme
@@ -59,6 +63,7 @@ public final class WidgetSnapshotKeeper {
             self.now = now
             expiresAt = { _ in nil }
             self.appIcon = appIcon
+            self.writesProactively = writesProactively
         }
 
         public init(
@@ -71,7 +76,8 @@ public final class WidgetSnapshotKeeper {
             },
             now: @escaping @MainActor () -> Date = { Date() },
             expiresAt: @escaping @MainActor (Date) -> Date? = { _ in nil },
-            appIcon: @escaping @MainActor (String) -> Data? = { _ in nil }
+            appIcon: @escaping @MainActor (String) -> Data? = { _ in nil },
+            writesProactively: Bool = false
         ) {
             self.gate = gate
             self.theme = theme
@@ -81,6 +87,7 @@ public final class WidgetSnapshotKeeper {
             self.now = now
             self.expiresAt = expiresAt
             self.appIcon = appIcon
+            self.writesProactively = writesProactively
         }
     }
 
@@ -152,6 +159,13 @@ public final class WidgetSnapshotKeeper {
             await enqueue { keeper in
                 if keeper.target.file.exists { keeper.remove() }
             }
+            return
+        }
+        if inputs.writesProactively {
+            let appeared = !isInstalled
+            isInstalled = true
+            let expected = Written(gate: inputs.gate(), theme: inputs.theme())
+            if appeared || !target.file.exists || lastWritten != expected { await write() }
             return
         }
         guard let installed = await target.isInstalled() else { return }

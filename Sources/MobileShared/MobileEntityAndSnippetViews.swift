@@ -17,7 +17,7 @@ struct MobileEntitySpecimenView: View {
             switch specimen {
             case let .email(local, domain):
                 VStack(alignment: .leading, spacing: 2) {
-                    if !metrics.isSearchCompact { eyebrow(symbol: "envelope", label: "Email") }
+                    if !metrics.isShortCard { eyebrow(symbol: "envelope", label: "Email") }
                     Text(local)
                         .scaledFont(size: metrics.points(18), weight: .semibold, maxScale: 1.2)
                         .foregroundStyle(.primary.opacity(0.94))
@@ -32,8 +32,8 @@ struct MobileEntitySpecimenView: View {
                 .environment(\.layoutDirection, .leftToRight)
 
             case let .tracking(carrier, grouped, lastFour):
-                VStack(alignment: .leading, spacing: 4) {
-                    if !metrics.isSearchCompact { eyebrow(symbol: "shippingbox", label: carrier) }
+                VStack(alignment: .leading, spacing: metrics.isShortCard ? 2 : 4) {
+                    if !metrics.isShortCard { eyebrow(symbol: "shippingbox", label: carrier) }
                     Text(trackingAttributed(grouped: grouped, lastFour: lastFour))
                         .monospacedDigit()
                         .lineLimit(2)
@@ -42,8 +42,8 @@ struct MobileEntitySpecimenView: View {
                 .environment(\.layoutDirection, .leftToRight)
 
             case let .phone(prefix, body):
-                VStack(alignment: .leading, spacing: 3) {
-                    if !metrics.isSearchCompact { eyebrow(symbol: "phone", label: "Phone") }
+                VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
+                    if !metrics.isShortCard { eyebrow(symbol: "phone", label: "Phone") }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         if let prefix {
                             Text(prefix)
@@ -55,6 +55,8 @@ struct MobileEntitySpecimenView: View {
                                 )
                                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
                         Text(body)
                             .scaledFont(
@@ -73,7 +75,7 @@ struct MobileEntitySpecimenView: View {
 
             case let .coordinates(latitude, longitude):
                 VStack(alignment: .leading, spacing: 2) {
-                    if !metrics.isSearchCompact { eyebrow(symbol: "location", label: "Coordinates") }
+                    if !metrics.isShortCard { eyebrow(symbol: "location", label: "Coordinates") }
                     Text(latitude)
                         .scaledFont(size: metrics.points(14), weight: .semibold, design: .monospaced, maxScale: 1.15)
                         .monospacedDigit()
@@ -95,11 +97,11 @@ struct MobileEntitySpecimenView: View {
 
             case let .address(street, locality):
                 VStack(alignment: .leading, spacing: 2) {
-                    if !metrics.isSearchCompact { eyebrow(symbol: "mappin.and.ellipse", label: "Address") }
+                    if !metrics.isShortCard { eyebrow(symbol: "mappin.and.ellipse", label: "Address") }
                     Text(street)
                         .scaledFont(size: metrics.points(14), weight: .semibold, maxScale: 1.2)
                         .foregroundStyle(.primary.opacity(0.94))
-                        .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                        .lineLimit(metrics.isShortCard ? 1 : 2)
                     if let locality {
                         Text(locality)
                             .scaledFont(size: metrics.points(12), maxScale: 1.15)
@@ -113,51 +115,67 @@ struct MobileEntitySpecimenView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    @ViewBuilder
     private func eventDateBody(
         monthShort: String, dayNumber: String, weekdayShort: String?, timeText: String?, title: String
     )
     -> some View {
         let subtitle = [weekdayShort, timeText].compactMap(\.self).joined(separator: " \u{00B7} ")
-        return HStack(alignment: .top, spacing: 8) {
-            VStack(spacing: 0) {
-                Text(monthShort)
-                    .scaledFont(size: 10, weight: .bold, maxScale: 1.05)
-                    .foregroundStyle(accentLabel)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 2)
-                    .background(accent)
-                Text(dayNumber)
-                    .scaledFont(size: 17, weight: .bold, design: .rounded, maxScale: 1.05)
-                    .monospacedDigit()
-                    .foregroundStyle(.primary.opacity(0.94))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 2.5)
-            }
-            .frame(width: 40)
-            .background(Color.primary.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(
-                        Color.primary.opacity(contrast == .increased ? 0.35 : 0.12),
-                        lineWidth: contrast == .increased ? 1 : 0.5
-                    )
-            )
+        let direction = CardBodyText.direction(for: .text, text: title) ?? layoutDirection
+        if metrics.isShortCard || metrics.isNarrowCard {
             VStack(alignment: .leading, spacing: 2) {
+                let dateEyebrow = ["\(monthShort) \(dayNumber)", subtitle.isEmpty ? nil : subtitle]
+                    .compactMap(\.self)
+                    .joined(separator: " \u{00B7} ")
+                eyebrow(symbol: "calendar", label: dateEyebrow)
                 Text(title)
-                    .scaledFont(size: metrics.points(13), weight: .semibold, maxScale: 1.2)
+                    .scaledFont(size: metrics.points(13.5), weight: .semibold, maxScale: 1.2)
                     .foregroundStyle(.primary.opacity(0.94))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .scaledFont(size: 11, weight: .medium, maxScale: 1.15)
-                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                        .lineLimit(1)
-                }
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
             }
-            Spacer(minLength: 0)
+            .environment(\.layoutDirection, direction)
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(spacing: 0) {
+                    Text(monthShort)
+                        .scaledFont(size: 10, weight: .bold, maxScale: 1.05)
+                        .foregroundStyle(accentLabel)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 2)
+                        .background(accent)
+                    Text(dayNumber)
+                        .scaledFont(size: 17, weight: .bold, design: .rounded, maxScale: 1.05)
+                        .monospacedDigit()
+                        .foregroundStyle(.primary.opacity(0.94))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 2.5)
+                }
+                .frame(width: 40)
+                .background(Color.primary.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(
+                            Color.primary.opacity(contrast == .increased ? 0.35 : 0.12),
+                            lineWidth: contrast == .increased ? 1 : 0.5
+                        )
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .scaledFont(size: metrics.points(13), weight: .semibold, maxScale: 1.2)
+                        .foregroundStyle(.primary.opacity(0.94))
+                        .lineLimit(2)
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .scaledFont(size: 11, weight: .medium, maxScale: 1.15)
+                            .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .environment(\.layoutDirection, direction)
         }
-        .environment(\.layoutDirection, CardBodyText.direction(for: .text, text: title) ?? layoutDirection)
     }
 
     private func trackingAttributed(grouped: String, lastFour: String) -> AttributedString {
@@ -204,12 +222,18 @@ struct MobileSnippetSpecimenView: View {
         let segments = SnippetCardText.segments(SnippetCardText.withoutCutToken(rawText))
         let plainDirection = segments.map(\.text).joined()
         let resolved = CardBodyText.direction(for: .text, text: plainDirection)
+        let lineSpacing: CGFloat = metrics.isShortCard ? 1.5 : 3
+        let baseSize = MobileCardSpecimenPalette.dynamicPoints(
+            max(10, metrics.points(13.5)), for: typeSize, maxScale: 1.35
+        )
+        let lineCap = metrics.rowBudget(rowHeight: baseSize * 1.3 + lineSpacing, hasTitle: hasTitle)
         Text(attributedSnippet(from: segments))
-            .lineSpacing(metrics.isSearchCompact ? 1.5 : 3)
+            .lineSpacing(lineSpacing)
             .multilineTextAlignment(.leading)
-            .lineLimit(metrics.lines(.callout, hasTitle: hasTitle))
+            .lineLimit(lineCap)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .clipped()
             .environment(\.layoutDirection, resolved ?? layoutDirection)
     }
 

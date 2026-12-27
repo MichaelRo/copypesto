@@ -60,6 +60,7 @@ struct PictureCardFace<Foot: View>: View {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
                     )
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 foot()
             }

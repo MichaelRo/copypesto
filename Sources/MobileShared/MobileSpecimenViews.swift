@@ -12,9 +12,9 @@ struct MobileGlyphSpecimenView: View {
         switch specimen {
         case let .emoji(text, count):
             let base: Double = if count == 1 {
-                metrics.isSearchCompact ? 34 : 64
+                metrics.isShortCard ? 34 : 64
             } else {
-                metrics.isSearchCompact ? 24 : (count == 2 ? 46 : 38)
+                metrics.isShortCard ? 24 : (count == 2 ? 46 : 38)
             }
             Text(text)
                 .scaledFont(size: metrics.points(base), maxScale: count == 1 ? 1.3 : 1.25)
@@ -23,17 +23,17 @@ struct MobileGlyphSpecimenView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 
         case let .symbol(text, name):
-            VStack(spacing: metrics.isSearchCompact ? 2 : 5) {
+            VStack(spacing: metrics.isShortCard ? 2 : 5) {
                 Text(text)
                     .scaledFont(
-                        size: metrics.points(metrics.isSearchCompact ? 26 : 44),
+                        size: metrics.points(metrics.isShortCard ? 26 : 44),
                         weight: .regular,
                         maxScale: 1.25
                     )
                     .foregroundStyle(.primary.opacity(0.92))
                     .minimumScaleFactor(0.45)
                     .lineLimit(1)
-                if let name, !metrics.isSearchCompact {
+                if let name, !metrics.isShortCard {
                     Rectangle()
                         .fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
                         .frame(width: 28, height: 0.5)
@@ -65,6 +65,14 @@ struct MobileShortTextSpecimenView: View {
             let resolved = CardBodyText.direction(for: .text, text: text)
             let effectiveTracking = (resolved ?? layoutDirection) == .rightToLeft ? 0 : tracking
             let weight: Font.Weight = points >= 20 || isMonospaced ? .semibold : .medium
+            let scaled = MobileCardSpecimenPalette.dynamicPoints(
+                metrics.points(points), for: typeSize, maxScale: CardMetrics.maxTextScale
+            )
+            let fitLines = metrics.rowBudget(rowHeight: scaled * 1.25, hasTitle: hasTitle)
+            let lineCap = metrics.isShortCard ? min(2, fitLines) : min(
+                CardTreatment.maxLines(forPoints: points),
+                fitLines
+            )
             Text(CardPreviewText.withBreakOpportunities(text))
                 .scaledFont(
                     size: metrics.points(points),
@@ -76,15 +84,15 @@ struct MobileShortTextSpecimenView: View {
                 .monospacedDigit()
                 .foregroundStyle(.primary.opacity(0.92))
                 .multilineTextAlignment(.leading)
-                .lineLimit(metrics.isSearchCompact ? 2 : CardTreatment.maxLines(forPoints: points))
-                .minimumScaleFactor(0.75)
+                .lineLimit(max(1, lineCap))
+                .minimumScaleFactor(0.72)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .environment(\.layoutDirection, resolved ?? layoutDirection)
 
         case let .twoLineNote(headline, subhead):
             let resolved = CardBodyText.direction(for: .text, text: headline + " " + subhead)
             let headTracking: CGFloat = (resolved ?? layoutDirection) == .rightToLeft ? 0 : -0.2
-            VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 1 : 3) {
+            VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
                 Text(headline)
                     .scaledFont(size: metrics.points(17), weight: .semibold, maxScale: 1.25)
                     .tracking(headTracking)
@@ -95,15 +103,15 @@ struct MobileShortTextSpecimenView: View {
                 Text(subhead)
                     .scaledFont(size: metrics.points(13), weight: .regular, maxScale: 1.25)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .environment(\.layoutDirection, resolved ?? layoutDirection)
 
         case let .ipAddress(address, suffix):
-            VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 1 : 3) {
-                if !metrics.isSearchCompact {
+            VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
+                if !metrics.isShortCard {
                     HStack(spacing: 4) {
                         Image(systemName: "network")
                             .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
@@ -119,7 +127,7 @@ struct MobileShortTextSpecimenView: View {
                         .monospacedDigit()
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.72)
+                        .minimumScaleFactor(metrics.isNarrowCard ? 0.62 : 0.72)
                     if let suffix {
                         Text(suffix)
                             .scaledFont(
@@ -141,8 +149,8 @@ struct MobileShortTextSpecimenView: View {
             .environment(\.layoutDirection, .leftToRight)
 
         case let .uuid(prefix, rest):
-            VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 1 : 3) {
-                if !metrics.isSearchCompact {
+            VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
+                if !metrics.isShortCard {
                     HStack(spacing: 4) {
                         Image(systemName: "number")
                             .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
@@ -154,7 +162,7 @@ struct MobileShortTextSpecimenView: View {
                 }
                 Text(uuidAttributed(prefix: prefix, rest: rest))
                     .monospacedDigit()
-                    .lineLimit(metrics.isSearchCompact ? 2 : 3)
+                    .lineLimit(metrics.isShortCard ? 2 : 3)
                     .multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -188,13 +196,18 @@ struct MobileStructuredTextView: View {
 
     var body: some View {
         let direction = CardBodyText.direction(for: .text, text: rawText)
-        let maxBlocks = metrics.isSearchCompact ? 2 : 6
-        VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 3.5) {
+        let spacing: CGFloat = metrics.isShortCard ? 2 : 3.5
+        let estRow = MobileCardSpecimenPalette.dynamicPoints(
+            max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.35
+        ) * 1.35 + spacing
+        let maxBlocks = min(8, metrics.rowBudget(rowHeight: estRow, hasTitle: hasTitle))
+        VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(preview.blocks.prefix(maxBlocks).enumerated()), id: \.offset) { _, block in
                 blockRow(block)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .clipped()
         .environment(\.layoutDirection, direction ?? layoutDirection)
     }
 
@@ -224,7 +237,7 @@ struct MobileStructuredTextView: View {
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
                 Text(styledSpans(spans, baseSize: metrics.points(12.5), weight: .regular))
                     .foregroundStyle(.primary.opacity(0.90))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
                     .truncationMode(.tail)
             }
         case let .quote(spans):
@@ -235,14 +248,14 @@ struct MobileStructuredTextView: View {
                 Text(styledSpans(spans, baseSize: metrics.points(12.5), weight: .regular))
                     .italic()
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
                     .truncationMode(.tail)
             }
             .fixedSize(horizontal: false, vertical: true)
         case let .paragraph(spans):
             Text(styledSpans(spans, baseSize: metrics.points(12.5), weight: .regular))
                 .foregroundStyle(.primary.opacity(0.90))
-                .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                .lineLimit(metrics.isShortCard ? 1 : 2)
                 .truncationMode(.tail)
         }
     }
@@ -279,21 +292,38 @@ struct MobileStructuredTextView: View {
 /// Pass 2: Quiet Swiss editorial mini-table for TSV/CSV/pipe spreadsheet copies on iOS.
 struct MobileTabularView: View {
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
     let table: TabularSpecimen
     let metrics: CardMetrics
 
     var body: some View {
         let rowFont = max(10, metrics.points(11.5))
         let headerFont = max(10, metrics.points(10.5))
-        let maxRows = metrics.isSearchCompact ? 2 : 4
+        let spacing: CGFloat = metrics.isShortCard ? 2 : 3
+        let scaledRow = MobileCardSpecimenPalette.dynamicPoints(rowFont, for: typeSize, maxScale: 1.3) * 1.35 + spacing
+        let headerReserve: CGFloat = table.headers == nil
+            ? 0
+            : MobileCardSpecimenPalette.dynamicPoints(headerFont, for: typeSize, maxScale: 1.3) * 1.35 + spacing + 1
+        let footerReserve: CGFloat = metrics.isShortCard ? 0 : 15
+        let maxRows = min(6, metrics.rowBudget(rowHeight: scaledRow, reserve: headerReserve + footerReserve))
+        let maxCols = metrics.isNarrowCard ? 2 : table.numericColumns.count
         let isTruncated = table.isTruncated
             || table.totalRows > (min(table.rows.count, maxRows) + (table.headers == nil ? 0 : 1))
-            || table.totalColumns > table.numericColumns.count
+            || table.totalColumns > min(table.numericColumns.count, maxCols)
 
-        VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 3) {
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: metrics.isSearchCompact ? 2 : 3) {
+        VStack(alignment: .leading, spacing: spacing) {
+            Grid(
+                alignment: .leading,
+                horizontalSpacing: metrics.isNarrowCard ? 5 : 8,
+                verticalSpacing: spacing
+            ) {
                 if let headers = table.headers {
-                    rowLine(cells: headers, fontSize: headerFont, weight: .semibold, isHeader: true)
+                    rowLine(
+                        cells: Array(headers.prefix(maxCols)),
+                        fontSize: headerFont,
+                        weight: .semibold,
+                        isHeader: true
+                    )
                     Rectangle()
                         .fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.16))
                         .frame(height: 0.5)
@@ -306,10 +336,15 @@ struct MobileTabularView: View {
                             .frame(height: 0.5)
                             .gridCellUnsizedAxes(.horizontal)
                     }
-                    rowLine(cells: row, fontSize: rowFont, weight: .regular, isHeader: false)
+                    rowLine(
+                        cells: Array(row.prefix(maxCols)),
+                        fontSize: rowFont,
+                        weight: .regular,
+                        isHeader: false
+                    )
                 }
             }
-            if isTruncated, !metrics.isSearchCompact {
+            if isTruncated, !metrics.isShortCard {
                 let rowSuffix = table.isTruncated ? "+" : ""
                 Text("\(table.totalRows)\(rowSuffix) \u{00D7} \(table.totalColumns)")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
@@ -318,6 +353,7 @@ struct MobileTabularView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .clipped()
     }
 
     private func rowLine(cells: [String], fontSize: CGFloat, weight: Font.Weight, isHeader: Bool) -> some View {

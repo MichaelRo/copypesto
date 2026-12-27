@@ -36,7 +36,7 @@ struct ColorCardFace<Foot: View>: View {
                                 MobileMicroDotGrid()
                                 swatch
                             }
-                            .frame(height: proxy.size.height * 0.44)
+                            .frame(height: proxy.size.height * (metrics.isShortCard ? 0.32 : 0.44))
                             opaque
                         }
                     }
@@ -48,7 +48,7 @@ struct ColorCardFace<Foot: View>: View {
                         .padding(.vertical, 2)
                         .background(Color.black.opacity(0.62), in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5))
-                        .padding(8)
+                        .padding(metrics.isShortCard ? 5 : 8)
                 } else {
                     swatch
                 }
@@ -62,7 +62,7 @@ struct ColorCardFace<Foot: View>: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
-                    if label.contains("(") {
+                    if label.contains("("), !metrics.isShortCard {
                         Text(fill.opaqueHexString)
                             .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.1)
                             .foregroundStyle(inkColor.opacity(0.78))
@@ -75,7 +75,7 @@ struct ColorCardFace<Foot: View>: View {
                             design: .monospaced,
                             maxScale: CardMetrics.maxTextScale
                         )
-                        .lineLimit(2)
+                        .lineLimit(metrics.isShortCard ? 1 : 2)
                         .minimumScaleFactor(0.7)
                         .foregroundStyle(inkColor)
                 }

@@ -42,6 +42,23 @@ struct CardMetrics {
         fixedHeight.map { $0 <= 74 } ?? false
     }
 
+    /// True when usable body height is tight (compact search tray, small/default iPhone keyboard, or iPad search),
+    /// so specimens drop secondary eyebrows and tighten spacing before clipping.
+    var isShortCard: Bool {
+        bodyHeight < 55
+    }
+
+    /// True when the card width is narrow (iPhone SE, keyboard small, or iPad 1/3 Split View).
+    var isNarrowCard: Bool {
+        width < 155
+    }
+
+    /// Maximum whole rows of `rowHeight` that fit inside the usable body height after reserving `reserve`.
+    func rowBudget(rowHeight: CGFloat, reserve: CGFloat = 0, hasTitle: Bool = false) -> Int {
+        let available = max(0, bodyHeight(hasTitle: hasTitle) - reserve)
+        return max(1, Int((available / max(rowHeight, 1)).rounded(.down)))
+    }
+
     /// Compact keyboard cards keep slightly tighter inner margins so large cards earn an extra readable text line.
     var cardInset: CGFloat {
         guard let fixedHeight, fixedHeight < 140 else { return Self.inset }

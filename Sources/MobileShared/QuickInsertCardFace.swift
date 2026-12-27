@@ -207,8 +207,8 @@ struct QuickInsertCardFace: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(summary.title)
                     .font(.callout.weight(.semibold))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
-                if !summary.subtitle.isEmpty, !metrics.isSearchCompact {
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
+                if !summary.subtitle.isEmpty, !metrics.isShortCard {
                     Text(summary.subtitle)
                         .font(.caption)
                         .pestoQuiet()

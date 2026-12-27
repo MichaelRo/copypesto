@@ -349,6 +349,7 @@ struct WidgetCardBody: View {
         case let .phone(prefix, body):
             Text([prefix, body].compactMap(\.self).joined(separator: " "))
                 .font(.subheadline.monospaced().weight(.semibold)).monospacedDigit().lineLimit(2)
+                .minimumScaleFactor(0.75)
                 .environment(\.layoutDirection, .leftToRight)
         case let .coordinates(lat, lon):
             VStack(alignment: .leading, spacing: 1) {

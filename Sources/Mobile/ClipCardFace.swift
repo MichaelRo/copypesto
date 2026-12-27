@@ -157,7 +157,8 @@ struct ClipCardFace: View {
                 FileBody(
                     preview: item.gridPreview,
                     hasTitle: showsTitleInBody,
-                    isRemote: item.isRemote || item.syncOrigin != nil
+                    isRemote: item.isRemote || item.syncOrigin != nil,
+                    isNarrow: metrics.isNarrowCard
                 )
             }
         case .text:

@@ -36,8 +36,11 @@ struct MobileCodeSpecimenView: View {
 
     private func jsonObjectBody(pairs: [CodeCardSpecimen.JSONPair], totalKeys: Int) -> some View {
         let size = max(10, metrics.points(11.5))
-        let maxPairs = metrics.isSearchCompact ? 2 : 5
-        return VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 1.5 : 3) {
+        let spacing: CGFloat = metrics.isShortCard ? 1.5 : 3
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.2) * 1.35 + spacing
+        let reserve: CGFloat = !metrics.isShortCard && totalKeys > 1 ? 15 : 0
+        let maxPairs = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: reserve))
+        return VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(pairs.prefix(maxPairs).enumerated()), id: \.offset) { _, pair in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(pair.key)
@@ -53,18 +56,22 @@ struct MobileCodeSpecimenView: View {
                         .truncationMode(.tail)
                 }
             }
-            if totalKeys > maxPairs, !metrics.isSearchCompact {
+            if totalKeys > maxPairs, !metrics.isShortCard {
                 Text("{ \(totalKeys) keys }")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
+        .clipped()
     }
 
     private func jsonArrayBody(items: [String], totalCount: Int) -> some View {
         let size = max(10, metrics.points(11.5))
-        let maxItems = metrics.isSearchCompact ? 2 : 5
-        return VStack(alignment: .leading, spacing: 3) {
+        let spacing: CGFloat = metrics.isShortCard ? 1.5 : 3
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.2) * 1.35 + spacing
+        let reserve: CGFloat = !metrics.isShortCard && totalCount > 1 ? 15 : 0
+        let maxItems = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: reserve))
+        return VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(items.prefix(maxItems).enumerated()), id: \.offset) { idx, item in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(idx)")
@@ -78,18 +85,19 @@ struct MobileCodeSpecimenView: View {
                         .truncationMode(.tail)
                 }
             }
-            if totalCount > maxItems, !metrics.isSearchCompact {
+            if totalCount > maxItems, !metrics.isShortCard {
                 Text("[ \(totalCount) ]")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
+        .clipped()
     }
 
     private func httpRequestBody(method: String, host: String, path: String?, summary: String?) -> some View {
         let isDark = colorScheme == .dark
         let methodColor = MobileCardSpecimenPalette.httpMethodColor(for: method, accent: accent, dark: isDark)
-        return VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 3) {
+        return VStack(alignment: .leading, spacing: metrics.isShortCard ? 2 : 3) {
             HStack(spacing: 5) {
                 Text(method)
                     .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.15)
@@ -98,7 +106,7 @@ struct MobileCodeSpecimenView: View {
                     .padding(.vertical, 1.5)
                     .background(methodColor.opacity(isDark ? 0.18 : 0.12), in: RoundedRectangle(cornerRadius: 4))
                     .fixedSize(horizontal: true, vertical: false)
-                if let summary, !metrics.isSearchCompact {
+                if let summary, !metrics.isShortCard {
                     Text(summary)
                         .scaledFont(size: 10, weight: .medium, maxScale: 1.15)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
@@ -126,7 +134,7 @@ struct MobileCodeSpecimenView: View {
                         maxScale: 1.15
                     )
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
                     .truncationMode(.middle)
             }
         }
@@ -134,19 +142,23 @@ struct MobileCodeSpecimenView: View {
 
     private func cliBody(commands: [CodeCardSpecimen.CLICommand]) -> some View {
         let size = max(10, metrics.points(12))
-        let maxCmds = metrics.isSearchCompact ? 2 : 4
-        return VStack(alignment: .leading, spacing: 4) {
+        let spacing: CGFloat = metrics.isShortCard ? 2 : 4
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.3) * 1.35 + spacing
+        let maxCmds = min(6, metrics.rowBudget(rowHeight: rowHeight))
+        let singleCmdLines = max(1, min(6, metrics.rowBudget(rowHeight: rowHeight)))
+        return VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(commands.prefix(maxCmds).enumerated()), id: \.offset) { _, cmd in
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\u{276F}")
                         .scaledFont(size: size, weight: .semibold, design: .monospaced, maxScale: 1.15)
                         .foregroundStyle(accent)
                     Text(cliAttributed(cmd, size: size))
-                        .lineLimit(metrics.isSearchCompact ? 1 : (commands.count == 1 ? 4 : 2))
+                        .lineLimit(metrics.isShortCard ? 1 : (commands.count == 1 ? singleCmdLines : 2))
                         .truncationMode(.tail)
                 }
             }
         }
+        .clipped()
     }
 
     private func cliAttributed(_ cmd: CodeCardSpecimen.CLICommand, size: CGFloat) -> AttributedString {
@@ -168,7 +180,8 @@ struct MobileCodeSpecimenView: View {
         let isDark = colorScheme == .dark
         let added = MobileCardSpecimenPalette.diffAdded(dark: isDark)
         let removed = MobileCardSpecimenPalette.diffRemoved(dark: isDark)
-        let maxLines = metrics.isSearchCompact ? 2 : 6
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.15) * 1.35 + 4
+        let maxLines = min(10, metrics.rowBudget(rowHeight: rowHeight))
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.prefix(maxLines).enumerated()), id: \.offset) { _, line in
                 HStack(spacing: 4) {
@@ -230,6 +243,12 @@ struct MobileCodeSpecimenView: View {
 
     private func errorTraceBody(headline: String, frames: [String]) -> some View {
         let errColor = MobileCardSpecimenPalette.diffRemoved(dark: colorScheme == .dark)
+        let frameSize = max(10, metrics.points(10.5))
+        let frameRow = MobileCardSpecimenPalette.dynamicPoints(frameSize, for: typeSize, maxScale: 1.15) * 1.35 + 3
+        let headlineReserve = MobileCardSpecimenPalette.dynamicPoints(
+            max(10, metrics.points(11.5)), for: typeSize, maxScale: 1.2
+        ) * 2.6 + 6
+        let maxFrames = min(6, metrics.rowBudget(rowHeight: frameRow, reserve: headlineReserve))
         return VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .top, spacing: 6) {
                 Capsule().fill(errColor).frame(width: 2)
@@ -241,27 +260,29 @@ struct MobileCodeSpecimenView: View {
                         maxScale: 1.2
                     )
                     .foregroundStyle(errColor)
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
                     .truncationMode(.tail)
             }
             .fixedSize(horizontal: false, vertical: true)
-            if !metrics.isSearchCompact {
-                ForEach(Array(frames.prefix(3).enumerated()), id: \.offset) { _, frame in
+            if !metrics.isShortCard {
+                ForEach(Array(frames.prefix(maxFrames).enumerated()), id: \.offset) { _, frame in
                     Text(frame)
-                        .scaledFont(size: max(10, metrics.points(10.5)), design: .monospaced, maxScale: 1.15)
+                        .scaledFont(size: frameSize, design: .monospaced, maxScale: 1.15)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
             }
         }
+        .clipped()
     }
 
     private func highlightedBody(lines: [[CodeCardSpecimen.SyntaxSpan]]) -> some View {
         let size = max(10, metrics.points(11.5))
         let isDark = colorScheme == .dark
         let inc = contrast == .increased
-        let maxLines = metrics.isSearchCompact ? 2 : 6
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.3) * 1.35 + 2
+        let maxLines = min(10, metrics.rowBudget(rowHeight: rowHeight))
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.prefix(maxLines).enumerated()), id: \.offset) { _, line in
                 Text(codeLine(line, size: size, dark: isDark, increaseContrast: inc))
@@ -269,6 +290,7 @@ struct MobileCodeSpecimenView: View {
                     .truncationMode(.tail)
             }
         }
+        .clipped()
     }
 
     private func codeLine(
@@ -301,12 +323,12 @@ struct MobileSmartLinkView: View {
     var pageTitle: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 3) {
+        VStack(alignment: .leading, spacing: metrics.isShortCard ? 2 : 3) {
             if let pageTitle {
                 Text(pageTitle)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.primary.opacity(0.9))
-                    .lineLimit(hasTitle || metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(hasTitle || metrics.isShortCard ? 1 : 2)
                     .truncationMode(.tail)
             }
             switch shape {
@@ -319,7 +341,7 @@ struct MobileSmartLinkView: View {
                 Text(place)
                     .scaledFont(size: metrics.points(15.5), weight: .semibold, maxScale: 1.2)
                     .foregroundStyle(.primary.opacity(0.94))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
             case let .meeting(provider, host, roomCode):
                 eyebrowRow(symbol: "video", label: provider)
                 Text(roomCode)
@@ -328,7 +350,7 @@ struct MobileSmartLinkView: View {
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                if !metrics.isSearchCompact { hostCaption(host) }
+                if !metrics.isShortCard { hostCaption(host) }
             case let .mediaLink(provider, host, detail, itemHint):
                 HStack(spacing: 4) {
                     eyebrowRow(symbol: shape.symbolName, label: provider)
@@ -339,6 +361,8 @@ struct MobileSmartLinkView: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(accent.opacity(0.12), in: Capsule())
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
                 if let itemHint {
@@ -352,7 +376,7 @@ struct MobileSmartLinkView: View {
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
-                    if !metrics.isSearchCompact { hostCaption(host) }
+                    if !metrics.isShortCard { hostCaption(host) }
                 } else {
                     Text(host)
                         .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.2)
@@ -365,7 +389,7 @@ struct MobileSmartLinkView: View {
                 Text(title ?? display.host)
                     .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.2)
                     .foregroundStyle(.primary.opacity(0.94))
-                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
             case let .breadcrumb(host, segments):
                 Text(host)
                     .scaledFont(
@@ -375,11 +399,11 @@ struct MobileSmartLinkView: View {
                     .foregroundStyle(.primary.opacity(0.92))
                     .lineLimit(1)
                     .minimumScaleFactor(LinkDisplay.hostMinimumScale)
-                if !segments.isEmpty, !(metrics.isSearchCompact && (hasTitle || pageTitle != nil)) {
+                if !segments.isEmpty, !(metrics.isShortCard && (hasTitle || pageTitle != nil)) {
                     Text(segments.joined(separator: " \u{203A} "))
                         .font(.caption)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                        .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                        .lineLimit(metrics.isShortCard ? 1 : 2)
                         .truncationMode(.middle)
                 }
             }
@@ -396,7 +420,7 @@ struct MobileSmartLinkView: View {
                 .foregroundStyle(.primary.opacity(0.94))
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
-            if let detail, !metrics.isSearchCompact {
+            if let detail, !metrics.isShortCard {
                 HStack(spacing: 6) {
                     Text(detail)
                         .scaledFont(size: 10.5, weight: .semibold, design: .monospaced, maxScale: 1.15)
@@ -405,9 +429,10 @@ struct MobileSmartLinkView: View {
                         .padding(.vertical, 2)
                         .background(accent.opacity(0.12), in: Capsule())
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     hostCaption(display.host)
                 }
-            } else if !metrics.isSearchCompact {
+            } else if !metrics.isShortCard {
                 hostCaption(display.host)
             }
         }
@@ -423,6 +448,7 @@ struct MobileSmartLinkView: View {
                     .scaledFont(size: metrics.points(15.5), weight: .semibold, design: .monospaced, maxScale: 1.2)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if let port {
                     Text(":\(port)")
                         .scaledFont(size: metrics.points(13), weight: .semibold, design: .monospaced, maxScale: 1.15)
@@ -430,9 +456,11 @@ struct MobileSmartLinkView: View {
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            if let path, !metrics.isSearchCompact {
+            if let path, !metrics.isShortCard {
                 Text(path)
                     .scaledFont(size: metrics.points(11), design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))

@@ -52,6 +52,7 @@ struct SecretMaskText: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private func attributed(lead: String?, body: String, tail: String?) -> AttributedString {

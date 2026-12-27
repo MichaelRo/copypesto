@@ -10,6 +10,7 @@ struct FileBody: View {
     let preview: String
     var hasTitle = false
     var isRemote = false
+    var isNarrow = false
     @State private var thumbnail: UIImage?
     @State private var isMissingLocalFile = false
     @Environment(\.displayScale) private var displayScale
@@ -34,18 +35,20 @@ struct FileBody: View {
     var body: some View {
         let files = FileClip.summary(of: preview)
         let isMulti = urls.count > 1
-        HStack(alignment: .top, spacing: 10) {
+        let iconWidth: CGFloat = isNarrow ? 32 : 40
+        let iconHeight: CGFloat = isNarrow ? 36 : 44
+        HStack(alignment: .top, spacing: isNarrow ? 6 : 10) {
             if let thumbnail {
                 Image(uiImage: thumbnail)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 44, height: 44)
+                    .frame(width: iconWidth, height: iconHeight)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
             } else if isMulti {
-                multiFileStackIcon
+                multiFileStackIcon(width: iconWidth, height: iconHeight)
             } else {
-                singleFileBadgeIcon
+                singleFileBadgeIcon(width: iconWidth, height: iconHeight)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(files.title)
@@ -83,6 +86,7 @@ struct FileBody: View {
                 }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .task(id: firstLocalURL) {
             guard let url = firstLocalURL else {
                 thumbnail = nil
@@ -105,18 +109,18 @@ struct FileBody: View {
         }
     }
 
-    private var singleFileBadgeIcon: some View {
+    private func singleFileBadgeIcon(width: CGFloat, height: CGFloat) -> some View {
         let isDark = colorScheme == .dark
         let tint = extensionTag.map { MobileCardSpecimenPalette.fileExtensionTint(for: $0, dark: isDark) }
             ?? AdaptiveContrast.quiet(contrast)
         return ZStack(alignment: .bottom) {
             Image(systemName: FileClip.symbolName(forText: preview))
-                .font(.title)
+                .font(isNarrow ? .title2 : .title)
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
                 .padding(.bottom, extensionTag == nil ? 0 : 8)
             if let tag = extensionTag {
                 Text(tag)
-                    .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.05)
+                    .scaledFont(size: isNarrow ? 9 : 10, weight: .bold, design: .monospaced, maxScale: 1.05)
                     .foregroundStyle(tint)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
@@ -130,31 +134,33 @@ struct FileBody: View {
                     )
             }
         }
-        .frame(width: 40, height: 44)
+        .frame(width: width, height: height)
         .accessibilityHidden(true)
     }
 
-    private var multiFileStackIcon: some View {
-        ZStack {
+    private func multiFileStackIcon(width: CGFloat, height: CGFloat) -> some View {
+        let sheetW: CGFloat = isNarrow ? 24 : 30
+        let sheetH: CGFloat = isNarrow ? 30 : 36
+        return ZStack {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.primary.opacity(0.06))
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.14)))
-                .frame(width: 30, height: 36)
+                .frame(width: sheetW, height: sheetH)
                 .rotationEffect(.degrees(-7))
                 .offset(x: -3, y: 1)
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.primary.opacity(0.08))
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.18)))
-                .frame(width: 30, height: 36)
+                .frame(width: sheetW, height: sheetH)
                 .rotationEffect(.degrees(5))
                 .offset(x: 3, y: 0)
             Image(systemName: "doc.on.doc.fill")
-                .font(.callout)
+                .font(isNarrow ? .footnote : .callout)
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
         }
-        .frame(width: 40, height: 44)
+        .frame(width: width, height: height)
         .accessibilityHidden(true)
     }
 

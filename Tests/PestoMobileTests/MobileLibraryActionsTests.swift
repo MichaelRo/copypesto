@@ -271,5 +271,126 @@ extension MobilePasteboardGlobals {
             #expect(ordered == [third.id, first.id, second.id])
             #expect(library.state.undoHistory?.undoLabel != nil)
         }
+
+        @Test("copyAsync, copy, finishCopy, and copyJoined refuse locked history and closed locked collections")
+        func whenLockedOrInClosedLockedCollection_thenCopyIsRefused() async throws {
+            let lock = MobileHistoryLock(
+                authenticator: StubUserAuthenticator(available: true, grants: true),
+                grace: AuthenticationGrace(),
+                isEnabled: { true }
+            )
+            let fixture = try await MobileTestLibrary(lock: lock)
+            _ = await fixture.state.unlockHistory()
+            let plain = try await fixture.add("plain clip")
+            let vault = try #require(fixture.state.addCollection(named: "Vault", existing: []))
+            let vaultClip = try await fixture.add("vault clip")
+            fixture.state.moveToCollection(vaultClip, collectionID: vault.id)
+
+            try await AppDefaults.withIsolatedStore {
+                AppDefaults.store.set(vault.id.uuidString, for: Setting.lockedCollections)
+                AppPasteboard.general.string = "untouched"
+
+                #expect(await !fixture.state.copyAsync(vaultClip))
+                #expect(!fixture.state.copy(vaultClip))
+                #expect(!fixture.state.finishCopy(vaultClip, content: .text("vault clip")))
+                #expect(!fixture.state.copyJoined([plain, vaultClip]))
+                #expect(AppPasteboard.general.string == "untouched")
+
+                _ = await fixture.state.secretReveal.openCollection(vault.id, reason: "Open vault")
+                #expect(await fixture.state.copyAsync(vaultClip))
+                #expect(AppPasteboard.general.string == "vault clip")
+
+                AppPasteboard.general.string = "before-lock"
+                fixture.state.lockHistory()
+                #expect(await !fixture.state.copyAsync(plain))
+                #expect(!fixture.state.copy(plain))
+                #expect(!fixture.state.finishCopy(plain, content: .text("plain clip")))
+                #expect(!fixture.state.copyJoined([plain, vaultClip]))
+                #expect(AppPasteboard.general.string == "before-lock")
+            }
+        }
+
+        @Test("pending sensitivity analysis and secrets mark clipboard writes as protected without revealing")
+        func whenClipIsSecretOrPending_thenClipboardWriteIsProtectedAndHidden() async throws {
+            let fixture = try await MobileTestLibrary()
+            let plain = try await fixture.add("regular note")
+            #expect(!MobileAppState.isProtectedClipboardWrite(for: plain))
+
+            plain.analysisPending = true
+            #expect(MobileAppState.isProtectedClipboardWrite(for: plain))
+
+            plain.analysisPending = false
+            plain.sensitivityRaw = SensitivityCategory.apiKey.rawValue
+            #expect(MobileAppState.isProtectedClipboardWrite(for: plain))
+
+            #expect(await fixture.state.copyAsync(plain))
+            #expect(!fixture.state.secretReveal.isShown(plain.id))
+        }
+
+        @Test("quick-copy slots map 1...9 cleanly and block on lock, privacy cover, locked scope, search, and modals")
+        func whenQuickCopyEvaluated_thenSlotsAndBlockingGatesHold() async throws {
+            let ids = (0..<3).map { _ in UUID() }
+            #expect(LibraryQuickCopy.clipID(forSlot: 1, in: ids) == ids[0])
+            #expect(LibraryQuickCopy.clipID(forSlot: 3, in: ids) == ids[2])
+            #expect(LibraryQuickCopy.clipID(forSlot: 4, in: ids) == nil)
+            #expect(LibraryQuickCopy.clipID(forSlot: 0, in: ids) == nil)
+            #expect(LibraryQuickCopy.clipID(forSlot: 10, in: ids) == nil)
+
+            let lock = MobileHistoryLock(
+                authenticator: StubUserAuthenticator(available: true, grants: true),
+                grace: AuthenticationGrace(),
+                isEnabled: { true }
+            )
+            let fixture = try await MobileTestLibrary(lock: lock)
+            _ = await fixture.state.unlockHistory()
+            let library = LibraryModel()
+            #expect(!LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: UUID()))
+
+            library.isSearching = true
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            #expect(!LibraryQuickCopy.hasModalPresentation(library: library, appState: fixture.state))
+            library.isSearching = false
+
+            library.isSelecting = true
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            library.isSelecting = false
+
+            library.openClipID = UUID()
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            #expect(!LibraryQuickCopy.hasModalPresentation(library: library, appState: fixture.state))
+            library.openClipID = nil
+
+            library.isComposing = true
+            #expect(LibraryQuickCopy.hasModalPresentation(library: library, appState: fixture.state))
+            library.isComposing = false
+
+            library.showsSettings = true
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            #expect(LibraryQuickCopy.hasModalPresentation(library: library, appState: fixture.state))
+            library.showsSettings = false
+
+            library.pendingDelete = UUID()
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            #expect(LibraryQuickCopy.hasModalPresentation(library: library, appState: fixture.state))
+            library.pendingDelete = nil
+
+            fixture.state.secretReveal.isHiddenByHand = true
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            fixture.state.secretReveal.isHiddenByHand = false
+
+            fixture.state.secretReveal.coversWhileCaptured = true
+            fixture.state.secretReveal.isScreenCaptured = true
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            fixture.state.secretReveal.isScreenCaptured = false
+
+            fixture.state.showsWelcome = true
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+            fixture.state.showsWelcome = false
+
+            fixture.state.lockHistory()
+            #expect(LibraryQuickCopy.isBlocked(library: library, appState: fixture.state, lockedScope: nil))
+        }
     }
 }

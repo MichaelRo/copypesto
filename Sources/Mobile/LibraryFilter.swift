@@ -246,9 +246,16 @@ enum LibraryChrome {
     /// and
     /// the chip row in its place.
     static let sidebarMinimumWidth: CGFloat = 800
+    /// A short regular window (such as an iPadOS 26 wide-and-short freeform window) also starts with the sidebar hidden
+    /// so the grid keeps full width alongside the chip row.
+    static let sidebarMinimumHeight: CGFloat = 500
 
-    static func initialColumns(width: CGFloat) -> NavigationSplitViewVisibility {
-        width < sidebarMinimumWidth ? .detailOnly : .all
+    static func initialColumns(
+        width: CGFloat,
+        height: CGFloat = sidebarMinimumHeight
+    )
+    -> NavigationSplitViewVisibility {
+        width < sidebarMinimumWidth || (height > 0 && height < sidebarMinimumHeight) ? .detailOnly : .all
     }
 
     static func showsChipRow(

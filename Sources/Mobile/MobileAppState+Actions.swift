@@ -222,16 +222,30 @@ extension MobileAppState {
         if pinned { clipWasKept() }
     }
 
+    /// A clip may be copied only while the history is unlocked, before expiry, and when its collection is open if
+    /// locked.
+    func canCopy(_ item: ClipboardItem) -> Bool {
+        guard !isHistoryLockedNow(), canUseBeforeExpiry(item) else { return false }
+        let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
+        return lock.admits(collectionID: item.collectionID, in: item.collectionID)
+    }
+
+    /// Secrets and clips whose sensitivity check has not finished stay local-only and expire from the clipboard.
+    static func isProtectedClipboardWrite(for item: ClipboardItem) -> Bool {
+        item.sensitivityRaw != nil || item.analysisPending
+    }
+
     /// Copies the clip's real content (a secret too, without showing it) and moves the clip to the front, as a copy
     /// from the Mac's shelf does. A secret stays on this device and leaves the clipboard after two minutes.
     @discardableResult
     func copyAsync(_ item: ClipboardItem) async -> Bool {
-        guard canUseBeforeExpiry(item) else { return false }
+        guard canCopy(item) else { return false }
         let content: ClipContent? = if let container = historyContainer, item.type == .image || item.byteSize > 32_768 {
             await ClipContent.load(itemID: item.id, container: container)
         } else {
             HangDiagnostics.measure("clipContentSync") { ClipContent.of(item) }
         }
+        guard canCopy(item) else { return false }
         guard let content else {
             tell(Self.noContentNotice(for: item), isProblem: true)
             return false
@@ -249,7 +263,7 @@ extension MobileAppState {
     @discardableResult
     func copyJoined(_ items: [ClipboardItem]) -> Bool {
         guard !isHistoryLockedNow() else { return false }
-        let textual = items.filter { ($0.type == .text || $0.type == .code) && canUseBeforeExpiry($0) }
+        let textual = items.filter { ($0.type == .text || $0.type == .code) && canCopy($0) }
         guard let joined = HangDiagnostics.measure("copyJoined", operation: { ClipJoin.join(textual) }) else {
             return false
         }
@@ -270,7 +284,7 @@ extension MobileAppState {
 
     @discardableResult
     func copy(_ item: ClipboardItem) -> Bool {
-        guard canUseBeforeExpiry(item) else { return false }
+        guard canCopy(item) else { return false }
         guard let content = ClipContent.of(item) else {
             tell(Self.noContentNotice(for: item), isProblem: true)
             return false
@@ -288,9 +302,9 @@ extension MobileAppState {
     }
 
     func finishCopy(_ item: ClipboardItem, content: ClipContent) -> Bool {
-        guard canUseBeforeExpiry(item) else { return false }
+        guard canCopy(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
-            MobileClipboard.write(content, protected: item.sensitivityRaw != nil)
+            MobileClipboard.write(content, protected: Self.isProtectedClipboardWrite(for: item))
             lastClipCopyAt = clock()
         }
         var saved = true
@@ -307,6 +321,7 @@ extension MobileAppState {
     }
 
     private func finishCopyAsync(_ item: ClipboardItem, content: ClipContent) async -> Bool {
+        guard canCopy(item) else { return false }
         let resolved: ClipContent
         if let text = content.plainText, let request = SnippetFillRequest.make(for: item, text: text, at: clock()) {
             switch request {
@@ -320,9 +335,9 @@ extension MobileAppState {
             resolved = content
         }
         await Task.yield()
-        guard canUseBeforeExpiry(item) else { return false }
+        guard canCopy(item) else { return false }
         HangDiagnostics.measure("clipboardWrite") {
-            MobileClipboard.write(resolved, protected: item.sensitivityRaw != nil)
+            MobileClipboard.write(resolved, protected: Self.isProtectedClipboardWrite(for: item))
             lastClipCopyAt = clock()
         }
         tell(String(localized: "Copied"))

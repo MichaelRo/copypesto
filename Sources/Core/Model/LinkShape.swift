@@ -8,7 +8,7 @@ public enum LinkShape: Equatable, Sendable {
     case localhost(host: String, port: String?, path: String?)
     case mapPlace(provider: String, place: String)
     case meeting(provider: String, host: String, roomCode: String)
-    case mediaLink(provider: String, host: String, detail: String?)
+    case mediaLink(provider: String, host: String, detail: String?, itemHint: String? = nil)
     case workspaceDoc(provider: String, title: String?, breadcrumb: String?)
     case breadcrumb(host: String, segments: [String])
 
@@ -19,15 +19,15 @@ public enum LinkShape: Equatable, Sendable {
         case .localhost: "terminal"
         case .mapPlace: "map"
         case .meeting: "video"
-        case let .mediaLink(provider, _, _): provider == "Spotify" ? "music.note" : "play.rectangle"
+        case let .mediaLink(provider, _, _, _): provider == "Spotify" ? "music.note" : "play.rectangle"
         case .workspaceDoc: "doc.text"
         case .breadcrumb: "globe"
         }
     }
 
     public static func parse(host: String, path: String) -> LinkShape {
-        // Defense-in-depth: drop any userinfo prefix on host and any query/fragment suffix on path.
-        let safeHostRaw = host.split(separator: "@").last.map(String.init) ?? host
+        // Defense-in-depth: drop any userinfo prefix on host (omittingEmptySubsequences: false catches trailing '@').
+        let safeHostRaw = host.split(separator: "@", omittingEmptySubsequences: false).last.map(String.init) ?? host
         let lowerHost = sanitizeDisplay(safeHostRaw).lowercased()
         let (bareHost, port) = splitHostAndPort(lowerHost)
 
@@ -36,7 +36,7 @@ public enum LinkShape: Equatable, Sendable {
 
         // 1. Local development hosts (`localhost:5173`, `127.0.0.1:8080`, `[::1]:3000`, `*.local`).
         if bareHost == "localhost" || bareHost == "127.0.0.1" || bareHost == "0.0.0.0"
-            || bareHost == "[::1]" || bareHost.hasSuffix(".local")
+            || bareHost == "[::1]" || hasSubdomainSuffix(bareHost, ".local")
         {
             let cleanPath = segments.isEmpty ? nil : "/" + segments.prefix(3).joined(separator: "/")
             return .localhost(host: bareHost, port: port, path: cleanPath)
@@ -50,7 +50,7 @@ public enum LinkShape: Equatable, Sendable {
         }
 
         // 3. Maps places (`google.com/maps/place/<PlaceName>`, `*.google.com/maps/place/...`, `maps.apple.com`).
-        let isGoogleHost = bareHost == "google.com" || bareHost.hasSuffix(".google.com")
+        let isGoogleHost = bareHost == "google.com" || hasSubdomainSuffix(bareHost, ".google.com")
         if (isGoogleHost && segments.first == "maps") || bareHost == "maps.apple.com" {
             if let placeIdx = segments.firstIndex(of: "place"), segments.indices.contains(placeIdx + 1) {
                 let rawPlace = segments[placeIdx + 1].replacingOccurrences(of: "+", with: " ")
@@ -72,8 +72,8 @@ public enum LinkShape: Equatable, Sendable {
             return doc
         }
 
-        // 6. Media links without OG image (YouTube, Spotify, Vimeo) — tracking params already stripped above.
-        if let media = parseMediaLink(host: bareHost, segments: segments) {
+        // 6. Media links without OG image (YouTube, Spotify, Vimeo) — strictly public media ID only, never tracking.
+        if let media = parseMediaLink(host: bareHost, segments: segments, rawPath: path) {
             return media
         }
 
@@ -129,8 +129,12 @@ public enum LinkShape: Equatable, Sendable {
         )
     }
 
+    private static func hasSubdomainSuffix(_ host: String, _ suffix: String) -> Bool {
+        host.count > suffix.count && host.hasSuffix(suffix)
+    }
+
     private static func parseMeeting(host: String, segments: [String]) -> LinkShape? {
-        if host == "zoom.us" || host.hasSuffix(".zoom.us") {
+        if host == "zoom.us" || hasSubdomainSuffix(host, ".zoom.us") {
             if segments.count >= 2, segments[0] == "j" || segments[0] == "w" {
                 let digits = segments[1].filter(\.isNumber)
                 if (9...11).contains(digits.count) {
@@ -140,8 +144,8 @@ public enum LinkShape: Equatable, Sendable {
                 return .meeting(provider: "Zoom", host: host, roomCode: segments[1])
             }
         }
-        if host == "meet.google.com", let code = segments.first, code.count >= 10, code.contains("-") {
-            return .meeting(provider: "Google Meet", host: host, roomCode: code)
+        if host == "meet.google.com", let code = segments.first, isGoogleMeetCode(code) {
+            return .meeting(provider: "Google Meet", host: host, roomCode: code.lowercased())
         }
         if host == "teams.microsoft.com" || host == "teams.live.com" {
             if segments.contains("meetup-join") || segments.first == "meet" {
@@ -149,6 +153,16 @@ public enum LinkShape: Equatable, Sendable {
             }
         }
         return nil
+    }
+
+    private static func isGoogleMeetCode(_ code: String) -> Bool {
+        let parts = code.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 3, parts[1].count == 4, parts[2].count == 3 else {
+            return false
+        }
+        return parts.allSatisfy { part in
+            part.allSatisfy { $0.isASCII && $0.isLetter }
+        }
     }
 
     private static func formatZoomID(_ digits: String) -> String {
@@ -170,30 +184,69 @@ public enum LinkShape: Equatable, Sendable {
         "episode": "Episode", "show": "Podcast", "artist": "Artist"
     ]
 
-    private static func parseMediaLink(host: String, segments: [String]) -> LinkShape? {
+    private static func parseMediaLink(host: String, segments: [String], rawPath: String) -> LinkShape? {
         let displayHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         if displayHost == "youtube.com" || displayHost == "youtu.be" || displayHost == "m.youtube.com" {
-            return .mediaLink(
-                provider: "YouTube",
-                host: displayHost,
-                detail: segments.first.flatMap { youtubeDetails[$0] }
-            )
+            return parseYouTubeLink(displayHost: displayHost, segments: segments, rawPath: rawPath)
         }
         if displayHost == "open.spotify.com" {
-            return .mediaLink(
-                provider: "Spotify",
-                host: displayHost,
-                detail: segments.first.flatMap { spotifyDetails[$0] }
-            )
+            let kind = segments.first.flatMap { spotifyDetails[$0] }
+            let hint = segments.count >= 2 ? sanitizeMediaID(segments[1], prefix: segments[0]) : nil
+            return .mediaLink(provider: "Spotify", host: displayHost, detail: kind, itemHint: hint)
         }
         if displayHost == "vimeo.com" {
-            return .mediaLink(provider: "Vimeo", host: displayHost, detail: nil)
+            let hint = segments.first.flatMap { seg in
+                seg.allSatisfy(\.isNumber) && !seg.isEmpty ? "#\(seg.prefix(12))" : nil
+            }
+            return .mediaLink(provider: "Vimeo", host: displayHost, detail: nil, itemHint: hint)
         }
         return nil
     }
 
+    private static func parseYouTubeLink(displayHost: String, segments: [String], rawPath: String) -> LinkShape {
+        if let first = segments.first, first.hasPrefix("@"), first.count >= 2 {
+            return .mediaLink(provider: "YouTube", host: displayHost, detail: "Channel", itemHint: first)
+        }
+        if displayHost == "youtu.be", let id = segments.first.flatMap({ sanitizeMediaID($0) }) {
+            return .mediaLink(provider: "YouTube", host: displayHost, detail: "Video", itemHint: id)
+        }
+        let kind = segments.first.flatMap { youtubeDetails[$0] }
+        if kind != nil, segments.count >= 2, let id = sanitizeMediaID(segments[1]) {
+            return .mediaLink(provider: "YouTube", host: displayHost, detail: kind, itemHint: id)
+        }
+        if segments.first == "watch", let vid = extractYouTubeVideoID(from: rawPath) {
+            return .mediaLink(provider: "YouTube", host: displayHost, detail: "Video", itemHint: vid)
+        }
+        return .mediaLink(provider: "YouTube", host: displayHost, detail: kind, itemHint: nil)
+    }
+
+    /// Reads strictly the public `v` query parameter (`[A-Za-z0-9_-]{6,16}`), ignoring all tracking params (`si=`,
+    /// etc.).
+    private static func extractYouTubeVideoID(from rawPath: String) -> String? {
+        guard let qIndex = rawPath.firstIndex(of: "?") else { return nil }
+        let query = rawPath[rawPath.index(after: qIndex)...].split(separator: "#").first ?? ""
+        for param in query.split(separator: "&") {
+            let pair = param.split(separator: "=", maxSplits: 1)
+            if pair.count == 2, pair[0] == "v", let id = sanitizeMediaID(String(pair[1])) {
+                return id
+            }
+        }
+        return nil
+    }
+
+    private static func sanitizeMediaID(_ raw: String, prefix: String? = nil) -> String? {
+        let clean = sanitizeDisplay(raw, maxCharacters: 24)
+        guard (6...24).contains(clean.count),
+              clean.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) else
+        {
+            return nil
+        }
+        let clipped = clean.count > 12 ? String(clean.prefix(11)) + "\u{2026}" : clean
+        return prefix.map { "\($0)/\(clipped)" } ?? clipped
+    }
+
     private static func parseWorkspaceDoc(host: String, segments: [String]) -> LinkShape? {
-        if host.hasSuffix(".atlassian.net"), segments.count >= 2, segments[0] == "browse" {
+        if hasSubdomainSuffix(host, ".atlassian.net"), segments.count >= 2, segments[0] == "browse" {
             let key = segments[1].uppercased()
             if key.contains("-"), key.count <= 20 {
                 return .workspaceDoc(provider: "Jira", title: key, breadcrumb: host)
@@ -221,7 +274,7 @@ public enum LinkShape: Equatable, Sendable {
             }
             return .workspaceDoc(provider: provider, title: nil, breadcrumb: nil)
         }
-        if host == "notion.so" || host == "www.notion.so" || host.hasSuffix(".notion.site") {
+        if host == "notion.so" || host == "www.notion.so" || hasSubdomainSuffix(host, ".notion.site") {
             let candidate = segments.last.flatMap(stripNotionID)
             return .workspaceDoc(provider: "Notion", title: candidate, breadcrumb: nil)
         }

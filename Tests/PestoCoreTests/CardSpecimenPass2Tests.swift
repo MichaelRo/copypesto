@@ -83,16 +83,30 @@ struct CardSpecimenPass2Tests {
         #expect(gh.eyebrowLabel == "GitHub PAT")
         #expect(gh.leadAccent == "ghp_")
         #expect(gh.maskBody == "••••••••••••")
-        #expect(gh.subline == "36 chars hidden")
+        #expect(gh.subline == "36 characters hidden")
 
         let jwt = SecretMaskFormatter.parse(category: .jwt, maskedPreview: "•••• (248 characters hidden)")
         #expect(jwt.eyebrowLabel == "JWT")
         #expect(jwt.leadAccent == "eyJ")
-        #expect(jwt.subline == "248 chars hidden")
+        #expect(jwt.maskBody == "•••.••••••.••••")
+        #expect(jwt.subline == "248 characters hidden")
 
-        let pem = SecretMaskFormatter.parse(category: .privateKey, maskedPreview: "•••• (1675 characters hidden)")
+        let pem = SecretMaskFormatter.parse(category: .privateKey, maskedPreview: "•••• (1,675 characters hidden)")
         #expect(pem.isPEMBlock)
-        #expect(pem.subline == "1,675 chars hidden")
+        #expect(pem.subline == "1675 characters hidden" || pem.subline == "1,675 characters hidden")
+
+        let pemThousand = SecretMaskFormatter.parse(
+            category: .privateKey,
+            maskedPreview: "•••• (1,000 characters hidden)"
+        )
+        #expect(pemThousand.subline == "1000 characters hidden" || pemThousand.subline == "1,000 characters hidden")
+
+        // Credit card ignores any parenthetical numbers when extracting last4.
+        let cardParen = SecretMaskFormatter.parse(
+            category: .creditCard,
+            maskedPreview: "•••• •••• •••• 4242 (16 digits)"
+        )
+        #expect(cardParen.tailAccent == "4242")
 
         let pw = SecretMaskFormatter.parse(category: .password, maskedPreview: "••••")
         #expect(pw.leadAccent == nil && pw.tailAccent == nil && pw.subline == nil)
@@ -106,7 +120,7 @@ struct CardSpecimenPass2Tests {
         #expect(ssn.subline == nil)
 
         let cred = SecretMaskFormatter.parse(category: .credential, maskedPreview: "Hidden credential")
-        #expect(cred.subline == "Temporary · auto-clears")
+        #expect(cred.subline == "Temporary")
     }
 
     // MARK: - Spreadsheet / Tabular Cells
@@ -121,7 +135,18 @@ struct CardSpecimenPass2Tests {
         #expect(table.headers == ["Item", "Qty", "Price"])
         #expect(table.rows.count == 3)
         #expect(table.numericColumns == [false, true, true])
-        #expect(table.totalRows == 4 && table.totalColumns == 3)
+        #expect(table.totalRows == 4 && table.totalColumns == 3 && !table.isTruncated)
+
+        // Large real spreadsheet (> 500 chars) cut mid-row on the last line still parses and flags truncation.
+        let longRows = (1...20).map { "Row item \($0) with descriptive text\t\($0)\t$\($0).99" }
+        let longTSV = "Item\tQty\tPrice\n" + longRows.joined(separator: "\n")
+        #expect(longTSV.count > CardPreviewText.previewLength)
+        guard let longTable = TabularSpecimen.parse(longTSV) else {
+            Issue.record("Expected >500-char truncated TSV to still parse cleanly")
+            return
+        }
+        #expect(longTable.headers == ["Item", "Qty", "Price"])
+        #expect(longTable.isTruncated)
 
         let mdPipe = "| Metric | Budget |\n| --- | --- |\n| Scroll | 60 fps |\n| Search | < 4 ms |"
         guard let pipeTable = TabularSpecimen.parse(mdPipe) else {
@@ -156,6 +181,12 @@ struct CardSpecimenPass2Tests {
         let meet = LinkShape.parse(host: "meet.google.com", path: "/abc-defg-hij?authuser=1")
         #expect(meet == .meeting(provider: "Google Meet", host: "meet.google.com", roomCode: "abc-defg-hij"))
 
+        // Non-room Google Meet paths must not match as room codes.
+        let meetLanding = LinkShape.parse(host: "meet.google.com", path: "/landing-page")
+        if case .meeting = meetLanding {
+            Issue.record("meet.google.com/landing-page must not match .meeting")
+        }
+
         let teams = LinkShape.parse(host: "teams.microsoft.com", path: "/l/meetup-join/19%3ameeting_OPAQUE_TOKEN/0")
         #expect(teams == .meeting(provider: "Teams", host: "teams.microsoft.com", roomCode: "Meeting"))
 
@@ -164,14 +195,32 @@ struct CardSpecimenPass2Tests {
             Issue.record("Spoofed userinfo host must never match .meeting")
         }
 
+        // Trailing '@' must collapse to empty host, never preserving userinfo as host.
+        let trailingAt = LinkShape.parse(host: "evil.com@", path: "/path")
+        #expect(trailingAt == .breadcrumb(host: "", segments: ["path"]))
+
+        // Bare leading-dot subdomain must never match Jira.
+        let bareDotJira = LinkShape.parse(host: ".atlassian.net", path: "/browse/PES-214")
+        if case .workspaceDoc = bareDotJira {
+            Issue.record("Bare .atlassian.net must not match Jira")
+        }
+
         let jira = LinkShape.parse(host: "acme.atlassian.net", path: "/browse/PES-214")
         #expect(jira == .workspaceDoc(provider: "Jira", title: "PES-214", breadcrumb: "acme.atlassian.net"))
 
         let yt = LinkShape.parse(host: "www.youtube.com", path: "/watch?v=dQw4w9WgXcQ&si=TRACKING")
-        #expect(yt == .mediaLink(provider: "YouTube", host: "youtube.com", detail: nil))
+        #expect(yt == .mediaLink(provider: "YouTube", host: "youtube.com", detail: "Video", itemHint: "dQw4w9WgXcQ"))
 
         let spotify = LinkShape.parse(host: "open.spotify.com", path: "/track/4cOdK2wGLETKBW3PvgPWqT?si=TRACKING")
-        #expect(spotify == .mediaLink(provider: "Spotify", host: "open.spotify.com", detail: "Track"))
+        #expect(
+            spotify
+                == .mediaLink(
+                    provider: "Spotify",
+                    host: "open.spotify.com",
+                    detail: "Track",
+                    itemHint: "track/4cOdK2wGLET\u{2026}"
+                )
+        )
     }
 
     // MARK: - HTTP / curl Request Lens
@@ -180,6 +229,8 @@ struct CardSpecimenPass2Tests {
     func whenCurlCommand_thenSafeHTTPRequestLens() {
         let curl = """
         curl -X POST 'https://api.copypesto.net/v1/clips?token=SUPERSECRET' \\
+          -x http://proxyuser:proxypass@proxy.corp:8080 \\
+          --oauth2-bearer SECRET_BEARER \\
           -H "Content-Type: application/json" \\
           -H "X-Custom: SECRET_HDR" \\
           -u admin:PASS123 \\
@@ -197,7 +248,26 @@ struct CardSpecimenPass2Tests {
         let combined = "\(method) \(host) \(path ?? "") \(summary ?? "")"
         #expect(!combined.contains("SUPERSECRET"))
         #expect(!combined.contains("SECRET_HDR"))
+        #expect(!combined.contains("SECRET_BEARER"))
+        #expect(!combined.contains("proxy.corp"))
+        #expect(!combined.contains("proxypass"))
         #expect(!combined.contains("PASS123"))
         #expect(!combined.contains("value"))
+
+        // Proxy flag placed BEFORE the target URL must still select the target URL, not the proxy URL.
+        let proxyFirst = "curl -x http://proxy.corp:8080 --url https://api.copypesto.net/v1/health -H 'Accept: */*'"
+        guard case let .httpRequest(m2, h2, p2, s2) = CodeCardSpecimen.parse(proxyFirst, language: "bash") else {
+            Issue.record("Expected .httpRequest for proxy-first curl")
+            return
+        }
+        #expect(m2 == "GET" && h2 == "api.copypesto.net" && p2 == "/v1/health" && s2 == "1 header")
+
+        // Bidi override characters in URL path are stripped.
+        let bidiCurl = "curl https://api.copypesto.net/v1/\u{202E}live"
+        if case let .httpRequest(_, _, bidiPath, _) = CodeCardSpecimen.parse(bidiCurl, language: "bash") {
+            #expect(bidiPath == "/v1/live")
+        } else {
+            Issue.record("Expected sanitized bidi curl path")
+        }
     }
 }

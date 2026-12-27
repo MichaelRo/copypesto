@@ -350,7 +350,12 @@ private extension CodeCardSpecimen {
     }
 
     static let curlValueSkipFlags: Set<String> = [
-        "-u", "--user", "-b", "--cookie", "-A", "--user-agent", "-e", "--referer", "-o", "--output"
+        "-u", "--user", "-b", "--cookie", "-c", "--cookie-jar",
+        "-A", "--user-agent", "-e", "--referer", "-o", "--output",
+        "-x", "--proxy", "-U", "--proxy-user", "--proxy-header",
+        "--oauth2-bearer", "--aws-sigv4", "-E", "--cert", "--key", "--pass",
+        "-w", "--write-out", "-m", "--max-time", "--connect-timeout",
+        "--cacert", "--capath", "--resolve"
     ]
     static let curlDataFlags: Set<String> = [
         "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form"
@@ -390,8 +395,15 @@ private extension CodeCardSpecimen {
         guard let rawURL = scan.rawURL, let parsed = parseSafeHTTPURL(rawURL) else { return nil }
         let method = scan.method.flatMap { validHTTPMethods.contains($0) ? $0 : nil } ?? (scan.hasBody ? "POST" : "GET")
         var parts: [String] = []
-        if scan.hasBody { parts.append(scan.isJSONBody ? "JSON body" : "Body") }
-        if scan.headerCount > 0 { parts.append("\(scan.headerCount) \(scan.headerCount == 1 ? "header" : "headers")") }
+        if scan.hasBody {
+            parts.append(scan.isJSONBody ? String(localized: "JSON body") : String(localized: "Body"))
+        }
+        if scan.headerCount > 0 {
+            let headerText = String(
+                AttributedString(localized: "^[\(scan.headerCount) header](inflect: true)").characters
+            )
+            parts.append(headerText)
+        }
         return .httpRequest(
             method: method,
             host: parsed.host,
@@ -405,9 +417,24 @@ private extension CodeCardSpecimen {
               let scheme = components.scheme?.lowercased(),
               scheme == "http" || scheme == "https",
               let rawHost = components.host, !rawHost.isEmpty else { return nil }
-        let host = components.port.map { "\(rawHost.lowercased()):\($0)" } ?? rawHost.lowercased()
-        let path = components.path
-        return (host, path.isEmpty || path == "/" ? nil : path)
+        let cleanHost = sanitizeControlAndBidi(rawHost.lowercased(), maxCharacters: 64)
+        guard !cleanHost.isEmpty else { return nil }
+        let host = components.port.map { "\(cleanHost):\($0)" } ?? cleanHost
+        let cleanPath = sanitizeControlAndBidi(components.path, maxCharacters: 64)
+        return (host, cleanPath.isEmpty || cleanPath == "/" ? nil : cleanPath)
+    }
+
+    static func sanitizeControlAndBidi(_ value: String, maxCharacters: Int) -> String {
+        var scalars = String.UnicodeScalarView()
+        scalars.reserveCapacity(min(value.unicodeScalars.count, maxCharacters))
+        for scalar in value.unicodeScalars {
+            let cat = scalar.properties.generalCategory
+            if cat == .control || cat == .format || cat == .privateUse || cat == .surrogate { continue }
+            scalars.append(scalar)
+        }
+        let cleaned = String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleaned.count > maxCharacters else { return cleaned }
+        return String(cleaned.prefix(maxCharacters - 1)) + "\u{2026}"
     }
 
     static func scanCurlTokens(_ tokens: [String]) -> CurlScan {
@@ -416,35 +443,57 @@ private extension CodeCardSpecimen {
         while index < tokens.count {
             let tok = tokens[index]
             let next = index + 1 < tokens.count ? tokens[index + 1] : nil
-            if tok == "-X" || tok == "--request" {
-                scan.method = next?.uppercased()
-                index += 2
-            } else if tok == "-H" || tok == "--header" {
-                scan.headerCount += 1
-                if next?.lowercased().contains("application/json") == true { scan.isJSONBody = true }
-                index += 2
-            } else if tok == "--json" {
-                scan.hasBody = true
-                scan.isJSONBody = true
-                index += 2
-            } else if curlDataFlags.contains(tok) {
-                scan.hasBody = true
-                let val = next?.trimmingCharacters(in: .whitespaces) ?? ""
-                if val.hasPrefix("{") || val.hasPrefix("[") { scan.isJSONBody = true }
-                index += 2
-            } else if curlValueSkipFlags.contains(tok) {
-                // Strictly skip values so credentials, cookies, and auth never leak onto the card face.
-                index += 2
+            if let step = consumeCurlFlag(tok, next: next, into: &scan) {
+                index += step
             } else {
-                if !tok.hasPrefix("-"), scan.rawURL == nil,
-                   tok.lowercased().hasPrefix("http://") || tok.lowercased().hasPrefix("https://")
-                {
+                if !tok.hasPrefix("-"), scan.rawURL == nil, isHTTPPrefix(tok) {
                     scan.rawURL = tok
                 }
                 index += 1
             }
         }
         return scan
+    }
+
+    static func consumeCurlFlag(_ tok: String, next: String?, into scan: inout CurlScan) -> Int? {
+        if tok == "-X" || tok == "--request" {
+            scan.method = next?.uppercased()
+            return 2
+        }
+        if tok == "--url" {
+            if let next, scan.rawURL == nil { scan.rawURL = next }
+            return 2
+        }
+        if tok.hasPrefix("--url=") {
+            if scan.rawURL == nil { scan.rawURL = String(tok.dropFirst(6)) }
+            return 1
+        }
+        if tok == "-H" || tok == "--header" {
+            scan.headerCount += 1
+            if next?.lowercased().contains("application/json") == true { scan.isJSONBody = true }
+            return 2
+        }
+        if tok == "--json" {
+            scan.hasBody = true
+            scan.isJSONBody = true
+            return 2
+        }
+        if curlDataFlags.contains(tok) {
+            scan.hasBody = true
+            let val = next?.trimmingCharacters(in: .whitespaces) ?? ""
+            if val.hasPrefix("{") || val.hasPrefix("[") { scan.isJSONBody = true }
+            return 2
+        }
+        if curlValueSkipFlags.contains(tok) {
+            // Strictly skip values so credentials, cookies, proxies, and auth never leak onto the card face.
+            return 2
+        }
+        return nil
+    }
+
+    static func isHTTPPrefix(_ token: String) -> Bool {
+        let lower = token.lowercased()
+        return lower.hasPrefix("http://") || lower.hasPrefix("https://")
     }
 
     static func shellSplit(_ command: String) -> [String] {

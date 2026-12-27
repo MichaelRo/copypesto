@@ -46,7 +46,8 @@ public enum SecretMaskFormatter {
 
     /// Compact card-number mask preserving only the last four digits when a card column is narrow (`•••• 4242`).
     public static func shortCardMask(_ mask: String) -> String {
-        let digits = mask.filter(\.isNumber)
+        let beforeParen = mask.split(separator: "(", maxSplits: 1).first.map(String.init) ?? mask
+        let digits = beforeParen.filter(\.isNumber)
         let suffix = digits.suffix(4)
         return suffix.isEmpty ? dots4 : "\(dots4) \(suffix)"
     }
@@ -68,7 +69,9 @@ public enum SecretMaskFormatter {
     public static func parse(category: SensitivityCategory?, maskedPreview: String) -> SecretMaskDisplay {
         let symbol = symbolName(for: category)
         let label = category?.badgeLabel ?? String(localized: "Secret")
-        let countLine = extractHiddenCount(from: maskedPreview).map { "\(formatCount($0)) chars hidden" }
+        let countLine = extractHiddenCount(from: maskedPreview).map {
+            String(localized: "\($0) characters hidden")
+        }
 
         switch category {
         case .creditCard:
@@ -91,7 +94,7 @@ public enum SecretMaskFormatter {
             let d6 = String(repeating: "\u{2022}", count: 6)
             return SecretMaskDisplay(
                 symbolName: symbol, eyebrowLabel: label, leadAccent: "eyJ",
-                maskBody: "\(d3) . \(d6) . \(dots4)", subline: countLine
+                maskBody: "\(d3).\(d6).\(dots4)", subline: countLine
             )
         case .privateKey:
             return SecretMaskDisplay(
@@ -104,7 +107,7 @@ public enum SecretMaskFormatter {
         case .credential:
             return SecretMaskDisplay(
                 symbolName: symbol, eyebrowLabel: label, maskBody: dots12,
-                subline: String(localized: "Temporary \u{00B7} auto-clears")
+                subline: String(localized: "Temporary")
             )
         case .password:
             return SecretMaskDisplay(symbolName: symbol, eyebrowLabel: label, maskBody: dots12)
@@ -114,9 +117,10 @@ public enum SecretMaskFormatter {
     }
 
     private static func parseCreditCard(symbol: String, label: String, maskedPreview: String) -> SecretMaskDisplay {
-        let digits = maskedPreview.filter(\.isNumber)
+        let beforeParen = maskedPreview.split(separator: "(", maxSplits: 1).first.map(String.init) ?? maskedPreview
+        let digits = beforeParen.filter(\.isNumber)
         let last4 = digits.count >= 4 ? String(digits.suffix(4)) : nil
-        let lead = maskedPreview.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lead = beforeParen.trimmingCharacters(in: .whitespacesAndNewlines)
         let bodyWithoutTail = if let last4, lead.hasSuffix(last4) {
             String(lead.dropLast(last4.count))
         } else {
@@ -156,13 +160,28 @@ public enum SecretMaskFormatter {
         guard let open = raw.firstIndex(of: "("), let close = raw.lastIndex(of: ")"), open < close else {
             return nil
         }
-        let inside = raw[raw.index(after: open)..<close]
-        let digits = inside.split(whereSeparator: { !$0.isNumber }).last.flatMap { Int($0) }
-        guard let digits, digits > 0 else { return nil }
-        return digits
+        let chars = Array(raw[raw.index(after: open)..<close])
+        var runs: [String] = []
+        var current = ""
+        for idx in chars.indices {
+            let ch = chars[idx]
+            if ch.isNumber {
+                current.append(ch)
+            } else if !current.isEmpty, isGroupingSeparator(ch),
+                      idx + 1 < chars.count, chars[idx + 1].isNumber
+            {
+                continue
+            } else if !current.isEmpty {
+                runs.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty { runs.append(current) }
+        guard let last = runs.last, let value = Int(last), value > 0 else { return nil }
+        return value
     }
 
-    private static func formatCount(_ count: Int) -> String {
-        count.formatted(.number.grouping(.automatic))
+    private static func isGroupingSeparator(_ ch: Character) -> Bool {
+        ch == "," || ch == "." || ch == " " || ch == "\u{00A0}" || ch == "\u{202F}" || ch == "'"
     }
 }

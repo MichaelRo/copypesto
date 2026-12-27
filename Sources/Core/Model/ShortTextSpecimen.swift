@@ -70,7 +70,7 @@ public enum ShortTextSpecimen: Equatable, Sendable {
 
     /// True for bare numeric verification codes like `482910`, `482 910`, `482\u{00A0}910`, `482–910`, Unicode decimal
     /// digits (`٤٨٢٩١٠`), or single-letter-prefixed 2FA codes like `G-482910` (4–8 digits).
-    static func isLikelyOTPCode(_ text: String) -> Bool {
+    public static func isLikelyOTPCode(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
 

@@ -10,6 +10,7 @@ public struct TabularSpecimen: Equatable, Sendable {
     public let numericColumns: [Bool]
     public let totalRows: Int
     public let totalColumns: Int
+    public let isTruncated: Bool
 
     public static let maxDisplayRows = 4
     public static let maxDisplayColumns = 3
@@ -19,53 +20,65 @@ public struct TabularSpecimen: Equatable, Sendable {
         rows: [[String]],
         numericColumns: [Bool],
         totalRows: Int,
-        totalColumns: Int
+        totalColumns: Int,
+        isTruncated: Bool = false
     ) {
         self.headers = headers
         self.rows = rows
         self.numericColumns = numericColumns
         self.totalRows = totalRows
         self.totalColumns = totalColumns
+        self.isTruncated = isTruncated
     }
 
     public static func parse(_ raw: String) -> TabularSpecimen? {
-        let bounded = raw.count > CardPreviewText.previewLength
-            ? String(raw.prefix(CardPreviewText.previewLength)) : raw
+        let clipped = raw.count > CardPreviewText.previewLength
+        let bounded = clipped ? String(raw.prefix(CardPreviewText.previewLength)) : raw
         let rawLines = bounded
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\r")) }
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard rawLines.count >= 2 else { return nil }
 
-        if let tsv = parseTSV(rawLines) { return tsv }
-        if let pipe = parsePipeTable(rawLines) { return pipe }
-        if let csv = parseCSV(rawLines) { return csv }
+        if let tsv = parseTSV(rawLines, wasClipped: clipped) { return tsv }
+        if let pipe = parsePipeTable(rawLines, wasClipped: clipped) { return pipe }
+        if let csv = parseCSV(rawLines, wasClipped: clipped) { return csv }
         return nil
     }
 
     // MARK: - TSV (Excel, Numbers, Google Sheets, SQL results)
 
-    private static func parseTSV(_ lines: [String]) -> TabularSpecimen? {
-        guard lines.allSatisfy({ $0.contains("\t") }) else { return nil }
+    private static func parseTSV(_ lines: [String], wasClipped: Bool) -> TabularSpecimen? {
+        guard lines[0].contains("\t"), lines[1].contains("\t") else { return nil }
         let parsed = lines.map { line in
             line.split(separator: "\t", omittingEmptySubsequences: false)
                 .map { cleanCell(String($0)) }
         }
-        guard let colCount = uniformColumnCount(in: parsed, range: 2...8) else { return nil }
-        return build(from: parsed, columnCount: colCount, forceHeader: false)
+        guard let norm = normalizeRows(parsed, minRows: 2, range: 2...8) else { return nil }
+        return build(
+            from: norm.rows,
+            columnCount: norm.columnCount,
+            forceHeader: false,
+            isTruncated: wasClipped || norm.droppedTrailing
+        )
     }
 
     // MARK: - Markdown Pipe Table
 
-    private static func parsePipeTable(_ lines: [String]) -> TabularSpecimen? {
+    private static func parsePipeTable(_ lines: [String], wasClipped: Bool) -> TabularSpecimen? {
         guard lines.count >= 3,
               lines[0].contains("|"),
-              isPipeDivider(lines[1]) else { return nil }
+              isPipeDivider(lines[1]),
+              lines[2].contains("|") else { return nil }
         let contentLines = [lines[0]] + lines.dropFirst(2)
-        guard contentLines.allSatisfy({ $0.contains("|") }) else { return nil }
         let parsed = contentLines.map(splitPipeRow)
-        guard let colCount = uniformColumnCount(in: parsed, range: 2...8) else { return nil }
-        return build(from: parsed, columnCount: colCount, forceHeader: true)
+        guard let norm = normalizeRows(parsed, minRows: 2, range: 2...8) else { return nil }
+        return build(
+            from: norm.rows,
+            columnCount: norm.columnCount,
+            forceHeader: true,
+            isTruncated: wasClipped || norm.droppedTrailing
+        )
     }
 
     private static func isPipeDivider(_ line: String) -> Bool {
@@ -84,18 +97,25 @@ public struct TabularSpecimen: Equatable, Sendable {
 
     // MARK: - Clean Multi-Row CSV
 
-    private static func parseCSV(_ lines: [String]) -> TabularSpecimen? {
-        guard lines.count >= 3, lines.allSatisfy({ $0.contains(",") }) else { return nil }
+    private static func parseCSV(_ lines: [String], wasClipped: Bool) -> TabularSpecimen? {
+        guard lines.count >= 3,
+              lines[0].contains(","),
+              lines[1].contains(",") else { return nil }
         let parsed = lines.map(splitCSVRow)
-        guard let colCount = uniformColumnCount(in: parsed, range: 2...6) else { return nil }
+        guard let norm = normalizeRows(parsed, minRows: 3, range: 2...6) else { return nil }
         // Guard against ordinary prose sentences containing commas: tabular cells are compact.
-        let allCells = parsed.flatMap(\.self)
+        let allCells = norm.rows.flatMap(\.self)
         guard allCells.allSatisfy({ $0.count <= 48 }) else { return nil }
         let avgLen = allCells.reduce(0) { $0 + $1.count } / max(allCells.count, 1)
         guard avgLen <= 24 else { return nil }
         let hasStructuredCell = allCells.contains(where: isNumericOrCurrency)
-        guard hasStructuredCell || parsed.count >= 4 else { return nil }
-        return build(from: parsed, columnCount: colCount, forceHeader: false)
+        guard hasStructuredCell || norm.rows.count >= 4 else { return nil }
+        return build(
+            from: norm.rows,
+            columnCount: norm.columnCount,
+            forceHeader: false,
+            isTruncated: wasClipped || norm.droppedTrailing
+        )
     }
 
     private static func splitCSVRow(_ line: String) -> [String] {
@@ -127,15 +147,40 @@ public struct TabularSpecimen: Equatable, Sendable {
 
     // MARK: - Assembly
 
-    private static func uniformColumnCount(in rows: [[String]], range: ClosedRange<Int>) -> Int? {
-        guard let first = rows.first?.count, range.contains(first) else { return nil }
-        guard rows.allSatisfy({ $0.count == first }) else { return nil }
-        // Require at least one non-empty cell per row.
-        guard rows.allSatisfy({ $0.contains(where: { !$0.isEmpty }) }) else { return nil }
-        return first
+    private struct NormalizedRows {
+        let rows: [[String]]
+        let columnCount: Int
+        let droppedTrailing: Bool
     }
 
-    private static func build(from parsed: [[String]], columnCount: Int, forceHeader: Bool) -> TabularSpecimen? {
+    /// Enforces uniform column counts while dropping a single incomplete trailing row caused by preview truncation.
+    private static func normalizeRows(
+        _ rows: [[String]],
+        minRows: Int,
+        range: ClosedRange<Int>
+    )
+    -> NormalizedRows? {
+        guard let first = rows.first?.count, range.contains(first) else { return nil }
+        var effective = rows
+        var droppedTrailing = false
+        if effective.count > minRows, let last = effective.last, last.count < first {
+            effective.removeLast()
+            droppedTrailing = true
+        }
+        guard effective.count >= minRows else { return nil }
+        guard effective.allSatisfy({ $0.count == first }) else { return nil }
+        // Require at least one non-empty cell per row.
+        guard effective.allSatisfy({ $0.contains(where: { !$0.isEmpty }) }) else { return nil }
+        return NormalizedRows(rows: effective, columnCount: first, droppedTrailing: droppedTrailing)
+    }
+
+    private static func build(
+        from parsed: [[String]],
+        columnCount: Int,
+        forceHeader: Bool,
+        isTruncated: Bool
+    )
+    -> TabularSpecimen? {
         let visibleCols = min(columnCount, maxDisplayColumns)
         let firstRow = parsed[0]
         let bodyCandidates = Array(parsed.dropFirst())
@@ -163,7 +208,8 @@ public struct TabularSpecimen: Equatable, Sendable {
             rows: visibleRows,
             numericColumns: numericColumns,
             totalRows: parsed.count,
-            totalColumns: columnCount
+            totalColumns: columnCount,
+            isTruncated: isTruncated
         )
     }
 

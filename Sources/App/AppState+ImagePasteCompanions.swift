@@ -26,10 +26,10 @@ extension AppState {
               AppPasteboard.withBoardLock({ AppPasteboard.general.changeCount }) == expectedChangeCount else { return }
 
         writeToPasteboard { pb in
-            Self.beginWrite(on: pb, protected: isProtected)
-            _ = ClipPasteboardWriter.fill(
-                pb, with: item, fileURLs: [], data: data, richPayload: nil, companionImages: companions
-            )
+            pb.addTypes(companions.map(\.type), owner: nil)
+            for flavor in companions {
+                pb.setData(flavor.data, forType: flavor.type)
+            }
         }
         if isProtected { scheduleSecretClear() }
     }

@@ -210,10 +210,10 @@ final class HoverCardHost {
         panel.orderOut(nil)
     }
 
-    /// The first size can be the pre-measurement one, so the panel is shown a moment later, at the size the content
-    /// settled on, rather than flashing at the wrong one.
+    /// The first size can be the pre-measurement one (including the 1 px loading placeholder before `clip` arrives),
+    /// so ignore placeholder heights and reposition once real content has settled.
     private func sizeChanged(_ size: CGSize) {
-        guard size.width > 0, size.height > 0 else { return }
+        guard size.width > 0, size.height > 2 else { return }
         contentSize = size
         settleTask?.cancel()
         let visible = panel.isVisible
@@ -269,6 +269,27 @@ private struct HoverCardEntrance: View {
     }
 }
 
+/// Zero-backing-store anchor `NSView` mounted ONLY while a card's hover detail is presented (0 `NSView`s at rest,
+/// 1 while hovering), avoiding 576 KB/card transparent `CABackingStore`s across realized shelf cards.
+private final class PassiveHoverAnchorView: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    override func updateLayer() {}
+}
+
 private struct HoverCardAnchor: NSViewRepresentable {
     let owner: UUID
     let modelID: PersistentIdentifier
@@ -292,7 +313,7 @@ private struct HoverCardAnchor: NSViewRepresentable {
     }
 
     func makeNSView(context _: Context) -> NSView {
-        NSView()
+        PassiveHoverAnchorView()
     }
 
     func updateNSView(_ anchor: NSView, context _: Context) {
@@ -331,11 +352,21 @@ extension View {
         content: @escaping () -> some View
     )
     -> some View {
-        background(HoverCardAnchor(
-            owner: target.id, modelID: target.modelID, container: target.container,
-            isPresented: isPresented, takesPointer: takesPointer,
-            onPointerInside: callbacks.onPointerInside,
-            onEscape: callbacks.onEscape, content: { AnyView(content()) }
-        ))
+        background {
+            if isPresented.wrappedValue {
+                HoverCardAnchor(
+                    owner: target.id, modelID: target.modelID, container: target.container,
+                    isPresented: isPresented, takesPointer: takesPointer,
+                    onPointerInside: callbacks.onPointerInside,
+                    onEscape: callbacks.onEscape, content: { AnyView(content()) }
+                )
+            }
+        }
+        .onChange(of: isPresented.wrappedValue) { _, shown in
+            if !shown { HoverCardHost.shared.dismiss(owner: target.id) }
+        }
+        .onDisappear {
+            HoverCardHost.shared.dismiss(owner: target.id)
+        }
     }
 }

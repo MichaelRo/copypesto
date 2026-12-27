@@ -78,8 +78,10 @@ extension ClipboardCard {
         let id = item.id
         let service = await ThumbnailServices.shared.service(for: modelContext.container)
         guard !Task.isCancelled else { return }
-        // Twice the card width covers a Retina display; the full-resolution bitmap is never decoded.
-        guard let result = await service.thumbnail(for: id, maxPixel: 480),
+        // Quantize to the active card size at 2x Retina (320 Small, 400 Medium, 480 Large) so Medium cards do not
+        // allocate 44% larger offscreen bitmaps than they can display.
+        let targetPixel = min(480, max(320, Int((cardDimensions.width * 2).rounded())))
+        guard let result = await service.thumbnail(for: id, maxPixel: targetPixel),
               let image = await PreparedImage.image(from: result.data, animated: result.isAnimated),
               !Task.isCancelled else { return }
         ThumbnailCache.shared.store(.init(image: image, isAnimated: result.isAnimated, byteSize: byteSize), for: id)

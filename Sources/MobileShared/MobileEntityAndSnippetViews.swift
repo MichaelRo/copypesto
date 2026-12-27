@@ -201,9 +201,10 @@ struct MobileSnippetSpecimenView: View {
     var hasTitle = false
 
     var body: some View {
-        let plainDirection = SnippetCardText.plain(rawText)
+        let segments = SnippetCardText.segments(SnippetCardText.withoutCutToken(rawText))
+        let plainDirection = segments.map(\.text).joined()
         let resolved = CardBodyText.direction(for: .text, text: plainDirection)
-        Text(attributedSnippet)
+        Text(attributedSnippet(from: segments))
             .lineSpacing(metrics.isSearchCompact ? 1.5 : 3)
             .multilineTextAlignment(.leading)
             .lineLimit(metrics.lines(.callout, hasTitle: hasTitle))
@@ -212,8 +213,7 @@ struct MobileSnippetSpecimenView: View {
             .environment(\.layoutDirection, resolved ?? layoutDirection)
     }
 
-    private var attributedSnippet: AttributedString {
-        let segments = SnippetCardText.segments(SnippetCardText.withoutCutToken(rawText))
+    private func attributedSnippet(from segments: [SnippetCardText.Segment]) -> AttributedString {
         let baseSize = MobileCardSpecimenPalette.dynamicPoints(
             max(10, metrics.points(13.5)), for: typeSize, maxScale: 1.35
         )

@@ -88,30 +88,33 @@ struct ColorCardFace<Foot: View>: View {
 }
 
 /// Subtle 6pt neutral micro-dot grid drawn behind translucent color swatches (C7) and transparent studio mattes (C6).
+/// Uses a statically cached 6x6 pt tileable `UIImage` (1 GPU textured quad, ~576 bytes process-wide) instead of a
+/// per-card SwiftUI `Canvas` backing store.
 struct MobileMicroDotGrid: View {
     @Environment(\.colorScheme) private var colorScheme
     var customBase: Color?
     var darkDots: Bool?
 
+    private static let darkDotTile: UIImage = makeTile(dark: true)
+    private static let lightDotTile: UIImage = makeTile(dark: false)
+
+    private static func makeTile(dark: Bool) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: 6, height: 6), format: format).image { _ in
+            (dark ? UIColor.black.withAlphaComponent(0.14) : UIColor.white.withAlphaComponent(0.16)).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 2.2, y: 2.2, width: 1.6, height: 1.6)).fill()
+        }
+    }
+
     var body: some View {
-        Canvas { ctx, size in
-            let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bg))
-            let usesDarkDots = darkDots ?? (colorScheme != .dark)
-            let dotColor = usesDarkDots ? Color.black.opacity(0.14) : Color.white.opacity(0.16)
-            let step: CGFloat = 6
-            var y: CGFloat = 3
-            while y < size.height {
-                var x: CGFloat = 3
-                while x < size.width {
-                    ctx.fill(
-                        Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)),
-                        with: .color(dotColor)
-                    )
-                    x += step
-                }
-                y += step
-            }
+        let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
+        let usesDarkDots = darkDots ?? (colorScheme != .dark)
+        ZStack {
+            bg
+            Image(uiImage: usesDarkDots ? Self.darkDotTile : Self.lightDotTile)
+                .resizable(resizingMode: .tile)
         }
     }
 }

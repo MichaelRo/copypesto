@@ -4,15 +4,10 @@ import Foundation
 import SQLite3
 
 /// A read-only copy of a Paste library that is read in pieces: first only each clip's size and date, to plan the
-/// import (`plan`), then the clips themselves a few at a time (`records`). Nothing of the library is held in memory
+/// import (`plan`), then the clips themselves a few at a time (`batch`). Nothing of the library is held in memory
 /// between calls, so a library of any size costs one batch. The copy sits in a temporary folder until `discard()` or
 /// the end of the snapshot, and the original is never opened for writing (ADR 0011).
-public actor PasteLibrarySnapshot {
-    public struct Batch: Sendable {
-        public let records: [PasteImportRecord]
-        public let undecodable: Int
-    }
-
+public actor PasteLibrarySnapshot: ImportRecordSource {
     public static let batchRecords = 64
     public static let batchBytes = 16_000_000
 
@@ -21,14 +16,14 @@ public actor PasteLibrarySnapshot {
 
     private let folder: URL
     private var isDiscarded = false
-    private let join: PasteLibraryReader.JoinTable
+    private let layout: PasteLibraryLayout
     /// Paste's external-data folder, read in place and read-only: pictures and files are not copied with the database,
     /// which could double the disk the import needs. Nil when the library has none.
     private let externalFolder: URL?
 
-    private init(folder: URL, join: PasteLibraryReader.JoinTable, externalFolder: URL?) {
+    private init(folder: URL, layout: PasteLibraryLayout, externalFolder: URL?) {
         self.folder = folder
-        self.join = join
+        self.layout = layout
         self.externalFolder = externalFolder
     }
 
@@ -42,6 +37,7 @@ public actor PasteLibrarySnapshot {
     ) throws
     -> PasteLibrarySnapshot {
         let fileManager = FileManager.default
+        let url = url.resolvingSymlinksInPath()
         guard fileManager.fileExists(atPath: url.path) else { throw PasteLibraryReader.ReadError.notFound }
         let suffixes = ["-wal", "-shm"].filter { fileManager.fileExists(atPath: url.path + $0) }
         guard let size = (try? fileManager.attributesOfItem(atPath: url.path))?[.size] as? Int else {
@@ -76,12 +72,12 @@ public actor PasteLibrarySnapshot {
             throw PasteLibraryReader.ReadError.unreadable
         }
         defer { sqlite3_close(db) }
-        guard let join = PasteLibraryReader.joinTable(in: db) else {
+        guard let layout = PasteLibraryLayout.find(in: db) else {
             try? fileManager.removeItem(at: folder)
             throw PasteLibraryReader.ReadError.notAPasteLibrary
         }
         return PasteLibrarySnapshot(
-            folder: folder, join: join, externalFolder: PasteExternalPayload.folder(besideDatabaseAt: url)
+            folder: folder, layout: layout, externalFolder: PasteExternalPayload.folder(besideDatabaseAt: url)
         )
     }
 
@@ -105,7 +101,7 @@ public actor PasteLibrarySnapshot {
     /// Reads each clip's size and date, pinboards first and then history newest first, and returns the clips the cap
     /// and the retention setting leave room for. Only small columns are read: `length()` of a payload does not load it.
     public func plan(
-        cap: ImportCap = .paste,
+        cap: ImportCap = .perImport,
         retention: RetentionPolicy,
         existing: [ExistingClip] = [],
         now: Date = .now
@@ -115,30 +111,27 @@ public actor PasteLibrarySnapshot {
         defer { sqlite3_close(db) }
         var planner = PasteImportPlanner(cap: cap)
         let external = externalFolder
-        try Self.rows(in: db, sql: metadataQuery(history: false), externalFolder: external) { planner.addPinboard($0) }
-        try Self.rows(in: db, sql: metadataQuery(history: true), externalFolder: external) { planner.addHistory($0) }
+        try Self.rows(in: db, sql: layout.pinboards, externalFolder: external) { planner.addPinboard($0) }
+        try Self.rows(in: db, sql: layout.history, externalFolder: external) { planner.addHistory($0) }
         return planner.plan(retention: retention, existing: existing, now: now)
     }
 
-    /// The clips of `entries`, in order. A clip whose payload is not a Paste archive is counted, not returned.
-    public func records(for entries: ArraySlice<PasteImportPlan.Entry>) throws -> Batch {
+    /// The clips of `entries`, in order. A clip whose payload cannot be read is counted, not returned. A compressed
+    /// clip can be far larger than the plan knows, so it stops once what it decoded passes a group's bytes.
+    public func batch(for entries: ArraySlice<PasteImportPlan.Entry>) throws -> ImportBatch {
         let db = try connect()
         defer { sqlite3_close(db) }
-        let query = """
-        SELECT s.ZTITLE, a.ZBUNDLEIDENTIFIER, d.ZPASTEBOARDITEMS
-        FROM ZSNIPPET s
-        LEFT JOIN ZAPPLICATION a ON a.Z_PK = s.ZSOURCEAPPLICATION
-        LEFT JOIN ZSNIPPETDATA d ON d.Z_PK = ?2
-        WHERE s.Z_PK = ?1
-        """
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK, let rows = statement else {
+        guard sqlite3_prepare_v2(db, layout.clip, -1, &statement, nil) == SQLITE_OK, let rows = statement else {
             throw PasteLibraryReader.ReadError.notAPasteLibrary
         }
         defer { sqlite3_finalize(rows) }
         var records: [PasteImportRecord] = []
         var undecodable = 0
-        for entry in entries {
+        var read = 0
+        var bytes = 0
+        for entry in entries where bytes < Self.batchBytes {
+            read += 1
             sqlite3_reset(rows)
             sqlite3_bind_int64(rows, 1, entry.snippetKey)
             sqlite3_bind_int64(rows, 2, entry.dataKey)
@@ -155,44 +148,29 @@ public actor PasteLibrarySnapshot {
                 guard let blob = PasteLibraryReader.blob(rows, 2),
                       blob.count <= PasteLibraryReader.maxRecordBytes else { return nil }
                 guard blob.first == PasteExternalPayload.externalMarker else {
-                    return PasteArchiveDecoder.representations(in: blob)
+                    return blob.count > 1 ? layout.representations(in: Data(blob.dropFirst())) : nil
                 }
-                guard let archive = PasteExternalPayload.read(
+                guard let content = PasteExternalPayload.read(
                     PasteExternalPayload.fileName(in: blob), in: external, limit: PasteLibraryReader.maxRecordBytes
                 ) else { return nil }
-                return PasteArchiveDecoder.representations(inArchive: archive)
+                return layout.representations(in: content)
             }
             guard let representations = decoded else {
                 undecodable += 1
                 continue
             }
-            records.append(PasteImportRecord(
+            var record = PasteImportRecord(
                 pinboard: entry.pinboard,
                 title: PasteLibraryReader.text(rows, 0).flatMap { $0.isEmpty ? nil : $0 },
                 timestamp: entry.timestamp,
                 sourceBundleID: PasteLibraryReader.text(rows, 1),
                 representations: representations
-            ))
+            )
+            record.isPinboardLocked = entry.pinboardIsLocked
+            bytes += record.payloadBytes
+            records.append(record)
         }
-        return Batch(records: records, undecodable: undecodable)
-    }
-
-    private func metadataQuery(history: Bool) -> String {
-        let isHistory = "COALESCE(l.Z_ENT = (SELECT Z_ENT FROM Z_PRIMARYKEY WHERE Z_NAME = 'PasteboardHistory'), 0)"
-        let order = history
-            ? "ORDER BY COALESCE(s.ZCREATEDAT, s.ZTIMESTAMP) DESC, s.Z_PK DESC"
-            : "ORDER BY l.ZDISPLAYORDER, s.ZDISPLAYORDERINPINBOARD, s.Z_PK"
-        return """
-        SELECT s.Z_PK, d.Z_PK, length(d.ZPASTEBOARDITEMS), COALESCE(s.ZCREATEDAT, s.ZTIMESTAMP), l.ZNAME,
-            CASE WHEN length(d.ZPASTEBOARDITEMS) BETWEEN 2 AND 63 AND substr(d.ZPASTEBOARDITEMS, 1, 1) = X'02'
-                THEN d.ZPASTEBOARDITEMS END
-        FROM ZSNIPPETLIST l
-        JOIN \(join.table) j ON j.\(join.lists) = l.Z_PK
-        JOIN ZSNIPPET s ON s.Z_PK = j.\(join.snippets)
-        LEFT JOIN ZSNIPPETDATA d ON d.ZSNIPPET = s.Z_PK
-        WHERE \(isHistory) = \(history ? 1 : 0)
-        \(order)
-        """
+        return ImportBatch(records: records, undecodable: undecodable, read: read, bytes: bytes)
     }
 
     private static func rows(
@@ -215,14 +193,17 @@ public actor PasteLibrarySnapshot {
                 case .unusable: (bytes, externalFileIsUnusable) = (nil, true)
                 }
             }
-            body(PasteImportPlanner.Row(
+            var row = PasteImportPlanner.Row(
                 snippetKey: sqlite3_column_int64(rows, 0),
                 dataKey: hasData ? sqlite3_column_int64(rows, 1) : nil,
                 bytes: bytes,
                 timestamp: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(rows, 3)),
                 pinboard: PasteLibraryReader.text(rows, 4) ?? "Imported from Paste",
-                externalFileIsUnusable: externalFileIsUnusable
-            ))
+                externalFileIsUnusable: externalFileIsUnusable,
+                pinboardIsLocked: sqlite3_column_int(rows, 6) != 0
+            )
+            row.isSample = sqlite3_column_int(rows, 7) != 0
+            body(row)
             status = sqlite3_step(rows)
         }
         // The loop also ends on an error (a damaged page, a busy file), and a library that is merely short must not be

@@ -17,20 +17,22 @@ final class ImportPreviewUITests: PestoUITestCase {
         entry.click()
     }
 
-    func test_maccy_showsItsPinsAndAnOptionalHistory_andWarnsAboutWhatRetentionRemoves() {
+    func test_maccy_showsItsPinsAndItsHistory_andSaysWhatRetentionLeavesOut() {
         openImport(AccessibilityID.importMaccyButton, fixture: "maccy")
 
         XCTAssertTrue(element(AccessibilityID.importPreviewSheet).waitUntilExists(timeout: 10), "no preview sheet")
         let history = element(AccessibilityID.importPreviewHistoryToggle)
         XCTAssertTrue(history.exists, "Maccy has pins, so history is a choice")
-        XCTAssertFalse(element(AccessibilityID.importPreviewExpiring).exists, "no history yet, so nothing expires")
-        XCTAssertTrue(element(AccessibilityID.importPasteConfirm).isEnabled, "the pins can be imported")
+        XCTAssertTrue(
+            element(AccessibilityID.importPreviewExpiring).exists,
+            "history is in from the start, so the clip older than the retention setting is called out"
+        )
+        XCTAssertTrue(element(AccessibilityID.importPasteConfirm).isEnabled, "the clips can be imported")
         capture("import-preview-maccy", of: settingsWindow)
 
         history.click()
-        XCTAssertTrue(
-            element(AccessibilityID.importPreviewExpiring).waitUntilExists(timeout: 5),
-            "with history in, the clip older than the retention setting should be called out"
+        waitForNonExistence(
+            element(AccessibilityID.importPreviewExpiring), timeout: 5, "without history nothing is too old"
         )
         element(AccessibilityID.importPreviewCancel).click()
         waitForNonExistence(element(AccessibilityID.importPreviewSheet), timeout: 5, "Cancel left the sheet")
@@ -72,14 +74,14 @@ final class ImportPreviewUITests: PestoUITestCase {
             "\(limits.value ?? limits.label)"
         }
         XCTAssertTrue(sentence().contains("30,000"), "the sentence names the whole library: \(sentence())")
-        XCTAssertTrue(sentence().hasSuffix("your collections."), "history is the person's choice: \(sentence())")
+        XCTAssertTrue(sentence().contains("the newest 3,200"), "history is in from the start: \(sentence())")
+        capture("import-preview-paste-limits", of: settingsWindow)
 
         element(AccessibilityID.importPreviewHistoryToggle).click()
         XCTAssertTrue(
-            waitForCondition(timeout: 5) { sentence().contains("the newest 3,200") },
-            "with history in, the sentence names it: \(sentence())"
+            waitForCondition(timeout: 5) { sentence().hasSuffix("your collections.") },
+            "history is the person's choice: \(sentence())"
         )
-        capture("import-preview-paste-limits", of: settingsWindow)
         element(AccessibilityID.importPreviewCancel).click()
     }
 

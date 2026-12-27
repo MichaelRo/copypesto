@@ -174,16 +174,24 @@ struct EverythingRead {
 /// Everything a snapshot of `url` offers, read the way the import reads it: plan first, then the clips.
 func readEverything(
     _ url: URL,
-    cap: ImportCap = .paste,
+    cap: ImportCap = .perImport,
     retention: RetentionPolicy = RetentionPolicy(maxAge: .infinity, maxItemCount: 1_000_000, maxTotalBytes: .max),
     temporaryDirectory: URL = FileManager.default.temporaryDirectory
 ) async throws
 -> EverythingRead {
     let snapshot = try PasteLibrarySnapshot.open(databaseAt: url, temporaryDirectory: temporaryDirectory)
     let plan = try await snapshot.plan(cap: cap, retention: retention)
-    let batch = try await snapshot.records(for: (plan.pinboards + plan.history)[...])
+    var rest = (plan.pinboards + plan.history)[...]
+    var records: [PasteImportRecord] = []
+    var undecodable = 0
+    while !rest.isEmpty {
+        let batch = try await snapshot.batch(for: rest)
+        records += batch.records
+        undecodable += batch.undecodable
+        rest = rest.dropFirst(max(batch.read, 1))
+    }
     await snapshot.discard()
-    return EverythingRead(plan: plan, records: batch.records, undecodable: batch.undecodable)
+    return EverythingRead(plan: plan, records: records, undecodable: undecodable)
 }
 
 @Suite("Reading a Paste library")
@@ -297,7 +305,7 @@ struct PasteLibraryReaderTests {
 
         let library = try await readEverything(fixture.url)
 
-        #expect(library.plan.unusable == 1 && library.plan.unusableMissingFile == 1)
+        #expect(library.plan.unusable == 1 && library.plan.leftOut[.missingFile] == 1)
         #expect(library.records.isEmpty)
     }
 
@@ -312,7 +320,7 @@ struct PasteLibraryReaderTests {
 
         let library = try await readEverything(fixture.url)
 
-        #expect(library.plan.unusable == 1 && library.plan.unusableTooLarge == 1)
+        #expect(library.plan.unusable == 1 && library.plan.leftOut[.tooLarge] == 1)
         #expect(library.records.isEmpty)
     }
 
@@ -333,7 +341,7 @@ struct PasteLibraryReaderTests {
         let library = try await readEverything(fixture.url)
 
         #expect(library.records.isEmpty)
-        #expect(library.plan.unusableMissingFile == 2)
+        #expect(library.plan.leftOut[.missingFile] == 2)
     }
 
     @Test("history is newest first, ties go to the later row, and pinboards keep Paste's board and in-board order")

@@ -14,6 +14,7 @@ extension DataSettings {
     /// A file of clips from an app Pesto has no reader for: Touch ID, a file panel, a bounded read off the main thread,
     /// then the sheet that maps its columns (ADR 0011).
     func importOtherFile() {
+        guard beginChoosing() else { return }
         Task {
             guard await ProtectedAction.permitted(reason: "Import clips from a file") else {
                 return flash(.importPaste, "Not imported.")

@@ -15,7 +15,7 @@ struct PasteImportStreamingTests {
         ProcessInfo.processInfo.environment["CI"] == nil
     }
 
-    private func heldBytes(_ batch: PasteLibrarySnapshot.Batch) -> Int {
+    private func heldBytes(_ batch: ImportBatch) -> Int {
         batch.records.reduce(0) { $0 + $1.representations.reduce(0) { $0 + $1.dataBase64.utf8.count } }
     }
 
@@ -120,8 +120,8 @@ struct PasteImportStreamingTests {
         let sizes = [10, 10, 10, 50, 10, 10, 10, 10, 10]
         let plan = PasteImportPlan(
             pinboards: [], history: sizes.enumerated().map { entry(Int64($0.offset), $0.element) },
-            libraryClips: sizes.count, unusable: 0, pinboardsLeftByCap: 0, historyLeftByCap: 0,
-            historyLeftByRetention: 0, displacedExisting: 0
+            libraryClips: sizes.count, leftOut: .init(), pinboardsLeftByCap: 0, historyLeftByCap: 0,
+            historyTooOld: 0, historyOverLimit: 0, displacedExisting: 0
         )
 
         let groups = plan.batches(includingHistory: true, maxRecords: 4, maxBytes: 40)
@@ -149,7 +149,7 @@ struct PasteImportStreamingTests {
             var passPeak = 0
             read = 0
             for group in plan.batches(includingHistory: true) {
-                let batch = try await snapshot.records(for: group[...])
+                let batch = try await snapshot.batch(for: group[...])
                 read += batch.records.count
                 largestGroup = max(largestGroup, heldBytes(batch))
                 passPeak = max(passPeak, footprintBytes() - baseline)
@@ -178,7 +178,7 @@ struct PasteImportStreamingTests {
         var groups = 0
 
         for group in plan.batches(includingHistory: true) {
-            let batch = try await snapshot.records(for: group[...])
+            let batch = try await snapshot.batch(for: group[...])
             largestGroup = max(largestGroup, heldBytes(batch))
             groups += 1
         }
@@ -276,15 +276,15 @@ struct PasteImportStreamingTests {
         }
 
         let snapshot = try PasteLibrarySnapshot.open(databaseAt: fixture.url, temporaryDirectory: scratch)
-        let plan = try await snapshot.plan(cap: .paste, retention: forever)
-        #expect(plan.selectedCount == ImportCap.paste.maxClips)
-        #expect(plan.unusableTooLarge == 1)
+        let plan = try await snapshot.plan(cap: .perImport, retention: forever)
+        #expect(plan.selectedCount == ImportCap.perImport.maxClips)
+        #expect(plan.leftOut[.tooLarge] == 1)
         #expect(plan.pinboards.count == 2)
         #expect(plan.historyLeftByCap == 5002)
 
         try FileManager.default.removeItem(at: vanishingFile)
         let firstGroup = try #require(plan.batches(includingHistory: true).first)
-        let firstBatch = try await snapshot.records(for: firstGroup[...])
+        let firstBatch = try await snapshot.batch(for: firstGroup[...])
         #expect(firstBatch.undecodable == 1)
         #expect(firstBatch.records.count == firstGroup.count - 1)
         await snapshot.discard()
@@ -313,7 +313,7 @@ struct PasteImportStreamingTests {
         let container = try ModelContainerSetup.makeInMemory()
         let history = UndoHistory()
         let snap1 = try PasteLibrarySnapshot.open(databaseAt: bulkFixture.url, temporaryDirectory: scratch)
-        let plan1 = try await snap1.plan(cap: .paste, retention: forever)
+        let plan1 = try await snap1.plan(cap: .perImport, retention: forever)
         let summary1 = try await PasteMigrator(modelContainer: container).migrate(
             plan: plan1, from: snap1, includingHistory: true, undoHistory: history
         )
@@ -323,7 +323,7 @@ struct PasteImportStreamingTests {
             ExistingClip($0.id, $0.copiedAt, $0.byteSize)
         }
         let snap2 = try PasteLibrarySnapshot.open(databaseAt: bulkFixture.url, temporaryDirectory: scratch)
-        let plan2 = try await snap2.plan(cap: .paste, retention: forever, existing: existing)
+        let plan2 = try await snap2.plan(cap: .perImport, retention: forever, existing: existing)
         #expect(plan2.selectedCount == 0)
         let summary2 = try await PasteMigrator(modelContainer: container).migrate(
             plan: plan2, from: snap2, includingHistory: true, undoHistory: history
@@ -333,7 +333,7 @@ struct PasteImportStreamingTests {
 
         let cancelContainer = try ModelContainerSetup.makeInMemory()
         let snap3 = try PasteLibrarySnapshot.open(databaseAt: bulkFixture.url, temporaryDirectory: scratch)
-        let plan3 = try await snap3.plan(cap: .paste, retention: forever)
+        let plan3 = try await snap3.plan(cap: .perImport, retention: forever)
         let handleBox = CancelBox()
         let migrateTask = Task {
             try await PasteMigrator(modelContainer: cancelContainer).migrate(

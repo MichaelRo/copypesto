@@ -74,13 +74,13 @@ struct GuideClaimsTests {
     func importBackupAndAllowanceNumbersAreTheCodes() throws {
         let megabyte = 1024 * 1024
         let moving = try guide("docs/guide/moving-from.md")
-        #expect(ImportCap.paste.maxClips == 20_000 && ClipboardAppLibraryReader.maxRecords == 20_000)
+        #expect(ImportCap.perImport.maxClips == 20_000 && ClipboardAppLibraryReader.maxRecords == 20_000)
         #expect(moving.contains("at most 20,000 clips"), "the Paste import clip limit changed; update the guide")
         #expect(
             moving.contains("a library of more than 20,000 clips"),
             "the other apps' limit changed; update the guide"
         )
-        #expect(ImportCap.paste.maxBytes == 1_000_000_000)
+        #expect(ImportCap.perImport.maxBytes == 1_000_000_000)
         #expect(moving.contains("or 1 GB"), "the Paste import size limit changed; update the guide")
 
         let settings = try guide("docs/guide/settings.md")

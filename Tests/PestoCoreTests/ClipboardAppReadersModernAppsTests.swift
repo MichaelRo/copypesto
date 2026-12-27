@@ -137,7 +137,9 @@ struct CleanClipLibraryReaderTests {
         #expect(library.skipped == 2)
     }
 
-    @Test("when CleanClip has ZGROUPITEM collections, then excludes smart lists, soft-deleted, All, and Tutorial")
+    @Test(
+        "when CleanClip has groups, then smart and deleted lists are no collection, and its tutorial stays out"
+    )
     func whenCleanClipHasGroups_thenPopulatesUserCollections() throws {
         let fixture = try ModernFixtureDatabase("""
         CREATE TABLE ZGROUPITEM (
@@ -164,10 +166,10 @@ struct CleanClipLibraryReaderTests {
 
         let library = try CleanClipLibraryReader.read(databaseAt: fixture.url)
 
-        #expect(library.records.count == 3)
+        try #require(library.records.count == 2)
         #expect(library.records[0].pinboard == "Work")
         #expect(library.records[1].pinboard == "Pinned in CleanClip")
-        #expect(library.records[2].pinboard == nil)
+        #expect(library.leftOut == ImportLeftOut(.sample, 1))
     }
 
     @Test("when older CleanClip schema lacks ZALIAS, ZPERSISTENTID, and ZPREVIEWDATA, then reads cleanly")
@@ -263,8 +265,10 @@ struct PasteNowLibraryReaderTests {
         #expect(Data(base64Encoded: library.records[1].representations[0].dataBase64) == png)
     }
 
-    @Test("when PasteNow external image is missing, falls back to ZTHUMBNAILIMAGE and emits file-url for file paths")
-    func whenPasteNowExternalMissingOrFileURL_thenFallsBackAndEmitsFileURL() throws {
+    @Test(
+        "when a PasteNow picture's file is missing, its small preview is not passed off as the clip; a path is a file"
+    )
+    func whenPasteNowExternalMissingOrFileURL_thenLeavesItOutAndEmitsFileURL() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         let missingRef = "02" + hex("AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE") + "00"
         let fixture = try ModernFixtureDatabase("""
@@ -289,12 +293,11 @@ struct PasteNowLibraryReaderTests {
 
         let library = try PasteNowLibraryReader.read(databaseAt: fixture.url)
 
-        try #require(library.records.count == 2)
-        #expect(library.skipped == 1)
-        #expect(library.records[0].representations.map(\.uti) == ["public.png"])
-        #expect(Data(base64Encoded: library.records[0].representations[0].dataBase64) == png)
-        #expect(library.records[1].representations.map(\.uti) == ["public.file-url"])
-        let fileData = try #require(Data(base64Encoded: library.records[1].representations[0].dataBase64))
+        try #require(library.records.count == 1)
+        #expect(library.leftOut[.missingFile] == 1)
+        #expect(library.leftOut[.unreadable] == 1)
+        #expect(library.records[0].representations.map(\.uti) == ["public.file-url"])
+        let fileData = try #require(Data(base64Encoded: library.records[0].representations[0].dataBase64))
         #expect(String(data: fileData, encoding: .utf8) == "file:///Users/test/notes.pdf")
     }
 
@@ -321,8 +324,8 @@ struct PasteNowLibraryReaderTests {
         let big = Data(repeating: 0x41, count: 4096)
         let compressed = try (big as NSData).compressed(using: .lzfse) as Data
 
-        #expect(PasteNowLibraryReader.decompressLZFSE(compressed, limit: 1024) == nil)
-        #expect(PasteNowLibraryReader.decompressLZFSE(compressed, limit: 4096) == big)
+        #expect(BoundedDecompression.decode(compressed, .lzfse, limit: 1024) == nil)
+        #expect(BoundedDecompression.decode(compressed, .lzfse, limit: 4096) == big)
     }
 
     @Test("when PasteNow plist has file-reference URL and ZTEXT has path, prefers readable path URL")

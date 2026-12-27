@@ -34,17 +34,17 @@ public enum ImportSource: String, CaseIterable, Sendable {
         }
     }
 
-    /// The direct and Setapp builds of Paste have their own identifiers.
+    /// The direct and Setapp builds of Paste, and the second CopyClip, have identifiers of their own.
     public var bundleIDs: [String] {
         switch self {
-        case .paste: ["com.wiheads.paste", "com.wiheads.paste-setapp"]
+        case .paste: ["com.wiheads.paste", "com.wiheads.paste-direct", "com.wiheads.paste-setapp"]
         case .maccy: ["org.p0deje.Maccy"]
         case .alfred: ["com.runningwithcrayons.Alfred"]
         case .cleanclip: ["com.antiless.cleanclip.mac"]
         case .pastenow: ["app.pastenow.PasteNow"]
-        case .copyclip: ["com.fiplab.clipboard", "com.fiplab.copyclip"]
-        case .pastepal: ["com.onmyway133.PastePal", "com.cmhaertling.PastePal"]
-        case .pastebot: ["com.tapbots.Pastebot3Mac", "com.tapbots.PastebotMac"]
+        case .copyclip: ["com.fiplab.copyclip2", "com.fiplab.clipboard"]
+        case .pastepal: ["com.onmyway133.PastePal"]
+        case .pastebot: ["com.tapbots.Pastebot3Mac"]
         case .clipy: ["com.clipy-app.Clipy"]
         case .flycut: ["com.generalarcade.flycut"]
         case .unclutter: ["com.softwareambience.Unclutter"]

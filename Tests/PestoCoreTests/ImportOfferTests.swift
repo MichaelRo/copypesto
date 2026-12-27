@@ -7,14 +7,16 @@ import Testing
 struct ImportOfferTests {
     @Test("each source names its apps by bundle identifier, so an install is found without reading anyone's data")
     func whenSources_thenBundleIdentifiers() {
-        #expect(ImportSource.paste.bundleIDs == ["com.wiheads.paste", "com.wiheads.paste-setapp"])
+        #expect(ImportSource.paste.bundleIDs == [
+            "com.wiheads.paste", "com.wiheads.paste-direct", "com.wiheads.paste-setapp"
+        ])
         #expect(ImportSource.maccy.bundleIDs == ["org.p0deje.Maccy"])
         #expect(ImportSource.alfred.bundleIDs == ["com.runningwithcrayons.Alfred"])
         #expect(ImportSource.cleanclip.bundleIDs == ["com.antiless.cleanclip.mac"])
         #expect(ImportSource.pastenow.bundleIDs == ["app.pastenow.PasteNow"])
-        #expect(ImportSource.copyclip.bundleIDs == ["com.fiplab.clipboard", "com.fiplab.copyclip"])
-        #expect(ImportSource.pastepal.bundleIDs == ["com.onmyway133.PastePal", "com.cmhaertling.PastePal"])
-        #expect(ImportSource.pastebot.bundleIDs == ["com.tapbots.Pastebot3Mac", "com.tapbots.PastebotMac"])
+        #expect(ImportSource.copyclip.bundleIDs == ["com.fiplab.copyclip2", "com.fiplab.clipboard"])
+        #expect(ImportSource.pastepal.bundleIDs == ["com.onmyway133.PastePal"])
+        #expect(ImportSource.pastebot.bundleIDs == ["com.tapbots.Pastebot3Mac"])
         #expect(ImportSource.clipy.bundleIDs == ["com.clipy-app.Clipy"])
         #expect(ImportSource.flycut.bundleIDs == ["com.generalarcade.flycut"])
         #expect(ImportSource.unclutter.bundleIDs == ["com.softwareambience.Unclutter"])

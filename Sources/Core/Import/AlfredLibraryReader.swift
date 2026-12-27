@@ -24,63 +24,63 @@ public enum AlfredLibraryReader {
             let dataHashExpr = columns.contains("dataHash") ? "dataHash" : "NULL"
             let query = """
             SELECT item, ts, \(appPathExpr), \(dataTypeExpr), \(dataHashExpr)
-            FROM clipboard ORDER BY ts LIMIT \(Reader.maxRecords + 1)
+            FROM clipboard ORDER BY ts DESC
             """
             let rows = try Reader.prepare(db, query)
             defer { sqlite3_finalize(rows) }
-            return try Reader.collect(from: rows) { record(from: $0, dataFolder: dataFolder) }
+            var found = ClipboardAppRecords()
+            try Reader.collect(from: rows, into: &found) { rows in
+                ClipboardAppItem(
+                    timestamp: date(from: sqlite3_column_double(rows, 1)),
+                    sourceBundleID: Reader.text(rows, 2).flatMap {
+                        Bundle(url: URL(fileURLWithPath: $0))?.bundleIdentifier
+                    }
+                )
+            } contents: { rows in
+                [content(
+                    dataType: sqlite3_column_int(rows, 3), item: Reader.text(rows, 0),
+                    dataHash: Reader.text(rows, 4), dataFolder: dataFolder
+                )]
+            }
+            return found.libraryOldestFirst
         }
     }
 
-    private static func record(from rows: OpaquePointer, dataFolder: URL) -> PasteImportRecord? {
-        typealias Reader = ClipboardAppLibraryReader
-        let item = Reader.text(rows, 0)
-        let dataType = sqlite3_column_int(rows, 3)
-        let dataHash = Reader.text(rows, 4)
-        guard let representation = representation(
-            dataType: dataType, item: item, dataHash: dataHash, dataFolder: dataFolder
-        ) else {
-            return nil
-        }
-        let time = sqlite3_column_double(rows, 1)
-        // A Unix time is past a billion seconds; one counted from 2001 (Core Data) is not.
-        let date = time > 1_000_000_000 && time < 4_000_000_000
+    /// A Unix time is past a billion seconds; one counted from 2001 (Core Data) is not.
+    private static func date(from time: Double) -> Date {
+        time > 1_000_000_000 && time < 4_000_000_000
             ? Date(timeIntervalSince1970: time) : Date(timeIntervalSinceReferenceDate: time)
-        let bundleID = Reader.text(rows, 2).flatMap { Bundle(url: URL(fileURLWithPath: $0))?.bundleIdentifier }
-        return PasteImportRecord(
-            pinboard: nil, title: nil, timestamp: date, sourceBundleID: bundleID, representations: [representation]
-        )
     }
 
-    private static func representation(
+    private static func content(
         dataType: Int32,
         item: String?,
         dataHash: String?,
         dataFolder: URL
     )
-    -> PasteImportRecord.Representation? {
+    -> ClipboardAppContent {
         typealias Reader = ClipboardAppLibraryReader
         switch dataType {
         case 0:
-            guard let item, !item.isEmpty else { return nil }
-            return .init(uti: "public.utf8-plain-text", dataBase64: Data(item.utf8).base64EncodedString())
+            return .text(item ?? "")
         case 1:
-            guard let dataHash, Reader.isPlainFileName(dataHash),
-                  let data = Reader.readExternalFile(named: dataHash, in: dataFolder) else { return nil }
-            let ext = (dataHash as NSString).pathExtension
+            guard let dataHash else { return .leftOut(.missingFile) }
+            let file = Reader.containedFile([dataHash], inside: dataFolder)
+            guard let data = file.data else { return ClipboardAppContent(uti: "", file) }
             guard let uti = Reader.imageUTI(forBytes: data)
-                ?? (ext.isEmpty ? nil : Reader.imageUTI(forExtension: ext)) else { return nil }
-            return .init(uti: uti, dataBase64: data.base64EncodedString())
+                ?? Reader.imageUTI(forExtension: (dataHash as NSString).pathExtension) else
+            {
+                return .leftOut(.unreadable)
+            }
+            return ClipboardAppContent(uti: uti, file)
         case 2:
             if let urls = fileURLsFromPlist(dataHash: dataHash, in: dataFolder) {
-                let encoded = FileClip.encode(urls)
-                return .init(uti: "public.file-url", dataBase64: Data(encoded.utf8).base64EncodedString())
+                return .text(FileClip.encode(urls), uti: "public.file-url")
             }
-            guard let item, item.hasPrefix("/") else { return nil }
-            let url = URL(fileURLWithPath: item).absoluteString
-            return .init(uti: "public.file-url", dataBase64: Data(url.utf8).base64EncodedString())
+            guard let item, item.hasPrefix("/") else { return .leftOut(.unreadable) }
+            return .text(URL(fileURLWithPath: item).absoluteString, uti: "public.file-url")
         default:
-            return nil
+            return .leftOut(.unreadable)
         }
     }
 

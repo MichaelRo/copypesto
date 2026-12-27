@@ -15,13 +15,14 @@ public struct ImportCap: Sendable, Equatable {
         self.maxBytes = maxBytes
     }
 
-    public static let paste = ImportCap(maxClips: 20_000, maxBytes: 1_000_000_000)
+    /// What one import takes in, whatever app it comes from.
+    public static let perImport = ImportCap(maxClips: 20_000, maxBytes: 1_000_000_000)
 }
 
-/// Which clips of a Paste library an import takes, decided from each clip's size and date alone, so the library is
-/// never held in memory (ADR 0011). Pinboards come first, in Paste's order; then history, newest first. The first clip
-/// that does not fit ends the list, so "the newest N" is exactly that. What Pesto's own retention setting would remove
-/// again at the next cleanup is not imported either.
+/// Which clips of another app's library an import takes, decided from each clip's size and date alone, so a Paste
+/// library is never held in memory (ADR 0011). Pinboards come first, in their own order; then history, newest first.
+/// The first clip that does not fit ends the list, so "the newest N" is exactly that. What Pesto's own retention
+/// setting would remove again at the next cleanup is not imported either.
 public struct PasteImportPlan: Sendable, Equatable {
     public struct Entry: Sendable, Equatable {
         public let snippetKey: Int64
@@ -29,6 +30,7 @@ public struct PasteImportPlan: Sendable, Equatable {
         public let bytes: Int
         public let timestamp: Date
         public let pinboard: String?
+        public var pinboardIsLocked = false
 
         public init(snippetKey: Int64, dataKey: Int64, bytes: Int, timestamp: Date, pinboard: String?) {
             self.snippetKey = snippetKey
@@ -42,20 +44,26 @@ public struct PasteImportPlan: Sendable, Equatable {
     public let pinboards: [Entry]
     public let history: [Entry]
     public let libraryClips: Int
-    public let unusable: Int
-    /// Of `unusable`: clips whose payload is larger than one record may be, and clips whose payload Core Data moved to
-    /// a
-    /// file in Paste's external folder that is not there, not a plain file or not readable.
-    public var unusableTooLarge = 0
-    public var unusableMissingFile = 0
+    public let leftOut: ImportLeftOut
     public let pinboardsLeftByCap: Int
     public let historyLeftByCap: Int
-    public let historyLeftByRetention: Int
+    /// History older than *Keep clips for*, and history past *Keep at most* (or the space Pesto keeps for clips).
+    public let historyTooOld: Int
+    public let historyOverLimit: Int
     public let displacedExisting: Int
     /// History clips with the same copy time as a clip Pesto already holds: the same clip, imported before. They are
     /// not imported again and do not count against retention. Found by time alone, so a clip Pesto has moved to the
-    /// front since is not recognised here and is skipped by `ingest` instead.
+    /// front since is not recognised here and is skipped by `ingest` instead. Some apps note only whole seconds, so
+    /// when more clips share a time than Pesto holds with it, all of them go on and `ingest` tells them apart.
     public var alreadyInPesto = 0
+
+    public var unusable: Int {
+        leftOut.total
+    }
+
+    public var historyLeftByRetention: Int {
+        historyTooOld + historyOverLimit
+    }
 
     public var selectedCount: Int {
         pinboards.count + history.count
@@ -136,10 +144,12 @@ public struct PasteImportPlanner: Sendable {
         public let pinboard: String?
         /// Set when the payload lives in an external file that cannot be used; `bytes` is nil then.
         public let externalFileIsUnusable: Bool
+        public let pinboardIsLocked: Bool
+        public var isSample = false
 
         public init(
             snippetKey: Int64, dataKey: Int64?, bytes: Int?, timestamp: Date, pinboard: String?,
-            externalFileIsUnusable: Bool = false
+            externalFileIsUnusable: Bool = false, pinboardIsLocked: Bool = false
         ) {
             self.snippetKey = snippetKey
             self.dataKey = dataKey
@@ -147,6 +157,7 @@ public struct PasteImportPlanner: Sendable {
             self.timestamp = timestamp
             self.pinboard = pinboard
             self.externalFileIsUnusable = externalFileIsUnusable
+            self.pinboardIsLocked = pinboardIsLocked
         }
     }
 
@@ -158,13 +169,12 @@ public struct PasteImportPlanner: Sendable {
     private var historyKeys = Set<Int64>()
     private var usedBytes = 0
     private var closed = false
-    private var unusable = 0
-    private var tooLarge = 0
-    private var missingFile = 0
+    private var leftOut = ImportLeftOut()
+    private var leftOutElsewhere = ImportLeftOut()
     private var pinboardsLeft = 0
     private var historyLeft = 0
 
-    public init(cap: ImportCap = .paste, maxRecordBytes: Int = PasteLibraryReader.maxRecordBytes) {
+    public init(cap: ImportCap = .perImport, maxRecordBytes: Int = PasteLibraryReader.maxRecordBytes) {
         self.cap = cap
         self.maxRecordBytes = maxRecordBytes
     }
@@ -181,6 +191,11 @@ public struct PasteImportPlanner: Sendable {
         if take(entry) { history.append(entry) } else { historyLeft += 1 }
     }
 
+    /// Entries the library's reader could not use, which never became rows.
+    public mutating func addLeftOut(_ other: ImportLeftOut) {
+        leftOutElsewhere.add(other)
+    }
+
     /// The plan, once retention has had its say. `existing` is every unpinned clip already in Pesto, as the pruner
     /// reads it: id, date, size.
     public func plan(
@@ -189,9 +204,7 @@ public struct PasteImportPlanner: Sendable {
         now: Date = .now
     )
     -> PasteImportPlan {
-        let storedTimes = Set(existing.map(\.1.timeIntervalSinceReferenceDate))
-        let alreadyThere = history.count(where: { storedTimes.contains($0.timestamp.timeIntervalSinceReferenceDate) })
-        let fresh = history.filter { !storedTimes.contains($0.timestamp.timeIntervalSinceReferenceDate) }
+        let fresh = notYetInPesto(existing)
         let freshIDs = fresh.map { _ in UUID() }
         var candidates = existing
         for (index, entry) in fresh.enumerated() {
@@ -200,35 +213,48 @@ public struct PasteImportPlanner: Sendable {
         candidates.sort { $0.1 < $1.1 }
         let evicted = Set(RetentionPruner.computeEvictions(candidates: candidates, policy: retention, now: now))
         let kept = fresh.enumerated().filter { !evicted.contains(freshIDs[$0.offset]) }.map(\.element)
+        let oldest = now.addingTimeInterval(-retention.maxAge)
+        let tooOld = fresh.count(where: { $0.timestamp < oldest })
+        var everythingLeftOut = leftOut
+        everythingLeftOut.add(leftOutElsewhere)
         return PasteImportPlan(
             pinboards: pinboards,
             history: kept,
-            libraryClips: pinboardKeys.count + historyKeys.count,
-            unusable: unusable,
-            unusableTooLarge: tooLarge,
-            unusableMissingFile: missingFile,
+            libraryClips: pinboardKeys.count + historyKeys.count + leftOutElsewhere.total,
+            leftOut: everythingLeftOut,
             pinboardsLeftByCap: pinboardsLeft,
             historyLeftByCap: historyLeft,
-            historyLeftByRetention: fresh.count - kept.count,
+            historyTooOld: tooOld,
+            historyOverLimit: fresh.count - kept.count - tooOld,
             displacedExisting: existing.count(where: { evicted.contains($0.0) }),
-            alreadyInPesto: alreadyThere
+            alreadyInPesto: history.count - fresh.count
         )
     }
 
+    private func notYetInPesto(_ existing: [ExistingClip]) -> [PasteImportPlan.Entry] {
+        let stored = Dictionary(existing.map { ($0.1, 1) }, uniquingKeysWith: +)
+        let inLibrary = Dictionary(history.map { ($0.timestamp, 1) }, uniquingKeysWith: +)
+        return history.filter { inLibrary[$0.timestamp, default: 0] > stored[$0.timestamp, default: 0] }
+    }
+
     private mutating func usable(_ row: Row, pinboard: String?) -> PasteImportPlan.Entry? {
+        guard !row.isSample else {
+            leftOut.add(.sample)
+            return nil
+        }
         guard let dataKey = row.dataKey, let bytes = row.bytes, bytes > 0, bytes <= maxRecordBytes else {
-            unusable += 1
             if row.externalFileIsUnusable {
-                missingFile += 1
-            } else if (row.bytes ?? 0) > maxRecordBytes {
-                tooLarge += 1
+                leftOut.add(.missingFile)
+            } else {
+                leftOut.add((row.bytes ?? 0) > maxRecordBytes ? .tooLarge : .unreadable)
             }
             return nil
         }
-        return .init(
-            snippetKey: row.snippetKey, dataKey: dataKey, bytes: bytes, timestamp: row.timestamp,
-            pinboard: pinboard
+        var entry = PasteImportPlan.Entry(
+            snippetKey: row.snippetKey, dataKey: dataKey, bytes: bytes, timestamp: row.timestamp, pinboard: pinboard
         )
+        entry.pinboardIsLocked = row.pinboardIsLocked
+        return entry
     }
 
     private mutating func take(_ entry: PasteImportPlan.Entry) -> Bool {

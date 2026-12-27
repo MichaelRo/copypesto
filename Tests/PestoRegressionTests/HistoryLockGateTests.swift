@@ -102,7 +102,6 @@ struct HistoryLockGateTests {
         }
         for (file, function) in [
             ("Features/Settings/DataSettings+PasteImport.swift", "func importPlanned("),
-            ("Features/Settings/DataSettings.swift", "func runPasteImport("),
             ("Features/Settings/BackupSheets.swift", "private func restore(_ preview"),
             ("Features/Settings/BackupSheets.swift", "private func restoreSettingsOnly("),
             ("Features/Settings/BackupSheets.swift", "private func applyHeldBack(")

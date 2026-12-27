@@ -7,15 +7,28 @@ import Testing
 struct ImportPreviewTests {
     private let now = Date(timeIntervalSince1970: 100 * 86_400)
 
-    private func record(daysAgo: Double, pinboard: String? = nil) -> PasteImportRecord {
+    private func record(daysAgo: Double, pinboard: String? = nil, text: String = "clip") -> PasteImportRecord {
         PasteImportRecord(
-            pinboard: pinboard, title: nil, timestamp: now.addingTimeInterval(-daysAgo * 86_400),
-            sourceBundleID: nil, representations: []
+            pinboard: pinboard, title: nil, timestamp: now.addingTimeInterval(-daysAgo * 86_400), sourceBundleID: nil,
+            representations: [.init(
+                uti: "public.utf8-plain-text", dataBase64: Data(text.utf8).base64EncodedString()
+            )]
         )
     }
 
-    private func retention(days: Int) -> RetentionPolicy {
-        RetentionPolicy(maxAge: Double(days) * 86_400, maxItemCount: 5000, maxTotalBytes: 1 << 30)
+    private func retention(days: Int, clips: Int = 5000) -> RetentionPolicy {
+        RetentionPolicy(maxAge: Double(days) * 86_400, maxItemCount: clips, maxTotalBytes: 1 << 30)
+    }
+
+    private func preview(
+        _ records: [PasteImportRecord], leftOut: ImportLeftOut = .init(), keep: RetentionPolicy? = nil,
+        existing: [ExistingClip] = []
+    )
+    -> ImportPreview {
+        ImportPreview(
+            appName: "Maccy", library: ClipboardAppLibrary(records: records, leftOut: leftOut),
+            retention: keep ?? retention(days: 1000), existing: existing, now: now
+        )
     }
 
     @Test("a Paste plan shows its pinboards as the pinned clips and its history as the rest, with its summary")
@@ -25,16 +38,16 @@ struct ImportPreviewTests {
         }
         let plan = PasteImportPlan(
             pinboards: [entry(1, "Commands"), entry(2, "Prompts"), entry(3, "Prompts")],
-            history: [entry(4, nil), entry(5, nil)], libraryClips: 30_000, unusable: 2, pinboardsLeftByCap: 0,
-            historyLeftByCap: 0, historyLeftByRetention: 29_993, displacedExisting: 0
+            history: [entry(4, nil), entry(5, nil)], libraryClips: 30_000, leftOut: .init(.unreadable, 2),
+            pinboardsLeftByCap: 0, historyLeftByCap: 0, historyTooOld: 9993, historyOverLimit: 20_000,
+            displacedExisting: 0
         )
 
-        let preview = ImportPreview(paste: plan, snapshot: nil)
+        let preview = ImportPreview(appName: "Paste", plan: plan, source: ImportRecordList(records: []))
 
-        #expect(preview.appName == "Paste")
         #expect(preview.pinnedCount == 3 && preview.historyCount == 2 && preview.hasPins)
-        #expect(preview.pinSummary == "Commands (1), Prompts (2)")
-        #expect(preview.skipped == 2)
+        #expect(plan.pinSummary == "Commands (1), Prompts (2)")
+        #expect(plan.unusable == 2 && plan.historyLeftByRetention == 29_993)
         #expect(plan.selectedCount + plan.leftByLimits + plan.unusable == plan.libraryClips)
         #expect(plan.lead(includingHistory: true) == .pinboardsAndNewest(2))
         #expect(plan.lead(includingHistory: false) == .pinboards)
@@ -46,12 +59,12 @@ struct ImportPreviewTests {
         let one = PasteImportPlan.Entry(snippetKey: 1, dataKey: 1, bytes: 10, timestamp: now, pinboard: nil)
         let board = PasteImportPlan.Entry(snippetKey: 2, dataKey: 2, bytes: 10, timestamp: now, pinboard: "A")
         let newest = PasteImportPlan(
-            pinboards: [], history: [one], libraryClips: 5, unusable: 0, pinboardsLeftByCap: 0, historyLeftByCap: 4,
-            historyLeftByRetention: 0, displacedExisting: 0
+            pinboards: [], history: [one], libraryClips: 5, leftOut: .init(), pinboardsLeftByCap: 0,
+            historyLeftByCap: 4, historyTooOld: 0, historyOverLimit: 0, displacedExisting: 0
         )
         let cut = PasteImportPlan(
-            pinboards: [board], history: [], libraryClips: 5, unusable: 0, pinboardsLeftByCap: 3,
-            historyLeftByCap: 1, historyLeftByRetention: 0, displacedExisting: 0
+            pinboards: [board], history: [], libraryClips: 5, leftOut: .init(), pinboardsLeftByCap: 3,
+            historyLeftByCap: 1, historyTooOld: 0, historyOverLimit: 0, displacedExisting: 0
         )
 
         #expect(newest.lead(includingHistory: true) == .newest(1))
@@ -59,70 +72,64 @@ struct ImportPreviewTests {
         #expect(cut.lead(includingHistory: false) == .firstPinboards(1))
     }
 
-    @Test("a Maccy or Alfred library is split by whether the record is in a pinboard, in its original order")
-    func whenFromAnotherApp_thenSplitByPinboard() {
-        let library = ClipboardAppLibrary(
-            records: [
-                record(daysAgo: 5), record(daysAgo: 6, pinboard: "Pinned in Maccy"), record(daysAgo: 7),
-                record(daysAgo: 8, pinboard: "Pinned in Maccy")
-            ],
-            skipped: 4
-        )
+    @Test("a library read whole gives its pinned clips in their order, then its history from the newest")
+    func whenFromAnotherApp_thenPinnedFirstAndHistoryNewestFirst() async throws {
+        let preview = preview([
+            record(daysAgo: 7, text: "older"), record(daysAgo: 6, pinboard: "Pinned in Maccy", text: "pin 1"),
+            record(daysAgo: 5, text: "newer"), record(daysAgo: 8, pinboard: "Pinned in Maccy", text: "pin 2")
+        ], leftOut: .init(.missingFile, 4))
 
-        let preview = ImportPreview(appName: "Maccy", library: library)
+        let batch = try await preview.source.batch(for: (preview.plan.pinboards + preview.plan.history)[...])
 
-        #expect(preview.pinnedCount == 2)
-        #expect(preview.historyCount == 2)
-        #expect(preview.skipped == 4)
-        #expect(preview.pinSummary == "Pinned in Maccy (2)")
-        #expect(preview.records(includingHistory: true).map(\.timestamp) == [
-            now.addingTimeInterval(-6 * 86_400), now.addingTimeInterval(-8 * 86_400),
-            now.addingTimeInterval(-5 * 86_400), now.addingTimeInterval(-7 * 86_400)
-        ])
+        #expect(preview.pinnedCount == 2 && preview.historyCount == 2)
+        #expect(preview.plan.leftOut[.missingFile] == 4 && preview.plan.libraryClips == 8)
+        #expect(preview.plan.pinSummary == "Pinned in Maccy (2)")
+        #expect(batch.read == 4 && batch.undecodable == 0)
+        #expect(batch.records.map { Data(base64Encoded: $0.representations[0].dataBase64) }
+            == ["pin 1", "pin 2", "newer", "older"].map { Data($0.utf8) })
     }
 
-    @Test("a library with no pins has no pin summary, and its oldest clip is the oldest date")
-    func whenNoPins_thenNoSummaryAndOldestIsKnown() {
-        let preview = ImportPreview(
-            appName: "Alfred",
-            library: ClipboardAppLibrary(
-                records: [record(daysAgo: 3), record(daysAgo: 90), record(daysAgo: 10)],
-                skipped: 0
-            )
-        )
+    @Test("history past Keep clips for and past Keep at most stays out, each counted for its own reason")
+    func whenRetention_thenLeftOutBeforeTheImport() {
+        let records = [
+            record(daysAgo: 400, pinboard: "Pinned in Maccy"), record(daysAgo: 45), record(daysAgo: 400),
+            record(daysAgo: 2), record(daysAgo: 3), record(daysAgo: 4)
+        ]
 
-        #expect(preview.pinnedCount == 0)
-        #expect(preview.pinSummary == nil)
-        #expect(preview.oldest == now.addingTimeInterval(-90 * 86_400))
-        #expect(!preview.hasPins)
+        let plan = preview(records, keep: retention(days: 30, clips: 2)).plan
+
+        #expect(plan.pinboards.count == 1, "a pinned clip is never too old")
+        #expect(plan.historyTooOld == 2 && plan.historyOverLimit == 1)
+        #expect(plan.history.map(\.timestamp) == [2.0, 3.0].map { now.addingTimeInterval(-$0 * 86_400) })
+        #expect(preview(records, keep: retention(days: 500)).plan.leftByLimits == 0)
     }
 
-    @Test("clips the retention setting would remove are counted from history only, and only when history is imported")
-    func whenRetention_thenOnlyHistoryOlderThanItExpires() {
-        let preview = ImportPreview(
-            appName: "Maccy",
-            library: ClipboardAppLibrary(
-                records: [
-                    record(daysAgo: 400, pinboard: "Pinned in Maccy"),
-                    record(daysAgo: 45),
-                    record(daysAgo: 400),
-                    record(daysAgo: 2)
-                ],
-                skipped: 0
-            )
-        )
+    @Test("a clip imported before is recognized, but clips of one second are all looked at when Pesto lacks some")
+    func whenImportedBefore_thenAlreadyInPesto() {
+        let records = [record(daysAgo: 2), record(daysAgo: 3, text: "a"), record(daysAgo: 3, text: "b")]
+        func held(_ daysAgo: Double) -> ExistingClip {
+            (UUID(), now.addingTimeInterval(-daysAgo * 86_400), 10)
+        }
 
-        #expect(preview.expiring(retention: retention(days: 30), now: now, includingHistory: true) == 2)
-        #expect(preview.expiring(retention: retention(days: 30), now: now, includingHistory: false) == 0)
-        #expect(preview.expiring(retention: retention(days: 500), now: now, includingHistory: true) == 0)
+        #expect(preview(records, existing: [held(2), held(3)]).plan.alreadyInPesto == 1)
+        #expect(preview(records, existing: [held(2), held(3), held(3)]).plan.alreadyInPesto == 3)
     }
 
-    @Test("an empty library has nothing to import")
+    @Test("Undo is promised only for as many clips as one Undo holds")
+    func whenOverOneUndo_thenNotUndoable() {
+        let limit = UndoPolicy.maxClipsPerEntry
+        let history = (0..<limit).map { record(daysAgo: Double($0) / 1000, text: "\($0)") }
+        let preview = preview(history + [record(daysAgo: 1, pinboard: "Pinned in Maccy")])
+
+        #expect(!preview.isUndoable(includingHistory: true))
+        #expect(preview.isUndoable(includingHistory: false))
+    }
+
+    @Test("an empty library has nothing to import, and still says what it left out")
     func whenEmpty_thenNothing() {
-        let preview = ImportPreview(appName: "Alfred", library: ClipboardAppLibrary(records: [], skipped: 7))
+        let preview = preview([], leftOut: .init(.unreadable, 7))
 
-        #expect(preview.isEmpty)
-        #expect(preview.oldest == nil)
-        #expect(preview.records(includingHistory: true).isEmpty)
+        #expect(preview.importCount(includingHistory: true) == 0)
+        #expect(preview.plan.unusable == 7 && !preview.hasPins && preview.plan.pinSummary == nil)
     }
 }

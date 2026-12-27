@@ -31,4 +31,20 @@ struct ShelfBottomSlotTests {
         #expect(ShelfBottomSlot.choose(inputs) == .clickHint)
         #expect(ShelfBottomSlot.choose(.init()) == nil)
     }
+
+    @Test("a shelf covered for a share says so, ahead of everything but Undo, a selection and the lock")
+    func whenCoveredByAShare_thenTheWayBackShows() {
+        var inputs = everything
+        inputs.isCovered = true
+        inputs.isCoveredByShare = true
+        #expect(ShelfBottomSlot.choose(inputs) == .undo)
+        inputs.offersUndo = false
+        inputs.offersImport = true
+        #expect(ShelfBottomSlot.choose(inputs) == .shareCover)
+        inputs.isSelectionBarVisible = true
+        #expect(ShelfBottomSlot.choose(inputs) == nil)
+        inputs.isSelectionBarVisible = false
+        inputs.isLocked = true
+        #expect(ShelfBottomSlot.choose(inputs) == .clickHint)
+    }
 }

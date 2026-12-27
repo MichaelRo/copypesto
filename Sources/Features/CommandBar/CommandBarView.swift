@@ -25,6 +25,7 @@ struct CommandBarView: View {
     @State var commandBarWidth: CGFloat = 1512
     @State var searchHistoryEntries: [String] = []
     @AppStorage(Setting.shelfPosition) private var shelfPositionRaw: String
+    @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) var skipSensitiveMedia: Bool
     @AppStorage(Setting.keepsRemoteCopies) var keepsRemoteCopies: Bool
@@ -116,6 +117,9 @@ struct CommandBarView: View {
             }
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in if visible { suggestionsModel.refresh() } }
+        .onChange(of: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)) { _, covered in
+            if covered { showsRecentSearches = false }
+        }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
                 showsRecentSearches = false

@@ -195,7 +195,9 @@ public struct SystemUserAuthenticator: UserAuthenticating {
     }
 
     public func authenticate(reason: String) async -> Bool {
-        await (try? makeContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+        await AuthenticationActivity.shared.during {
+            await (try? makeContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+        }
     }
 }
 

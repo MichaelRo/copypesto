@@ -116,7 +116,9 @@ extension AppState {
 
 private struct AIResultView: View {
     @Environment(\.pestoAccent) private var accent
+    @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     let result: AIResult
+    var isCovered: (_ screenSharingPrivacy: Bool) -> Bool = { _ in false }
     var onClose: () -> Void
     var onPaste: () -> Void
     var onCopy: () -> Void
@@ -158,7 +160,8 @@ private struct AIResultView: View {
             .padding(.top, 14)
             .contentShape(Rectangle())
 
-            if !result.sourcePreview.isEmpty {
+            let isCovered = isCovered(screenSharingPrivacy)
+            if !result.sourcePreview.isEmpty, !isCovered {
                 let ellipsis = result.sourcePreview.count >= 80 ? "…" : ""
                 Text("\u{201C}\(result.sourcePreview)\(ellipsis)\u{201D}")
                     .scaledFont(size: 10)
@@ -181,7 +184,15 @@ private struct AIResultView: View {
                 .padding(.top, 10)
 
             ScrollView {
-                if let progress = result.progress {
+                if isCovered {
+                    Label("Clip contents are hidden", systemImage: "eye.slash")
+                        .scaledFont(size: 12.5)
+                        .pestoQuiet()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .accessibilityIdentifier(AccessibilityID.aiResultCover)
+                } else if let progress = result.progress {
                     AIPartsList(progress: progress, combined: progress.hasCombined ? result.result : nil)
                 } else {
                     Text(result.result)
@@ -318,13 +329,14 @@ final class AIResultPanelController {
     }
 
     func showResult(
-        _ result: AIResult, onClose: @escaping () -> Void, onPaste: @escaping () -> Void,
+        _ result: AIResult, isCovered: @escaping (_ screenSharingPrivacy: Bool) -> Bool = { _ in false },
+        onClose: @escaping () -> Void, onPaste: @escaping () -> Void,
         onCopy: @escaping () -> Void,
         onReadNext: @escaping () -> Void = {}, onCancelPart: @escaping () -> Void = {},
         onCombine: @escaping () -> Void = {}
     ) {
         let view = AIResultView(
-            result: result, onClose: onClose, onPaste: onPaste, onCopy: onCopy,
+            result: result, isCovered: isCovered, onClose: onClose, onPaste: onPaste, onCopy: onCopy,
             onReadNext: onReadNext, onCancelPart: onCancelPart, onCombine: onCombine
         )
         let width = AIResultLayout.panelWidth

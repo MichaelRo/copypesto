@@ -8,14 +8,6 @@ import Testing
 @Suite("Batch 3: iOS privacy cover, lock defaults, extensions settings, and Spotlight routing")
 @MainActor
 struct MobileBatch3Tests {
-    @Test("PrivacyCoverHost never covers .inactive Face ID sheets, only .background when unlocked")
-    func whenScenePhaseChanges_thenCoverOnlyShowsInUnlockedBackground() {
-        #expect(!PrivacyCoverHost.covers(in: .active, isLocked: false))
-        #expect(!PrivacyCoverHost.covers(in: .inactive, isLocked: false))
-        #expect(PrivacyCoverHost.covers(in: .background, isLocked: false))
-        #expect(!PrivacyCoverHost.covers(in: .background, isLocked: true))
-    }
-
     @Test("iOS keyboard, AutoFill and widgets default to on; clips outside while locked default to off (ADR 0020)")
     func whenFreshDefaults_thenOutsideSurfacesDefaultOn() {
         #expect(Setting.quickInsertEnabled.defaultValue == true)

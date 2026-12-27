@@ -125,6 +125,26 @@ public struct OCRService: TextRecognizing {
         return rtl > ltr
     }
 
+    private static func pieces(of observations: [VNRecognizedTextObservation]) -> [RecognizedPiece] {
+        observations.compactMap { observation -> RecognizedPiece? in
+            guard let text = observation.topCandidates(1).first?.string else { return nil }
+            return RecognizedPiece(
+                text: text, topLeft: observation.topLeft, topRight: observation.topRight,
+                bottomRight: observation.bottomRight, bottomLeft: observation.bottomLeft
+            )
+        }
+    }
+
+    /// The rows joined level, unless only the picture as it is shows a secret: a level card can lie beside a longer
+    /// text at an angle, and turning the page would then break up the card's rows.
+    static func joinedText(of pieces: [RecognizedPiece], imageSize: CGSize) -> String {
+        let tilt = TextRowStraightener.tilt(of: pieces, imageSize: imageSize)
+        let level = joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: imageSize, tilt: tilt))
+        guard tilt != 0, SensitiveContentDetector.detectAnywhere(in: level) == nil else { return level }
+        let upright = joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: imageSize, tilt: 0))
+        return SensitiveContentDetector.detectAnywhere(in: upright) == nil ? level : upright
+    }
+
     private static func performRecognition(imageData: Data) -> String? {
         guard
             let source = CGImageSourceCreateWithData(
@@ -147,11 +167,9 @@ public struct OCRService: TextRecognizing {
             return nil
         }
 
-        let observations = (request.results ?? []).compactMap { observation -> (String, CGRect)? in
-            guard let text = observation.topCandidates(1).first?.string else { return nil }
-            return (text, observation.boundingBox)
-        }
-        let primary = joinObservations(observations)
+        let imageSize = CGSize(width: cgImage.width, height: cgImage.height)
+        let pieces = pieces(of: request.results ?? [])
+        let primary = joinedText(of: pieces, imageSize: imageSize)
 
         // Language correction can turn stylized or embossed card digits into letters (0->O, 5->S). When the primary
         // pass saw at least 6 digits without finding a secret, run a literal pass with language correction off so
@@ -161,12 +179,14 @@ public struct OCRService: TextRecognizing {
             let literalRequest = VNRecognizeTextRequest()
             literalRequest.recognitionLevel = .accurate
             literalRequest.usesLanguageCorrection = false
-            if (try? VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([literalRequest])) != nil {
-                let rawObservations = (literalRequest.results ?? []).compactMap { observation -> (String, CGRect)? in
-                    guard let text = observation.topCandidates(1).first?.string else { return nil }
-                    return (text, observation.boundingBox)
-                }
-                let literal = joinObservations(rawObservations)
+            // Digits held at an angle are also misread one by one, so this pass reads a tilted picture turned level.
+            let tilt = TextRowStraightener.tilt(of: pieces, imageSize: imageSize)
+            let level = TextRowStraightener.leveled(cgImage, tilt: tilt) ?? cgImage
+            if (try? VNImageRequestHandler(cgImage: level, options: [:]).perform([literalRequest])) != nil {
+                let literal = joinedText(
+                    of: self.pieces(of: literalRequest.results ?? []),
+                    imageSize: CGSize(width: level.width, height: level.height)
+                )
                 if !literal.isEmpty, SensitiveContentDetector.detectAnywhere(in: literal) != nil {
                     return literal
                 }

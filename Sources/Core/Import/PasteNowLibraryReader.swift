@@ -160,8 +160,9 @@ public enum PasteNowLibraryReader {
     )
     -> [ClipboardAppContent] {
         typealias Reader = ClipboardAppLibraryReader
-        guard case let .data(rawPayload) = Reader.payload(rows, 10, externalFolder: externalFolder) else {
-            return [ClipboardAppContent(uti: "", Reader.payload(rows, 10, externalFolder: externalFolder))]
+        let raw = Reader.payload(rows, 10, externalFolder: externalFolder)
+        guard case let .data(rawPayload) = raw else {
+            return [ClipboardAppContent(uti: "", raw)]
         }
         let isCompressed = sqlite3_column_int(rows, 9) == 1
         let plistData: Data

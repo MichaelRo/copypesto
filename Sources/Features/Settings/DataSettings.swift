@@ -83,6 +83,12 @@ struct DataSettings: View {
             case .unclutter: importFromClipboardApp(.unclutter)
             }
         }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked {
+                closePreview()
+                otherFile = nil
+            }
+        }
         .sheet(item: $otherFile) { chosen in
             OtherFileSheet(
                 fileName: chosen.name, file: chosen.file,

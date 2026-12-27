@@ -33,8 +33,11 @@ public enum PastebotLibraryReader {
 
         var bytes = 0
         for folder in folders {
-            bytes += Reader.databaseBytes(at: folder.appendingPathComponent("sql"))
-            guard bytes <= Reader.maxDatabaseBytes else { throw Reader.ReadError.tooLarge }
+            let sql = folder.appendingPathComponent("sql")
+            guard isNonSymlinkRegularFile(sql) else { throw Reader.ReadError.unreadable }
+            let size = Reader.databaseBytes(at: sql)
+            guard size <= Reader.maxDatabaseBytes - bytes else { throw Reader.ReadError.tooLarge }
+            bytes += size
         }
         var found = ClipboardAppRecords()
         var failures: [any Error] = []
@@ -61,13 +64,25 @@ public enum PastebotLibraryReader {
         let folders = names.filter { $0.hasSuffix(".pastebot") }.sorted()
             .map { documents.appendingPathComponent($0, isDirectory: true) }
             .filter { folder in
-                let isFolder = (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-                return isFolder && fileManager.fileExists(atPath: folder.appendingPathComponent("sql").path)
+                let folderType = (try? fileManager.attributesOfItem(atPath: folder.path))?[.type] as? FileAttributeType
+                guard folderType == .typeDirectory else { return false }
+                return fileManager.fileExists(atPath: folder.appendingPathComponent("sql").path)
                     && !fileManager.fileExists(atPath: folder.appendingPathComponent("ItemValueMatches.plist").path)
             }
         guard folders.count <= maxPasteboards else { throw ClipboardAppLibraryReader.ReadError.tooLarge }
         return folders.filter { $0.lastPathComponent != historyFolder }
             + folders.filter { $0.lastPathComponent == historyFolder }
+    }
+
+    private static func isNonSymlinkRegularFile(_ sql: URL) -> Bool {
+        let fileManager = FileManager.default
+        let sqlType = (try? fileManager.attributesOfItem(atPath: sql.path))?[.type] as? FileAttributeType
+        guard sqlType == .typeRegular else { return false }
+        return ["-wal", "-shm"].allSatisfy { suffix in
+            let path = sql.path + suffix
+            guard fileManager.fileExists(atPath: path) else { return true }
+            return (try? fileManager.attributesOfItem(atPath: path))?[.type] as? FileAttributeType == .typeRegular
+        }
     }
 
     private static func read(_ db: OpaquePointer, isHistory: Bool, into found: inout ClipboardAppRecords) throws {
@@ -109,12 +124,13 @@ public enum PastebotLibraryReader {
     /// each one's clips within a few thousandths of a second, which nobody copies.
     private static func isStarterPasteboard(_ db: OpaquePointer) throws -> Bool {
         let rows = try ClipboardAppLibraryReader.prepare(
-            db, "SELECT COUNT(*), MAX(copied_at) - MIN(copied_at), COUNT(copied_at) FROM entries"
+            db, "SELECT COUNT(*), MAX(copied_at) - MIN(copied_at), COUNT(copied_at), MIN(copied_at) FROM entries"
         )
         defer { sqlite3_finalize(rows) }
         guard sqlite3_step(rows) == SQLITE_ROW else { throw ClipboardAppLibraryReader.ReadError.unreadable }
         let count = sqlite3_column_int(rows, 0)
-        return count > 1 && sqlite3_column_int(rows, 2) == count && sqlite3_column_double(rows, 1) < 0.1
+        return count > 1 && sqlite3_column_int(rows, 2) == count
+            && sqlite3_column_double(rows, 3) > 0 && sqlite3_column_double(rows, 1) < 0.1
     }
 
     private static func isInsidePastebot(type: String, _ payload: ClipboardAppPayload) -> Bool {

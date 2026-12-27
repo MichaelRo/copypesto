@@ -62,8 +62,10 @@ public enum ClipboardAppLibraryReader {
         guard fileManager.fileExists(atPath: url.path) else { throw ReadError.notFound }
         let sidecars = ["-wal", "-shm"].map { URL(fileURLWithPath: url.path + $0) }
             .filter { fileManager.fileExists(atPath: $0.path) }
-        guard ([url] + sidecars).allSatisfy(isRegularFile) else { throw ReadError.unreadable }
-        guard databaseBytes(at: url) <= maxDatabaseBytes else { throw ReadError.tooLarge }
+        guard ([url] + sidecars).allSatisfy({ isRegularFile($0, fileManager: fileManager) }) else {
+            throw ReadError.unreadable
+        }
+        guard databaseBytes(at: url, fileManager: fileManager) <= maxDatabaseBytes else { throw ReadError.tooLarge }
         let folder = fileManager.temporaryDirectory
             .appendingPathComponent("\(PestoTempFolders.importPrefix)\(UUID().uuidString)")
         try fileManager.createDirectory(
@@ -91,15 +93,15 @@ public enum ClipboardAppLibraryReader {
     }
 
     /// The size of a database with the files SQLite keeps beside it.
-    static func databaseBytes(at url: URL) -> Int {
+    static func databaseBytes(at url: URL, fileManager: FileManager = .default) -> Int {
         ["", "-wal", "-shm"].reduce(0) { sum, suffix in
-            let size = (try? FileManager.default.attributesOfItem(atPath: url.path + suffix))?[.size] as? Int
+            let size = (try? fileManager.attributesOfItem(atPath: url.path + suffix))?[.size] as? Int
             return sum.addingReportingOverflow(size ?? 0).overflow ? .max : sum + (size ?? 0)
         }
     }
 
-    private static func isRegularFile(_ url: URL) -> Bool {
-        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular
+    private static func isRegularFile(_ url: URL, fileManager: FileManager = .default) -> Bool {
+        (try? fileManager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular
     }
 
     static func tableNames(in db: OpaquePointer) -> Set<String> {
@@ -164,10 +166,13 @@ public enum ClipboardAppLibraryReader {
         var current: (key: String, item: ClipboardAppItem)?
         var pieces: [ClipboardAppContent] = []
         var bytes = 0
+        var pieceLimitExceeded = false
         func finish() {
             guard let current else { return }
             guard !found.isFull else { return found.leaveOut(.overBudget) }
-            guard bytes <= found.maxBytes else { return found.leaveOut(.tooLarge) }
+            guard !pieceLimitExceeded, bytes <= found.remainingBytes else {
+                return found.leaveOut(bytes > found.maxBytes || pieceLimitExceeded ? .tooLarge : .overBudget)
+            }
             add(current.item, completing(current.key, pieces), to: &found)
         }
         try eachRow(of: rows) {
@@ -175,9 +180,13 @@ public enum ClipboardAppLibraryReader {
             if key != current?.key {
                 finish()
                 current = (key, item(rows))
-                (pieces, bytes) = ([], 0)
+                (pieces, bytes, pieceLimitExceeded) = ([], 0, false)
             }
-            guard !found.isFull, bytes <= found.maxBytes else { return }
+            guard !found.isFull, !pieceLimitExceeded, bytes <= found.remainingBytes else { return }
+            guard pieces.count < PasteItemsDecoder.maxItems else {
+                pieceLimitExceeded = true
+                return
+            }
             let next = autoreleasepool { piece(rows) }
             if case let .representation(representation) = next { bytes += representation.dataBase64.utf8.count / 4 * 3 }
             pieces.append(next)

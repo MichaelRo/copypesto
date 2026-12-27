@@ -36,6 +36,10 @@ struct ClipboardAppRecords {
         leftOut.add(reason, count)
     }
 
+    var remainingBytes: Int {
+        max(0, maxBytes - bytes)
+    }
+
     /// An empty list with what is left of this one's room, for a library whose clips are in two places.
     func withRoomLeft() -> ClipboardAppRecords {
         var next = ClipboardAppRecords(maxRecords: maxRecords - records.count, maxBytes: maxBytes - bytes)
@@ -85,9 +89,9 @@ enum ClipboardAppContent {
     }
 
     static func text(_ text: String, uti: String = "public.utf8-plain-text") -> ClipboardAppContent {
-        text.isEmpty
-            ? .leftOut(.unreadable)
-            : .representation(.init(uti: uti, dataBase64: Data(text.utf8).base64EncodedString()))
+        guard !text.isEmpty else { return .leftOut(.unreadable) }
+        guard text.utf8.count <= ClipboardAppLibraryReader.maxValueBytes else { return .leftOut(.tooLarge) }
+        return .representation(.init(uti: uti, dataBase64: Data(text.utf8).base64EncodedString()))
     }
 }
 

@@ -298,4 +298,120 @@ struct HostileImportLibraryTests {
         #expect(summary.imported == 1 && fake.locked.count == 1)
         #expect(open.withLock { $0 } == 0)
     }
+
+    @Test("a Clipy snippet larger than 16 KB is preserved instead of dropped as unreadable")
+    func whenClipySnippetExceedsShortLimit_thenPreserved() throws {
+        let largeSnippet = String(repeating: "a", count: 24_000)
+        let db = try LibraryFixtureDatabase("""
+        CREATE TABLE pasteboardHistories (id TEXT, title TEXT, updateAt INTEGER);
+        CREATE TABLE pasteboardHistoryAssets (
+            id TEXT, pasteboardHistoryID TEXT, "index" INTEGER, pasteboardType TEXT, data BLOB
+        );
+        CREATE TABLE snippetFolders (id TEXT, title TEXT, isEnabled INTEGER, "index" INTEGER);
+        CREATE TABLE snippets (id TEXT, folderID TEXT, title TEXT, content TEXT, isEnabled INTEGER, "index" INTEGER);
+        INSERT INTO snippetFolders VALUES ('f1', 'Long', 1, 0);
+        INSERT INTO snippets VALUES ('s1', 'f1', 'Big', '\(largeSnippet)', 1, 0);
+        """, named: "sqlite.db")
+
+        let read = try ClipyLibraryReader.read(databaseAt: db.url)
+
+        #expect(read.records.count == 1)
+        #expect(texts(read) == [largeSnippet])
+    }
+
+    @Test("a Pastebot folder whose sql database is a symlink outside the folder is ignored")
+    func whenPastebotSQLIsSymlink_thenIgnored() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-pb-sym-\(UUID().uuidString)")
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pesto-pb-outside-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        let externalDB = try LibraryFixtureDatabase("""
+        CREATE TABLE pasteboard (name TEXT, entry_uuids TEXT);
+        CREATE TABLE entries (uuid TEXT, title TEXT, copied_at REAL, source_bundle_identifier TEXT);
+        CREATE TABLE types_data (id INTEGER, entry_uuid TEXT, item_index INTEGER, type TEXT, data BLOB);
+        INSERT INTO pasteboard VALUES ('Outside', 'u1');
+        INSERT INTO entries VALUES ('u1', 'Leak', 1700000000, NULL);
+        INSERT INTO types_data VALUES (1, 'u1', 0, 'public.utf8-plain-text', x'\(hex(secret))');
+        """, named: "sql")
+        let evilFolder = root.appendingPathComponent("evil.pastebot", isDirectory: true)
+        try FileManager.default.createDirectory(at: evilFolder, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: evilFolder.appendingPathComponent("sql"), withDestinationURL: externalDB.url
+        )
+
+        #expect(throws: ClipboardAppLibraryReader.ReadError.unreadable) {
+            try PastebotLibraryReader.read(databaseAt: root)
+        }
+    }
+
+    @Test("Pastebot bulk clips with zero timestamps are not misclassified as starter pasteboards")
+    func whenPastebotHasZeroTimestamps_thenNotDroppedAsSample() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("pesto-pb-zero-\(UUID().uuidString)")
+        let folder = root.appendingPathComponent("custom.pastebot", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let db = try LibraryFixtureDatabase("""
+        CREATE TABLE pasteboard (name TEXT, entry_uuids TEXT);
+        CREATE TABLE entries (uuid TEXT, title TEXT, copied_at REAL, source_bundle_identifier TEXT);
+        CREATE TABLE types_data (id INTEGER, entry_uuid TEXT, item_index INTEGER, type TEXT, data BLOB);
+        INSERT INTO pasteboard VALUES ('Bulk', 'u1,u2');
+        INSERT INTO entries VALUES ('u1', 'One', 0, NULL);
+        INSERT INTO entries VALUES ('u2', 'Two', 0, NULL);
+        INSERT INTO types_data VALUES (1, 'u1', 0, 'public.utf8-plain-text', x'\(hex(Data("alpha".utf8)))');
+        INSERT INTO types_data VALUES (2, 'u2', 0, 'public.utf8-plain-text', x'\(hex(Data("beta".utf8)))');
+        """, named: "sql")
+        try FileManager.default.copyItem(at: db.url, to: folder.appendingPathComponent("sql"))
+
+        let read = try PastebotLibraryReader.read(databaseAt: folder)
+
+        #expect(read.records.count == 2)
+        #expect(read.leftOut.total == 0)
+    }
+
+    @Test("an import stopped by History Lock records no Undo entry and stops before fetching the next batch")
+    func whenImportStoppedByLock_thenNoUndoAndNoExtraBatch() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let undo = UndoHistory()
+        let record = PasteImportRecord(
+            pinboard: nil, title: nil, timestamp: .now, sourceBundleID: nil,
+            representations: [.init(uti: "public.utf8-plain-text", dataBase64: Data("one".utf8).base64EncodedString())]
+        )
+        let list = ImportRecordList(records: [record])
+        let plan = list.plan(retention: .default, existing: [], leftOut: .init())
+
+        do {
+            _ = try await PasteMigrator(modelContainer: container).migrate(
+                plan: plan, from: list, includingHistory: true, undoHistory: undo,
+                isStopRequested: { true }, canRecordUndo: { false }
+            )
+            Issue.record("expected CancellationError when stop is already requested")
+        } catch is CancellationError {
+            // Expected: stopped before reading the batch.
+        }
+        #expect(undo.undoLabel == nil)
+
+        // Even a completed import suppresses Undo when canRecordUndo returns false (locked mid-import).
+        let summary = try await PasteMigrator(modelContainer: container).migrate(
+            plan: plan, from: list, includingHistory: true, undoHistory: undo,
+            canRecordUndo: { false }
+        )
+        #expect(summary.imported == 1)
+        #expect(undo.undoLabel == nil)
+    }
+
+    @Test("ClipboardAppContent.text rejects values larger than maxValueBytes as tooLarge")
+    func whenTextExceedsMaxValueBytes_thenLeftOutAsTooLarge() {
+        let huge = String(repeating: "x", count: ClipboardAppLibraryReader.maxValueBytes + 1)
+        let content = ClipboardAppContent.text(huge)
+        if case .leftOut(.tooLarge) = content {
+            // Expected.
+        } else {
+            Issue.record("expected .leftOut(.tooLarge), got \(content)")
+        }
+    }
 }

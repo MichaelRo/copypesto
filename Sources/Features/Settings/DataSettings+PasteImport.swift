@@ -7,8 +7,9 @@ extension DataSettings {
     /// Touch ID, a file panel, then a read-only copy of the library that is planned from each clip's size and date
     /// alone, so a library of any size opens the sheet quickly and holds nothing (ADR 0011).
     func importFromPaste() {
-        guard beginChoosing() else { return }
+        guard let epoch = beginChoosing() else { return }
         Task {
+            defer { appState.libraryImport.endPreparation() }
             guard await ProtectedAction.permitted(reason: "Import clips from Paste") else {
                 return flash(.importPaste, "Not imported.")
             }
@@ -25,10 +26,20 @@ extension DataSettings {
             flash(.importPaste, "Reading\u{2026}", seconds: 3600)
             do {
                 let snapshot = try await Task.detached { try PasteLibrarySnapshot.open(databaseAt: url) }.value
+                guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else {
+                    await snapshot.discard()
+                    messages[.importPaste] = nil
+                    return
+                }
                 let existing = try await existingClips()
                 let plan = try await snapshot.plan(
                     retention: RetentionPolicy.fromDefaults(AppDefaults.store), existing: existing
                 )
+                guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else {
+                    await snapshot.discard()
+                    messages[.importPaste] = nil
+                    return
+                }
                 guard plan.libraryClips > 0 else {
                     await snapshot.discard()
                     return flash(.importPaste, "No clips found in that file.")
@@ -50,8 +61,9 @@ extension DataSettings {
     }
 
     func importFromClipboardApp(_ app: ClipboardAppSource) {
-        guard beginChoosing() else { return }
+        guard let epoch = beginChoosing() else { return }
         Task {
+            defer { appState.libraryImport.endPreparation() }
             guard await ProtectedAction.permitted(reason: "Import clips from \(app.name)") else {
                 return flash(.importPaste, "Not imported.")
             }
@@ -69,8 +81,12 @@ extension DataSettings {
             flash(.importPaste, "Reading\u{2026}", seconds: 3600)
             do {
                 let found = try await Task.detached { try await app.read(databaseAt: url) }.value
+                guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else {
+                    messages[.importPaste] = nil
+                    return
+                }
                 messages[.importPaste] = nil
-                showPreview(of: found, from: app.name)
+                showPreview(of: found, from: app.name, expectedEpoch: epoch)
             } catch ClipboardAppLibraryReader.ReadError.needsUpdate {
                 flash(
                     .importPaste,
@@ -88,10 +104,9 @@ extension DataSettings {
     }
 
     /// One import at a time, and the last one's result goes when a new one is chosen.
-    func beginChoosing() -> Bool {
-        guard !appState.libraryImport.isRunning, importPreview == nil else { return false }
-        appState.libraryImport.clearMessage()
-        return true
+    func beginChoosing() -> UInt64? {
+        guard importPreview == nil, otherFile == nil else { return nil }
+        return appState.libraryImport.beginPreparation()
     }
 
     private func panelMessage(for app: ClipboardAppSource) -> String {
@@ -103,16 +118,23 @@ extension DataSettings {
 
     /// The sheet for a library that was read whole. One with nothing to bring in still opens when the reader left
     /// clips out, so the person learns why.
-    func showPreview(of library: ClipboardAppLibrary, from appName: String) {
+    func showPreview(of library: ClipboardAppLibrary, from appName: String, expectedEpoch: UInt64? = nil) {
         guard !library.records.isEmpty || library.leftOut.total > 0 else {
             return flash(.importPaste, "No clips found in that file.", seconds: 5)
         }
+        let capturedEpoch = expectedEpoch ?? appState.libraryImport.epoch
         Task {
             do {
-                importPreview = try await ImportPreview(
+                guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == capturedEpoch else { return }
+                let preview = try await ImportPreview(
                     appName: appName, library: library,
                     retention: RetentionPolicy.fromDefaults(AppDefaults.store), existing: existingClips()
                 )
+                guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == capturedEpoch else {
+                    await preview.source.discard()
+                    return
+                }
+                importPreview = preview
             } catch {
                 let cause = error as NSError
                 dataSettingsLogger.error(
@@ -131,21 +153,31 @@ extension DataSettings {
 
     func importPlanned(_ preview: ImportPreview, includingHistory: Bool) {
         importPreview = nil
+        guard let epoch = appState.libraryImport.beginPreparation() else {
+            Task { await preview.source.discard() }
+            return
+        }
         let container = modelContext.container
         Task {
+            defer { appState.libraryImport.endPreparation() }
             guard await ProtectedAction.permitted(reason: "Import clips from \(preview.appName)") else {
                 await preview.source.discard()
                 return flash(.importPaste, "Not imported.")
             }
+            guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else {
+                await preview.source.discard()
+                return
+            }
             messages[.importPaste] = nil
             appState.libraryImport.start(
-                preview, includingHistory: includingHistory, into: container, undoHistory: appState.undoHistory
+                preview, includingHistory: includingHistory, into: container, undoHistory: appState.undoHistory,
+                expectedEpoch: epoch
             )
         }
     }
 
     private func existingClips() async throws -> [ExistingClip] {
-        guard let service = appState.storageService else { return [] }
+        guard let service = appState.unlockedStorage else { return [] }
         return try await StorageRetentionStore(service: service).retentionSnapshot(expiringBefore: .distantPast)
             .candidates
     }

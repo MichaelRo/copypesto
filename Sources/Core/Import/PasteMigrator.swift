@@ -86,7 +86,8 @@ public actor PasteMigrator {
         maxDecodedBytes: Int = ImportCap.perImport.maxBytes,
         locks: CollectionLocks = .thisDevice,
         progress: (@Sendable (_ done: Int, _ total: Int) async -> Void)? = nil,
-        isStopRequested: @Sendable () -> Bool = { false }
+        isStopRequested: @Sendable () -> Bool = { false },
+        canRecordUndo: @Sendable () -> Bool = { true }
     ) async throws
         -> Summary
     {
@@ -100,6 +101,7 @@ public actor PasteMigrator {
                 var rest = group[...]
                 while !rest.isEmpty {
                     try Task.checkCancellation()
+                    if done > 0, isStopRequested() { throw CancellationError() }
                     guard decodedBytes < maxDecodedBytes else {
                         run.summary.leftByLimits += rest.count
                         break
@@ -121,18 +123,18 @@ public actor PasteMigrator {
         } catch {
             await storage.waitForBackgroundWork()
             await source.discard()
-            let partial = finish(run, undoHistory: undoHistory)
+            let partial = finish(run, undoHistory: undoHistory, canRecordUndo: canRecordUndo)
             throw partial.imported > 0 ? Interrupted(summary: partial, cause: error) : error
         }
         await source.discard()
-        return finish(run, undoHistory: undoHistory)
+        return finish(run, undoHistory: undoHistory, canRecordUndo: canRecordUndo)
     }
 
-    func finish(_ run: Run, undoHistory: UndoHistory?) -> Summary {
+    func finish(_ run: Run, undoHistory: UndoHistory?, canRecordUndo: () -> Bool = { true }) -> Summary {
         var summary = run.summary
         let changed = !run.addedIDs.isEmpty || !run.createdBoards.isEmpty
         if run.addedIDs.count > UndoPolicy.maxClipsPerEntry { summary.isUndoable = false }
-        if let undoHistory, changed, run.addedIDs.count <= UndoPolicy.maxClipsPerEntry {
+        if let undoHistory, canRecordUndo(), changed, run.addedIDs.count <= UndoPolicy.maxClipsPerEntry {
             let added = AddedClips(kind: .imported, ids: run.addedIDs, boards: run.createdBoards)
             undoHistory.record(UndoEntry(.clipsAdded(added)))
         }

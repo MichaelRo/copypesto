@@ -16,11 +16,15 @@ final class LibraryImport {
 
     private(set) var progress: Progress?
     private(set) var isStopping = false
+    private(set) var isPreparing = false
     private(set) var message: String?
     /// What each app's import brought in during this session; not remembered, because a newer library can be imported
     /// tomorrow and a stored flag would then be wrong.
     private(set) var importedThisSession: [ImportSource: Int] = [:]
+    /// Incremented whenever History Lock or Clear History invalidates in-flight import preparation.
+    private(set) var epoch: UInt64 = 0
     @ObservationIgnored private var stopRequest = OSAllocatedUnfairLock(initialState: false)
+    @ObservationIgnored private var suppressUndo = OSAllocatedUnfairLock(initialState: false)
     @ObservationIgnored private var task: Task<Void, Never>?
     private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "LibraryImport")
 
@@ -28,11 +32,27 @@ final class LibraryImport {
         progress != nil
     }
 
+    func beginPreparation() -> UInt64? {
+        guard !isRunning, !isPreparing else { return nil }
+        isPreparing = true
+        message = nil
+        return epoch
+    }
+
+    func endPreparation() {
+        isPreparing = false
+    }
+
     @discardableResult
     func start(
-        _ preview: ImportPreview, includingHistory: Bool, into container: ModelContainer, undoHistory: UndoHistory?
+        _ preview: ImportPreview, includingHistory: Bool, into container: ModelContainer, undoHistory: UndoHistory?,
+        expectedEpoch: UInt64? = nil
     )
     -> Task<Void, Never>? {
+        if let expectedEpoch, expectedEpoch != epoch {
+            Task { await preview.source.discard() }
+            return nil
+        }
         guard !isRunning else {
             Task { await preview.source.discard() }
             return nil
@@ -41,6 +61,7 @@ final class LibraryImport {
         isStopping = false
         progress = Progress(done: 0, total: preview.importCount(includingHistory: includingHistory))
         stopRequest = OSAllocatedUnfairLock(initialState: false)
+        suppressUndo = OSAllocatedUnfairLock(initialState: false)
         let running = Task {
             message = await run(preview, includingHistory, container, undoHistory)
             progress = nil
@@ -57,8 +78,17 @@ final class LibraryImport {
         stopRequest.withLock { $0 = true }
     }
 
+    /// Stops any active import and invalidates pending import confirmation when History Lock engages (ADR 0008).
+    /// Suppresses Undo recording so no entry can land in memory after the lock cleared Undo.
+    func stopForLock() {
+        epoch &+= 1
+        suppressUndo.withLock { $0 = true }
+        stop()
+    }
+
     /// For a wipe of the history: nothing may come in after it.
     func stopAndWait() async {
+        epoch &+= 1
         guard isRunning else { return }
         stop()
         await task?.value
@@ -73,6 +103,10 @@ final class LibraryImport {
     ) async
     -> String {
         let stopRequest = stopRequest
+        let suppressUndo = suppressUndo
+        defer {
+            if suppressUndo.withLock({ $0 }) { undoHistory?.clear() }
+        }
         do {
             let summary = try await PasteMigrator(modelContainer: container).migrate(
                 plan: preview.plan, from: preview.source, includingHistory: includingHistory,
@@ -81,6 +115,8 @@ final class LibraryImport {
                 await MainActor.run { self?.progress = Progress(done: done, total: total) }
             } isStopRequested: {
                 stopRequest.withLock { $0 }
+            } canRecordUndo: {
+                !suppressUndo.withLock { $0 }
             }
             count(summary.imported, from: preview.appName)
             let report = ImportReport(summary: summary, plan: preview.plan, includingHistory: includingHistory)

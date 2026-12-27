@@ -92,8 +92,7 @@ public enum ClipyLibraryReader {
                 timestamp: .now, sourceBundleID: bundleID
             )
         } contents: { rows in
-            guard sqlite3_column_bytes(rows, 1) <= Reader.maxValueBytes else { return [.leftOut(.tooLarge)] }
-            return [.text(Reader.text(rows, 1) ?? "")]
+            [Reader.content(rows, 1)]
         }
     }
 }

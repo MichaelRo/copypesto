@@ -130,6 +130,6 @@ struct BrowserGIFDumpTests {
             body: Self.tinyGIF
         )
         let oversized = await URLMetadataFetcher.downloadPictureOutcome(from: url, session: session)
-        #expect(oversized == .failure(.noMetadata))
+        #expect(oversized == .failure(.tooLarge))
     }
 }

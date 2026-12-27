@@ -3216,6 +3216,28 @@
         }
       }
     },
+    "Covered %lld existing clips from %@." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Covered %1$lld existing clip from %2$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Covered %1$lld existing clips from %2$@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Creating encryption key…" : {
       "extractionState" : "manual",
       "localizations" : {

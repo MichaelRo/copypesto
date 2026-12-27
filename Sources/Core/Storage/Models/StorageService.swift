@@ -27,6 +27,8 @@ public actor StorageService: ModelActor {
         textRecognizer = environment.textRecognizer
         embedder = environment.embedder
         remoteGIFFetcher = environment.remoteGIFFetcher
+        remoteGIFOutcomeFetcher = environment.remoteGIFOutcomeFetcher
+        onGIFRefused = environment.onGIFRefused
         clock = environment.clock
         rules = environment.rules
         loadDeviceID = environment.deviceID
@@ -103,6 +105,8 @@ public actor StorageService: ModelActor {
     var inFlightGIFUpgrades: Set<UUID> = []
     var pendingItemTasks: [UUID: Set<UUID>] = [:]
     let remoteGIFFetcher: (@Sendable (URL) async -> Data?)?
+    let remoteGIFOutcomeFetcher: (@Sendable (URL) async -> RemoteGIFOutcome)?
+    let onGIFRefused: (@Sendable (String) async -> Void)?
     var runningAnalyses = 0
     var analysisQueue: [CheckedContinuation<Void, Never>] = []
 
@@ -111,10 +115,6 @@ public actor StorageService: ModelActor {
 
     /// Ingest rules applied to text content before storage. Update via `updateRules(_:)`.
     public var rules: ClipboardRules
-
-    public func updateRules(_ rules: ClipboardRules) {
-        self.rules = rules
-    }
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func insert(

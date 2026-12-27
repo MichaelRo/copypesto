@@ -34,4 +34,30 @@ public enum RemoteGIFFetcher {
             }
         }
     }
+
+    public static func makeOutcome(
+        isHistoryLocked: @escaping @Sendable () async -> Bool,
+        isEnabled: @escaping @Sendable () -> Bool = { LinkPreviewPolicy.isEnabled() },
+        requestBudget: URLMetadataFetcher? = nil
+    )
+        -> @Sendable (URL) async -> RemoteGIFOutcome
+    {
+        { address in
+            let mayFetch: @Sendable () async -> Bool = {
+                let locked = await isHistoryLocked()
+                return LinkPreviewPolicy.mayFetchGIF(isEnabled: isEnabled(), isEligible: true, isHistoryLocked: locked)
+            }
+            guard LinkPreviewEligibility.isEligible(address),
+                  !SearchEngineHosts.forbidsAutomatedNetworkFetch(address),
+                  await mayFetch(), !Task.isCancelled else { return .failed }
+            let budget: URLMetadataFetcher = if let requestBudget {
+                requestBudget
+            } else {
+                await URLMetadataFetcher.shared
+            }
+            return await budget.fetchRemotePictureResult(from: address, mayFetch: mayFetch) {
+                await URLMetadataFetcher.downloadPictureOutcome(from: $0)
+            }
+        }
+    }
 }

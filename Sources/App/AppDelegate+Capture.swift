@@ -13,12 +13,6 @@ extension AppDelegate {
         appState.pasteboardWatcher = watcher
         let stats = PrivacyStatsStore()
         let evidence = UsageEvidenceStore()
-        Task {
-            await watcher.onBlocked { reason in
-                stats.record(reason)
-                if reason == .remoteCopy { evidence.record(.remoteCopySkipped) }
-            }
-        }
         appState.startLockWatchdog()
         if let service = storageService {
             appState.privacySnapshot = { try? await service.privacySnapshot() }
@@ -40,21 +34,29 @@ extension AppDelegate {
                 return removed
             }
         }
-
+        let storage = storageService
+        let state = appState
+        let append = appendCoordinator
         watcherTask = Task.detached(priority: .utility) {
+            await watcher.onBlocked { reason in
+                stats.record(reason)
+                if reason == .remoteCopy { evidence.record(.remoteCopySkipped) }
+            }
+            if let storage {
+                let pipeline = CapturePipeline(
+                    storage: storage, appendMode: append,
+                    didStore: {
+                        await SoundEffects.play(.copy)
+                        await state.clipWasStored()
+                    },
+                    didRefuse: { await state.showUserMessage($0, lasting: .seconds(120)) }
+                )
+                await watcher.onCapture { await pipeline.handle($0) }
+            }
+            // Start only after `onCapture` and `onBlocked` are registered so the first copy after launch or Welcome
+            // can never race ahead of the capture handler.
+            guard !Task.isCancelled else { return }
             await watcher.start(adaptive: true)
-        }
-        if let service = storageService {
-            let state = appState
-            let pipeline = CapturePipeline(
-                storage: service, appendMode: appendCoordinator,
-                didStore: {
-                    await SoundEffects.play(.copy)
-                    await state.clipWasStored()
-                },
-                didRefuse: { await state.showUserMessage($0, lasting: .seconds(120)) }
-            )
-            Task { await watcher.onCapture { await pipeline.handle($0) } }
         }
         applyDoubleCopySetting()
     }
@@ -216,6 +218,12 @@ extension AppDelegate {
     /// Fetches the GIF behind a browser's Copy Image, under `LinkPreviewPolicy.mayFetchGIF` (ADR 0005).
     func makeRemoteGIFFetcher() -> @Sendable (URL) async -> Data? {
         RemoteGIFFetcher.make(isHistoryLocked: { [appState] in await MainActor.run { appState.isHistoryLockedNow() } })
+    }
+
+    func makeRemoteGIFOutcomeFetcher() -> @Sendable (URL) async -> RemoteGIFOutcome {
+        RemoteGIFFetcher.makeOutcome(
+            isHistoryLocked: { [appState] in await MainActor.run { appState.isHistoryLockedNow() } }
+        )
     }
 
     func flushPendingShutdownWrites() {

@@ -159,4 +159,24 @@ struct LearnedRulesIngestTests {
 
         #expect(try onlyClip(in: container).sensitivity == .markedSecret)
     }
+
+    @Test("adding a site rule retroactively covers matching existing link clips and returns the count (UX 26)")
+    func whenSiteRuleAdded_thenExistingMatchingLinksAreCovered() async throws {
+        let (service, container) = try make()
+        try await service.ingest(capture("https://www.private.example/doc/1"))
+        try await service.ingest(capture("https://private.example/doc/2"))
+        try await service.ingest(capture("https://other.example/doc/3"))
+
+        let count = try await service.coverExistingClips(matchingSite: "private.example")
+
+        #expect(count == 2)
+        let clips = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+        let matched = clips.filter { $0.displayPreviewText.contains("private.example") }
+        let untouched = clips.filter { $0.displayPreviewText.contains("other.example") }
+        #expect(matched.count == 2)
+        #expect(matched.allSatisfy { $0.isNSFW && $0.metadata.alwaysCovered == true })
+        #expect(untouched.allSatisfy { !$0.isNSFW && $0.metadata.alwaysCovered != true })
+        // Re-running does not double-count already-covered clips.
+        #expect(try await service.coverExistingClips(matchingSite: "private.example") == 0)
+    }
 }

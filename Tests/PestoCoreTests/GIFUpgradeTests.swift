@@ -323,4 +323,145 @@ struct GIFAddressCaptureTests {
 
         #expect(captures.first?.sourceImageURL == nil)
     }
+
+    @Test("a still picture with a standalone HTTPS GIF URL flavour carries that address (B44)")
+    func whenStillAndStandaloneGIFURL_thenAddressCaptured() async {
+        let board = FakePasteboard()
+        let watcher = PasteboardWatcher(
+            pasteboard: board,
+            frontmostProvider: FakeFrontmost(bundleID: "com.apple.Safari")
+        )
+        let captures = CaptureCollector()
+        await watcher.onCapture { captures.append($0) }
+        let urlString = "https://media.example.com/solo/tab.gif"
+
+        board.write(
+            types: [.tiff, .URL],
+            data: [.tiff: stillPNG(), .URL: Data(urlString.utf8)],
+            strings: [.URL: urlString]
+        )
+        await watcher.tick()
+
+        #expect(captures.first?.sourceImageURL?.absoluteString == urlString)
+    }
+
+    @Test("standalone URL fallback rejects insecure, local, search-engine, and non-animated URLs (B44)", arguments: [
+        "http://media.example.com/solo/tab.gif",
+        "https://localhost/solo/tab.gif",
+        "https://www.google.com/imgres/cat.gif",
+        "https://media.example.com/solo/photo.png"
+    ])
+    func whenStandaloneURLIsIneligible_thenIgnored(urlString: String) async {
+        let board = FakePasteboard()
+        let watcher = PasteboardWatcher(
+            pasteboard: board,
+            frontmostProvider: FakeFrontmost(bundleID: "com.apple.Safari")
+        )
+        let captures = CaptureCollector()
+        await watcher.onCapture { captures.append($0) }
+
+        board.write(
+            types: [.tiff, .URL],
+            data: [.tiff: stillPNG(), .URL: Data(urlString.utf8)],
+            strings: [.URL: urlString]
+        )
+        await watcher.tick()
+
+        #expect(captures.first?.sourceImageURL == nil)
+    }
+
+    @Test("oversized GIF refusal notifies when keeping a still frame and when deleting a 0-byte placeholder (B51)")
+    func whenGIFExceedsDownloadLimit_thenNotifies() async throws {
+        let address = try #require(URL(string: "https://media.example.com/huge.gif"))
+
+        let stillContainer = try ModelContainerSetup.makeInMemory()
+        let stillNotices = NoticeBox()
+        let stillService = StorageService(modelContainer: stillContainer, environment: .testing {
+            $0.textRecognizer = NilRecognizer()
+            $0.imageScreener = NeverFlagged()
+            $0.remoteGIFOutcomeFetcher = { _ in .tooLarge }
+            $0.onGIFRefused = { stillNotices.append($0) }
+        })
+        let png = stillPNG()
+        try await stillService.ingest(PasteboardCapture(
+            typeIdentifier: "public.png", payload: png,
+            contentHash: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
+            sourceImageURL: address
+        ))
+        await stillService.waitForBackgroundWork()
+        #expect(try ModelContext(stillContainer).fetch(FetchDescriptor<ClipboardItem>()).count == 1)
+        #expect(stillNotices.all.count == 1)
+        #expect(stillNotices.all.first?.contains("MB") == true)
+
+        let emptyContainer = try ModelContainerSetup.makeInMemory()
+        let emptyNotices = NoticeBox()
+        let emptyService = StorageService(modelContainer: emptyContainer, environment: .testing {
+            $0.textRecognizer = NilRecognizer()
+            $0.imageScreener = NeverFlagged()
+            $0.remoteGIFOutcomeFetcher = { _ in .tooLarge }
+            $0.onGIFRefused = { emptyNotices.append($0) }
+        })
+        try await emptyService.ingest(PasteboardCapture(
+            typeIdentifier: "com.compuserve.gif", payload: Data(),
+            contentHash: SHA256.hash(data: Data(address.absoluteString.utf8)).map { String(format: "%02x", $0) }
+                .joined(),
+            sourceImageURL: address
+        ))
+        await emptyService.waitForBackgroundWork()
+        #expect(try ModelContext(emptyContainer).fetch(FetchDescriptor<ClipboardItem>()).isEmpty)
+        #expect(emptyNotices.all.count == 1)
+        #expect(emptyNotices.all.first?.contains("MB") == true)
+    }
+
+    @Test("an HTML-only 0-byte GIF placeholder upgrades on success and notifies when removed on failure (B51)")
+    func whenHTMLOnlyGIFPlaceholder_thenUpgradesOrNotifiesOnFailure() async throws {
+        let gif = animatedGIF()
+        let container1 = try ModelContainerSetup.makeInMemory()
+        let service1 = StorageService(modelContainer: container1, environment: .testing {
+            $0.textRecognizer = NilRecognizer()
+            $0.imageScreener = NeverFlagged()
+            $0.remoteGIFFetcher = { _ in gif }
+        })
+        let address = try #require(URL(string: "https://media.example.com/html-only.gif"))
+        try await service1.ingest(PasteboardCapture(
+            typeIdentifier: "com.compuserve.gif", payload: Data(),
+            contentHash: SHA256.hash(data: Data(address.absoluteString.utf8)).map { String(format: "%02x", $0) }
+                .joined(),
+            sourceImageURL: address
+        ))
+        await service1.waitForBackgroundWork()
+        let upgraded = try #require(try ModelContext(container1).fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(upgraded.byteSize == gif.count)
+        #expect(upgraded.blob?.decryptedData() == gif)
+
+        let container2 = try ModelContainerSetup.makeInMemory()
+        let notices = NoticeBox()
+        let service2 = StorageService(modelContainer: container2, environment: .testing {
+            $0.textRecognizer = NilRecognizer()
+            $0.imageScreener = NeverFlagged()
+            $0.remoteGIFFetcher = { _ in nil }
+            $0.onGIFRefused = { notices.append($0) }
+        })
+        try await service2.ingest(PasteboardCapture(
+            typeIdentifier: "com.compuserve.gif", payload: Data(),
+            contentHash: SHA256.hash(data: Data(address.absoluteString.utf8)).map { String(format: "%02x", $0) }
+                .joined(),
+            sourceImageURL: address
+        ))
+        await service2.waitForBackgroundWork()
+        #expect(try ModelContext(container2).fetch(FetchDescriptor<ClipboardItem>()).isEmpty)
+        #expect(notices.all.count == 1)
+    }
+}
+
+private final class NoticeBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var messages: [String] = []
+    var all: [String] {
+        lock.withLock { messages }
+    }
+
+    func append(_ message: String) {
+        lock.withLock { messages.append(message) }
+    }
 }

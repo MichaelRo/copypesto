@@ -21,7 +21,8 @@ deprecated alias). Smart collections store typed rules (`SmartCollectionPredicat
 - `ItemMetadata.copiedAt` (sealed, written lazily on first use via `ClipboardItem.bringToFront(at:)`; never bare
   `item.timestamp = …`, enforced by `TimestampWritersTests`) means **first copied**. Regular collections order by
   manual `collectionOrder` first, then `copiedAt` newest first (`CollectionOrder.sorted`), so pasting a clip never
-  reorders its collection. Detail views and collection card ages (`CardAge`) show `copiedAt`. Sync (`SyncCuration.copiedAt`,
+  reorders its collection. Cards display `timestamp` (last used) consistently across All history and collections (`CardAge`),
+  while detail views show `copiedAt`. Sync (`SyncCuration.copiedAt`,
   earliest wins via `adoptFirstCopy`) and backups (`copiedAt` + `collectionOrder`) preserve it.
 
 **Storage engine in `PestoCore` (`Storage/Models`).**

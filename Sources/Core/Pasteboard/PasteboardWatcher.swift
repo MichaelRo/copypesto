@@ -6,27 +6,6 @@ import Dispatch
 import os
 import Synchronization
 
-/// Minimal workspace protocol — `NSWorkspace.frontmostApplication` access.
-/// `frontmostBundleID()` is async because `NSWorkspace` is main-actor-isolated
-/// in Swift 6 strict mode. The watcher (an actor) awaits this on each tick.
-public protocol FrontmostAppProviding: Sendable {
-    func frontmostBundleID() async -> String?
-    /// Apps that were frontmost within the last `interval` seconds. The poll can run after the user has
-    /// already switched away from the app that made the copy.
-    func recentBundleIDs(within interval: TimeInterval) async -> [String]
-    func recentBundleIDs(within interval: TimeInterval, currentChangeCount: Int?) async -> [String]
-}
-
-public extension FrontmostAppProviding {
-    func recentBundleIDs(within _: TimeInterval) async -> [String] {
-        []
-    }
-
-    func recentBundleIDs(within interval: TimeInterval, currentChangeCount _: Int?) async -> [String] {
-        await recentBundleIDs(within: interval)
-    }
-}
-
 public final class SystemFrontmostAppProvider: FrontmostAppProviding {
     private let history = FrontmostHistory()
     /// Notification token written once in `init` and removed only in `deinit` after all references are gone.
@@ -184,6 +163,7 @@ public actor PasteboardWatcher {
     /// mouse (the app); otherwise `period` is kept (tests, and the idle CPU budget).
     public func start(period: Duration = .milliseconds(200), adaptive: Bool = false) {
         stop()
+        let generation = runGeneration
         let source = DispatchSource.makeTimerSource(queue: queue)
         source.schedule(deadline: .now() + period.timeInterval, repeating: period.timeInterval)
         let current = PollPeriod(period)
@@ -192,7 +172,9 @@ public actor PasteboardWatcher {
         let judged = judged
         source.setEventHandler { [weak self] in
             guard let self else { return }
-            if board.changeCount != judged.value { Task { await self.tick() } }
+            if board.changeCount != judged.value {
+                Task { await self.tick(awaitsDelivery: false, expectedGeneration: generation, canRetryMidRead: true) }
+            }
             guard adaptive else { return }
             let wanted = PollPolicy.period(secondsSinceInput: idleSeconds())
             if current.change(to: wanted) {
@@ -204,14 +186,22 @@ public actor PasteboardWatcher {
     }
 
     public func stop() {
+        runGeneration &+= 1
         timer?.cancel()
         timer = nil
+        activeDrainID = nil
+        inFlightDrain?.cancel()
+        deliveryQueue.clear()
     }
 
-    /// The timer starts a `tick()` every 200 ms whether or not the last one has finished, and a copy can spend seconds
-    /// in
-    /// the handler (a screenshot being read). A tick that finds one running returns: the copy it would have taken is
-    /// still on the pasteboard, and the next tick after the handler finishes takes it, in order.
+    private var runGeneration: UInt64 = 0
+    private var deliveryQueue = PasteboardDeliveryQueue()
+    private var activeDrainID: UUID?
+    private var inFlightDrainID: UUID?
+    private var inFlightDrain: Task<Void, Never>?
+
+    /// Guards the fast pasteboard read itself (~1 ms) rather than `captureHandler`, so timer ticks never miss rapid
+    /// back-to-back copies while an earlier capture is being stored.
     private var isTicking = false
 
     /// True from a copy this watcher dropped (excluded app, concealed marker, remote copy with the setting off) until
@@ -231,50 +221,79 @@ public actor PasteboardWatcher {
     }
 
     public func tick() async {
-        guard !isTicking else { return }
+        await tick(awaitsDelivery: true, expectedGeneration: nil, canRetryMidRead: false)
+    }
+
+    private func tick(awaitsDelivery: Bool, expectedGeneration: UInt64?, canRetryMidRead: Bool) async {
+        if let expectedGeneration, runGeneration != expectedGeneration { return }
+        guard let capture = await readNextCapture(
+            expectedGeneration: expectedGeneration, canRetryMidRead: canRetryMidRead
+        ) else { return }
+        if let expectedGeneration, runGeneration != expectedGeneration { return }
+        if awaitsDelivery {
+            await withCheckedContinuation { continuation in
+                enqueueDelivery(capture, completion: continuation)
+            }
+        } else {
+            enqueueDelivery(capture, completion: nil)
+        }
+    }
+
+    private func readNextCapture(
+        expectedGeneration: UInt64?, canRetryMidRead: Bool
+    ) async
+    -> PasteboardCapture? {
+        guard !isTicking else { return nil }
         isTicking = true
         defer { isTicking = false }
         ticksStarted += 1
         let current = pasteboard.changeCount
-        guard current != lastChangeCount else { return }
+        guard current != lastChangeCount else { return nil }
         // A write in flight is left unrecorded so its final state is judged as a whole on a later tick.
-        guard !ownWrites.isWriting else { return }
+        guard !ownWrites.isWriting else { return nil }
         lastChangeCount = current
         judged.set(current)
         let ticking = PerfSignposts.copy.begin("watcherTick")
         defer { ticking.end() }
 
-        if isIgnored(changeCount: current) { return }
+        if isIgnored(changeCount: current) { return nil }
 
         // Everything is read before the first suspension: a write that lands while awaiting must not be
         // judged by the types of the copy before it.
         let types = pasteboard.types()
         let typeIdentifiers = types.map(\.rawValue)
         let isRemote = RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers)
-        if isRemote, dropsRemoteCopy(typeIdentifiers: typeIdentifiers) { return }
-        guard let selection = readSelection(for: types, isRemote: isRemote) else { return }
+        if isRemote, dropsRemoteCopy(typeIdentifiers: typeIdentifiers) { return nil }
+        guard let selection = readSelection(for: types, isRemote: isRemote) else { return nil }
         let bundleID = await frontmostProvider.frontmostBundleID()
+        if let expectedGeneration, runGeneration != expectedGeneration { return nil }
         let sources = await exclusionSources(bundleID: bundleID, isRemote: isRemote, changeCount: current)
+        if let expectedGeneration, runGeneration != expectedGeneration { return nil }
         guard pasteboard.changeCount == current else {
-            Self.logger.debug("Dropped pasteboard event (pasteboard changed while reading; the next tick re-reads)")
-            return
+            Self.logger.debug("Dropped pasteboard event (pasteboard changed while reading)")
+            if canRetryMidRead, timer != nil, expectedGeneration == nil || runGeneration == expectedGeneration {
+                let retryGen = expectedGeneration ?? runGeneration
+                Task { await self.tick(awaitsDelivery: false, expectedGeneration: retryGen, canRetryMidRead: false) }
+            }
+            return nil
         }
         if let reason = exclusionRules.blockReason(
             typeIdentifiers: typeIdentifiers, sources: sources, isRemote: isRemote
         ) {
             Self.logger.debug("Dropped pasteboard event (excluded source or concealed marker)")
             recordDrop(reason)
-            return
+            return nil
         }
         let concealedAllowance = exclusionRules.concealedAllowance(typeIdentifiers: typeIdentifiers, sources: sources)
 
-        guard let resolvedSelection = await flattenSelectionIfNeeded(selection) else { return }
+        guard let resolvedSelection = await flattenSelectionIfNeeded(selection) else { return nil }
         let hash = (
             resolvedSelection.payload.isEmpty
                 ? Data((resolvedSelection.sourceImageURL?.absoluteString ?? "").utf8)
                 : resolvedSelection.payload
         ).sha256Hex
-        let capture = PasteboardCapture(
+        boardHoldsUnrecordedCopy = false
+        return PasteboardCapture(
             typeIdentifier: resolvedSelection.type.rawValue,
             payload: resolvedSelection.payload,
             payloadString: resolvedSelection.string,
@@ -287,11 +306,6 @@ public actor PasteboardWatcher {
             sourceImageURL: resolvedSelection.sourceImageURL,
             richPayload: resolvedSelection.richPayload
         )
-
-        boardHoldsUnrecordedCopy = false
-        if let handler = captureHandler {
-            await handler(capture)
-        }
     }
 
     private func flattenSelectionIfNeeded(_ selection: Selection) async -> Selection? {
@@ -494,15 +508,24 @@ public actor PasteboardWatcher {
         NSPasteboard.PasteboardType("public.webp")
     ]
 
-    /// The GIF a browser's Copy Image came from, named in the HTML flavour next to the still picture.
+    /// The GIF a browser's Copy Image came from, named in the HTML flavour next to the still picture, or in
+    /// `public.url`
+    /// when a GIF is open in its own tab (B44).
     private static func gifAddress(on pasteboard: any PasteboardReading, types: [NSPasteboard.PasteboardType]) -> URL? {
-        guard types.contains(.html),
-              let data = boundedRichData(for: .html, on: pasteboard),
-              let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else
+        if types.contains(.html),
+           let data = boundedRichData(for: .html, on: pasteboard),
+           let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1),
+           let found = ImageSourceAddress.animatedPictureURL(inHTML: html)
         {
-            return nil
+            return found
         }
-        return ImageSourceAddress.animatedPictureURL(inHTML: html)
+        if types.contains(.URL),
+           let raw = pasteboard.string(forType: .URL),
+           let found = ImageSourceAddress.animatedPictureURL(fromURLString: raw)
+        {
+            return found
+        }
+        return nil
     }
 
     /// Rich text is parsed in this process, on content any local program can put on the board. Past this size it is
@@ -535,4 +558,36 @@ private extension Duration {
         return TimeInterval(sec) + TimeInterval(attoseconds) / 1_000_000_000_000_000_000
     }
 }
+
+extension PasteboardWatcher {
+    func enqueueDelivery(_ capture: PasteboardCapture, completion: CheckedContinuation<Void, Never>?) {
+        if !deliveryQueue.enqueue(capture, completion: completion) {
+            Self.logger.warning("Dropped oldest queued clipboard capture to stay within delivery queue budget")
+        }
+        guard activeDrainID == nil else { return }
+        let drainID = UUID()
+        let previous = inFlightDrain
+        activeDrainID = drainID
+        inFlightDrainID = drainID
+        inFlightDrain = Task { await self.drainDeliveries(id: drainID, after: previous) }
+    }
+
+    func drainDeliveries(id: UUID, after previous: Task<Void, Never>?) async {
+        await previous?.value
+        defer {
+            if activeDrainID == id { activeDrainID = nil }
+            if inFlightDrainID == id {
+                inFlightDrainID = nil
+                inFlightDrain = nil
+            }
+        }
+        while !Task.isCancelled, let next = deliveryQueue.dequeue() {
+            if let handler = captureHandler {
+                await handler(next.capture)
+            }
+            next.completion?.resume()
+        }
+    }
+}
+
 #endif

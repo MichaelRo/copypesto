@@ -12,7 +12,7 @@ struct LearnedRuleAddSheet: View {
     }
 
     let store: LearnedRuleStore
-    let onAdded: () -> Void
+    let onAdded: (_ addedSite: String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var kind = Kind.site
     @State private var site = ""
@@ -50,7 +50,11 @@ struct LearnedRuleAddSheet: View {
                 TextField("Site, such as example.com", text: $site)
                     .onSubmit(add)
                     .accessibilityIdentifier(AccessibilityID.learnedRuleSite)
-                Text("Links and pictures from this site are covered. Pesto still keeps them.").pestoCaption()
+                Text("""
+                Links from this site — including ones already in your history — and new pictures from it are \
+                covered. Pesto still keeps them.
+                """)
+                .pestoCaption()
             case .app:
                 Picker("App", selection: $chosenBundleID) {
                     Text("Choose an App").tag("")
@@ -79,14 +83,18 @@ struct LearnedRuleAddSheet: View {
 
     private func add() {
         guard canAdd else { return }
+        var addedSite: String?
         switch kind {
-        case .site: store.coverSite(site)
+        case .site:
+            if store.coverSite(site) {
+                addedSite = LearnedSensitivityJudge.siteKey(from: site)
+            }
         case .app:
             let id = resolvedBundleID
             let name = apps.first { $0.bundleID == id }?.name
             store.coverApp(bundleID: id, name: name)
         }
-        onAdded()
+        onAdded(addedSite)
         dismiss()
     }
 

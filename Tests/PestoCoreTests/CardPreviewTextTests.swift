@@ -106,4 +106,46 @@ struct CardPreviewTextTests {
     func whenNotOneGlyph_thenNotSingleGlyph(text: String) {
         #expect(!CardPreviewText.isSingleGlyph(text))
     }
+
+    @Test("long emails get zero-width break opportunities after delimiters without touching snippet tokens (UX 18)")
+    func whenLongEmail_thenBreakOpportunitiesInsertedAtDelimiters() {
+        let email = "alex.rivera+pesto@subdomain.example.com"
+        let wrapped = CardPreviewText.withBreakOpportunities(email)
+        #expect(wrapped.contains("@\u{200B}"))
+        #expect(wrapped.contains(".\u{200B}"))
+        #expect(wrapped.contains("+\u{200B}"))
+        #expect(wrapped.replacingOccurrences(of: "\u{200B}", with: "") == email)
+
+        // Short strings, snippet tokens, and consecutive delimiters stay intact.
+        #expect(CardPreviewText.withBreakOpportunities("hi@a.co") == "hi@a.co")
+        let snippet = "{{input:email.address}}"
+        #expect(CardPreviewText.withBreakOpportunities(snippet) == snippet)
+        let url = "https://example.com/path--two"
+        let wrappedURL = CardPreviewText.withBreakOpportunities(url)
+        #expect(!wrappedURL.contains("/\u{200B}/"))
+        #expect(!wrappedURL.contains("-\u{200B}-"))
+        #expect(wrappedURL.replacingOccurrences(of: "\u{200B}", with: "") == url)
+    }
+
+    @Test("spokenExcerpt cuts long text at a word boundary and appends ', more' within the limit (UX 23)")
+    func whenLongTextSpoken_thenCutsOnWordBoundaryAndSaysMore() {
+        let short = "Hello\nworld\u{2028}again"
+        #expect(CardPreviewText.spokenExcerpt(short, maxCharacters: 120) == "Hello world again")
+
+        let sentence = String(repeating: "clipboard ", count: 20)
+        let excerpt = CardPreviewText.spokenExcerpt(sentence, maxCharacters: 120)
+        #expect(excerpt.count <= 120)
+        #expect(excerpt.hasSuffix(", more"))
+        #expect(excerpt.hasSuffix("clipboard, more"))
+
+        let unbroken = String(repeating: "x", count: 200)
+        let hardCut = CardPreviewText.spokenExcerpt(unbroken, maxCharacters: 120)
+        #expect(hardCut.count == 120)
+        #expect(hardCut.hasSuffix(", more"))
+
+        // Edge bounds: 0, negative, and <= suffix length never crash or exceed maxCharacters.
+        #expect(CardPreviewText.spokenExcerpt("a", maxCharacters: 0).isEmpty)
+        #expect(CardPreviewText.spokenExcerpt("a", maxCharacters: -5).isEmpty)
+        #expect(CardPreviewText.spokenExcerpt("abcdefghij", maxCharacters: 5) == "abcde")
+    }
 }

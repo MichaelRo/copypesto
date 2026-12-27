@@ -9,7 +9,7 @@ struct FetchErrorReplyTests {
         URLMetadataFetcher.FetchError.transient(.timedOut),
         .rateLimited(statusCode: 503, retryAfter: 30),
         .rateLimited(statusCode: 429, retryAfter: nil),
-        .blocked, .noMetadata, .permanentHTTP(404)
+        .blocked, .tooLarge, .noMetadata, .permanentHTTP(404)
     ])
     func whenSentAndRead_thenTheSameFailure(failure: URLMetadataFetcher.FetchError) {
         #expect(URLMetadataFetcher.FetchError(failure.reply) == failure)

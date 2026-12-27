@@ -11,12 +11,14 @@ extension StorageService {
     static let largestUpgradedGIFBytes = 16 * 1024 * 1024
     #endif
 
-    /// Saves a deferred GIF source address locally on a flagged still so an explicit Show can fetch and animate it.
+    /// Saves a deferred GIF source address locally on a flagged still (or 0-byte placeholder) so an explicit Show can
+    /// fetch and animate it.
     func storePendingGIFSource(_ address: URL, for itemID: UUID) {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first,
-              item.type == .image, item.blob?.mimeType != "com.compuserve.gif" else { return }
+              item.type == .image,
+              item.byteSize == 0 || item.blob?.mimeType != "com.compuserve.gif" else { return }
         item.updateMetadata { $0.pendingGIFSourceURL = address.absoluteString }
         try? saveOrRollback()
     }
@@ -30,10 +32,19 @@ extension StorageService {
         guard let item = try? modelContext.fetch(descriptor).first,
               item.type == .image,
               item.sensitivityRaw == nil,
-              item.blob?.mimeType != "com.compuserve.gif",
+              item.byteSize == 0 || item.blob?.mimeType != "com.compuserve.gif",
               let raw = item.metadata.pendingGIFSourceURL,
               let address = URL(string: raw) else { return }
         startGIFUpgrade(of: itemID, from: address, screens: false)
+    }
+
+    private func resolvedGIFOutcomeFetcher() -> (@Sendable (URL) async -> RemoteGIFOutcome)? {
+        if let outcomeFetcher = remoteGIFOutcomeFetcher { return outcomeFetcher }
+        guard let legacyFetcher = remoteGIFFetcher else { return nil }
+        return { url in
+            if let data = await legacyFetcher(url) { return .data(data) }
+            return .failed
+        }
     }
 
     /// Starts the fetch for a clip saved from a still picture and the address of its GIF, once the still's verdict is
@@ -41,15 +52,34 @@ extension StorageService {
     /// flags is still kept, so Show plays it, and the clip is flagged. Tracked, so `waitForBackgroundWork()` waits for
     /// it.
     func startGIFUpgrade(of itemID: UUID, from address: URL, screens: Bool) {
-        guard let fetcher = remoteGIFFetcher, inFlightGIFUpgrades.insert(itemID).inserted else { return }
+        guard let fetcher = resolvedGIFOutcomeFetcher() else {
+            let cleanupID = UUID()
+            let cleanupTask = Task.detached(priority: .utility) { [self] in
+                await handleFailedGIFUpgrade(itemID, exceededLimit: false)
+                await endAnalysis(cleanupID, for: itemID)
+            }
+            trackBackgroundTask(cleanupID, for: itemID, in: &pendingAnalyses, task: cleanupTask)
+            return
+        }
+        guard inFlightGIFUpgrades.insert(itemID).inserted else { return }
         let screener = imageScreener
         let taskID = UUID()
         let task = Task.detached(priority: .utility) { [self] in
             let fetching = PerfSignposts.copy.begin("gifUpgrade")
-            if !Task.isCancelled, let data = await fetcher(address), !Task.isCancelled {
-                let flagged = screens ? await screener.isSensitive(imageData: data) : false
+            if !Task.isCancelled {
+                let outcome = await fetcher(address)
                 if !Task.isCancelled {
-                    await upgrade(itemID, toGIF: data, flagging: flagged)
+                    switch outcome {
+                    case let .data(data):
+                        let flagged = screens ? await screener.isSensitive(imageData: data) : false
+                        if !Task.isCancelled {
+                            await upgrade(itemID, toGIF: data, flagging: flagged)
+                        }
+                    case .tooLarge:
+                        await handleFailedGIFUpgrade(itemID, exceededLimit: true)
+                    case .failed:
+                        await handleFailedGIFUpgrade(itemID, exceededLimit: false)
+                    }
                 }
             }
             fetching.end()
@@ -63,11 +93,34 @@ extension StorageService {
         endAnalysis(taskID, for: itemID)
     }
 
+    /// Cleans up a 0-byte HTML-only GIF placeholder that could not be fetched or admitted, and notifies the person so
+    /// a dropped or oversized GIF is never silent (B51).
+    private func handleFailedGIFUpgrade(_ itemID: UUID, exceededLimit: Bool) async {
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+        descriptor.fetchLimit = 1
+        guard let item = try? modelContext.fetch(descriptor).first, !item.isDeleted else { return }
+        let limitMB = Self.largestUpgradedGIFBytes / (1024 * 1024)
+        if item.byteSize == 0 {
+            let contentHash = item.contentHash
+            _ = try? deleteItems(ids: [item.id], reason: .user, recordsUndo: false)
+            if lastIngestedHash?.hash == contentHash { lastIngestedHash = nil }
+            let message = exceededLimit
+                ? String(localized: "The copied GIF is over \(limitMB) MB, so it was not saved.")
+                : String(localized: "Pesto couldn\u{2019}t save the copied GIF.")
+            await onGIFRefused?(message)
+        } else if exceededLimit {
+            let message = String(localized: "The copied GIF is over \(limitMB) MB, so Pesto kept a still frame.")
+            await onGIFRefused?(message)
+        }
+    }
+
     /// Stores the GIF as the clip's data, so the card plays it and a paste carries it. Anything that is not a GIF, or
-    /// is
-    /// too large, or arrives for a clip that has gone, changes nothing.
+    /// is too large, or arrives for a clip that has gone, changes nothing (and notifies when a GIF is dropped, B51).
     func upgrade(_ itemID: UUID, toGIF fetched: Data, flagging flagged: Bool = false) async {
-        guard fetched.count <= Self.largestUpgradedGIFBytes else { return }
+        guard fetched.count <= Self.largestUpgradedGIFBytes else {
+            await handleFailedGIFUpgrade(itemID, exceededLimit: true)
+            return
+        }
         let data: Data
         if fetched.isGIF {
             data = fetched
@@ -76,14 +129,19 @@ extension StorageService {
         ) {
             data = converted
         } else {
+            await handleFailedGIFUpgrade(itemID, exceededLimit: false)
             return
         }
         if skipSensitiveMedia() {
-            guard !flagged else { return }
+            guard !flagged else {
+                await handleFailedGIFUpgrade(itemID, exceededLimit: false)
+                return
+            }
             do {
                 try await verifyPicture(data)
             } catch {
                 Self.analysisLogger.debug("GIF upgrade skipped by strict screening")
+                await handleFailedGIFUpgrade(itemID, exceededLimit: false)
                 return
             }
         }
@@ -108,7 +166,8 @@ extension StorageService {
     }
 
     static func canReplaceStill(_ item: ClipboardItem, with data: Data) -> Bool {
-        item.type == .image && item.blob?.mimeType != "com.compuserve.gif"
+        let needsReplacement = item.byteSize == 0 || item.blob?.mimeType != "com.compuserve.gif"
+        return item.type == .image && needsReplacement
             && data.isGIF && data.count <= largestUpgradedGIFBytes
     }
 

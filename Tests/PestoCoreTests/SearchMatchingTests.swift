@@ -25,8 +25,12 @@ struct SearchMatchingTests {
         #expect(SearchMatching.matches("anything", query: ""))
     }
 
-    @Test("Hebrew text matches")
+    @Test("Hebrew text matches ignoring niqqud vowel points and final-letter forms (UX 21)")
     func hebrew() {
         #expect(SearchMatching.matches("שלום עולם", query: "עולם"))
+        #expect(SearchMatching.matches("שָׁלוֹם עוֹלָם", query: "שלום"))
+        #expect(SearchMatching.matches("שלום", query: "שָׁלוֹם"))
+        #expect(SearchMatching.matches("דֶּרֶךְ", query: "דרכ"))
+        #expect(SearchMatching.matches("מלפפון", query: "מלפפונ"))
     }
 }

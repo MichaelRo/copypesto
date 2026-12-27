@@ -74,4 +74,105 @@ public enum CardPreviewText {
         let count = TextLines.count(in: preview)
         return count > 1 ? count : nil
     }
+
+    private static let breakDelimiters: Set<Character> = ["@", ".", "_", "-", "+", "/"]
+
+    /// Inserts zero-width break opportunities (`U+200B`) after `@`, `.`, `_`, `-`, `+`, and `/` inside long unbroken
+    /// tokens (such as email addresses) so cards wrap at natural delimiters instead of mid-word (UX 18). Display only.
+    public static func withBreakOpportunities(_ text: String) -> String {
+        guard text.count >= 12 else { return text }
+        var result = ""
+        result.reserveCapacity(text.count + 8)
+        var tokenStart = text.startIndex
+        func flushToken(upTo end: String.Index) {
+            let token = text[tokenStart..<end]
+            guard token.count >= 12, token.contains(where: { breakDelimiters.contains($0) }),
+                  !token.contains("{{") else
+            {
+                result.append(contentsOf: token)
+                return
+            }
+            var idx = token.startIndex
+            while idx < token.endIndex {
+                let ch = token[idx]
+                result.append(ch)
+                let next = token.index(after: idx)
+                if breakDelimiters.contains(ch), next < token.endIndex, !breakDelimiters.contains(token[next]) {
+                    result.append("\u{200B}")
+                }
+                idx = next
+            }
+        }
+        var index = text.startIndex
+        while index < text.endIndex {
+            if text[index].isWhitespace {
+                flushToken(upTo: index)
+                result.append(text[index])
+                index = text.index(after: index)
+                tokenStart = index
+            } else {
+                index = text.index(after: index)
+            }
+        }
+        flushToken(upTo: text.endIndex)
+        return result
+    }
+
+    /// Word-boundary excerpt for VoiceOver labels: collapses line breaks into spaces and, when the text exceeds
+    /// `maxCharacters`, cuts at the last word boundary and appends `", more"` within `maxCharacters` (UX 23).
+    public static func spokenExcerpt(_ text: String, maxCharacters: Int = 120) -> String {
+        guard maxCharacters > 0 else { return "" }
+        var flattened = ""
+        flattened.reserveCapacity(min(text.count, maxCharacters + 16))
+        var pendingSpace = false
+        for ch in text {
+            if ch.isNewline {
+                if !flattened.isEmpty { pendingSpace = true }
+            } else if ch.isWhitespace {
+                if !flattened.isEmpty { pendingSpace = true }
+            } else {
+                if pendingSpace {
+                    flattened.append(" ")
+                    pendingSpace = false
+                }
+                flattened.append(ch)
+            }
+        }
+        guard flattened.count > maxCharacters else { return flattened }
+        let suffix = ", more"
+        guard maxCharacters > suffix.count else { return String(flattened.prefix(maxCharacters)) }
+        let limit = maxCharacters - suffix.count
+        let prefix = String(flattened.prefix(limit))
+        let nextIndex = flattened.index(flattened.startIndex, offsetBy: limit)
+        let cut: String = if flattened[nextIndex].isWhitespace {
+            prefix.trimmingCharacters(in: .whitespaces)
+        } else if let space = prefix.lastIndex(where: \.isWhitespace),
+                  prefix.distance(from: prefix.startIndex, to: space) >= limit / 2
+        {
+            String(prefix[..<space]).trimmingCharacters(in: .whitespaces)
+        } else {
+            prefix.trimmingCharacters(in: .whitespaces)
+        }
+        return cut + suffix
+    }
+
+    /// Strips Hebrew niqqud (`\u{0591}`–`\u{05C7}`) and folds Hebrew final letters (`ךםןףץ` → `כמנפצ`) for search
+    /// matching (UX 21). Fast-paths strings without Hebrew UTF-8 lead bytes (`0xD6`, `0xD7`) without allocating.
+    public static func normalizeHebrewForSearch(_ value: String) -> String {
+        guard value.utf8.contains(where: { $0 == 0xD6 || $0 == 0xD7 }) else { return value }
+        var scalars = String.UnicodeScalarView()
+        scalars.reserveCapacity(value.unicodeScalars.count)
+        for scalar in value.unicodeScalars {
+            if (0x0591...0x05C7).contains(scalar.value) { continue }
+            switch scalar.value {
+            case 0x05DA: scalars.append("כ") // ך → כ
+            case 0x05DD: scalars.append("מ") // ם → מ
+            case 0x05DF: scalars.append("נ") // ן → נ
+            case 0x05E3: scalars.append("פ") // ף → פ
+            case 0x05E5: scalars.append("צ") // ץ → צ
+            default: scalars.append(scalar)
+            }
+        }
+        return String(scalars)
+    }
 }

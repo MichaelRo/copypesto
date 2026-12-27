@@ -115,7 +115,7 @@ public extension StorageService {
         }
         return HoverClip(
             item: item, text: text, media: media, mediaIsAnimated: animated || media?.isGIF == true,
-            canCopyRecognizedText: RecognizedText.isOffered(for: item, store: recognizedTexts),
+            canCopyRecognizedText: offersRecognizedText,
             recognizedText: fullRecognized
         )
     }

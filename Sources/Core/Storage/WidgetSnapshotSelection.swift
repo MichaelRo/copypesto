@@ -277,32 +277,78 @@ public enum WidgetSnapshotSelection {
     /// one's matches among the newest `smartScanLimit` clips, newest first.
     public static func members(in context: ModelContext, locked: Set<UUID> = []) throws -> [Members] {
         let boards = FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)])
-        let collections = try context.fetch(boards).filter { !locked.contains($0.id) }
-            .prefix(WidgetSnapshotPolicy.maxCollections)
-        var window: [ClipboardItem]?
+        let collections = try Array(
+            context.fetch(boards).filter { !locked.contains($0.id) }
+                .prefix(WidgetSnapshotPolicy.maxCollections)
+        )
+        let plainIDs = Set(collections.filter { !$0.isSmart }.map(\.id))
+        let plainWindows = try fetchPlainCollectionWindows(plainIDs: plainIDs, in: context, locked: locked)
+        var smartWindow: [ClipboardItem]?
         var members: [Members] = []
+        members.reserveCapacity(collections.count)
         for board in collections {
             let items: [ClipboardItem]
             if board.isSmart {
-                if window == nil {
+                if smartWindow == nil {
                     var newest = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
                     newest.fetchLimit = WidgetSnapshotPolicy.smartScanLimit
-                    window = try context.fetch(newest)
+                    smartWindow = try context.fetch(newest)
                 }
-                items = smartMatches(of: board, in: window ?? [], limit: WidgetSnapshotPolicy.maxClips, locked: locked)
-            } else {
-                let id = board.id
-                var newest = FetchDescriptor<ClipboardItem>(
-                    predicate: #Predicate { $0.collectionID == id },
-                    sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+                items = smartMatches(
+                    of: board, in: smartWindow ?? [], limit: WidgetSnapshotPolicy.maxClips, locked: locked
                 )
-                newest.fetchLimit = WidgetSnapshotPolicy.collectionScanLimit
-                let window = try context.fetch(newest).filter { isEligible($0, locked: locked) }
+            } else {
+                let window = plainWindows[board.id] ?? []
                 items = Array(CollectionOrder.sorted(window).prefix(WidgetSnapshotPolicy.maxClips))
             }
             members.append(Members(collection: widgetCollection(board), items: items))
         }
         return members
+    }
+
+    private static func fetchPlainCollectionWindows(
+        plainIDs: Set<UUID>,
+        in context: ModelContext,
+        locked: Set<UUID>
+    ) throws
+    -> [UUID: [ClipboardItem]] {
+        guard !plainIDs.isEmpty else { return [:] }
+        if plainIDs.count == 1, let onlyID = plainIDs.first {
+            var newest = FetchDescriptor<ClipboardItem>(
+                predicate: #Predicate { $0.collectionID == onlyID },
+                sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+            )
+            newest.fetchLimit = WidgetSnapshotPolicy.collectionScanLimit
+            let eligible = try context.fetch(newest).filter { isEligible($0, locked: locked) }
+            CollectionOrder.warmMetadata(for: eligible)
+            return [onlyID: eligible]
+        }
+        // Single SQLite pass over clips belonging to any collection instead of up to 24 full-table scans.
+        let descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.collectionID != nil },
+            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+        )
+        let assigned = try context.fetch(descriptor)
+        let limit = WidgetSnapshotPolicy.collectionScanLimit
+        var rawCounts: [UUID: Int] = [:]
+        var windows: [UUID: [ClipboardItem]] = [:]
+        var filledCount = 0
+        var toWarm: [ClipboardItem] = []
+        for item in assigned {
+            guard let cid = item.collectionID, plainIDs.contains(cid) else { continue }
+            let seen = rawCounts[cid, default: 0]
+            guard seen < limit else { continue }
+            let nextSeen = seen + 1
+            rawCounts[cid] = nextSeen
+            if nextSeen == limit { filledCount += 1 }
+            if isEligible(item, locked: locked) {
+                windows[cid, default: []].append(item)
+                toWarm.append(item)
+            }
+            if filledCount == plainIDs.count { break }
+        }
+        CollectionOrder.warmMetadata(for: toWarm)
+        return windows
     }
 
     /// The lists come newest first and each collection in its own order. The newest clips are chosen first, then the

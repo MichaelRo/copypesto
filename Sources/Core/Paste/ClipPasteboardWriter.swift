@@ -36,11 +36,16 @@ public enum ClipPasteboardWriter {
             let plainFlavour = PasteFlavors.plainText(forStoredType: blob.mimeType, data: data)
             if let plainFlavour { pasteboard.setString(plainFlavour, forType: .string) }
             guard isText else { return .nonText }
-            let text = plainFlavour ?? String(data: data, encoding: .utf8) ?? item.displayPreviewText
             let hasRichFlavor = richPayload != nil
                 || blob.mimeType == NSPasteboard.PasteboardType.rtf.rawValue
                 || blob.mimeType == NSPasteboard.PasteboardType.rtfd.rawValue
                 || blob.mimeType == NSPasteboard.PasteboardType.html.rawValue
+            // Tier 1 direct typing never runs past `directWriteLimit`, and non-template clips need no placeholder
+            // scan: skip allocating a multi-megabyte Swift `String` just to discard it in `PasteCoordinator`.
+            if !item.isTemplate, !hasRichFlavor, data.count > PasteCoordinator.directWriteLimit {
+                return .nonText
+            }
+            let text = plainFlavour ?? String(data: data, encoding: .utf8) ?? item.displayPreviewText
             return hasRichFlavor ? .richText(text) : .text(text)
         }
         let fallback = item.displayPreviewText

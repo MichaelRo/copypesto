@@ -6,6 +6,7 @@ import Foundation
 public enum SyncRecordCoalescer {
     private struct ItemState {
         var record: SyncRecord
+        var seenCount = 1
         var earliestCopy: Date?
         var carriedSensitivity: String?
         var latestRecopy: Date?
@@ -59,9 +60,10 @@ public enum SyncRecordCoalescer {
                 items[meta.id]?.mergedNoteVersions ?? [:],
                 SyncVersionVector.sanitized(meta.curation.noteVersions)
             )
+            let count = (items[meta.id]?.seenCount ?? 0) + 1
             items[meta.id] = ItemState(
-                record: record, earliestCopy: earliest, carriedSensitivity: sensitivity, latestRecopy: recopy,
-                latestTextEdited: textEdited, mergedTextVersions: textVersions,
+                record: record, seenCount: count, earliestCopy: earliest, carriedSensitivity: sensitivity,
+                latestRecopy: recopy, latestTextEdited: textEdited, mergedTextVersions: textVersions,
                 latestNoteEdited: noteEdited, mergedNoteVersions: noteVersions
             )
         case .collection:
@@ -85,7 +87,7 @@ public enum SyncRecordCoalescer {
 
     private static func finalizedItemRecord(_ state: ItemState) -> SyncRecord {
         var finalRecord = state.record
-        guard finalRecord.kind == .item,
+        guard state.seenCount > 1, finalRecord.kind == .item,
               var meta = try? finalRecord.decodeMetadata(SyncItemRecord.self) else { return finalRecord }
         var changed = false
         if let earliest = state.earliestCopy {

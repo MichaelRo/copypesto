@@ -61,6 +61,7 @@ public struct TextSignature: Equatable, Sendable {
     /// same message apart.
     static func normalizedWords(in text: String) -> [UInt64] {
         var words: [UInt64] = []
+        words.reserveCapacity(min(text.utf8.count / 5, 256))
         var current: UInt64 = 0xCBF2_9CE4_8422_2325
         var inWord = false
         var inDigits = false
@@ -71,7 +72,26 @@ public struct TextSignature: Equatable, Sendable {
             inDigits = false
         }
         for scalar in text.unicodeScalars {
-            if CharacterSet.alphanumerics.contains(scalar) {
+            let value = scalar.value
+            if value < 0x80 {
+                if value >= 0x30, value <= 0x39 {
+                    if !inDigits {
+                        inDigits = true
+                        current = (current ^ 0x23) &* 0x0000_0100_0000_01B3
+                    }
+                    inWord = true
+                } else if value >= 0x41, value <= 0x5A {
+                    inDigits = false
+                    current = (current ^ UInt64(value | 0x20)) &* 0x0000_0100_0000_01B3
+                    inWord = true
+                } else if value >= 0x61, value <= 0x7A {
+                    inDigits = false
+                    current = (current ^ UInt64(value)) &* 0x0000_0100_0000_01B3
+                    inWord = true
+                } else {
+                    flush()
+                }
+            } else if CharacterSet.alphanumerics.contains(scalar) {
                 if scalar.properties.numericType != nil {
                     if inDigits { continue }
                     inDigits = true

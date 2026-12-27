@@ -204,6 +204,7 @@ struct GridView: View {
                     appState.isSearchActive = false
                 },
                 onArrowKey: arrowKeyMoved,
+                onLast: focusLastClip,
                 onPrevPinboard: { cyclePinboard(forward: false) },
                 onNextPinboard: { cyclePinboard(forward: true) },
                 onPrevAppChip: { cycleAppChip(forward: false) },

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import ImageIO
 import QuartzCore
 import SwiftUI
 import Testing
+import UniformTypeIdentifiers
 @testable import Pesto
 
 @Suite("Animated image view and popover rendering")
@@ -114,5 +116,67 @@ struct AnimatedImageViewTests {
         let imageView = SynchronizedGIFImageView()
         imageView.wantsLayer = true
         #expect(imageView.wantsUpdateLayer == false)
+    }
+
+    @Test("a GIF moves only while its window can be seen, so a closed shelf costs nothing")
+    func whenWindowIsHidden_thenGIFStopsUntilItIsSeenAgain() throws {
+        let window = SeenWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: .borderless, backing: .buffered,
+            defer: true
+        )
+        window.isReleasedWhenClosed = false
+        let view = SynchronizedGIFImageView(frame: NSRect(x: 0, y: 0, width: 40, height: 40))
+        try view.configure(image: movingGIF(), animates: true, scaling: .scaleProportionallyUpOrDown)
+        #expect(!view.isPlaying, "it is in no window")
+
+        window.contentView?.addSubview(view)
+        #expect(view.isPlaying)
+
+        window.isSeen = false
+        #expect(!view.isPlaying)
+
+        window.isSeen = true
+        #expect(view.isPlaying)
+
+        view.removeFromSuperview()
+        #expect(!view.isPlaying)
+    }
+
+    private func movingGIF() throws -> NSImage {
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(
+            data,
+            UTType.gif.identifier as CFString,
+            2,
+            nil
+        ))
+        for shade in [0.2, 0.8] {
+            let context = try #require(CGContext(
+                data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(CGColor(gray: shade, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+            try CGImageDestinationAddImage(destination, #require(context.makeImage()), nil)
+        }
+        try #require(CGImageDestinationFinalize(destination))
+        return try #require(NSImage(data: data as Data))
+    }
+}
+
+/// A window whose being seen a test decides, since nothing is on screen while tests run.
+private final class SeenWindow: NSWindow {
+    var isSeen = true {
+        didSet {
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self)
+        }
+    }
+
+    override var isVisible: Bool {
+        isSeen
+    }
+
+    override var occlusionState: NSWindow.OcclusionState {
+        isSeen ? .visible : []
     }
 }

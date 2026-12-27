@@ -26,6 +26,30 @@ struct OverlayReshowTests {
         await settle(0.5)
     }
 
+    @Test("a drag that ends with the shelf open gives the shelf its keyboard back, and a closed shelf asks for nothing")
+    func whenDragEnds_thenShelfTakesTheKeyboardAgain() async {
+        let state = AppState()
+        let controller = OverlayWindowController(appState: state)
+        var restored = 0
+        state.onRestoreKeyFocus = { restored += 1 }
+
+        state.onClipDragStarted?()
+        await settle(0.4)
+        #expect(restored == 0)
+
+        state.isOverlayVisible = true
+        controller.show()
+        state.onClipDragStarted?()
+        for _ in 0..<200 where restored == 0 {
+            await settle(0.02)
+        }
+        #expect(restored == 1)
+
+        state.isOverlayVisible = false
+        controller.hide()
+        await settle(0.5)
+    }
+
     @Test("a hide with a completion still runs the completion when the overlay was re-shown")
     func whenReshownDuringHideWithCompletion_thenCompletionStillRuns() async {
         let controller = OverlayWindowController(appState: AppState())

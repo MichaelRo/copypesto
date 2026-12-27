@@ -17,6 +17,8 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onCharacterTyped: ((String) -> Void)?
     var onEscapeFromSearch: (() -> Void)?
     var onArrowKey: ((Bool) -> Void)?
+    /// End goes to the last clip there is, and only so many of them are laid out (`itemCount`).
+    var onLast: () -> Void
     var onPrevPinboard: (() -> Void)?
     var onNextPinboard: (() -> Void)?
     var onPrevAppChip: (() -> Void)?
@@ -84,7 +86,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
             move(coordinator) { min(max(0, $0 + pages), count - 1) }
         }
         coordinator.onFirst = { [weak coordinator] in move(coordinator) { _ in 0 } }
-        coordinator.onLast = { [weak coordinator] in move(coordinator) { _ in count - 1 } }
+        coordinator.onLast = onLast
     }
 
     private func bindFilterChips() {

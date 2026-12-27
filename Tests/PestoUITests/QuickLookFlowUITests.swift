@@ -105,5 +105,14 @@ final class QuickLookFlowUITests: PestoUITestCase {
         // ⌘Y reopens preview on the newly focused clip
         overlay.typeKey("y", modifierFlags: .command)
         wait(for: [XCTNSPredicateExpectation(predicate: opened, object: nil)], timeout: 5)
+
+        // ⌘Y again closes it, and so does Space, with the shelf still in front
+        overlay.typeKey("y", modifierFlags: .command)
+        wait(for: [XCTNSPredicateExpectation(predicate: closed, object: nil)], timeout: 5)
+        overlay.typeKey("y", modifierFlags: .command)
+        wait(for: [XCTNSPredicateExpectation(predicate: opened, object: nil)], timeout: 5)
+        overlay.typeKey(.space, modifierFlags: [])
+        wait(for: [XCTNSPredicateExpectation(predicate: closed, object: nil)], timeout: 5)
+        XCTAssertTrue(overlay.exists)
     }
 }

@@ -193,19 +193,9 @@ final class KeyNavCoordinator {
 
     /// Cut, Copy, Paste, Undo and Redo for the same reason: the panel has no Edit menu to route them.
     private func performFieldEdit(_ event: NSEvent) -> Bool {
-        guard isCommandWithoutOption(event),
-              let command = FieldEditCommand.resolve(
-                  characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-                  shift: event.modifierFlags.contains(.shift), typedCharacters: event.characters
-              ),
+        guard let command = FieldEditCommand(event), command != .selectAll,
               let editor = Self.fieldEditor(of: event) else { return false }
-        switch command {
-        case .cut: editor.cut(nil)
-        case .copy: editor.copy(nil)
-        case .paste: editor.paste(nil)
-        case .undo: editor.undoManager?.undo()
-        case .redo: editor.undoManager?.redo()
-        }
+        editor.perform(command)
         return true
     }
 

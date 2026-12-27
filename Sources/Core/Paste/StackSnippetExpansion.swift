@@ -51,6 +51,7 @@ public extension PasteStack.Item {
         }
         return PasteStack.Item(
             previewText: previewText.contains("{{") ? expanded : previewText,
+            label: label,
             payloadKind: expandedRich != nil ? .richText(expanded) : .text(expanded),
             pasteboardData: Data(expanded.utf8),
             pasteboardType: "public.utf8-plain-text",

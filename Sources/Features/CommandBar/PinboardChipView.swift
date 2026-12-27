@@ -296,6 +296,13 @@ extension AppState {
         pinboardDragWatchdog.task = nil
     }
 
+    /// Dropped, cancelled or cut short, a chip drag leaves the shelf without the keyboard. The drop handlers, which run
+    /// now, finish first.
+    func pinboardDragEnded() {
+        cancelPinboardDragWatchdog()
+        Task { @MainActor [weak self] in self?.onRestoreKeyFocus?() }
+    }
+
     func clearDragState() {
         draggingPinboardID = nil
         draggingItemID = nil

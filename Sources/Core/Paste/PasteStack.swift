@@ -10,8 +10,10 @@ import Foundation
 public struct PasteStack: Sendable {
     /// A single entry in the paste queue.
     public struct Item: Sendable {
-        /// Short preview shown in the stack HUD.
+        /// The clip's text as its card shows it, a secret's as its mask.
         public let previewText: String
+        /// What the stack's panel calls a clip that has a title, no text, or a cover; nil shows `previewText`.
+        public let label: String?
         /// Payload kind forwarded to `PasteCoordinator.executePaste`.
         public let payloadKind: PasteCoordinator.PayloadKind
         /// Raw bytes written to `NSPasteboard`. Nil means use `previewText` as `.string`.
@@ -26,6 +28,7 @@ public struct PasteStack: Sendable {
 
         public init(
             previewText: String,
+            label: String? = nil,
             payloadKind: PasteCoordinator.PayloadKind,
             pasteboardData: Data? = nil,
             pasteboardType: String? = nil,
@@ -33,6 +36,7 @@ public struct PasteStack: Sendable {
             isProtected: Bool = false
         ) {
             self.previewText = previewText
+            self.label = label
             self.payloadKind = payloadKind
             self.pasteboardData = pasteboardData
             self.pasteboardType = pasteboardType

@@ -49,11 +49,23 @@ extension GridView {
     func focusPendingClip() {
         guard !isPinnedHost, let id = appState.pendingFocusClipID,
               let index = cachedFilteredIDs.firstIndex(of: id) else { return }
+        focusClip(id, at: index)
+        appState.pendingFocusClipID = nil
+    }
+
+    /// End: the oldest clip of the list, laid out or not.
+    func focusLastClip() {
+        ActivityGate.shared.noteActivity()
+        guard let id = cachedFilteredIDs.last else { return }
+        focusClip(id, at: cachedFilteredIDs.count - 1)
+        keyboardRevealedID = id
+    }
+
+    private func focusClip(_ id: UUID, at index: Int) {
         setDisplayLimit(ShelfPagination.limitToInclude(index: index, currentLimit: displayLimit))
         focusedIndex = index
         focusedID = id
         scrollTrigger.request = ShelfScrollRequest(id: id, animated: false)
-        appState.pendingFocusClipID = nil
     }
 
     func setDisplayLimit(_ limit: Int) {
@@ -200,6 +212,8 @@ extension GridView {
     }
 
     func handleSpace() {
+        quickLookController.reconcileWithPanel()
+        if quickLookController.isOpen { return quickLookController.close() }
         guard !copyOnly else { return }
         guard focusedIndex < cachedFilteredItems.count else { return }
         selection.toggle(cachedFilteredItems[focusedIndex].id)
@@ -433,10 +447,10 @@ extension GridView {
 
     // MARK: - Save Image and Copy As
 
-    /// ⌘S on the focused clip. Returns false when there is nothing to save, so the key reaches the search field or
-    /// the app underneath untouched.
     /// ⌘Y: Quick Look on the focused clip; nothing opens for a clip that is covered.
     func quickLookFocused() {
+        quickLookController.reconcileWithPanel()
+        if quickLookController.isOpen { return quickLookController.close() }
         guard displayedItems.indices.contains(focusedIndex) else { return }
         let item = displayedItems[focusedIndex]
         guard ShelfKeyGate.quickLookAllowed(
@@ -456,6 +470,8 @@ extension GridView {
         selectItemWithTransform(item, transform: .stripFormatting)
     }
 
+    /// ⌘S on the focused clip. Returns false when there is nothing to save, so the key reaches the search field or
+    /// the app underneath untouched.
     func saveFocusedImage() -> Bool {
         guard displayedItems.indices.contains(focusedIndex) else { return false }
         let item = displayedItems[focusedIndex]

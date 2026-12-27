@@ -197,7 +197,7 @@ final class AppState {
     @ObservationIgnored var onClipDragStarted: (() -> Void)?
     /// UUID of the pinboard collection chip currently being dragged horizontally to reorder.
     var draggingPinboardID: UUID? {
-        didSet { if draggingPinboardID == nil { cancelPinboardDragWatchdog() } }
+        didSet { if oldValue != nil, draggingPinboardID == nil { pinboardDragEnded() } }
     }
 
     @ObservationIgnored var pinboardDragWatchdog: (token: UInt64, task: Task<Void, Never>?) = (0, nil)

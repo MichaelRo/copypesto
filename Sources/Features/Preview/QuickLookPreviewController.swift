@@ -40,7 +40,11 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
         panel?.dataSource = self
         panel?.delegate = self
         panel?.reloadData()
-        panel?.makeKeyAndOrderFront(nil)
+        // Pesto is not the active app while its shelf is open, so a key preview would hear nothing: the keys would go
+        // to the app behind it. The shelf or floating window keeps them, and closes the preview on Esc, Space and ⌘Y.
+        let host = NSApp.keyWindow.flatMap { $0 is QLPreviewPanel ? nil : $0 }
+        panel?.orderFrontRegardless()
+        host?.makeKey()
         fitToDisplay(panel)
     }
 
@@ -132,12 +136,23 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
     }
 
     nonisolated func previewPanel(_: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
-        guard event.type == .keyDown, event.keyCode == 53 else { return false }
+        guard event.type == .keyDown, Self.closesPreview(event) else { return false }
         MainActor.assumeIsolated { close() }
         return true
     }
 
     // swiftlint:enable implicitly_unwrapped_optional
+
+    /// The keys that close a preview the person clicked into, the same as with the shelf in front: Esc, Space and ⌘Y.
+    nonisolated static func closesPreview(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if flags.isEmpty { return event.keyCode == 53 || event.keyCode == 49 }
+        guard flags == .command else { return false }
+        return ShelfCommand.resolve(
+            characters: event.charactersIgnoringModifiers, keyCode: event.keyCode, shift: false, option: false,
+            typedCharacters: event.characters
+        ) == .quickLook
+    }
 
     /// The decrypted preview folders, Finder drag folders, and leftover import folders are removed when no longer
     /// needed; a crash or force-quit leaves them behind, so launch (and lock/clear when idle) removes any that remain.

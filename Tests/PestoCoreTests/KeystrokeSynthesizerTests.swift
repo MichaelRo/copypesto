@@ -12,6 +12,7 @@ private final class RecordingPoster: EventPosting {
         var keyCode: Int64
         var isKeyDown: Bool
         var flags: CGEventFlags
+        var isOwn: Bool
     }
 
     private let events = Mutex<[Recorded]>([])
@@ -24,7 +25,8 @@ private final class RecordingPoster: EventPosting {
         let entry = Recorded(
             keyCode: event.getIntegerValueField(.keyboardEventKeycode),
             isKeyDown: event.type == .keyDown,
-            flags: event.flags
+            flags: event.flags,
+            isOwn: KeystrokeSynthesizer.isOwn(event)
         )
         events.withLock { $0.append(entry) }
     }
@@ -42,6 +44,20 @@ struct KeystrokeSynthesizerTests {
         #expect(recorded.map(\.keyCode) == [0x09, 0x09])
         #expect(recorded.map(\.isKeyDown) == [true, false])
         #expect(recorded.allSatisfy { $0.flags.contains(.maskCommand) })
+    }
+
+    @Test("every key Pesto posts carries its mark, and a key of anyone else does not")
+    func whenPosting_thenMarkedAsOwn() throws {
+        let poster = RecordingPoster()
+        let synthesizer = KeystrokeSynthesizer(poster: poster, keyCodeForV: { 0x09 })
+
+        try synthesizer.synthesizeCommandV()
+        try synthesizer.synthesizeKey(0x30)
+        try synthesizer.synthesizeLeftArrows(count: 1)
+
+        #expect(poster.recorded.count == 6 && poster.recorded.allSatisfy(\.isOwn))
+        let foreign = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 0x09, keyDown: true))
+        #expect(!KeystrokeSynthesizer.isOwn(foreign))
     }
 
     @Test("moving the caret back posts a plain left arrow, down then up, once for each character")

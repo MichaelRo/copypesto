@@ -99,6 +99,8 @@ extension HostedGlobals {
             let chipID = UUID()
             let button = ButtonState(true)
             var polls = 0
+            var restored = 0
+            state.onRestoreKeyFocus = { restored += 1 }
 
             state.beginPinboardDrag(
                 chipID,
@@ -112,9 +114,28 @@ extension HostedGlobals {
             #expect(await waitUntil { polls >= 2 })
             #expect(state.draggingPinboardID == chipID)
             #expect(state.isDragging)
+            #expect(restored == 0)
 
             button.isDown = false
             #expect(await waitUntil { state.draggingPinboardID == nil && !state.isDragging })
+            #expect(await waitUntil { restored == 1 }, "a drag takes the keyboard from the shelf")
+        }
+
+        @Test("a collection chip dropped in a new place gives the shelf its keyboard back too")
+        func whenCollectionChipIsDropped_thenKeyFocusIsRestored() async {
+            let state = AppState()
+            let button = ButtonState(true)
+            var restored = 0
+            state.onRestoreKeyFocus = { restored += 1 }
+            state.beginPinboardDrag(
+                UUID(), isButtonDown: { button.isDown }, pollInterval: .milliseconds(5), settleDelay: .milliseconds(10)
+            )
+
+            state.clearDragState()
+            button.isDown = false
+
+            #expect(await waitUntil { restored == 1 })
+            #expect(!state.isDragging)
         }
 
         @Test("starting a second collection-chip drag prevents the first watchdog from clearing it")

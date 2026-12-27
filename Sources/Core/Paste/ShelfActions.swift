@@ -146,8 +146,10 @@ public extension PasteStack.Item {
     /// stack will paste is captured when it is made. Returns `nil` when a blob is present but fails to decrypt.
     init?(clip item: ClipboardItem) {
         let display = item.displayPreviewText
-        // The stack panel shows `previewText`; a secret shows its mask there as it does on its card (invariant 4).
+        // The stack panel shows `previewText` unless there is a label; a secret shows its mask there as it does on its
+        // card (invariant 4).
         let shown = item.localizedMaskedPreview ?? display
+        let label = Self.panelLabel(of: item)
         let isText = item.type == .text || item.type == .code
         if let blob = item.blob {
             guard let plaintext = blob.decryptedData() else { return nil }
@@ -162,6 +164,7 @@ public extension PasteStack.Item {
             }
             self.init(
                 previewText: shown,
+                label: label,
                 payloadKind: payloadKind,
                 pasteboardData: plaintext,
                 pasteboardType: blob.mimeType,
@@ -170,10 +173,24 @@ public extension PasteStack.Item {
             )
         } else {
             self.init(
-                previewText: shown, payloadKind: isText ? .text(display) : .nonText,
+                previewText: shown, label: label, payloadKind: isText ? .text(display) : .nonText,
                 isProtected: item.sensitivityRaw != nil
             )
         }
+    }
+
+    /// The person's title, a cover's name for what it hides, or a picture's size; nil when the clip's text says it.
+    private static func panelLabel(of item: ClipboardItem) -> String? {
+        if let title = item.customTitle, !title.isEmpty { return title }
+        if item.localizedMaskedPreview != nil { return nil }
+        let isPicture = item.type == .image
+        if CardConcealment(item: item, nsfwMode: .current()).isConcealed {
+            return isPicture ? String(localized: "Hidden picture") : String(localized: "Hidden clip")
+        }
+        guard isPicture else { return nil }
+        guard let width = item.pixelWidth, let height = item.pixelHeight else { return String(localized: "Picture") }
+        let size = "\(width) × \(height)"
+        return String(localized: "Picture, \(size)")
     }
 
     /// The text a stack writes for an item with no stored bytes: what the item pastes. Never `previewText`, which is

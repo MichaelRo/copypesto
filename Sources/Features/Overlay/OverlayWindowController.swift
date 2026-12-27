@@ -66,7 +66,6 @@ final class OverlayWindowController {
     private func beginDragClearance() {
         dragClearanceTimer?.invalidate()
         dragClearancePhase = .insidePanel
-        updateDragClearance()
         let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] timer in
             guard let self else {
                 timer.invalidate()
@@ -77,6 +76,7 @@ final class OverlayWindowController {
         timer.tolerance = 0.004
         RunLoop.main.add(timer, forMode: .common)
         dragClearanceTimer = timer
+        updateDragClearance()
     }
 
     private func updateDragClearance() {
@@ -109,6 +109,7 @@ final class OverlayWindowController {
             guard dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else { return }
             panel.alphaValue = 1
             panel.ignoresMouseEvents = false
+            appState.onRestoreKeyFocus?()
         }
     }
 

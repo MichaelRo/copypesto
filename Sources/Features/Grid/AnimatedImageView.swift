@@ -70,6 +70,13 @@ final class SynchronizedGIFImageView: NSImageView {
     private(set) var shouldAnimate = false
     private var usesAspectFill = false
     var lastRenderedFrameIndex: Int?
+    fileprivate(set) var isPlaying = false
+
+    /// A shelf that closed keeps its views and their window, so a window alone does not mean anyone sees the picture.
+    fileprivate var isSeen: Bool {
+        guard let window else { return false }
+        return window.isVisible && window.occlusionState.contains(.visible)
+    }
 
     override var wantsUpdateLayer: Bool {
         false
@@ -106,8 +113,24 @@ final class SynchronizedGIFImageView: NSImageView {
         context.restoreGraphicsState()
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        guard let newWindow else { return }
+        center.addObserver(
+            self, selector: #selector(occlusionChanged), name: NSWindow.didChangeOcclusionStateNotification,
+            object: newWindow
+        )
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        AnimatedGIFClock.shared.updateMembership(for: self)
+    }
+
+    @objc
+    private func occlusionChanged() {
         AnimatedGIFClock.shared.updateMembership(for: self)
     }
 }
@@ -117,26 +140,31 @@ private final class AnimatedGIFClock {
     static let shared = AnimatedGIFClock()
 
     private let activeViews = NSHashTable<SynchronizedGIFImageView>.weakObjects()
-    private var durationsByRep: [ObjectIdentifier: [TimeInterval]] = [:]
+    private let durationsByRep = NSMapTable<NSBitmapImageRep, NSArray>.weakToStrongObjects()
     private var timer: Timer?
 
     func updateMembership(for view: SynchronizedGIFImageView) {
         guard let rep = bitmapRep(in: view.image), frameCount(of: rep) > 1 else {
-            activeViews.remove(view)
-            stopTimerIfIdle()
+            remove(view)
             return
         }
-        if view.window != nil, view.shouldAnimate {
+        if view.isSeen, view.shouldAnimate {
             activeViews.add(view)
+            view.isPlaying = true
             syncFrame(for: view, rep: rep, uptime: ProcessInfo.processInfo.systemUptime)
             startTimerIfNeeded()
         } else {
-            activeViews.remove(view)
             if !view.shouldAnimate {
                 setFrame(0, on: rep, for: view)
             }
-            stopTimerIfIdle()
+            remove(view)
         }
+    }
+
+    private func remove(_ view: SynchronizedGIFImageView) {
+        activeViews.remove(view)
+        view.isPlaying = false
+        stopTimerIfIdle()
     }
 
     private func startTimerIfNeeded() {
@@ -154,16 +182,13 @@ private final class AnimatedGIFClock {
         if activeViews.allObjects.isEmpty {
             timer?.invalidate()
             timer = nil
-            durationsByRep.removeAll(keepingCapacity: true)
+            durationsByRep.removeAllObjects()
         }
     }
 
     private func tick() {
-        let views = activeViews.allObjects.filter { $0.window != nil && $0.shouldAnimate }
-        if views.isEmpty {
-            stopTimerIfIdle()
-            return
-        }
+        let views = activeViews.allObjects
+        guard !views.isEmpty else { return stopTimerIfIdle() }
         let uptime = ProcessInfo.processInfo.systemUptime
         for view in views {
             guard let rep = bitmapRep(in: view.image) else { continue }
@@ -196,8 +221,7 @@ private final class AnimatedGIFClock {
     }
 
     private func frameDurations(for rep: NSBitmapImageRep) -> [TimeInterval] {
-        let key = ObjectIdentifier(rep)
-        if let cached = durationsByRep[key] { return cached }
+        if let cached = durationsByRep.object(forKey: rep) as? [TimeInterval] { return cached }
         let count = frameCount(of: rep)
         let saved = rep.value(forProperty: .currentFrame) as? Int ?? 0
         var durations: [TimeInterval] = []
@@ -208,7 +232,7 @@ private final class AnimatedGIFClock {
             durations.append(AnimatedImagePlayback.normalizedDuration(raw))
         }
         rep.setProperty(.currentFrame, withValue: saved)
-        durationsByRep[key] = durations
+        durationsByRep.setObject(durations as NSArray, forKey: rep)
         return durations
     }
 }

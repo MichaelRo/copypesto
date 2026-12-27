@@ -7,10 +7,10 @@ import AppKit
 /// keystroke: is it that ⌘V, and not the one Pesto posts itself to paste the first clip.
 public enum StackKeyPolicy {
     public static func isUserPaste(
-        keyCode: UInt16, modifiers: NSEvent.ModifierFlags, pasteKeyCode: UInt16, ownPasteInFlight: Bool
+        keyCode: UInt16, modifiers: NSEvent.ModifierFlags, pasteKeyCode: UInt16, isOwnEvent: Bool
     )
     -> Bool {
-        guard !ownPasteInFlight, keyCode == pasteKeyCode else { return false }
+        guard !isOwnEvent, keyCode == pasteKeyCode else { return false }
         return modifiers.intersection([.command, .shift, .option, .control]) == .command
     }
 }

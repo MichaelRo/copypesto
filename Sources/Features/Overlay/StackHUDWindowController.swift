@@ -30,7 +30,7 @@ final class StackHUDViewModel {
             preview = String(localized: "All \(stack.count) clips pasted")
         } else {
             progress = stack.progressLabel
-            preview = stack.current?.previewText ?? ""
+            preview = stack.current.map { $0.label ?? $0.previewText } ?? ""
         }
     }
 }

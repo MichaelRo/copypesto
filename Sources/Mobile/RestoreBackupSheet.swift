@@ -28,6 +28,7 @@ struct RestoreBackupSheet: View {
     var body: some View {
         NavigationStack {
             Form { content }
+                .settingsGround()
                 .navigationTitle("Restore from Backup")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -74,12 +75,19 @@ struct RestoreBackupSheet: View {
                 problem = nil
             }
             if kind == .passphrase {
-                SecureField("Passphrase", text: $secret).textContentType(.password)
+                SecureField("Passphrase", text: $secret)
+                    .textContentType(.password)
+                    .onSubmit {
+                        if !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { open() }
+                    }
             } else {
-                TextField("Recovery key", text: $secret, axis: .vertical)
+                TextField("Recovery key", text: $secret)
                     .font(.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
+                    .onSubmit {
+                        if !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { open() }
+                    }
             }
         } footer: {
             Text(problem ??

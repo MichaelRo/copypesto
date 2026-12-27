@@ -239,7 +239,8 @@ extension SyncFolderService {
                 found: current, trust: trust, layout: layout, isReadable: isReadable
             )
             let ready = await Self.isPreviousInstallReadyToRetireOffMain(check)
-            guard ready, !isStopped, !Task.isCancelled else { continue }
+            guard !isStopped, !Task.isCancelled else { return }
+            guard ready else { continue }
             try await storage.adoptClips(fromDevices: [oldID])
             try await write(current)
             guard !isStopped, !Task.isCancelled else { return }
@@ -273,7 +274,14 @@ extension SyncFolderService {
         let logDirExists = FileManager.default.fileExists(atPath: logDir.path)
         if logDirExists {
             let entries = (try? FileManager.default.contentsOfDirectory(atPath: logDir.path)) ?? []
-            if entries.contains(where: { $0.hasSuffix(".icloud") }) { return false }
+            let placeholders = entries.filter { $0.hasSuffix(".icloud") }
+            if !placeholders.isEmpty {
+                for name in placeholders {
+                    let placeholderURL = logDir.appendingPathComponent(name)
+                    try? FileManager.default.startDownloadingUbiquitousItem(at: placeholderURL)
+                }
+                return false
+            }
         }
         let pending = await pendingSegmentsOffMain(
             logDirectory: logDir, after: check.readSequence, holes: []
@@ -284,12 +292,12 @@ extension SyncFolderService {
             .appendingPathComponent(".\(headURL.lastPathComponent).icloud")
         let headExists = FileManager.default.fileExists(atPath: headURL.path)
             || FileManager.default.fileExists(atPath: placeholderURL.path)
-        guard headExists else {
-            // If `log/` exists without `head.pestohead`, iCloud may still be hydrating the head file.
-            return !logDirExists && check.readSequence == 0
-        }
-        guard check.isReadable(headURL),
-              let data = SyncSmallFile.read(headURL),
+        // Never retire without a verified head file: on a fresh iCloud mount, `device.pestodev` can enumerate before
+        // `log/` and `head.pestohead` finish downloading.
+        guard headExists else { return false }
+        // Call `SyncSmallFile.read` first so an evicted `.head.pestohead.icloud` triggers download instead of stalling.
+        guard let data = SyncSmallFile.read(headURL),
+              check.isReadable(headURL),
               let head = try? SyncHead.open(
                   data, syncKey: check.found.key, trust: check.trust,
                   deviceID: check.oldID, epoch: check.found.epoch
@@ -304,6 +312,7 @@ extension SyncFolderService {
         signature: Data,
         context: WriteContext
     ) async throws {
+        try Task.checkCancellation()
         let marker = context.layout.leftMarker(oldID)
         let folder = context.layout.device(oldID)
         #if os(macOS)

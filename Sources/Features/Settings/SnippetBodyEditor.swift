@@ -91,6 +91,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
             height: .greatestFiniteMagnitude
         )
         textView.setAccessibilityIdentifier(identifier)
+        textView.highlights = highlights
         textView.onFocus = onFocus
         textView.makeQuestion = makeQuestion
         handle?.textView = textView
@@ -108,6 +109,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? UndoableSnippetTextView else { return }
+        textView.highlights = highlights
         context.coordinator.textBinding = $text
         context.coordinator.accent = accent
         context.coordinator.highlights = highlights
@@ -215,6 +217,7 @@ struct SnippetBodyEditor: NSViewRepresentable {
 }
 
 private final class UndoableSnippetTextView: NSTextView {
+    var highlights = true
     var focusOnFirstWindowMove = false
     var onFocus: ((Bool) -> Void)?
     var makeQuestion: ((NSRange) -> Void)?
@@ -252,7 +255,7 @@ private final class UndoableSnippetTextView: NSTextView {
     }
 
     override func insertNewline(_ sender: Any?) {
-        if !hasMarkedText(),
+        if highlights, !hasMarkedText(),
            let exit = SnippetEditPolicy.tokenExitLocation(for: selectedRange(), in: string)
         {
             setSelectedRange(NSRange(location: exit, length: 0))

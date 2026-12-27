@@ -90,7 +90,7 @@ struct LockScreenClipsView: View {
                 Text(displayText(for: clip, singleLine: false))
                     .font(clip.kind == .code ? .caption.monospaced() : .headline)
                     .lineLimit(2)
-                    .environment(\.layoutDirection, forcesLTR(clip) ? .leftToRight : layoutDirection)
+                    .environment(\.layoutDirection, contentDirection(for: clip))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
@@ -155,8 +155,12 @@ struct LockScreenClipsView: View {
         model.state == .locked ? String(localized: "Opens Pesto to unlock") : ""
     }
 
-    private func forcesLTR(_ clip: WidgetClip) -> Bool {
-        clip.kind == .code || clip.kind == .color
+    private func contentDirection(for clip: WidgetClip) -> LayoutDirection {
+        switch TextDirection.forClip(type: clip.kind, text: clip.shownText) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: layoutDirection
+        }
     }
 
     private func footText(_ clip: WidgetClip) -> String {

@@ -21,7 +21,6 @@ extension DataSettings {
                 return flash(.importPaste, "Not imported.")
             }
             guard appState.libraryImport.epoch == epoch else { return }
-            appState.noteFreshAuthentication()
             let name: String
             let file: GenericFile
             do {

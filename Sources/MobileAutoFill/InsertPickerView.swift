@@ -216,8 +216,8 @@ struct InsertPickerView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(entry.label())
-        .accessibilityValue(Self.detail(of: entry) ?? "")
+        .accessibilityLabel(CardPreviewText.spokenExcerpt(entry.label()))
+        .accessibilityValue(Self.detail(of: entry).map { CardPreviewText.spokenExcerpt($0) } ?? "")
         .accessibilityHint(isFillIn ? "Opens snippet fill-in" : "Inserts this clip")
     }
 

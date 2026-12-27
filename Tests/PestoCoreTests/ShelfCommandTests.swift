@@ -160,4 +160,11 @@ struct ShelfCommandTests {
         #expect(ShelfCommand.resolve(characters: nil, keyCode: 124, option: false) == nil)
         #expect(ShelfCommand.resolve(characters: nil, keyCode: 123, shift: true, option: true) == nil)
     }
+
+    @Test("⌥⌘[ and ⌥⌘] still switch app chips on non-Latin layouts where characters are not ASCII brackets")
+    func whenNonLatinOptionCommandBracketKeys_thenSwitchesAppFilter() {
+        #expect(ShelfCommand.resolve(characters: "х", keyCode: 33, option: true) == .previousAppChip)
+        #expect(ShelfCommand.resolve(characters: "ъ", keyCode: 30, option: true) == .nextAppChip)
+        #expect(ShelfCommand.resolve(characters: "פ", keyCode: 33, option: true) == .previousAppChip)
+    }
 }

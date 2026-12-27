@@ -47,6 +47,7 @@ private struct ToastView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .frame(minWidth: 220, minHeight: 44)
         // An opaque card surface: the text holds 4.5:1 over a white or a black window behind it, and the accessibility
         // audit measures the surface, not whatever shows through a translucent one.
         .background {

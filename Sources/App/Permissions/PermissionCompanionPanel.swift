@@ -60,9 +60,14 @@ final class PermissionCompanionPanel: NSPanel {
     }
 
     func appear() {
-        guard !Motion.reduceMotion else { return orderFrontRegardless() }
+        guard !Motion.reduceMotion else {
+            orderFrontRegardless()
+            invalidateShadow()
+            return
+        }
         alphaValue = 0
         orderFrontRegardless()
+        invalidateShadow()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.15
             animator().alphaValue = 1

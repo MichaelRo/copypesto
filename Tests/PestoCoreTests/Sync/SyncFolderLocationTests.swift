@@ -101,5 +101,8 @@ struct SyncFolderLocationTests {
 
         let normalURL = URL(fileURLWithPath: "/Volumes/Work/Pesto Sync")
         #expect(SyncFolderLocation.displayName(for: normalURL) == "Work \u{203A} Pesto Sync")
+
+        let cloudRootURL = URL(fileURLWithPath: "/Users/me/Library/Mobile Documents/com~apple~CloudDocs")
+        #expect(SyncFolderLocation.displayName(for: cloudRootURL) == "iCloud Drive")
     }
 }

@@ -110,7 +110,13 @@ extension ClipboardCard {
     }
 
     var paragraphBody: some View {
-        CardParagraphText(
+        let directionSource = item.isTemplate ? SnippetCardText.plain(item.gridPreview) : item.gridPreview
+        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: directionSource) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: nil
+        }
+        return CardParagraphText(
             paragraphs: item.isTemplate
                 ? CardPreviewText.paragraphs(SnippetCardText.withoutCutToken(item.gridPreview))
                 .map { SnippetCardText.tinted($0, accent) }
@@ -119,7 +125,8 @@ extension ClipboardCard {
                 },
             fontSize: bodySize(item.type == .code ? 12 : 13),
             design: item.type == .code ? .monospaced : .default,
-            budget: CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTopTitleSlot)
+            budget: CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTopTitleSlot),
+            contentDirection: direction
         )
     }
 

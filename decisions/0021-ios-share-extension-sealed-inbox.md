@@ -22,14 +22,22 @@ single-process store invariant (ADRs 0002, 0011).
   never hold the history key and never hold the inbox private key. Without a published public key, saving is refused
   ("Open Pesto once first").
 - **Format & bounds (`InboxPolicy`):** header `PESTOINB`, version byte (`1` or `2`), 16-byte key id and encapsulated
-  key bound as AAD; payload carries version, timestamp, type identifier and data. Accepted types (checked on seal and
-  open): UTF-8 text/links (`≤ 10 MB`), supported raster image formats (`≤ 20 MB`, else ImageIO-downsampled to 2,560 px
-  PNG or refused), PDFs (`com.adobe.pdf`, `≤ 10 MB`) and file URLs (`public.file-url`, `≤ 10 MB`); capped at 50 pending
-  files and 200 MB.
+  key bound as AAD; payload carries version (`1`–`4`), timestamp, type identifier, optional source URL, optional target
+  manual `collectionID` (`v4`, only written when the person picked a collection in the Share Sheet), and data. Accepted
+  types (checked on seal and open): UTF-8 text/links (`≤ 10 MB`), supported raster image formats (`≤ 20 MB`, else
+  ImageIO-downsampled to 2,560 px PNG or refused), PDFs (`com.adobe.pdf`, `≤ 10 MB`) and file URLs (`public.file-url`,
+  `≤ 10 MB`); capped at 50 pending files and 200 MB.
+- **Sealed manual collection list (`share-collections.pestoshare`, `ShareCollectionsSnapshot`):** while unlocked, the
+  main app writes a tiny sealed list (`PESTOSHR`, 64 KB cap, up to 100 unlocked manual collections — ID, name, symbol,
+  color, **zero clips and zero locked or smart collections**) under a dedicated key (`AppIdentity.shareKeyAccount`) in a
+  dedicated Keychain access group (`$(AppIdentifierPrefix)net.copypesto.pesto.share`) held only by the main app and
+  `PestoShare`. History Lock, Clear History, and Clear Everything remove the file immediately. `PestoShare` still never
+  touches the history key, SwiftData, or any clip content.
 - **Drain on activation (`InboxDrain`):** when the main app becomes active (and history is unlocked), each `.pestoinbox`
   file opens under the app's private key and routes through `StorageService.ingest` (applying size bounds, secret scan,
-  masking, sealing and sync), then deletes the file. Corrupt, wrong-key, truncated or refused files are deleted and
-  counted; transient store-save failures retry up to 7 days. Draining is idempotent.
+  masking, sealing, target unlocked manual collection validation, and sync), then deletes the file. Corrupt, wrong-key,
+  truncated or refused files are deleted and counted; transient store-save failures retry up to 7 days. Draining is
+  idempotent.
 
 **iOS Shortcuts (`AddToPestoIntent`, `SearchPestoIntent`, `ClipEntity`, `PestoMobileShortcuts`).**
 - Run in the main app process. `AddToPestoIntent` ingests directly.

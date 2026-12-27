@@ -11,9 +11,9 @@ struct CardParagraphText: View {
     let budget: CGFloat
 
     var body: some View {
-        ParagraphColumn(budget: budget) {
+        ParagraphColumn(budget: budget, gap: CardLayout.paragraphGap) {
             ForEach(paragraphs.indices, id: \.self) { index in
-                if index > 0 { ParagraphColumn.gap() }
+                if index > 0 { ParagraphColumn.gap(CardLayout.paragraphGap) }
                 Text(paragraphs[index])
                     // Text size capped: fills a fixed-size card.
                         .scaledFont(size: fontSize, design: design, maxScale: 1.3)

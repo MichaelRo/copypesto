@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import SwiftData
 import Testing
 @testable import PestoCore
 @testable import PestoMobile
@@ -57,5 +58,62 @@ struct MobileInboxTests {
         #expect(report.discarded == 1)
         #expect(inbox.pendingFiles().isEmpty)
         #expect(library.state.notice?.isProblem == true)
+    }
+
+    @Test(
+        "share collections snapshot writes unlocked manual collections, files inbox items, and clears on clearHistory"
+    )
+    func whenShareCollectionsWrittenAndCleared_thenOnlyUnlockedManualCollectionsAreStoredAndDrained() async throws {
+        let library = try await MobileTestLibrary()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pesto-share-cols-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let secrets = MemorySecrets()
+        let file = SealedGroupFile(root: root, format: .shareCollections)
+        let keys = SharedFileKeyStore(secrets: secrets, account: AppIdentity.shareKeyAccount)
+        library.state.shareCollectionsOverride = ShareCollectionsTarget(file: file, keys: keys)
+
+        let container = try #require(library.state.historyContainer)
+        let context = ModelContext(container)
+        let manual = Pinboard(name: "Receipts", symbolName: "doc.text", colorHex: "#2F8B4C", sortOrder: 0)
+        let smart = Pinboard(
+            name: "Smart Links", symbolName: "link", colorHex: "#2F8B4C", sortOrder: 1,
+            isSmart: true, smartPredicateData: Data()
+        )
+        context.insert(manual)
+        context.insert(smart)
+        try context.saveOrRollback()
+
+        library.state.writeShareCollections()
+        await library.state.shareCollectionsSettled()
+        let key = try #require(try keys.key())
+        let snapshot = try file.read(ShareCollectionsSnapshot.self, with: key)
+        #expect(snapshot.entries.map(\.name) == ["Receipts"])
+        #expect(snapshot.entries.map(\.id) == [manual.id])
+
+        // Verify draining an inbox item carrying that collectionID files the clip into Receipts.
+        let inbox = try temporaryInbox()
+        defer { try? FileManager.default.removeItem(at: inbox.root) }
+        let inboxKeys = InboxKeyStore(secrets: MemorySecrets())
+        _ = await library.state.drainInbox(inbox, keys: inboxKeys)
+        let item = try #require(InboxItem.text("Coffee $4.50")).intoCollection(manual.id)
+        try inbox.deposit(item)
+        _ = await library.state.drainInbox(inbox, keys: inboxKeys)
+        try await library.refreshed()
+        let saved = try #require(library.store.items.first { $0.displayPreviewText == "Coffee $4.50" })
+        #expect(saved.collectionID == manual.id)
+
+        // Locking a collection removes it immediately from share-collections.pestoshare.
+        let priorLocked = AppDefaults.store.value(for: Setting.lockedCollections)
+        defer { AppDefaults.store.set(priorLocked, forKey: Setting.lockedCollections.name) }
+        #expect(await library.state.setCollection(manual.id, locked: true))
+        await library.state.shareCollectionsSettled()
+        #expect(!file.exists)
+
+        // Clear History must also keep the share collections snapshot absent.
+        await library.state.clearHistory()
+        #expect(!file.exists)
     }
 }

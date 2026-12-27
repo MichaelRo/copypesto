@@ -81,6 +81,10 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var quickInsertPicturesUse: QuickInsertPicturesUse?
     @ObservationIgnored var quickInsertGeneration: UInt64 = 0
     @ObservationIgnored var quickInsertObserver: (any NSObjectProtocol)?
+    @ObservationIgnored var shareCollectionsObserver: (any NSObjectProtocol)?
+    @ObservationIgnored var shareCollectionsWrite: Task<Void, Never>?
+    @ObservationIgnored var shareCollectionsGeneration: UInt64 = 0
+    @ObservationIgnored var shareCollectionsOverride: ShareCollectionsTarget?
     @ObservationIgnored var lastQuickInsertSet: QuickInsertSet?
     @ObservationIgnored let quickInsertTextCache = QuickInsertSelection.CleanTextCache()
     @ObservationIgnored var quickInsertThumbSync: (
@@ -210,7 +214,9 @@ final class MobileAppState: ClipboardShortcutHandling {
 
     isolated deinit {
         pendingArrivalTask?.cancel()
+        shareCollectionsWrite?.cancel()
         if let quickInsertObserver { NotificationCenter.default.removeObserver(quickInsertObserver) }
+        if let shareCollectionsObserver { NotificationCenter.default.removeObserver(shareCollectionsObserver) }
         widgetKeeper?.stop()
         heldSecurityScopedURL?.stopAccessingSecurityScopedResource()
     }
@@ -281,6 +287,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         RecognizedTextStore().deleteAll()
         emptyQuickInsert()
         performWidgetEmpty()
+        removeShareCollections()
         BlobEncryption.setMintingLocked(false)
         keyRecoveryState = nil
         let env = pendingBootEnvironment
@@ -334,6 +341,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         }
         startQuickInsert(container: container)
         startWidget(container: container)
+        startShareCollections(container: container)
         launchWork = Task(priority: .utility) {
             // Keep LinkPreviewCache disk/Keychain load, launch sealing migrations, and pending analysis completely off
             // `@MainActor` so upgrading over an existing history never freezes the main thread on launch.

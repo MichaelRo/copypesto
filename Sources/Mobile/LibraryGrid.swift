@@ -43,8 +43,9 @@ struct LibraryGrid: View {
         let ids = listing.ids
         let count = CardGridLayout.columnCount(width: rowWidth, isAccessibilitySize: typeSize.isAccessibilitySize)
         let cardWidth = CardGridLayout.cardWidth(rowWidth: rowWidth, columns: count)
+        let showsChips = showsChipRow && (!store.items.isEmpty || !collections.isEmpty || library.isSearching)
         VStack(spacing: 0) {
-            if showsChipRow {
+            if showsChips {
                 LibraryChipRow(showsScopes: showsScopeChips)
                     .padding(.vertical, 6)
                     .background(ground)

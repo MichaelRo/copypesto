@@ -318,6 +318,52 @@ struct InboxDrainTests {
         #expect(fixture.inbox.pendingFiles().isEmpty)
     }
 
+    @Test("shared items file into unlocked manual collections and ignore locked or smart ones (UX 24)")
+    func whenSharedWithCollectionID_thenFilesOnlyIntoUnlockedManual() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let context = ModelContext(fixture.container)
+        let work = Pinboard(name: "Work", symbolName: "folder", colorHex: "#007AFF", sortOrder: 0)
+        let locked = Pinboard(name: "Private", symbolName: "lock", colorHex: "#FF3B30", sortOrder: 1)
+        let smart = Pinboard(
+            name: "Smart", symbolName: "sparkles", colorHex: "#34C759", sortOrder: 2,
+            isSmart: true, smartPredicateData: Data()
+        )
+        context.insert(work)
+        context.insert(locked)
+        context.insert(smart)
+        try context.save()
+
+        let snapshot = try ShareCollectionsSnapshot.build(in: context, lockedIDs: [locked.id])
+        #expect(snapshot.entries.map(\.id) == [work.id])
+
+        // Existing clip filed inside a locked collection must never be pulled into an unlocked collection by a
+        // duplicate shared item.
+        try await fixture.service.ingest(
+            InboxDrain.capture(of: #require(InboxItem.text("already locked")), now: .now),
+            collectionID: locked.id
+        )
+
+        try fixture.inbox.deposit(#require(InboxItem.text("work clip")).intoCollection(work.id))
+        try fixture.inbox.deposit(#require(InboxItem.text("locked target")).intoCollection(locked.id))
+        try fixture.inbox.deposit(#require(InboxItem.text("smart target")).intoCollection(smart.id))
+        try fixture.inbox.deposit(#require(InboxItem.text("already locked")).intoCollection(work.id))
+
+        let report = await fixture.drain.run(into: fixture.service, lockedCollections: [locked.id])
+        await fixture.service.waitForBackgroundWork()
+
+        #expect(report.added == 4)
+        let items = try fixture.items()
+        let workClip = try #require(items.first { $0.displayPreviewText == "work clip" })
+        let lockedClip = try #require(items.first { $0.displayPreviewText == "locked target" })
+        let smartClip = try #require(items.first { $0.displayPreviewText == "smart target" })
+        let existingLocked = try #require(items.first { $0.displayPreviewText == "already locked" })
+        #expect(workClip.collectionID == work.id)
+        #expect(lockedClip.collectionID == nil)
+        #expect(smartClip.collectionID == nil)
+        #expect(existingLocked.collectionID == locked.id)
+    }
+
     /// A planted file over the text limit, which `seal` itself refuses to make.
     private static func sealUnchecked(_ item: InboxItem, to key: InboxPublicKey) throws -> Data {
         let fitting = InboxItem(typeIdentifier: item.typeIdentifier, payload: Data("x".utf8), createdAt: item.createdAt)

@@ -311,4 +311,30 @@ final class WidgetSnapshotKeeperTests {
         #expect(snapshot.clips.isEmpty)
         keeper.stop()
     }
+
+    @Test("writesProactively keeps the snapshot ready even before a widget is installed, and removes it when disabled")
+    func whenWritesProactively_thenWritesWithoutInstalledWidgetAndClearsOnDisable() async throws {
+        installed = false
+        try add("ready for new widget")
+        let target = WidgetSnapshotKeeper.Target(
+            file: file, keys: keys,
+            isInstalled: { [unowned self] in installed },
+            reload: { [unowned self] in reloads += 1 }
+        )
+        let inputs = WidgetSnapshotKeeper.Inputs(
+            gate: { [unowned self] in gate }, theme: { .brand }, canRead: { [unowned self] in readable },
+            source: { _ in "Notes" }, now: { [unowned self] in clock }, writesProactively: true
+        )
+        let keeper = WidgetSnapshotKeeper(target: target, container: container, inputs: inputs, rewriteDelay: .zero)
+        self.keeper = keeper
+
+        await keeper.start()
+        #expect(try written().clips.map(\.text) == ["ready for new widget"])
+
+        gate = .disabled
+        await keeper.refreshPresence()
+        #expect(!file.exists)
+        #expect(try keys.key() == nil)
+        keeper.stop()
+    }
 }

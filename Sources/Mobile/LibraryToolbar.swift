@@ -25,7 +25,8 @@ struct LibraryToolbar: ToolbarContent {
     }
 
     private var showsPaste: Bool {
-        appState.hasSupportedPasteboardContent && !appState.isHistoryLocked
+        let hasClips = !(appState.historyStore?.items.isEmpty ?? true)
+        return hasClips && appState.hasSupportedPasteboardContent && !appState.isHistoryLocked
     }
 
     private var resolvedAccentHex: String {

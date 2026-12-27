@@ -69,12 +69,14 @@ public struct InboxDrain: Sendable {
         let now: Date
         let maxCollectionFiles: Int?
         let skippingCollectionFileNames: Set<String>
+        let lockedCollections: Set<UUID>
     }
 
     public func run(
         into service: StorageService,
         maxCollectionFiles: Int? = nil,
-        skippingCollectionFileNames: Set<String> = []
+        skippingCollectionFileNames: Set<String> = [],
+        lockedCollections: Set<UUID> = LockedCollections.current()
     ) async
     -> Report {
         var report = Report()
@@ -85,7 +87,8 @@ public struct InboxDrain: Sendable {
         let context = DrainContext(
             now: now,
             maxCollectionFiles: maxCollectionFiles,
-            skippingCollectionFileNames: skippingCollectionFileNames
+            skippingCollectionFileNames: skippingCollectionFileNames,
+            lockedCollections: lockedCollections
         )
         for url in inbox.pendingFiles() {
             await drain(url, context: context, into: service, report: &report)
@@ -137,7 +140,13 @@ public struct InboxDrain: Sendable {
             return
         }
         do {
-            try await service.ingest(Self.capture(of: item, now: now), bumpsExistingDuplicate: false)
+            let targetCollection = item.collectionID.flatMap { context.lockedCollections.contains($0) ? nil : $0 }
+            try await service.ingest(
+                Self.capture(of: item, now: now),
+                bumpsExistingDuplicate: false,
+                collectionID: targetCollection,
+                assignCollectionOnlyIfUnfiled: true
+            )
             inbox.remove(url)
             report.added += 1
         } catch is ClipSizePolicy.TooLarge {

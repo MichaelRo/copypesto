@@ -59,7 +59,12 @@ struct ShareSheetView: View {
             .padding(.vertical, 32)
             .background(cardBackground)
         case let .ready(preview):
-            previewCard(preview)
+            VStack(spacing: 12) {
+                previewCard(preview)
+                if !preview.opensAppOnSave, !model.collections.isEmpty {
+                    collectionPicker
+                }
+            }
         case .saved:
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
@@ -162,6 +167,47 @@ struct ShareSheetView: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    private var collectionPicker: some View {
+        let selected = model.collections.first { $0.id == model.selectedCollectionID }
+        return Menu {
+            Button {
+                model.selectedCollectionID = nil
+            } label: {
+                Label("All History", systemImage: "tray.full")
+            }
+            ForEach(model.collections) { entry in
+                Button {
+                    model.selectedCollectionID = entry.id
+                } label: {
+                    Label(entry.name, systemImage: entry.symbolName)
+                }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: selected?.symbolName ?? "tray.full")
+                    .foregroundStyle(Self.accent)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text("Collection")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Text(selected?.name ?? String(localized: "All History"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(cardBackground)
+        }
+        .accessibilityLabel(Text("Collection: \(selected?.name ?? String(localized: "All History"))"))
     }
 
     private var cardBackground: some View {

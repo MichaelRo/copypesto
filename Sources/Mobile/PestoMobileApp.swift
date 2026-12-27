@@ -48,6 +48,10 @@ struct PestoMobileApp: App {
             switch phase {
             case .active:
                 Task { await appState.activate() }
+            case .inactive:
+                if appState.isActivated {
+                    appState.startQuickInsertWrite(makesPictures: false)
+                }
             case .background:
                 appState.didLeaveForeground()
                 appState.syncDidEnterBackground()

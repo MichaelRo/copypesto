@@ -8,6 +8,7 @@ struct SettingsSectionHeader: View {
     let symbol: String
     @Environment(\.pestoAccent) private var accent
     @Environment(\.settingsPage) private var page
+    @ScaledMetric(relativeTo: .subheadline) private var iconBoxSize: CGFloat = 28
 
     var body: some View {
         // The iPad's page carries its name in the bar, and heads its other sections in plain words.
@@ -23,7 +24,7 @@ struct SettingsSectionHeader: View {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(accent)
-                .frame(width: 28, height: 28)
+                .frame(width: min(iconBoxSize, 44), height: min(iconBoxSize, 44))
                 .background(accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .accessibilityHidden(true)
             Text(title)

@@ -7,11 +7,25 @@ import SwiftUI
 struct MobileThemeCards: View {
     @Binding var selection: String
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(AppTheme.allCases, id: \.rawValue) { theme in
-                card(theme)
+        Group {
+            if typeSize.isAccessibilitySize {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(AppTheme.allCases, id: \.rawValue) { theme in
+                        card(theme)
+                    }
+                }
+            } else {
+                HStack(spacing: 10) {
+                    ForEach(AppTheme.allCases, id: \.rawValue) { theme in
+                        card(theme)
+                    }
+                }
             }
         }
         .padding(.vertical, 4)

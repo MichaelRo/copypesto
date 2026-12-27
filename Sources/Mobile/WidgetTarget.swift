@@ -11,7 +11,7 @@ import WidgetKit
 struct WidgetTarget {
     let file: SealedGroupFile
     let keys: SharedFileKeyStore
-    let isInstalled: @MainActor () async -> Bool
+    let isInstalled: @MainActor () async -> Bool?
     let reload: @MainActor () -> Void
     var isEnabled: @MainActor () -> Bool = { AppDefaults.store.value(for: Setting.widgetsEnabled) }
 
@@ -32,8 +32,8 @@ struct WidgetTarget {
         return WidgetTarget(
             file: file, keys: SharedFileKeyStore(secrets: secrets, account: AppIdentity.widgetKeyAccount),
             isInstalled: {
-                let widgets = try? await WidgetCenter.shared.currentConfigurations()
-                return widgets?.contains { matchesInstalledKind($0.kind) } ?? false
+                guard let widgets = try? await WidgetCenter.shared.currentConfigurations() else { return nil }
+                return widgets.contains { matchesInstalledKind($0.kind) }
             },
             reload: {
                 for kind in AppIdentity.widgetKinds {

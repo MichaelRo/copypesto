@@ -36,4 +36,9 @@ public struct SealedFileFormat: Equatable, Sendable {
         fileName: AppIdentity.widgetSnapshotFileName, magic: "PESTOWGT", version: 1,
         purpose: "pesto.widget-snapshot.v1", maxFileBytes: WidgetSnapshotPolicy.maxFileBytes
     )
+
+    public static let shareCollections = SealedFileFormat(
+        fileName: AppIdentity.shareCollectionsFileName, magic: "PESTOSHR", version: 1,
+        purpose: "pesto.share-collections.v1", maxFileBytes: 64 * 1024
+    )
 }

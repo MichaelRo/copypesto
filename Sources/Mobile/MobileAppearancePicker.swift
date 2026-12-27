@@ -8,11 +8,25 @@ struct MobileAppearancePicker: View {
     let lightTheme: AppTheme
     let darkTheme: AppTheme
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(AppearanceMode.allCases, id: \.rawValue) { mode in
-                tile(mode)
+        Group {
+            if typeSize.isAccessibilitySize {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(AppearanceMode.allCases, id: \.rawValue) { mode in
+                        tile(mode)
+                    }
+                }
+            } else {
+                HStack(spacing: 10) {
+                    ForEach(AppearanceMode.allCases, id: \.rawValue) { mode in
+                        tile(mode)
+                    }
+                }
             }
         }
         .padding(.vertical, 4)

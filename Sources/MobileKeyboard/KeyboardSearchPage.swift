@@ -50,13 +50,13 @@ struct KeyboardSearchPage: View {
         return model.menu.chips.first.map { model.menu.entries(for: $0.chip) } ?? []
     }
 
+    private var inputMethodLanguageName: String? {
+        guard let missing = KeyboardLetters.inputMethodLanguages().first else { return nil }
+        return Locale.current.localizedString(forLanguageCode: missing)
+    }
+
     private var placeholder: Text {
-        if let missing = KeyboardLetters.inputMethodLanguages().first,
-           let name = Locale.current.localizedString(forLanguageCode: missing)
-        {
-            return Text("Search your clips (\(name) needs the system keyboard)")
-        }
-        return Text("Search your clips")
+        Text("Search your clips")
     }
 
     static func showsSearchGlyph(for queryText: String) -> Bool {
@@ -73,8 +73,19 @@ struct KeyboardSearchPage: View {
 
     var body: some View {
         let fit = fit
+        let showsInputMethodHint = inputMethodLanguageName != nil && query.text.isEmpty
         VStack(spacing: 0) {
-            topRow(fit).padding(.bottom, fit.sectionGap)
+            topRow(fit).padding(.bottom, showsInputMethodHint ? 2 : fit.sectionGap)
+            if showsInputMethodHint, let name = inputMethodLanguageName {
+                Text("Switch to the system keyboard to type \(name)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, fit.sectionGap)
+            }
             if fit.matches != .inline {
                 matchRow(fit).frame(height: fit.trayHeight).padding(.bottom, fit.sectionGap)
             }

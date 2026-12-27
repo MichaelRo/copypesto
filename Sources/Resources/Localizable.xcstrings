@@ -6741,6 +6741,16 @@
         }
       }
     },
+    "Switch to the system keyboard to type %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to the system keyboard to type %@"
+          }
+        }
+      }
+    },
     "Switches to the letters of your next keyboard" : {
       "localizations" : {
         "en" : {

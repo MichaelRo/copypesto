@@ -62,19 +62,35 @@ final class ShareModel {
 
     private(set) var phase: Phase = .reading
     private(set) var opensAppAfterSave = false
+    private(set) var collections: [ShareCollectionsSnapshot.Entry] = []
+    var selectedCollectionID: UUID?
     @ObservationIgnored private var item: InboxItem?
     @ObservationIgnored private let inbox: SharedInbox?
+    @ObservationIgnored private let loadCollections: @Sendable () -> [ShareCollectionsSnapshot.Entry]
     @ObservationIgnored private let finish: @MainActor (Completion) -> Void
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Share")
 
-    init(inbox: SharedInbox? = SharedInbox.current, finish: @escaping @MainActor (Completion) -> Void) {
+    init(
+        inbox: SharedInbox? = SharedInbox.current,
+        loadCollections: @escaping @Sendable () -> [ShareCollectionsSnapshot.Entry] = ShareModel.readSealedCollections,
+        finish: @escaping @MainActor (Completion) -> Void
+    ) {
         self.inbox = inbox
+        self.loadCollections = loadCollections
         self.finish = finish
     }
 
-    func load(_ providers: [NSItemProvider]) async {
+    func load(items: [NSExtensionItem]) async {
+        let providers = items.flatMap { $0.attachments ?? [] }
+        let suggestedTitle = Self.suggestedTitle(from: items, providers: providers)
+        await load(providers, suggestedTitle: suggestedTitle)
+    }
+
+    func load(_ providers: [NSItemProvider], suggestedTitle: String? = nil) async {
         guard let inbox else { return refuse(.unavailable) }
         guard (try? inbox.publishedKey()) != nil else { return refuse(.noKey) }
+        let loader = loadCollections
+        collections = await Task.detached(priority: .userInitiated) { loader() }.value
         do {
             guard let result = try await InboxItemReader.read(from: providers) else {
                 let types = providers.flatMap(\.registeredTypeIdentifiers).joined(separator: ", ")
@@ -94,7 +110,10 @@ final class ShareModel {
             } else {
                 nil
             }
-            phase = .ready(Self.makePreview(of: read, pictureData: previewPicture, byteSize: result.fileByteSize))
+            phase = .ready(Self.makePreview(
+                of: read, pictureData: previewPicture, byteSize: result.fileByteSize,
+                suggestedTitle: suggestedTitle
+            ))
         } catch let error as InboxError {
             Self.logger.error("A share was refused: \(String(describing: error), privacy: .public)")
             refuse(error)
@@ -108,7 +127,8 @@ final class ShareModel {
         guard case let .ready(preview) = phase, let inbox, let pending = item else { return }
         item = nil
         do {
-            try inbox.deposit(pending)
+            let targetCollection = preview.opensAppOnSave ? nil : selectedCollectionID
+            try inbox.deposit(pending.intoCollection(targetCollection))
             opensAppAfterSave = preview.opensAppOnSave
             phase = .saved
             let announcement = preview.opensAppOnSave
@@ -165,7 +185,12 @@ final class ShareModel {
         return String(line.trimmingCharacters(in: .whitespaces).prefix(120))
     }
 
-    static func makePreview(of item: InboxItem, pictureData: Data?, byteSize: Int?) -> Preview {
+    static func makePreview(
+        of item: InboxItem, pictureData: Data?, byteSize: Int?, suggestedTitle: String? = nil
+    )
+    -> Preview {
+        let cleanedTitle = suggestedTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let preferredTitle = cleanedTitle?.isEmpty == false ? cleanedTitle : nil
         let formattedSize = byteSize.map {
             ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
         }
@@ -175,7 +200,7 @@ final class ShareModel {
             let parts = [formattedSize, summary.subtitle.isEmpty ? nil : summary.subtitle].compactMap(\.self)
             return Preview(
                 kind: .file(symbolName: symbol),
-                title: summary.title,
+                title: summary.title.isEmpty ? (preferredTitle ?? String(localized: "File")) : summary.title,
                 detail: parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} "),
                 pictureData: pictureData
             )
@@ -184,7 +209,7 @@ final class ShareModel {
             let parts = [String(localized: "Opens Pesto to import"), formattedSize].compactMap(\.self)
             return Preview(
                 kind: .file(symbolName: "tray.and.arrow.down"),
-                title: String(localized: "Pesto Collection"),
+                title: preferredTitle ?? String(localized: "Pesto Collection"),
                 detail: parts.joined(separator: " \u{00B7} "),
                 pictureData: nil,
                 opensAppOnSave: true
@@ -193,7 +218,7 @@ final class ShareModel {
         if item.typeIdentifier == InboxPolicy.pdfTypeIdentifier {
             return Preview(
                 kind: .pdf,
-                title: String(localized: "PDF Document"),
+                title: preferredTitle ?? String(localized: "PDF Document"),
                 detail: formattedSize,
                 pictureData: pictureData
             )
@@ -203,15 +228,46 @@ final class ShareModel {
             if let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
                scheme == "http" || scheme == "https", url.host?.isEmpty == false
             {
-                return Preview(kind: .link(host: url.host), title: trimmed, detail: url.host, pictureData: nil)
+                let linkTitle = (preferredTitle != nil && preferredTitle != trimmed) ? preferredTitle : url.host
+                return Preview(kind: .link(host: linkTitle), title: trimmed, detail: url.host, pictureData: nil)
             }
             return Preview(kind: .text, title: String(trimmed.prefix(400)), detail: nil, pictureData: nil)
         }
         return Preview(
             kind: .picture,
-            title: String(localized: "Picture"),
+            title: preferredTitle ?? String(localized: "Picture"),
             detail: formattedSize,
             pictureData: pictureData
         )
+    }
+
+    static func suggestedTitle(from items: [NSExtensionItem], providers: [NSItemProvider]) -> String? {
+        for item in items {
+            if let title = item.attributedTitle?.string.trimmingCharacters(in: .whitespacesAndNewlines),
+               !title.isEmpty
+            {
+                return String(title.prefix(120))
+            }
+            if let content = item.attributedContentText?.string.trimmingCharacters(in: .whitespacesAndNewlines),
+               !content.isEmpty,
+               !content.hasPrefix("http://"), !content.hasPrefix("https://")
+            {
+                return String(content.prefix(120))
+            }
+        }
+        for provider in providers {
+            if let name = provider.suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                return String(name.prefix(120))
+            }
+        }
+        return nil
+    }
+
+    private nonisolated static func readSealedCollections() -> [ShareCollectionsSnapshot.Entry] {
+        guard let file = SealedGroupFile.current(.shareCollections), file.exists else { return [] }
+        let secrets = SharedKeychainSecretStore(accessGroup: AppIdentity.shareKeychainGroup(in: .main))
+        let keys = SharedFileKeyStore(secrets: secrets, account: AppIdentity.shareKeyAccount)
+        guard let key = try? keys.key() else { return [] }
+        return (try? file.read(ShareCollectionsSnapshot.self, with: key).entries) ?? []
     }
 }

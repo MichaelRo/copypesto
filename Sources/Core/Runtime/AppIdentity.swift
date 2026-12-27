@@ -30,9 +30,16 @@ public enum AppIdentity {
     public static let quickInsertKeyAccount = "\(bundleID).quickInsertKey"
     public static let quickInsertFileName = "quick-insert.pestoquick"
     public static let keyboardAdditionsFileName = "keyboard-additions.pestoquick"
+    /// Darwin notification posted whenever the iOS app writes a fresh quick-insert set so a warm keyboard reloads it.
+    public static let quickInsertDidUpdateNotification = "\(bundleID).quick-insert-updated"
     /// The Keychain group the iOS app, its AutoFill extension and its keyboard share, after the team prefix their
     /// entitlements files name as `$(AppIdentifierPrefix)` (ADR 0022).
     public static let quickInsertKeychainGroupName = "\(bundleID).quick-insert"
+    /// The Keychain group and sealed collection list the iOS app and its Share extension share (ADR 0021).
+    /// Holds only unlocked manual collection names and IDs — never any clip content.
+    public static let shareKeyAccount = "\(bundleID).shareKey"
+    public static let shareCollectionsFileName = "share-collections.pestoshare"
+    public static let shareKeychainGroupName = "\(bundleID).share"
     /// The Info.plist key both iOS bundles carry `$(AppIdentifierPrefix)` in, so the code knows the group's full name.
     public static let appIdentifierPrefixInfoKey = "PestoAppIdentifierPrefix"
 
@@ -42,6 +49,14 @@ public enum AppIdentity {
 
     public static func quickInsertKeychainGroup(in bundle: Bundle) -> String {
         quickInsertKeychainGroup(prefix: appIdentifierPrefix(in: bundle))
+    }
+
+    public static func shareKeychainGroup(prefix: String) -> String {
+        prefix + shareKeychainGroupName
+    }
+
+    public static func shareKeychainGroup(in bundle: Bundle) -> String {
+        shareKeychainGroup(prefix: appIdentifierPrefix(in: bundle))
     }
 
     /// The scheme of `pesto://` links: the Mac's automation links and the iOS widget's links to a clip (ADR 0023).

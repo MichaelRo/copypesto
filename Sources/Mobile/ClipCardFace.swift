@@ -28,6 +28,10 @@ struct ClipCardFace: View {
         CardBodyText.make(item.gridPreview, isSnippet: item.isTemplate, accent: accent)
     }
 
+    private var bodyParagraphs: [AttributedString] {
+        CardBodyText.paragraphs(item.gridPreview, isSnippet: item.isTemplate, accent: accent)
+    }
+
     private var titles: (kicker: String?, pageTitle: String?) {
         CardFace.faceTitles(
             type: item.type,
@@ -126,10 +130,22 @@ struct ClipCardFace: View {
                 PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody)
             }
         case .file:
-            framed(title: title) { FileBody(preview: item.gridPreview, hasTitle: showsTitleInBody) }
+            framed(title: title) {
+                FileBody(
+                    preview: item.gridPreview,
+                    hasTitle: showsTitleInBody,
+                    isRemote: item.isRemote || item.syncOrigin != nil
+                )
+            }
         case .text:
             framed(title: title) {
-                PlainTextBody(text: bodyText, isCode: false, metrics: metrics, hasTitle: showsTitleInBody)
+                PlainTextBody(
+                    text: bodyText,
+                    paragraphs: bodyParagraphs,
+                    isCode: false,
+                    metrics: metrics,
+                    hasTitle: showsTitleInBody
+                )
             }
         }
     }

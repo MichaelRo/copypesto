@@ -113,10 +113,11 @@ extension MobileAppState {
             emptyQuickInsert()
             return nil
         }
-        guard target.isEnabled(), let container = historyContainer else {
+        guard target.isEnabled() else {
             if target.file.exists { removeQuickInsert() }
             return nil
         }
+        guard let container = historyContainer else { return nil }
         let previous = quickInsertWrites
         previous?.cancel()
         quickInsertPictures?.cancel()
@@ -145,7 +146,7 @@ extension MobileAppState {
     }
 
     private func performQuickInsertWrite(_ context: QuickInsertWriteContext) async {
-        guard let currentTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else {
+        guard canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil else {
             return
         }
         do {
@@ -157,14 +158,19 @@ extension MobileAppState {
             .attachingAppIcons(appIcon)
             guard let stillTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else { return }
             let key = try stillTarget.keys.loadOrCreate()
+            // Write the sealed clip list FIRST so switching apps immediately or cancelling mid-thumbnail work never
+            // leaves the keyboard blank or stale (Cook #4). Sidecar thumbnails, GIFs, and pictures follow after.
+            stillTarget.pictures.keepOnly(set)
+            try stillTarget.file.write(set, with: key)
+            lastQuickInsertSet = set
+            Self.postQuickInsertUpdatedNotification()
+
             await context.thumbSync(set, context.container, stillTarget.thumbs, key)
             guard let writeTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else {
                 cleanupSidecarsIfInactive(stillTarget)
                 return
             }
-            writeTarget.pictures.keepOnly(set)
-            try writeTarget.file.write(set, with: key)
-            lastQuickInsertSet = set
+            Self.postQuickInsertUpdatedNotification()
             let gifsStore = writeTarget.gifs
             do {
                 switch quickInsertPicturesUse(of: writeTarget) {
@@ -185,15 +191,28 @@ extension MobileAppState {
                 set: set, container: context.container, target: writeTarget, key: key,
                 makesNew: context.makesPictures, expectedGeneration: context.expectedGeneration
             ))
+        } catch is CancellationError {
+            // Cancelled by a newer write or app suspension: keep the previously written valid file intact.
+            return
         } catch {
             guard quickInsertGeneration == context.expectedGeneration else { return }
             Self.quickInsertLogger
                 .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
             lastQuickInsertSet = nil
             quickInsertTextCache.removeAll()
-            currentTarget.file.remove()
-            currentTarget.removeSidecars()
+            // Never leave an older sealed set behind on a real write/Keychain failure: it may hold clips deleted or
+            // marked secret since the previous write.
+            if let currentTarget = quickInsert {
+                currentTarget.file.remove()
+                currentTarget.removeSidecars()
+                Self.postQuickInsertUpdatedNotification()
+            }
         }
+    }
+
+    private nonisolated static func postQuickInsertUpdatedNotification() {
+        let name = CFNotificationName(AppIdentity.quickInsertDidUpdateNotification as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
     }
 
     func canCommitQuickInsert(expectedGeneration: UInt64) -> QuickInsertTarget? {
@@ -377,6 +396,7 @@ extension MobileAppState {
             for id in removedIDs {
                 target.removeSidecars(id: id)
             }
+            Self.postQuickInsertUpdatedNotification()
         } catch {
             Self.quickInsertLogger
                 .error("Quick-insert fast removal failed: \(error.localizedDescription, privacy: .public)")
@@ -410,6 +430,7 @@ extension MobileAppState {
                 .error("The AutoFill set was not emptied: \(error.localizedDescription, privacy: .public)")
             target.file.remove()
         }
+        Self.postQuickInsertUpdatedNotification()
         scheduleSidecarCleanupAfterInFlight(target: target, expectedGeneration: expectedGeneration)
     }
 
@@ -425,6 +446,7 @@ extension MobileAppState {
         target.additions.remove()
         target.removeSidecars()
         target.keys.remove()
+        Self.postQuickInsertUpdatedNotification()
         scheduleSidecarCleanupAfterInFlight(target: target, expectedGeneration: expectedGeneration)
     }
 

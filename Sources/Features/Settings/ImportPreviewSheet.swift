@@ -115,6 +115,7 @@ struct ImportPreviewNotes: View {
                 Text("Undo cannot take back more than \(UndoPolicy.maxClipsPerEntry) clips at once.")
             }
             Text(footer)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .pestoCaption()
     }
@@ -127,14 +128,14 @@ struct ImportPreviewNotes: View {
     private var limits: some View {
         if importsHistory {
             if plan.historyTooOld > 0 {
-                Text("\(plan.historyTooOld) clips are older than Keep clips for and stay behind.")
+                Text("\(plan.historyTooOld) clips are older than the Keep clips for limit and stay behind.")
                     .accessibilityIdentifier(AccessibilityID.importPreviewExpiring)
             }
             if plan.historyOverLimit > 0 {
-                Text("\(plan.historyOverLimit) clips do not fit Keep at most and stay behind.")
+                Text("\(plan.historyOverLimit) clips are past the Keep at most limit and stay behind.")
             }
             if plan.historyLeftByRetention > 0 {
-                Text("Raise those in Settings \u{2192} Data to bring in more.")
+                Text("To bring in more, raise the limit in Settings \u{2192} Data.")
             }
             if plan.displacedExisting > 0 {
                 Text("\(plan.displacedExisting) of your older Pesto clips will go to make room.")

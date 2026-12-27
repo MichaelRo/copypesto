@@ -65,7 +65,7 @@ struct ImportRecordList: ImportRecordSource {
     private static func row(_ index: Int, _ record: PasteImportRecord) -> PasteImportPlanner.Row {
         PasteImportPlanner.Row(
             snippetKey: Int64(index), dataKey: Int64(index), bytes: record.payloadBytes, timestamp: record.timestamp,
-            pinboard: record.pinboard
+            pinboard: record.pinboard, pinboardIsLocked: record.isPinboardLocked
         )
     }
 }

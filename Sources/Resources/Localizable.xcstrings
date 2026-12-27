@@ -462,7 +462,7 @@
         }
       }
     },
-    "%lld clips are older than Keep clips for and stay behind." : {
+    "%lld clips are older than the Keep clips for limit and stay behind." : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -470,13 +470,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld clip is older than Keep clips for and stays behind."
+                  "value" : "%lld clip is older than the Keep clips for limit and stays behind."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld clips are older than Keep clips for and stay behind."
+                  "value" : "%lld clips are older than the Keep clips for limit and stay behind."
                 }
               }
             }
@@ -499,6 +499,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld clips are over 50 MB and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips are past the Keep at most limit and stay behind." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is past the Keep at most limit and stays behind."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are past the Keep at most limit and stay behind."
                 }
               }
             }
@@ -631,28 +653,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld clips cannot be opened, so the backup was left as it is."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld clips do not fit Keep at most and stay behind." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clip does not fit Keep at most and stays behind."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clips do not fit Keep at most and stay behind."
                 }
               }
             }

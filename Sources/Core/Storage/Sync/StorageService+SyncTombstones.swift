@@ -181,8 +181,7 @@ extension StorageService {
     }
 
     /// A clip this device copied again after a deletion elsewhere stays, and its edits are older than that deletion.
-    /// The
-    /// devices that had deleted it know none of them, so this one says the whole clip again.
+    /// The devices that had deleted it know none of them, so this one says the whole clip again.
     private func restateRecopies(among clips: [ClipboardItem], after deletion: SyncStamp) {
         guard let clock = SyncJournal.clock(for: modelContainer) else { return }
         for clip in clips where stamp(clip.editClock) <= deletion {

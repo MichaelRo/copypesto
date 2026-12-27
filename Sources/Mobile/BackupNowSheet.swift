@@ -23,6 +23,7 @@ struct BackupNowSheet: View {
             Form {
                 if let file { ready(file) } else { protectionForm }
             }
+            .settingsGround()
             .navigationTitle("Back Up Now")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

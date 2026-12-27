@@ -38,7 +38,7 @@ A welcome window opens with two pages. It takes about a minute.
    yourself. [What Accessibility is used for](privacy-and-security.md#what-accessibility-is-used-for) says exactly what Pesto does with it.
 
    Leaving this page also creates the encryption key: a random key stored in your login Keychain, with which everything you
-   copy is encrypted before it is written to disk. On a notarized build macOS creates it silently; after an update or
+   copy is encrypted before it is written to disk (while History Lock is off, a small owner-only preview of your latest non-secret clip is also kept for the `pesto` command and AppleScript; see [Privacy and security](privacy-and-security.md#encryption)). On a notarized build macOS creates it silently; after an update or
    reinstall macOS may ask you to allow Keychain access. Only if your login Keychain is locked
    does the page ask you to unlock it first; [Pesto asks about your Keychain](troubleshooting.md#pesto-asks-about-your-keychain) says more.
 2. **Try it here.** Copy the sample line, press ⇧⌘V (or your own shortcut) and press Return: the clip lands in the field on

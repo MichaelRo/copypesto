@@ -99,6 +99,11 @@ struct ClipCard: View {
                 }
                 return .handled
             }
+            .onKeyPress(.space) {
+                guard !library.isSelecting else { return .ignored }
+                library.openClipID = item.id
+                return .handled
+            }
             .contextMenu {
                 CardMenu(card: self)
             } preview: {

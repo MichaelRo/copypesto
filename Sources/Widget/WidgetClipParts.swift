@@ -140,7 +140,7 @@ enum WidgetClipSpeech {
         let shown: String = switch clip.kind {
         case .url: clip.linkHost ?? clip.text
         case .color: clip.colorHex.map { "#\($0)" } ?? clip.text
-        default: clip.shownText
+        default: CardPreviewText.spokenExcerpt(clip.shownText)
         }
         let age = CardAge.spoken(interval: now.timeIntervalSince(clip.date))
         let pinned = clip.isPinned ? String(localized: "Pinned") : nil

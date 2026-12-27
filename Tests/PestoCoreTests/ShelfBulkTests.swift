@@ -18,6 +18,7 @@ struct ShelfBulkTests {
     func whenPinning_thenAllOrNone() {
         #expect(ShelfBulk.shouldPin(isPinned: [true, false]))
         #expect(ShelfBulk.shouldPin(isPinned: [false, false]))
+        #expect(ShelfBulk.shouldPin(isPinned: []))
         #expect(!ShelfBulk.shouldPin(isPinned: [true, true]))
     }
 

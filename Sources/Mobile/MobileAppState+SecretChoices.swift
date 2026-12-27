@@ -71,6 +71,22 @@ extension MobileAppState {
         await applySecretChoice(.notASecret, to: item, confirmedHardMatch: true)
     }
 
+    /// Retroactively covers existing links and pictures matching a newly added site rule (UX 26, ADR 0003).
+    func coverExistingClips(matchingSite site: String) async {
+        guard let service = storageService, !isHistoryLockedNow() else { return }
+        do {
+            let count = try await service.coverExistingClips(matchingSite: site)
+            if count > 0 {
+                writeQuickInsert()
+                await writeWidget()
+            }
+        } catch {
+            Self.secretChoiceLogger.error(
+                "Covering existing site clips failed: \(error.localizedDescription, privacy: .public)"
+            )
+        }
+    }
+
     private func applySecretChoice(
         _ choice: SecretChoice, to item: ClipboardItem, confirmedHardMatch: Bool = false
     ) async {

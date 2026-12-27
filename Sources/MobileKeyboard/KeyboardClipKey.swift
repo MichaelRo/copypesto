@@ -98,9 +98,11 @@ struct KeyboardClipKey: View {
 
     private var accessibilityTitle: String {
         if entry.kind == .image {
-            return entry.customTitle ?? entry.recognizedText ?? String(localized: "Picture")
+            return CardPreviewText.spokenExcerpt(
+                entry.customTitle ?? entry.recognizedText ?? String(localized: "Picture")
+            )
         }
-        return entry.label()
+        return CardPreviewText.spokenExcerpt(entry.label())
     }
 
     private static func accessibilityValue(of entry: QuickInsertEntry) -> String {

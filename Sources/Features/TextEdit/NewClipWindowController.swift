@@ -57,12 +57,13 @@ final class NewClipWindowController {
     }
 
     private func makeWindow(mode: Mode) -> NSWindow {
-        let window = NSWindow(
+        let window = NewClipWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        window.onEscape = { [weak self] in self?.close() }
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
@@ -85,5 +86,26 @@ final class NewClipWindowController {
             window.center()
         }
         return window
+    }
+}
+
+private final class NewClipWindow: NSWindow {
+    var onEscape: (() -> Void)?
+
+    override func cancelOperation(_: Any?) {
+        guard (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true else { return }
+        onEscape?()
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown,
+           event.keyCode == 53,
+           event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]),
+           (firstResponder as? any NSTextInputClient)?.hasMarkedText() != true
+        {
+            onEscape?()
+            return
+        }
+        super.sendEvent(event)
     }
 }

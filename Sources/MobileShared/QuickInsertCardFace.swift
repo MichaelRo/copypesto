@@ -51,7 +51,7 @@ struct QuickInsertCardFace: View {
             customTitle: entry.customTitle, ogTitle: entry.ogTitle
         )
         let showsTitleOnFace = CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: entry.customTitle)
-        let cardDirection = Self.layoutDirection(for: entry.label()) ?? environmentDirection
+        let cardDirection = CardBodyText.direction(for: entry.kind, text: displayBody) ?? environmentDirection
 
         cardBody(
             face: face,
@@ -278,20 +278,12 @@ struct QuickInsertCardFace: View {
     }
 
     /// The direction a card's text reads in: its first strong letter decides, so a Hebrew clip reads right to left on
-    /// an English keyboard.
+    /// an English keyboard and an English clip reads left to right on a Hebrew keyboard.
     static func layoutDirection(for text: String) -> LayoutDirection? {
-        for scalar in text.unicodeScalars {
-            let value = scalar.value
-            if (0x0590...0x08FF).contains(value)
-                || (0xFB1D...0xFDFF).contains(value)
-                || (0xFE70...0xFEFF).contains(value)
-            {
-                return .rightToLeft
-            }
-            if scalar.properties.isAlphabetic {
-                return .leftToRight
-            }
+        switch TextDirection.natural(of: text) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: nil
         }
-        return nil
     }
 }

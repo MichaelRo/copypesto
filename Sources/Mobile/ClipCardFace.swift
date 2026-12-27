@@ -119,7 +119,12 @@ struct ClipCardFace: View {
             }
         case let .largeText(points):
             framed(title: title) {
-                LargeTextBody(text: bodyText, points: points, metrics: metrics)
+                LargeTextBody(
+                    text: bodyText,
+                    points: points,
+                    metrics: metrics,
+                    contentDirection: CardBodyText.direction(for: item.type, text: item.gridPreview)
+                )
             }
         case let .link(link):
             framed(title: title) {
@@ -127,7 +132,10 @@ struct ClipCardFace: View {
             }
         case .code:
             framed(title: title) {
-                PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody)
+                PlainTextBody(
+                    text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody,
+                    contentDirection: .leftToRight
+                )
             }
         case .file:
             framed(title: title) {
@@ -144,7 +152,8 @@ struct ClipCardFace: View {
                     paragraphs: bodyParagraphs,
                     isCode: false,
                     metrics: metrics,
-                    hasTitle: showsTitleInBody
+                    hasTitle: showsTitleInBody,
+                    contentDirection: CardBodyText.direction(for: item.type, text: item.gridPreview)
                 )
             }
         }

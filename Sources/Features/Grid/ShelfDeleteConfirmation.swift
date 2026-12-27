@@ -27,9 +27,9 @@ struct ShelfDeleteConfirmation: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             Image(systemName: "trash")
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(Color.statusBad)
                 .accessibilityHidden(true)
             Text(title)
@@ -37,7 +37,8 @@ struct ShelfDeleteConfirmation: View {
             if let line = named.line {
                 Text(line)
                     .scaledFont(size: 11.5)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier(AccessibilityID.deleteConfirmName)
             }
@@ -68,8 +69,8 @@ struct ShelfDeleteConfirmation: View {
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel("Return to delete, Escape to keep")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .frame(width: 300)
         // Solid, not material: over the cards behind it every line of text failed the contrast audit in light mode.
         .background(Color.opaqueSurface)

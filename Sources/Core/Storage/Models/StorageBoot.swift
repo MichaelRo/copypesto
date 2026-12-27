@@ -20,19 +20,31 @@ public enum StorageBoot {
     public struct Result {
         public let container: ModelContainer?
         public let isOnDisk: Bool
+        public let isOutOfSpace: Bool
+
+        public init(container: ModelContainer?, isOnDisk: Bool, isOutOfSpace: Bool = false) {
+            self.container = container
+            self.isOnDisk = isOnDisk
+            self.isOutOfSpace = isOutOfSpace
+        }
     }
 
     public static func run(openers: Openers, log customLog: ((String) -> Void)? = nil) -> Result {
         let log = customLog ?? { logger.error("\($0, privacy: .public)") }
-        if let clips = attempt("clips store", openers.clips, log) {
+        var outOfSpace = false
+        do {
+            let clips = try openers.clips()
             return Result(container: clips, isOnDisk: true)
+        } catch {
+            outOfSpace = StorageNotice.isOutOfSpaceError(error)
+            log("The clips store failed to open: \(error.localizedDescription)")
         }
         log("Opening the history in memory: nothing will be saved this session")
         guard let memory = attempt("in-memory store", openers.inMemory, log) else {
             log("No store could be opened: running without persistent storage")
-            return Result(container: nil, isOnDisk: false)
+            return Result(container: nil, isOnDisk: false, isOutOfSpace: outOfSpace)
         }
-        return Result(container: memory, isOnDisk: false)
+        return Result(container: memory, isOnDisk: false, isOutOfSpace: outOfSpace)
     }
 
     private static func attempt(

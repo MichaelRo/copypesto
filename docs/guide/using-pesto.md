@@ -127,7 +127,7 @@ You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9
 - **Then: Tab or Return.** The stack's panel has a *Then* menu. Choose Tab or Return, and after each clip but the last Pesto presses that key in the app, so the next ⌘V lands in the next field or row. Pesto waits until you let go of ⌘ first, and presses nothing if you hold it for more than a second, so let go of ⌘ between clips: two ⌘Vs with ⌘ held both land in the same field. The choice is remembered. It needs Accessibility, like Paste One by One itself.
 - **Paste All.** Select two or more text clips and press *Paste All* (or **⌘P**): they are joined with a blank line and pasted at once. Nothing new is saved.
 - **Append.** Optionally, pressing ⌘C twice quickly
-  appends the second copy to the first (turn it on in *Settings → Shortcuts*; it needs Accessibility).
+  appends the second copy to the first (turn it on in *Settings → General*; it needs Accessibility).
 
 ## AI actions (optional)
 [Watch a team update get summarized and pasted](https://copypesto.net/features/#ai).

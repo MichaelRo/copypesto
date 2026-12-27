@@ -238,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         }
         appState.storeIsOnDisk = boot.isOnDisk
+        appState.storeFailedOutOfSpace = boot.isOutOfSpace
 
         // Expose stable references for NSScriptCommand subclasses (NSApp.delegate cast fails
         // in SwiftUI @NSApplicationDelegateAdaptor apps, so we use a static bridge instead).

@@ -5,8 +5,8 @@ import Testing
 
 @Suite("LinkShape Tier 1 & Tier 2 providers and anti-spoofing guardrails")
 struct LinkShapeProvidersTests {
-    @Test("Tier 1 links (Reddit, App Store, Slack, Maps dir/coords, Wikipedia, Amazon, SO, Discord) parse cleanly")
-    func whenParsingTier1Links_thenHumanAnatomyShowsAndOpaqueTokensScrub() {
+    @Test("Tier 1 links: Reddit, App Store, Slack, and Google Maps dir/coords parse cleanly")
+    func whenParsingTier1NavigationAndChatLinks_thenAnatomyShowsAndTokensScrub() {
         #expect(
             LinkShape.parse(host: "www.reddit.com", path: "/r/MacApps/comments/1k8x9z/built_a_native_clipboard/")
                 == .mediaLink(
@@ -28,13 +28,25 @@ struct LinkShapeProvidersTests {
                 == .mediaLink(provider: "Slack", host: "acme.slack.com", detail: "Message", itemHint: nil)
         )
         #expect(
+            LinkShape.parse(host: "acme.slack.com", path: "/archives/D04N82K1L")
+                == .mediaLink(provider: "Slack", host: "acme.slack.com", detail: "DM", itemHint: nil)
+        )
+        #expect(
             LinkShape.parse(host: "www.google.com", path: "/maps/dir/San+Francisco/SFO+Airport/@37.6213,-122.379,11z")
                 == .mapPlace(provider: "Google Maps", place: "Directions \u{2192} SFO Airport")
         )
         #expect(
-            LinkShape.parse(host: "www.google.com", path: "/maps/@37.7749,-122.4194,15z")
+            LinkShape.parse(host: "www.google.com", path: "/maps/dir/SF/SFO/am=t")
+                == .mapPlace(provider: "Google Maps", place: "Directions \u{2192} SFO")
+        )
+        #expect(
+            LinkShape.parse(host: "maps.google.com", path: "/@37.7749,-122.4194,15z")
                 == .mapPlace(provider: "Google Maps", place: "37.7749\u{00B0} N, 122.4194\u{00B0} W")
         )
+    }
+
+    @Test("Tier 1 links: Wikipedia UTF-8, Amazon, Stack Overflow, and Discord parse cleanly")
+    func whenParsingTier1ReferenceAndCommerceLinks_thenCleanTitlesShow() {
         #expect(
             LinkShape.parse(host: "he.wikipedia.org", path: "/wiki/%D7%A4%D7%A1%D7%98%D7%95")
                 == .workspaceDoc(
@@ -59,10 +71,14 @@ struct LinkShapeProvidersTests {
             LinkShape.parse(host: "discord.gg", path: "/SecretInviteCode")
                 == .mediaLink(provider: "Discord", host: "discord.gg", detail: "Invite", itemHint: nil)
         )
+        #expect(
+            LinkShape.parse(host: "discord.com", path: "/channels/111/222/333")
+                == .mediaLink(provider: "Discord", host: "discord.com", detail: "Message", itemHint: nil)
+        )
     }
 
-    @Test("Tier 2 links parse cleanly and scrub UUIDs, private group invites, and DIDs")
-    func whenParsingTier2Links_thenCleanTitlesShowAndSecretsOrUUIDsScrub() {
+    @Test("Tier 2 links: AI chats, Drive, Dropbox, and Messenger scrub UUIDs and private invites")
+    func whenParsingTier2AIChatCloudAndMessengerLinks_thenTokensScrub() {
         #expect(
             LinkShape.parse(host: "claude.ai", path: "/share/550e8400-e29b-41d4-a716-446655440000")
                 == .workspaceDoc(provider: "Claude", title: nil, breadcrumb: "Shared Chat")
@@ -70,6 +86,14 @@ struct LinkShapeProvidersTests {
         #expect(
             LinkShape.parse(host: "chatgpt.com", path: "/c/550e8400-e29b-41d4-a716-446655440000")
                 == .workspaceDoc(provider: "ChatGPT", title: nil, breadcrumb: "Chat")
+        )
+        #expect(
+            LinkShape.parse(host: "www.perplexity.ai", path: "/search/swift-actor-isolation-AbCd1234EfGh5678")
+                == .workspaceDoc(provider: "Perplexity", title: "swift actor isolation", breadcrumb: "Search")
+        )
+        #expect(
+            LinkShape.parse(host: "www.perplexity.ai", path: "/search/what-is-internationalization")
+                == .workspaceDoc(provider: "Perplexity", title: "what is internationalization", breadcrumb: "Search")
         )
         #expect(
             LinkShape.parse(host: "drive.google.com", path: "/drive/u/0/folders/1a2B3c4D5e6F7g8H9i0J")
@@ -80,6 +104,10 @@ struct LinkShapeProvidersTests {
                 == .workspaceDoc(provider: "Dropbox", title: "Quarterly_Plan.pdf", breadcrumb: "File")
         )
         #expect(
+            LinkShape.parse(host: "www.dropbox.com", path: "/scl/fi/short.tok")
+                == .workspaceDoc(provider: "Dropbox", title: nil, breadcrumb: "File")
+        )
+        #expect(
             LinkShape.parse(host: "m.me", path: "/pestoapp")
                 == .mediaLink(provider: "Messenger", host: "m.me", detail: "Chat", itemHint: "@pestoapp")
         )
@@ -87,9 +115,25 @@ struct LinkShapeProvidersTests {
             LinkShape.parse(host: "m.me", path: "/j/AbCdPrivateGroupInvite")
                 == .mediaLink(provider: "Messenger", host: "m.me", detail: "Group", itemHint: nil)
         )
+    }
+
+    @Test("Tier 2 links: registries, Podcasts, Threads/Bluesky, Substack, Medium, and Obsidian Publish")
+    func whenParsingTier2DeveloperAndPublishingLinks_thenCleanAnatomyShows() {
         #expect(
             LinkShape.parse(host: "www.npmjs.com", path: "/package/@scope/pesto-cli")
                 == .workspaceDoc(provider: "npm", title: "@scope/pesto-cli", breadcrumb: "Package")
+        )
+        #expect(
+            LinkShape.parse(host: "pypi.org", path: "/project/httpx")
+                == .workspaceDoc(provider: "PyPI", title: "httpx", breadcrumb: "Package")
+        )
+        #expect(
+            LinkShape.parse(host: "crates.io", path: "/crates/serde")
+                == .workspaceDoc(provider: "crates.io", title: "serde", breadcrumb: "Crate")
+        )
+        #expect(
+            LinkShape.parse(host: "swiftpackageindex.com", path: "/apple/swift-crypto")
+                == .repository(host: "swiftpackageindex.com", owner: "apple", repo: "swift-crypto", detail: nil)
         )
         #expect(
             LinkShape.parse(host: "podcasts.apple.com", path: "/us/podcast/atp-accidental-tech/id617416468")
@@ -97,6 +141,10 @@ struct LinkShapeProvidersTests {
                     provider: "Apple Podcasts", host: "podcasts.apple.com", detail: "Podcast",
                     itemHint: "atp accidental tech"
                 )
+        )
+        #expect(
+            LinkShape.parse(host: "www.threads.net", path: "/@copypesto/post/C12345")
+                == .mediaLink(provider: "Threads", host: "threads.net", detail: "Post", itemHint: "@copypesto")
         )
         #expect(
             LinkShape.parse(host: "bsky.app", path: "/profile/copypesto.net/post/3abc123")
@@ -115,6 +163,10 @@ struct LinkShapeProvidersTests {
                 == .workspaceDoc(provider: "Medium", title: "designing calm cards", breadcrumb: "@author")
         )
         #expect(
+            LinkShape.parse(host: "medium.com", path: "/p/a1b2c3d4e5f6")
+                == .workspaceDoc(provider: "Medium", title: nil, breadcrumb: "Article")
+        )
+        #expect(
             LinkShape.parse(host: "publish.obsidian.md", path: "/myvault/Projects/Roadmap")
                 == .workspaceDoc(provider: "Obsidian", title: "Roadmap", breadcrumb: "myvault")
         )
@@ -129,6 +181,9 @@ struct LinkShapeProvidersTests {
             ("maps.app.goo.gl", "/abc123"),
             ("cdn.discordapp.com", "/attachments/123/456/img.png"),
             ("en.wikipedia.org", "/wiki/Special:Preferences"),
+            ("en.wikipedia.org", "/wiki/Special%3APreferences"),
+            ("en.wikipedia.org", "/wiki/User_talk%3AFoo"),
+            ("medium.com", "/@author/followers"),
             ("evil.wikipedia.org", "/wiki/Spoofed"),
             ("api.slack.com", "/methods/chat.postMessage"),
             ("www.yahoo.com", "/news/some-story.html")

@@ -4,16 +4,17 @@ import Foundation
 extension LinkShape {
     static func parseGoogleOrAppleMaps(host: String, segments: [String]) -> LinkShape? {
         let isGoogleHost = host == "google.com" || hasSubdomainSuffix(host, ".google.com")
-        guard (isGoogleHost && segments.first == "maps") || host == "maps.apple.com" else { return nil }
+        let isGoogleMaps = (isGoogleHost && segments.first == "maps") || host == "maps.google.com"
+        guard isGoogleMaps || host == "maps.apple.com" else { return nil }
         let provider = host == "maps.apple.com" ? "Apple Maps" : "Google Maps"
 
         if let placeIdx = segments.firstIndex(of: "place"), segments.indices.contains(placeIdx + 1) {
             let decoded = decodeMapSegment(segments[placeIdx + 1])
             if !decoded.isEmpty { return .mapPlace(provider: provider, place: decoded) }
         }
-        if isGoogleHost, let dirIdx = segments.firstIndex(of: "dir") {
+        if isGoogleMaps, let dirIdx = segments.firstIndex(of: "dir") {
             let dest = segments.dropFirst(dirIdx + 1)
-                .last(where: { !$0.hasPrefix("@") && !$0.hasPrefix("data=") })
+                .last(where: { !$0.hasPrefix("@") && !$0.contains("=") })
                 .map(decodeMapSegment)
             let label = if let dest, !dest.isEmpty {
                 "Directions \u{2192} \(dest)"
@@ -22,7 +23,7 @@ extension LinkShape {
             }
             return .mapPlace(provider: provider, place: label)
         }
-        if isGoogleHost, let coordSeg = segments.first(where: { $0.hasPrefix("@") }),
+        if isGoogleMaps, let coordSeg = segments.first(where: { $0.hasPrefix("@") }),
            let formatted = formatMapCoordinates(coordSeg)
         {
             return .mapPlace(provider: provider, place: formatted)
@@ -247,13 +248,12 @@ extension LinkShape {
 
     private static func parseWikipediaLink(host: String, segments: [String]) -> LinkShape? {
         guard segments.count >= 2, segments[0].lowercased() == "wiki" else { return nil }
-        let raw = segments[1]
-        if let colon = raw.firstIndex(of: ":") {
-            let ns = raw[..<colon].lowercased()
+        let decodedRaw = segments[1].removingPercentEncoding ?? segments[1]
+        if let colon = decodedRaw.firstIndex(of: ":") {
+            let ns = decodedRaw[..<colon].replacingOccurrences(of: " ", with: "_").lowercased()
             if wikipediaSkippedNamespaces.contains(ns) { return nil }
         }
-        let decoded = (raw.removingPercentEncoding ?? raw).replacingOccurrences(of: "_", with: " ")
-        let title = sanitizeDisplay(decoded)
+        let title = sanitizeDisplay(decodedRaw.replacingOccurrences(of: "_", with: " "))
         guard !title.isEmpty else { return nil }
         return .workspaceDoc(provider: "Wikipedia", title: title, breadcrumb: host)
     }
@@ -345,8 +345,12 @@ extension LinkShape {
 
     private static func stripTrailingTokenSlug(_ segment: String) -> String? {
         let parts = segment.split(separator: "-")
-        guard parts.count >= 2 else { return humanizeSlug(segment) }
-        if let last = parts.last, last.count >= 12 {
+        guard parts.count >= 2 else {
+            return looksOpaqueID(segment) ? nil : humanizeSlug(segment)
+        }
+        if let last = parts.last, last.count >= 12,
+           last.contains(where: { $0.isNumber || $0.isUppercase || $0 == "." || $0 == "_" })
+        {
             let stem = parts.dropLast().joined(separator: "-")
             return stem.isEmpty ? nil : humanizeSlug(stem)
         }
@@ -371,11 +375,12 @@ extension LinkShape {
             return .workspaceDoc(provider: "Dropbox", title: nil, breadcrumb: "Folder")
         }
         if (first == "scl" && second == "fi") || first == "s" {
-            let filename = segments.last.flatMap { seg -> String? in
+            let hasFileSegment = (first == "scl" && segments.count >= 4) || (first == "s" && segments.count >= 3)
+            let filename = hasFileSegment ? segments.last.flatMap { seg -> String? in
                 guard seg.contains("."), !looksOpaqueID(seg) else { return nil }
                 let clean = sanitizeDisplay(seg.removingPercentEncoding ?? seg)
                 return clean.isEmpty ? nil : clean
-            }
+            } : nil
             return .workspaceDoc(provider: "Dropbox", title: filename, breadcrumb: "File")
         }
         return .workspaceDoc(provider: "Dropbox", title: nil, breadcrumb: nil)
@@ -440,12 +445,19 @@ extension LinkShape {
             return .workspaceDoc(provider: "Substack", title: humanizeSlug(segments[1]), breadcrumb: sub)
         }
         if displayHost == "medium.com", segments.count >= 2 {
+            let firstLower = segments[0].lowercased()
+            if firstLower == "p" {
+                return .workspaceDoc(provider: "Medium", title: nil, breadcrumb: "Article")
+            }
             let reserved: Set = ["tag", "search", "plans", "about", "m", "me", "membership", "topics"]
-            guard !reserved.contains(segments[0].lowercased()) else { return nil }
+            guard !reserved.contains(firstLower) else { return nil }
+            let profileTabs: Set = ["about", "followers", "following", "lists"]
+            if segments.count == 2, segments[0].hasPrefix("@"), profileTabs.contains(segments[1].lowercased()) {
+                return nil
+            }
             let slug = stripMediumHexSuffix(segments[segments.count - 1])
             guard let title = slug else { return nil }
-            let pub = segments[0]
-            return .workspaceDoc(provider: "Medium", title: title, breadcrumb: pub)
+            return .workspaceDoc(provider: "Medium", title: title, breadcrumb: segments[0])
         }
         return nil
     }

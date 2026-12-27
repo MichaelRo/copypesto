@@ -6,25 +6,29 @@ import SwiftUI
 /// button, so adding it never asks for permission; the clipboard is not read to show it.
 struct ClipboardOfferBanner: View {
     @Environment(MobileAppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
+        BannerRow {
             Text("Add what you copied")
-            Spacer(minLength: 8)
-            PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
-                Task { await appState.takeClipboardOffer(providers) }
+                .fixedSize(horizontal: false, vertical: true)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            HStack(spacing: 10) {
+                PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
+                    Task { await appState.takeClipboardOffer(providers) }
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonBorderShape(.capsule)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                Button("Not Now", systemImage: "xmark") { appState.dismissClipboardOffer() }
+                    .labelStyle(.iconOnly)
+                    .pestoQuiet()
             }
-            .labelStyle(.titleAndIcon)
-            .buttonBorderShape(.capsule)
-            Button("Not Now", systemImage: "xmark") { appState.dismissClipboardOffer() }
-                .labelStyle(.iconOnly)
-                .foregroundStyle(.secondary)
         }
-        .font(.subheadline)
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .padding(.vertical, 8)
-        .mobileGlassChrome(in: .capsule, interactive: true)
+        .bannerChrome()
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)

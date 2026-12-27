@@ -110,7 +110,8 @@ struct LibraryCardRenderingTests {
     }
 
     private func sampleCases(in context: ModelContext, pic: UIImage) -> [RenderCase] {
-        textCases(in: context) + mediaAndCoveredCases(in: context, pic: pic) + fittedPictureCases(in: context)
+        textCases(in: context) + glyphNameAndDigitCases(in: context) + mediaAndCoveredCases(in: context, pic: pic) +
+            fittedPictureCases(in: context)
     }
 
     private func textCases(in context: ModelContext) -> [RenderCase] {
@@ -159,6 +160,34 @@ struct LibraryCardRenderingTests {
                 name: "snippet",
                 item: makeItem(in: context, type: .text, preview: "Thanks, {{date}}"),
                 face: PestoMobile.CardFace.decide(.init(type: .text, text: "Thanks, {{date}}", isConcealed: false))
+            )
+        ]
+    }
+
+    private func glyphNameAndDigitCases(in context: ModelContext) -> [RenderCase] {
+        let invite = makeItem(
+            in: context, type: .text,
+            preview: #"{{input:Guest}}, pesto night is on {{choice:Day options="Friday|Saturday"}}"#
+        )
+        invite.isPinned = true
+        let card = makeItem(
+            in: context, type: .text, preview: "", sensitivity: .creditCard, maskedPreview: "•••• •••• •••• 4242"
+        )
+        return [
+            RenderCase(
+                name: "emoji",
+                item: makeItem(in: context, type: .text, preview: "🍝"),
+                face: PestoMobile.CardFace.decide(.init(type: .text, text: "🍝", isConcealed: false))
+            ),
+            RenderCase(
+                name: "snippet-names",
+                item: invite,
+                face: PestoMobile.CardFace.decide(.init(type: .text, text: invite.cardText, isConcealed: false))
+            ),
+            RenderCase(
+                name: "card-number-covered",
+                item: card,
+                face: PestoMobile.CardFace.decide(.init(type: .text, text: "", isConcealed: true, isSecret: true))
             )
         ]
     }
@@ -239,6 +268,11 @@ struct LibraryCardRenderingTests {
                 face: PestoMobile.CardFace.decide(.init(type: .color, text: "#2F7A49", isConcealed: true))
             )
         ]
+    }
+
+    @Test("a card number's short mask keeps the last four digits, the only part that tells one card from another")
+    func whenACardNumberIsShortened_thenItsLastFourDigitsStay() {
+        #expect(SecretMaskText.short("•••• •••• •••• 4242") == "•••• 4242")
     }
 
     @Test("every card kind and state renders in light and dark")

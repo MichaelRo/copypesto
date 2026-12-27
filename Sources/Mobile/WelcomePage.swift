@@ -14,13 +14,15 @@ struct WelcomePage<Art: View, Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
     @AccessibilityFocusState private var titleIsFocused: Bool
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { proxy in
+            let overflows = isOverflowing(proxy.size.height)
             ScrollView {
                 VStack(spacing: 18) {
                     if !typeSize.isAccessibilitySize {
-                        art.frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 220 : 340).padding(.bottom, 4)
+                        art.frame(maxWidth: artWidth(in: proxy.size.height)).padding(.bottom, 4)
                     }
                     VStack(spacing: 10) {
                         Text(title)
@@ -38,12 +40,16 @@ struct WelcomePage<Art: View, Content: View>: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
-                .padding(.bottom, typeSize.isAccessibilitySize ? 40 : 16)
+                .padding(.bottom, overflows ? 40 : 16)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .mask(alignment: .top) { scrollFade }
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentSize.height) { _, height in
+                // The room the fade needs is not counted, or a page that just fits would switch it on and off.
+                contentHeight = height - (overflows ? 24 : 0)
+            }
+            .mask(alignment: .top) { scrollFade(overflows) }
             .onChange(of: isActive) { _, active in
                 guard active else { return }
                 Task { titleIsFocused = true }
@@ -51,10 +57,20 @@ struct WelcomePage<Art: View, Content: View>: View {
         }
     }
 
-    /// At accessibility sizes the text runs under the buttons, so its lower edge fades out instead of being cut.
+    /// The art gives way first on a short screen: at most a third of the page's height, so the words stay on it.
+    private func artWidth(in height: CGFloat) -> CGFloat {
+        let widest: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 220 : 340
+        return min(widest, max(160, height * 0.42))
+    }
+
+    private func isOverflowing(_ height: CGFloat) -> Bool {
+        typeSize.isAccessibilitySize || contentHeight > height + 1
+    }
+
+    /// Text that runs under the buttons fades out at its lower edge instead of being cut.
     @ViewBuilder
-    private var scrollFade: some View {
-        if typeSize.isAccessibilitySize {
+    private func scrollFade(_ overflows: Bool) -> some View {
+        if overflows {
             VStack(spacing: 0) {
                 Rectangle()
                 LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 28)

@@ -20,6 +20,7 @@ struct CardFootLineView: View {
     /// The person's mark (ADR 0015), drawn before the pin.
     var mark: CardMarkDisplay?
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(spacing: 6) {
@@ -35,7 +36,7 @@ struct CardFootLineView: View {
             marks.modifier(PillGround(isOn: onPicture && hasMarks))
         }
         .font(.caption)
-        .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondary))
+        .foregroundStyle(ink ?? AdaptiveContrast.quiet(contrast))
         .lineLimit(1)
         .accessibilityHidden(true)
     }

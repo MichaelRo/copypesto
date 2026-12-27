@@ -161,7 +161,7 @@ struct InsertPickerView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Text("Clips only, never passwords")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .background(ground.opacity(0.92))
@@ -287,7 +287,7 @@ private struct AutoFillSnippetSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(field.label)
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .pestoQuiet()
                                     .accessibilityHidden(true)
                                 TextField(
                                     field.defaultValue ?? field.label,

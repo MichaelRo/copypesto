@@ -100,4 +100,21 @@ struct LinkDisplayTests {
         #expect(LinkDisplay.parse("http://[::1]:8080/x") == LinkDisplay(host: "[::1]:8080", rest: "/x"))
         #expect(LinkDisplay.parse("http://[2001:db8::7]/x")?.host == "[2001:db8::7]")
     }
+
+    @Test("a page's own name is shown only when its address bears it out", arguments: [
+        ("GitHub", "https://github.com/a", "GitHub"), ("BBC News", "https://www.bbc.co.uk/news", "BBC News"),
+        ("The Verge", "https://www.theverge.com/x", "The Verge"), (
+            "Apple",
+            "https://apple.evil.example/id",
+            "apple.evil.example"
+        ),
+        ("Apple", "https://evil-apple.com", "evil-apple.com"), ("Apple", "https://app.com", "app.com"),
+        ("Hacker News", "https://news.ycombinator.com/item", "news.ycombinator.com"),
+        ("PayPal", "https://paypal.xyz.com", "paypal.xyz.com"), ("BBC", "https://www.bbc.com/news", "BBC"),
+        ("IBM", "https://research.ibm.com", "IBM")
+    ])
+    func whenAPageNamesItself_thenOnlyAFittingNameIsShown(claimed: String, address: String, shown: String) {
+        #expect(LinkDisplay.siteName(claimed, of: address) == shown)
+        #expect(LinkDisplay.siteName(nil, of: address) == LinkDisplay.parse(address)?.host)
+    }
 }

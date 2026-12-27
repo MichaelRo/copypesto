@@ -324,11 +324,11 @@ struct LibraryGrid: View {
     private var snippetPlaceholderHint: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "curlybraces")
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .accessibilityHidden(true)
             Text("Snippets fill in placeholders like {{date}} or {{name}} when copied.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
             Spacer(minLength: 4)
             Button {
                 withAnimation(Motion.animation(.pestoQuick)) {
@@ -337,7 +337,7 @@ struct LibraryGrid: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                     .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
                     .contentShape(.rect)
             }
@@ -350,7 +350,7 @@ struct LibraryGrid: View {
     private var notSavedBanner: some View {
         Label("Nothing is saved this session: the history could not be opened on disk.", systemImage: "bolt.slash")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .pestoQuiet()
             .padding(.horizontal, CardGridLayout.margin)
     }
 }

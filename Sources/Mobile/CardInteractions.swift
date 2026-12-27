@@ -52,7 +52,7 @@ struct CardAccessibility: ViewModifier {
                 isPinned: item.isPinned, mark: card.markDisplay?.spoken
             ))
             .accessibilityHint(
-                Text(selecting ? "Selects or deselects the clip." : "Copies the clip.")
+                Text(hint(selecting: selecting))
             )
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(selecting && card.isSelected ? .isSelected : [])
@@ -63,9 +63,11 @@ struct CardAccessibility: ViewModifier {
                     card.copy()
                 }
             }
-            .accessibilityAction(named: Text("Edit")) { card.library.open(item.id) }
+            .accessibilityAction(named: Text("Details")) { card.library.open(item.id) }
             .accessibilityAction(named: Text(item.isPinned ? "Unpin" : "Pin")) { card.togglePin() }
-            .modifier(OptionalAction(name: "Share", isOffered: !concealment.isConcealed) { card.share() })
+            .modifier(OptionalAction(
+                name: "Share", isOffered: !concealment.isConcealed && item.type != .file
+            ) { card.share() })
             .modifier(OptionalAction(
                 name: "Show",
                 isOffered: card.isCoveredForPrivacy
@@ -78,6 +80,11 @@ struct CardAccessibility: ViewModifier {
                     || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
             ) { card.hide() })
             .accessibilityAction(named: Text("Delete")) { card.delete() }
+    }
+
+    private func hint(selecting: Bool) -> LocalizedStringKey {
+        if selecting { return "Selects or deselects the clip." }
+        return card.item.type == .file ? "Says where the file is." : "Copies the clip."
     }
 }
 

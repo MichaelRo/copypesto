@@ -43,7 +43,7 @@ struct PictureCardFace<Foot: View>: View {
                         if let subtitle {
                             Text(subtitle)
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .pestoQuiet()
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }

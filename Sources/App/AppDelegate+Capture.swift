@@ -23,6 +23,7 @@ extension AppDelegate {
                 ThumbnailCache.shared.clear()
                 ThumbnailService.clearAll()
                 LinkPreviewCache.shared.clear()
+                ColorStringDetector.clearCache()
                 self?.appState.historyStore?.dropSearchText()
                 self?.appState.dismissUndoOffer()
                 QuickLookPreviewController.sweepStaleTempFiles()

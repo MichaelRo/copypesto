@@ -219,7 +219,7 @@ extension AppDelegate: NSMenuDelegate {
                 MenuBarLidLift.Conditions(
                     reduceMotion: Motion.reduceMotion,
                     historyLocked: state.isHistoryLocked,
-                    contentHidden: state.isContentHiddenManually,
+                    contentHidden: self?.isContentCoveredNow == true,
                     capturePaused: state.isCapturingPaused,
                     menuOpen: self?.statusItem?.button?.isHighlighted == true,
                     iconOnScreen: self?.menuBarIconIsOnScreen == true
@@ -271,6 +271,7 @@ extension AppDelegate: NSMenuDelegate {
         withObservationTracking {
             _ = appState.isCapturingPaused
             _ = appState.isContentHiddenManually
+            _ = appState.isScreenBeingShared
             _ = appState.isHistoryLocked
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackStatusItemState() }
@@ -284,7 +285,7 @@ extension AppDelegate: NSMenuDelegate {
         button.toolTip = String(localized: "Pesto")
         if appState.isHistoryLocked {
             button.image = lockedStatusItemImage()
-        } else if appState.isContentHiddenManually {
+        } else if isContentCoveredNow {
             button.image = hiddenStatusItemImage()
         } else if appState.isCapturingPaused {
             button.image = pausedStatusItemImage()
@@ -294,7 +295,7 @@ extension AppDelegate: NSMenuDelegate {
         var states: [String] = []
         if appState.isCapturingPaused { states.append(String(localized: "Capturing paused")) }
         if appState.isHistoryLocked { states.append(String(localized: "History locked")) }
-        if appState.isContentHiddenManually { states.append(String(localized: "Clip contents hidden")) }
+        if isContentCoveredNow { states.append(String(localized: "Clip contents hidden")) }
         button.setAccessibilityValue(states.isEmpty ? nil : states.joined(separator: ", "))
     }
 
@@ -366,9 +367,9 @@ extension AppDelegate: NSMenuDelegate {
             shortcut: .toggleCapture
         ))
         menu.addItem(makeItem(
-            appState.isContentHiddenManually ? "Show Clip Contents" : "Hide Clip Contents",
+            isContentCoveredNow ? "Show Clip Contents" : "Hide Clip Contents",
             action: #selector(statusToggleContentHidden),
-            shortcut: .toggleClipContents
+            shortcut: isContentCoveredNow && !appState.isContentHiddenManually ? nil : .toggleClipContents
         ))
         if AppDefaults.store.value(for: Setting.biometricLockEnabled) {
             if appState.isHistoryLocked {
@@ -477,7 +478,7 @@ extension AppDelegate: NSMenuDelegate {
 
     @objc
     func statusToggleContentHidden() {
-        appState.isContentHiddenManually.toggle()
+        if isContentCoveredNow { appState.showClipContents() } else { appState.isContentHiddenManually = true }
     }
 
     @objc

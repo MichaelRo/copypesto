@@ -11,7 +11,7 @@ struct ShortcutsSettings: View {
     var body: some View {
         Group {
             shortcutsSection
-            HistoryLockGate { PinnedShortcutsSection() }
+            HistoryLockGate(showsClips: true) { PinnedShortcutsSection() }
             shelfKeysSection
         }
         .onReceive(NotificationCenter.default.publisher(for: .hotkeyConflictDetected)) { note in

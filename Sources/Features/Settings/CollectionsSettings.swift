@@ -50,9 +50,11 @@ struct SnippetsSettings: View {
     @Environment(AppState.self) private var appState: AppState
     @State private var addRequest = 0
     @State private var draft: SnippetEditorDraft?
+    @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
 
     private var canEdit: Bool {
         appState.historyContainer != nil && !appState.isHistoryLocked
+            && !appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
     }
 
     var body: some View {
@@ -66,8 +68,10 @@ struct SnippetsSettings: View {
                     .disabled(!canEdit)
             }
             if let container = appState.historyContainer {
-                HistoryLockGate { SnippetsView(editor: $draft, addRequest: addRequest).modelContainer(container) }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HistoryLockGate(showsClips: true) {
+                    SnippetsView(editor: $draft, addRequest: addRequest).modelContainer(container)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView(
                     "Snippets unavailable",

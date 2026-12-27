@@ -335,7 +335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await MainActor.run { self?.statusToggleCapture() }
         }
         appState.hotkeyController.onToggleClipContents = { [weak self] in
-            await MainActor.run { self?.statusToggleContentHidden() }
+            await MainActor.run { self?.appState.isContentHiddenManually.toggle() }
         }
         appState.hotkeyController.onPinnedHotkey = { [weak self] slot in
             self?.triggerPinnedHotkey(slot: slot)
@@ -410,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func togglePinnedWindow() {
         if keychainPageComesFirst() { return }
+        lookForScreenShare()
         pinnedWindowController.toggle()
     }
 
@@ -454,6 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            let pid = frontmost?.processIdentifier,
            let cursorRect = CursorPositionDetector.cursorRect(for: pid)
         {
+            lookForScreenShare()
             presentQuickMenu(near: cursorRect)
             return
         }
@@ -462,6 +464,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !appState.isHistoryLocked, appState.historyStore?.catchUpIfNeeded() == true {
             appState.shelfCatchUpGeneration &+= 1
         }
+        lookForScreenShare()
         appState.isOverlayVisible = true
         ensureOverlayController().show()
         appState.checkAndApplyBiometricLock()

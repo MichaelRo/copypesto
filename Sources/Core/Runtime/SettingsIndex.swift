@@ -252,7 +252,7 @@ public enum SettingsIndex {
             "forget"
         ),
         entry(
-            "History lock (Touch ID)",
+            "History lock",
             "Privacy",
             "History lock",
             "touch id",
@@ -270,9 +270,9 @@ public enum SettingsIndex {
             "mirror"
         ),
         entry(
-            "Ask for Touch ID again after",
+            "Ask again after",
             "Privacy",
-            "Ask for Touch ID again after",
+            "Ask again after",
             "touch id",
             "password",
             "reveal",

@@ -173,7 +173,8 @@ extension AppDelegate {
     private func resolveFills(for text: String, title: String, in item: ClipboardItem) async -> SnippetFills? {
         let fields = FillInParser.fields(in: text)
         let remembers = AppDefaults.store.value(for: Setting.rememberFillIns)
-        let initial = SnippetFills.initial(for: fields, remembered: remembers ? item.metadata.fieldMemory ?? [:] : [:])
+        let remembered = remembers && !isContentCoveredNow ? item.metadata.fieldMemory ?? [:] : [:]
+        let initial = SnippetFills.initial(for: fields, remembered: remembered)
         guard !fields.isEmpty else { return initial }
         guard let asked = await fillInPrompt.ask(title: title, fields: fields, initial: initial) else {
             Self.pasteLogger.notice("[end] outcome=fill-in-cancelled")

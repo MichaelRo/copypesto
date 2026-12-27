@@ -467,6 +467,10 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
 - **Cards like the app's** (ADRs 0022, 0023): with sync on and clips from the Mac, keyboard, AutoFill and widget cards lead
   their foot line with the app's icon and glow faintly in its color, light and dark; Increase Contrast turns the glow
   off; a tinted or clear Home Screen and the Mac's desktop widget show no glow or icon.
+- **Light and dark** (ADR 0022): with Pesto's keyboard open in Calendar and in Safari, `xcrun simctl ui booted
+  appearance dark` and `light` change the keys, cards and ground together. A UI test that sets
+  `XCUIDevice.shared.appearance` pins the simulator's look until it restarts. On iOS 18, also a field that asks for a
+  dark keyboard on a light phone.
 - **Language key** (ADR 0022): with English and Hebrew keyboards, the search page shows EN beside 123; a tap shows HE
   and Hebrew letters; with one keyboard there is no key. Holding space still switches.
 - **Scrolling the row** (with 20 or more clips, some pictures): fling the cards left, and while they still glide fling

@@ -21,5 +21,15 @@ struct GlobeKey: UIViewRepresentable {
         return button
     }
 
-    func updateUIView(_: UIButton, context _: Context) {}
+    /// A system button sizes its symbol by the phone's own text size, past the keyboard's limit.
+    func updateUIView(_ button: UIButton, context: Context) {
+        let size = UITraitCollection(
+            preferredContentSizeCategory: UIContentSizeCategory(context.environment.dynamicTypeSize)
+        )
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: size)
+        button.setPreferredSymbolConfiguration(
+            UIImage.SymbolConfiguration(font: font, scale: .large),
+            forImageIn: .normal
+        )
+    }
 }

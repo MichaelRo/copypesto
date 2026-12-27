@@ -1,32 +1,29 @@
 // SPDX-License-Identifier: MIT
+import PestoCore
 import SwiftUI
-import UIKit
 
-/// The App Switcher keeps a picture of the app as it left (ADR 0020): when the scene enters the background while
-/// unlocked, a window above sheets covers it calmly so no card, detail or editor appears in the snapshot, while
-/// `.inactive` system prompts such as Face ID are never obscured.
+/// Keeps a calm cover over Pesto in the App Switcher (ADR 0020), one per scene. It sits behind the library and only
+/// finds the scene; `PrivacyCoverWindow` does the covering.
 struct PrivacyCoverHost: UIViewRepresentable {
-    let covers: Bool
-
-    static func covers(in phase: ScenePhase, isLocked: Bool = false) -> Bool {
-        phase == .background && !isLocked
-    }
+    @Environment(MobileAppState.self) private var appState
 
     func makeUIView(context _: Context) -> PrivacyCoverAnchor {
-        PrivacyCoverAnchor()
+        PrivacyCoverAnchor(lock: .init(
+            isOn: { [appState] in appState.historyLock.isEnabled },
+            isLockedNow: { [appState] in appState.isHistoryLockedNow() }
+        ))
     }
 
-    func updateUIView(_ view: PrivacyCoverAnchor, context _: Context) {
-        view.setCovering(covers)
-    }
+    func updateUIView(_: PrivacyCoverAnchor, context _: Context) {}
 }
 
 final class PrivacyCoverAnchor: UIView {
-    private var cover: UIWindow?
-    private var covers = false
+    private let lock: PrivacyCoverWindow.Lock
+    private var cover: PrivacyCoverWindow?
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(lock: PrivacyCoverWindow.Lock) {
+        self.lock = lock
+        super.init(frame: .zero)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
     }
@@ -38,54 +35,7 @@ final class PrivacyCoverAnchor: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        apply()
-    }
-
-    func setCovering(_ covering: Bool) {
-        covers = covering
-        apply()
-    }
-
-    private func apply() {
-        guard covers else {
-            cover?.isHidden = true
-            return
-        }
-        guard let scene = window?.windowScene else { return }
-        let shown = cover ?? Self.makeCover(in: scene)
-        cover = shown
-        shown.isHidden = false
-    }
-
-    private static func makeCover(in scene: UIWindowScene) -> UIWindow {
-        let window = UIWindow(windowScene: scene)
-        window.windowLevel = .alert + 1
-        let host = UIHostingController(rootView: PrivacyCoverView())
-        host.view.backgroundColor = .systemBackground
-        window.rootViewController = host
-        return window
-    }
-}
-
-struct PrivacyCoverView: View {
-    @Environment(\.pestoAccent) private var accent
-
-    var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            VStack(spacing: 12) {
-                Image(systemName: "lock.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(accent)
-                    .accessibilityHidden(true)
-                Text("Pesto")
-                    .font(.headline)
-            }
-            .padding(28)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(MobileAccessibilityID.privacyCover)
-        .accessibilityLabel(Text("Pesto"))
+        guard let scene = window?.windowScene, cover?.windowScene !== scene else { return }
+        cover = PrivacyCoverWindow(scene: scene, lock: lock)
     }
 }

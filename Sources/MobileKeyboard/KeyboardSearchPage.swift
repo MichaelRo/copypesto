@@ -229,7 +229,13 @@ struct KeyboardSearchPage: View {
             .padding(.vertical, 2)
         }
         .keyboardScrollEdgesHidden()
-        .id(query.search ?? "")
+        .id(Self.rowIdentity(search: query.search, isRTL: activeLayout.isRTL))
+    }
+
+    /// The matches start at their first card for each search, and again when the letters change direction: the row
+    /// turns around and would keep its place, which is then the oldest end.
+    static func rowIdentity(search: String?, isRTL: Bool) -> String {
+        "\(isRTL ? "rtl" : "ltr")-\(search ?? "")"
     }
 
     @ViewBuilder

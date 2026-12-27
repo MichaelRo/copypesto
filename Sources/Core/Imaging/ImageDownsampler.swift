@@ -272,11 +272,11 @@ public enum ImageDownsampler {
         return frames
     }
 
-    private static func imageSource(_ data: Data) -> CGImageSource? {
+    static func imageSource(_ data: Data) -> CGImageSource? {
         CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
     }
 
-    private static func thumbnailOptions(maxPixel: Int) -> CFDictionary {
+    static func thumbnailOptions(maxPixel: Int) -> CFDictionary {
         [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

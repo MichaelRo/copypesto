@@ -277,7 +277,13 @@ public extension SyncController {
             }
         }
         inFlightWork?.cancel()
-        inFlightWork = Task { _ = try? await resetTask.value }
+        inFlightWork = Task {
+            await withTaskCancellationHandler {
+                _ = try? await resetTask.value
+            } onCancel: {
+                resetTask.cancel()
+            }
+        }
         let next = try await withTaskCancellationHandler {
             try await resetTask.value
         } onCancel: {

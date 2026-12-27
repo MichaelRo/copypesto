@@ -318,11 +318,12 @@ struct RestoreSheet: View {
     }
 
     private func done(_ summary: BackupRestoreSummary, settings: RestoreSettingsOutcome?) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let already = summary.alreadyHad > 0 ? " \(CountText.alreadyHere(summary.alreadyHad))" : ""
+        return VStack(alignment: .leading, spacing: 12) {
             if summary.restored > 0 || summary.collections > 0 {
-                Text("Restored \(restoredWords(summary)). \(CountText.alreadyHere(summary.alreadyHad))")
+                Text("Restored \(restoredWords(summary)).\(already)")
             } else if summary.alreadyHad > 0 || settings == nil {
-                Text("Nothing new to restore. \(CountText.alreadyHere(summary.alreadyHad))")
+                Text("Nothing new to restore.\(already)")
             }
             if let settings {
                 Text(settings.note).pestoCaption()

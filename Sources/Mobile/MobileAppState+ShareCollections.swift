@@ -43,24 +43,37 @@ extension MobileAppState {
 
     @discardableResult
     func writeShareCollections() -> Task<Void, Never>? {
-        shareCollectionsWrite?.cancel()
+        let previous = shareCollectionsWrite
+        previous?.cancel()
         shareCollectionsGeneration &+= 1
         let expectedGeneration = shareCollectionsGeneration
         guard keyRecoveryState == nil, !isHistoryLockedNow(), let container = historyContainer,
               let target = activeShareCollectionsTarget else
         {
-            removeShareCollections()
+            removeShareCollections(waitingOn: previous)
             return nil
         }
         let locked = LockedCollections.current()
         let task = Task { [weak self] in
+            await previous?.value
             do {
-                let snapshot = try await Self.buildShareCollectionsOffMain(container: container, lockedIDs: locked)
                 guard !Task.isCancelled, let self,
                       self.shareCollectionsGeneration == expectedGeneration,
                       self.keyRecoveryState == nil,
                       !self.isHistoryLockedNow() else { return }
+                let snapshot = try await Self.buildShareCollectionsOffMain(container: container, lockedIDs: locked)
+                guard !Task.isCancelled,
+                      self.shareCollectionsGeneration == expectedGeneration,
+                      self.keyRecoveryState == nil,
+                      !self.isHistoryLockedNow() else { return }
                 try await Self.writeShareCollectionsOffMain(snapshot: snapshot, target: target)
+                if self.shareCollectionsGeneration != expectedGeneration
+                    || self.keyRecoveryState != nil
+                    || self.isHistoryLockedNow(),
+                    self.shareCollectionsWrite == nil
+                {
+                    target.file.remove()
+                }
             } catch is CancellationError {
                 return
             } catch {
@@ -77,11 +90,23 @@ extension MobileAppState {
     }
 
     func removeShareCollections() {
-        shareCollectionsWrite?.cancel()
+        let inFlight = shareCollectionsWrite
+        inFlight?.cancel()
         shareCollectionsWrite = nil
         shareCollectionsGeneration &+= 1
+        removeShareCollections(waitingOn: inFlight)
+    }
+
+    private func removeShareCollections(waitingOn inFlight: Task<Void, Never>?) {
         guard let target = activeShareCollectionsTarget else { return }
         target.file.remove()
+        guard let inFlight else { return }
+        let expected = shareCollectionsGeneration
+        shareCollectionsWrite = Task { [weak self] in
+            await inFlight.value
+            guard let self, self.shareCollectionsGeneration == expected else { return }
+            target.file.remove()
+        }
     }
 
     /// Waits until any in-flight share-collections writes have finished.

@@ -109,7 +109,9 @@ struct LinkDisplayTests {
             "apple.evil.example"
         ),
         ("Apple", "https://evil-apple.com", "evil-apple.com"), ("Apple", "https://app.com", "app.com"),
-        ("Hacker News", "https://news.ycombinator.com/item", "news.ycombinator.com")
+        ("Hacker News", "https://news.ycombinator.com/item", "news.ycombinator.com"),
+        ("PayPal", "https://paypal.xyz.com", "paypal.xyz.com"), ("BBC", "https://www.bbc.com/news", "BBC"),
+        ("IBM", "https://research.ibm.com", "IBM")
     ])
     func whenAPageNamesItself_thenOnlyAFittingNameIsShown(claimed: String, address: String, shown: String) {
         #expect(LinkDisplay.siteName(claimed, of: address) == shown)

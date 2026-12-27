@@ -32,11 +32,17 @@ public struct LinkDisplay: Equatable, Sendable {
         return words.contains(label) || words.joined() == label ? claimed : host
     }
 
-    /// `github` of www.github.com and `bbc` of www.bbc.co.uk: a short second level (`co`, `com`) belongs to the ending.
+    private static let countrySecondLevels: Set = [
+        "ac", "co", "com", "edu", "go", "gob", "gov", "gouv", "ltd", "mil", "muni", "ne", "net", "nhs", "or", "org",
+        "plc"
+    ]
+
+    /// `github` of www.github.com and `bbc` of www.bbc.co.uk, where `co` belongs to the country's ending.
     private static func registeredLabel(of host: String) -> String? {
         let labels = host.lowercased().split(separator: ".")
         guard labels.count > 1 else { return nil }
-        let isSharedEnding = labels.count > 2 && labels[labels.count - 2].count <= 3
+        let isSharedEnding = labels.count > 2 && labels[labels.count - 1].count == 2
+            && countrySecondLevels.contains(String(labels[labels.count - 2]))
         return labels[labels.count - (isSharedEnding ? 3 : 2)].replacingOccurrences(of: "-", with: "")
     }
 

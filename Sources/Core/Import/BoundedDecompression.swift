@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-#if os(macOS)
 import Compression
 import Foundation
 
@@ -45,4 +44,3 @@ enum BoundedDecompression {
         }
     }
 }
-#endif

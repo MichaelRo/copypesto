@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-#if os(macOS)
 import Foundation
 
 /// Why an entry of another app's library is not brought in.
@@ -44,4 +43,3 @@ public struct ImportLeftOut: Equatable, Sendable {
         }
     }
 }
-#endif

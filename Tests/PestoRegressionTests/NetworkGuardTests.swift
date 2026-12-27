@@ -44,7 +44,6 @@ struct NetworkGuardTests {
         "Sources/Core/Crypto/QuickInsert/QuickInsertSidecarFolder.swift", // sealed picture sidecars on disk
         "Sources/Core/Crypto/SealedFile.swift", // local sealed file store
         "Sources/Core/Import/FlycutLibraryReader.swift", // local Flycut plist import
-        "Sources/Core/Import/UnclutterLibraryReader.swift", // local Unclutter plist import
         "Sources/Core/Paste/PasteRecorder.swift", // UI-test local paste log
         "Sources/Core/Pasteboard/PasteboardWatcher.swift", // UI-test local copy-source file
         "Sources/Core/Runtime/KeyboardSizeStore.swift", // local app-group size preference file

@@ -7273,6 +7273,28 @@
         }
       }
     },
+    "Undo cannot take back more than %lld clips at once." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Undo cannot take back more than %lld clip at once."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Undo cannot take back more than %lld clips at once."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Unlock in Pesto" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -244,6 +244,32 @@ struct SyncCopiedAtTests {
         #expect(try world.clip("note", on: b) != nil)
     }
 
+    @Test("a clip that outlived a deletion ends the same everywhere, though one device refused an edit from before it")
+    func whenAnEditIsOlderThanTheDeletion_thenTheDevicesStillAgree() async throws {
+        let world = try await clockedWorld()
+        let (a, b, c) = (world.macs[0], world.macs[1], world.macs[2])
+        try await world.copy("note", on: a)
+        let first = try await world.publish(from: a)
+        try await world.apply(first, on: b)
+        try await world.apply(first, on: c)
+        try world.setTitle("From C", of: "note", on: c)
+        let edit = try await world.publish(from: c)
+        world.tick()
+        let id = try #require(try world.clip("note", on: b)).id
+        try await b.service.deleteItem(id: id)
+        let deletion = try await world.publish(from: b)
+        try await world.apply(edit, on: b)
+
+        try await world.copy("note", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        try await world.apply(edit, on: a)
+        try await world.apply(deletion, on: a)
+        try await world.apply(world.publish(from: a), on: b)
+
+        #expect(try world.clip("note", on: a)?.customTitle == "From C")
+        #expect(try world.clip("note", on: b)?.customTitle == "From C")
+    }
+
     @Test("a clip never copied again keeps the fingerprint it had, so an update sends nothing")
     func whenNeverCopiedAgain_thenTheFingerprintIsUnchanged() {
         let item = ClipboardItem(

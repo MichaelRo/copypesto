@@ -106,11 +106,11 @@ struct MobileInboxTests {
         #expect(saved.collectionID == manual.id)
 
         // Locking a collection removes it immediately from share-collections.pestoshare.
-        let priorLocked = AppDefaults.store.value(for: Setting.lockedCollections)
-        defer { AppDefaults.store.set(priorLocked, forKey: Setting.lockedCollections.name) }
-        #expect(await library.state.setCollection(manual.id, locked: true))
-        await library.state.shareCollectionsSettled()
-        #expect(!file.exists)
+        try await AppDefaults.withIsolatedStore {
+            #expect(await library.state.setCollection(manual.id, locked: true))
+            await library.state.shareCollectionsSettled()
+            #expect(!file.exists)
+        }
 
         // Clear History must also keep the share collections snapshot absent.
         await library.state.clearHistory()

@@ -383,7 +383,6 @@ struct ClipCard: View {
         let byteSize: Int
         let pixelWidth: Int?
         let pixelHeight: Int?
-        let ogImageByteCount: Int
         let detectedLanguage: String?
         let metadataNonce: Data?
 
@@ -400,7 +399,6 @@ struct ClipCard: View {
             byteSize = item.byteSize
             pixelWidth = item.pixelWidth
             pixelHeight = item.pixelHeight
-            ogImageByteCount = item.ogImageThumbnail?.count ?? 0
             detectedLanguage = item.detectedLanguage
             metadataNonce = item.metadataNonce
         }

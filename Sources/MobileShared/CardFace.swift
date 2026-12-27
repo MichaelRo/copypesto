@@ -42,6 +42,7 @@ enum CardFace: Equatable {
     static func decide(_ input: Input) -> CardFace {
         if input.isConcealed { return .covered(isSecret: input.isSecret) }
         if input.isSecret { return input.type == .image ? .shownSecretPicture : .shownSecret }
+        if input.type == .url, input.hasLinkPicture { return .linkPicture }
         let colorFill = input.type == .color ? ColorLiteralParser.color(fromWholeString: input.text) : nil
         let specimen = CardSpecimen.decide(CardSpecimenInput(
             type: input.type,
@@ -50,8 +51,8 @@ enum CardFace: Equatable {
             isTemplate: input.isTemplate,
             detectedLanguage: input.detectedLanguage,
             entityHint: input.entityHint,
-            linkPictureShown: input.hasLinkPicture,
-            hasLinkMetadata: input.hasLinkMetadata,
+            linkPictureShown: false,
+            hasLinkMetadata: false,
             picture: input.pictureAspect.map {
                 .init(
                     aspectRatio: $0, isAnimated: input.isAnimated, isScreenCapture: input.isScreenCapture,
@@ -61,27 +62,31 @@ enum CardFace: Equatable {
             colorFill: colorFill,
             backdropIsDark: input.isDark
         ))
+        return face(for: specimen, input: input)
+    }
+
+    private static func face(for specimen: CardSpecimen, input: Input) -> CardFace {
         switch specimen {
         case let .fullBleedPicture(fit, isAnimated):
-            return .picture(fit, isAnimated: isAnimated)
+            .picture(fit, isAnimated: isAnimated)
         case let .fullBleedColor(ink, fill):
-            return .color(fill, ink: ink)
+            .color(fill, ink: ink)
         case let .glyph(glyph):
-            return .glyph(glyph)
+            .glyph(glyph)
         case let .shortText(short):
-            return .shortText(short)
+            .shortText(short)
         case let .entity(entity):
-            return .entity(entity)
+            .entity(entity)
         case let .table(table):
-            return .table(table)
+            .table(table)
         case let .structuredText(structured):
-            return .structuredText(structured)
+            .structuredText(structured)
         case let .code(code):
-            return .code(code)
+            .code(code)
         case let .hostFirstLink(link, shape):
-            return .link(link, shape)
+            .link(link, shape)
         case .standard:
-            return standard(input)
+            standard(input)
         }
     }
 

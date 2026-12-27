@@ -52,8 +52,6 @@ struct ClipCardFace: View {
         let page = titles.pageTitle
         let title = titles.kicker
         let showsTitleInBody = title != nil
-        let directionText = item.isTemplate ? SnippetCardText.plain(item.gridPreview) : item.gridPreview
-        let contentDirection = CardBodyText.direction(for: item.type, text: directionText)
         switch face {
         case let .covered(isSecret):
             CoveredCardFace(item: item, isSecret: isSecret, title: title, hidesTitle: !showsPersonTitle)
@@ -166,6 +164,7 @@ struct ClipCardFace: View {
                 if item.isTemplate {
                     MobileSnippetSpecimenView(rawText: item.gridPreview, metrics: metrics, hasTitle: showsTitleInBody)
                 } else {
+                    let contentDirection = CardBodyText.direction(for: item.type, text: item.gridPreview)
                     PlainTextBody(
                         text: bodyText,
                         paragraphs: bodyParagraphs,

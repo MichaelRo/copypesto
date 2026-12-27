@@ -96,6 +96,7 @@ extension AppDelegate {
 
     func refreshContentCoverSurfaces() {
         stackHUDController.setContentCovered(isContentCoveredNow)
+        if isContentCoveredNow { appState.welcomePractice.startOver() }
         if let keeper = widgetKeeper {
             Task { await keeper.stateMayHaveChanged() }
         }

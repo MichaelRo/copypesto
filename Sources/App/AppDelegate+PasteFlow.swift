@@ -53,6 +53,7 @@ extension AppDelegate {
                 guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: chosen, of: item) else {
                     return nil
                 }
+                if delegate.pastesIntoWelcome { return delegate.practicePaste(payloadKind) }
                 return await delegate.appState.pasteCoordinator.executePaste(
                     payload: payloadKind, caretOffsetFromEnd: caretOffset
                 )

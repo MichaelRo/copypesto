@@ -94,6 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(Self.baseActivationPolicy)
         guard mode.bootsAppServices else { return }
         if mode.usesSystemIntegrations, offerToMoveToApplicationsIfNeeded() { return }
+        startServices(mode: mode)
+    }
+
+    /// Also where a copy goes on that offered to move and whose new copy did not open.
+    func startServices(mode: LaunchMode) {
         refreshBundleRegistrationIfNewVersion()
         QuickLookPreviewController.sweepStaleTempFiles()
         if mode.usesSystemIntegrations {
@@ -341,10 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Global hotkeys are machine-wide; a UI-test run drives the app through UITestCommand instead.
         if LaunchMode.current.usesSystemIntegrations { appState.hotkeyController.register() }
 
-        appState.onboardingCompleted = { [weak self] in
-            self?.seedFirstRunSamples()
-            self?.appState.refreshImportOffer()
-        }
+        connectWelcome()
         appState.resumeCapturing = { [weak self] in
             guard let self, appState.isCapturingPaused else { return }
             Task { await self.toggleCapture() }

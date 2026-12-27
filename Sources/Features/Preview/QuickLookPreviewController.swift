@@ -141,11 +141,12 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
 
     /// The decrypted preview folders, Finder drag folders, and leftover import folders are removed when no longer
     /// needed; a crash or force-quit leaves them behind, so launch (and lock/clear when idle) removes any that remain.
-    nonisolated static func sweepStaleTempFiles(
-        in directory: URL = FileManager.default.temporaryDirectory,
-        includeImportFolders: Bool? = nil
-    ) {
-        PestoTempFolders.sweep(in: directory, includeImportFolders: includeImportFolders)
+    /// The shared temp folder is swept only by the app itself: a test run would take the files of a Pesto in use.
+    nonisolated static func sweepStaleTempFiles(in directory: URL? = nil, includeImportFolders: Bool? = nil) {
+        guard directory != nil || LaunchMode.current == .normal else { return }
+        PestoTempFolders.sweep(
+            in: directory ?? FileManager.default.temporaryDirectory, includeImportFolders: includeImportFolders
+        )
     }
 
     // MARK: - Private

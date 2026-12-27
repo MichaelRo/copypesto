@@ -2,11 +2,11 @@
 import PestoCore
 import SwiftUI
 
-/// One choice of Review Your Setup, with its real control. Setup's More options shows the same rows in `.compact`
-/// style, with no note (ADR 0012).
+/// One choice of Review Your Setup, with its real control. The welcome's More Options sheet shows the same rows in
+/// `.setup` style (ADR 0012).
 struct SetupChoiceRow: View {
     enum Style {
-        case compact, listed, worthALook
+        case setup, listed, worthALook
     }
 
     let choice: SetupChoice
@@ -18,6 +18,7 @@ struct SetupChoiceRow: View {
     /// Leaves the review for the place in Settings where this choice lives (shortcut, backup, sync).
     var openInSettings: (SettingsSection, String) -> Void = { _, _ in }
 
+    private let shortcut = ShelfShortcut()
     @Environment(AppState.self) private var appState: AppState
     @AppStorage(Setting.keepsRemoteCopies) private var keepsRemoteCopies: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
@@ -47,7 +48,7 @@ struct SetupChoiceRow: View {
         case .retention: retentionPicker
         case .openShelf: shelfRow
         case .accessibility: buttonRow(String(localized: "Open System Settings\u{2026}")) {
-                AccessibilityPermission.openSystemSettings()
+                AccessibilityPermission.turnOn()
             }
         case .pasteAccess: buttonRow(String(localized: "Open System Settings\u{2026}")) {
                 PasteboardAccessSettings.open()
@@ -84,7 +85,7 @@ struct SetupChoiceRow: View {
 
     private var shelfRow: some View {
         trailing {
-            ShortcutKeycaps(label: shortcutLabel)
+            ShortcutKeycaps(label: shortcut.label, spoken: shortcut.spoken)
             Button(String(localized: "Change\u{2026}")) { openInSettings(.shortcuts, "Open the shelf shortcut") }
         }
     }
@@ -108,13 +109,6 @@ struct SetupChoiceRow: View {
         SetupChoiceText.title(choice, lockTitle: lockMethod.settingsToggleTitle)
     }
 
-    private var shortcutLabel: String {
-        HotkeyDescription.overlay(
-            storedKeyCode: AppDefaults.store.value(for: Setting.overlayHotkeyKeyCode),
-            storedModifiers: AppDefaults.store.value(for: Setting.overlayHotkeyModifiers)
-        )
-    }
-
     private var backupStatus: String {
         guard backupEnabled, let last = AutoBackupSettings().lastBackup else {
             return backupEnabled ? String(localized: "On") : String(localized: "Off")
@@ -126,7 +120,7 @@ struct SetupChoiceRow: View {
         if style == .worthALook, !SetupChoiceText.shortCaption(choice).isEmpty {
             return SetupChoiceText.shortCaption(choice)
         }
-        return SetupChoiceText.caption(choice, shortcut: shortcutLabel)
+        return SetupChoiceText.caption(choice, shortcut: shortcut.label)
     }
 
     private var noteText: String? {
@@ -144,12 +138,10 @@ struct SetupChoiceRow: View {
             if showsTitle {
                 Text(title).font(style == .worthALook ? .body.weight(.semibold) : .body)
             }
-            if style != .compact || choice == .linkPreviews {
-                Text(caption).pestoCaption()
-                    .lineLimit(style == .worthALook ? 1 : nil)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if style != .compact, let noteText {
+            Text(caption).pestoCaption()
+                .lineLimit(style == .worthALook ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+            if let noteText {
                 noteLine(noteText)
             }
         }

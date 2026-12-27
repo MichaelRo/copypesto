@@ -135,6 +135,8 @@ final class AppState {
     /// Locked collections opened with Touch ID or the password since the shelf last closed (ADR 0003).
     var openedLockedCollections: Set<UUID> = []
     var hasAccessibilityPermission = false
+    var isWelcomeOpen = false
+    let welcomePractice = WelcomePractice()
     /// How far the block above the row (the banners, then the command bar) passes its budget
     /// (`ShelfHeight.commandBlock`), as the shelf measured it. The panel grows by it, so the cards and what sits under
     /// them keep their place (a banner once pushed the Undo offer below the panel's edge). Views never read it.
@@ -513,6 +515,7 @@ final class AppState {
     /// Pastes a clip without touching the shelf (the floating window's tap); set by the app delegate.
     @ObservationIgnored var pasteInPlace: (@MainActor (ClipboardItem) -> Void)?
     @ObservationIgnored var onboardingCompleted: (@MainActor () -> Void)?
+    @ObservationIgnored var prepareWelcomeSamples: (@MainActor () -> Void)?
     /// Set by the app delegate once storage is up; the privacy pane reads and clears through these.
     @ObservationIgnored var privacySnapshot: (@MainActor () async -> PrivacySnapshot?)?
     @ObservationIgnored var clearEverything: (@MainActor () async throws -> Int)?
@@ -574,7 +577,9 @@ final class AppState {
     /// open: only a change may be assigned.
     func recheckAccessibility() {
         let trusted = AccessibilityAccess.isTrusted
-        if trusted != hasAccessibilityPermission { hasAccessibilityPermission = trusted }
+        guard trusted != hasAccessibilityPermission else { return }
+        hasAccessibilityPermission = trusted
+        if trusted { AppDefaults.store.set(true, for: Setting.hadAccessibility) }
     }
 
     /// Refreshes biometric availability off the main thread (`canAuthenticate()` is synchronous, ~15 ms).

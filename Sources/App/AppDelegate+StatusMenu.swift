@@ -250,6 +250,10 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if let onboardingWindow, onboardingWindow.isVisible {
+            bringToFront(onboardingWindow)
+            return false
+        }
         if !menuBarIconIsOnScreen { openSettingsWindow() }
         return true
     }
@@ -423,7 +427,7 @@ extension AppDelegate: NSMenuDelegate {
 
     @objc
     func statusOpenAXSettings() {
-        AccessibilityPermission.openSystemSettings()
+        AccessibilityPermission.turnOn()
     }
 
     @objc

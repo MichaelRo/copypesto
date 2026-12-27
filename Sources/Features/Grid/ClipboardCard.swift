@@ -162,8 +162,8 @@ struct ClipboardCard: View {
             .onDisappear {
                 rawHover.reset()
                 if isHovered { isHovered = false }
-                hideSecret()
                 releaseOffscreenThumbnail()
+                hideSecret()
                 isRenamingTitle = false
             }
             .onChange(of: hideSecretsGeneration) {

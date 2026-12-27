@@ -489,7 +489,7 @@ public actor StorageService: ModelActor {
             .compactMap { URL(string: $0.displayPreviewText.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .flatMap { [$0, LinkPreviewEligibility.fetchTarget(for: $0)].compactMap(\.self) }
         if reason == .user {
-            recordUserDeletionTombstones(for: doomed, survivors: survivors)
+            try recordUserDeletionTombstones(for: doomed, survivors: survivors)
         }
         for item in doomed {
             modelContext.delete(item)

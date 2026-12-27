@@ -270,6 +270,62 @@ struct SyncCopiedAtTests {
         #expect(try world.clip("note", on: b)?.customTitle == "From C")
     }
 
+    @Test("a device that copied a clip again sends it once more when it takes an older edit of another device")
+    func whenAnOlderEditArrivesAfterARecopy_thenTheRecopyingDeviceStatesItAgain() async throws {
+        let world = try await clockedWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("note", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        try world.setTitle("From B", of: "note", on: b)
+        let edit = try await world.publish(from: b)
+        try await world.copy("note", on: a)
+        let recopy = try #require(try await world.publish(from: a).last)
+
+        try await world.apply(edit, on: a)
+        let again = try await world.publish(from: a)
+
+        let restated = try #require(again.last)
+        #expect(again.count == 1 && restated.stamp > recopy.stamp)
+        #expect(try restated.decodeMetadata(SyncItemRecord.self).curation.customTitle == "From B")
+        try await world.apply(again, on: b)
+        #expect(try await world.publish(from: b).isEmpty)
+        #expect(try world.clip("note", on: b)?.customTitle == "From B")
+    }
+
+    @Test("a delete, an edit and a re-copy on three devices end the same on all of them")
+    func whenDeletedEditedAndCopiedAgain_thenAllThreeAgree() async throws {
+        let world = try await clockedWorld()
+        let (a, b, c) = (world.macs[0], world.macs[1], world.macs[2])
+        try await world.copy("note", on: a)
+        let first = try await world.publish(from: a)
+        try await world.apply(first, on: b)
+        try await world.apply(first, on: c)
+        world.tick()
+        try await b.service.deleteItem(id: #require(try world.clip("note", on: b)).id)
+        let deletion = try await world.publish(from: b)
+        try world.setTitle("From C", of: "note", on: c)
+        let edit = try await world.publish(from: c)
+        try await world.copy("note", on: a)
+        let recopy = try await world.publish(from: a)
+
+        try await world.apply(recopy, on: b)
+        try await world.apply(edit, on: b)
+        try await world.apply(edit + deletion, on: a)
+        try await world.apply(deletion + recopy, on: c)
+        for _ in 0..<2 {
+            let sent = try await [world.publish(from: a), world.publish(from: b), world.publish(from: c)]
+                .flatMap(\.self)
+            for mac in [a, b, c] {
+                try await world.apply(sent, on: mac)
+            }
+        }
+
+        for mac in [a, b, c] {
+            #expect(try world.clip("note", on: mac)?.customTitle == "From C")
+            #expect(try await world.publish(from: mac).isEmpty)
+        }
+    }
+
     @Test("a clip never copied again keeps the fingerprint it had, so an update sends nothing")
     func whenNeverCopiedAgain_thenTheFingerprintIsUnchanged() {
         let item = ClipboardItem(

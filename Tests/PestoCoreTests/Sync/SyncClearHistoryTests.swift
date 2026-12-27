@@ -7,12 +7,12 @@ import Testing
 @Suite("Clear History reaches the synced devices", .serialized)
 @MainActor
 struct SyncClearHistoryTests {
-    private func pin(_ text: String, on mac: SyncWorld.Mac, world: SyncWorld) throws {
+    private func pin(_ text: String, _ isPinned: Bool = true, on mac: SyncWorld.Mac, world: SyncWorld) throws {
         world.tick()
         let context = ModelContext(mac.container)
         let item = try #require(try context.fetch(FetchDescriptor<ClipboardItem>())
             .first { $0.blob?.decryptedText() == text })
-        item.isPinned = true
+        item.isPinned = isPinned
         try context.saveOrRollback()
     }
 
@@ -69,6 +69,79 @@ struct SyncClearHistoryTests {
 
         try await world.apply(world.publish(from: b), on: a)
         #expect(try world.clip("plans", on: a)?.isPinned == true)
+    }
+
+    @Test("a clip unpinned and then cleared goes on every device, also where the unpinning never arrived")
+    func whenUnpinnedThenCleared_thenNoOldPinBringsItBack() async throws {
+        let world = try SyncWorld()
+        let (a, b, c) = (world.macs[0], world.macs[1], world.macs[2])
+        try await world.copy("plans", on: a)
+        try await world.copy("plans", on: c)
+        try pin("plans", on: a, world: world)
+        let pinned = try await world.publish(from: a)
+        for mac in [b, c] {
+            try await world.apply(pinned, on: mac)
+            #expect(try world.clip("plans", on: mac)?.isPinned == true)
+        }
+
+        try pin("plans", false, on: a, world: world)
+        try await clear(a, world: world)
+        let cleared = try await world.publish(from: a)
+        for mac in [b, c] {
+            try await world.apply(cleared, on: mac)
+            #expect(try texts(on: mac, world: world).isEmpty)
+            #expect(try await !world.publish(from: mac).contains { $0.kind == .item })
+        }
+    }
+
+    @Test("a clear or a delete leaves a clip that was one with it once and has words of its own now", arguments: [
+        true, false
+    ])
+    func whenATwinWasEditedApart_thenItStays(clears: Bool) async throws {
+        let world = try SyncWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("foo", on: a)
+        try await world.copy("foo", on: b)
+        try await world.apply(world.publish(from: b), on: a)
+        let twin = try #require(try world.clip("foo", on: b)).id
+        world.tick()
+        _ = try await b.service.updateText(id: twin, text: "foo bar")
+        try await world.apply(world.publish(from: b), on: a)
+        try pin("foo bar", on: a, world: world)
+        #expect(try texts(on: a, world: world) == ["foo", "foo bar"])
+        try await world.apply(world.publish(from: a), on: b)
+
+        let id = try #require(try world.clip("foo", on: a)).id
+        if clears { try await clear(a, world: world) } else { try await a.service.deleteItem(id: id) }
+        let deletions = try await world.publish(from: a)
+        #expect(try deletions.map { try $0.decodeMetadata(SyncTombstoneRecord.self).id } == [id])
+        try await world.apply(deletions, on: b)
+
+        #expect(try texts(on: a, world: world) == ["foo bar"])
+        #expect(try texts(on: b, world: world) == ["foo bar"])
+    }
+
+    @Test("a clip kept against a clear does not undo an edit a third device made after that clear")
+    func whenKeptAgainstAClear_thenALaterEditStillWins() async throws {
+        let world = try SyncWorld()
+        let (a, b, c) = (world.macs[0], world.macs[1], world.macs[2])
+        try await world.copy("plans", on: a)
+        let first = try await world.publish(from: a)
+        for mac in [b, c] {
+            try await world.apply(first, on: mac)
+        }
+        try pin("plans", on: b, world: world)
+        try await clear(a, world: world)
+        let cleared = try await world.publish(from: a)
+        try world.setTitle("From C", of: "plans", on: c)
+        let edit = try await world.publish(from: c)
+
+        try await world.apply(cleared, on: b)
+        try await world.apply(world.publish(from: b), on: c)
+        try await world.apply(edit, on: b)
+
+        #expect(try world.clip("plans", on: b)?.customTitle == "From C")
+        #expect(try world.clip("plans", on: c)?.customTitle == "From C")
     }
 
     @Test("a copy made on the other device after the clear stays")
@@ -185,6 +258,25 @@ struct SyncClearHistoryTests {
             #expect(deletions.count == 1)
             #expect(try deletions.allSatisfy { try $0.decodeMetadata(SyncTombstoneRecord.self).plainHash == nil })
         }
+    }
+
+    @Test("a received clip that became a secret while sync was off is deleted by its id alone")
+    func whenItBecameASecretWithSyncOff_thenItsDeletionCarriesNoHash() async throws {
+        let world = try SyncWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("plain words", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        let id = try #require(try world.clip("plain words", on: b)).id
+        SyncJournal.disable(for: b.container)
+        world.tick()
+        _ = try await b.service.updateText(id: id, text: "4111 1111 1111 1111")
+        SyncJournal.enable(for: b.container, clock: b.clock)
+
+        try await clear(b, world: world)
+
+        let deletions = try await world.publish(from: b).filter { $0.kind == .tombstone }
+        #expect(!deletions.isEmpty)
+        #expect(try deletions.allSatisfy { try $0.decodeMetadata(SyncTombstoneRecord.self).plainHash == nil })
     }
 
     @Test("a pinned clip this device never sent is kept by a clear elsewhere and still not sent")

@@ -14,6 +14,7 @@ extension StorageService {
         applyMayHaveTombstones = true
         let shared = items.filter { $0.syncEmittedClock != nil || $0.syncOrigin != nil }
         let cleared = Set(items.map(\.id))
+        let livingAliases = try livingClips(among: shared.flatMap { $0.metadata.foldedSyncIDs ?? [] })
         for start in stride(from: 0, to: shared.count, by: Self.clearPageSize) {
             let page = Array(shared[start..<min(start + Self.clearPageSize, shared.count)])
             let survivors = try survivingHolders(of: page).mapValues { $0.subtracting(cleared) }
@@ -24,10 +25,13 @@ extension StorageService {
                 tombstone.kindRaw = DeletedItemTombstone.clearedKind
                 tombstone.changeClock = stamp.encoded
                 tombstone.syncDirty = true
+                tombstone.clearedEditClock = item.editClock
                 tombstone.storePlainHash(hashes[item.id], encryption: encryption)
                 modelContext.insert(tombstone)
-                for alias in item.metadata.foldedSyncIDs ?? [] where !cleared.contains(alias) {
-                    upsertSyncTombstone(forID: alias, cleared: true)
+                for alias in item.metadata.foldedSyncIDs ?? []
+                    where !cleared.contains(alias) && !livingAliases.contains(alias)
+                {
+                    upsertSyncTombstone(forID: alias, cleared: true, clearedEdit: item.editClock)
                 }
             }
         }
@@ -36,10 +40,27 @@ extension StorageService {
     /// A clear on another device never takes a clip that is pinned or filed here: the person kept it on this one. It
     /// is stamped again, later than the clear, so the devices that dropped it get it back; one that was never sent or
     /// received stays this device's own.
-    func keepClearedClip(_ item: ClipboardItem) {
+    func keepClearedClip(_ item: ClipboardItem, after deletion: SyncStamp) {
         guard item.syncEmittedClock != nil || item.syncOrigin != nil,
               let clock = SyncJournal.clock(for: modelContainer) else { return }
-        item.stampEdit(clock.next())
+        item.stampKept(after: deletion, clock: clock)
+    }
+
+    /// Whether a clip that is pinned or filed here was kept after what the clearing device knew of it: by the stamps of
+    /// both edits when the clip is the cleared one or was folded with it, and always for one that only has its text.
+    func outlivesClear(_ item: ClipboardItem, _ meta: SyncTombstoneRecord) -> Bool {
+        guard let known = meta.clearedEdit,
+              item.id == meta.id || item.metadata.foldedSyncIDs?.contains(meta.id) == true else { return true }
+        return stamp(item.editClock) > known
+    }
+
+    /// The ids that are clips of their own here. A clip once folded into another can have been edited apart since, and
+    /// deleting the other must not name it.
+    func livingClips(among ids: [UUID]) throws -> Set<UUID> {
+        guard !ids.isEmpty else { return [] }
+        return try Set(modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { ids.contains($0.id) }
+        )).map(\.id))
     }
 
     /// The deletions a restore and an import respect: the clips the person deleted one by one, not a cleared history.

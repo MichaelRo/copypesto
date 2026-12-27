@@ -41,30 +41,35 @@ extension StorageService {
         stampedTombstone(id: id, kind: .item)
     }
 
-    func upsertSyncTombstone(forID id: UUID, cleared: Bool = false) {
+    func upsertSyncTombstone(forID id: UUID, cleared: Bool = false, clearedEdit: String? = nil) {
         applyMayHaveTombstones = true
         var descriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         if let existing = try? modelContext.fetch(descriptor).first {
             guard let clock = SyncJournal.clock(for: modelContainer) else { return }
             if !cleared { existing.kindRaw = SyncTombstoneRecord.Kind.item.rawValue }
+            existing.clearedEditClock = clearedEdit
             existing.changeClock = clock.next().encoded
             existing.syncDirty = true
         } else {
             let tombstone = syncTombstone(forID: id)
             if cleared { tombstone.kindRaw = DeletedItemTombstone.clearedKind }
+            tombstone.clearedEditClock = clearedEdit
             modelContext.insert(tombstone)
         }
     }
 
-    func recordUserDeletionTombstones(for doomed: [ClipboardItem], survivors: [String: Set<UUID>]) {
+    func recordUserDeletionTombstones(for doomed: [ClipboardItem], survivors: [String: Set<UUID>]) throws {
         let doomedIDs = Set(doomed.map(\.id))
+        let living = try livingClips(among: doomed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
         var foldedAliasIDs: [UUID] = []
         var seenFolded = doomedIDs
         for item in doomed {
             let textStays = !(survivors[item.contentHash] ?? []).isEmpty
             modelContext.insert(syncTombstone(for: item, textStays: textStays))
-            for foldedID in item.metadata.foldedSyncIDs ?? [] where seenFolded.insert(foldedID).inserted {
+            for foldedID in item.metadata.foldedSyncIDs ?? []
+                where !living.contains(foldedID) && seenFolded.insert(foldedID).inserted
+            {
                 foldedAliasIDs.append(foldedID)
             }
         }
@@ -164,17 +169,23 @@ extension StorageService {
         restateRecopies(among: candidates, after: stampT)
         var removed = candidates.filter { stamp($0.changeClock) <= stampT }
         if meta.cleared == true {
-            let kept = try clipsClearKeeps(among: removed)
-            kept.forEach(keepClearedClip)
+            let kept = try clipsClearKeeps(among: removed).filter { outlivesClear($0, meta) }
+            kept.forEach { keepClearedClip($0, after: stampT) }
             removed.removeAll { clip in kept.contains { $0.id == clip.id } }
         }
         let ids = Set(removed.map(\.id))
-        let aliases = Set(removed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
         guard !ids.isEmpty else { return 0 }
+        let folded = Set(removed.flatMap { $0.metadata.foldedSyncIDs ?? [] })
+        let aliases = try folded.subtracting(livingClips(among: Array(folded)))
         // Id-only withdrawals must not propagate to independently captured clips.
         if meta.plainHash != nil {
             for id in ids.union(aliases).subtracting([meta.id]) {
-                try rememberDeletion(SyncTombstoneRecord(id: id, kind: .item, cleared: meta.cleared), stamp: stampT)
+                try rememberDeletion(
+                    SyncTombstoneRecord(
+                        id: id, kind: .item, cleared: meta.cleared, clearedEdit: meta.clearedEdit
+                    ),
+                    stamp: stampT
+                )
             }
         }
         return try deleteItems(ids: Array(ids), reason: .merged)
@@ -186,7 +197,9 @@ extension StorageService {
         guard let clock = SyncJournal.clock(for: modelContainer) else { return }
         for clip in clips where stamp(clip.editClock) <= deletion {
             let change = stamp(clip.changeClock)
-            if change > deletion, change.deviceID == clock.deviceID { clip.stampEdit(clock.next()) }
+            if change > deletion, change.deviceID == clock.deviceID {
+                clip.stampKept(after: deletion, clock: clock)
+            }
         }
     }
 
@@ -210,6 +223,7 @@ extension StorageService {
         if let known {
             guard stampT > tombstoneStamp(known) else { return }
             known.changeClock = stampT.encoded
+            known.clearedEditClock = meta.clearedEdit?.encoded
             if let hash = meta.plainHash { known.storePlainHash(hash, encryption: encryption) }
             // A clip the person deleted by itself stays deleted for a restore, whatever clears came after.
             if meta.cleared != true { known.kindRaw = kind }
@@ -218,6 +232,7 @@ extension StorageService {
             applyMayHaveTombstones = true
             let row = DeletedItemTombstone(id: meta.id)
             row.changeClock = stampT.encoded
+            row.clearedEditClock = meta.clearedEdit?.encoded
             row.storePlainHash(meta.plainHash, encryption: encryption)
             row.kindRaw = kind
             row.syncDirty = false

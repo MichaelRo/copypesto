@@ -307,7 +307,8 @@ public extension StorageService {
                 id: row.id,
                 kind: row.kindRaw == "collection" ? .collection : .item,
                 plainHash: row.openPlainHash(encryption: encryption),
-                cleared: row.isCleared ? true : nil
+                cleared: row.isCleared ? true : nil,
+                clearedEdit: row.isCleared ? row.clearedEditClock.flatMap(SyncStamp.init(encoded:)) : nil
             )
             try outbox.records.append(SyncRecord(
                 kind: .tombstone, sequence: 0, stamp: stamp, metadata: SyncRecord.encode(body)

@@ -49,6 +49,20 @@ extension ClipboardItem {
         syncDirty = true
     }
 
+    /// Stamps a clip this device keeps against a deletion made elsewhere, for the devices that dropped it. What it
+    /// holds
+    /// counts as said right after that deletion and no later, so an edit another device made since still wins.
+    func stampKept(after deletion: SyncStamp, clock: SyncClock) {
+        let edit = SyncStamp(
+            wallMillis: deletion.wallMillis, counter: deletion.counter &+ 1, deviceID: clock.deviceID
+        )
+        let change = clock.next()
+        setEditedClock(edit < change ? edit.encoded : nil)
+        syncFingerprint = syncFingerprintValue()
+        changeClock = change.encoded
+        syncDirty = true
+    }
+
     /// Stamps what a save changed. A re-copy alone leaves the last edit as old as it was, so it never undoes an edit
     /// another device made meanwhile.
     func stampIfChanged(_ next: () -> SyncStamp) {
@@ -75,7 +89,8 @@ extension ClipboardItem {
     /// when the devices already have exactly this text; a clip not judged yet counts as one.
     var mayNameItsText: Bool {
         guard sensitivityRaw != nil || analysisPending else { return true }
-        return syncEmittedClock != nil && syncEmittedClock == changeClock
+        // A change made while sync was off has not been stamped, and shows only in the fingerprint.
+        return syncEmittedClock != nil && syncEmittedClock == changeClock && syncFingerprint == syncFingerprintValue()
     }
 }
 

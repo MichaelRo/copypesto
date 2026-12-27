@@ -101,12 +101,18 @@ public struct SyncTombstoneRecord: Codable, Equatable, Sendable {
     /// True when Clear History took the clip: a pinned or filed copy stays, and a backup may bring the clip back
     /// (ADR 0010, ADR 0017). Absent for a single delete. A build that predates it reads an ordinary deletion.
     public var cleared: Bool?
+    /// The stamp of the last edit the clearing device knew of (ADR 0017), so a device that never read an unpinning does
+    /// not take its old pin for a newer one. Only beside `cleared`; absent from records written before it existed.
+    public var clearedEdit: SyncStamp?
 
-    public init(id: UUID, kind: Kind, plainHash: String? = nil, cleared: Bool? = nil) {
+    public init(
+        id: UUID, kind: Kind, plainHash: String? = nil, cleared: Bool? = nil, clearedEdit: SyncStamp? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.plainHash = plainHash
         self.cleared = cleared
+        self.clearedEdit = clearedEdit
     }
 }
 

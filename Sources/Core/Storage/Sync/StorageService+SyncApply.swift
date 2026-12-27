@@ -96,7 +96,12 @@ extension StorageService {
         let meta: SyncItemRecord
         let payload: Data
         let stamp: SyncStamp
-        let clearsOwnTombstone: Bool
+        /// When this device deleted the clip the record brings back.
+        let ownDeletion: SyncStamp?
+
+        var clearsOwnTombstone: Bool {
+            ownDeletion != nil
+        }
 
         var edit: SyncStamp {
             meta.editStamp(in: stamp)
@@ -118,6 +123,15 @@ extension StorageService {
                 item.syncDirty = true
             }
         } else if edit > held {
+            // Taken into a record this device wrote later, for a re-copy. Its log would go on saying that record
+            // without
+            // the edit, and a version that goes by the record alone would lose the edit it made.
+            if let clock = SyncJournal.clock(for: modelContainer),
+               stamp(item.changeClock).deviceID == clock.deviceID
+            {
+                item.changeClock = clock.next().encoded
+                item.syncDirty = true
+            }
             item.setEditedClock(edit.encoded)
         }
         item.syncFingerprint = item.syncFingerprintValue()
@@ -213,7 +227,7 @@ extension StorageService {
             summary.ignored += 1
             return
         }
-        let hasOwnTombstone = dead.contains(where: { $0.id == meta.id })
+        let ownDeletion = dead.filter { $0.id == meta.id }.map(tombstoneStamp).max()
 
         let known = try item(id: meta.id)
         let same: ClipboardItem? = if let known {
@@ -222,7 +236,7 @@ extension StorageService {
             try twins(plainHash: meta.plainHash, except: meta.id).first
         }
         if let same {
-            if hasOwnTombstone { try deleteOwnTombstones(id: meta.id) }
+            if ownDeletion != nil { try deleteOwnTombstones(id: meta.id) }
             try foldExactDuplicate(same, meta: meta, stampR: stampR, summary: &summary)
             return
         }
@@ -232,7 +246,7 @@ extension StorageService {
             return
         }
         let remote = RemoteApply(
-            meta: meta, payload: payload, stamp: stampR, clearsOwnTombstone: hasOwnTombstone
+            meta: meta, payload: payload, stamp: stampR, ownDeletion: ownDeletion
         )
         if known == nil, try await foldRemoteLookalike(remote, summary: &summary) {
             return
@@ -509,9 +523,9 @@ extension StorageService {
             inserted.adoptCopiedAgain(meta.curation.copiedAgainAt)
             inserted.syncArrived = true
             markApplied(inserted, stamp: stamp)
-            // A clip that comes back over its deletion is the sender's whole word: older edits went with the deletion.
-            let isWhole = remote.clearsOwnTombstone || remote.edit == stamp
-            inserted.setEditedClock(isWhole ? nil : remote.edit.encoded)
+            // Edits from before this device's deletion went with it; one made after it still counts.
+            let edit = max(remote.edit, remote.ownDeletion ?? remote.edit)
+            inserted.setEditedClock(edit < stamp ? edit.encoded : nil)
             try saveOrRollback()
         } catch {
             modelContext.rollback()

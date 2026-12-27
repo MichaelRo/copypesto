@@ -24,6 +24,8 @@ public final class DeletedItemTombstone {
     public var changeClock: String?
     public var kindRaw: String?
     public var syncDirty: Bool?
+    /// The cleared clip's last edit, which its record carries (`SyncTombstoneRecord.clearedEdit`).
+    public var clearedEditClock: String?
 
     static let clearedKind = "clear"
 

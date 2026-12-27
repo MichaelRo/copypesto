@@ -17,7 +17,7 @@ extension ClipboardCard {
         MarkStyle.decide(
             choice: .both,
             kind: MarkStyle.kind(
-                type: item.type, showsPicture: hasFullWidthBody || (item.type == .file && shownThumbnail != nil)
+                type: item.type, showsPicture: hasVisualFullBleed || (item.type == .file && shownThumbnail != nil)
             ),
             isSelected: isSelected, isCovered: hidesItsContent,
             accessibility: .init(

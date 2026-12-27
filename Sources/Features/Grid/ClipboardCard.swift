@@ -50,6 +50,7 @@ struct ClipboardCard: View {
     var isPinned = false
     var analysisPending = false
     var byteSize = 0
+    var detectedLanguage: String?
 
     @AppStorage(Setting.cardSize) var cardSizeRaw: String
     @AppStorage(Setting.cardWidth) var cardWidth: Int
@@ -372,7 +373,8 @@ struct ClipboardCard: View {
     /// Split out of `body` (SwiftUI type-checker perf: this file's modifier chain is long enough
     /// that adding one more to a single expression made it time out).
     private var decoratedCard: some View {
-        standardCard
+        let current = specimen
+        return standardCard(current)
             .frame(width: cardDimensions.width, height: cardDimensions.height)
             .clipShape(RoundedRectangle(cornerRadius: Self.cardCornerRadius))
             // Under the covers, which draw the mark themselves (ADR 0015), and under the focus ring.
@@ -398,8 +400,15 @@ struct ClipboardCard: View {
                 isLifted: isLifted,
                 isSuggested: isSuggested,
                 cornerRadius: Self.cardCornerRadius,
-                glowColorHex: footGlowColorHex, showsGlow: showsFootGlow, markTint: markTint
+                glowColorHex: footGlowColorHex, showsGlow: showsFootGlow(for: current), markTint: markTint
             ))
+            .overlay {
+                if item.sensitivity != nil, revealedSecret != nil, !isCoveredForPrivacy, !isBlurredAsSensitive {
+                    RoundedRectangle(cornerRadius: Self.cardCornerRadius - 1, style: .continuous)
+                        .strokeBorder(Color.statusWarning.opacity(0.45), lineWidth: 1.25)
+                        .padding(1)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
@@ -513,28 +522,28 @@ struct ClipboardCard: View {
     // MARK: - Card layouts
 
     @ViewBuilder
-    private var standardCard: some View {
-        let treatment = treatment
-        switch treatment {
+    private func standardCard(_ current: CardSpecimen) -> some View {
+        switch current {
         case let .fullBleedPicture(fit, isAnimated): fullBleedPictureCard(fit: fit, isAnimated: isAnimated)
-        case let .fullBleedColor(ink): fullBleedColorCard(ink: ink)
+        case let .fullBleedColor(ink, fill): fullBleedColorCard(ink: ink, fill: fill)
         case .standard where item.type == .url && urlOGImage != nil
             && !concealment.isConcealed && !hidesItsContent:
             fullBleedLinkCard
-        case .standard, .largeText, .hostFirstLink: classicCard(treatment)
+        default: classicCard(current)
         }
     }
 
-    private func classicCard(_ treatment: CardTreatment) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if hasFullWidthBody {
+    private func classicCard(_ current: CardSpecimen) -> some View {
+        let topTitle = hasTopTitleSlot(for: current)
+        return VStack(alignment: .leading, spacing: 0) {
+            if hasFullWidthBody(for: current) {
                 VStack(alignment: .leading, spacing: 3) {
-                    if hasTopTitleSlot {
+                    if topTitle {
                         classicTitleSlot
                             .padding(.horizontal, 4)
                             .padding(.top, CardLayout.contentTopInset - 4)
                     }
-                    cardContent(treatment)
+                    cardContent(current)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .padding(.horizontal, 6)
@@ -542,8 +551,8 @@ struct ClipboardCard: View {
             } else {
                 // Text starts at the top, as in a note; centring it left short clips floating in the middle.
                 VStack(alignment: .leading, spacing: 3) {
-                    classicTitleSlot
-                    cardContent(treatment)
+                    if topTitle { classicTitleSlot }
+                    cardContent(current)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(.horizontal, 10)
@@ -551,39 +560,22 @@ struct ClipboardCard: View {
                 Spacer(minLength: 4)
             }
 
-            metaLine(MetaLineStyle(wholeClip: treatment.showsWholeClip))
+            metaLine(MetaLineStyle(wholeClip: current.showsWholeClip))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 6)
         }
     }
 
-    /// Pictures, colours and link pictures fill the space between header and footer; text keeps its own margins.
-    var hasFullWidthBody: Bool {
+    /// Pictures, colors, and OG link cards fill the card visually (without glyphs, which keep their text mark wash).
+    var hasVisualFullBleed: Bool {
         (item.type == .image && item.sensitivity == nil) || item.type == .color
             || (item.type == .url && urlOGImage != nil)
-            || (item.isSVGSource && shownThumbnail != nil) || isGlyphCard
+            || (item.isSVGSource && shownThumbnail != nil)
     }
 
-    @ViewBuilder
-    private func cardContent(_ treatment: CardTreatment) -> some View {
-        switch treatment {
-        case let .largeText(points): largeTextBody(points: points)
-        case let .hostFirstLink(link): hostFirstBody(link)
-        default: classicContent
-        }
-    }
-
-    @ViewBuilder
-    private var classicContent: some View {
-        switch item.type {
-        case .image where item.sensitivity != nil: cardBody
-        case .image: imageBody
-        case .code where item.isSVGSource && shownThumbnail != nil: imageBody
-        case .color: colorBody
-        case .text where isGlyphCard: glyphBody
-        case .url where urlOGImage != nil: urlImageBody
-        default: cardBody
-        }
+    private func hasFullWidthBody(for current: CardSpecimen) -> Bool {
+        if case .glyph = current { return true }
+        return hasVisualFullBleed || isGlyphCard
     }
 }
 

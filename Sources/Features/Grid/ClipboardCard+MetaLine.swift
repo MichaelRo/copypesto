@@ -37,6 +37,12 @@ extension ClipboardCard {
         )
     }
 
+    private var codeLanguageLabel: String? {
+        guard item.type == .code, item.sensitivityRaw == nil, !item.analysisPending,
+              let raw = detectedLanguage ?? item.detectedLanguage, !raw.isEmpty else { return nil }
+        return CardSpecimenPalette.languageLabel(raw)
+    }
+
     /// The one line of facts at the foot of every card (ADR 0015): the shortcut number, where the clip came from, its
     /// age (and its size on the card being looked at), then what the person did to it (expiry, snippet, shortcut, pin,
     /// collection).
@@ -50,7 +56,18 @@ extension ClipboardCard {
         #else
         let nameOnlyFixture = false
         #endif
-        let texts = CardMetaLine.candidates(facts, preferSourceWhenCompact: nameOnlyFixture)
+        var texts = CardMetaLine.candidates(facts, preferSourceWhenCompact: nameOnlyFixture)
+        if let lang = codeLanguageLabel {
+            var withLangFacts = facts
+            withLangFacts.source = facts.source.map { "\($0) \u{00B7} \(lang)" } ?? lang
+            let langCandidates = CardMetaLine.candidates(withLangFacts, preferSourceWhenCompact: nameOnlyFixture)
+                .filter { $0.contains(lang) }
+            var merged: [String] = []
+            for candidate in langCandidates + texts where !merged.contains(candidate) {
+                merged.append(candidate)
+            }
+            texts = merged
+        }
         return VStack(alignment: .leading, spacing: 4) {
             if !item.tags.isEmpty {
                 tagChipsRow(onDark: style.onPicture)
@@ -78,10 +95,13 @@ extension ClipboardCard {
     -> some View {
         HStack(alignment: .center, spacing: 6) {
             if let number = shortcutNumber {
+                let restingOpacity = (isFocused || isPointed || contrast == .increased) ? 1.0 : 0.72
                 if let over = style.over {
                     ContentFirstPill(text: "\u{2318}\(number)", ink: over.ink, onPicture: style.onPicture)
+                        .opacity(restingOpacity)
                 } else {
                     shortcutKeycap(number)
+                        .opacity(restingOpacity)
                 }
             }
             sourceLabel(text: text, style: style)
@@ -92,6 +112,8 @@ extension ClipboardCard {
             }
             if style.showsGIF, let over = style.over {
                 ContentFirstPill(text: "GIF", ink: over.ink, onPicture: style.onPicture)
+                    .opacity(playsAnimations ? 0 : 1)
+                    .animation(Motion.animation(.pestoQuick), value: playsAnimations)
             }
             if hasStateMarks {
                 stateMarks.metaGround(style, surface: surface)
@@ -107,7 +129,7 @@ extension ClipboardCard {
                     collectionBadge(collection, showsName: namesCollection)
                 }
             }
-            if style.over == nil, let category = item.sensitivity {
+            if style.over == nil, item.type == .image, let category = item.sensitivity {
                 sensitivityBadge(category)
             }
         }

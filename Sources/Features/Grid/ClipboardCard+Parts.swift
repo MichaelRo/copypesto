@@ -47,11 +47,24 @@ extension ClipboardCard {
         personTitle != nil
     }
 
+    func showsTopTitleKicker(for current: CardSpecimen) -> Bool {
+        guard showsTitleOnCardFace else { return false }
+        if item.type == .url, urlOGImage != nil { return false }
+        switch current {
+        case .fullBleedPicture, .fullBleedColor: return false
+        default: return true
+        }
+    }
+
+    func hasTopTitleSlot(for current: CardSpecimen) -> Bool {
+        showsTopTitleKicker(for: current) || isRenamingTitle
+    }
+
     var showsTopTitleKicker: Bool {
         guard showsTitleOnCardFace else { return false }
         if item.type == .url, urlOGImage != nil { return false }
-        if case .fullBleedPicture = treatment { return false }
-        if case .fullBleedColor = treatment { return false }
+        if item.type == .image, shownThumbnail != nil, item.sensitivityRaw == nil { return false }
+        if item.type == .color, item.sensitivityRaw == nil { return false }
         return true
     }
 
@@ -104,33 +117,11 @@ extension ClipboardCard {
             FileCardBody(text: item.displayPreviewText, animates: playsAnimations)
         } else if CardPreviewText.display(item.gridPreview).isEmpty {
             emptyBodyPlaceholder
+        } else if item.isTemplate {
+            SnippetSpecimenBody(rawText: item.gridPreview, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
         } else {
             paragraphBody
         }
-    }
-
-    var paragraphBody: some View {
-        CardParagraphText(
-            paragraphs: item.isTemplate
-                ? CardPreviewText.paragraphs(SnippetCardText.withoutCutToken(item.gridPreview))
-                .map { SnippetCardText.tinted($0, accent) }
-                : CardPreviewText.paragraphs(item.gridPreview).map {
-                    AttributedString(CardPreviewText.withBreakOpportunities($0))
-                },
-            fontSize: bodySize(item.type == .code ? 12 : 13),
-            design: item.type == .code ? .monospaced : .default,
-            budget: CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTopTitleSlot)
-        )
-    }
-
-    var emptyBodyPlaceholder: some View {
-        Color.white.opacity(0.06)
-            .overlay {
-                Image(systemName: typeMeta.symbol)
-                    .font(.title2)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     /// How many lines of text fit between the header and the footer at the chosen card size.
@@ -229,7 +220,14 @@ extension ClipboardCard {
     }
 
     private func richLinkRows(_ variant: RichLinkVariant) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        let parsedLink = LinkDisplay.parse(item.displayPreviewText)
+        let fallbackSymbol = parsedLink.map { CardSpecimen.linkShape(host: $0.host, path: $0.rest).symbolName }
+            ?? "globe"
+        let cleanBreadcrumb = parsedLink.flatMap { link -> String? in
+            let parts = link.rest.split(separator: "/").filter { !$0.isEmpty }
+            return parts.isEmpty ? nil : parts.prefix(3).joined(separator: " \u{203A} ")
+        }
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 5) {
                 if let favicon = urlFavicon {
                     Image(nsImage: favicon)
@@ -237,23 +235,23 @@ extension ClipboardCard {
                         .frame(width: 14, height: 14)
                         .clipShape(RoundedRectangle(cornerRadius: 3))
                 } else {
-                    Image(systemName: "globe")
+                    Image(systemName: fallbackSymbol)
                         .font(.system(size: 11))
-                        .foregroundStyle(Color.blue.opacity(0.8))
+                        .foregroundStyle(accent.opacity(0.85))
                 }
                 Text(LinkDisplay.siteName(item.ogSiteName, of: item.displayPreviewText) ?? "")
-                    .scaledFont(size: 10, weight: .medium, maxScale: 1.3)
+                    .scaledFont(size: 10.5, weight: .medium, maxScale: 1.25)
                     .pestoQuiet()
                     .lineLimit(1)
             }
             if let title = faceLinkTitle {
                 Text(title)
-                    .scaledFont(size: bodySize(13), weight: .semibold, maxScale: 1.3)
+                    .scaledFont(size: bodySize(14), weight: .semibold, maxScale: 1.25)
                     .lineLimit(variant.pageLines)
-                    .foregroundStyle(.primary.opacity(0.9))
+                    .foregroundStyle(.primary.opacity(0.92))
             }
-            if variant.showsPath, let rest = LinkDisplay.parse(item.displayPreviewText)?.rest {
-                Text(rest)
+            if variant.showsPath, let breadcrumb = cleanBreadcrumb ?? parsedLink?.rest {
+                Text(breadcrumb)
                     .scaledFont(size: bodySize(11), maxScale: 1.0)
                     .pestoQuiet()
                     .lineLimit(1)
@@ -273,21 +271,43 @@ extension ClipboardCard {
     }
 
     private var secretTextBody: some View {
-        HStack(alignment: .top, spacing: 5) {
-            lockGlyph
+        let rawMask = item.localizedMaskedPreview ?? item.sensitivityMaskedPreview ?? "Secret"
+        let shortMask = item.sensitivity == .creditCard ? SecretMaskFormatter.shortCardMask(rawMask) : rawMask
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 5) {
+                lockGlyph
+                if let category = item.sensitivity {
+                    Text(category.badgeLabel)
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                revealButton
+            }
             if case let .text(revealed)? = revealedSecret {
                 Text(revealed)
-                    .scaledFont(size: bodySize(13), maxScale: 1.3)
+                    .scaledFont(size: bodySize(12.5), design: .monospaced, maxScale: 1.25)
                     .lineLimit(textLineLimit)
                     .foregroundStyle(.primary)
+            } else if item.sensitivity == .creditCard, shortMask != rawMask {
+                ViewThatFits(in: .horizontal) {
+                    Text(rawMask)
+                        .scaledFont(size: bodySize(13), weight: .medium, design: .monospaced, maxScale: 1.2)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .pestoQuiet()
+                    Text(shortMask)
+                        .scaledFont(size: bodySize(13), weight: .medium, design: .monospaced, maxScale: 1.2)
+                        .lineLimit(1)
+                        .pestoQuiet()
+                }
             } else {
-                Text(item.localizedMaskedPreview ?? item.sensitivityMaskedPreview ?? "Secret")
-                    .scaledFont(size: bodySize(13), maxScale: 1.3)
+                Text(rawMask)
+                    .scaledFont(size: bodySize(13), weight: .medium, design: .monospaced, maxScale: 1.25)
                     .lineLimit(3)
                     .pestoQuiet()
             }
-            Spacer(minLength: 0)
-            revealButton
         }
     }
 
@@ -340,10 +360,11 @@ extension ClipboardCard {
     }
 
     private var lockGlyph: some View {
-        Image(systemName: revealedSecret == nil ? "lock.fill" : "lock.open.fill")
+        let hiddenSymbol = SecretMaskFormatter.symbolName(for: item.sensitivity)
+        return Image(systemName: revealedSecret == nil ? hiddenSymbol : "lock.open.fill")
             .font(.system(size: 10))
             .foregroundStyle(Color.statusWarning)
-            .padding(.top, 1)
+            .padding(.top, 2)
     }
 
     @ViewBuilder

@@ -4,6 +4,44 @@ import PestoCore
 import SwiftUI
 
 extension ClipboardCard {
+    @ViewBuilder
+    func cardContent(_ current: CardSpecimen) -> some View {
+        switch current {
+        case let .glyph(glyph):
+            GlyphSpecimenView(specimen: glyph, scaleWidth: cardDimensions.width)
+        case let .shortText(short):
+            ShortTextSpecimenView(specimen: short, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
+        case let .entity(entity):
+            EntitySpecimenView(specimen: entity, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
+        case let .structuredText(structured):
+            StructuredTextSpecimenView(
+                preview: structured, rawText: item.gridPreview, cardDimensions: cardDimensions,
+                hasTitle: hasTopTitleSlot
+            )
+        case let .code(code) where !(item.isSVGSource && shownThumbnail != nil):
+            CodeSpecimenView(specimen: code, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)
+        case let .hostFirstLink(link, shape):
+            SmartLinkSpecimenView(
+                display: link, shape: shape, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot
+            )
+        default:
+            classicContent
+        }
+    }
+
+    @ViewBuilder
+    var classicContent: some View {
+        switch item.type {
+        case .image where item.sensitivity != nil: cardBody
+        case .image: imageBody
+        case .code where item.isSVGSource && shownThumbnail != nil: imageBody
+        case .color: colorBody
+        case .text where isGlyphCard: glyphBody
+        case .url where urlOGImage != nil: urlImageBody
+        default: cardBody
+        }
+    }
+
     var imageBody: some View {
         Color.clear
             .overlay {
@@ -45,6 +83,37 @@ extension ClipboardCard {
             .minimumScaleFactor(0.5)
             .lineLimit(1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    var paragraphBody: some View {
+        let directionSource = item.isTemplate ? SnippetCardText.plain(item.gridPreview) : item.gridPreview
+        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: directionSource) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: nil
+        }
+        return CardParagraphText(
+            paragraphs: item.isTemplate
+                ? CardPreviewText.paragraphs(SnippetCardText.withoutCutToken(item.gridPreview))
+                .map { SnippetCardText.tinted($0, accent) }
+                : CardPreviewText.paragraphs(item.gridPreview).map {
+                    AttributedString(CardPreviewText.withBreakOpportunities($0))
+                },
+            fontSize: bodySize(item.type == .code ? 12 : 13),
+            design: item.type == .code ? .monospaced : .default,
+            budget: CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTopTitleSlot),
+            contentDirection: direction
+        )
+    }
+
+    var emptyBodyPlaceholder: some View {
+        Color.white.opacity(0.06)
+            .overlay {
+                Image(systemName: typeMeta.symbol)
+                    .font(.title2)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     var urlImageBody: some View {

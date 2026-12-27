@@ -4,7 +4,7 @@ import Foundation
 /// How a failed fetch crosses to the app from the media helper, which can only reply with numbers.
 public extension URLMetadataFetcher.FetchError {
     struct Reply: Equatable, Sendable {
-        /// `0 = ok`, `1 = transient`, `2 = permanent`, `3 = rateLimited`, `4 = blocked`.
+        /// `0 = ok`, `1 = transient`, `2 = permanent`, `3 = rateLimited`, `4 = blocked`, `5 = tooLarge`.
         public let kind: Int
         public let statusCode: Int
         public let retryAfterSeconds: Double
@@ -24,6 +24,7 @@ public extension URLMetadataFetcher.FetchError {
         case let .rateLimited(statusCode, retryAfter):
             Reply(kind: 3, statusCode: statusCode, retryAfterSeconds: retryAfter ?? -1)
         case .blocked: Reply(kind: 4, statusCode: 403, retryAfterSeconds: 0)
+        case .tooLarge: Reply(kind: 5, statusCode: 413, retryAfterSeconds: 0)
         case .noMetadata: Reply(kind: 2, statusCode: 0, retryAfterSeconds: 0)
         case let .permanentHTTP(code): Reply(kind: 2, statusCode: code, retryAfterSeconds: 0)
         }
@@ -40,6 +41,7 @@ public extension URLMetadataFetcher.FetchError {
                 retryAfter: reply.retryAfterSeconds >= 0 ? reply.retryAfterSeconds : nil
             )
         case 4: self = .blocked
+        case 5: self = .tooLarge
         default: self = reply.statusCode > 0 ? .permanentHTTP(reply.statusCode) : .noMetadata
         }
     }

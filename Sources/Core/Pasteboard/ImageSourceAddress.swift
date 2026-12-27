@@ -15,11 +15,29 @@ public enum ImageSourceAddress {
     /// Sites such as GIPHY and Tenor send a browser the animation as WebP, so a Copy Image names `.webp` as often as
     /// `.gif`; both can hold the whole animation, and a still one is refused when it arrives.
     public static func animatedPictureURL(inHTML html: String) -> URL? {
-        imageURLs(inHTML: html).first(where: { ["gif", "webp"].contains($0.pathExtension.lowercased()) })
+        imageURLs(inHTML: html).first(where: isAnimatedExtension)
+    }
+
+    /// Validates a standalone URL string (such as Safari's `public.url` flavour when copying a GIF open in its own tab,
+    /// B44) under the same HTTPS, extension, and host eligibility rules as HTML `<img>` sources.
+    public static func animatedPictureURL(fromURLString raw: String) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), isEligibleImageURL(url), isAnimatedExtension(url) else { return nil }
+        return url
     }
 
     public static func imageURL(inHTML html: String) -> URL? {
         imageURLs(inHTML: html).first
+    }
+
+    private static func isAnimatedExtension(_ url: URL) -> Bool {
+        ["gif", "webp"].contains(url.pathExtension.lowercased())
+    }
+
+    private static func isEligibleImageURL(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https"
+            && LinkPreviewEligibility.isEligible(url)
+            && !SearchEngineHosts.forbidsAutomatedNetworkFetch(url)
     }
 
     private static func decodeHTMLEntities(_ string: String) -> String {
@@ -41,9 +59,7 @@ public enum ImageSourceAddress {
             }.first
             guard let rawAddress else { continue }
             let address = decodeHTMLEntities(rawAddress)
-            guard let url = URL(string: address), url.scheme?.lowercased() == "https",
-                  LinkPreviewEligibility.isEligible(url),
-                  !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { continue }
+            guard let url = URL(string: address), isEligibleImageURL(url) else { continue }
             urls.append(url)
         }
         return urls

@@ -180,31 +180,44 @@ extension URLMetadataFetcher {
         download: @escaping @Sendable (URL) async -> Result<Data?, FetchError>
     ) async
     -> Data? {
-        guard !Task.isCancelled else { return nil }
+        if case let .data(bytes) = await fetchRemotePictureResult(
+            from: address, mayFetch: mayFetch, download: download
+        ) {
+            return bytes
+        }
+        return nil
+    }
+
+    public func fetchRemotePictureResult(
+        from address: URL, mayFetch: @escaping @Sendable () async -> Bool,
+        download: @escaping @Sendable (URL) async -> Result<Data?, FetchError>
+    ) async
+    -> RemoteGIFOutcome {
+        guard !Task.isCancelled else { return .failed }
         let url = URLCanonicalizer.canonicalize(address)
-        guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return nil }
-        if let host = url.host?.lowercased(), isHostInCooldown(host) { return nil }
+        guard !SearchEngineHosts.forbidsAutomatedNetworkFetch(url) else { return .failed }
+        if let host = url.host?.lowercased(), isHostInCooldown(host) { return .failed }
 
         remoteOutcomes = remoteOutcomes.filter { $0.value.until > .now }
-        if let recent = remoteOutcomes[url] { return recent.data }
+        if let recent = remoteOutcomes[url] { return recent.outcome }
 
         let waiter = UUID()
-        let result: Data? = await withTaskCancellationHandler {
+        let result: RemoteGIFOutcome = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 if remoteInFlight[url] != nil {
                     remoteInFlight[url]?.waiters[waiter] = continuation
                     return
                 }
                 guard remoteInFlight.count < 12 else {
-                    continuation.resume(returning: nil)
+                    continuation.resume(returning: .failed)
                     return
                 }
                 let task = Task {
-                    let data = await fetchRemotePictureLimited(from: url, mayFetch: mayFetch, download: download)
+                    let outcome = await fetchRemotePictureLimited(from: url, mayFetch: mayFetch, download: download)
                     guard remoteInFlight[url]?.id == waiter,
                           let request = remoteInFlight.removeValue(forKey: url) else { return }
                     for listener in request.waiters.values {
-                        listener.resume(returning: data)
+                        listener.resume(returning: outcome)
                     }
                 }
                 remoteInFlight[url] = RemotePictureRequest(id: waiter, task: task, waiters: [waiter: continuation])
@@ -212,7 +225,7 @@ extension URLMetadataFetcher {
         } onCancel: {
             Task { @MainActor in self.cancelRemoteWaiter(waiter, for: url) }
         }
-        guard await mayFetch(), !Task.isCancelled else { return nil }
+        guard await mayFetch(), !Task.isCancelled else { return .failed }
         return result
     }
 
@@ -221,44 +234,54 @@ extension URLMetadataFetcher {
         if remoteInFlight[url]?.waiters.isEmpty == true {
             remoteInFlight.removeValue(forKey: url)?.task.cancel()
         }
-        listener.resume(returning: nil)
+        listener.resume(returning: .failed)
     }
 
     private func fetchRemotePictureLimited(
         from url: URL, mayFetch: @Sendable () async -> Bool,
         download: @Sendable (URL) async -> Result<Data?, FetchError>
     ) async
-    -> Data? {
-        guard await acquireSlot() else { return nil }
+    -> RemoteGIFOutcome {
+        guard await acquireSlot() else { return .failed }
         defer { releaseSlot() }
-        guard await mayFetch(), !Task.isCancelled else { return nil }
+        guard await mayFetch(), !Task.isCancelled else { return .failed }
         let host = url.host?.lowercased() ?? ""
-        guard !isHostInCooldown(host) else { return nil }
-        do { try await throttleHostIfNeeded(host) } catch { return nil }
-        guard await mayFetch(), !Task.isCancelled else { return nil }
-        let outcome = await download(url)
-        guard await mayFetch(), !Task.isCancelled else { return nil }
-        let data: Data?
-        switch outcome {
+        guard !isHostInCooldown(host) else { return .failed }
+        do { try await throttleHostIfNeeded(host) } catch { return .failed }
+        guard await mayFetch(), !Task.isCancelled else { return .failed }
+        let raw = await download(url)
+        guard await mayFetch(), !Task.isCancelled else { return .failed }
+        let result: RemoteGIFOutcome
+        switch raw {
         case let .success(received):
-            data = received
+            result = received.map { .data($0) } ?? .failed
+        case .failure(.tooLarge):
+            result = .tooLarge
         case let .failure(error):
             recordHostCooldown(for: host, error: error)
-            data = nil
+            result = .failed
         }
+        cacheRemoteOutcome(result, for: url)
+        return result
+    }
+
+    private func cacheRemoteOutcome(_ result: RemoteGIFOutcome, for url: URL) {
+        let cachedBytes: Int = if case let .data(bytes) = result { bytes.count } else { 0 }
         // Keep only recent outcomes in memory. Oversized payloads skip the cache rather than evicting every smaller
         // entry (and themselves) immediately; the history still owns the saved image bytes.
-        if (data?.count ?? 0) <= Self.maxRemoteOutcomeCacheBytes {
-            remoteOutcomes[url] = (data, .now + Self.remoteOutcomeTTL)
-            while remoteOutcomes.count > 12
-                || remoteOutcomes.values.reduce(0, { $0 + ($1.data?.count ?? 0) }) > Self.maxRemoteOutcomeCacheBytes
-            {
-                guard let oldest = remoteOutcomes.min(by: { $0.value.until < $1.value.until })?.key else { break }
-                remoteOutcomes[oldest] = nil
-            }
-            scheduleRemoteOutcomeExpiry()
+        guard cachedBytes <= Self.maxRemoteOutcomeCacheBytes else { return }
+        remoteOutcomes[url] = (result, .now + Self.remoteOutcomeTTL)
+        while remoteOutcomes.count > 12 || totalRemoteOutcomeBytes() > Self.maxRemoteOutcomeCacheBytes {
+            guard let oldest = remoteOutcomes.min(by: { $0.value.until < $1.value.until })?.key else { break }
+            remoteOutcomes[oldest] = nil
         }
-        return data
+        scheduleRemoteOutcomeExpiry()
+    }
+
+    private func totalRemoteOutcomeBytes() -> Int {
+        remoteOutcomes.values.reduce(0) { sum, entry in
+            if case let .data(bytes) = entry.outcome { sum + bytes.count } else { sum }
+        }
     }
 
     private func scheduleRemoteOutcomeExpiry() {

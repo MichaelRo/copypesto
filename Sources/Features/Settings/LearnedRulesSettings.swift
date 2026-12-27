@@ -15,6 +15,7 @@ struct LearnedRulesSettings: View {
     @State private var confirmsForgettingAll = false
     @State private var peeked = LearnedRulePeeks()
     @State private var addsRule = false
+    @State private var siteCoverNotice: String?
     @Environment(\.colorSchemeContrast) private var contrast
 
     /// A snapshot names its own store, calendar and day; the app uses the storage service's.
@@ -37,6 +38,9 @@ struct LearnedRulesSettings: View {
                 .controlSize(.small)
                 .disabled(!learnsFromChoices)
                 .accessibilityIdentifier(AccessibilityID.addLearnedRule)
+            if let siteCoverNotice {
+                Text(siteCoverNotice).pestoCaption()
+            }
             if rows.isEmpty {
                 Text("Nothing learned yet.").pestoCaption()
             } else {
@@ -81,7 +85,18 @@ struct LearnedRulesSettings: View {
             Text("Clips keep how they look now. New copies are judged by the scan and the filter alone.")
         }
         .sheet(isPresented: $addsRule) {
-            LearnedRuleAddSheet(store: store) { reload() }
+            LearnedRuleAddSheet(store: store) { addedSite in
+                reload()
+                guard let site = addedSite, let service = appState.unlockedStorage else { return }
+                Task {
+                    let count = await (try? service.coverExistingClips(matchingSite: site)) ?? 0
+                    if count > 0 {
+                        siteCoverNotice = String(localized: "Covered \(count) existing clips from \(site).")
+                    } else {
+                        siteCoverNotice = String(localized: "Added \(site). No existing clips matched.")
+                    }
+                }
+            }
         }
         .onAppear(perform: reload)
         .onDisappear { peeked.hideAll() }

@@ -25,13 +25,14 @@ public final class URLMetadataFetcher {
         case transient(URLError.Code)
         case rateLimited(statusCode: Int, retryAfter: TimeInterval?)
         case blocked
+        case tooLarge
         case noMetadata
         case permanentHTTP(Int)
 
         public var isTransient: Bool {
             switch self {
             case .transient, .rateLimited: true
-            case .blocked, .noMetadata, .permanentHTTP: false
+            case .blocked, .tooLarge, .noMetadata, .permanentHTTP: false
             }
         }
     }
@@ -81,7 +82,7 @@ public final class URLMetadataFetcher {
     struct RemotePictureRequest {
         let id: UUID
         let task: Task<Void, Never>
-        var waiters: [UUID: CheckedContinuation<Data?, Never>]
+        var waiters: [UUID: CheckedContinuation<RemoteGIFOutcome, Never>]
     }
 
     struct HostCooldown {
@@ -94,7 +95,7 @@ public final class URLMetadataFetcher {
     var cachedBytes = 0
     var inFlight: [URL: PreviewRequest] = [:]
     var remoteInFlight: [URL: RemotePictureRequest] = [:]
-    var remoteOutcomes: [URL: (data: Data?, until: ContinuousClock.Instant)] = [:]
+    var remoteOutcomes: [URL: (outcome: RemoteGIFOutcome, until: ContinuousClock.Instant)] = [:]
     var remoteExpiryTask: Task<Void, Never>?
     var lastHostFetchTime: [String: ContinuousClock.Instant] = [:]
     var hostCooldowns: [String: HostCooldown] = [:]
@@ -147,7 +148,7 @@ public final class URLMetadataFetcher {
         for request in dropped {
             request.task.cancel()
             for waiter in request.waiters.values {
-                waiter.resume(returning: nil)
+                waiter.resume(returning: .failed)
             }
         }
         lastHostFetchTime.removeAll()
@@ -480,7 +481,9 @@ extension URLMetadataFetcher {
             FetchError.permanentHTTP(code)
         case .blockedRedirect, .ssrfBlocked:
             FetchError.blocked
-        case .exceededLimit, .unsupportedContentType:
+        case .exceededLimit:
+            FetchError.tooLarge
+        case .unsupportedContentType:
             FetchError.noMetadata
         case .cancelled:
             CancellationError()

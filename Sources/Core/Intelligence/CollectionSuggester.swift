@@ -46,7 +46,11 @@ public enum CollectionSuggester {
         dismissed: Set<String> = []
     )
     -> [CollectionSuggestion] {
-        var candidates = fromClips(clips) + topicSuggestions(clips: clips, id: id, topics: topics)
+        let clipSuggestions = fromClips(clips)
+        let takenNames = Set(clipSuggestions
+            .map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        var candidates = clipSuggestions
+            + topicSuggestions(clips: clips, id: id, topics: topics, excludingNames: takenNames)
         if clips.count < thinHistory {
             let taken = Set(candidates.map(\.id))
             candidates += starters().filter { !taken.contains($0.id) }
@@ -117,13 +121,19 @@ public enum CollectionSuggester {
     // MARK: - Topics
 
     private static func topicSuggestions<T: PredicateEvaluatable>(
-        clips: [T], id: (T) -> UUID, topics: [SmartCollectionSuggestions.Suggestion]
+        clips: [T], id: (T) -> UUID, topics: [SmartCollectionSuggestions.Suggestion], excludingNames: Set<String> = []
     )
     -> [CollectionSuggestion] {
         let byID = Dictionary(clips.map { (id($0), $0) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<String>()
+        var seenNames = excludingNames
         return topics.compactMap { topic in
-            guard !topic.name.isEmpty, topic.name != "Clipboard Group" else { return nil }
+            let normalizedName = topic.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !normalizedName.isEmpty, normalizedName != "clipboard group",
+                  !seenNames.contains(normalizedName) else
+            {
+                return nil
+            }
             let members = topic.itemIDs.compactMap { byID[$0] }
             guard !members.isEmpty else { return nil }
             for term in topic.keyTerms where !seen.contains(term) {
@@ -134,6 +144,7 @@ public enum CollectionSuggester {
                     continue
                 }
                 seen.insert(term)
+                seenNames.insert(normalizedName)
                 return CollectionSuggestion(
                     id: "topic-\(term)", group: .topics, name: topic.name, symbol: "tag", colorHex: "#30B0C7",
                     matchCount: total, blurb: nil, ruleSet: ruleSet
@@ -154,6 +165,7 @@ public enum CollectionSuggester {
                 return nil
             }
             freshTerms.forEach { seen.insert($0) }
+            seenNames.insert(normalizedName)
             return CollectionSuggestion(
                 id: "topic-\(freshTerms.joined(separator: "-"))",
                 group: .topics,

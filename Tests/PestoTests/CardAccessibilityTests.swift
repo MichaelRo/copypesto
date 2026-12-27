@@ -60,11 +60,16 @@ struct CardAccessibilityTests {
         #expect(CardAccessibility.spokenMask("Secret assignment (hidden)") == "Secret assignment (hidden)")
     }
 
-    @Test("a long text is cut for the label but the full text is offered by the value only when short")
+    @Test("a long text is cut on a word boundary and says there is more, staying within 120 characters (UX 23)")
     func label_isCutAtAHundredAndTwentyCharacters() {
         let long = String(repeating: "a", count: 300)
-
         #expect(card(preview: long).label.count <= "text from Safari: ".count + 120)
+        #expect(card(preview: long).label.hasSuffix(", more"))
+
+        let words = String(repeating: "clipboard ", count: 20)
+        let label = card(preview: words).label
+        #expect(label.count <= "text from Safari: ".count + 120)
+        #expect(label.hasSuffix("clipboard, more"))
     }
 
     @Test("a title the person gave the clip is spoken, in the value so the label stays what automation finds")

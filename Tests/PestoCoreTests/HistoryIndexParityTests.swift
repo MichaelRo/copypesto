@@ -40,6 +40,7 @@ struct HistoryIndexParityTests {
 
     private static let samples = [
         Sample("Café menu for Friday", .text, "com.apple.Notes", title: "Lunch"),
+        Sample("שָׁלוֹם עוֹלָם", .text, "com.apple.Notes", title: "Greeting"),
         Sample("let total = values.reduce(0, +)", .code, "com.apple.dt.Xcode", tags: ["swift"], language: "swift"),
         Sample("https://example.com/report", .url, "com.apple.Safari", title: "Quarterly Report", tags: ["work"]),
         Sample("#1E90FF", .color, "com.apple.ColorSyncUtility"),
@@ -105,7 +106,8 @@ struct HistoryIndexParityTests {
     func indexAgreesWithShelfFilter() {
         let index = HistoryIndex(items: items)
         let queries = [
-            "", "cafe", "REPORT", "résumé", "naive", "@python", "@w", "@swift", "@snippet", "snippet", "inv", "zzz", "e"
+            "", "cafe", "REPORT", "résumé", "naive", "שלום", "שָׁלוֹם", "שלומ",
+            "@python", "@w", "@swift", "@snippet", "snippet", "inv", "zzz", "e"
         ]
         var checked = 0
         for query in queries {

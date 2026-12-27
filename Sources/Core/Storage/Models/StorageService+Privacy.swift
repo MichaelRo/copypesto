@@ -4,6 +4,10 @@ import os
 import SwiftData
 
 public extension StorageService {
+    func updateRules(_ rules: ClipboardRules) {
+        self.rules = rules
+    }
+
     private static let privacyLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "Privacy")
 
     func privacySnapshot(folder: URL = AppPaths.supportDirectory) async throws -> PrivacySnapshot {

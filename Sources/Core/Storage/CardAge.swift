@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The age under a card's title. In the history it follows use; in a collection it follows the first copy, the same
-/// date the collection orders by, so a paste does not change it (ADR 0007).
+/// The age under a card's title. Always reflects last use (`timestamp`), matching iOS so the same clip never shows two
+/// different ages between All and its collection (UX 13); collections still order statically by `copiedAt`.
 public enum CardAge {
-    public static func interval(for item: ClipboardItem, inCollection: Bool, now: Date = .now) -> TimeInterval {
-        now.timeIntervalSince(inCollection ? item.copiedAt : item.timestamp)
+    public static func interval(
+        for item: ClipboardItem,
+        inCollection _: Bool = false,
+        now: Date = .now
+    )
+    -> TimeInterval {
+        now.timeIntervalSince(item.timestamp)
     }
 
-    public static func text(for item: ClipboardItem, inCollection: Bool, now: Date = .now) -> String {
+    public static func text(for item: ClipboardItem, inCollection: Bool = false, now: Date = .now) -> String {
         text(interval: interval(for: item, inCollection: inCollection, now: now))
     }
 

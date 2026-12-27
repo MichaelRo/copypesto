@@ -148,11 +148,11 @@ struct CoverFactsTests {
         #expect(facts.spokenValue == "3 minutes ago")
     }
 
-    @Test("inside a collection the age follows the first copy, like the card")
-    func ageFollowsTheCollection() throws {
+    @Test("inside a collection the age matches All History and follows last use (UX 13)")
+    func ageFollowsLastUseInCollection() throws {
         let item = try makeItem(.text, preview: "x")
         item.bringToFront(at: now.addingTimeInterval(-60))
         #expect(CoverFacts(item: item, number: nil, inCollection: false, now: now).age == "1m ago")
-        #expect(CoverFacts(item: item, number: nil, inCollection: true, now: now).age == "3m ago")
+        #expect(CoverFacts(item: item, number: nil, inCollection: true, now: now).age == "1m ago")
     }
 }

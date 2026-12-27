@@ -266,11 +266,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if let synced = appState.historyContainer {
+            let state = appState
             let service = StorageService(modelContainer: synced, environment: .live(
                 rules: ClipboardRules.fromUserDefaults(),
                 // A GIF a browser copied arrives as its first frame; the rest is fetched from where it came from, under
                 // the Link Previews switch and with a link preview's checks on the address (ADR 0005).
-                remoteGIFFetcher: makeRemoteGIFFetcher()
+                remoteGIFFetcher: makeRemoteGIFFetcher(),
+                remoteGIFOutcomeFetcher: makeRemoteGIFOutcomeFetcher(),
+                onGIFRefused: { message in
+                    await state.showUserMessage(message, lasting: .seconds(120))
+                }
             ))
             storageService = service
             appState.storageService = service

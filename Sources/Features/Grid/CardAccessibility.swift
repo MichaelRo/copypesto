@@ -34,7 +34,7 @@ struct CardAccessibility {
         if let secretCategory {
             return "\(typeName)\(source): \(Self.categoryName(secretCategory)), \(Self.spokenMask(preview))"
         }
-        let text = String(preview.prefix(120)).replacingOccurrences(of: "\n", with: " ")
+        let text = CardPreviewText.spokenExcerpt(preview, maxCharacters: 120)
         return "\(typeName)\(source): \(text)"
     }
 

@@ -205,6 +205,22 @@ struct CollectionSuggesterTests {
         #expect(offered.count == 1)
     }
 
+    @Test("two topics with the same display name (ignoring case) are offered once")
+    func whenTwoTopicsShareAName_thenDeduplicated() {
+        let a = clips(5) { Clip(previewText: "alpha bulk \($0)") }
+        let b = clips(5) { Clip(previewText: "beta cargo \($0)") }
+        let history = a + b + clips(30) { Clip(previewText: "filler \($0)") }
+        let topics = [
+            SmartCollectionSuggestions.Suggestion(name: "Bulk", itemIDs: a.map(\.id), keyTerms: ["alpha"]),
+            SmartCollectionSuggestions.Suggestion(name: "bulk", itemIDs: b.map(\.id), keyTerms: ["beta"])
+        ]
+
+        let offered = CollectionSuggester.suggest(clips: history, id: \.id, existing: [], topics: topics)
+            .filter { $0.group == .topics }
+
+        #expect(offered.map(\.name) == ["Bulk"])
+    }
+
     @Test("a topic cluster whose members split across two key terms is offered with an OR rule")
     func whenSingleTermMissesButPairCovers_thenMultiTermTopicOffered() {
         let cluster = [

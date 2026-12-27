@@ -205,6 +205,46 @@ extension StorageService {
             .filter { $0.id != id && $0.blob != nil && qualifies($0) }
     }
 
+    /// Retroactively covers existing link clips (and deferred-GIF stills) from a newly added site rule (UX 26, ADR
+    /// 0003). Marks matching clips as `isNSFW = true` and `alwaysCovered = true`, returning how many clips were newly
+    /// covered.
+    @discardableResult
+    public func coverExistingClips(matchingSite typed: String) throws -> Int {
+        guard let siteKey = LearnedSensitivityJudge.siteKey(from: typed) else { return 0 }
+        let urlRaw = ClipboardType.url.rawValue
+        let imageRaw = ClipboardType.image.rawValue
+        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+            $0.sensitivityRaw == nil && ($0.typeRaw == urlRaw || $0.typeRaw == imageRaw)
+        })
+        let items = try modelContext.fetch(descriptor)
+        var covered: [ClipboardItem] = []
+        for item in items where !item.isDeleted && !item.metadataIsUnreadable {
+            let matches: Bool
+            if item.type == .url {
+                guard LearnedSensitivityJudge.host(of: item.displayPreviewText) == siteKey else { continue }
+                matches = item.metadata.alwaysCovered != true
+            } else if item.type == .image {
+                let meta = item.metadata
+                guard meta.alwaysCovered != true, let pending = meta.pendingGIFSourceURL else { continue }
+                matches = LearnedSensitivityJudge.host(of: pending) == siteKey
+            } else {
+                matches = false
+            }
+            guard matches else { continue }
+            item.isNSFW = true
+            item.updateMetadata { $0.alwaysCovered = true }
+            covered.append(item)
+        }
+        guard !covered.isEmpty else { return 0 }
+        try saveOrRollback()
+        PreviewTextCache.shared.clear()
+        for item in covered {
+            ThumbnailService.invalidate(id: item.id)
+            lastItemStore.clear(ifItemID: item.id)
+        }
+        return covered.count
+    }
+
     private func choosableClip(id: UUID) throws -> ClipboardItem? {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1

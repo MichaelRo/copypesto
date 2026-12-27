@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
+/// Result of fetching a remote GIF referenced by a browser's Copy Image (B51).
+public enum RemoteGIFOutcome: Equatable, Sendable {
+    case data(Data)
+    case tooLarge
+    case failed
+}
+
 /// Everything `StorageService` depends on that is not the store: where the latest clip is mirrored, who reads text out
 /// of pictures, how new text is embedded, what the clock says. It is built once and handed to the service, so the
 /// service reads no process-wide state of its own and a test builds the one it needs instead of patching a service
@@ -18,6 +25,10 @@ public struct StorageEnvironment: Sendable {
     public var previewSealer: (@Sendable (Data, Data) throws -> BlobEncryption.EncryptedEnvelope)?
     /// Fetches the GIF a browser's Copy Image named (ADR 0005); nil keeps the still the browser put on the pasteboard.
     public var remoteGIFFetcher: (@Sendable (URL) async -> Data?)?
+    /// Typed variant of `remoteGIFFetcher` that distinguishes size-limit refusals (`.tooLarge`) from other failures.
+    public var remoteGIFOutcomeFetcher: (@Sendable (URL) async -> RemoteGIFOutcome)?
+    /// Surfaces a plain notice when an animated GIF download fails or exceeds the limit (B51).
+    public var onGIFRefused: (@Sendable (String) async -> Void)?
     public var clock: @Sendable () -> Date
     public var rules: ClipboardRules
     /// Hands out the sequence numbers. One per service: two counters over the same key can emit a number twice.
@@ -95,7 +106,9 @@ public struct StorageEnvironment: Sendable {
     /// and no language model is loaded.
     public static func live(
         rules: ClipboardRules = .init(),
-        remoteGIFFetcher: (@Sendable (URL) async -> Data?)? = nil
+        remoteGIFFetcher: (@Sendable (URL) async -> Data?)? = nil,
+        remoteGIFOutcomeFetcher: (@Sendable (URL) async -> RemoteGIFOutcome)? = nil,
+        onGIFRefused: (@Sendable (String) async -> Void)? = nil
     )
     -> StorageEnvironment {
         let mode = LaunchMode.current
@@ -107,7 +120,7 @@ public struct StorageEnvironment: Sendable {
         let strictContentEnabled: @Sendable () -> Bool = {
             mode.usesSystemIntegrations && AppDefaults.store.value(for: Setting.skipSensitiveMedia)
         }
-        return StorageEnvironment(
+        var environment = StorageEnvironment(
             lastItemStore: lastItemStore(for: mode),
             linkPreviews: LinkPreviewImageStore(),
             imageScreener: OnDeviceImageScreener(),
@@ -123,6 +136,9 @@ public struct StorageEnvironment: Sendable {
             skipSensitiveMedia: strictContentEnabled,
             skipExplicitLinks: strictContentEnabled
         )
+        environment.remoteGIFOutcomeFetcher = remoteGIFOutcomeFetcher
+        environment.onGIFRefused = onGIFRefused
+        return environment
     }
 
     /// `live()` with what a test wants different. The last-item file and the language model stay off whatever the host.

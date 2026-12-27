@@ -26,10 +26,10 @@ struct CardAgeTests {
         #expect(CardAge.text(for: item, inCollection: false, now: now) == "2m ago")
     }
 
-    @Test("inside a collection a card shows when the clip was first copied, so a paste does not change it")
-    func whenInCollection_thenFirstCopy() throws {
+    @Test("inside a collection a card shows last use too, matching All and iOS (UX 13)")
+    func whenInCollection_thenLastUseMatchesHistory() throws {
         let item = try pastedClip()
-        #expect(CardAge.text(for: item, inCollection: true, now: now) == "3d ago")
+        #expect(CardAge.text(for: item, inCollection: true, now: now) == "2m ago")
     }
 
     @Test("the text steps from just now to minutes, hours and days")
@@ -42,10 +42,10 @@ struct CardAgeTests {
         #expect(CardAge.text(interval: -5) == "just now")
     }
 
-    @Test("the interval VoiceOver reads follows the same basis")
-    func whenInCollection_thenIntervalUsesFirstCopy() throws {
+    @Test("the interval VoiceOver reads follows the same last-use basis in collections too")
+    func whenInCollection_thenIntervalUsesLastUse() throws {
         let item = try pastedClip()
-        #expect(CardAge.interval(for: item, inCollection: true, now: now) == 3 * 86_400)
+        #expect(CardAge.interval(for: item, inCollection: true, now: now) == 120)
         #expect(CardAge.interval(for: item, inCollection: false, now: now) == 120)
     }
 }

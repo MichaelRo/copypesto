@@ -196,7 +196,7 @@ final class KeyNavCoordinator {
         guard isCommandWithoutOption(event),
               let command = FieldEditCommand.resolve(
                   characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-                  shift: event.modifierFlags.contains(.shift)
+                  shift: event.modifierFlags.contains(.shift), typedCharacters: event.characters
               ),
               let editor = Self.fieldEditor(of: event) else { return false }
         switch command {
@@ -423,7 +423,7 @@ final class KeyNavCoordinator {
         if consumeHistoryCommand(event) { return true }
         guard ShelfCommand.resolve(
             characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-            shift: event.modifierFlags.contains(.shift)
+            shift: event.modifierFlags.contains(.shift), typedCharacters: event.characters
         ) == .selectAll else { return false }
         onSelectAll?()
         return true
@@ -433,7 +433,7 @@ final class KeyNavCoordinator {
     private func consumeHistoryCommand(_ event: NSEvent) -> Bool {
         switch ShelfCommand.resolve(
             characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-            shift: event.modifierFlags.contains(.shift)
+            shift: event.modifierFlags.contains(.shift), typedCharacters: event.characters
         ) {
         case .undo: onUndo?()
         case .redo: onRedo?()
@@ -526,7 +526,8 @@ private extension KeyNavCoordinator {
         if isCommandWithoutOption(event),
            ShelfCommand.resolve(
                characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-               shift: event.modifierFlags.contains(.shift), option: event.modifierFlags.contains(.option)
+               shift: event.modifierFlags.contains(.shift), option: event.modifierFlags.contains(.option),
+               typedCharacters: event.characters
            ) == .selectAll
         {
             Self.fieldEditor(of: event)?.selectAll(nil)

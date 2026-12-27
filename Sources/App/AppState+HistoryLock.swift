@@ -155,6 +155,7 @@ extension AppState {
         historyStore?.setVisible(false)
         historyStore?.dropSearchText()
         LockCachePurge.clearAll()
+        ColorStringDetector.clearCache()
         URLMetadataFetcher.shared.purgeMemoryCache()
         QuickLookPreviewController.sweepStaleTempFiles()
     }

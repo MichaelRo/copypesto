@@ -209,13 +209,19 @@ extension ClipboardCard {
                 placement {
                     pictureImage(shown, aspect: aspect, contentMode: .fill)
                         .clipShape(RoundedRectangle(cornerRadius: isTransparent ? 0 : 6, style: .continuous))
+                        .background {
+                            if !isTransparent {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(surface)
+                                    .shadow(color: .black.opacity(0.14), radius: 4, y: 1.5)
+                            }
+                        }
                         .overlay {
                             if !isTransparent, !hasMatte {
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
                             }
                         }
-                        .shadow(color: isTransparent ? .clear : .black.opacity(0.14), radius: 4, y: 1.5)
                 }
             }
         }

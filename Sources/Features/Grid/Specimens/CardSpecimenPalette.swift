@@ -24,6 +24,29 @@ enum CardSpecimenPalette {
         dark ? "FF857C" : "B8322E"
     }
 
+    private static let stringLight = Color(hex: "8B4513") ?? Color.orange
+    private static let stringDark = Color(hex: "E8B87D") ?? Color.orange
+    private static let commentLight = Color(hex: "5C635F") ?? Color.secondary
+    private static let commentDark = Color(hex: "9AA39E") ?? Color.secondary
+    private static let commentLightHC = Color(hex: "494E4B") ?? Color.secondary
+    private static let commentDarkHC = Color(hex: "C6CFCB") ?? Color.secondary
+    private static let diffAddedLight = Color(hex: "1B7A40") ?? Color.green
+    private static let diffAddedDark = Color(hex: "6DD08C") ?? Color.green
+    private static let diffRemovedLight = Color(hex: "B8322E") ?? Color.red
+    private static let diffRemovedDark = Color(hex: "FF857C") ?? Color.red
+    private static let extRedLight = Color(hex: "C62828") ?? .red
+    private static let extRedDark = Color(hex: "FF857C") ?? .red
+    private static let extPurpleLight = Color(hex: "7A3FC0") ?? .purple
+    private static let extPurpleDark = Color(hex: "C08BFF") ?? .purple
+    private static let extOrangeLight = Color(hex: "BD4F00") ?? .orange
+    private static let extOrangeDark = Color(hex: "FF9F5A") ?? .orange
+    private static let extYellowLight = Color(hex: "7A5F00") ?? .yellow
+    private static let extYellowDark = Color(hex: "E3C04A") ?? .yellow
+    private static let extGreenLight = Color(hex: "2F7A49") ?? .green
+    private static let extGreenDark = Color(hex: "6DBE85") ?? .green
+    private static let extBlueLight = Color(hex: "0B5FD8") ?? .blue
+    private static let extBlueDark = Color(hex: "5EA3FF") ?? .blue
+
     static func syntaxColor(
         for tone: CodeCardSpecimen.SyntaxTone,
         accent: Color,
@@ -37,24 +60,24 @@ enum CardSpecimenPalette {
         case .keyword:
             accent
         case .string:
-            Color(hex: stringHex(dark: dark)) ?? Color.orange
+            dark ? stringDark : stringLight
         case .comment:
-            Color(hex: commentHex(dark: dark, increaseContrast: increaseContrast)) ?? Color.secondary
+            increaseContrast ? (dark ? commentDarkHC : commentLightHC) : (dark ? commentDark : commentLight)
         }
     }
 
     static func diffAdded(dark: Bool) -> Color {
-        Color(hex: diffAddedHex(dark: dark)) ?? Color.green
+        dark ? diffAddedDark : diffAddedLight
     }
 
     static func diffRemoved(dark: Bool) -> Color {
-        Color(hex: diffRemovedHex(dark: dark)) ?? Color.red
+        dark ? diffRemovedDark : diffRemovedLight
     }
 
     static func httpMethodColor(for method: String, accent: Color, dark: Bool) -> Color {
         switch method.uppercased() {
         case "GET", "HEAD", "OPTIONS": diffAdded(dark: dark)
-        case "PUT", "PATCH": Color(hex: stringHex(dark: dark)) ?? Color.orange
+        case "PUT", "PATCH": dark ? stringDark : stringLight
         case "DELETE": diffRemoved(dark: dark)
         default: accent
         }
@@ -63,17 +86,17 @@ enum CardSpecimenPalette {
     /// Soft 15% family tint for file extension micro-tags (C8).
     static func fileExtensionTint(for ext: String, dark: Bool) -> Color {
         switch ext.uppercased() {
-        case "PDF": Color(hex: dark ? "FF857C" : "C62828") ?? .red
+        case "PDF": dark ? extRedDark : extRedLight
         case "PNG", "JPG", "JPEG", "HEIC", "WEBP", "SVG", "GIF", "FIG", "PSD", "SKETCH":
-            Color(hex: dark ? "C08BFF" : "7A3FC0") ?? .purple
+            dark ? extPurpleDark : extPurpleLight
         case "MP4", "MOV", "M4V", "MKV", "WEBM", "MP3", "M4A", "WAV", "FLAC":
-            Color(hex: dark ? "FF9F5A" : "BD4F00") ?? .orange
+            dark ? extOrangeDark : extOrangeLight
         case "ZIP", "TAR", "GZ", "DMG", "PKG", "7Z":
-            Color(hex: dark ? "E3C04A" : "7A5F00") ?? .yellow
+            dark ? extYellowDark : extYellowLight
         case "SWIFT", "TS", "JS", "PY", "RS", "GO", "JSON", "YAML", "YML", "MD":
-            Color(hex: dark ? "6DBE85" : "2F7A49") ?? .green
+            dark ? extGreenDark : extGreenLight
         default:
-            Color(hex: dark ? "5EA3FF" : "0B5FD8") ?? .blue
+            dark ? extBlueDark : extBlueLight
         }
     }
 

@@ -58,30 +58,32 @@ struct ColorSwatchBackdrop: View {
 }
 
 /// Subtle 6pt neutral micro-dot grid drawn behind translucent colors (C7) and low-contrast transparent assets (C6).
+/// Uses a statically cached 6x6 pt tileable `NSImage` (1 GPU textured quad, ~576 bytes process-wide) instead of a
+/// per-card SwiftUI `Canvas` backing store.
 struct MicroDotAlphaGrid: View {
     @Environment(\.colorScheme) private var colorScheme
     var customBase: Color?
     var darkDots: Bool?
 
+    private static let darkDotTile: NSImage = makeTile(dark: true)
+    private static let lightDotTile: NSImage = makeTile(dark: false)
+
+    private static func makeTile(dark: Bool) -> NSImage {
+        let size = NSSize(width: 6, height: 6)
+        return NSImage(size: size, flipped: false) { _ in
+            (dark ? NSColor.black.withAlphaComponent(0.14) : NSColor.white.withAlphaComponent(0.16)).setFill()
+            NSBezierPath(ovalIn: NSRect(x: 2.2, y: 2.2, width: 1.6, height: 1.6)).fill()
+            return true
+        }
+    }
+
     var body: some View {
-        Canvas { ctx, size in
-            let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bg))
-            let usesDarkDots = darkDots ?? (colorScheme != .dark)
-            let dotColor = usesDarkDots ? Color.black.opacity(0.14) : Color.white.opacity(0.16)
-            let step: CGFloat = 6
-            var y: CGFloat = 3
-            while y < size.height {
-                var x: CGFloat = 3
-                while x < size.width {
-                    ctx.fill(
-                        Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)),
-                        with: .color(dotColor)
-                    )
-                    x += step
-                }
-                y += step
-            }
+        let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
+        let usesDarkDots = darkDots ?? (colorScheme != .dark)
+        ZStack {
+            bg
+            Image(nsImage: usesDarkDots ? Self.darkDotTile : Self.lightDotTile)
+                .resizable(resizingMode: .tile)
         }
     }
 }
@@ -101,13 +103,14 @@ struct SnippetSpecimenBody: View {
 
     var body: some View {
         let budget = CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTitle)
-        let plainDirection = SnippetCardText.plain(rawText)
+        let segments = SnippetCardText.segments(SnippetCardText.withoutCutToken(rawText))
+        let plainDirection = segments.map(\.text).joined()
         let direction: LayoutDirection? = switch TextDirection.forClip(type: .text, text: plainDirection) {
         case .leftToRight: .leftToRight
         case .rightToLeft: .rightToLeft
         case nil: nil
         }
-        Text(attributedSnippet)
+        Text(attributedSnippet(from: segments))
             .lineSpacing(3)
             .multilineTextAlignment(.leading)
             .truncationMode(.tail)
@@ -115,8 +118,7 @@ struct SnippetSpecimenBody: View {
             .environment(\.layoutDirection, direction ?? layoutDirection)
     }
 
-    private var attributedSnippet: AttributedString {
-        let segments = SnippetCardText.segments(SnippetCardText.withoutCutToken(rawText))
+    private func attributedSnippet(from segments: [SnippetCardText.Segment]) -> AttributedString {
         let baseSize = max(10, scaled(13.5))
         let chipSize = max(10, baseSize - 1)
         var out = AttributedString()

@@ -178,21 +178,23 @@ struct StructuredTextSpecimenView: View {
         case .rightToLeft: .rightToLeft
         case nil: nil
         }
-        VStack(alignment: .leading, spacing: 3.5) {
+        let stack = VStack(alignment: .leading, spacing: 3.5) {
             ForEach(Array(preview.blocks.prefix(6).enumerated()), id: \.offset) { _, block in
                 blockRow(block)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: budget, alignment: .topLeading)
-        .mask {
+        Group {
             if preview.blocks.count >= 5 {
-                VStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 14)
+                stack.mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 14)
+                    }
                 }
             } else {
-                Color.black
+                stack
             }
         }
         .environment(\.layoutDirection, direction ?? layoutDirection)

@@ -109,13 +109,11 @@ extension ClipboardCard {
     var cardBody: some View {
         if item.sensitivity != nil {
             sensitiveBody
-        } else if isGlyphCard {
-            glyphBody
         } else if usesRichURLBody {
             urlRichBody
         } else if item.type == .file {
             FileCardBody(text: item.displayPreviewText, animates: playsAnimations)
-        } else if CardPreviewText.display(item.gridPreview).isEmpty {
+        } else if !item.gridPreview.contains(where: { !$0.isWhitespace }) {
             emptyBodyPlaceholder
         } else if item.isTemplate {
             SnippetSpecimenBody(rawText: item.gridPreview, cardDimensions: cardDimensions, hasTitle: hasTopTitleSlot)

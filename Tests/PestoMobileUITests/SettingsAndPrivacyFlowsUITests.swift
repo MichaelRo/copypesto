@@ -15,6 +15,21 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
     }
 
+    func test_whenIPhoneSettingsScrolls_thenEverySectionCanBeReached() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "the iPad shows a page a row")
+        let app = launch()
+        openSettings(afterLaunch: "appearance", in: app)
+        let last = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version '")).firstMatch
+
+        capture("iphone-settings-0")
+        for screen in 1...8 where !last.isHittable {
+            app.swipeUp()
+            capture("iphone-settings-\(screen)")
+        }
+
+        XCTAssertTrue(last.isHittable, "the version line ends the list")
+    }
+
     func test_whenOpeningInsights_thenInsightsViewRenders() {
         let app = launch()
         openSettings(afterLaunch: "data", in: app)

@@ -10,8 +10,12 @@ struct SettingsSectionHeader: View {
     @Environment(\.settingsPage) private var page
 
     var body: some View {
-        // The iPad's page already carries its name in the bar.
-        if page?.symbol != symbol { header }
+        // The iPad's page carries its name in the bar, and heads its other sections in plain words.
+        if let page {
+            if page.symbol != symbol { Text(title) }
+        } else {
+            header
+        }
     }
 
     private var header: some View {

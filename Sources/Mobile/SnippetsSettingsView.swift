@@ -85,7 +85,7 @@ struct SnippetsSettingsView: View {
             } header: {
                 Text("Collection")
             } footer: {
-                Text("Shows the smart Snippets collection in your Library tab alongside your other collections.")
+                Text("Shows the smart Snippets collection in your library beside your other collections.")
             }
 
             if !starters.isEmpty {

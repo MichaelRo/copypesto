@@ -328,8 +328,8 @@ private extension CardSpecimenViewTests {
                 colorHex: "333333", sensitivity: .privateKey, masked: "•••• (1675 characters hidden)"
             ),
             ShowcaseSeed(
-                type: .text, text: "••••", app: "1Password", bundle: "com.1password.1password",
-                sensitivity: .password, masked: "••••"
+                type: .text, text: "••••", app: "Safari", bundle: "com.apple.Safari",
+                colorHex: "007AFF", sensitivity: .password, masked: "••••"
             )
         ]
     }

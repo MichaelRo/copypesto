@@ -18,7 +18,8 @@ struct TabularSpecimenView: View {
         let budget = CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTitle)
         let rowFont = max(10, scaled(11.5))
         let headerFont = max(10, scaled(10.5))
-        let isTruncated = table.totalRows > (table.rows.count + (table.headers == nil ? 0 : 1))
+        let isTruncated = table.isTruncated
+            || table.totalRows > (table.rows.count + (table.headers == nil ? 0 : 1))
             || table.totalColumns > table.numericColumns.count
 
         VStack(alignment: .leading, spacing: 3) {
@@ -41,7 +42,8 @@ struct TabularSpecimenView: View {
                 }
             }
             if isTruncated {
-                Text("\(table.totalRows) \u{00D7} \(table.totalColumns)")
+                let rowSuffix = table.isTruncated ? "+" : ""
+                Text("\(table.totalRows)\(rowSuffix) \u{00D7} \(table.totalColumns)")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.1)
                     .monospacedDigit()
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))

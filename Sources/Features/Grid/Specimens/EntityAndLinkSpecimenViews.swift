@@ -241,8 +241,8 @@ struct SmartLinkSpecimenView: View {
                 mapPlaceBody(provider: provider, place: place)
             case let .meeting(provider, host, roomCode):
                 meetingBody(provider: provider, host: host, roomCode: roomCode)
-            case let .mediaLink(provider, host, detail):
-                mediaLinkBody(provider: provider, host: host, detail: detail)
+            case let .mediaLink(provider, host, detail, itemHint):
+                mediaLinkBody(provider: provider, host: host, detail: detail, itemHint: itemHint)
             case let .workspaceDoc(provider, title, breadcrumb):
                 workspaceDocBody(provider: provider, title: title, breadcrumb: breadcrumb)
             case let .breadcrumb(host, segments):
@@ -368,8 +368,8 @@ struct SmartLinkSpecimenView: View {
         }
     }
 
-    private func mediaLinkBody(provider: String, host: String, detail: String?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func mediaLinkBody(provider: String, host: String, detail: String?, itemHint: String?) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Image(systemName: shape.symbolName)
                     .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
@@ -386,11 +386,30 @@ struct SmartLinkSpecimenView: View {
                         .background(accent.opacity(0.12), in: Capsule())
                 }
             }
-            Text(host)
-                .scaledFont(size: scaled(15), weight: .semibold, maxScale: 1.05)
-                .foregroundStyle(.primary.opacity(0.94))
-                .lineLimit(1)
-                .truncationMode(.tail)
+            if let itemHint {
+                Text(itemHint)
+                    .scaledFont(
+                        size: scaled(14),
+                        weight: .semibold,
+                        design: itemHint.hasPrefix("@") ? .default : .monospaced,
+                        maxScale: 1.05
+                    )
+                    .foregroundStyle(.primary.opacity(0.94))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+                    .truncationMode(.tail)
+                Text(host)
+                    .scaledFont(size: 10.5, weight: .medium, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            } else {
+                Text(host)
+                    .scaledFont(size: scaled(15), weight: .semibold, maxScale: 1.05)
+                    .foregroundStyle(.primary.opacity(0.94))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
     }
 

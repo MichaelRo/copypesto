@@ -97,6 +97,7 @@ struct ShortTextSpecimenView: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }

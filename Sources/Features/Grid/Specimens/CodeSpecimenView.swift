@@ -93,32 +93,35 @@ struct CodeSpecimenView: View {
     private func httpRequestBody(method: String, host: String, path: String?, metaSummary: String?) -> some View {
         let isDark = colorScheme == .dark
         let methodColor = CardSpecimenPalette.httpMethodColor(for: method, accent: accent, dark: isDark)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
                 Text(method)
                     .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.1)
                     .foregroundStyle(methodColor)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1.5)
                     .background(methodColor.opacity(isDark ? 0.18 : 0.12), in: RoundedRectangle(cornerRadius: 4))
-                Text(host)
-                    .scaledFont(size: max(10, scaled(13)), weight: .semibold, design: .monospaced, maxScale: 1.1)
-                    .foregroundStyle(.primary.opacity(0.94))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .fixedSize(horizontal: true, vertical: false)
+                if let metaSummary {
+                    Text(metaSummary)
+                        .scaledFont(size: 10, weight: .medium, maxScale: 1.1)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
+            Text(host)
+                .scaledFont(size: max(10, scaled(13.5)), weight: .semibold, design: .monospaced, maxScale: 1.1)
+                .foregroundStyle(.primary.opacity(0.94))
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+                .truncationMode(.middle)
             if let path {
                 Text(path)
                     .scaledFont(size: max(10, scaled(11.5)), weight: .regular, design: .monospaced, maxScale: 1.1)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
                     .lineLimit(2)
                     .truncationMode(.middle)
-            }
-            if let metaSummary {
-                Text(metaSummary)
-                    .scaledFont(size: 10, weight: .medium, maxScale: 1.1)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                    .lineLimit(1)
             }
         }
     }

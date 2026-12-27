@@ -25,10 +25,10 @@ public enum LegacyAIKeyCleanup {
     }
 
     private static func remove(service: String, account: String) {
-        SecItemDelete([
+        KeychainQuestions.delete([
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
-        ] as CFDictionary)
+        ])
     }
 }

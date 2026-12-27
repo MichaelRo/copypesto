@@ -75,6 +75,11 @@ struct StartOverSettings: View {
             message = "Nothing was cleared."
             return
         }
+        // The key says which files are this Mac's, so without it none could be deleted.
+        if deleteBackup, await !appState.openKeys(.backup(), for: .backup) {
+            message = "Nothing was cleared."
+            return
+        }
         do {
             let removed = try await appState.clearEverything?() ?? 0
             let backupHandled = await AutoBackupHolder.service?.afterClearEverything(deleteBackup: deleteBackup) ?? true

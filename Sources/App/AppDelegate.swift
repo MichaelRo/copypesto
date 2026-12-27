@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// openSettingsWindow() returns. Cleared when the window closes.
     var settingsWindow: NSWindow?
     var aboutWindow: NSWindow?
+    var keychainPage: KeychainPageController?
     var uiTestCommandTimer: Timer?
     lazy var quickMenuController = QuickMenuWindowController(appState: appState)
     lazy var pinnedWindowController = PinnedWindowController(appState: appState)
@@ -81,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_: Notification) {
         installMediaXPCBackendsIfBundled()
+        // Until `settleKeychain` has found the history's key, none is used or made.
+        if RuntimeConfiguration.current.mode == .normal { BlobEncryption.waitForSettling() }
         migrateLegacyIdentityIfNormalLaunch()
         ExceptionRecorder.installIfNormalLaunch()
         NSFWMode.migrateLegacySetting()
@@ -108,29 +111,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             wireFakeUpdatesForUITest()
         }
         bootStorage()
-        resolveMissingEncryptionKey { [self] in finishLaunch(mode: mode) }
+        settleKeychain { [self] in
+            resolveMissingEncryptionKey { [self] in finishLaunch(mode: mode) }
+        }
     }
 
     /// The rest of launch, once the history can be opened (`resolveMissingEncryptionKey`).
     private func finishLaunch(mode: LaunchMode) {
+        startStorageWork()
         appState.refreshImportOffer()
         runLaunchMigrations()
         runLaunchMaintenance()
-        // Only warm up the Keychain key if it already exists. If it doesn't, we'll let
-        // the user create it deliberately via OnboardingView so the "Allow access?" prompt
-        // appears with the explicit "Set Up Encryption" affordance instead of unexpectedly
-        // at launch. Once loaded, the key is cached in memory for the process lifetime
-        // (see BlobEncryption.keyState), so no further Keychain reads happen for this run.
-        if mode.usesSystemIntegrations, BlobEncryption.keyExists() {
-            Task.detached(priority: .utility) {
-                do {
-                    _ = try BlobEncryption().loadOrCreateKey()
-                } catch {
-                    AppDelegate.logger
-                        .error("Keychain key warm-up failed: \(error.localizedDescription, privacy: .public)")
-                }
-            }
-        }
         startPasteboardWatcher()
         startAutoBackupIfNeeded()
         startSyncIfNeeded()
@@ -283,19 +274,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ))
             storageService = service
             appState.storageService = service
-            appState.startSimilarityWork()
-            service.learnedRules.warmUp()
-            let store = StorageRetentionStore(service: service)
-            let pruner = RetentionPruner(store: store) { RetentionPolicy.fromDefaults(AppDefaults.store) }
-            retentionPruner = pruner
-            lastRetentionPolicy = RetentionPolicy.fromDefaults(AppDefaults.store)
+        }
+    }
+
+    /// Everything that reads or sweeps the history by itself, once its key is settled: started earlier, each would find
+    /// the key closed, or make macOS ask for it.
+    private func startStorageWork() {
+        guard let service = storageService else { return }
+        appState.startSimilarityWork()
+        service.learnedRules.warmUp()
+        let store = StorageRetentionStore(service: service)
+        let pruner = RetentionPruner(store: store) { RetentionPolicy.fromDefaults(AppDefaults.store) }
+        retentionPruner = pruner
+        lastRetentionPolicy = RetentionPolicy.fromDefaults(AppDefaults.store)
+        Self.sweepRetention(pruner, of: service)
+        if LaunchMode.current != .uiTest {
+            scheduleShelfPrewarm()
+        }
+        retentionTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
             Self.sweepRetention(pruner, of: service)
-            if LaunchMode.current != .uiTest {
-                scheduleShelfPrewarm()
-            }
-            retentionTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
-                Self.sweepRetention(pruner, of: service)
-            }
         }
     }
 
@@ -413,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func togglePinnedWindow() {
+        if keychainPageComesFirst() { return }
         lookForScreenShare()
         pinnedWindowController.toggle()
     }
@@ -431,6 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showOverlay(from source: ShelfOpenSource = .internalRoute) {
+        if keychainPageComesFirst() || appState.isEncryptionKeyUnresolved { return }
         // Ensure we're in .accessory mode before capturing focus, unless a regular Pesto
         // window (such as Settings) is currently visible — demoting to .accessory while
         // Settings is key forces macOS to activate the previous app, which immediately

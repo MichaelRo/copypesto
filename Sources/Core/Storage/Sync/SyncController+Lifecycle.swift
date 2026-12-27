@@ -11,15 +11,14 @@ public extension SyncController {
         // Stop background sync work before removing this device's folder so an in-flight write cannot recreate it.
         let runningService = service
         runningService?.stop()
-        if let me = identity ?? (try? loadIdentity()) {
-            if let message = removeThisMacFromFolder(me.deviceID) {
-                if isEnabled { runningService?.start() }
-                lastFailureRetryAction = .none
-                lastFailureCanReset = false
-                flow = .failed(message)
-                return
-            }
+        if let message = removeThisMacFromFolder() {
+            if isEnabled { runningService?.start() }
+            lastFailureRetryAction = .none
+            lastFailureCanReset = false
+            flow = .failed(message)
+            return
         }
+        FeatureKeys.forgetSync()
         service = nil
         peerDeviceNames = [:]
         devices = []
@@ -38,9 +37,36 @@ public extension SyncController {
         flow = .idle
     }
 
+    /// What sync would have to read to open the group in its folder, or in one the person picked.
+    func keys(in folder: URL? = nil) -> FeatureKeys {
+        let layout = SyncFolderLayout(root: folder ?? env.folder)
+        let joined = env.highWater.load().vaultFloor.flatMap { Data(hexString: $0.vaultID) }
+        return .sync { SyncGroupManager.vaults(layout: layout, preferring: joined).first }
+    }
+
+    /// Leaving needs the keys: the others believe only a signed goodbye, and without this Mac's ID its files would stay
+    /// behind for good. Nil when the keys are not there at all, which no later try would change.
+    private func openForLeaving() throws -> (me: SyncIdentity, group: SyncGroup?)? {
+        do {
+            let me = try identity ?? loadIdentity()
+            guard case let .ready(group) = try openGroup() else { return (me, nil) }
+            return (me, group)
+        } catch let failure as KeychainSecretStore.Failure where failure.needsPerson {
+            throw failure
+        } catch SyncKeyStoreError.locked {
+            throw SyncKeyStoreError.locked
+        } catch {
+            return identity.map { ($0, nil) }
+        }
+    }
+
     /// Says in the folder that this Mac left (so the others take over its clips), then removes its folder. Returns what
     /// went wrong, in words, or nil.
-    private func removeThisMacFromFolder(_ deviceID: String) -> String? {
+    private func removeThisMacFromFolder() -> String? {
+        let opened: (me: SyncIdentity, group: SyncGroup?)?
+        do { opened = try openForLeaving() } catch { return SyncCopy.keysNeededToLeave(env.deviceKind) }
+        guard let (me, group) = opened else { return nil }
+        let deviceID = me.deviceID
         let layout = SyncFolderLayout(root: env.folder)
         let folder = layout.device(deviceID)
         do {
@@ -52,7 +78,7 @@ public extension SyncController {
             // Signed when this device still holds the key; peers ignore unsigned markers so a folder provider cannot
             // erase rollback protection by planting an empty file.
             var signature = Data()
-            if let me = identity ?? (try? loadIdentity()), case let .ready(group) = try? openGroup() {
+            if let group {
                 signature = try SyncDeparture.signed(
                     vaultID: group.vault.vaultID, epoch: group.epoch, deviceID: deviceID, by: me.keys
                 )
@@ -101,7 +127,7 @@ public extension SyncController {
 
     /// Starts sync again at launch when it was on.
     func resumeIfEnabled() {
-        guard isEnabled, service == nil, let me = try? loadIdentity() else { return }
+        guard isEnabled, service == nil, let me = identityToResume() else { return }
         guard !needsFolder else { return waitForFolder(me) }
         enable()
     }
@@ -115,9 +141,27 @@ public extension SyncController {
         status = .folderMissing
     }
 
+    /// The person let macOS hand the keys over.
+    func resumeWithOpenKeys() async {
+        resumeIfEnabled()
+        await syncNow()
+    }
+
+    private func identityToResume() -> SyncIdentity? {
+        do {
+            return try loadIdentity()
+        } catch let failure as KeychainSecretStore.Failure where failure.needsPerson {
+            status = .keyClosed
+        } catch {
+            status = .refused(Self.describe(error, device: env.deviceKind))
+        }
+        return nil
+    }
+
     /// Starts sync again off `@MainActor` so iCloud Drive identity checks and folder creation never stall app launch.
     func resumeIfEnabledAsync() async {
-        guard isEnabled, service == nil, !isTurningOn, !isResetting, let me = try? loadIdentity() else { return }
+        guard isEnabled, service == nil, !isTurningOn, !isResetting, let me = identityToResume() else { return }
+        guard !needsFolder else { return waitForFolder(me) }
         let generation = turnOnGeneration
         let folder = env.folder
         let layout = SyncFolderLayout(root: folder)

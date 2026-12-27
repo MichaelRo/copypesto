@@ -44,6 +44,10 @@ public final class ClipboardBlob {
         return BlobEncryption.associatedData(itemID: item.id, field: .blob)
     }
 
+    var keySampleRow: HistoryKeySample.Row {
+        .init(envelope: .init(ciphertext: encryptedData, nonce: nonceData), associatedData: associatedData)
+    }
+
     /// Decrypts the blob payload. Returns nil on key-not-found or decryption failure, and for a bound blob that is
     /// no longer attached to its item.
     public func decryptedData() -> Data? {

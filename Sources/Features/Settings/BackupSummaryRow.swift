@@ -129,6 +129,7 @@ extension BackupChip {
     var dotColor: Color {
         switch self {
         case .upToDate: .statusGood
+        case .needsYou(.keyClosed): .statusWarning
         case .needsYou: .statusBad
         case .waiting, .paused, .off: .secondary
         }
@@ -141,6 +142,7 @@ extension BackupProblem {
         case .folderMissing: String(localized: "The folder is not available. Is the drive or iCloud Drive connected?")
         case .failed: String(localized: "The last backup could not be written.")
         case .refused: String(localized: "The last backup was left as it is. Choose Back Up Now to see why.")
+        case .keyClosed: String(localized: "Paused. macOS needs your OK before Pesto can use the backup key.")
         }
     }
 }

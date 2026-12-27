@@ -31,7 +31,7 @@ choose *Try Again* when you are ready. Until then Pesto can't show your clips or
 ### Backup or sync says "Paused"
 Backup and sync have keys of their own, and macOS can want your OK for those too. Pesto doesn't ask at launch. The feature
 pauses, and the menu bar shows "Backup Paused — Open Settings…" or "Sync Paused — Open Settings…". In *Settings → Data*, choose
-*Resume Backup…* or *Resume Sync…* (or *Turn Sync Off*). Pesto says what macOS will ask before it does. Click **Always Allow**: *Allow* lasts
+*Resume Backup…* or *Resume Sync…* (or *Turn Off Sync*). Pesto says what macOS will ask before it does. Click **Always Allow**: *Allow* lasts
 only until you quit Pesto.
 
 ## Nothing new is captured

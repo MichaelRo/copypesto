@@ -26,11 +26,8 @@ struct LibraryPresentations: ViewModifier {
                 }
                 .sheet(
                     isPresented: settingsSheetBinding,
-                    onDismiss: {
-                        library.settingsDestination = nil
-                        showWelcomeIfAsked()
-                    },
-                    content: { SettingsSheet() }
+                    onDismiss: showWelcomeIfAsked,
+                    content: { SettingsSheet(usesSidebar: sizeClass == .regular) }
                 )
                 .sheet(isPresented: $library.showsQuickInsertSetup) { QuickInsertSetupSheet() }
                 .sheet(

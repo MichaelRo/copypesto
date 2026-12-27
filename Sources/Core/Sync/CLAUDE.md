@@ -25,7 +25,9 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
 - **Wall-clock timestamps drift across devices.** Sort by `(timestamp, sequenceNumber, deviceID)`, not by `timestamp` alone.
 
 - **Slices crash CryptoKit and HPKE** when `startIndex` is not zero: copy with `Data(...)` before sealing, opening or indexing.
-- **A record is matched by id first, then by its plain SHA-256** (ADR 0016): a clip held here under the record's id is that clip whatever its text; a record whose id is unknown here is the clip with the same text. A deletion is a tombstone by id and hash (by id alone while another clip still holds the text), and only the same id's tombstone is removed by a re-copy.
+- **A record is matched by id first, then by its plain SHA-256** (ADR 0016): a clip held here under the record's id is that clip whatever its text; a record whose id is unknown here is the clip with the same text. A deletion is a tombstone by id and hash (by id alone while another clip still holds the text), and only the same id's tombstone is removed by a re-copy. Clear History sends the same tombstones marked `cleared` (`recordClearedTombstones`): a clip pinned or filed on the receiving device stays and is stamped again, unless its pin is no newer than `clearedEdit`, and a backup may bring a cleared clip back. Clearing on lock or quit, retention and Clear Everything stay local.
+- **A clip has two stamps** (ADR 0017): `changeClock` (any change, a re-copy included) decides whether a deletion came later; `editClock` (`ItemMetadata.editedClock`, sent as `SyncItemRecord.edited`) decides whose text, pin, title, note, tags and collection stay. A change to what a record says goes through `stampIfChanged` or `stampEdit`, and a clip kept against a deletion through `stampKept`, never a bare `changeClock =`.
+- **A deletion names a text only through `mayNameItsText`**, and `keepClearedClip` stamps only a clip that was sent or received.
 - **A deleted picture may be known by a folded ID.** A hash-bearing deletion can identify the local keeper by its sealed alias list even when the bytes differ. Remember the removed IDs locally so old logs cannot replay the keeper. An ID-only withdrawal does not follow aliases.
 - **A snapshot is a segment whose manifest says so** (`snapshot`): a reader that is behind applies it despite the gap. Compaction (`SyncFolderService+Compaction.swift`) re-sends only what this Mac last wrote, never what it received.
 - **A segment the Mac refuses is not recorded as read**: it is read again once the cause (a key, a clock, a damaged file) is fixed.
@@ -35,8 +37,10 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
   `BookmarkedSyncFolder` (the picked folder as a security-scoped bookmark in `Setting.syncFolderBookmark`, held open
   from `resolve` or `choose` to `relinquish`, in balance). `SyncController` only ever sees the URL. A stale bookmark
   that still opens the folder is made again and stored (Apple's pattern); one that does not, or an unresolvable one,
-  is a repair ("Choose the folder again"), never a state that reads as working. The iOS `SyncFolderWatcher` has no
-  `deinit { stop() }`: `NSFileCoordinator` retains a presenter until it is removed, so `stop()` is the only way out.
+  is a repair ("Choose the folder again"), never a state that reads as working. The iOS `SyncFolderWatcher` registers
+  and removes itself on a dedicated serial queue (never `presentedItemOperationQueue`, which deadlocks against
+  concurrent `NSFileCoordinator` writes), and `SyncFolderService.deinit` cancels tasks, removes the save observer and
+  calls `watcher?.stop()` so presenters never leak.
 - **An iPhone's folder is held per holder** (`MobileSync.Holder`: the app in front, a background refresh) and let go
   when the last one is done; `SyncFolderService.stop()` cancels the pass in flight, and `applySync` checks for
   cancellation between records, so a pass never runs on after the security scope ended.

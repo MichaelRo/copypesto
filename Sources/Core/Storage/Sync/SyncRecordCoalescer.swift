@@ -8,6 +8,7 @@ public enum SyncRecordCoalescer {
         var record: SyncRecord
         var earliestCopy: Date?
         var carriedSensitivity: String?
+        var latestRecopy: Date?
     }
 
     public static func coalesce(_ records: [SyncRecord]) -> [SyncRecord] {
@@ -41,7 +42,10 @@ public enum SyncRecordCoalescer {
             let copyTime = meta.curation.copiedAt ?? meta.timestamp
             let earliest = items[meta.id]?.earliestCopy.map { min($0, copyTime) } ?? copyTime
             let sensitivity = meta.curation.sensitivity ?? items[meta.id]?.carriedSensitivity
-            items[meta.id] = ItemState(record: record, earliestCopy: earliest, carriedSensitivity: sensitivity)
+            let recopy = [meta.curation.copiedAgainAt, items[meta.id]?.latestRecopy].compactMap(\.self).max()
+            items[meta.id] = ItemState(
+                record: record, earliestCopy: earliest, carriedSensitivity: sensitivity, latestRecopy: recopy
+            )
         case .collection:
             guard let col = try? record.decodeMetadata(SyncCollectionRecord.self) else {
                 return passthrough.append(record)
@@ -75,6 +79,10 @@ public enum SyncRecordCoalescer {
         }
         if meta.curation.sensitivity == nil, let carried = state.carriedSensitivity {
             meta.curation.sensitivity = carried
+            changed = true
+        }
+        if let recopy = state.latestRecopy, recopy != meta.curation.copiedAgainAt {
+            meta.curation.copiedAgainAt = recopy
             changed = true
         }
         if changed, let encoded = try? SyncRecord.encode(meta) {

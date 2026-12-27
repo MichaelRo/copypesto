@@ -45,20 +45,14 @@ public enum SyncJournal {
 
     static func stampPayloadChange(_ item: ClipboardItem, in context: ModelContext) {
         guard !isApplyingRemote, let clock = clock(for: context.container) else { return }
-        item.syncFingerprint = item.syncFingerprintValue()
-        item.changeClock = clock.next().encoded
-        item.syncDirty = true
+        item.stampEdit(clock.next())
     }
 
     static func stamp(in context: ModelContext) {
         guard !isApplyingRemote, let clock = clock(for: context.container) else { return }
         for model in context.insertedModelsArray + context.changedModelsArray {
             if let item = model as? ClipboardItem {
-                let fingerprint = item.syncFingerprintValue()
-                guard item.syncFingerprint != fingerprint else { continue }
-                item.syncFingerprint = fingerprint
-                item.changeClock = clock.next().encoded
-                item.syncDirty = true
+                item.stampIfChanged { clock.next() }
             } else if let board = model as? Pinboard {
                 let fingerprint = board.syncFingerprintValue()
                 guard board.syncFingerprint != fingerprint else { continue }

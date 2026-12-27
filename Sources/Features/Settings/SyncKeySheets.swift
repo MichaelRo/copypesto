@@ -50,23 +50,8 @@ struct SyncNeedsKeySheet: View {
         action: @escaping () -> Void
     )
     -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).font(.title3).frame(width: 24).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(detail).pestoCaption().fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").pestoCaption().accessibilityHidden(true)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.06)))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
+        SyncOptionRow(title: Text(title), detail: Text(detail), symbol: symbol, action: action)
+            .accessibilityIdentifier(id)
     }
 }
 

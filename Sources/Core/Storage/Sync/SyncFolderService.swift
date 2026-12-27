@@ -45,6 +45,8 @@ public final class SyncFolderService {
     public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public var onPostQuantumReadinessChange: (@MainActor (SyncPostQuantumReadiness) -> Void)?
+    /// What other devices' deletions took from this history, reported even when the pass then fails.
+    public var onClipsRemoved: (@MainActor (SyncRemoval) -> Void)?
     /// The apps another device's clips came from (ADR 0017), each time a catalog is read.
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -66,14 +68,19 @@ public final class SyncFolderService {
     var ownLast: (sequence: UInt64, hash: String) = (0, SyncManifest.zeroHash)
     var ownLogRecovered = false
     private var lastReceived: Date?
-    private var current: Task<Void, Never>?
+    /// Mutated only on `@MainActor`; marked `nonisolated(unsafe)` solely so nonisolated `deinit` can cancel it.
+    private nonisolated(unsafe) var current: Task<Void, Never>?
     var segmentsAfterCompaction = 0
     var skippedCompactionAtCount: Int?
     private var again = false
-    private var pending: Task<Void, Never>?
-    private var loop: Task<Void, Never>?
-    private var observer: (any NSObjectProtocol)?
-    private var watcher: SyncFolderWatcher?
+    /// Mutated only on `@MainActor`; marked `nonisolated(unsafe)` solely so nonisolated `deinit` can cancel it.
+    private nonisolated(unsafe) var pending: Task<Void, Never>?
+    /// Mutated only on `@MainActor`; marked `nonisolated(unsafe)` solely so nonisolated `deinit` can cancel it.
+    private nonisolated(unsafe) var loop: Task<Void, Never>?
+    /// Mutated only on `@MainActor`; marked `nonisolated(unsafe)` solely so nonisolated `deinit` can unregister it.
+    private nonisolated(unsafe) var observer: (any NSObjectProtocol)?
+    /// Mutated only on `@MainActor`; marked `nonisolated(unsafe)` solely so nonisolated `deinit` can stop it on iOS.
+    private nonisolated(unsafe) var watcher: SyncFolderWatcher?
     /// What this device last wrote to its app catalog in this run, so an unchanged list is not written again, and the
     /// last sequence it was checked at: an idle pass (nothing new written) does not look at the history again.
     var writtenCatalog: [SyncAppCatalog.Entry]?
@@ -170,6 +177,33 @@ public final class SyncFolderService {
         onPostQuantumReadinessChange?(.notApplicable)
         set(.off)
     }
+
+    deinit {
+        current?.cancel()
+        loop?.cancel()
+        pending?.cancel()
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        #if !os(macOS)
+        watcher?.stop()
+        #endif
+    }
+
+    func makeWriteContext(found: SyncGroup) -> WriteContext {
+        #if os(macOS)
+        WriteContext(found: found, layout: layout, identity: identity, folderProbe: folderProbe, now: now)
+        #else
+        WriteContext(
+            found: found, layout: layout, identity: identity, folderProbe: folderProbe, now: now,
+            filePresenter: watcher
+        )
+        #endif
+    }
+
+    #if !os(macOS)
+    var activeFilePresenter: SyncFolderWatcher? {
+        watcher
+    }
+    #endif
 
     /// A pass that was in flight when the person left sync or changed the folder must not write its marks back over
     /// the fresh ones the controller saved, and an unchanged mark is not written again.
@@ -274,7 +308,7 @@ public final class SyncFolderService {
             if Self.isStorageFullError(error) {
                 set(.storageFull(isICloud: folderProbe.isICloud(layout.root)))
             } else {
-                set(.refused("Sync stopped: \(error.localizedDescription)"))
+                set(.refused(ErrorSentence.joined("Sync stopped.", error)))
             }
         }
         return reached
@@ -388,7 +422,7 @@ public final class SyncFolderService {
 
     /// A device announced before turn-on stamped its history (ADR 0017) never sent what it held from before. Once per
     /// store (the high-water record remembers it), whatever still carries no stamp goes out. Only once: a clip copied
-    /// later during Pause Sync stays on this device. A failure is logged and tried again on the next pass; it never
+    /// later while sync is off stays on this device. A failure is logged and tried again on the next pass; it never
     /// stops the exchange.
     private func sendUnstampedOnce() async {
         guard water.sentUnstampedHistory != true else { return }
@@ -472,9 +506,7 @@ extension SyncFolderService {
             }
             guard !isStopped else { return }
             try Task.checkCancellation()
-            let writeContext = WriteContext(
-                found: found, layout: layout, identity: identity, folderProbe: folderProbe, now: now
-            )
+            let writeContext = makeWriteContext(found: found)
             ownLast = try await Self.writeSegmentOffMain(
                 outbox: outbox,
                 context: writeContext,
@@ -489,9 +521,7 @@ extension SyncFolderService {
         if wrote {
             guard !isStopped else { return }
             try Task.checkCancellation()
-            let writeContext = WriteContext(
-                found: found, layout: layout, identity: identity, folderProbe: folderProbe, now: now
-            )
+            let writeContext = makeWriteContext(found: found)
             try await Self.writeHeadOffMain(
                 context: writeContext,
                 ownLast: ownLast,

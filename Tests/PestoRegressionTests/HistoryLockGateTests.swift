@@ -95,7 +95,8 @@ struct HistoryLockGateTests {
     func whatFollowsAPanelAsksAgain() throws {
         for (file, panel) in [
             ("Features/Settings/BackupSettings.swift", "Choose the folder for the backup file"),
-            ("Features/Settings/SyncRows.swift", "Choose the folder for the sync files")
+            ("Features/Settings/SyncRows.swift", "SyncFolderPanel.choose("),
+            ("Features/Settings/SyncSheets.swift", "SyncFolderPanel.choose(")
         ] {
             let after = try #require(text(file).components(separatedBy: panel).dropFirst().first)
             #expect(after.prefix(300).contains("ProtectedAction.permitted"), "\(file)")

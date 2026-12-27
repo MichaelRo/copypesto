@@ -46,6 +46,11 @@ inside the App Sandbox.
     lock.
   - **Smart collections:** Plain/Smart editor validated by `PredicateValidator`, preserving unknown future rules.
 
+**Settings (2026-12-27).** The iPhone shows one list. The iPad shows the same sections as pages in a sidebar
+(`SettingsPage`), in a page-size sheet. The presenter picks the layout from its own size class (`SettingsSheet`),
+because inside a sheet the size class describes the sheet. Whether AutoFill and the keyboard are on is read in one place
+(`QuickInsertStatus`), again after a trip to iOS Settings. Pesto opens iOS Settings only when the person presses a button.
+
 **History Lock, covers, App Switcher & outside-surfaces toggle.**
 - Uses `Setting.biometricLockEnabled` (off by default) and the single `AuthenticationGrace` window (`MobileHistoryLock`).
   Locks at launch and after foreground absence past the timeout, replacing the library with a lock screen and clearing

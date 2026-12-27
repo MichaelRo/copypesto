@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import AuthenticationServices
 import CryptoKit
 import Foundation
 import Observation
@@ -117,7 +118,12 @@ final class MobileAppState: ClipboardShortcutHandling {
     var offersAutoFillTip = false
     /// The one-time "Add copies when Pesto opens" banner, with how many copies were added by hand.
     var addCopiesTipCount: Int?
-    @ObservationIgnored var opensAutoFillSettings: @MainActor () async -> Void = AutoFillSettings.open
+    @ObservationIgnored var quickInsertStatus = QuickInsertStatus()
+    /// Asks iOS to turn AutoFill on and says whether the person agreed; a test answers itself.
+    @ObservationIgnored var asksForAutoFill: @MainActor () async -> Bool = {
+        await ASSettingsHelper.requestToTurnOnCredentialProviderExtension()
+    }
+
     /// What Decode JWT read, shown in a sheet; memory only, gone with the lock, a clear and leaving the foreground.
     var decodedJWT: JWTDecodeResult?
     /// An AI action's answer, shown in a sheet while `showsAI` (`MobileAppState+AI.swift`); memory only.

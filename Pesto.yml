@@ -617,6 +617,7 @@ targets:
       - Tests/PestoUITests
       # Pure-Foundation contract shared with the app: identifiers, commands and the ready-marker handshake.
       - path: Sources/Shared/Components/AccessibilityID.swift
+      - path: Sources/Core/Runtime/ICloudFolder.swift
       - path: Sources/Core/Runtime/UITestCommand.swift
       - path: Sources/Core/Runtime/UITestSupport.swift
       - path: Sources/Core/Backup/PrivacyNetworkFacts.swift

@@ -34,6 +34,23 @@ public final class SyncClock: Sendable {
         }
     }
 
+    /// The stamps for `count` changes made together, in order, saved once.
+    func next(_ count: Int) -> [SyncStamp] {
+        guard count > 0 else { return [] }
+        return last.withLock { last in
+            let wall = now()
+            var stamps: [SyncStamp] = []
+            stamps.reserveCapacity(count)
+            for _ in 0..<count {
+                let stamp = SyncStamp.next(after: last, now: wall, deviceID: deviceID)
+                last = stamp
+                stamps.append(stamp)
+            }
+            defaults.set(last?.encoded, forKey: Self.defaultsKey)
+            return stamps
+        }
+    }
+
     /// Notes a stamp read from another Mac, so the next local change is later than it. Refuses one from the far future.
     public func observe(_ remote: SyncStamp) throws {
         try last.withLock { last in

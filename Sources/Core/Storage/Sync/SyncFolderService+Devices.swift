@@ -62,9 +62,7 @@ extension SyncFolderService {
     /// Reads and writes the files off the main actor, then lists on it.
     func listDevices(_ current: SyncGroup) async {
         let files = await Self.exchangeDeviceFiles(
-            context: WriteContext(
-                found: current, layout: layout, identity: identity, folderProbe: folderProbe, now: now
-            ),
+            context: makeWriteContext(found: current),
             kind: deviceKind,
             admitted: water.admitted ?? [],
             pinnedKeys: (water.pins ?? [:]).compactMapValues(\.keys)
@@ -184,10 +182,18 @@ extension SyncFolderService {
         if files.abouts[me]?.says(sameAs: mine) != true {
             do {
                 let url = context.layout.about(me)
-                try context.folderProbe.willWrite(url)
-                try context.folderProbe.writeData(
-                    mine.sealed(syncKey: found.key, vaultID: found.vault.vaultID, signedBy: context.identity.keys), url
+                let sealed = try mine.sealed(
+                    syncKey: found.key, vaultID: found.vault.vaultID, signedBy: context.identity.keys
                 )
+                #if os(macOS)
+                try context.folderProbe.willWrite(url)
+                try context.folderProbe.write(sealed, to: url)
+                #else
+                try await runCoordinated {
+                    try context.folderProbe.willWrite(url)
+                    try context.folderProbe.write(sealed, to: url, presenter: context.filePresenter)
+                }
+                #endif
                 files.abouts[me] = mine
             } catch {
                 logger.error("This device's details were not written: \(String(describing: error), privacy: .public)")

@@ -128,6 +128,64 @@ public final class SyncSegmentWriter {
         maxBytes: Int = SyncSegmentWriter.maximumSegmentBytes
     ) throws
     -> SyncManifest {
+        #if os(macOS)
+        try finishWriting(to: finalURL, now: now, maxBytes: maxBytes)
+        #else
+        try finish(to: finalURL, now: now, maxBytes: maxBytes, filePresenter: nil)
+        #endif
+    }
+
+    #if !os(macOS)
+    @discardableResult
+    public func finish(
+        to finalURL: URL,
+        now: Date = .now,
+        maxBytes: Int = SyncSegmentWriter.maximumSegmentBytes,
+        filePresenter: (any NSFilePresenter)?
+    ) throws
+    -> SyncManifest {
+        try finishWriting(to: finalURL, now: now, maxBytes: maxBytes, filePresenter: filePresenter)
+    }
+    #endif
+
+    #if os(macOS)
+    private func finishWriting(to finalURL: URL, now: Date, maxBytes: Int) throws -> SyncManifest {
+        try sealAndClose(now: now, maxBytes: maxBytes) {
+            try? FileManager.default.removeItem(at: finalURL)
+            try FileManager.default.moveItem(at: partialURL, to: finalURL)
+        }
+    }
+    #else
+    private func finishWriting(
+        to finalURL: URL,
+        now: Date,
+        maxBytes: Int,
+        filePresenter: (any NSFilePresenter)?
+    ) throws
+    -> SyncManifest {
+        try sealAndClose(now: now, maxBytes: maxBytes) {
+            var coordError: NSError?
+            var moveError: (any Error)?
+            let sourceURL = partialURL
+            NSFileCoordinator(filePresenter: filePresenter).coordinate(
+                writingItemAt: finalURL,
+                options: .forReplacing,
+                error: &coordError
+            ) { coordinatedURL in
+                do {
+                    try? FileManager.default.removeItem(at: coordinatedURL)
+                    try FileManager.default.moveItem(at: sourceURL, to: coordinatedURL)
+                } catch {
+                    moveError = error
+                }
+            }
+            if let coordError { throw coordError }
+            if let moveError { throw moveError }
+        }
+    }
+    #endif
+
+    private func sealAndClose(now: Date, maxBytes: Int, moveToFinal: () throws -> Void) throws -> SyncManifest {
         guard let first = firstSequence else { throw SyncError.malformed("empty segment") }
         let manifest = try SyncManifest(
             vaultID: context.vaultID.hexString, deviceID: context.deviceID, epoch: context.epoch,
@@ -146,28 +204,7 @@ public final class SyncSegmentWriter {
         }
         try handle.synchronize()
         try handle.close()
-        #if os(macOS)
-        try? FileManager.default.removeItem(at: finalURL)
-        try FileManager.default.moveItem(at: partialURL, to: finalURL)
-        #else
-        var coordError: NSError?
-        var moveError: (any Error)?
-        let sourceURL = partialURL
-        NSFileCoordinator(filePresenter: nil).coordinate(
-            writingItemAt: finalURL,
-            options: .forReplacing,
-            error: &coordError
-        ) { coordinatedURL in
-            do {
-                try? FileManager.default.removeItem(at: coordinatedURL)
-                try FileManager.default.moveItem(at: sourceURL, to: coordinatedURL)
-            } catch {
-                moveError = error
-            }
-        }
-        if let coordError { throw coordError }
-        if let moveError { throw moveError }
-        #endif
+        try moveToFinal()
         return manifest
     }
 

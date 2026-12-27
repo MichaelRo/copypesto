@@ -16,8 +16,8 @@ struct OtherDevicesSection: View {
             one clip. This also keeps copies from your other Apple devices, like a work Mac.
             """)
             : String(localized: """
-            What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what \
-            you copy on this device.
+            What you copy on your other Apple devices appears here through Universal Clipboard. Off, Pesto keeps \
+            only what you copy on this device.
             """)
     }
 
@@ -36,9 +36,7 @@ struct OtherDevicesSection: View {
     var body: some View {
         let summary = Self.syncRowSummary(status: appState.sync?.status, syncEnabled: syncEnabled)
         Section {
-            NavigationLink {
-                SyncSettingsView()
-            } label: {
+            NavigationLink(value: LibraryModel.SettingsDestination.sync) {
                 LabeledContent("Sync") {
                     HStack(spacing: 6) {
                         if let tone = summary.tone {

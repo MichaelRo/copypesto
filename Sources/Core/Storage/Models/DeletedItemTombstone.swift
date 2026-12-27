@@ -5,7 +5,8 @@ import SwiftData
 /// Tracks intentional per-item deletions so imports and restores can skip UUIDs the user has explicitly removed. Only
 /// `StorageService.DeletionReason.user` (context menu, keyboard Delete, burn-after-paste) inserts tombstones; the
 /// retention pruner, Clear Everything and a restore do not, because those aren't a statement of "I never want this
-/// item again." Tombstones are forgotten after `StorageService.tombstoneLifetime`.
+/// item again." Clear History with sync on inserts cleared ones (`isCleared`), which the other devices obey and a
+/// restore or an import does not. Tombstones are forgotten after `StorageService.tombstoneLifetime`.
 @Model
 public final class DeletedItemTombstone {
     @Attribute(.unique) public var id: UUID
@@ -23,6 +24,14 @@ public final class DeletedItemTombstone {
     public var changeClock: String?
     public var kindRaw: String?
     public var syncDirty: Bool?
+    /// The cleared clip's last edit, which its record carries (`SyncTombstoneRecord.clearedEdit`).
+    public var clearedEditClock: String?
+
+    static let clearedKind = "clear"
+
+    var isCleared: Bool {
+        kindRaw == Self.clearedKind
+    }
 
     public init(id: UUID, deletedAt: Date = .now) {
         self.id = id

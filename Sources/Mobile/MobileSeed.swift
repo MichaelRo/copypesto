@@ -91,6 +91,11 @@ enum MobileSeed {
             guard let capture = ClipCapture.text(text, at: .now) else { continue }
             try? await service.ingest(capture, preferredItemID: fillerID(number))
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_OLD_CLIP"] == "1",
+           let capture = ClipCapture.text("A note from last week", at: .now.addingTimeInterval(-6 * 86_400))
+        {
+            try? await service.ingest(capture)
+        }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_JWT"] == "1",
            let capture = ClipCapture.text(jwtText, at: .now)
         {
@@ -122,6 +127,7 @@ enum MobileSeed {
         await arrange(state)
     }
 
+    /// `PESTO_UITEST_OLD_CLIP=1` adds one note from six days ago, for a shorter history to take.
     /// `PESTO_UITEST_EXTRA_CLIPS=<n>` adds n plain notes, so a UI test can scroll the grid.
     private static var extraClipCount: Int {
         ProcessInfo.processInfo.environment["PESTO_UITEST_EXTRA_CLIPS"].flatMap(Int.init) ?? 0
@@ -176,9 +182,7 @@ enum MobileSeed {
 
     @MainActor
     private static func arrange(_ state: MobileAppState) async {
-        await state.togglePin(pinnedID)
-        state.dismissAutoFillTip()
-        AppDefaults.store.set(false, for: Setting.autoFillTipShown)
+        await pinSample(state)
         let long = ProcessInfo.processInfo.environment["PESTO_UITEST_LONG_COLLECTION"] == "1"
         guard let board = state.addCollection(named: long ? longCollectionName : collectionName, existing: []),
               let context = state.historyContainer?.mainContext else { return }
@@ -200,6 +204,16 @@ enum MobileSeed {
             await titleSeededClips(state, context: context)
         }
         state.historyStore?.refresh()
+    }
+
+    /// Straight in the store: the app's own Pin would offer the AutoFill tip, which belongs to the test's first pin.
+    @MainActor
+    private static func pinSample(_ state: MobileAppState) async {
+        do {
+            _ = try await state.unlockedStorage?.togglePinned(id: pinnedID)
+        } catch {
+            logger.error("The seed clip was not pinned: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     @MainActor

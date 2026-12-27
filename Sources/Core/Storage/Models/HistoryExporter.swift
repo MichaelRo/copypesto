@@ -358,7 +358,7 @@ public actor HistoryExporter {
         let mintsIDs = collectionID != nil
         let existingIDs = mintsIDs ? [] : try Set(modelContext.fetch(FetchDescriptor<ClipboardItem>()).map(\.id))
         let tombstonedIDs = mintsIDs ? [] :
-            try Set(modelContext.fetch(FetchDescriptor<DeletedItemTombstone>()).map(\.id))
+            try StorageService.deliberatelyDeletedIDs(in: modelContext)
         var seenHashes = Set<String>()
         for record in records {
             guard Self.isTextual(record.type) else {

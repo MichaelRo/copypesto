@@ -141,6 +141,21 @@ final class SyncLockedHistoryTests: PairingCodeSuite {
         #expect(mac.controller.flow == .idle)
     }
 
+    @Test("a locked history asks no device for the key, and the list of devices goes away with the lock")
+    func whenLocked_thenNoDeviceIsAsked() async throws {
+        let newcomer = try await groupAndNewcomer("mac-b")[1]
+        newcomer.lock.isOn = true
+        let layout = SyncFolderLayout(root: folder)
+
+        newcomer.controller.askAnotherMac()
+        newcomer.controller.askForKey(from: "mac-a")
+        #expect(!FileManager.default.fileExists(atPath: layout.joinRequest("mac-b").path))
+
+        newcomer.controller.flow = .chooseApprover([])
+        newcomer.controller.historyDidLock()
+        #expect(newcomer.controller.flow == .idle)
+    }
+
     @Test("a history that locks while the folder is being read turns nothing on")
     func whenItLocksDuringTurnOn_thenNoGroupIsMade() async throws {
         let mac = try SyncMac(name: "mac-a", folder: folder, time: time)

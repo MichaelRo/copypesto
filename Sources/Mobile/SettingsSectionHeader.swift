@@ -7,8 +7,18 @@ struct SettingsSectionHeader: View {
     let title: LocalizedStringKey
     let symbol: String
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.settingsPage) private var page
 
     var body: some View {
+        // The iPad's page carries its name in the bar, and heads its other sections in plain words.
+        if let page {
+            if page.symbol != symbol { Text(title) }
+        } else {
+            header
+        }
+    }
+
+    private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.semibold))

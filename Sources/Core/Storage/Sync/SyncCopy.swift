@@ -90,6 +90,27 @@ public enum SyncCopy {
         "No other device has announced itself in this folder yet. Open Pesto on the other device first."
     }
 
+    public static let wrongRecoveryKey =
+        "That recovery key does not open the sync in this folder. Check it for a typo."
+
+    public static var chooseFolderFirst: String {
+        String(localized: """
+        iCloud Drive is off on this Mac. Choose a folder your devices share, such as one in Dropbox or on a server.
+        """)
+    }
+
+    /// Beside a clear that stays on this Mac, while sync is on (ADR 0017).
+    public static var clearStaysHere: String {
+        String(localized: "Your other synced devices keep their clips.")
+    }
+
+    /// Clear History's question while sync is on (ADR 0017).
+    public static var clearReachesDevices: String {
+        String(localized: """
+        It also clears them on your synced devices. A backup made before this can still bring them back.
+        """)
+    }
+
     public static func historyLocked(_: SyncDeviceKind = .mac) -> String {
         "Your history is locked. Unlock it, then try again."
     }

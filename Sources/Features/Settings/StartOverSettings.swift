@@ -14,6 +14,7 @@ struct StartOverSettings: View {
         let clipCount = snapshot?.clipCount ?? 0
         var message = String(localized: "This deletes all \(clipCount) clips, including pinned ones.")
         message += " Every collection and snippet goes too. It can\u{2019}t be undone."
+        if appState.syncController?.isEnabled == true { message += " " + SyncCopy.clearStaysHere }
         if hasBackup {
             message += " Keeping the backup leaves its file as it is and pauses automatic backup until you resume it;"
             message += " deleting it removes the file too."
@@ -90,7 +91,7 @@ struct StartOverSettings: View {
                 """)
             }
         } catch {
-            message = "Couldn\u{2019}t clear everything: \(error.localizedDescription)"
+            message = ErrorSentence.joined(String(localized: "Couldn\u{2019}t clear everything."), error)
         }
         snapshot = await appState.privacySnapshot?()
     }

@@ -8,7 +8,7 @@ final class BackupUITests: MobileUITestCase {
     func test_whenBackingUpWithTheRecoveryKeyOnly_thenTheKeyIsShownBeforeTheFileCanBeSaved() {
         let app = launch()
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("data", in: app)
         let backup = element(MobileAccessibilityID.backupSettingsButton, in: app)
         for _ in 0..<8 where !backup.isHittable {
             app.swipeUp()
@@ -48,7 +48,7 @@ final class BackupUITests: MobileUITestCase {
     func test_whenBackingUpWithPassphrase_thenMismatchDisablesStart() {
         let app = launch()
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("data", in: app)
         let backup = element(MobileAccessibilityID.backupSettingsButton, in: app)
         for _ in 0..<8 where !backup.isHittable {
             app.swipeUp()
@@ -83,7 +83,7 @@ final class BackupUITests: MobileUITestCase {
     func test_showRecoveryKeyButton_requiresAuthentication() {
         let app = launch(environment: ["PESTO_UITEST_DEFAULT_uitestAuthenticationGranted": "false"])
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("data", in: app)
         let backup = element(MobileAccessibilityID.backupSettingsButton, in: app)
         for _ in 0..<8 where !backup.isHittable {
             app.swipeUp()

@@ -121,16 +121,27 @@ struct AutoBackupGuardTests {
         let defaults = ThrowawayDefaults.make()
         let settings = AutoBackupSettings(defaults: defaults)
 
-        settings.lowerBaseline(by: 10)
+        settings.lowerBaseline(by: 10, remaining: 0)
         #expect(settings.lastClipCount == nil)
 
         settings.lastClipCount = 100
-        settings.lowerBaseline(by: 60)
+        settings.lowerBaseline(by: 60, remaining: 40)
         #expect(settings.lastClipCount == 40)
-        settings.lowerBaseline(by: 500)
+        settings.lowerBaseline(by: 500, remaining: 0)
         #expect(settings.lastClipCount == 0)
-        settings.lowerBaseline(by: -5)
+        settings.lowerBaseline(by: -5, remaining: 0)
         #expect(settings.lastClipCount == 0)
+    }
+
+    @Test("clips that came and went since the last backup do not lower what the next one is judged against")
+    func whenNewerClipsWereRemoved_thenTheBaselineStays() {
+        let settings = AutoBackupSettings(defaults: ThrowawayDefaults.make())
+        settings.lastClipCount = 1000
+
+        settings.lowerBaseline(by: 900, remaining: 1000)
+        #expect(settings.lastClipCount == 1000)
+        settings.lowerBaseline(by: 300, remaining: 800)
+        #expect(settings.lastClipCount == 800)
     }
 
     @Test("a retention sweep that removed most of the history no longer stops the next backup")
@@ -139,7 +150,7 @@ struct AutoBackupGuardTests {
         let settings = AutoBackupSettings(defaults: defaults)
         settings.lastClipCount = 100
 
-        settings.lowerBaseline(by: 70)
+        settings.lowerBaseline(by: 70, remaining: 30)
         let refusal = AutoBackupGuard.refusal(
             storeIsOnDisk: true, unreadable: 0, clips: 30, lastClips: settings.lastClipCount, allowShrink: false
         )

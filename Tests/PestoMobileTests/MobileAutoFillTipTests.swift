@@ -81,18 +81,26 @@ struct MobileAutoFillTipTests {
         #expect(!state.offersAutoFillTip)
     }
 
-    @Test("Turn On switches Pesto's AutoFill setting on and then opens iOS's AutoFill settings")
-    func whenTurnedOn_thenSettingOnAndSettingsOpen() async {
+    @Test("Turn On switches Pesto's AutoFill setting on and asks iOS once; a no is explained", arguments: [true, false])
+    func whenTurnedOn_thenSettingOnAndIOSIsAsked(agrees: Bool) async {
         let defaults = ThrowawayDefaults.make()
         let state = state(defaults)
-        var opened = 0
-        state.opensAutoFillSettings = { opened += 1 }
+        state.quickInsertStatus = QuickInsertStatus(
+            reader: .init(isAutoFillOn: { agrees }, isKeyboardAdded: { false }), pauses: []
+        )
+        var asked = 0
+        state.asksForAutoFill = {
+            asked += 1
+            return agrees
+        }
         state.clipWasKept(defaults: defaults, isLive: true)
 
         await state.turnOnAutoFillFromTip(defaults: defaults)
 
         #expect(defaults.value(for: Setting.quickInsertEnabled))
-        #expect(opened == 1)
+        #expect(asked == 1)
+        #expect(state.quickInsertStatus.isAutoFillOn == agrees)
+        #expect((state.notice?.text.contains("AutoFill & Passwords") == true) == !agrees)
         #expect(!state.offersAutoFillTip)
     }
 

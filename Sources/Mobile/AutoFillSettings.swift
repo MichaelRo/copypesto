@@ -2,18 +2,12 @@
 import AuthenticationServices
 import UIKit
 
-/// Opens iOS's AutoFill provider settings, where Pesto is switched on; where that fails, the app's own settings page.
+/// iOS's AutoFill settings, where Pesto is switched on; where that fails, the app's own settings page.
 enum AutoFillSettings {
-    @MainActor
-    static func open() async {
-        if await ASSettingsHelper.requestToTurnOnCredentialProviderExtension() {
-            return
-        }
-        await openSettings()
-    }
+    static let path = String(localized: "Settings \u{2192} General \u{2192} AutoFill & Passwords")
 
     @MainActor
-    static func openSettings() async {
+    static func open() async {
         do {
             try await ASSettingsHelper.openCredentialProviderAppSettings()
         } catch {

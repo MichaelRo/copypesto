@@ -12,6 +12,7 @@ struct GeneralSettings: View {
     @AppStorage(Setting.retentionDays) private var retentionDays: Int
     @AppStorage(Setting.retentionMaxItems) private var retentionMaxItems: Int
     @AppStorage(Setting.clearOnScreenLock) private var clearOnScreenLock: Bool
+    @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
     @AppStorage(Setting.clearOnQuit) private var clearOnQuit: Bool
     @AppStorage(Setting.pinnedWindowAutoPaste) private var pinnedWindowAutoPaste: Bool
     @AppStorage(Setting.soundEffects) private var soundEffects: Bool
@@ -286,8 +287,13 @@ struct GeneralSettings: View {
         } header: {
             Text("History")
         } footer: {
-            Text(RetentionCaption.text(for: .chosen(days: retentionDays, maxItems: retentionMaxItems)))
-                .pestoCaption()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(RetentionCaption.text(for: .chosen(days: retentionDays, maxItems: retentionMaxItems)))
+                if syncEnabled, clearOnScreenLock || clearOnQuit {
+                    Text("Clearing on lock or quit is for this Mac. \(SyncCopy.clearStaysHere)")
+                }
+            }
+            .pestoCaption()
         }
     }
 

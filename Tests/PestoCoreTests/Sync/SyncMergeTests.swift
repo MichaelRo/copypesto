@@ -279,6 +279,27 @@ struct SyncMergeTests {
 
     // MARK: Convergence
 
+    /// Delivers every record to every Mac, shuffled and some twice, until no Mac has anything left to say.
+    private func settle(_ world: SyncWorld, using random: inout SeededGenerator) async throws -> Bool {
+        for mac in world.macs {
+            try await world.publish(from: mac)
+        }
+        for _ in 0..<6 {
+            for mac in world.macs {
+                let delivery = (world.log + world.log.shuffled(using: &random).prefix(10)).shuffled(using: &random)
+                for record in delivery {
+                    try await world.apply([record], on: mac)
+                }
+            }
+            var sent = 0
+            for mac in world.macs {
+                sent += try await world.publish(from: mac).count
+            }
+            if sent == 0 { return true }
+        }
+        return false
+    }
+
     struct SeededGenerator: RandomNumberGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -292,10 +313,10 @@ struct SyncMergeTests {
 
     @Test(
         "random copies, edits, pins and deletions on three Macs converge, delivered one record at a time in any order",
-        arguments: [1, 2, 3, 4, 5, 6, 7, 8]
+        arguments: Array(1...24)
     )
-    func convergence(seed: UInt64) async throws {
-        var random = SeededGenerator(state: seed)
+    func convergence(seed: Int) async throws {
+        var random = SeededGenerator(state: UInt64(seed))
         let world = try SyncWorld()
         let texts = ["alpha", "beta", "gamma", "delta", "epsilon"]
         for _ in 0..<60 {
@@ -313,16 +334,8 @@ struct SyncMergeTests {
                 if other !== mac { try await world.apply(slice, on: other) }
             }
         }
-        for mac in world.macs {
-            try await world.publish(from: mac)
-        }
-        for mac in world.macs {
-            var delivery = world.log + world.log.shuffled(using: &random).prefix(10)
-            delivery.shuffle(using: &random)
-            for record in delivery {
-                try await world.apply([record], on: mac)
-            }
-        }
+        let isQuiet = try await settle(world, using: &random)
+        #expect(isQuiet, "the devices keep answering each other")
         let states = try world.macs.map { try world.state(of: $0) }
         let same = states[0] == states[1] && states[1] == states[2]
         #expect(same, "seed \(seed):\nA \(states[0])\nB \(states[1])\nC \(states[2])")

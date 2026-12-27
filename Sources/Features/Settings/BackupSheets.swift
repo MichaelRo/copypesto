@@ -459,7 +459,7 @@ struct RestoreSheet: View {
                 appState.startSimilarityWork()
                 phase = .done(summary, settings: restoreSettingsIfAsked(from: preview))
             } catch {
-                phase = .failed("Couldn’t restore. \(error.localizedDescription)")
+                phase = .failed(ErrorSentence.joined(String(localized: "Couldn\u{2019}t restore."), error))
             }
         }
     }

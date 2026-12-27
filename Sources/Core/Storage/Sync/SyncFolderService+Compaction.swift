@@ -178,7 +178,15 @@ extension SyncFolderService {
         var appliedCount = 0
         if !coalesced.isEmpty {
             let blobs = batch.blobs
-            let summary = try await storage.applySync(coalesced, blob: { blobs[$0] })
+            let tally = SyncRemovalTally()
+            let outcome: Result<SyncApplySummary, any Error>
+            do {
+                outcome = try await .success(storage.applySync(coalesced, blob: { blobs[$0] }, removals: tally))
+            } catch {
+                outcome = .failure(error)
+            }
+            await report(tally)
+            let summary = try outcome.get()
             if summary.clockRefused > 0 { throw SyncError.clockFarAhead }
             appliedCount = summary.added + summary.updated + summary.removed
         }
@@ -187,6 +195,11 @@ extension SyncFolderService {
         saveWater()
         batch.reset()
         return appliedCount
+    }
+
+    private func report(_ tally: SyncRemovalTally) async {
+        guard tally.total > 0, let remaining = try? await storage.clipCount() else { return }
+        onClipsRemoved?(SyncRemoval(clips: tally.total, remaining: remaining))
     }
 
     struct PeerReadContext {

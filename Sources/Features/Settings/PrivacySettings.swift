@@ -6,6 +6,8 @@ import SwiftUI
 struct PrivacySettings: View {
     @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.autoBackupEnabled) private var autoBackup: Bool
+    @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
+    @AppStorage(Setting.syncFolderPath) private var syncFolderPath: String
     @State private var stats: PrivacyStats
     @State private var showingDetails = false
     private let statsOverride: PrivacyStats?
@@ -18,6 +20,14 @@ struct PrivacySettings: View {
     private var encryptionSummary: String {
         (BlobEncryption.isKeyAvailable ? "" : "No key yet. ")
             + String(localized: "AES-256-GCM, with the key in this Mac\u{2019}s Keychain.")
+    }
+
+    private var syncDetail: String {
+        let location = SyncFolderLocation.resolve(
+            savedPath: syncFolderPath, iCloudDrive: syncEnabled ? AutoBackupSettings.iCloudDriveFolder() : nil
+        )
+        let folder: URL? = if case let .folder(url) = location { url } else { nil }
+        return PrivacyNetworkFacts.sync(enabled: syncEnabled, folder: folder)
     }
 
     private var totalBlocked: Int {
@@ -75,6 +85,11 @@ struct PrivacySettings: View {
                         id: "net-backup"
                     )
                 }
+                GridRow {
+                    factCell(
+                        "arrow.triangle.2.circlepath", "Sync", detail: syncDetail, id: "net-sync"
+                    )
+                }
             }
             .padding(.vertical, 2)
         } footer: {
@@ -100,6 +115,8 @@ struct PrivacySettings: View {
             PrivacyDetailsSheet(
                 encryptionSummary: encryptionSummary,
                 autoBackup: autoBackup,
+                syncDetail: syncDetail,
+                syncEnabled: syncEnabled,
                 stats: $stats
             )
         }
@@ -130,6 +147,8 @@ private struct PrivacyDetailsSheet: View {
     @Environment(\.pestoAccent) private var accent
     let encryptionSummary: String
     let autoBackup: Bool
+    let syncDetail: String
+    let syncEnabled: Bool
     @Binding var stats: PrivacyStats
 
     var body: some View {
@@ -142,7 +161,8 @@ private struct PrivacyDetailsSheet: View {
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.16)))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Your clips stay on this Mac").font(.headline)
+                    Text(syncEnabled ? "Your clips stay on your devices" : "Your clips stay on this Mac")
+                        .font(.headline)
                     Text("Everything Pesto encrypts, what leaves this Mac, and what stays readable.")
                         .pestoCaption()
                 }
@@ -171,6 +191,7 @@ private struct PrivacyDetailsSheet: View {
                         folder: AutoBackupSettings().folder
                     )
                 )
+                detailRow("Sync", detail: syncDetail)
             }
 
             Divider()

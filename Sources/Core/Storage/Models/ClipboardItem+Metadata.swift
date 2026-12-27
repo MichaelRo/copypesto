@@ -217,6 +217,25 @@ public extension ClipboardItem {
         updateMetadata { $0.copiedAt = earliest }
     }
 
+    /// The person copied this clip again on this device: it moves to the front, here and on the devices in sync.
+    func noteCopiedAgain(at date: Date) {
+        bringToFront(at: date)
+        guard !metadataIsUnreadable else { return }
+        updateMetadata { $0.copiedAgainAt = date }
+    }
+
+    /// A duplicate arrived: `copiedHere` is a copy the person made on this device, which the synced devices follow.
+    func moveForward(to date: Date, copiedHere: Bool) {
+        if copiedHere { noteCopiedAgain(at: date) } else { bringToFront(at: date) }
+    }
+
+    /// Takes a later re-copy from another device, whatever order records arrive in.
+    func adoptCopiedAgain(_ date: Date?) {
+        guard let date, !metadataIsUnreadable, date > metadata.copiedAgainAt ?? .distantPast else { return }
+        if date > timestamp { bringToFront(at: date) }
+        updateMetadata { $0.copiedAgainAt = date }
+    }
+
     var collectionOrder: Int? {
         get { metadata.collectionOrder }
         set { if metadata.collectionOrder != newValue { updateMetadata { $0.collectionOrder = newValue } } }

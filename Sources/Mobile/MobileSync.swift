@@ -240,6 +240,10 @@ final class MobileSync {
         controller?.askAnotherMac()
     }
 
+    func askForKey(from deviceID: String) {
+        controller?.askForKey(from: deviceID)
+    }
+
     func cancelFlow() {
         controller?.cancelFlow()
     }

@@ -202,20 +202,22 @@ struct ClearHistoryLockAndBackupTests {
     #if os(macOS)
     @Test("Clear History invalidates cached barcode results for cleared clips")
     func whenClearNonPinnedRuns_thenBarcodeCacheIsInvalidated() async throws {
-        let container = try ModelContainerSetup.makeInMemory()
-        let service = StorageService(modelContainer: container, environment: .testing())
-        try await copy("ordinary clip", into: service)
-        let item = try #require(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
-        let png = try #require(NSImage(size: NSSize(width: 8, height: 8), flipped: false) { rect in
-            NSColor.white.setFill()
-            rect.fill()
-            return true
-        }.tiffRepresentation)
-        _ = await BarcodeDetector.detect(id: item.id, contentHash: item.contentHash) { png }
-        #expect(BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) != nil)
+        try await BarcodeDetector.$taskScope.withValue(.init()) {
+            let container = try ModelContainerSetup.makeInMemory()
+            let service = StorageService(modelContainer: container, environment: .testing())
+            try await copy("ordinary clip", into: service)
+            let item = try #require(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).first)
+            let png = try #require(NSImage(size: NSSize(width: 8, height: 8), flipped: false) { rect in
+                NSColor.white.setFill()
+                rect.fill()
+                return true
+            }.tiffRepresentation)
+            _ = await BarcodeDetector.detect(id: item.id, contentHash: item.contentHash) { png }
+            #expect(BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) != nil)
 
-        _ = try await service.clearNonPinned(in: .all)
-        #expect(BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) == nil)
+            _ = try await service.clearNonPinned(in: .all)
+            #expect(BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) == nil)
+        }
     }
     #endif
 

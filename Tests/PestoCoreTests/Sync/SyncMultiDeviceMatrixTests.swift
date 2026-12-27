@@ -471,7 +471,7 @@ extension SyncMultiDeviceMatrixTests {
         // B enters needsKey and requests 8-word rejoin in Epoch 2 from A.
         await b.controller.syncNow()
         #expect(b.controller.status == .needsKey)
-        b.controller.askAnotherMac()
+        b.controller.askForKey(from: a.controller.env.deviceID)
         a.controller.refresh()
 
         let pending = try #require(a.controller.pendingJoin)

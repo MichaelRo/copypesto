@@ -18,12 +18,13 @@ public extension SyncController {
         flow = env.isLocked() ? .idle : .recoveryKey(key)
     }
 
-    /// Takes down what must not stay on screen behind the History Lock: a pairing code and a recovery key,
+    /// Takes down what must not stay on screen behind the History Lock: a pairing code, the devices that can be asked
+    /// and a recovery key,
     /// shown or being typed.
     func historyDidLock() {
         endPairingCode()
         switch flow {
-        case .recoveryKey, .enterRecoveryKey: flow = .idle
+        case .recoveryKey, .enterRecoveryKey, .chooseApprover: flow = .idle
         default: break
         }
     }

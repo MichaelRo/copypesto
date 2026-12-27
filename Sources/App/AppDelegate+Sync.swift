@@ -12,13 +12,15 @@ extension AppDelegate {
               let container = appState.historyContainer, let storage = appState.storageService else { return }
         let deviceID = isUITest ? "ui-test-mac-\(RuntimeConfiguration.current.session)" : DeviceIdentity.current()
         guard deviceID != DeviceIdentity.unavailableID else { return }
-        let saved: String = AppDefaults.store.value(for: Setting.syncFolderPath)
-        let folder = saved.isEmpty
-            ?
-            (isUITest ? AppPaths.supportDirectory : AutoBackupSettings.iCloudDriveFolder() ?? AppPaths
-                .supportDirectory)
-            .appendingPathComponent("Pesto Sync", isDirectory: true)
-            : URL(fileURLWithPath: saved, isDirectory: true)
+        let location = SyncFolderLocation.resolve(
+            savedPath: AppDefaults.store.value(for: Setting.syncFolderPath),
+            iCloudDrive: isUITest ? AppPaths.supportDirectory : AutoBackupSettings.iCloudDriveFolder()
+        )
+        let folder = if case let .folder(url) = location {
+            url
+        } else {
+            AppPaths.supportDirectory.appendingPathComponent(SyncFolderLocation.folderName, isDirectory: true)
+        }
         let memory = InMemorySecretStore()
         let keyStore: any SyncKeyStoring = isUITest
             ? ThisDeviceSyncKeyStore(secrets: memory) : SyncEntitlement.keyStore()
@@ -35,9 +37,14 @@ extension AppDelegate {
                 .appendingPathComponent("sync-highwater.sealed")),
             defaults: AppDefaults.store, deviceID: deviceID, deviceName: Host.current().localizedName ?? "This Mac"
         )
+        environment.lacksFolder = location == .notChosen
+        if isUITest { environment.isInICloudDrive = { _ in true } }
         let state = appState
         environment.isLocked = { state.refusesHistoryChanges }
         let controller = SyncController(environment)
+        controller.onClipsRemoved = {
+            AutoBackupSettings().lowerBaseline(by: $0.clips, remaining: $0.remaining)
+        }
         appState.syncController = controller
         controller.resumeIfEnabled()
     }

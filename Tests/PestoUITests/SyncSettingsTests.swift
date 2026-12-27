@@ -55,7 +55,11 @@ final class SyncSettingsTests: PestoUITestCase {
         capture("settings-data-sync-on", of: settingsWindow)
 
         element(AccessibilityID.syncPauseButton).click()
-        waitForNonExistence(element(AccessibilityID.syncStatus), timeout: 5, "the sync status stays after Pause Sync")
+        waitForNonExistence(
+            element(AccessibilityID.syncStatus),
+            timeout: 5,
+            "the sync status stays after Turn Off Sync"
+        )
     }
 
     func test_whenSyncIsOn_thenSecretsToggle_pairingCode_resetAndLeaveWork() {

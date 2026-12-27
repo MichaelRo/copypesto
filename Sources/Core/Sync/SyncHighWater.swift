@@ -76,7 +76,7 @@ public struct SyncHighWater: Codable, Equatable, Sendable {
     public private(set) var vaultFloor: VaultFloor?
     /// Whether this device has stamped the history it held from before sync was on (`RestampScope.unstamped`). Nil on
     /// a record written before the repair existed, which is exactly the device that needs it; set once, so a clip
-    /// copied during Pause Sync never leaves later.
+    /// copied while sync is off never leaves later.
     var sentUnstampedHistory: Bool?
     /// True from the moment this device admits a new epoch or begins its first announcement until `restampForSync`
     /// returns. Survives cancellation or crash so the next launch finishes sending the history under the new key.

@@ -51,7 +51,7 @@ delete the history. Now:
   key holds until Pesto quits or the feature is turned off (`KeychainAnswers`); after *Always Allow* none is kept.
   Reading an item's name never asks.
 - **No half-done step with a closed key.** *Leave Sync* changes nothing until the keys are open, because the other
-  devices believe only a signed goodbye. *Turn Sync Off* works without a key. Clear Everything with *Delete Backup* asks
+  devices believe only a signed goodbye. *Turn Off Sync* works without a key. Clear Everything with *Delete Backup* asks
   for the key first, and says so when a file this key wrote stands under another Mac's name.
 - **A question waits for silent reads under way** (`KeychainGate`): macOS has one switch for the process, and a read that
   began before the question could put up a dialog of its own.

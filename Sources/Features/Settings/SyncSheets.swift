@@ -8,14 +8,25 @@ struct SyncSetUpSheet: View {
     @AppStorage(Setting.syncIncludesSecrets) private var includesSecrets: Bool
 
     var body: some View {
-        SyncSheetFrame(title: "Sync with iCloud Drive") {
+        SyncSheetFrame(title: controller.usesICloudDrive ? "Sync with iCloud Drive" : "Sync Through a Folder") {
             Text(verbatim: SyncCopy.intro)
+            if controller.needsFolder { chooseFolder }
             VStack(alignment: .leading, spacing: 6) {
-                bullet("Encrypted files go to a folder in iCloud Drive: **\(controller.folderDisplayName)**.")
+                if controller.usesICloudDrive {
+                    bullet("Encrypted files go to a folder in iCloud Drive: **\(controller.folderDisplayName)**.")
+                } else if !controller.needsFolder {
+                    bullet("Encrypted files go to the folder you chose: **\(controller.folderDisplayName)**.")
+                }
                 bullet(verbatim: SyncCopy.keyLine(controller.keyMode))
                 bullet(secretsLine)
                 bullet("Deleting a clip on one device deletes it on all. Sync is not a backup.")
-                bullet("iCloud can see how many devices you sync, file sizes and when files change, not your clips.")
+                if controller.usesICloudDrive {
+                    bullet(
+                        "iCloud can see how many devices you sync, file sizes and when files change, not your clips."
+                    )
+                } else {
+                    bullet("Whoever runs the folder can see how many devices you sync and when, not your clips.")
+                }
             }
             .pestoCaption()
             Toggle("Also sync clips with secrets", isOn: $includesSecrets)
@@ -34,11 +45,32 @@ struct SyncSetUpSheet: View {
                     Text("Turn On Sync")
                 }
             }
-            .disabled(controller.isTurningOn)
+            .disabled(controller.isTurningOn || controller.needsFolder)
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.pestoProminent)
             .accessibilityIdentifier(AccessibilityID.syncTurnOnButton)
         }
+    }
+
+    private var chooseFolder: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Label { Text(verbatim: SyncCopy.chooseFolderFirst) } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.statusWarning)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Choose Folder\u{2026}") {
+                Task { await chooseFolder() }
+            }
+            .accessibilityIdentifier(AccessibilityID.syncChooseFolderButton)
+        }
+        .font(.callout)
+    }
+
+    private func chooseFolder() async {
+        guard let folder = SyncFolderPanel.choose(),
+              await ProtectedAction.permitted(reason: "Choose the folder for Pesto sync") else { return }
+        controller.chooseFolder(folder)
     }
 
     private var secretsLine: Text {

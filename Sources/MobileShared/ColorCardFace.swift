@@ -100,7 +100,7 @@ struct MobileMicroDotGrid: View {
 
     private static func makeTile(dark: Bool) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
+        format.scale = 3
         format.opaque = false
         return UIGraphicsImageRenderer(size: CGSize(width: 6, height: 6), format: format).image { _ in
             (dark ? UIColor.black.withAlphaComponent(0.14) : UIColor.white.withAlphaComponent(0.16)).setFill()

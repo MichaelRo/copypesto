@@ -48,6 +48,10 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// Whether the picture is a screen capture or a photo, and whether it has real transparency (ADR 0006). Read from
     /// the stored bytes on this device: never synced or backed up, since sync and a restore copy the picture again.
     public var pictureSignals: PictureSignals?
+    /// Ingest-cached non-secret date/address card specimen (C10e–f), derived once off-main during ingest so 60 fps
+    /// scroll never runs `NSDataDetector`. Sealed with the rest of `ItemMetadata`; local to this device (never synced
+    /// or backed up).
+    public var entityHint: EntityCardSpecimen?
     /// The person marked the clip Sensitive, or an Always Cover rule took it in: it is covered in every content-filter
     /// mode, Show included (ADR 0003). Local to this device, never synced or backed up, so a carried record can never
     /// clear it.
@@ -81,6 +85,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         pasteDays: [Int]? = nil, copiedAt: Date? = nil, copiedAgainAt: Date? = nil,
         captureMethod: CaptureMethod? = nil,
         pictureFingerprint: PictureFingerprint? = nil, pictureSignals: PictureSignals? = nil,
+        entityHint: EntityCardSpecimen? = nil,
         foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil,
         isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil,
         pendingGIFSourceURL: String? = nil, restoredAt: Date? = nil
@@ -103,6 +108,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.captureMethod = captureMethod
         self.pictureFingerprint = pictureFingerprint
         self.pictureSignals = pictureSignals
+        self.entityHint = entityHint
         self.foldedSyncIDs = foldedSyncIDs
         self.alwaysCovered = alwaysCovered
         self.shownByChoice = shownByChoice
@@ -122,6 +128,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && captureMethod == nil &&
             pictureFingerprint == nil
             && pictureSignals == nil
+            && entityHint == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
             && isConcealedCopy != true && concealedSourceBundleID == nil && pendingGIFSourceURL == nil
             && restoredAt == nil

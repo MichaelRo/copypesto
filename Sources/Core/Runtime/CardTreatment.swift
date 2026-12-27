@@ -42,7 +42,11 @@ public enum CardTreatment: Equatable, Sendable {
     }
 
     /// Fixed sizes by length, never fitted to a measurement: 24 pt up to 24 characters, 18 pt up to 48.
-    private static let pointsMemo = StringMemo<Double?>()
+    private static let pointsMemo = StringMemo<Double?>(capacity: 256)
+
+    public static func clearCache() {
+        pointsMemo.clear()
+    }
 
     private static func largeTextPoints(for raw: String) -> Double? {
         pointsMemo.value(for: raw) { computeLargeTextPoints(for: raw) }

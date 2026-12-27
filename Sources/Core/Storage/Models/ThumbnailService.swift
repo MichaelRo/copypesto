@@ -59,12 +59,23 @@ public actor ThumbnailService {
     private static let maxHoverAnimatedBytes = 8 * 1024 * 1024
     #endif
 
+    static func cachedHoverStill(for id: UUID) -> Data? {
+        let key = "\(id.uuidString):\(hoverMediaMaxPixel)" as NSString
+        return scope.stillPreviews.object(forKey: key) as Data?
+    }
+
     static func sanitizedHoverMedia(
-        from raw: Data, isSVG: Bool, isMimeAnimated: Bool
+        id: UUID, from raw: Data, isSVG: Bool, isMimeAnimated: Bool
     ) async
     -> (Data?, Bool) {
+        let token = currentToken(for: id)
         if isSVG {
+            let key = "\(id.uuidString):\(hoverMediaMaxPixel)" as NSString
+            if let cached = scope.stillPreviews.object(forKey: key) as Data? {
+                return (cached, false)
+            }
             let png = await MediaDecoding.current.svgThumbnailPNG(from: raw, maxPixel: hoverMediaMaxPixel)
+            guard let png, storeStillIfCurrent(png, forKey: key, token: token, id: id) else { return (nil, false) }
             return (png, false)
         }
         if isMimeAnimated || raw.isGIF {
@@ -76,7 +87,12 @@ public actor ThumbnailService {
                 return (gif, true)
             }
         }
+        let key = "\(id.uuidString):\(hoverMediaMaxPixel)" as NSString
+        if let cached = scope.stillPreviews.object(forKey: key) as Data? {
+            return (cached, false)
+        }
         let png = await MediaDecoding.current.thumbnailPNG(from: raw, maxPixel: hoverMediaMaxPixel)
+        guard let png, storeStillIfCurrent(png, forKey: key, token: token, id: id) else { return (nil, false) }
         return (png, false)
     }
 
@@ -131,7 +147,7 @@ public actor ThumbnailService {
         active.generations.withLock { state in
             state.invalidate(id: id)
             active.animatedPreviews.removeObject(forKey: id as NSUUID)
-            for maxPixel in [480, 600, 768, 1024, 2048] {
+            for maxPixel in [320, 400, 480, 600, 768, 1024, 2048] {
                 let cacheKey: NSString = "\(id.uuidString):\(maxPixel)" as NSString
                 active.stillPreviews.removeObject(forKey: cacheKey)
             }

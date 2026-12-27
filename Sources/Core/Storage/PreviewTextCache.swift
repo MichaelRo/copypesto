@@ -16,6 +16,7 @@ public final class PreviewTextCache: Sendable {
         private var values: [Key: Value] = [:]
         private var order: [Key] = []
         private var oldest = 0
+        var generation: UInt64 = 0
 
         var count: Int {
             values.count
@@ -48,19 +49,22 @@ public final class PreviewTextCache: Sendable {
             values.removeAll()
             order.removeAll()
             oldest = 0
+            generation &+= 1
         }
     }
 
-    public static let shared = PreviewTextCache()
+    public static let shared = PreviewTextCache(capacity: 10_000, textCapacity: 1024)
 
     private let capacity: Int
+    private let textCapacity: Int
     private let entries = Mutex(Bounded<String>())
     private let foldedEntries = Mutex(Bounded<String>())
     private let metadataEntries = Mutex(Bounded<ItemMetadata>())
     private let embeddingEntries = Mutex(Bounded<Data>())
 
-    public init(capacity: Int = 10_000) {
+    public init(capacity: Int = 10_000, textCapacity: Int? = nil) {
         self.capacity = capacity
+        self.textCapacity = textCapacity ?? capacity
     }
 
     public var count: Int {
@@ -84,7 +88,7 @@ public final class PreviewTextCache: Sendable {
         let key = Key(id: id, nonce: nonce)
         if let hit = entries.withLock({ $0[key] }) { return hit }
         guard let text = decrypt() else { return nil }
-        entries.withLock { $0.insert(text, for: key, capacity: capacity) }
+        entries.withLock { $0.insert(text, for: key, capacity: textCapacity) }
         return text
     }
 
@@ -94,7 +98,7 @@ public final class PreviewTextCache: Sendable {
         if let hit = foldedEntries.withLock({ $0[key] }) { return hit }
         guard let text = text(id: id, nonce: nonce, decrypt: decrypt) else { return nil }
         let folded = SearchMatching.fold(text)
-        foldedEntries.withLock { $0.insert(folded, for: key, capacity: capacity) }
+        foldedEntries.withLock { $0.insert(folded, for: key, capacity: textCapacity) }
         return folded
     }
 
@@ -105,6 +109,64 @@ public final class PreviewTextCache: Sendable {
         guard let value = decrypt() else { return nil }
         metadataEntries.withLock { $0.insert(value, for: key, capacity: capacity) }
         return value
+    }
+
+    struct MetadataEnvelope {
+        let id: UUID
+        let nonce: Data
+        let ciphertext: Data
+    }
+
+    /// Batch-opens sealed `ItemMetadata` envelopes using one hoisted key and reused `JSONDecoder`s, parallelizing
+    /// large bursts so widget snapshots and collection sorts avoid per-item decoder and key-lookup overhead.
+    func warmMetadata(_ inputs: [MetadataEnvelope]) {
+        guard !inputs.isEmpty else { return }
+        let (misses, startGeneration): ([MetadataEnvelope], UInt64) = metadataEntries.withLock { cache in
+            (inputs.filter { cache[Key(id: $0.id, nonce: $0.nonce)] == nil }, cache.generation)
+        }
+        guard !misses.isEmpty, let symmetricKey = try? BlobEncryption.currentStoredKey() else { return }
+        let decoded: [(Key, ItemMetadata)]
+        if misses.count >= 64 {
+            let workerCount = min(max(ProcessInfo.processInfo.activeProcessorCount, 2), 8)
+            let chunkSize = (misses.count + workerCount - 1) / workerCount
+            let buckets = Mutex<[[(Key, ItemMetadata)]]>(Array(repeating: [], count: workerCount))
+            DispatchQueue.concurrentPerform(iterations: workerCount) { worker in
+                let start = worker * chunkSize
+                guard start < misses.count else { return }
+                let end = min(start + chunkSize, misses.count)
+                let decoder = JSONDecoder()
+                var local: [(Key, ItemMetadata)] = []
+                local.reserveCapacity(end - start)
+                for index in start..<end {
+                    let entry = misses[index]
+                    let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: entry.ciphertext, nonce: entry.nonce)
+                    let aad = BlobEncryption.associatedData(itemID: entry.id, field: .metadata)
+                    if let plain = try? BlobEncryption.unseal(envelope, using: symmetricKey, associatedData: aad),
+                       let meta = try? decoder.decode(ItemMetadata.self, from: plain)
+                    {
+                        local.append((Key(id: entry.id, nonce: entry.nonce), meta))
+                    }
+                }
+                buckets.withLock { $0[worker] = local }
+            }
+            decoded = buckets.withLock { $0.flatMap(\.self) }
+        } else {
+            let decoder = JSONDecoder()
+            decoded = misses.compactMap { entry in
+                let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: entry.ciphertext, nonce: entry.nonce)
+                let aad = BlobEncryption.associatedData(itemID: entry.id, field: .metadata)
+                guard let plain = try? BlobEncryption.unseal(envelope, using: symmetricKey, associatedData: aad),
+                      let meta = try? decoder.decode(ItemMetadata.self, from: plain) else { return nil }
+                return (Key(id: entry.id, nonce: entry.nonce), meta)
+            }
+        }
+        guard !decoded.isEmpty else { return }
+        metadataEntries.withLock { cache in
+            guard cache.generation == startGeneration else { return }
+            for (key, meta) in decoded {
+                cache.insert(meta, for: key, capacity: capacity)
+            }
+        }
     }
 
     /// A clip's search vector, opened once per ciphertext so a search over thousands of clips does not decrypt them all

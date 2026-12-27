@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import Security
+import Synchronization
 
 /// AES-GCM-256 envelope for `ClipboardBlob` payloads. See ADR 0002.
 ///
@@ -63,12 +64,12 @@ public struct BlobEncryption: Sendable {
 
     static func seal(_ plaintext: Data, using key: SymmetricKey, associatedData: Data?) throws -> AES.GCM.SealedBox {
         guard let associatedData else { return try AES.GCM.seal(plaintext, using: key) }
-        return try AES.GCM.seal(plaintext, using: key, authenticating: Data(associatedData))
+        return try AES.GCM.seal(plaintext, using: key, authenticating: associatedData)
     }
 
     static func open(_ sealed: AES.GCM.SealedBox, using key: SymmetricKey, associatedData: Data?) throws -> Data {
         guard let associatedData else { return try AES.GCM.open(sealed, using: key) }
-        return try AES.GCM.open(sealed, using: key, authenticating: Data(associatedData))
+        return try AES.GCM.open(sealed, using: key, authenticating: associatedData)
     }
 
     public func decrypt(_ envelope: EncryptedEnvelope, associatedData: Data? = nil) throws -> Data {
@@ -113,13 +114,20 @@ public struct BlobEncryption: Sendable {
         }
     }
 
+    private static let isolatedKeyCache = Mutex<[String: SymmetricKey]>([:])
+
     /// A key derived from the test session, or nil in a normal launch. Deterministic per session so
     /// data written before an app relaunch can still be decrypted; never stored in the Keychain.
     static func isolatedKey(for configuration: RuntimeConfiguration) -> SymmetricKey? {
         guard configuration.mode != .normal else { return nil }
         let keyTag = configuration.seedKeySession ?? configuration.session
-        let digest = SHA256.hash(data: Data("io.pesto.isolated-key.\(keyTag)".utf8))
-        return SymmetricKey(data: Data(digest))
+        return isolatedKeyCache.withLock { cache in
+            if let cached = cache[keyTag] { return cached }
+            let digest = SHA256.hash(data: Data("io.pesto.isolated-key.\(keyTag)".utf8))
+            let key = SymmetricKey(data: Data(digest))
+            cache[keyTag] = key
+            return key
+        }
     }
 
     /// True when a usable key exists: the in-memory test key, or the Keychain item in a normal launch.
@@ -166,9 +174,13 @@ public struct BlobEncryption: Sendable {
     }
 
     /// For reading: what is sealed already has a key, so none is ever made for it.
-    private func storedKey() throws -> SymmetricKey {
-        if let isolated = Self.isolatedKey(for: RuntimeConfiguration.current) { return isolated }
+    static func currentStoredKey() throws -> SymmetricKey {
+        if let isolated = isolatedKey(for: RuntimeConfiguration.current) { return isolated }
         return try HistoryKeyVault.shared.key(minting: false)
+    }
+
+    private func storedKey() throws -> SymmetricKey {
+        try Self.currentStoredKey()
     }
 
     /// Replaces the install key with a new random one and uses it from now on. Everything sealed under the old key can

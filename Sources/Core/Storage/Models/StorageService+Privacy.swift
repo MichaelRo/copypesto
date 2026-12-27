@@ -46,6 +46,8 @@ public extension StorageService {
         try saveOrRollback()
         linkPreviews.deleteAll()
         linkPreviewCache.clear()
+        StorageCachePurge.clearPlaintextMemos()
+        BarcodeDetector.clearCache()
         ThumbnailService.clearAll()
         recognizedTexts.deleteAll()
         lastItemStore.clear()

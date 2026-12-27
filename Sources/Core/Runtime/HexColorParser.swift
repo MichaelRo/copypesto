@@ -20,6 +20,22 @@ public struct HexColorComponents: Equatable, Sendable {
         }
         return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
     }
+
+    public var hasTranslucentAlpha: Bool {
+        alpha < 0.99
+    }
+
+    public var alphaPercent: Int {
+        Int((min(max(alpha, 0), 1) * 100).rounded())
+    }
+
+    /// Uppercase `#RRGGBB` representation of the opaque RGB channels.
+    public var opaqueHexString: String {
+        func byte(_ c: Double) -> Int {
+            Int((min(max(c, 0), 1) * 255).rounded())
+        }
+        return String(format: "#%02X%02X%02X", byte(red), byte(green), byte(blue))
+    }
 }
 
 public enum HexColorParser {

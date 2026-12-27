@@ -96,4 +96,17 @@ extension StorageService {
         let item: ClipboardItem
         let finish: () -> Void
     }
+
+    func applyMetadata(
+        _ item: ClipboardItem,
+        _ readings: PictureFingerprint.Readings,
+        _ judgedLater: Bool,
+        _ hasSensitivity: Bool,
+        _ text: String
+    ) {
+        if readings.describesPicture { item.updateMetadata(readings.store) }
+        guard item.type == .text, !judgedLater, !hasSensitivity, !item.isAlwaysCovered,
+              let hint = CardEntityHintExtractor.extract(from: text) else { return }
+        item.updateMetadata { $0.entityHint = hint }
+    }
 }

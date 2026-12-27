@@ -313,39 +313,19 @@ public enum WidgetSnapshotSelection {
     ) throws
     -> [UUID: [ClipboardItem]] {
         guard !plainIDs.isEmpty else { return [:] }
-        if plainIDs.count == 1, let onlyID = plainIDs.first {
+        var windows: [UUID: [ClipboardItem]] = [:]
+        windows.reserveCapacity(plainIDs.count)
+        var toWarm: [ClipboardItem] = []
+        toWarm.reserveCapacity(plainIDs.count * WidgetSnapshotPolicy.collectionScanLimit)
+        for boardID in plainIDs {
             var newest = FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.collectionID == onlyID },
+                predicate: #Predicate { $0.collectionID == boardID },
                 sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
             )
             newest.fetchLimit = WidgetSnapshotPolicy.collectionScanLimit
             let eligible = try context.fetch(newest).filter { isEligible($0, locked: locked) }
-            CollectionOrder.warmMetadata(for: eligible)
-            return [onlyID: eligible]
-        }
-        // Single SQLite pass over clips belonging to any collection instead of up to 24 full-table scans.
-        let descriptor = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.collectionID != nil },
-            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
-        )
-        let assigned = try context.fetch(descriptor)
-        let limit = WidgetSnapshotPolicy.collectionScanLimit
-        var rawCounts: [UUID: Int] = [:]
-        var windows: [UUID: [ClipboardItem]] = [:]
-        var filledCount = 0
-        var toWarm: [ClipboardItem] = []
-        for item in assigned {
-            guard let cid = item.collectionID, plainIDs.contains(cid) else { continue }
-            let seen = rawCounts[cid, default: 0]
-            guard seen < limit else { continue }
-            let nextSeen = seen + 1
-            rawCounts[cid] = nextSeen
-            if nextSeen == limit { filledCount += 1 }
-            if isEligible(item, locked: locked) {
-                windows[cid, default: []].append(item)
-                toWarm.append(item)
-            }
-            if filledCount == plainIDs.count { break }
+            windows[boardID] = eligible
+            toWarm.append(contentsOf: eligible)
         }
         CollectionOrder.warmMetadata(for: toWarm)
         return windows

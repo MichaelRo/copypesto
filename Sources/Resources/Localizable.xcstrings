@@ -7770,13 +7770,13 @@
         }
       }
     },
-    "What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this device." : {
+    "What you copy on your other Apple devices appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this one." : {
       "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What you copy on your Mac or iPad appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this device."
+            "value" : "What you copy on your other Apple devices appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this one."
           }
         }
       }

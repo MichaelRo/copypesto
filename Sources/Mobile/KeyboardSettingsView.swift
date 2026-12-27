@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import AuthenticationServices
 import PestoCore
 import SwiftData
 import SwiftUI
@@ -16,9 +15,11 @@ struct KeyboardSettingsView: View {
     @AppStorage(Setting.keyboardSize) private var keyboardSize: String
     @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
     @State private var showsSetupGuide = false
-    @State private var isAutoFillEnabled = false
-    @State private var isKeyboardAdded = false
     @State private var previewEntries = KeyboardPreviewSamples.entries()
+
+    private var status: QuickInsertStatus {
+        appState.quickInsertStatus
+    }
 
     private var parsedOptions: QuickInsertSelection.Options {
         QuickInsertSelection.Options(
@@ -49,7 +50,7 @@ struct KeyboardSettingsView: View {
     }
 
     private var setupButtonTitle: LocalizedStringKey {
-        (isAutoFillEnabled && isKeyboardAdded)
+        (status.isAutoFillOn && status.isKeyboardAdded)
             ? "Manage Keyboard & AutoFill\u{2026}"
             : "Set Up Keyboard & AutoFill\u{2026}"
     }
@@ -58,12 +59,12 @@ struct KeyboardSettingsView: View {
         Form {
             Section {
                 LabeledContent("AutoFill") {
-                    Text(isAutoFillEnabled ? "On" : "Off")
-                        .foregroundStyle(isAutoFillEnabled ? Color.statusGood : .secondary)
+                    Text(status.isAutoFillOn ? "On" : "Off")
+                        .foregroundStyle(status.isAutoFillOn ? Color.statusGood : .secondary)
                 }
                 LabeledContent("Pesto Keyboard") {
-                    Text(isKeyboardAdded ? "Added" : "Not Added")
-                        .foregroundStyle(isKeyboardAdded ? Color.statusGood : .secondary)
+                    Text(status.isKeyboardAdded ? "Added" : "Not Added")
+                        .foregroundStyle(status.isKeyboardAdded ? Color.statusGood : .secondary)
                 }
                 Button(setupButtonTitle) {
                     showsSetupGuide = true
@@ -72,17 +73,17 @@ struct KeyboardSettingsView: View {
                 Text("Status")
             } footer: {
                 Text(
-                    "AutoFill inserts clips in any text field. Pesto Keyboard also needs Allow Full Access " +
-                        "turned on in iOS Settings."
+                    "AutoFill inserts clips in any text field. To add the keyboard, go to Settings \u{2192} General " +
+                        "\u{2192} Keyboard \u{2192} Keyboards \u{2192} Add New Keyboard, choose Pesto, then turn on " +
+                        "Allow Full Access."
                 )
             }
 
             Section {
-                NavigationLink {
-                    KeyboardCollectionsView()
-                } label: {
+                NavigationLink(value: LibraryModel.SettingsDestination.keyboardCollections) {
                     LabeledContent("Collections", value: collectionsSummary)
                 }
+                .accessibilityIdentifier(MobileAccessibilityID.keyboardCollectionsButton)
             } header: {
                 Text("Shown in Keyboard & AutoFill")
             } footer: {
@@ -100,6 +101,7 @@ struct KeyboardSettingsView: View {
                     allowsHorizontalScroll: true
                 )
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Picker("Keyboard size", selection: $keyboardSize) {
                     Text("Small").tag(KeyboardSize.small.rawValue)
                     Text("System").tag(KeyboardSize.system.rawValue)
@@ -125,9 +127,7 @@ struct KeyboardSettingsView: View {
         .sheet(isPresented: $showsSetupGuide) {
             QuickInsertSetupSheet()
         }
-        .onChange(of: showsSetupGuide) { _, shown in
-            if !shown { Task { await refreshStatus() } }
-        }
+        .presentsInSettings(showsSetupGuide)
         .navigationTitle("Keyboard & AutoFill")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -135,12 +135,9 @@ struct KeyboardSettingsView: View {
             MobileAppState.migrateKeyboardSizeIfNeeded()
             appState.reconcileKeyboardSize()
         }
-        .task { await refreshStatus() }
+        .follows(status)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                appState.reconcileKeyboardSize()
-                Task { await refreshStatus() }
-            }
+            if phase == .active { appState.reconcileKeyboardSize() }
         }
     }
 
@@ -181,11 +178,5 @@ struct KeyboardSettingsView: View {
                 )
             }
         }
-    }
-
-    private func refreshStatus() async {
-        let state = await ASCredentialIdentityStore.shared.state()
-        isAutoFillEnabled = state.isEnabled
-        isKeyboardAdded = PestoKeyboardPresence.isAdded
     }
 }

@@ -91,11 +91,9 @@ struct LibraryRootView: View {
                 guard let linked else { return }
                 switch linked.target {
                 case .settings:
-                    library.settingsDestination = nil
-                    library.showsSettings = true
+                    library.openSettings()
                 case .keyboardSettings:
-                    library.settingsDestination = .keyboard
-                    library.showsSettings = true
+                    library.openSettings(at: .keyboard)
                 case .quickInsertSetup:
                     library.showsQuickInsertSetup = true
                 case .unlock, .importInbox:

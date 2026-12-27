@@ -59,7 +59,7 @@ keyboard shortcuts work as you expect.
 - **Drag and drop.** Drag text, links or pictures onto the grid from another app.
 
 Pesto keeps copies from your Mac or another device that arrive through Apple's Universal Clipboard only while
-*Keep copies from other devices* is on, under *Other Devices* in Pesto's settings, beside Sync. It is on unless
+*Keep copies from other devices* is on, under *Other Devices* in Pesto's settings, beside Sync (*Sync & Devices* on iPad). It is on unless
 you turn it off. Clips from your synced devices arrive either way.
 
 ## Putting clips back in other apps
@@ -89,8 +89,13 @@ built-in rules answer. It makes no network requests.
 ## Widgets
 Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one
 collection. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
-Secrets and explicit clips never appear in a widget. *Clips in widgets* under
-*Extensions* in Pesto's settings turns them off.
+Secrets and explicit clips never appear in a widget. *Clips in widgets* turns them off: under
+*Extensions* in Pesto's settings on iPhone, on the *Privacy* page on iPad.
+
+## Pesto's settings
+Tap *Settings* in the library. On iPad the pages are listed in a sidebar beside the one you are reading: Appearance,
+History & Capture, Privacy, Sync & Devices, Keyboard & AutoFill, Snippets, Data and Support. On iPhone the same sections are one
+list.
 
 ## Sync and backup
 - **Sync.** Open *Sync* in Pesto's settings, turn it on and choose a folder, such as one in iCloud Drive. Each device

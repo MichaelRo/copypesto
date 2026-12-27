@@ -50,7 +50,7 @@ final class LibraryModel {
         #endif
     }
 
-    enum SettingsDestination: Hashable {
+    enum SettingsDestination: Hashable, CaseIterable {
         case keyboard
         case sync
         case snippets
@@ -58,11 +58,15 @@ final class LibraryModel {
         case backup
         case learnedRules
         case setupReview
+        case keyboardCollections
     }
 
     var columns: NavigationSplitViewVisibility = .all
     var showsSettings = false
-    var settingsDestination: SettingsDestination?
+    /// Where Settings is, for both of its layouts, so a change of width keeps the page.
+    var settingsPlace = SettingsPlace()
+    /// What Settings has open over itself, which a question about an arriving collection waits for.
+    var settingsPresentations: Set<UUID> = []
     var showsQuickInsertSetup = false
     var isComposing = false
     var noteSavesToAll = false
@@ -324,6 +328,11 @@ final class LibraryModel {
         return id
     }
 
+    func openSettings(at destination: SettingsDestination? = nil) {
+        settingsPlace = destination.map(SettingsPlace.init) ?? SettingsPlace()
+        showsSettings = true
+    }
+
     /// The history locked: nothing it had open, typed or was about to delete comes back with the unlock.
     func closeEverything() {
         query = ""
@@ -339,6 +348,7 @@ final class LibraryModel {
         snippetEditor = nil
         scrollAnchor = nil
         showsSettings = false
+        settingsPlace = SettingsPlace()
         isComposing = false
         noteSavesToAll = false
         pendingSnippetAfterComposing = nil

@@ -39,10 +39,20 @@ struct SyncFlowSheet: View {
                 }
             } else {
                 NavigationStack {
-                    Form { content }
-                        .navigationTitle(title)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { toolbar }
+                    Form {
+                        if let question = title.question {
+                            Section {
+                                Text(verbatim: question)
+                                    .font(.headline)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                        }
+                        content
+                    }
+                    .settingsGround()
+                    .navigationTitle(title.bar)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { toolbar }
                 }
             }
         }
@@ -62,33 +72,8 @@ struct SyncFlowSheet: View {
         }
     }
 
-    private var title: String {
-        switch sync.flow {
-        case .idle, .setUp: String(localized: "Turn On Sync")
-        case .joinOffer: String(localized: "Join Your Sync")
-        case .iCloudKeychainOff: String(localized: "iCloud Keychain Is Off")
-        case .needsKey, .waitingForApproval: String(localized: "This \(device.name) Needs the Key")
-        case let .waitingForPeer(role):
-            if role == .join {
-                String(localized: "Add a Device")
-            } else {
-                String(localized: "This \(device.name) Needs the Key")
-            }
-        case .showingCode:
-            if let pending = sync.pendingJoin, pending.byCode, !sync.showsCodeToJoin {
-                String(localized: "Allow \(SyncDeviceName.quoted(pending.request.name)) to Join?")
-            } else {
-                String(localized: "Pairing Code")
-            }
-        case let .allowScanned(name, _): String(localized: "Allow \(SyncDeviceName.quoted(name)) to Join?")
-        case .codeExpired: String(localized: "Code Expired")
-        case .codeScannedTwice: String(localized: "Two Devices Scanned This Code")
-        case .chooseApprover: String(localized: "Choose a Device")
-        case .pairing: String(localized: "Check These Words")
-        case .enterRecoveryKey: String(localized: "Recovery Key")
-        case .recoveryKey: String(localized: "Your Recovery Key")
-        case .failed: String(localized: "Sync Needs Attention")
-        }
+    private var title: SyncFlowTitle {
+        SyncFlowTitle(flow: sync.flow, pending: sync.showsCodeToJoin ? nil : sync.pendingJoin, device: device)
     }
 
     @ViewBuilder
@@ -189,7 +174,9 @@ struct SyncFlowSheet: View {
                     )
                 }
             } footer: {
-                Text("A copy stays on this device and leaves the clipboard after two minutes.")
+                Text(
+                    "Copy keeps the key on this device's clipboard for two minutes. Save it somewhere safe before then."
+                )
             }
         case let .failed(message):
             Section {

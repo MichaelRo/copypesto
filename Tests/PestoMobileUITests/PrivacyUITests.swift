@@ -52,7 +52,7 @@ final class PrivacyUITests: MobileUITestCase {
         let app = launch()
         let packing = card(containing: "Packing list", in: app)
         XCTAssertTrue(packing.waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("privacy", in: app)
         let hide = app.switches[MobileAccessibilityID.hideContentsToggle].firstMatch
         for _ in 0..<6 where !hide.isHittable {
             app.swipeUp()
@@ -72,7 +72,7 @@ final class PrivacyUITests: MobileUITestCase {
     func test_whenTheLockIsOff_thenSettingsOffersNoWidgetAndAutoFillException() {
         let app = launch()
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("privacy", in: app)
         let lock = app.switches[MobileAccessibilityID.historyLockToggle].firstMatch
         for _ in 0..<6 where !lock.isHittable {
             app.swipeUp()
@@ -111,7 +111,7 @@ final class PrivacyUITests: MobileUITestCase {
         ])
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
 
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("privacy", in: app)
         let outside = app.switches[MobileAccessibilityID.showsClipsOutsideToggle].firstMatch
         for _ in 0..<6 where !outside.isHittable {
             app.swipeUp()

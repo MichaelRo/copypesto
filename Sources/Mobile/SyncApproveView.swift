@@ -11,6 +11,9 @@ struct SyncApproveView: View {
         NavigationStack {
             Form {
                 Section {
+                    Text("\u{201C}\(pending.request.name)\u{201D} wants to join your sync")
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     Text(
                         "Allow it only if the other device shows the same words. " +
                             "It will be able to read your synced clips."
@@ -18,7 +21,8 @@ struct SyncApproveView: View {
                     SyncWordsGrid(words: pending.words)
                 }
             }
-            .navigationTitle(String(localized: "\u{201C}\(pending.request.name)\u{201D} Wants to Join"))
+            .settingsGround()
+            .navigationTitle("New Device")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
